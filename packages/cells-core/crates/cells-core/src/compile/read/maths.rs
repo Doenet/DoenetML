@@ -2282,7 +2282,7 @@ impl SourceReader<'_> {
     /// no else and every case holding one element of types that join:
     /// the shown case's value, read through its interface by its default
     /// prop (no whole component, ADR 0076 §5, amended).
-    fn cases_in_math(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<RefId> {
+    pub(super) fn cases_in_math(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<RefId> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;

@@ -582,6 +582,14 @@ impl Dast {
         if !kept.is_empty() {
             self.write_again(&mut |w| kept.iter().for_each(|c| w.keeps_entry(c)));
         }
+        let points = self.shown_points();
+        if !points.is_empty() {
+            self.write_again(&mut |w| {
+                for (k, point) in points.iter().enumerate() {
+                    w.point_as_repeat(point, k);
+                }
+            });
+        }
     }
 
     /// Writes what [`Self::write_choice_repeats`] found.

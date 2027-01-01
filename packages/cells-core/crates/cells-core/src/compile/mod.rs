@@ -1435,6 +1435,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || dast.has_indexed_options()
         || dast.has_math_cases()
         || dast.has_no_cases()
+        || dast.has_shown_points()
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()
         || !dast.cases_of_conditions().is_empty()

@@ -33,6 +33,7 @@ mod math_cases;
 mod no_case;
 mod own_branch;
 mod parse_errors;
+mod shown_points;
 
 pub use crate::limits::MAX_DAST_DEPTH;
 pub use attrs::{AttrValue, LiteralAttrs};

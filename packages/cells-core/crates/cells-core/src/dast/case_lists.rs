@@ -220,7 +220,7 @@ impl Dast {
     /// What each case of `<conditionalContent>` `n` holds, but blank text and
     /// a `<setup>`, with the element that is its parent.
     #[inline(never)]
-    fn cases_hold(&self, n: NodeId) -> Vec<(NodeId, Vec<NodeId>)> {
+    pub(super) fn cases_hold(&self, n: NodeId) -> Vec<(NodeId, Vec<NodeId>)> {
         let kids = self.children(n).iter().copied();
         let mut cases: Vec<NodeId> = kids.filter(|&k| self.is_in(k, &["case", "else"])).collect();
         if cases.is_empty() {
@@ -708,7 +708,7 @@ impl Dast {
                 // of a list, but one by a property.
                 let orders = self.is_in(n, COLLECTIONS);
                 let tuples = match typed {
-                    Some(ty) if ty == "math" => TUPLES,
+                    Some("math") => TUPLES,
                     None if orders && self.attr_peek(n, "sortByProp").is_none() => &TUPLES[..1],
                     None if !orders && !self.is_in(n, LISTS) => TUPLES,
                     _ => &[],
@@ -841,7 +841,7 @@ impl Dast {
 
     /// Whether `<conditionalContent>` `n` always shows a case: the parser
     /// writes an `<else>` as a case of no condition.
-    fn always(&self, n: NodeId) -> bool {
+    pub(super) fn always(&self, n: NodeId) -> bool {
         self.children(n).iter().any(|&k| {
             self.kind(k) == NodeKind::Element
                 && (self.str(k) == "else"

@@ -1674,6 +1674,9 @@ impl<'a> SourceReader<'a> {
         match self.single_macro(a) {
             Some(m) => {
                 let p = self.plan_ref(ar, t, scope, m)?;
+                // A point a conditional shows at times is a blank one while
+                // it doesn't (CHOICES-1.5).
+                let p = self.cases_in_math(ar, t, p).unwrap_or(p);
                 Ok(match self.several_as_coords(ar, t, p, m) {
                     Some(blank) => GivenPoint::Tuple(blank),
                     // A boolean is no coordinates (VALUES-1.4, #3311).
