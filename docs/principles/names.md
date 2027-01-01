@@ -3305,21 +3305,21 @@ doenetML: |
     <setup><module name="g"><moduleAttributes><number name="xmin">-10</number><number name="xmax">10</number></moduleAttributes><setup><number name="w">100</number><number name="i">1</number><function name="f">x+100</function></setup><p name="p">$xmin, $xmax</p></module></setup>
     <section name="A"><setup><math name="xmax">4</math><number name="w">-5</number></setup><mathInput name="mi" bindValueTo="$xmax"/><module name="m" copy="$g" xmin="$w" xmax="$xmax"/><module name="m2" copy="$g" xmin="-$xmax" xmax="$w+20"/></section>
     <section name="B"><setup><list type="number" name="xmin">7 8 9</list><number name="i">3</number><function name="f">x^2</function></setup><module name="m" copy="$g" xmin="$xmin[$i]" xmax="$$f(3)"/></section>
-expect: { showsOf: [{ name: A.m.p, shows: "-5, 4" }, { name: A.m2.p, shows: "-4, 15" }, { name: B.m.p, shows: "9, 9" }] }
+expect:
+    showsOf: [{ name: A.m.p, shows: "-5, 4" }, { name: A.m2.p, shows: "-4, 15" }, { name: B.m.p, shows: "9, 9" }]
+    diagnostics: [{ level: info, marks: 'xmax="$xmax"' }, { level: info, marks: 'xmin="-$xmax"' }]
 steps:
     - do: typeMath
       name: A.mi
       value: "7"
       expect: { showsOf: [{ name: A.m.p, shows: "-5, 7" }, { name: A.m2.p, shows: "-7, 15" }, { name: B.m.p, shows: "9, 9" }] }
 expectedFailures:
-    cells:
-        ref: "#5761"
-        reason: "an info at an attribute naming a math an input is bound to, as if it read the input"
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: unexpected info cells-setting-default at "xmax=\"$xmax\""'
-            - 'after the load: unexpected info cells-setting-default at "xmin=\"-$xmax\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xmax=\"$xmax\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xmin=\"-$xmax\""'
+            - 'no info at "xmax='
+            - 'no info at "xmin='
 ```
 
 ```yaml case

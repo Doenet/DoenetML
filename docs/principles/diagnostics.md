@@ -7820,6 +7820,9 @@ an iteration not made yet.
   polyline, a vector's `head`, `tail` or `displacement`, and a point, a vector or a line with such a
   value in its content, also where a list, a number, a point or a function between them passes it
   on. While the input is empty, or holds what isn't coordinates, the object isn't drawn.
+- **An attribute a module declares has one where a reader can clear what it is given,** from an
+  input (`n="$mi"`) or from a value an input is bound to (`n="$m"`): the module reads a blank then,
+  whatever it does with it.
 - **A setting a reader can clear has one, also where a blank has a meaning of its own.** With
   `<constrainToGrid dx="$dx"/>`, clearing `dx` leaves `x` unconstrained (point.constraints): the blank
   keeps that meaning, and there is an info at `dx="$dx"`, at load.
