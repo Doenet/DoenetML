@@ -1327,13 +1327,19 @@ pub(crate) const DERIVED: &[Derived] = &[
     shape_row(
         NUMBER_SHAPED,
         "rows",
-        SymKind::MatrixLines { cols: false },
+        SymKind::MatrixLines {
+            cols: false,
+            matrices: false,
+        },
         NUMBER_SHAPE_ARGS,
     ),
     shape_row(
         NUMBER_SHAPED,
         "columns",
-        SymKind::MatrixLines { cols: true },
+        SymKind::MatrixLines {
+            cols: true,
+            matrices: false,
+        },
         NUMBER_SHAPE_ARGS,
     ),
     shape_row(
@@ -1403,13 +1409,19 @@ pub(crate) const DERIVED: &[Derived] = &[
     shape_row(
         MATH_SHAPED,
         "rows",
-        SymKind::MatrixLines { cols: false },
+        SymKind::MatrixLines {
+            cols: false,
+            matrices: false,
+        },
         SHAPE_ARGS,
     ),
     shape_row(
         MATH_SHAPED,
         "columns",
-        SymKind::MatrixLines { cols: true },
+        SymKind::MatrixLines {
+            cols: true,
+            matrices: false,
+        },
         SHAPE_ARGS,
     ),
     shape_row(
@@ -1443,7 +1455,10 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: MATRIX_LINED,
         name: "rows",
-        spec: OpSpec::Sym(SymKind::MatrixLines { cols: false }),
+        spec: OpSpec::Sym(SymKind::MatrixLines {
+            cols: false,
+            matrices: false,
+        }),
         args: &["expr"],
         echo: None,
         up: None,
@@ -1451,7 +1466,10 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: MATRIX_LINED,
         name: "columns",
-        spec: OpSpec::Sym(SymKind::MatrixLines { cols: true }),
+        spec: OpSpec::Sym(SymKind::MatrixLines {
+            cols: true,
+            matrices: false,
+        }),
         args: &["expr"],
         echo: None,
         up: None,
@@ -2267,12 +2285,13 @@ pub(crate) fn indexed_in_handle(op: u8) -> bool {
 
 /// The operator derived prop `op` is read through when `entries` indices
 /// follow it: a matrix's (`$mi.matrix[2]`) one index names a row, a
-/// vector, as its `rows` does (#2996); any other prop, its own.
+/// matrix of it (#2996), where its `rows` are vectors; any other prop, its own.
 pub(crate) fn indexed_spec(op: u8, entries: usize) -> OpSpec {
     match DERIVED[op as usize].spec {
-        OpSpec::Sym(SymKind::AsMatrix) if entries == 1 => {
-            OpSpec::Sym(SymKind::MatrixLines { cols: false })
-        }
+        OpSpec::Sym(SymKind::AsMatrix) if entries == 1 => OpSpec::Sym(SymKind::MatrixLines {
+            cols: false,
+            matrices: true,
+        }),
         spec => spec,
     }
 }
@@ -2298,7 +2317,7 @@ pub(crate) fn pieces_split(op: u8) -> Option<crate::program::text_ops::SplitBy> 
 /// `$A.rows[i][j]` is `$A[i][j]`, `$A.columns[j][i]` is it too.
 pub(crate) fn matrix_line(op: u8) -> Option<bool> {
     match DERIVED[op as usize].spec {
-        OpSpec::Sym(SymKind::MatrixLines { cols }) => Some(cols),
+        OpSpec::Sym(SymKind::MatrixLines { cols, .. }) => Some(cols),
         _ => None,
     }
 }

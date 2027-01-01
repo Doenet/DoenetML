@@ -1394,7 +1394,9 @@ impl RequestEngine<'_> {
                     SymKind::EntriesList => math_ops::entries_list(engine, h),
                     SymKind::EntriesVector => math_ops::entries_vector(engine, h),
                     SymKind::AsMatrix => engine.as_matrix(h),
-                    SymKind::MatrixLines { cols } => engine.matrix_lines(h, cols),
+                    SymKind::MatrixLines { cols, matrices } => {
+                        engine.matrix_lines(h, cols, matrices)
+                    }
                     SymKind::ListItem => engine.list_item(h, k)?,
                     SymKind::EntryInside { coordinate: true } => engine.coordinate(h, k)?,
                     _ => engine.entry(h, k)?,
@@ -1407,7 +1409,7 @@ impl RequestEngine<'_> {
                 d = match kind {
                     SymKind::EntriesList => math_ops::with_entries_list(engine, h, d)?,
                     SymKind::EntriesVector => math_ops::with_entries_vector(engine, h, d)?,
-                    SymKind::MatrixLines { cols } => engine.with_matrix_lines(h, d, cols)?,
+                    SymKind::MatrixLines { cols, .. } => engine.with_matrix_lines(h, d, cols)?,
                     _ => engine.with_matrix(h, d)?,
                 };
                 continue;
@@ -3307,7 +3309,7 @@ impl RequestEngine<'_> {
                             let (h, d) = (Handle::from_value(h), Handle::from_value(d));
                             let engine = &mut *self.sym.engine;
                             match kind {
-                                SymKind::MatrixLines { cols } => {
+                                SymKind::MatrixLines { cols, .. } => {
                                     engine.with_matrix_lines(h, d, cols)
                                 }
                                 _ => engine.with_matrix(h, d),

@@ -1938,9 +1938,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => v(0),
             };
         }
-        SymKind::MatrixLines { cols } => {
+        SymKind::MatrixLines { cols, matrices } => {
             out[0] = match shaped(engine, cells, inputs) {
-                Some(h) => engine.matrix_lines(h, cols).to_value(),
+                Some(h) => engine.matrix_lines(h, cols, matrices).to_value(),
                 None => v(0),
             };
         }

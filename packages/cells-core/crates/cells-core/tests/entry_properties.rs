@@ -31,13 +31,15 @@ fn an_item_and_its_number_show_by_the_entrys_settings() {
 }
 
 #[test]
-fn an_items_text_is_refused_not_rounded_wrong() {
-    let doc = load(
-        r#"<setup><list name="l" type="math"><math displayDigits="6">2.7182818</math> 3</list></setup>
-        <p name="t"><repeat for="$l" valueName="v">$v.text</repeat></p>"#,
-    )
-    .unwrap();
-    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0106"));
+fn an_items_text_has_its_entrys_digits() {
+    assert_eq!(
+        shows(
+            r#"<setup><list name="l" type="math"><math displayDigits="6">2.7182818</math> 3</list></setup>
+            <setup><list name="k" type="math" displayDigits="5">2.7182818 3.14159265</list></setup>
+            <p name="t"><repeat for="$l" valueName="v">$v.text</repeat>|<repeat for="$l" valueName="v">$v.latex</repeat>|<repeat for="$k" valueName="v">$v.text</repeat></p>"#
+        ),
+        "2.71828, 3|2.71828, 3|2.7183, 3.1416"
+    );
 }
 
 #[test]

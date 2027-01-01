@@ -1046,9 +1046,13 @@ impl<'s, 'a> Types<'s, 'a> {
                     };
                     self.leaf_shapes.insert(p, shape);
                     // A list of texts is each the expression it writes
-                    // (#4279); not yet one of a length the tick finds, nor
-                    // in math lowered to numbers.
-                    let each_read = shaped && matches!(shape, LeafShape::List { .. });
+                    // (#4279); not yet one of a length the tick finds (the
+                    // choices a reader picks), nor in math lowered to
+                    // numbers.
+                    let each_read = shaped
+                        && matches!(shape, LeafShape::List { .. })
+                        && (self.seal.ar.refs[p.index()].prop)
+                            .is_none_or(|rp| rp.of.lists_items() || rp.of.lists_entries());
                     !each_read && cells.types.contains(&PortType::Text)
                 }
                 // One text is the expression or the number it writes.

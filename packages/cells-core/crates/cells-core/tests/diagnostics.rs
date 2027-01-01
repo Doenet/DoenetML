@@ -1303,7 +1303,7 @@ fn rarely_seen_messages_send_their_values() {
             ],
         ),
         (
-            r#"<number name="k">2</number><section displayDigits="$k"><p>q</p></section>"#,
+            r#"<mathInput name="k" prefill="2"/><section displayDigits="$k"><p>q</p></section>"#,
             "cells-unsupported-attribute",
             &[
                 ("attribute", "displayDigits"),

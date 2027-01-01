@@ -3835,6 +3835,15 @@ impl<'a> Planning<'a> {
         let (ot, oe) = self.rd.outlined_parent(rt)?;
         let ty = self.rd.own_row(rt, x).component_type;
         ty.prop_index("displayDigits")?;
+        // One that holds its own entry's settings shows by those (#3214).
+        let held = |name: &&str| {
+            (ty.prop_index(name))
+                .and_then(|pi| self.tables[rt.index()].plans.get(x.index())?.props.get(pi))
+                .is_some_and(|s| !matches!(s, Source::Leaf(Leaf::Const(v)) if v.is_nan()))
+        };
+        if crate::document::DISPLAY_SETTINGS.iter().any(held) {
+            return None;
+        }
         let row = self.rd.own_row(ot, oe);
         let (d, scope) = (self.rd.dast, row.name_scope);
         let m = self

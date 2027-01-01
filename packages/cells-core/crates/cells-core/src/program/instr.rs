@@ -1331,6 +1331,9 @@ pub enum SymKind {
     MatrixLines {
         /// Its columns, not its rows.
         cols: bool,
+        /// Each a matrix of one row or column: a row of the matrix itself
+        /// (`$m.matrix[2]`, #2996).
+        matrices: bool,
     },
     /// The matrix of the rows, or columns, that are there (PLACEMENT-1.1,
     /// #5381), or of one math read as a matrix (#5373), cut or filled out
@@ -3379,7 +3382,10 @@ mod arity {
             OpSpec::Sym(SymKind::EntriesVector),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
-            OpSpec::Sym(SymKind::MatrixLines { cols: false }),
+            OpSpec::Sym(SymKind::MatrixLines {
+                cols: false,
+                matrices: false,
+            }),
             OpSpec::Sym(SymKind::MatrixFit {
                 by: MatrixBy::Rows,
                 rows: 0,

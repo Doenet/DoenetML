@@ -11,5 +11,5 @@ fn a_reference_to_a_rule_a_break_or_a_character_makes_another() {
         .filter(|d| !d.code.starts_with("doenet-a"))
         .collect();
     assert!(errors.is_empty(), "{errors:?}");
-    assert_eq!(doc.rendered_text(doc.resolve_path("p2").unwrap()), "z——");
+    assert_eq!(doc.rendered_text(doc.resolve_path("p2").unwrap()), "z ——");
 }

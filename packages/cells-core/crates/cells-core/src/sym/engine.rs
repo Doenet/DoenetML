@@ -1842,8 +1842,9 @@ impl Engine {
 
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
     /// each a vector of its entries; with `cols`, of its columns, each one
-    /// too: a matrix's `rows` and `columns` (math.entries, #3495).
-    pub fn matrix_lines(&mut self, h: Handle, cols: bool) -> Handle {
+    /// too: a matrix's `rows` and `columns` (math.entries, #3495). With
+    /// `matrices`, each is a matrix of that one row or column.
+    pub fn matrix_lines(&mut self, h: Handle, cols: bool, matrices: bool) -> Handle {
         let m = self.as_matrix(h);
         let lines = match &self.exprs[m.index()] {
             Expr::Matrix(m) => {
@@ -1858,12 +1859,17 @@ impl Engine {
             }
             _ => Vec::new(),
         };
+        let line = |line: Vec<Expr>| {
+            let n = line.len() as u32;
+            let (rows, columns) = if cols { (n, 1) } else { (1, n) };
+            match me::Mat::new(rows, columns, line.clone()) {
+                Some(m) if matrices => Expr::Matrix(m),
+                _ => Expr::Seq(me::expr::SeqKind::Vector, line),
+            }
+        };
         let e = Expr::Seq(
             me::expr::SeqKind::List,
-            lines
-                .into_iter()
-                .map(|line| Expr::Seq(me::expr::SeqKind::Vector, line))
-                .collect(),
+            lines.into_iter().map(line).collect(),
         );
         self.push(e)
     }

@@ -371,10 +371,14 @@ impl Planning<'_> {
             ),
             None if node == NodeId::NONE => {
                 // The hidden component of an entry whose property is read
-                // (`$l[1].displayDigits`): as the entry shows.
+                // (`$l[1].displayDigits`): as the entry shows. That of a
+                // repeat's item, which a text of it (`$v.text`) shows by
+                // (#2987): as the item.
+                let of_item =
+                    (self.rd.own_row(t, e).extend).is_some_and(|p| self.names_an_items_value(t, p));
                 for (pi, def) in component_type.prop_defs().iter().enumerate() {
                     if crate::document::DISPLAY_SETTINGS.contains(&def.name)
-                        && crate::compile::name_read(def.name)
+                        && (of_item || crate::compile::name_read(def.name))
                         && let Some(source) = self.extended_setting(t, e, def.name)?
                     {
                         self.tables[t.index()].plans[e.index()].props[pi] = source;
@@ -1149,6 +1153,23 @@ impl Planning<'_> {
         Some(of)
     }
 
+    /// Whether `p` names the value of a repeat's item that is a math value:
+    /// what the component a property of the item is read of extends.
+    fn names_an_items_value(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let &[Step::Elem(item)] = &plan.steps[..] else {
+            return false;
+        };
+        let item = (item.index() == 0)
+            .then(|| self.rd.own_row(self.rd.template_up(t, plan.hops), item))
+            .filter(|row| row.node == NodeId::NONE && row.component_type.plays(Role::MathValue));
+        plan.entries.is_empty()
+            && item.is_some_and(|row| {
+                let value = row.component_type.def().default_prop;
+                value.and_then(|n| RefProp::named(row.component_type, n)) == plan.prop
+            })
+    }
+
     /// Setting `name` of the component element `e` extends whole, a
     /// reference to it: what `$y.displayDigits` of the extend reads, or of
     /// a copy, which shows by its source's too (COPIES-1.9, #5030).
@@ -1160,14 +1181,16 @@ impl Planning<'_> {
     ) -> Result<Option<Source>> {
         // One of an entry of a list is made of its value, and is no copy.
         let row = self.rd.own_row(t, e);
-        let entry = (row.extend)
-            .filter(|p| !row.copy.unlinked() && !self.ar.refs[p.index()].entries.is_empty());
+        let entry = (row.extend).filter(|_| !row.copy.unlinked()).filter(|&p| {
+            !self.ar.refs[p.index()].entries.is_empty() || self.names_an_items_value(t, p)
+        });
         let Some(p) = self.tables[t.index()].plans[e.index()].extend.or(entry) else {
             return Ok(None);
         };
         let plan = &self.ar.refs[p.index()];
         let of_entry = !plan.entries.is_empty();
-        if plan.prop.is_some() && !of_entry || plan.names_nothing() {
+        let of_item = row.node == NodeId::NONE && self.names_an_items_value(t, p);
+        if plan.prop.is_some() && !of_entry && !of_item || plan.names_nothing() {
             return Ok(None);
         }
         // In a list, what the list writes comes before what the source
@@ -1177,7 +1200,7 @@ impl Planning<'_> {
         let (mut at, mut ae) = (t, e);
         while let Some((up, ue, row)) = self.rd.enclosing_row(at, ae) {
             let ty = row.component_type;
-            if ty.lists_items() || ty.lists_entries() {
+            if !of_item && (ty.lists_items() || ty.lists_entries()) {
                 return Ok(None);
             }
             (at, ae) = (up, ue);
@@ -1188,7 +1211,10 @@ impl Planning<'_> {
                 .filter(|&at| self.settings_said[at] || self.digits_said);
             return at.map_or(Ok(None), |at| self.entry_setting(t, p, name, at));
         }
-        let whole = self.ar.refs[p.index()].clone();
+        let mut whole = self.ar.refs[p.index()].clone();
+        if of_item {
+            whole.prop = None;
+        }
         let q = self.ar.push_ref(whole);
         self.setting_of(t, q, name, false, false)
     }
