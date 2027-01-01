@@ -637,6 +637,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         return Ok(wiring);
     }
+    // The places chosen in a choice input, whole (`$ci.selectedIndices`),
+    // take no change, as in the current core: read as how many there are, a
+    // target that can't, with the warning at one.
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
+        && ctx.ref_prop_name(*p).as_deref() == Some("selectedIndices")
+        && let Some(q) = ctx.ref_of_elem(*p)
+        && let Ok(q) = ctx.with_prop(q, "numSelectedIndices")
+    {
+        *p = q;
+    }
     // A target that may hold an expression: that expression, as a bound
     // math input's (its math cell itself, which a request writes). A
     // point, two cells, only as the tuple of them (ADR 0089), which a
