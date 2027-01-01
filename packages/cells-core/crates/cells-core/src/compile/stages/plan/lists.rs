@@ -1311,6 +1311,28 @@ impl<'a> Planning<'a> {
             .is_some_and(|cid| !self.rd.choice(cid).conditions.iter().any(Option::is_none))
     }
 
+    /// Whether reference `p` of template `t` names whole a select, or a pick
+    /// of it, one of whose options holds such a conditional alone: how many
+    /// items it has is then known only as it runs.
+    fn picks_none_at_times(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((rt, x)) = self.choice_named(t, p) else {
+            return false;
+        };
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return false;
+        };
+        let def = self.rd.choice(cid);
+        !def.reactive
+            && def.branches.iter().any(|&b| {
+                (self.rd.one_elem(b).and_then(|k| self.choice_of(b, k)))
+                    .is_some_and(|c| !self.rd.choice(c).conditions.iter().any(Option::is_none))
+            })
+    }
+
     /// Whether reference `p` of template `t` names bare a conditional each
     /// case of which has a condition written `false`.
     pub(super) fn never_shows(&self, t: TemplateId, p: RefId) -> bool {
@@ -2500,6 +2522,16 @@ impl<'a> Planning<'a> {
                 {
                     *piece = ListPiece::Reference(q);
                 }
+            }
+        }
+        for piece in pieces.iter() {
+            if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+                && self.picks_none_at_times(t, p)
+            {
+                return Err(Error::Unsupported(
+                    "an item that is a <select> of an <option> holding a <conditionalContent> that may show nothing: give that an <else>"
+                        .into(),
+                ));
             }
         }
         for piece in pieces.iter_mut() {

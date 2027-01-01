@@ -181,3 +181,24 @@ fn a_sort_of_a_point_shown_at_times() {
         }
     }
 }
+
+/// An option of a select that holds only a conditional with no else: how many
+/// items it is can't be told when the DoenetML is read, so it is an error; its
+/// value was an item always.
+#[test]
+fn an_option_that_may_show_nothing() {
+    let select = |more: &str| {
+        format!(
+            r#"<booleanInput name="b"/><p name="p"><sum><select><option><conditionalContent><case condition="$b"><number>5</number></case>{more}</conditionalContent></option></select> 3</sum></p>"#
+        )
+    };
+    let doc = load(&select("")).unwrap();
+    assert_eq!(text(&doc, "p"), "");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported")
+    );
+    let doc = load(&select("<else><number>6</number></else>")).unwrap();
+    assert_eq!(text(&doc, "p"), "9");
+}
