@@ -49,8 +49,13 @@ fn analysable(spec: OpSpec) -> bool {
             | OpSpec::Shown
             | OpSpec::ReadOnly
             | OpSpec::Vec(VecOp::Choose { .. })
-            // A sequence's own, its `to` from its `length`.
-            | OpSpec::Vec(VecOp::SequenceParams { .. })
+            // A sequence's own, its `to` from its `length`, and the count
+            // and a value of one a repeat goes over.
+            | OpSpec::Vec(
+                VecOp::SequenceParams { .. }
+                    | VecOp::SequenceCount { .. }
+                    | VecOp::SequenceEntry { .. }
+            )
     )
 }
 
@@ -245,10 +250,26 @@ impl Constants<'_, '_> {
                 GraphOp::Spec(spec) if !analysable(spec) => None,
                 // An entry of a list the author wrote, not one a sequence
                 // fills (CHOICES-2.6): past the index, every entry given.
+                // The one of each iteration, a repeat's value among them, is
+                // any (CHOICES-2.1, #5346).
                 GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))
-                    if !(op.inputs()[1..].iter()).all(|&v| self.given_entry(v)) =>
+                    if !self.is_iteration(op.inputs()[0])
+                        && !(op.inputs()[1..].iter()).all(|&v| self.given_entry(v)) =>
                 {
                     None
+                }
+                // The count or a value of a sequence, whose excludes not
+                // written are missing.
+                GraphOp::Spec(OpSpec::Vec(
+                    vop @ (VecOp::SequenceCount { .. } | VecOp::SequenceEntry { .. }),
+                )) => {
+                    let mut vals = Vec::with_capacity(op.inputs().len());
+                    for &v in op.inputs() {
+                        vals.push(read(v, memo)?);
+                    }
+                    let mut out = [0.0];
+                    vop.eval(&vals, &mut out);
+                    Some(out[0]).filter(|v| !v.is_nan())
                 }
                 GraphOp::Spec(OpSpec::Sym(_)) | GraphOp::Template(_) => None,
                 GraphOp::Spec(spec) => {

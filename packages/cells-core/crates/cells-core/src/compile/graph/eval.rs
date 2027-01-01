@@ -54,11 +54,25 @@ enum Why {
     Unstable(GraphNode),
 }
 
+/// What a reader can change, as a load-time choice has it
+/// ([`Defined::changeable`]).
+struct Changeable {
+    /// Per node, whether a reader can change it.
+    written: Vec<bool>,
+    /// The component through which each is changed.
+    by: FxMap<GraphNode, u32>,
+    /// Per node, whether no action at all changes it.
+    constant: Vec<bool>,
+}
+
 /// The constants of a template graph, and their ranges.
 pub(crate) struct Constants<'a, 'c> {
     g: &'a TemplateGraph,
     d: &'a Defined,
     c: CompiledRef<'c>,
+    /// What a reader can change, where a component no graph draws makes it
+    /// other than what some action writes.
+    changeable: Option<Changeable>,
     /// Per node, whether it is not a constant.
     nonconst: Vec<bool>,
     /// Per need of `g.needs`, what it comes to.
@@ -88,6 +102,35 @@ impl<'a, 'c> Constants<'a, 'c> {
     /// The constants of `g`, defined as `d`: a fixpoint, each need judged
     /// over the constants of the round before until none changes.
     pub(crate) fn new(g: &'a TemplateGraph, d: &'a Defined, c: CompiledRef<'c>) -> Self {
+        Self::over(g, d, c, None)
+    }
+
+    /// The constants a load-time choice may read: also a value that only a
+    /// drag of what no graph draws would write, which no reader can, but not
+    /// what it shows of it (`$P.x`).
+    /// [`Self::constants`] is still what no action at all writes.
+    pub(crate) fn for_choices(g: &'a TemplateGraph, d: &'a Defined, c: CompiledRef<'c>) -> Self {
+        let strict = Self::new(g, d, c);
+        let constant = strict.constants();
+        match d.changeable(g, c, &constant) {
+            Some((written, by)) => {
+                let changeable = Changeable {
+                    written,
+                    by,
+                    constant,
+                };
+                Self::over(g, d, c, Some(changeable))
+            }
+            None => strict,
+        }
+    }
+
+    fn over(
+        g: &'a TemplateGraph,
+        d: &'a Defined,
+        c: CompiledRef<'c>,
+        changeable: Option<Changeable>,
+    ) -> Self {
         let n = g.nodes.len();
         let mut later: FxMap<GraphNode, Vec<usize>> = FxMap::default();
         for (i, (s, _)) in g.later.iter().enumerate() {
@@ -151,6 +194,7 @@ impl<'a, 'c> Constants<'a, 'c> {
             g,
             d,
             c,
+            changeable,
             nonconst: vec![false; n],
             verdicts,
             memo: FxMap::default(),
@@ -193,7 +237,10 @@ impl<'a, 'c> Constants<'a, 'c> {
     /// Whether node `n` is the seed of no constant: a given value a
     /// student can write, a counted value.
     fn is_seed(&self, n: GraphNode) -> bool {
-        matches!(self.g.defs[n.index()], Def::Given(_)) && self.d.essential[n.index()]
+        match &self.changeable {
+            Some(ch) => ch.written[n.index()],
+            None => matches!(self.g.defs[n.index()], Def::Given(_)) && self.d.essential[n.index()],
+        }
     }
 
     /// The verdict of the read `u -> v`: stable unless a walk through an
@@ -288,6 +335,9 @@ impl<'a, 'c> Constants<'a, 'c> {
     /// Per node, whether it is a constant: what [`PortAttrs::CONSTANT`]
     /// marks.
     pub(crate) fn constants(&self) -> Vec<bool> {
+        if let Some(ch) = &self.changeable {
+            return ch.constant.clone();
+        }
         self.nonconst.iter().map(|&x| !x).collect()
     }
 
@@ -804,6 +854,25 @@ impl<'a, 'c> Constants<'a, 'c> {
                     Some(Range::Span(lo, hi)) => Range::Span(lo - f64::from(n_exclude), hi),
                     _ => Range::Top,
                 },
+                // Of each iteration, a repeat's value among them
+                // (CHOICES-2.1, #5346).
+                GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))
+                    if self.is_iteration(op.inputs()[0]) =>
+                {
+                    let (at, entries) = (op.inputs()[0], &op.inputs()[1..]);
+                    match self.read(u, at) {
+                        Range::Span(lo, hi) if lo >= 1.0 && hi <= entries.len() as f64 => entries
+                            [lo as usize - 1..hi as usize]
+                            .iter()
+                            .map(|&v| self.read(u, v))
+                            .reduce(Range::hull)
+                            .unwrap_or(Range::Top),
+                        _ => Range::Top,
+                    }
+                }
+                GraphOp::Spec(OpSpec::Vec(VecOp::SequenceEntry { .. })) => {
+                    self.sequence_entry(u, op.inputs())
+                }
                 GraphOp::Spec(spec) => {
                     let rs: Vec<Range> = op.inputs().iter().map(|&v| self.read(u, v)).collect();
                     apply(spec, &rs, 0)
@@ -816,13 +885,58 @@ impl<'a, 'c> Constants<'a, 'c> {
                     GraphOp::Spec(spec) => {
                         let rs: Vec<Range> =
                             op.inputs().iter().map(|&v| self.read(*head, v)).collect();
-                        apply(spec, &rs, *k as usize)
+                        // Each value a selection draws from one sequence is
+                        // among the same ones, where it draws as many.
+                        let drawn = match spec {
+                            OpSpec::Vec(VecOp::Draws {
+                                dist: Dist::Sequence { .. },
+                                counted,
+                                ..
+                            }) => {
+                                !counted
+                                    || matches!(rs.last(), Some(&Range::Span(least, _))
+                                        if least > f64::from(*k))
+                            }
+                            _ => false,
+                        };
+                        apply(spec, &rs, if drawn { 0 } else { *k as usize })
                     }
                     GraphOp::Template(_) => Range::Top,
                 },
                 _ => Range::Top,
             },
         }
+    }
+
+    /// Whether node `n`, through references, is the position of an
+    /// iteration.
+    fn is_iteration(&self, n: GraphNode) -> bool {
+        matches!(
+            self.g.scope_leaves.get(&self.named(n)),
+            Some(ScopeLeaf::IterIndex(_))
+        )
+    }
+
+    /// The range of node `u`, an entry of a sequence by its position
+    /// (`VecOp::SequenceEntry`: the position, `from`, `step`, the most there
+    /// are, the excludes): as many steps past `from` as its position, and one
+    /// more for each exclude there is.
+    fn sequence_entry(&self, u: GraphNode, inputs: &[GraphNode]) -> Range {
+        let [at, from, step, _, excludes @ ..] = inputs else {
+            return Range::Top;
+        };
+        let (Range::Span(lo, hi), from, step) =
+            (self.read(u, *at), self.read(u, *from), self.read(u, *step))
+        else {
+            return Range::Top;
+        };
+        if lo < 1.0 {
+            return Range::Top;
+        }
+        let left_out = excludes.iter().filter(|&&x| !self.is_nan(x)).count();
+        Range::Span(lo - 1.0, hi - 1.0 + left_out as f64)
+            .corners(step, |k, step| step * k)
+            .corners(from, |past, from| from + past)
     }
 
     /// The number math node `x` evaluates to, when its cell is a math
@@ -909,7 +1023,11 @@ impl<'a, 'c> Constants<'a, 'c> {
         seen.insert(n, ());
         while let Some(u) = queue.pop_front() {
             if self.is_seed(u) {
-                return Some(Why::Writable(u, self.d.written_by.get(&u).copied()));
+                let by = match &self.changeable {
+                    Some(ch) => &ch.by,
+                    None => &self.d.written_by,
+                };
+                return Some(Why::Writable(u, by.get(&u).copied()));
             }
             if g.counted.contains(&u) {
                 return Some(Why::Counted(u));

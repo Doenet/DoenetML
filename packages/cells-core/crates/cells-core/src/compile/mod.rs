@@ -1251,7 +1251,7 @@ pub(crate) fn signature_renamed(
             let mut g = graph::template_graph_with_parents(compiled)?;
             graph::check_cycles(&g, compiled)?;
             let defined = graph::define(&mut g, compiled)?;
-            let mut constants = graph::Constants::new(&g, &defined, compiled);
+            let mut constants = graph::Constants::for_choices(&g, &defined, compiled);
             let picks = graph::check_choices(&g, &mut constants, compiled)?;
             Ok(graph::sign(&g, &defined, compiled, &picks, rename))
         },

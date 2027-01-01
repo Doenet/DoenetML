@@ -45,7 +45,7 @@ pub(in crate::compile) fn check(
     let defined = crate::trace::span("define").run(|| graph::define(&mut g, compiled))?;
     // What no tick changes, and every load-time choice over it (ADR 0037).
     let (constant, picks, ignored, weights) = crate::trace::span("constants").run(|| {
-        let mut constants = graph::Constants::new(&g, &defined, compiled);
+        let mut constants = graph::Constants::for_choices(&g, &defined, compiled);
         let picks = graph::check_choices(&g, &mut constants, compiled)?;
         graph::check_sizes(&mut constants, compiled)?;
         Ok::<_, Failure>((

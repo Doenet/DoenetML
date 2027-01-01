@@ -375,6 +375,50 @@ impl Defined {
         .0
     }
 
+    /// What a reader can change, of what a load-time choice may read: as
+    /// [`Self::essential`] and [`Self::written_by`], but of what a drag would
+    /// move of a component no graph draws, its own props alone (`$P.x`), not
+    /// the values it is made from, which nothing else changes (CHOICES-2.1,
+    /// #5346). `constant` says of each node whether no action at all changes
+    /// it. None where nothing differs.
+    pub(super) fn changeable(
+        &self,
+        g: &TemplateGraph,
+        c: CompiledRef<'_>,
+        constant: &[bool],
+    ) -> Option<(Vec<bool>, FxMap<GraphNode, u32>)> {
+        let called = &c.plans.called;
+        let still = |comp: &crate::compile::graph::GraphComp| {
+            comp.component_type.is_graphical()
+                && !comp.in_graph
+                && !called.contains(&crate::dast::NodeId::NONE)
+                && !comp.elem.is_some_and(|(t, e)| {
+                    called.contains(&c.plans.templates[t.index()].row(e).node)
+                })
+        };
+        if !g.comps.iter().any(still) {
+            return None;
+        }
+        let (mut writable, written_by) = self.writable(g, |comp, np, pi| {
+            !still(comp) || comp.component_type.is_action_prop(np, pi)
+        });
+        #[allow(clippy::iter_over_hash_type, reason = "each sets its own flag")]
+        for &n in &g.copied_seeds {
+            writable[n.index()] = true;
+        }
+        if writable == self.essential {
+            return None;
+        }
+        for comp in g.comps.iter().filter(|comp| still(comp)) {
+            let np = comp.n_public as usize;
+            for pi in (0..np).filter(|&pi| comp.component_type.is_input_prop(np, pi)) {
+                let n = comp.base.offset(pi);
+                writable[n.index()] |= !constant[n.index()];
+            }
+        }
+        Some((writable, written_by))
+    }
+
     /// Per node, whether its cell is live: reached from a root (a prop
     /// that is an output or that the core reads itself) through what each
     /// cell needs, a seed's source included.

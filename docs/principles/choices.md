@@ -842,12 +842,6 @@ expectedFailures:
             - 'after the load: no info at "to=\"$n\""'
             - 'after the load: unexpected info doenet-i0014 at "<selectFromSequence from=\"$v\" to=\"$v\"/>"'
             - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence from=\"$v\" to=\"$v\"/>"'
-    cells:
-        ref: "#5346"
-        reason: "the value of a repeat over a written list is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"$v\""'
 ```
 
 ```yaml case
@@ -857,13 +851,6 @@ doenetML: |
     <graph><point fixed>($k, 2)</point><number name="n">3</number><math>$k</math><text>$k</text><m>$k</m><md><mrow>$k</mrow></md><mathInput><label><number>$k</number></label></mathInput><updateValue target="$q" newValue="$k"><label>$k</label></updateValue><text name="tx">3</text></graph>
     <p name="p"><selectFromSequence from="3" to="$k"/> <selectFromSequence from="3" to="$j"/> <selectFromSequence from="3" to="$h"/> <selectFromSequence from="3" to="$n"/> <selectRandomNumbers type="discreteUniform" from="3" to="$tx"/></p>
 expect: { showsOf: [{ name: p, shows: "3 3 3 3 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5346"
-        reason: "a number a point outside a graph reads is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0070 at "to=\"$j\""'
 ```
 
 ```yaml case
@@ -1765,14 +1752,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#5395"
-        reason: "errors on the selections that can always be made, and at the parameter on those that can't"
+        reason: "an error on a selection that can always be made"
         fails:
             - 'after the load (variant 1): pp10 shows'
             - 'after the load (variant 2): pp10 shows'
-            - 'no error at "<selectFromSequence to=\"$d5\"/>"'
-            - 'no error at "<selectFromSequence to=\"$a7\" exclude=\"$b7\" numToSelect=\"$a7-1\"/>"'
-            - 'unexpected error doenet-e0074 at "to=\"$d5\""'
-            - 'unexpected error doenet-e0074 at "exclude=\"$b7\""'
             - 'unexpected error doenet-e0074 at "to=\"$a10+$c10+40000*$b10/$b10\""'
 ```
 
@@ -1839,7 +1822,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0074 at "to=\"$b2[$k2]\""'
             - 'after the load: unexpected error doenet-e0074 at "to=\"$b4[$k4]\""'
             - 'after the load: unexpected error doenet-e0074 at "exclude=\"$b6[2]\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b7[$i7]+1\""'
             - 'after the load: unexpected error doenet-e0074 at "from=\"$b8[2]\""'
 ```
 
@@ -2135,17 +2117,6 @@ expect:
         - { level: error, marks: '<selectFromSequence to="$v2" numToSelect="3"/>' }
         - { level: error, marks: '<selectFromSequence to="$v3" numToSelect="3"/>' }
         - { level: error, marks: '<selectFromSequence to="$v4" numToSelect="2"/>' }
-expectedFailures:
-    cells:
-        ref: "#5346"
-        reason: "each is an error at the parameter"
-        fails:
-            - 'after the load: no error at "<selectFromSequence to=\"$v2\" numToSelect=\"3\"/>"'
-            - 'after the load: no error at "<selectFromSequence to=\"$v3\" numToSelect=\"3\"/>"'
-            - 'after the load: no error at "<selectFromSequence to=\"$v4\" numToSelect=\"2\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$v2\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$v3\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$v4\""'
 ```
 
 ```yaml case
