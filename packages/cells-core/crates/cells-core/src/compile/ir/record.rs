@@ -894,6 +894,35 @@ fn rebase_point(p: &mut GivenPoint, rw: &mut dyn Rewriter) {
     }
 }
 
+/// The flags read as the document loads, which a reference to what can
+/// change can't give, each with the tags it is one on (none for every tag):
+/// whether an input takes a list is its type (TYPES-2.5, #3625), and the
+/// others decide how the component is wired.
+const READ_AT_LOAD: &[(&str, &[&str])] = &[
+    ("list", &[]),
+    ("asList", &[]),
+    ("disableAfterCorrect", &[]),
+    ("allowUnsorted", &[]),
+    ("revealAll", &["cascade"]),
+    ("hideFutureSections", &["cascade"]),
+    ("alwaysVisible", &["bezierControls"]),
+    ("number", &["odeSystem"]),
+    ("handGraded", &["matching", "cardSort", "pretzel"]),
+    ("shuffle", &["parsons"]),
+    ("flipFunction", &["curve", "equilibriumCurve"]),
+];
+
+/// Whether flag `attr` of a `tag` is read as the document loads; one that
+/// may follow a value (not `literal`) on the tags named alone.
+fn is_read_at_load(tag: &str, attr: &str, literal: bool) -> bool {
+    (READ_AT_LOAD.iter()).any(|(a, on)| {
+        crate::dast::same_attr(a, attr)
+            && (literal && on.is_empty() || on.contains(&tag))
+            // A sort's or a shuffle's is reported with the lists' (link).
+            && !(*a == "asList" && matches!(tag, "sort" | "shuffle"))
+    })
+}
+
 /// Reading the source, an element's record: every attribute its type declares
 /// and its children, parsed once into typed values. Run by parsing; a planner
 /// reads the record, never the source.
@@ -2464,12 +2493,14 @@ impl Reader<'_> {
                 | AttrKind::Text
                 | AttrKind::Choice(_)
         );
-        // Whether an input takes a list is its type, decided at load
-        // (TYPES-2.5, #3625); what another flag that decides the wiring
-        // does with a reference is its planner's.
+        // So are the flags that decide the wiring ([`READ_AT_LOAD`]); what
+        // another does with a reference is its planner's.
         let literal_only = literal_only
-            || matches!(decl.kind, AttrKind::LiteralFlag)
-                && crate::dast::same_attr("list", decl.name);
+            || match decl.kind {
+                AttrKind::LiteralFlag => is_read_at_load(d.str(node), decl.name, true),
+                AttrKind::Flag { .. } => is_read_at_load(d.str(node), decl.name, false),
+                _ => false,
+            };
         if literal_only && self.attr_text(a).is_none() {
             let attr = d.attr_name(a).to_string();
             ar.error_at(node, &Error::AttributeWrittenAsReference { attr });

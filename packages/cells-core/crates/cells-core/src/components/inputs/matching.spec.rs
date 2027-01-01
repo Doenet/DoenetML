@@ -225,7 +225,7 @@ spec! {
                   <matching name="m" disableAfterCorrect="$b">
                     <match><premise>A</premise><response>1</response></match>
                   </matching>"#;
-        diagnostics ["cells-unsupported"]
+        diagnostics ["doenet-e0090"]
     }
 
     // A response's text is its content's joined, as a premise's, in a

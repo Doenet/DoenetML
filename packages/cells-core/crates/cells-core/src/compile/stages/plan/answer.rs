@@ -1055,6 +1055,12 @@ impl<'a> Planning<'a> {
         let read = responses.len();
         self.plan_written_responses(t, e, &mut responses);
         let apart = self.rd.color_inputs_separately(el)?;
+        if let Some(a) = self.rd.dast.attr_peek(el, "colorInputsSeparately")
+            && self.rd.attr_text(a).is_none()
+        {
+            let attr = "colorInputsSeparately".into();
+            (self.ar).error_at(el, &Error::AttributeWrittenAsReference { attr });
+        }
         // Its one input, a fraction input made a response to hold its boxes'
         // credits, is its response all the same (#5821).
         let read = match responses[..] {
@@ -1650,11 +1656,14 @@ impl<'a> Planning<'a> {
             {
                 self.rd.attr_flag(node, AFTER_CORRECT)
             }
-            Some(_) => {
-                return Err(Error::Unsupported(
-                    "'disableAfterCorrect' written with a reference: only a literal is modelled"
-                        .into(),
-                ));
+            // One written with a reference is as not written: an error at
+            // it, a container's its own (DIAGNOSTICS-2.8).
+            Some(node) => {
+                if node == el {
+                    let attr = AFTER_CORRECT.into();
+                    (self.ar).error_at(node, &Error::AttributeWrittenAsReference { attr });
+                }
+                false
             }
             None => false,
         };

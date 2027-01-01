@@ -110,7 +110,7 @@ fn a_numbered_ode_system_counts_among_the_equations() {
 }
 
 /// Whether an `<odeSystem>` is numbered decides what the equations after
-/// it count: a reference to what can change is refused there, loudly.
+/// it count: a reference to what can change is an error there.
 #[test]
 fn an_ode_system_s_number_must_be_a_literal() {
     let doc = load(
@@ -120,7 +120,7 @@ fn an_ode_system_s_number_must_be_a_literal() {
     assert!(
         doc.diagnostics().iter().any(|d| d
             .message
-            .contains("'number' on an <odeSystem> must be a literal")),
+            .contains("`number` can't be written with a reference")),
         "{:?}",
         doc.diagnostics()
     );

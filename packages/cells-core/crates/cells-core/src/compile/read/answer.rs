@@ -579,16 +579,14 @@ impl SourceReader<'_> {
 
     /// Whether answer `el` colors each input by its own credit
     /// (`colorInputsSeparately`, ADR 0077): a literal flag, false
-    /// without one.
+    /// without one; one written with a reference is read as not written,
+    /// with an error at it (the planner's).
     pub(in crate::compile) fn color_inputs_separately(&self, el: NodeId) -> Result<bool> {
         let Some(a) = self.dast.attr(el, "colorInputsSeparately") else {
             return Ok(false);
         };
         let Some(text) = self.attr_text(a) else {
-            return Err(Error::Unsupported(
-                "<answer colorInputsSeparately> written with a reference: only a literal is modelled"
-                    .into(),
-            ));
+            return Ok(false);
         };
         match text.trim().to_ascii_lowercase().as_str() {
             "" | "true" => Ok(true),

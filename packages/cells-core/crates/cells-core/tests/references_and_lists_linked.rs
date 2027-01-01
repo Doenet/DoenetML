@@ -108,3 +108,37 @@ fn a_count_written_as_math_and_a_bad_limit() {
     let doc = load(r#"<p name="p">a<implies>true true true</implies></p>"#).unwrap();
     assert_eq!(errors(&doc).len(), 1);
 }
+
+/// A flag read as the document loads, given by what can change: an error at
+/// it, and the component is made without it, where it was taken away
+/// (DIAGNOSTICS-2.8).
+#[test]
+fn a_flag_read_at_the_load_by_a_changing_reference_leaves_the_component() {
+    for (source, count) in [
+        (r#"<section asList="$b"><p name="p">x</p></section>"#, 1),
+        (
+            r#"<section disableAfterCorrect="$b"><p name="p">x<answer name="a">2</answer></p></section>"#,
+            1,
+        ),
+        (
+            r#"<p name="p">x<answer name="a" disableAfterCorrect="$b" colorInputsSeparately="$b">2</answer></p>"#,
+            2,
+        ),
+        (
+            r#"<cascade revealAll="$b" hideFutureSections="$b"><section><p name="p">x</p></section></cascade>"#,
+            2,
+        ),
+        (
+            r#"<p name="p">x<sort asList="$b">2 1</sort><searchSorted allowUnsorted="$b" target="1">1 2</searchSorted></p>"#,
+            2,
+        ),
+        (
+            r#"<p name="p">x</p><graph><curve flipFunction="$b">x^2</curve></graph><odeSystem number="$b"><rightHandSide>x</rightHandSide></odeSystem><matching disableAfterCorrect="$b" handGraded="$b"><match><premise>A</premise><response>1</response></match></matching>"#,
+            4,
+        ),
+    ] {
+        let doc = load(&format!(r#"<booleanInput name="b"/>{source}"#)).unwrap();
+        assert_eq!(errors(&doc), vec!["doenet-e0090"; count], "{source}");
+        assert!(text(&doc, "p").starts_with('x'), "{source}");
+    }
+}
