@@ -244,7 +244,15 @@ impl Planning<'_> {
             if d.str(n) != "list" {
                 return None;
             }
-            return Some((n, self.written_count(t, scope, n)));
+            return match self.written_count(t, scope, n) {
+                // What a repeat in it makes is fixed where no input is read.
+                Count::MayBeOne
+                    if self.repeats_in(n) && !self.rd.reads_an_input(t, scope, &[n]) =>
+                {
+                    None
+                }
+                count => Some((n, count)),
+            };
         }
         if d.kind(n) != NodeKind::Macro || self.chosen_texts(t, scope, n).is_some() {
             return None;
@@ -430,10 +438,26 @@ impl Planning<'_> {
         count
     }
 
+    /// Whether a repeat is written directly in `n`.
+    fn repeats_in(&self, n: NodeId) -> bool {
+        let d = self.rd.dast;
+        d.children(n).iter().any(|&c| {
+            d.kind(c) == NodeKind::Element && matches!(d.str(c), "repeat" | "repeatForSequence")
+        })
+    }
+
     /// How many items `<list>` `n`, written in a condition, holds: its
     /// words, and each list or sequence in it, by what is written.
     fn count_written(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> Count {
         let d = self.rd.dast;
+        // One with a repeat holds what its iterations do: what is written in
+        // the repeat names the iteration's value, and is read there alone.
+        if self.repeats_in(n)
+            && let Ok(p) = (self.rd).plan_value_ref(&mut self.ar, t, scope, n, "a condition")
+            && let Some(k) = self.static_entries(t, p)
+        {
+            return Count::Exactly(k);
+        }
         let mut least = 0usize;
         let mut changes = false;
         for &c in d.children(n).to_vec().iter() {
@@ -469,6 +493,9 @@ impl Planning<'_> {
                         Some(k) => least += k,
                         None => changes = true,
                     }
+                }
+                NodeKind::Element if matches!(d.str(c), "repeat" | "repeatForSequence") => {
+                    changes = true;
                 }
                 NodeKind::Element => match self.written_count(t, scope, c) {
                     Count::Exactly(k) if d.str(c) == "list" => least += k,
