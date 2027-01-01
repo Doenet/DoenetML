@@ -2185,6 +2185,37 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The on/off setting `name` of an extend or a copy of an answer, as
+    /// written nearest it: on itself, on what it is made from, and so on
+    /// (INHERITANCE-1.5, REFERENCES-1.9). None where none writes it.
+    pub(super) fn setting_on_copy(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &str,
+    ) -> Option<Source> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (own, extend) = (row.node, row.extend?);
+        let node = self.setting_node(t, e, name)?;
+        let a = d.attr(node, name)?;
+        if self.rd.attr_text(a).is_some() {
+            return Some(Source::constant(f64::from(u8::from(
+                self.rd.attr_flag(node, name),
+            ))));
+        }
+        if node != own {
+            let at = row.component_type.prop_index(name)?;
+            return Some(Source::port_of(extend, at));
+        }
+        // One made of several has no port to compute it in.
+        let source = match self.rd.single_macro(a) {
+            Some(_) => self.echo_reference(t, e, a, name, Some(ValueKind::Boolean)),
+            None => Err(Error::AttributeWrittenAsReference { attr: name.into() }),
+        };
+        source.map_err(|error| self.ar.error_at(node, &error)).ok()
+    }
+
     /// Whether a bare extend of an answer, or of what holds answers, shows
     /// correctness and colors inputs: as its source writes, else as the
     /// container it sits in, not its source's (INHERITANCE-1.5).
@@ -2204,27 +2235,45 @@ impl<'a> Planning<'a> {
             return;
         }
         let (wrote_show, wrote_color) = (wrote("showCorrectness"), wrote("colorCorrectness"));
-        if wrote_show && wrote_color {
+        let answer = ty.def().machinery == Some(Machinery::Answer);
+        let mut own = |name: &str| match answer {
+            true => self.setting_on_copy(t, e, name),
+            false => None,
+        };
+        let (own_show, own_color) = (own("showCorrectness"), own("colorCorrectness"));
+        let node = self.rd.own_row(t, e).node;
+        let own_label = answer
+            && node != NodeId::NONE
+            && ["submitLabel", "submitLabelNoCorrectness"]
+                .iter()
+                .any(|name| self.rd.dast.attr_peek(node, name).is_some());
+        if wrote_show && wrote_color && own_show.is_none() && own_color.is_none() && !own_label {
             return;
         }
-        let wrote_label = wrote("submitLabel") || wrote("submitLabelNoCorrectness");
-        if !wrote_show {
-            let source = if self.host.show_correctness {
-                self.check_work_ancestor(t, e, "showCorrectness")
-                    .unwrap_or(Source::constant(1.0))
-            } else {
-                Source::constant(0.0)
+        let wrote_label = self.setting_node(t, e, "submitLabel").is_some()
+            || self
+                .setting_node(t, e, "submitLabelNoCorrectness")
+                .is_some();
+        let shows = own_show.is_some() || !wrote_show;
+        if shows {
+            let source = match own_show {
+                _ if !self.host.show_correctness => Source::constant(0.0),
+                Some(source) => source,
+                None => self
+                    .check_work_ancestor(t, e, "showCorrectness")
+                    .unwrap_or(Source::constant(1.0)),
             };
             self.tables[t.index()].plans[e.index()].props[show] = source;
-            if let Some(label) = at("submitLabel").filter(|_| !wrote_label) {
-                let source = self.submit_label(t, e, false, None);
-                self.tables[t.index()].plans[e.index()].props[label] = source;
-            }
         }
-        if !wrote_color {
-            let source = self
-                .check_work_ancestor(t, e, "colorCorrectnessWritten")
-                .unwrap_or(Source::constant(1.0));
+        if let Some(label) = at("submitLabel").filter(|_| own_label || (shows && !wrote_label)) {
+            let source = self.submit_label(t, e, false, None);
+            self.tables[t.index()].plans[e.index()].props[label] = source;
+        }
+        if own_color.is_some() || !wrote_color {
+            let source = own_color.unwrap_or_else(|| {
+                self.check_work_ancestor(t, e, "colorCorrectnessWritten")
+                    .unwrap_or(Source::constant(1.0))
+            });
             self.tables[t.index()].plans[e.index()].props[written] = source;
         }
         // Read from what gives the two: a copy made whole reads no port of

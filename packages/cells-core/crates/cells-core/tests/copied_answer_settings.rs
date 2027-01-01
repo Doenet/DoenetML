@@ -154,6 +154,38 @@ fn an_extended_answer_shows_correctness_as_where_it_sits() {
     );
 }
 
+// What an extend or a copy of an answer writes itself comes before its
+// source's (INHERITANCE-1.5, REFERENCES-1.9).
+#[test]
+fn an_extend_or_a_copy_writes_its_own() {
+    let props = |n: &str| {
+        ["showCorrectness", "colorCorrectness", "submitLabel"]
+            .map(|p| format!("${n}.{p}"))
+            .join(" ")
+    };
+    let (b, c, d, e) = (props("b"), props("c"), props("d"), props("e"));
+    for made in ["extend", "copy"] {
+        shows(
+            &format!(
+                r#"{ANSWER}<answer {made}="$a" name="b" showCorrectness="false"/><answer {made}="$a" name="c" colorCorrectness="false"/>
+                   <answer {made}="$a" name="d" submitLabel="Go"/><answer {made}="$b" name="e" showCorrectness/>
+                   <p name="shown">{b} | {c} | {d} | {e}</p>"#
+            ),
+            "false false Submit Response | true false Check Work | true true Go | true true Check Work",
+        );
+    }
+    // One written with a reference follows it, and a hand-graded answer
+    // shows none still.
+    shows(
+        &format!(
+            r#"{ANSWER}<boolean name="t">false</boolean><answer extend="$a" name="b" showCorrectness="$t"/><answer copy="$a" name="c" showCorrectness="$t"/>
+               <answer name="h" handGraded><mathInput/></answer><answer extend="$h" name="k" showCorrectness/>
+               <p name="shown">$b.showCorrectness $c.showCorrectness $k.showCorrectness</p>"#
+        ),
+        "false false false",
+    );
+}
+
 fn told(doc: &mut Document) -> Vec<CompIdx> {
     doc.take_submitters().iter().map(|s| s.comp).collect()
 }
