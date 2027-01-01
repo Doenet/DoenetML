@@ -465,6 +465,7 @@ expect:
         - { name: q, shows: "«a»" }
         - { name: r, shows: "7, 7, 7" }
     diagnostics:
+        - { level: info, marks: 'exclude="$ml"' }
         - { level: info, marks: 'numSamples="$n"' }
         - { level: info, marks: '$s[1]' }
         - { level: info, marks: '$s[2]' }
@@ -486,6 +487,11 @@ steps:
           showsOf:
               - { name: r, shows: "5, 5, 5" }
 expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$ml\""'
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
@@ -496,6 +502,7 @@ expectedFailures:
             - 'no info at "$s[3]"'
             - 'no info at "$s[4]"'
             - 'no info at "$s[5]"'
+            - 'no info at "exclude=\"$ml\""'
 ```
 
 ```yaml case

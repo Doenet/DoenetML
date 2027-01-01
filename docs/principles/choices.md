@@ -246,6 +246,7 @@ expect:
         - { ref: $a.mean, value: 5 }
         - { ref: $b.mean, value: 1 }
     diagnostics:
+        - { level: info, marks: 'exclude="$e"' }
         - { level: info, marks: '<sampleRandomNumbers name="a" type="normalMixture" means="0 $ni" standardDeviations="0" numSamples="3"/>' }
 steps:
     - do: typeMath
@@ -265,11 +266,17 @@ steps:
               - { ref: $b.mean, value: 2 }
               - { ref: $b.variance, value: 0 }
 expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$e\""'
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<sampleRandomNumbers name=\"a\" type=\"normalMixture\" means=\"0 $ni\" standardDeviations=\"0\" numSamples=\"3\"/>"'
+            - 'no info at "exclude=\"$e\""'
 ```
 
 ```yaml case

@@ -22,8 +22,11 @@ Its address, written after `#` here and in a web address, is the component's nam
 name, a colon and its number, counted from 1 (`#pl:2` is `$pl[2]`), and a name inside an iteration of a
 repeat follows it after a period (`#r:2.item` is `$r[2].item`). That is its address also where it is
 all its iteration holds, so that adding to the repeat breaks no link; the iteration's own address,
-`#r:2`, leads there too. A name inside a tag that isn't repeated is its address alone: `#q` for
-`$s.q`.
+`#r:2`, leads there too. A name inside a container such as a section is its address alone: `#q` for
+`$s.q`. A name in a case follows the name of what chooses it: `#cc.b` for `$cc.b`.
+
+A `<ref>` to a component that isn't shown now, one hidden or in a case not shown, leads nowhere: it is
+drawn as its text, not as a link, and is a link again once what it names is shown.
 
 ```yaml case
 name: a ref leads to the component named, a list's entry too
@@ -170,6 +173,42 @@ document (`doenet:abc`), and `#` and the name, for a component of this document 
 
 For a name inside another tag, or an item, it is the address ref.link gives: `#q` for `$s.q`, and
 `#r:2.z` for `$r[2].z`.
+
+```yaml case
+name: a ref to what is hidden, inside something hidden, or in a case not shown leads nowhere until it is shown
+principle: ref.link
+doenetML: |
+    <booleanInput name="h" prefill="true"/><section name="a" hide="$h"><title>A</title><p name="in">x</p></section>
+    <conditionalContent name="cc" condition="not $h"><p name="b">y</p></conditionalContent>
+    <p name="p"><ref name="r" to="$a">one</ref> <ref name="s" to="$in">two</ref> <ref name="t" to="$cc.b">three</ref></p>
+expect:
+    showsOf: [{ name: p, shows: one two three }]
+    renders: { r: { link: null }, s: { link: null }, t: { link: null } }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { showsOf: [{ name: p, shows: one two three }], renders: { r: { link: "#a" }, s: { link: "#in" }, t: { link: "#cc.b" } } }
+expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "a link to what isn't shown; a ref to a name in a case is an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders r: link'
+            - 'after the load: renders s: link'
+            - 'after the load: renders t: an error has no link'
+            - 'unexpected error cells-unsupported at "<ref name=\"t\" to=\"$cc.b\">three</ref>"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): renders t: an error has no link'
+    js:
+        ref: "#5973"
+        reason: "a link to what isn't shown, or to #"
+        fails:
+            - 'after the load: renders r: link'
+            - 'after the load: renders s: link'
+            - 'after the load: renders t: link'
+```
 
 ```yaml case
 name: the address of an iteration, of a name inside one, alone in it or not, and of a name inside a section
