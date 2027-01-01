@@ -121,3 +121,39 @@ fn a_repeat_of_lists_is_an_error_and_not_shown() {
         assert!(codes.contains(&"cells-list-of-lists"), "{list}: {codes:?}");
     }
 }
+
+/// A group or a repeat beside an input the author wrote was shown, and the
+/// answer compared with nothing.
+#[test]
+fn content_beside_a_written_input() {
+    for held in [
+        "<group>42</group>",
+        "<group hide><math>42</math></group>",
+        r#"<repeat for="1"><math>42</math></repeat>"#,
+        "<select><option>42</option></select>",
+    ] {
+        for input in ["<mathInput/>", "<p>Enter: <mathInput/></p>"] {
+            let source = format!(r#"{DEFS}<answer name="a">{input}{held}</answer>"#);
+            let mut doc = load(&source).unwrap();
+            let shown = doc.rendered_text(doc.resolve_path("a").unwrap());
+            assert!(!shown.contains("42"), "{source}: {shown}");
+            assert_eq!(earned(&mut doc, "a", "42"), 1.0, "{source}");
+        }
+    }
+}
+
+/// Conditionals side by side, one shown: the answer is what that one holds.
+#[test]
+fn several_conditionals_are_one_value() {
+    let two = |a: &str, b: &str| {
+        format!(
+            r#"<conditionalContent condition="!$yes">{a}</conditionalContent><conditionalContent condition="$yes">{b}</conditionalContent>"#
+        )
+    };
+    is_compared("", &two("<math>7</math>", "<math>42</math>"), "42");
+    is_compared("", &two("7", "42"), "42");
+    let texts = two("<text>dog</text>", "<text>wombat</text>");
+    is_compared(r#" type="text""#, &texts, "wombat");
+    let hidden = r#"<group hide><conditionalContent condition="$yes"><math>42</math></conditionalContent></group>"#;
+    is_compared("", hidden, "42");
+}

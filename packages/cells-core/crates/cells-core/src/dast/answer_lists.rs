@@ -10,6 +10,9 @@
 //! (`<answer><repeat for="1 2" valueName="v">$v^2</repeat></answer>`) is one
 //! math: written in a `<math>`.
 //!
+//! An input written beside it (`<answer><mathInput/><sort>…`), or what holds
+//! one, is no part of the content.
+//!
 //! Content in a `<group>` alone is the group's content (LISTS-2.4,
 //! `<answer><group><math>x</math></group></answer>`): written in its place.
 //!
@@ -18,7 +21,8 @@
 //! text: each case's content is written in a `<text>`, as is the whole where
 //! more is beside it. In an answer of maths a case's or an option's collection
 //! (`<case condition="$b"><sort>3 1</sort></case>`, `$list`) is written in a
-//! `<list>`, and the text of an option in a `<math>`.
+//! `<list>`, and the text of an option in a `<math>`. Several conditionals
+//! side by side, each a part of one math, are written in a `<math>`.
 
 use super::choice_repeats::Copier;
 use super::{Dast, NodeId, NodeKind};
@@ -78,8 +82,9 @@ pub(super) struct AnswerList {
 /// An answer of texts, or an award, with words in cases it compares.
 pub(super) struct AnswerWords {
     holder: NodeId,
-    /// Its content, where that is more than the one that holds them.
-    whole: Option<Vec<NodeId>>,
+    /// Its content, where that is more than the one that holds them, with
+    /// the tag it is written in.
+    whole: Option<(Vec<NodeId>, &'static str)>,
     /// What holds each case's words, or its collection, with the tag of what
     /// that is written in.
     bodies: Vec<(NodeId, &'static str)>,
@@ -95,20 +100,11 @@ impl Dast {
         let mut out = Vec::new();
         let mut named = None;
         for n in self.elements() {
-            let tag = self.str(n);
-            if !matches!(tag, "answer" | "award") {
+            if !matches!(self.str(n), "answer" | "award") {
                 continue;
             }
-            let mut content = (self.children(n).iter().copied()).filter(|&k| {
-                !self.is_space(k)
-                    && !(self.kind(k) == NodeKind::Element
-                        && match self.str(k) {
-                            "setup" => true,
-                            "label" | "shortDescription" | "description" => tag == "answer",
-                            _ => false,
-                        })
-            });
-            let (Some(of), None) = (content.next(), content.next()) else {
+            let content = self.content_compared(n);
+            let [of] = content[..] else {
                 continue;
             };
             let grouped = self.grouped_values(of);
@@ -184,25 +180,22 @@ impl Dast {
                 continue;
             }
             if !self.is_of_texts(n) {
-                let bodies = self.maths_in_cases(n);
-                if !bodies.is_empty() {
+                let whole = self.maths_of_cases(n);
+                let bodies = match whole {
+                    None => self.maths_in_cases(n),
+                    Some(_) => Vec::new(),
+                };
+                if whole.is_some() || !bodies.is_empty() {
                     out.push(AnswerWords {
                         holder: n,
-                        whole: None,
+                        whole: whole.map(|whole| (whole, "math")),
                         bodies,
                     });
                 }
                 continue;
             }
             let content: Vec<NodeId> = (self.children(n).iter().copied())
-                .filter(|&k| {
-                    self.kind(k) != NodeKind::Other
-                        && !(self.kind(k) == NodeKind::Element
-                            && matches!(
-                                self.str(k),
-                                "setup" | "label" | "shortDescription" | "description"
-                            ))
-                })
+                .filter(|&k| self.kind(k) != NodeKind::Other && !self.is_beside_content(k))
                 .collect();
             let bodies: Vec<(NodeId, &str)> = (content.iter())
                 .filter_map(|&k| self.words_in_cases(k))
@@ -210,40 +203,104 @@ impl Dast {
                 .map(|body| (body, "text"))
                 .collect();
             let held = content.iter().filter(|&&k| !self.is_space(k));
+            let several = held.clone().count() > 1;
+            // Cases of texts alone need writing only beside more.
+            let texts_in_cases = |k: NodeId| {
+                self.case_contents(k).is_some_and(|bodies| {
+                    (bodies.iter().flat_map(|&b| self.children(b))).all(|&c| {
+                        self.is_space(c)
+                            || matches!(self.kind(c), NodeKind::Text | NodeKind::Macro)
+                            || self.kind(c) == NodeKind::Element && self.str(c) == "text"
+                    })
+                })
+            };
+            let conditional = |k: NodeId| self.is_conditional(k) && texts_in_cases(k);
             let plain = |&k: &NodeId| match self.kind(k) {
-                NodeKind::Element => {
-                    self.str(k) == "text"
-                        || self.str(k) == "conditionalContent" && self.words_in_cases(k).is_some()
-                }
+                NodeKind::Element => self.str(k) == "text" || conditional(k),
                 _ => true,
             };
-            if bodies.is_empty() || held.clone().count() > 1 && !held.clone().all(plain) {
+            let in_cases = held.clone().filter(|&&k| conditional(k)).count();
+            if match several {
+                true => bodies.is_empty() && in_cases < 2 || !held.clone().all(plain),
+                false => bodies.is_empty(),
+            } {
                 continue;
             }
             out.push(AnswerWords {
                 holder: n,
-                whole: (held.count() > 1).then_some(content),
+                whole: several.then_some((content, "text")),
                 bodies,
             });
         }
         out
     }
 
+    /// Whether child `k` of an answer or an award is no part of what it
+    /// compares: its label or setup, or an input or what holds one.
+    fn is_beside_content(&self, k: NodeId) -> bool {
+        self.kind(k) == NodeKind::Element
+            && (matches!(
+                self.str(k),
+                "setup" | "label" | "shortDescription" | "description"
+            ) || self.has_an_input(k))
+    }
+
+    fn has_an_input(&self, n: NodeId) -> bool {
+        self.kind(n) == NodeKind::Element
+            && (ComponentType::from_tag(self.str(n)).is_some_and(|ty| ty.is_input())
+                || self.children(n).iter().any(|&k| self.has_an_input(k)))
+    }
+
+    /// What answer or award `n` holds as what it compares.
+    fn content_compared(&self, n: NodeId) -> Vec<NodeId> {
+        (self.children(n).iter().copied())
+            .filter(|&k| !self.is_space(k) && !self.is_beside_content(k))
+            .collect()
+    }
+
+    /// The content of answer or award `n` of maths where that is several
+    /// conditionals, each of whose cases is a part of one math, with any text
+    /// and maths beside them.
+    fn maths_of_cases(&self, n: NodeId) -> Option<Vec<NodeId>> {
+        let content = self.content_compared(n);
+        let conditional = |k: &&NodeId| self.is_conditional(**k);
+        let part = |k: NodeId| match self.kind(k) {
+            NodeKind::Text => !self.str(k).contains([',', ';']),
+            NodeKind::Macro => true,
+            NodeKind::Element => Values::of(self.str(k)) == Some(Values::Maths),
+            NodeKind::Other => self.is_space(k),
+        };
+        let parts = |k: NodeId| match self.is_conditional(k) {
+            true => (self.case_contents(k)).is_some_and(|bodies| {
+                (bodies.iter()).all(|&b| self.children(b).iter().all(|&c| part(c)))
+            }),
+            false => part(k),
+        };
+        if content.iter().filter(conditional).count() < 2
+            || !content.iter().all(|&k| parts(k))
+            || self.compared_as(n, Values::Maths) != Some(Values::Maths)
+        {
+            return None;
+        }
+        let whole: Vec<NodeId> = (self.children(n).iter().copied())
+            .filter(|&k| self.kind(k) != NodeKind::Other && !self.is_beside_content(k))
+            .collect();
+        Some(whole)
+    }
+
     /// What holds the collection of maths of each case or option of the one
     /// conditional or select answer or award `n` of maths holds, and the text
     /// of each option, with the tag each is written in.
     fn maths_in_cases(&self, n: NodeId) -> Vec<(NodeId, &'static str)> {
-        let mut content = (self.children(n).iter().copied()).filter(|&k| {
-            !self.is_space(k)
-                && !(self.kind(k) == NodeKind::Element
-                    && matches!(
-                        self.str(k),
-                        "setup" | "label" | "shortDescription" | "description"
-                    ))
-        });
-        let (Some(of), None) = (content.next(), content.next()) else {
+        let [mut of] = self.content_compared(n)[..] else {
             return Vec::new();
         };
+        if let Some(kids) = self.grouped_values(of) {
+            let mut held = kids.into_iter().filter(|&k| !self.is_space(k));
+            if let (Some(one), None) = (held.next(), held.next()) {
+                of = one;
+            }
+        }
         let Some(bodies) = self.case_contents(of) else {
             return Vec::new();
         };
@@ -382,7 +439,9 @@ impl Dast {
                 matches!(
                     self.str(k),
                     "math" | "number" | "integer" | "text" | "boolean" | "evaluate"
-                ) || alone && matches!(self.str(k), "list" | "sequence")
+                ) || alone
+                    && (matches!(self.str(k), "list" | "sequence")
+                        || self.case_contents(k).is_some() && !self.has_an_input(k))
                     || self.is_answer_list(k, &mut None) == Some(Values::Maths)
             }
             NodeKind::Text | NodeKind::Macro => true,
@@ -582,11 +641,11 @@ impl Copier<'_> {
     }
     /// Writes the words of cases in an answer of texts as texts.
     pub(super) fn answers_of_words(&mut self, found: &[AnswerWords]) {
-        let text = self.b.intern("text");
         for a in found {
-            if let Some(whole) = &a.whole {
+            if let Some((whole, tag)) = &a.whole {
                 let first = whole[0];
-                let made = self.b.element(text, Vec::new(), whole);
+                let tag = self.b.intern(tag);
+                let made = self.b.element(tag, Vec::new(), whole);
                 let made = self.wrote(made, first);
                 let kids: Vec<NodeId> = (self.d.children(a.holder).iter())
                     .filter(|k| **k == first || !whole.contains(k))
