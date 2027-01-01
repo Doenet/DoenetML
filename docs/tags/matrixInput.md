@@ -659,14 +659,6 @@ steps:
                       ],
               },
       }
-expectedFailures:
-    cells:
-        ref: "#4937"
-        reason: "a reference child binds it, but a <math> child is refused"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unsupported at "<matrixInput name=\"k\"><math>(c,d)^T</math></matrixInput>"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -741,7 +733,7 @@ steps:
 name: what a reader types in a box of an input bound to a matrix goes to the matrix, to the last of several maths in it, and what is bound to an entry follows
 principle: [INTERACTION-1.2, NAMES-1.3, REFERENCES-1.7]
 doenetML: |
-    <matrix name="M"><row>a b</row><row>c d</row></matrix><matrixInput name="mi" bindValueTo="$M"/><matrix name="N"><math name="x">1</math><math name="y">2</math></matrix><matrixInput name="ni" bindValueTo="$N"/>
+    <matrix name="M"><row>a b</row><row>c d</row></matrix><matrixInput name="mi" bindValueTo="$M" showSizeControls="false"/><matrix name="N"><math name="x">1</math><math name="y">2</math></matrix><matrixInput name="ni" bindValueTo="$N" showSizeControls="false"/>
     <matrixInput name="f" numRows="2"/><mathInput name="e" bindValueTo="$f[2][1]"/><p name="p">$M|$x $y|$e</p>
 expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|1 2|＿" }], diagnostics: [{ level: info, marks: '<math name="x">1</math>' }, { level: info, marks: '$f[2][1]' }] }
 steps:
@@ -755,12 +747,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it, and a warning at the matrix for the info at the math it doesn't use"
         fails:
             - 'no info at "$f[2][1]"'
-            - 'no info at "<math name=\"x\">1</math>"'
-            - 'unexpected warning doenet-w0194 at "<matrix name=\"N\">'
-    cells:
-        ref: "#5444"
-        reason: "a warning at the matrix, and no info at the math it doesn't use"
-        fails:
             - 'no info at "<math name=\"x\">1</math>"'
             - 'unexpected warning doenet-w0194 at "<matrix name=\"N\">'
 ```
@@ -800,7 +786,7 @@ steps:
 ```yaml case
 name: a reference to a matrix written in the input binds it too
 principle: INTERACTION-1.1
-doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi">$M</matrixInput><matrixInput name="mj">$M.matrix</matrixInput><p name="p">$mi.text $mj.text</p>
+doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi" showSizeControls="false">$M</matrixInput><matrixInput name="mj" showSizeControls="false">$M.matrix</matrixInput><p name="p">$mi.text $mj.text</p>
 expect: { showsOf: [{ name: p, shows: "[[a, b]] [[a, b]]" }] }
 steps:
     - { do: typeMath, name: mj, box: [1, 1], value: "1", expect: { showsOf: [{ name: p, shows: "[[1, b]] [[1, b]]" }] } }
@@ -840,11 +826,10 @@ expectedFailures:
             - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
     cells:
         ref: "#5249"
-        reason: "no diagnostic at load"
+        reason: "no info at the input, at load"
         fails:
             - 'no info at "<matrixInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'no info at "<matrixInput name=\"mm\" bindValueTo=\"$M\"/>"'
-            - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
 ```
 
 ```yaml case
@@ -867,10 +852,8 @@ expectedFailures:
             - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
     cells:
         ref: "#5249"
-        reason: "they are drawn, and there is no info at load"
+        reason: "no info at the input, at load"
         fails:
-            - 'after the load: renders a: sizeControls'
-            - 'after the load: renders b: sizeControls'
             - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
             - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
 ```
@@ -1392,11 +1375,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
             - "after step 2 (typeMath): p shows"
             - "after step 4 (click): p shows"
-    cells:
-        ref: "#5249, #4939"
-        reason: "no error at the action that can never work, at load"
-        fails:
-            - 'no error at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,9,9)\"/>"'
 ```
 
 ## Errors

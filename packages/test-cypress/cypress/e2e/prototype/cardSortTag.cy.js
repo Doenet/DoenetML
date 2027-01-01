@@ -28,7 +28,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     function post(doenetML) {
         cy.window().then((win) => {
-            win.postMessage({ usePrototype: true, doenetML }, "*");
+            win.postMessage({ doenetML }, "*");
         });
         cy.get(`${root} [data-test="matching-premise"]`).should("exist");
     }
@@ -534,10 +534,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
         cy.wait(2000); // the save is debounced
         cy.reload();
         cy.window().then((win) => {
-            win.postMessage(
-                { usePrototype: true, doenetML: sortDoenetML() },
-                "*",
-            );
+            win.postMessage({ doenetML: sortDoenetML() }, "*");
         });
         cy.get(`${root} [data-test="cardsort-pile"]`).should("have.length", 2);
         pileContents().should("deep.equal", { 1: ["2"], 2: ["3", "4"] });
@@ -595,10 +592,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 `;
         for (const requestedVariantIndex of [1, 2, 3]) {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML, requestedVariantIndex },
-                    "*",
-                );
+                win.postMessage({ doenetML, requestedVariantIndex }, "*");
             });
             cy.get(`${root} [data-test="matching-premise"]`).should(
                 "have.length",

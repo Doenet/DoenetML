@@ -148,16 +148,6 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"a\" target=\"$P.xs\" newValue=\"3 4\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"c\" target=\"$v.xs\" newValue=\"3 4\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"e\" target=\"$P.xs\" newValue=\"7, 8\"/>"'
-    cells:
-        ref: "#5419"
-        reason: "a tuple is applied, and a list written with spaces is refused when clicked"
-        fails:
-            - 'after the load: q shows'
-            - 'no error at "<updateValue name=\"b\" target=\"$P.xs\" newValue=\"(5,6)\"/>"'
-            - 'no error at "<updateValue name=\"d\" target=\"$v.xs\" newValue=\"(5,6)\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (click): p shows'
 ```
 
 ```yaml case

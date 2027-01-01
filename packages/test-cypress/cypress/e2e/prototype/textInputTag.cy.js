@@ -1,13 +1,13 @@
 /**
  * `tagSpecific/textinput.cy.js`, ported to the prototype viewer on the cells
- * core (#2934, family 2 of `doenetml-prototype/docs/cypress-specs.md`). Its
+ * core (#2934, family 2 of `doenetml/docs/cypress-specs.md`). Its
  * elements are found by author name (#3352): `#ti_input` is the text field
  * of `<textInput name="ti">`.
  *
  * Not ported here, each with its reason:
  * - The keystroke races (`controlCoreMessages`) hold `DoenetViewer`'s core
  *   messages. The prototype's own races are covered by its component test,
- *   `doenetml-prototype/test/text-input.test.tsx`.
+ *   `doenetml/test/text-input.test.tsx`.
  * - Sizing and check-work layout of an expanded input: family 6 (layout).
  * - Reload from saved state: family 7 (host).
  * - Not yet in the prototype or the cells core, so they are on #2934's work

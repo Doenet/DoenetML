@@ -82,7 +82,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <graph name="g" xMin="-3" xMax="3" yMin="-3" yMax="3">
         <slopeField>y - x</slopeField>
@@ -116,7 +115,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <graph name="g" xMin="-3" xMax="3" yMin="-3" yMax="3">
         <vectorField normalize>(y, -x)</vectorField>
@@ -153,7 +151,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <graph name="g" xMin="-3" xMax="3" yMin="-3" yMax="3">
         <vectorField name="vf" variables="u v" normalize>(v, -u)</vectorField>

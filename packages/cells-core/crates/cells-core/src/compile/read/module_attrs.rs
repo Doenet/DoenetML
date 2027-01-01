@@ -135,13 +135,18 @@ impl Reader<'_> {
     ) -> Option<ElemId> {
         let elems = &self.outlined(t).elems;
         let strings = &self.dast.strings;
-        (0..elems.len()).map(ElemId::from_index).find(|&e| {
-            let el = &elems[e.index()];
-            el.name != StrId::NONE
-                && strings.get(el.name).trim() == name
-                && self.declares_module_attr(ar, t, e)
-                && self.module_holding(ar, t, e) == Some(module)
-        })
+        // As written, else in another letter case, as the attribute is
+        // applied (NAMES-2.2, #4991).
+        let declared = |same: &dyn Fn(&str) -> bool| {
+            (0..elems.len()).map(ElemId::from_index).find(|&e| {
+                let el = &elems[e.index()];
+                el.name != StrId::NONE
+                    && same(strings.get(el.name).trim())
+                    && self.declares_module_attr(ar, t, e)
+                    && self.module_holding(ar, t, e) == Some(module)
+            })
+        };
+        declared(&|n| n == name).or_else(|| declared(&|n| n.eq_ignore_ascii_case(name)))
     }
 
     /// Whether attribute `a`, which gives element `e` its content, holds a
@@ -168,7 +173,8 @@ impl Reader<'_> {
                 (0, at) => Some(at),
                 _ => None,
             };
-            let mut at = (self.owners_child(t, scope, n, first)).or_else(|| here(scope, first))?;
+            let mut at =
+                (self.owners_child(ar, t, scope, n, first)).or_else(|| here(scope, first))?;
             for &part in rest {
                 at = here(at, part)?;
             }
@@ -205,8 +211,19 @@ impl Reader<'_> {
         d.attrs(row.node)
             .find(|&a| d.attr_name(a) == name)
             .or_else(|| {
-                d.attrs(row.node)
-                    .find(|&a| d.attr_name(a).eq_ignore_ascii_case(name))
+                // Not one that names another it declares as written (#5344).
+                let strings = &d.strings;
+                let declared_as = |written: &str| {
+                    elems.iter().enumerate().any(|(x, el)| {
+                        el.name != StrId::NONE
+                            && strings.get(el.name).trim() == written
+                            && self.declares_module_attr(ar, t, ElemId::from_index(x))
+                            && self.module_holding(ar, t, ElemId::from_index(x)) == Some(module)
+                    })
+                };
+                d.attrs(row.node).find(|&a| {
+                    d.attr_name(a).eq_ignore_ascii_case(name) && !declared_as(d.attr_name(a))
+                })
             })
             .filter(|&a| self.unfit_for_module(ar, t, e, a).is_none())
     }

@@ -78,7 +78,7 @@ jobs:
 
             - name: Update versions
               run: |
-                  CURRENT_VERSION=$(node -p "require('./packages/doenetml-legacy/package.json').version")
+                  CURRENT_VERSION=$(node -p "require('./packages/doenetml/package.json').version")
                   # On a prerelease, `dev` joins the identifiers it already
                   # has: `0.8.0-alpha.1.dev.5` sorts between alpha.1 and
                   # alpha.2. A second hyphen would not: semver reads
@@ -94,7 +94,7 @@ jobs:
             - name: Build workspaces
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build -w packages/doenetml-legacy -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless
+                  npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless
               env:
                   WIREIT_CACHE: "local"
                   # Dev builds use @latest so they remain functional even when a
@@ -232,7 +232,7 @@ jobs:
             - name: Build workspaces
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build -w packages/doenetml-legacy -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless -w @doenet/vscode-extension
+                  npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless -w @doenet/vscode-extension
               env:
                   WIREIT_CACHE: "local"
 

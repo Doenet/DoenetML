@@ -15,7 +15,6 @@ describe("Prototype layout frame Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p name="p">Hello <textInput name="ti"/></p>
   <section name="s"><title>A section</title><p>There</p></section>

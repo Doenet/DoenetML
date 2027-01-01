@@ -28,14 +28,14 @@
             "note": "A re-export facade: its one import is the chunks/index-*.js below, awaited through the version-pinning resolver, plus the render-global queueing stubs (scripts/pin-chunk-urls-plugin.ts). Carries no math core — it holds no math. Megabytes here mean code splitting got switched off."
         },
         "dist/chunks/index-*.js": {
-            "maxBytes": 5054500,
-            "observedBytes": 4813718,
-            "note": "Raised to 5% over 4813718 bytes, the cells exit checkpoint cut after #5173 (cells-exit, 2026-12-29 13:00 UTC; a local build with CI's toolchain), where it had reached 98.8% of the ceiling; the maintainer's call, relayed by the core orchestrator (budgets may rise until exit, they mustn't block work). To be revisited after exit. Before that: The eagerly-parsed payload every embed pays (the facade's static import). Carries one inlined @doenet/math core: the main-thread renderers reach for math. The editor stack, the worker, and the lazy renderers must stay out of it. The glob also catches a few small shared chunks named index-*."
+            "maxBytes": 5033600,
+            "observedBytes": 4793935,
+            "note": "The eagerly-parsed payload every embed pays (the facade's static import): the viewer with React, the renderers most documents draw, MathJax's loader (not MathJax), and the cells core's bridge. 5% over the first build on the cells core, small because every document waits for it. Carries one inlined @doenet/math core: the main-thread renderers reach for math. The editor stack, the worker, the input and graph renderers and the rare ones must stay out of it (`lazyModulesStayLazyPlugin` in packages/doenetml/vite.config.ts checks that). The glob also catches a few small shared chunks named index-*."
         },
         "dist/doenet-standalone-inline.js": {
-            "maxBytes": 12784600,
-            "observedBytes": 12175756,
-            "note": "Raised to 5% over 12175756 bytes, the cells exit checkpoint cut after #5173 (cells-exit, 2026-12-29 13:00 UTC; a local build with CI's toolchain), where it had reached 98.4% of the ceiling; the maintainer's call, relayed by the core orchestrator (budgets may rise until exit, they mustn't block work). To be revisited after exit. Before that: The single-file variant for Blob/srcdoc hosts: every chunk inlined, math core included. Doubles as the total-weight ceiling for the code-split build."
+            "maxBytes": 12625500,
+            "observedBytes": 12024272,
+            "note": "5% over the first build on the cells core. The single-file variant for Blob/srcdoc hosts: every chunk inlined, math core included. Doubles as the total-weight ceiling for the code-split build."
         },
         "dist/math-key-strip.js": {
             "maxBytes": 20000,
@@ -43,9 +43,14 @@
             "note": "The host-page script that draws the math key strip around an activity iframe. No React, no viewer, no math core: tens of kilobytes here means it started importing @doenet/virtual-keyboard's package entry instead of the strip's source."
         },
         "dist/doenetml-worker/index.js": {
-            "maxBytes": 9300000,
-            "observedBytes": 8652926,
-            "note": "Carries one inlined math core. The Rust *document* core is not inlined here: it is served as the sibling lib_doenetml_worker_bg.wasm, which the worker fetches at run time."
+            "maxBytes": 248800,
+            "observedBytes": 219451,
+            "note": "The cells core's worker, packages/doenetml-worker/dist-cells/cells-worker.js, whose own budget (cells-size-budgets.json there) is the one to argue with. This ceiling is far below the JavaScript core's worker of the same name (8.7 MB), so it also fails if that one is copied here. The core's WASM is not inlined: it is the sibling cells_wasm_bg.wasm, which the worker fetches at run time."
+        },
+        "dist/style.css": {
+            "maxBytes": 386600,
+            "observedBytes": 368151,
+            "note": "The styles of the viewer and the editor, which hold up the first drawing. Its fonts are files beside it (scripts/fonts-as-files-plugin.ts); inlined they would add half a megabyte."
         }
     }
 }

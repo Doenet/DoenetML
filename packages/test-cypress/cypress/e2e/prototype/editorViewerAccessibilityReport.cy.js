@@ -1,6 +1,6 @@
 /**
  * `EditorViewer/editorViewerAccessibilityReport.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 import { loadPrototype } from "./prototype";
 describe(

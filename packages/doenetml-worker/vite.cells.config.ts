@@ -7,11 +7,10 @@ import {
 import { version as standaloneVersion } from "../standalone/package.json";
 
 // Build the cells core's own worker (cells-worker.js) and its WASM into
-// dist-cells/, not dist/ (ADR 0020 in packages/cells-core). Packages that
-// publish the worker copy all of dist/, and nothing they ship runs a cells
-// core. Pages that do (the prototype's, the benchmarks') serve dist-cells/
-// at the same URL as dist/, so the worker fetches its WASM from beside it,
-// as the other worker does (src/wasmLoading.ts).
+// dist-cells/, apart from the JavaScript core's in dist/ (ADR 0020 in
+// packages/cells-core). The published packages and the pages that run this
+// core copy it as doenetml-worker/index.js, with the WASM beside it, where
+// the worker fetches it from (src/wasmLoading.ts).
 export default defineConfig({
     plugins: [
         suppressLogPlugin(),

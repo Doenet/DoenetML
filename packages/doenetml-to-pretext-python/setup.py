@@ -40,7 +40,7 @@ class build_py(_build_py):
 
 def get_doenetml_version() -> str:
     repo_root = Path(__file__).resolve().parents[1]
-    doenetml_package_json = repo_root / "doenetml-legacy" / "package.json"
+    doenetml_package_json = repo_root / "doenetml" / "package.json"
     if not doenetml_package_json.exists():
         raise RuntimeError(f"Could not find {doenetml_package_json}")
 
@@ -49,7 +49,7 @@ def get_doenetml_version() -> str:
 
     version = package_data.get("version")
     if not isinstance(version, str) or not version:
-        raise RuntimeError("Could not read a valid version from doenetml-legacy/package.json")
+        raise RuntimeError("Could not read a valid version from doenetml/package.json")
 
     return version
 

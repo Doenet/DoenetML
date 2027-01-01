@@ -41,7 +41,7 @@ is what the view actually sent on this corpus.
 
 So the core already sends far fewer *kinds* of thing than it has
 components, but under 164 names, and the renderers have to know them all:
-the prototype's registry (`doenetml-prototype/src/renderers/renderers.ts`)
+the prototype's registry (`doenetml/src/renderers/renderers.ts`)
 maps about 257 tag names onto about 90 renderer components, 51 of them onto
 `M` alone.
 

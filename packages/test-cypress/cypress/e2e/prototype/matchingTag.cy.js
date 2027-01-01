@@ -36,7 +36,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 
     function post(doenetML) {
         cy.window().then((win) => {
-            win.postMessage({ usePrototype: true, doenetML }, "*");
+            win.postMessage({ doenetML }, "*");
         });
         cy.get(`${root} [data-test="matching-premise"]`).should("exist");
     }
@@ -479,10 +479,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 `;
         for (const requestedVariantIndex of [1, 2, 3]) {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML, requestedVariantIndex },
-                    "*",
-                );
+                win.postMessage({ doenetML, requestedVariantIndex }, "*");
             });
             cy.get(`${root} [data-test="matching-premise"]`).should(
                 "have.length",
@@ -624,7 +621,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "a matching's submission sends no submitted event (the core's result lists no answer for it) (CORE-REQUESTS row 102)",
+        "an unnamed matching's submitted event names it by an opaque id that changes each load, so its count isn't found after the reload (CORE-REQUESTS row 260)",
         "the response count button is keyed by the submitted event's name",
         () => {
             // An unnamed matching's DOM id is its index; its `submitted` event
@@ -655,7 +652,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
                         counts[name] = (counts[name] ?? 0) + 1;
                     }
                 });
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             const roots = () =>
@@ -685,7 +682,6 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML,
                         answerResponseCounts: counts,
                     },

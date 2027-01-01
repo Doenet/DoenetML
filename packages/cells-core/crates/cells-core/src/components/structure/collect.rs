@@ -4,8 +4,9 @@ use crate::components::define::*;
 
 component! {
     /// `<collect>`: its children are copies of the collected components,
-    /// and `count` how many (an aggregate). With `maxNumber`, a literal
-    /// number, it gathers at most that many (the first ones); its `hide`,
+    /// and `count` how many (an aggregate). With `maxNumber`, a number or
+    /// a value that can change, it gathers at most that many (the first
+    /// ones), built again when it changes (#3832); its `hide`,
     /// when written, is each copy's, as the current core passes it to the
     /// copies (`Collect.js`): written `false`, a hidden original's copy is
     /// shown.

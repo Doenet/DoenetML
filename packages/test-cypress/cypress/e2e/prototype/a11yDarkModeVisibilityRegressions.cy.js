@@ -44,7 +44,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<p>Dark viewer canvas</p>`,
                         darkMode: "dark",
                     },
@@ -67,7 +66,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<p><mathInput name="mi" /></p>`,
                         darkMode: "dark",
                     },
@@ -95,7 +93,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<graph name="g"><point name="P">(1,2)</point></graph>`,
                         darkMode: "dark",
                     },
@@ -135,7 +132,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<p><mathInput name="mi" prefill="1/2" /></p>`,
                         darkMode: "dark",
                     },
@@ -162,7 +158,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<choiceInput inline name="ci"><choice>alpha</choice><choice>beta</choice></choiceInput>`,
                         darkMode: "dark",
                     },
@@ -202,7 +197,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<subsetOfRealsInput name="sri" variable="t" prefill="0 <= t < 3" />`,
                         darkMode: "dark",
                     },

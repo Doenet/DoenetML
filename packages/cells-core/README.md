@@ -240,7 +240,7 @@ around it (`tests/capacity_limits.rs`, #3016):
 
 | Limit | Past it |
 |---|---|
-| a polygon: 100 vertices; a rigid one: 30 | `cells-unsupported` at the polygon |
+| a polygon or a polyline: 1000 vertices; a rigid one: 126 | `cells-unsupported` at the polygon |
 | a `<choiceInput>` an answer chooses among: 63 choices | `cells-unsupported` at the input |
 | a `<conditionalContent>`: 63 cases | `cells-unsupported` at it |
 | one element's values, its props and what its planner adds (a conditional's comparisons): 256 | `cells-too-large` at the element |
@@ -258,9 +258,10 @@ around it (`tests/capacity_limits.rs`, #3016):
   name and prop; copy one to try a document without the browser.
 - `npm run build`: compiles the core to wasm in `pkg/`, which
   `packages/doenetml-worker` builds into `dist-cells/cells-worker.js` and
-  copies beside it (not into `dist/`, which the published packages ship); its build depends on this through wireit, so it rebuilds a stale
-  `pkg/`. The prototype's dev page (`npm run dev -w
-@doenet/doenetml-prototype`, core `cells`) shows a document.
+  copies beside it; the published packages ship that worker as
+  `doenetml-worker/index.js`. Its build depends on this through wireit, so it
+  rebuilds a stale `pkg/`. The viewer's dev page (`npm run dev -w
+@doenet/doenetml`) shows a document.
   wasm-pack then runs `wasm-opt`, from its PATH or the binaryen it
   downloads once; a system binaryen older than 110 breaks the build's
   output, as `crates/cells-wasm/Cargo.toml` explains. CI holds

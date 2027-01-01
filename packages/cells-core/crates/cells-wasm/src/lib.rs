@@ -646,8 +646,11 @@ impl Core {
 
     /// Carry out a component's action by name with its arguments, as
     /// [`Self::act_by_name`]: a choice input's `updateSelectedIndices`
-    /// with the places chosen (ADR 0077, amended). Returns the changed
-    /// cells.
+    /// with the places chosen (ADR 0077, amended). A click or a focus
+    /// (`pointClicked`, `polygonFocused`) takes the id of the reader's
+    /// gesture, a number (its event's time), if any: what waits on several
+    /// objects one gesture lands on is pressed once (#3346). Returns the
+    /// changed cells.
     pub fn act_with(&mut self, comp: u32, name: &str, args: Vec<f64>) -> Vec<u32> {
         if (comp as usize) >= self.doc.n_components() {
             return Vec::new();

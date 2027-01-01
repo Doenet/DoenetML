@@ -102,4 +102,13 @@ spec! {
                   <orbitalDiagramInput name="o" prefill="$a.orbitalDiagram"><label>o</label></orbitalDiagramInput>"#;
         diagnostics ["cells-unsupported"]
     }
+
+    // A prefill with an entry that is no box is an error at it, read as
+    // not written (DIAGNOSTICS-2.8, #5234).
+    case "a prefill with an entry that is no box is read as not written" {
+        doenet r#"<orbitalDiagramInput name="o" prefill="(x, u) (d)"/><orbitalDiagramInput name="g" prefill="(u, ud, e) (D)"/>"#;
+        diagnostics["cells-bad-attribute-value"]
+        expect { "o.value" = "[{\"orbitalText\":\"\",\"boxes\":[]}]",
+                 "g.value" = "[{\"orbitalText\":\"\",\"boxes\":[\"U\",\"UD\",\"\"]},{\"orbitalText\":\"\",\"boxes\":[\"D\"]}]" }
+    }
 }

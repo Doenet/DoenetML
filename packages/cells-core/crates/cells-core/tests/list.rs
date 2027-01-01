@@ -1206,7 +1206,17 @@ fn a_shape_over_a_math_that_lists_points_has_a_vertex_for_each() {
         <p name="q">$l.numVertices|$l.vertices[1]|$l.vertices[2]|$n</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // The list input's vertices are what a reader enters: an info at load
+    // at them (polyline.md, DIAGNOSTICS-2.9, #5180); no other.
+    let found: Vec<_> = (doc.diagnostics().iter())
+        .map(|d| (d.code, d.attribute.as_deref()))
+        .collect();
+    assert_eq!(
+        found,
+        [("cells-position-from-input", Some("vertices"))],
+        "{:?}",
+        doc.diagnostics()
+    );
     assert_eq!(common::text(&doc, "p"), "3|(1.57, 1)|6|0");
     common::set(&mut doc, "b", "value", 9.0);
     assert_eq!(common::text(&doc, "q"), "2|(1, 2)|(9, 5)|(1, 2), (9, 5)");

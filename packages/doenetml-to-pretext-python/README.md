@@ -95,7 +95,7 @@ automatically by the
 GitHub Actions workflow, using [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
 (OIDC) — no API token is stored.
 
-- **Version:** derived from `packages/doenetml-legacy/package.json`, so it stays in
+- **Version:** derived from `packages/doenetml/package.json`, so it stays in
   lockstep with `@doenet/doenetml`. There is no separate version to bump here.
 - **Trigger:** GitHub `release` events only (the same trigger as the npm
   production release), never pushes to `main`. Cutting a release whose tag

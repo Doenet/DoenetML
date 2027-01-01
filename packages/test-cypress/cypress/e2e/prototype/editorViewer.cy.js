@@ -1,6 +1,6 @@
 /**
  * `EditorViewer/editorViewer.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 import { knownFailure } from "./prototype";
 describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
@@ -18,7 +18,6 @@ describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `<p name="p">An apple a day</p>`,
                 },
                 "*",
@@ -49,7 +48,6 @@ describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `<p name="p">What is your name? <textInput name="ti" /></p>`,
                 },
                 "*",
@@ -150,7 +148,6 @@ describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `<math expand>x < y</math>`,
                 },
                 "*",
@@ -190,7 +187,6 @@ describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `<p>hello</p>`,
                 },
                 "*",
@@ -247,7 +243,6 @@ describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `<p name="p">Hi</p>\n<p name="q">$nope</p>`,
                 },
                 "*",
@@ -305,7 +300,6 @@ describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<sequence length="n" />`,
                     },
                     "*",

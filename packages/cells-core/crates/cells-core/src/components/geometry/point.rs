@@ -43,6 +43,11 @@ component! {
         // Its fourth coordinate, the blank for a point of fewer: given by
         // its content alone (#4315).
         x4: by_planner { interactive, rendered },
+        // Whether it is drawn open, as an endpoint is: a row of a list of
+        // points an `<endpoint>` gives (#5308); 0 for any other. Not a
+        // property: drawn only, and sent only when 1, so a style's
+        // unfilled marker still draws it.
+        open: by_planner { rendered, private },
     }
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
@@ -137,6 +142,7 @@ fn wiring_of(x: Source, y: Source) -> ElemWiring {
         z: Wire::missing(),
         numDimensions: Wire::constant(2.0),
         x4: Wire::missing(),
+        open: Wire::constant(0.0),
     });
     wiring
 }
@@ -192,10 +198,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .collect();
     if !reading.is_empty() {
         let attrs = Attrs::of(ctx.record());
-        let placed = attrs
-            .constraints
-            .iter()
-            .any(|c| c.component_type == ComponentType::ConstrainTo);
+        // Only a function's graph places a blank coordinate (its `x` is
+        // where it is on it); a region, a shape, leaves it blank.
+        let placed = attrs.constraints.iter().any(|c| {
+            c.component_type == ComponentType::ConstrainTo && {
+                let children = super::constrain_to::Attrs::of(&c.record).children;
+                match targets(ctx, &children, c.component_type.tag()) {
+                    Ok(Targets { fixed, cases: None }) => fixed.into_iter().all(|p| {
+                        matches!(
+                            ctx.constrain_target(p),
+                            Ok(ConstrainTarget::Graph { .. }) | Err(_)
+                        )
+                    }),
+                    _ => true,
+                }
+            }
+        });
         // Where `x` and `y` are written they place it: `coords` or the
         // content gives no coordinate it is drawn by (values.md). A
         // `coords` they override entirely now is an info at it instead,
@@ -211,7 +229,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 &format!(
                     "`x` and `y` give every coordinate of this `<{tag}>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates."
                 ),
-                &[("componentType", tag.to_string())],
+                &[
+                    ("attribute", "coords".to_string()),
+                    ("componentType", tag.to_string()),
+                ],
             );
         }
         for attr in reading.into_iter().filter(|&a| !placed && !overridden(a)) {
@@ -233,7 +254,88 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
 
+    warn_xs_unused(ctx, "coords");
     plan_as(ctx, ComponentType::Point, Vec::new())
+}
+
+/// A warning at an `xs` written on the element that isn't used
+/// (DIAGNOSTICS-2.8, `cells-attribute-ignored`, #4071): `whole`
+/// (a point's `coords`, a vector's `displacement`) written too, which
+/// takes its place whichever is written first; or `x`, `y` and `z` written
+/// for every coordinate it lists (point.attribute-order).
+pub(super) fn warn_xs_unused(ctx: &mut PlanCtx<'_, '_>, whole: &str) {
+    let has_xs = ctx.written_attr_nodes("xs").is_some();
+    let has_whole = ctx.written_attr_nodes(whole).is_some();
+    if has_xs && has_whole {
+        ctx.warn_at_attribute(
+            "xs",
+            crate::diagnostics::IGNORED,
+            &format!("The `xs` attribute is ignored, because `{whole}` takes its place."),
+            &crate::diagnostics::ignored_beside("xs", whole),
+        );
+    }
+    // The one of the two used, written as text: how many coordinates it
+    // lists, `xs` by spaces, `coords` as a tuple.
+    let (name, count) = if has_whole {
+        let count = ctx.written_attr_text(whole).and_then(|t| tuple_count(&t));
+        (whole, count)
+    } else if has_xs {
+        let count = ctx
+            .written_attr_text("xs")
+            .map(|t| t.split_whitespace().count());
+        ("xs", count)
+    } else {
+        return;
+    };
+    let Some(count) = count else {
+        return;
+    };
+    let written = ["x", "y", "z"].map(|a| ctx.written_attr_nodes(a).map(|_| ()));
+    if count == 0 || count > 3 || !written[..count].iter().all(Option::is_some) {
+        return;
+    }
+    let names = written_coordinates(&written);
+    let attributes = match &names[..] {
+        [one] => one.to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [] => String::new(),
+    };
+    ctx.warn_listing_at_attribute(
+        name,
+        crate::diagnostics::IGNORED,
+        &format!(
+            "The `{name}` attribute is ignored, because {attributes} give every coordinate it lists."
+        ),
+        &crate::diagnostics::ignored(name, "coordinates"),
+        vec![(
+            "attributes",
+            names.into_iter().map(str::to_string).collect(),
+        )],
+    );
+}
+
+/// How many entries a tuple written as text has (`(1,2)` two, `⟨1,2,3⟩`
+/// three), by its commas outside inner brackets; None for text that is no
+/// tuple in brackets.
+fn tuple_count(text: &str) -> Option<usize> {
+    let inner = text
+        .trim()
+        .strip_prefix(['(', '⟨'])?
+        .strip_suffix([')', '⟩'])?;
+    let mut depth = 0i32;
+    let mut count = 1;
+    for c in inner.chars() {
+        match c {
+            '(' | '[' | '{' | '⟨' => depth += 1,
+            ')' | ']' | '}' | '⟩' => depth -= 1,
+            ',' if depth == 0 => count += 1,
+            _ => {}
+        }
+        if depth < 0 {
+            return None;
+        }
+    }
+    (depth == 0 && !inner.trim().is_empty()).then_some(count)
 }
 
 /// Plans an element of `component_type`, whose table starts as a point's
@@ -690,6 +792,7 @@ pub(super) fn plan_as(
         numDimensions: num_dimensions,
         label: Wire::absent(),
         x4,
+        open: Wire::constant(0.0),
     };
     wiring.set_public(
         own.into_iter()
@@ -701,7 +804,10 @@ pub(super) fn plan_as(
                 (i != Props::AT.labelPosition
                     || component_type.prop_index("labelPosition") == Some(i))
                     && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
-                    && (i != Props::AT.z && i != Props::AT.numDimensions && i != Props::AT.x4
+                    && (i != Props::AT.z
+                        && i != Props::AT.numDimensions
+                        && i != Props::AT.x4
+                        && i != Props::AT.open
                         || any_dims)
             })
             .map(|(_, w)| w)
@@ -1064,7 +1170,7 @@ fn third_of_grid(program: &mut Program, wiring: &mut ElemWiring, c: &Member) {
         program.code(1.0);
         program.scalar(wiring, g.zoffset, 0.0);
         program.code(0.0);
-        program.scalar(wiring, g.zthreshold, 0.2);
+        program.threshold(wiring, g.zthreshold, 0.2);
         program.code(0.0);
         // Alone: whether the others are near is asked apart.
         program.code(1.0);
@@ -1312,6 +1418,19 @@ impl Program {
         }
     }
 
+    /// A threshold, as [`Self::scalar`]: read as not written while it is
+    /// negative (INTERACTION-2.5, #5605).
+    fn threshold(&mut self, wiring: &mut ElemWiring, source: Option<Source>, default: f64) {
+        match source {
+            Some(s) => {
+                let p = wiring.hidden(s);
+                let t = wiring.hidden(Source::computed_k(OpSpec::NonNegTo, p, default));
+                self.args.push(Arg::Own(t));
+            }
+            None => self.args.push(Arg::Const(default)),
+        }
+    }
+
     /// Constraint `c`'s code and operands.
     fn push(
         &mut self,
@@ -1372,13 +1491,22 @@ impl Program {
                         ("yThreshold", &g.ythreshold),
                     ],
                 );
+                for (name, t) in [
+                    ("xThreshold", &g.xthreshold),
+                    ("yThreshold", &g.ythreshold),
+                    ("zThreshold", &g.zthreshold),
+                ] {
+                    // The blank info of x and y is theirs already (`grid_infos`).
+                    let info = name == "zThreshold";
+                    super::threshold_checks(ctx, Some(c.node), name, t.as_ref(), info);
+                }
                 self.code(code::ATTRACT_GRID);
                 self.scalar(wiring, g.dx, 1.0);
                 self.scalar(wiring, g.dy, 1.0);
                 self.scalar(wiring, g.xoffset, 0.0);
                 self.scalar(wiring, g.yoffset, 0.0);
-                self.scalar(wiring, g.xthreshold, 0.2);
-                self.scalar(wiring, g.ythreshold, 0.2);
+                self.threshold(wiring, g.xthreshold, 0.2);
+                self.threshold(wiring, g.ythreshold, 0.2);
                 self.scalar(wiring, Some(g.includeGridlines), 0.0);
             }
             ComponentType::ConstrainToGraph => {
@@ -1418,6 +1546,17 @@ impl Program {
                             "What this `<{tag}>` constrains to is made as many times as a reader enters. While that makes none, it does nothing."
                         ),
                         &[("componentType", tag.into())],
+                    );
+                }
+                // Once for the constraint, not for each case it holds.
+                if c.component_type == ComponentType::AttractTo {
+                    let a = super::attract_to::Attrs::of(&c.record);
+                    super::threshold_checks(
+                        ctx,
+                        Some(c.node),
+                        "threshold",
+                        a.threshold.as_ref(),
+                        true,
                     );
                 }
                 let Targets { fixed, cases } = targets(ctx, &children, c.component_type.tag())?;
@@ -1465,7 +1604,10 @@ impl Program {
                     }
                 }
                 match threshold {
-                    Some(t) => self.scalar(wiring, t, 0.3),
+                    Some(t) => {
+                        super::threshold_checks(ctx, Some(c.node), "threshold", t.as_ref(), true);
+                        self.threshold(wiring, t, 0.3)
+                    }
                     None => self.code(f64::INFINITY),
                 }
                 self.code(angles.len() as f64);
@@ -1481,8 +1623,9 @@ impl Program {
                         a.constraints.len()
                     )));
                 };
+                super::threshold_checks(ctx, Some(c.node), "threshold", a.threshold.as_ref(), true);
                 self.code(code::ATTRACT_CONSTRAINT);
-                self.scalar(wiring, a.threshold, 0.5);
+                self.threshold(wiring, a.threshold, 0.5);
                 self.nested(ctx, wiring, std::slice::from_ref(inner))?;
             }
             ComponentType::ConstraintUnion => {
@@ -1538,7 +1681,7 @@ impl Program {
                 } else {
                     0.5
                 };
-                self.scalar(wiring, a.threshold, default);
+                self.threshold(wiring, a.threshold, default);
             }
         }
         self.targets(ctx, wiring, objects)

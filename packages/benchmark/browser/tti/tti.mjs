@@ -1,9 +1,9 @@
 // TTI of the prototype viewer (cells core) over a throttled network, cold
-// then warm cache. Drives browser/rust-viewer (?core=cells), served by
+// then warm cache. Drives browser/rust-viewer , served by
 // serve.mjs. Writes one JSON line per visit to .bench/tti/results.jsonl.
 // See METHOD.md, "The TTI layer".
 //
-// PAGE=embed drives the prototype's standalone build instead
+// PAGE=embed drives the standalone bundle instead
 // (browser/tti/embed.html, as a host page loads it); a `move` document
 // there is timed to its first render, since the page has no `__rust`.
 //
@@ -235,9 +235,7 @@ async function visit(context, doc, net, kind) {
     });
     const t = Date.now();
     await page.goto(
-        PAGE === "bench"
-            ? `${BASE}/rust/?core=cells`
-            : `${BASE}${PAGE_PATH}?doc=${doc}`,
+        PAGE === "bench" ? `${BASE}/rust/` : `${BASE}${PAGE_PATH}?doc=${doc}`,
         { waitUntil: "commit" },
     );
     const origin = await page.evaluate(() => performance.timeOrigin);

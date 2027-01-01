@@ -252,14 +252,6 @@ expectedFailures:
         fails:
             - 'no info at "vertices=\"$i\""'
             - 'no info at "vertices=\"$k\""'
-    cells:
-        ref: "#5779, #5180"
-        reason: "the list of the input's list gives no vertices, and no info at load where a reader could cause it"
-        fails:
-            - "after the load: renders t: vertices"
-            - 'no info at "vertices=\"$i\""'
-            - 'no info at "vertices=\"$k\""'
-            - "after step 1 (drag): renders t: vertices"
 ```
 
 ## Properties
@@ -335,11 +327,6 @@ expectedFailures:
         reason: "the length is NaN, and no warning at a point written with a blank coordinate"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
             - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
 ```
 

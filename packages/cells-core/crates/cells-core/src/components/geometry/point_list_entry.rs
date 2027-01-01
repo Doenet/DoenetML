@@ -89,6 +89,7 @@ fn item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
         z: Wire::missing(),
         numDimensions: Wire::constant(2.0),
         x4: Wire::missing(),
+        open: Wire::constant(0.0),
     }
 }
 

@@ -76,6 +76,8 @@ spec! {
                     <point name="c">(1, 1)</point>
                     <regularPolygon name="p" center="$c" vertices="(3,1)" circumRadius="7"/>
                   </graph>"#;
+        // The size the points give: a warning at `circumRadius` (#4071).
+        diagnostics["cells-attribute-ignored"]
         expect { "p[2].coords" = (0, 1.0 + 3f64.sqrt()), "p.circumradius" = 2 }
         // A whole drag moves the center's point.
         request { "p.center" = (2, 2), "p[1].coords" = (4, 2) }
@@ -144,6 +146,8 @@ spec! {
         doenet r#"<number name="k">5</number>
                   <graph><regularPolygon name="p" numVertices="$k"/></graph>
                   <mathInput name="n" bindValueTo="$p.numVertices"/>"#;
+        // A reader writes the count through the input (DIAGNOSTICS-2.9).
+        diagnostics["cells-setting-default"]
         expect { "p.numVertices" = 5 }
         request { "n.value" = 8 }
         expect { "k.value" = 8, "p.numVertices" = 8, "p[3].coords" = (0, 1) }

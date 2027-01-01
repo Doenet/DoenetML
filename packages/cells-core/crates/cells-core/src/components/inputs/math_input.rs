@@ -426,7 +426,7 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // One reference alone is a binding the record read (a list's is
         // none), not an expression.
         && !matches!(ctx.math_tokens(&nodes).ok(), Some((toks, _)) if matches!(toks[..], [Token::Cell(_)]))
-        && let Some(id) = ctx.content_math(&nodes)
+        && let Some(id) = ctx.nodes_math(&nodes)
     {
         let (value, expr) = formula(ctx, &mut wiring, id, &nodes);
         planned(&mut wiring, min_width, value, expr, defaults);
@@ -1168,8 +1168,8 @@ fn words(text: &Option<String>) -> Vec<String> {
 }
 
 /// The names of `additionalFunctionNames` and `resetFunctionNames` that
-/// are no function name, each attribute's in one warning at it
-/// (doenet-w0082), as the current core's `isValidMathQuillFunctionName`
+/// are no function name, each attribute's in one error at it, left out
+/// (doenet-w0082, ATTRIBUTES-1.1, #5115), as the current core's `isValidMathQuillFunctionName`
 /// reads a name: letters and dashes, at least two before an optional
 /// `|` and what a screen reader says. `resetFunctionNames` replaces the
 /// others, so `additionalFunctionNames` beside it is not read.
@@ -1194,7 +1194,7 @@ fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
         }
         let quoted: Vec<String> = invalid.iter().map(|n| format!("'{n}'")).collect();
         let names = quoted.join(", ");
-        ctx.warn_at_attribute(
+        ctx.error_at_attribute(
             attribute,
             "doenet-w0082",
             &format!(

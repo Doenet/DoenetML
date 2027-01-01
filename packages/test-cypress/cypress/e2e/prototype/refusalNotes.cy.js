@@ -14,7 +14,6 @@ describe("Prototype refusal notes", () => {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <numberInput name="n" value="2"><label>n</label></numberInput>
     <repeatForSequence name="a" length="$n" maxNumber="1e9">

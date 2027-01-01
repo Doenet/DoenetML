@@ -32,7 +32,7 @@ describe(
     `;
 
             cy.window().then(async (win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#a").should("have.text", "a"); //wait for page to load
@@ -80,7 +80,7 @@ describe(
     `;
 
             cy.window().then(async (win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             const maths = (values) => values.map(toMathJaxString).join(", ");
@@ -109,7 +109,7 @@ describe(
     `;
 
             cy.window().then(async (win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#ps").should("have.text", "Sorted: 1, 4, 5.");

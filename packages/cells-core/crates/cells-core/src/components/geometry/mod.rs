@@ -306,8 +306,10 @@ pub(crate) mod attract_to {
             0.5
         };
         let mut wiring = ElemWiring::of(ComponentType::AttractTo);
+        let threshold_t =
+            super::read_back_threshold(&mut wiring, attr::threshold, a.threshold, default);
         wiring.set_planned(Planned {
-            threshold: super::read_back(a.threshold, default),
+            threshold: threshold_t,
             relativeToGraphScales: Wire::constant(f64::from(a.relativeToGraphScales)),
         });
         Ok(wiring)
@@ -321,6 +323,176 @@ fn read_back(source: Option<Source>, default: f64) -> Wire {
     match source {
         Some(s) => s.into(),
         None => Wire::constant(default),
+    }
+}
+
+/// A threshold read back as [`read_back`] does, a negative one read as not
+/// written, and one asked for refused (INTERACTION-2.5, #5605).
+fn read_back_threshold(
+    wiring: &mut ElemWiring,
+    id: Attr,
+    source: Option<Source>,
+    default: f64,
+) -> Wire {
+    match Wire::attr(id, source) {
+        Some(w) => {
+            let p = wiring.hidden_wire(w);
+            Source::computed_k(OpSpec::NonNegTo, p, default).into()
+        }
+        None => Wire::constant(default),
+    }
+}
+
+/// What a setting of a drawing takes (#5234): a finite number, or one
+/// other than 0 (a spacing, `dx`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Takes {
+    /// A finite number.
+    Number,
+    /// A number, infinite too (a curve's `parMin`).
+    Extended,
+    /// A number other than 0.
+    NonZero,
+}
+
+impl Takes {
+    /// Whether `v` is one it takes.
+    fn takes(self, v: f64) -> bool {
+        match self {
+            Takes::Number => v.is_finite(),
+            Takes::Extended => !v.is_nan(),
+            Takes::NonZero => v.is_finite() && v != 0.0,
+        }
+    }
+}
+
+/// Whether setting `name` holds for good a value it doesn't [`Takes`]:
+/// then an error where written, a warning where a reference gives it
+/// (DIAGNOSTICS-2.8, #5234). One written empty has its warning already.
+pub(crate) fn refuse_untaken(ctx: &mut PlanCtx<'_, '_>, name: &str, takes: Takes) -> bool {
+    let Some(text) = ctx.attr_fixed_text(name) else {
+        return false;
+    };
+    if !text.trim().is_empty()
+        && !crate::compile::constant_math(text.trim()).is_some_and(|v| takes.takes(v))
+    {
+        let literal = ctx
+            .written_attr_nodes(name)
+            .is_some_and(|nodes| ctx.literal_text(&nodes).is_some());
+        let (wants, wanted) = match takes {
+            Takes::Number | Takes::Extended => ("a number", "number"),
+            Takes::NonZero => ("a number other than 0", "nonZero"),
+        };
+        let message = format!(
+            "`{name}` can't be `{}`, so it is ignored. It takes {wants}.",
+            text.trim()
+        );
+        let args = [
+            ("attribute", name.to_string()),
+            ("value", text.trim().to_string()),
+            ("wanted", wanted.to_string()),
+        ];
+        let code = "cells-bad-attribute-value";
+        if literal {
+            ctx.error_at_attribute(name, code, &message, &args);
+        } else {
+            ctx.warn_at_attribute(name, code, &message, &args);
+        }
+        return true;
+    }
+    false
+}
+
+/// A setting `name` of a drawing written as `written`, as the drawing
+/// uses it: the value where it [`Takes`] it, else `default`, the default
+/// when none is written; a reader's value too, read as not written while
+/// it is one it doesn't take (DIAGNOSTICS-2.8, #5234). One the DoenetML
+/// fixes that it doesn't take is an error where written, a warning where
+/// a reference gives it; one written empty has its warning already.
+pub(crate) fn setting(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    name: &str,
+    written: Option<Source>,
+    default: f64,
+    takes: Takes,
+) -> Wire {
+    let Some(written) = written else {
+        return Wire::constant(default);
+    };
+    refuse_untaken(ctx, name, takes);
+    // Each step inverts, so a change asked of the setting writes what it
+    // reads, a value it takes.
+    let x = wiring.hidden(written);
+    let x = match takes {
+        Takes::Number | Takes::Extended => x,
+        Takes::NonZero => wiring.hidden(Source::computed_k(OpSpec::ZeroTo, x, default)),
+    };
+    Source::computed_k(OpSpec::FiniteTo, x, default).into()
+}
+
+/// The diagnostics of threshold `name` of node `node`, a point's
+/// constraint or a member the element plans, written with `source`: one
+/// the DoenetML fixes negative, an error where written, a warning where a
+/// reference gives it; one a reader can make negative, an info at load
+/// (INTERACTION-2.5, DIAGNOSTICS-2.9, #5605). Either way it is read as not
+/// written while it is negative. `reader_info` is false where the
+/// attribute has its info already, as one a reader may leave blank.
+pub(crate) fn threshold_checks(
+    ctx: &mut PlanCtx<'_, '_>,
+    node: Option<crate::dast::NodeId>,
+    name: &str,
+    source: Option<&Source>,
+    reader_info: bool,
+) {
+    let Some(source) = source else { return };
+    let fixed = match node {
+        Some(node) => ctx.attr_fixed_text_of(node, name),
+        None => ctx.attr_fixed_text(name).map(|text| {
+            let literal = ctx
+                .written_attr_nodes(name)
+                .is_some_and(|nodes| ctx.literal_text(&nodes).is_some());
+            (text, literal)
+        }),
+    };
+    if let Some((text, literal)) = fixed
+        && let Some(v) = crate::compile::constant_math(text.trim())
+    {
+        if v < 0.0 {
+            let message = format!(
+                "`{name}` can't be `{}`, so it is ignored. It takes a number 0 or more.",
+                text.trim()
+            );
+            let args = [
+                ("attribute", name.to_string()),
+                ("value", text.trim().to_string()),
+                ("wanted", "notNegative".to_string()),
+            ];
+            let code = "cells-bad-attribute-value";
+            match (node, literal) {
+                (Some(node), true) => ctx.error_at_attribute_of(node, name, code, &message, &args),
+                (Some(node), false) => {
+                    ctx.warn_at_attribute_of(node, Some(name), code, &message, &args)
+                }
+                (None, true) => ctx.error_at_attribute(name, code, &message, &args),
+                (None, false) => {
+                    ctx.warn_at_attribute(name, code, &message, &args);
+                }
+            }
+        }
+        return;
+    }
+    if reader_info && ctx.input_may_leave_invalid(source, |r| r >= 0.0).is_some() {
+        let message = format!(
+            "`{name}` is read from what a reader enters: while it is negative, it is read as not written"
+        );
+        let args =
+            crate::diagnostics::meanwhile_args(name, crate::diagnostics::Meanwhile::Unwritten);
+        let code = "cells-setting-default";
+        match node {
+            Some(node) => ctx.info_at_attribute_of(node, Some(name), code, &message, &args),
+            None => ctx.info_at_attribute(Some(name), code, &message, &args),
+        }
     }
 }
 
@@ -416,6 +588,12 @@ pub(crate) mod attract_to_grid {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let g = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::AttractToGrid);
+        let xthreshold_t =
+            super::read_back_threshold(&mut wiring, attr::xthreshold, g.xthreshold, 0.2);
+        let ythreshold_t =
+            super::read_back_threshold(&mut wiring, attr::ythreshold, g.ythreshold, 0.2);
+        let zthreshold_t =
+            super::read_back_threshold(&mut wiring, attr::zthreshold, g.zthreshold, 0.2);
         wiring.set_planned(Planned {
             dx: super::read_back(g.dx, 1.0),
             dy: super::read_back(g.dy, 1.0),
@@ -423,9 +601,9 @@ pub(crate) mod attract_to_grid {
             xOffset: super::read_back(g.xoffset, 0.0),
             yOffset: super::read_back(g.yoffset, 0.0),
             zOffset: super::read_back(g.zoffset, 0.0),
-            xThreshold: super::read_back(g.xthreshold, 0.2),
-            yThreshold: super::read_back(g.ythreshold, 0.2),
-            zThreshold: super::read_back(g.zthreshold, 0.2),
+            xThreshold: xthreshold_t,
+            yThreshold: ythreshold_t,
+            zThreshold: zthreshold_t,
             includeGridlines: g.includeGridlines.into(),
         });
         Ok(wiring)
@@ -583,8 +761,10 @@ pub(crate) mod attract_to_constraint {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let a = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::AttractToConstraint);
+        let threshold_t =
+            super::read_back_threshold(&mut wiring, attr::threshold, a.threshold, 0.5);
         wiring.set_planned(Planned {
-            threshold: super::read_back(a.threshold, 0.5),
+            threshold: threshold_t,
         });
         Ok(wiring)
     }

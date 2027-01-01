@@ -13,7 +13,7 @@
  * due from a replaced core does not hold back the next one's"). They hold
  * back `DoenetViewer`'s Comlink messages (`controlCoreMessages`), which the
  * prototype's cells worker doesn't use; its own races are covered by
- * `doenetml-prototype/test/text-input.test.tsx`.
+ * `doenetml/test/text-input.test.tsx`.
  */
 import {
     knownFailure,

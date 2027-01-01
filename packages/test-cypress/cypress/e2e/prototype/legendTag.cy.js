@@ -118,7 +118,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <legend> <label><m>A = $sideA.length</m></label> </legend>
@@ -138,7 +137,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <function name="f" styleNumber="10">x^2</function>
@@ -177,7 +175,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <function name="f" styleNumber="10">x^2</function>
@@ -218,7 +215,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <function name="f">x^2</function>
@@ -244,7 +240,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <point name="P" styleNumber="10">(1,1)</point>
@@ -312,7 +307,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <function name="f">x^2</function>
@@ -346,7 +340,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <function name="f">x^2</function>
@@ -423,7 +416,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <function name="f">x^2</function>
@@ -468,7 +460,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <mathInput name="mi" prefill="2" />
     <graph>
@@ -524,7 +515,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <mathInput name="mi" prefill="2" />
     <graph>
@@ -563,7 +553,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph xMin="-100" xMax="0" yMin="-10" yMax="10">
         <function name="f">x^2</function>
@@ -590,7 +579,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <textInput name="ti" prefill="short" />
     <graph>
@@ -627,7 +615,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <mathInput name="mi" prefill="x" />
     <graph>
@@ -674,7 +661,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <booleanInput name="bi" prefill="false" />
     <graph>
@@ -712,7 +698,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <booleanInput name="bi" prefill="true" />
     <graph>
@@ -782,7 +767,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <function name="f" styleNumber="10">x^2</function>
@@ -834,7 +818,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         // color of the object it labels, and does so by being repainted rather
         // than rebuilt: each is still the object it was.
         cy.window().then((win) => {
-            win.postMessage({ usePrototype: true, darkMode: "dark" }, "*");
+            win.postMessage({ darkMode: "dark" }, "*");
         });
         cy.get('[data-theme="dark"]').should("exist");
 
@@ -860,7 +844,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <mathInput name="n" prefill="2" />
     <graph>
@@ -919,7 +902,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <mathInput name="lay" prefill="1" />
     <graph>
@@ -959,7 +941,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <function name="f" styleNumber="10">x^2</function>
@@ -987,7 +968,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <booleanInput name="hideLegend" />
     <graph>
@@ -1033,7 +1013,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <mathInput name="xMax" prefill="10" />
     <graph xMin="0" xMax="$xMax" yMin="-10" yMax="10">
@@ -1069,7 +1048,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 <mathInput name="w" prefill="450" />
 <graph width="$w" xMin="0" xMax="10" yMin="-10" yMax="10">
@@ -1119,7 +1097,6 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <mathInput name="xMax" prefill="10" />
     <mathInput name="w" prefill="450" />

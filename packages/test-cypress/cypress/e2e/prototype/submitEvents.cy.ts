@@ -1,6 +1,6 @@
 /**
  * `events/submitEvents.cy.ts` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 import { cesc } from "@doenet/utils";
 
@@ -57,7 +57,6 @@ describe("Prototype Submit Event Tests", { tags: ["@group3"] }, function () {
 
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -101,7 +100,6 @@ describe("Prototype Submit Event Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                     answerResponseCounts,
                 },

@@ -132,13 +132,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<m>z <section><p>w</p></section></m>"'
             - 'after the load: unexpected warning doenet-w0107 at "<me>x <p>y</p></me>"'
             - 'after the load: unexpected warning doenet-w0107 at "<mrow>x <p>y</p></mrow>"'
-    cells:
-        ref: "#4304"
-        reason: "a block tag in typeset math is drawn as text in it, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<p>y</p>"'
-            - 'after the load: no warning at "<section><p>w</p></section>"'
 ```
 
 ### m.answer: an `<answer>` in typeset math isn't drawn, with a warning

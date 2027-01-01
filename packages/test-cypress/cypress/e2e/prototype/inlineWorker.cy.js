@@ -2,7 +2,7 @@
  * The prototype's single-file build (`doenetml-inline-worker.js`), whose
  * cells worker and WASM come inlined in its script, for a host that cannot
  * serve `/doenetml-worker/` (the VS Code extension's preview). The page
- * (`prototype-inline-worker.html`) draws what the test posts; the document
+ * (`inline-worker.html`) draws what the test posts; the document
  * must load and run without a request for any worker file.
  */
 describe(
@@ -12,7 +12,7 @@ describe(
         beforeEach(() => {
             cy.clearIndexedDB();
             cy.intercept("**/doenetml-worker/**").as("workerFile");
-            cy.visit("/prototype-inline-worker.html");
+            cy.visit("/inline-worker.html");
             cy.get("#waiting").should("exist");
         });
 

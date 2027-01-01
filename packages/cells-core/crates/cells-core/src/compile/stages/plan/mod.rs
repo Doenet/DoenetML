@@ -39,6 +39,7 @@ pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
 pub(crate) use ctx::{Reached, Written};
 pub(crate) use display::constant_math;
+pub(crate) use display::{is_setting_word, text_not_a_word};
 pub(crate) use items::ItemCtx;
 use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
@@ -91,6 +92,11 @@ struct Planning<'a> {
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
     flags_named: [bool; 3],
+    /// Whether the source names, in a reference anywhere, a prop that takes
+    /// no change (`PropDef::takes_no_change`, `$m.format`): where it does
+    /// not, no request can reach one, and it needs no hold. Read once: a
+    /// scan of the whole source.
+    unchanging_named: bool,
     /// Per flag of [`HOLD_PROPS`], whether the source writes it as an
     /// attribute anywhere (`fixed="true"`), read once: what is planned per
     /// reference must not scan the document again.
@@ -117,6 +123,14 @@ struct Planning<'a> {
     /// Whether a reference names an `anchor`, which is then planned outside
     /// a graph too.
     anchor_named: bool,
+    /// The elements outside a graph that a graph draws by a reference (an
+    /// extend in a graph, or a bare `$name` there), whose anchor is then
+    /// planned (graph.anchor, INHERITANCE-2.4, #5828); found on the first
+    /// anchor planned outside a graph.
+    drawn_by_reference: Option<HashSet<(TemplateId, ElemId)>>,
+    /// What each collect in a graph collects from: what is under it is
+    /// drawn there, its anchor planned (#5828).
+    collected_for_graphs: Vec<(TemplateId, ElemId)>,
     /// Whether the source has an input: where it has none, nothing reads
     /// what a reader enters, and no chain of references is followed to
     /// find one (DIAGNOSTICS-2.9).
@@ -267,6 +281,10 @@ impl<'a> Planning<'a> {
         reads: Vec<Read>,
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
+        let unchanging_named = ComponentType::ALL
+            .iter()
+            .flat_map(|ty| ty.prop_defs())
+            .any(|d| d.takes_no_change && rd.dast.mentions_part(d.name));
         let flags_written = HOLD_PROPS.map(|name| rd.dast.writes_attr(name));
         let hidden_named = rd.dast.mentions_part("hidden");
         // A request to `hidden` sets `hide` (INTERACTION-1.2, #4771).
@@ -288,6 +306,7 @@ impl<'a> Planning<'a> {
             style_written,
             style_named: style::named_with(rd.dast, "styleNumber"),
             flags_named,
+            unchanging_named,
             flags_written,
             flag_holders: HOLD_PROPS.map(|name| style::named_with(rd.dast, name)),
             hide_named,
@@ -296,6 +315,8 @@ impl<'a> Planning<'a> {
             digits_said,
             settings_said,
             anchor_named,
+            drawn_by_reference: None,
+            collected_for_graphs: Vec::new(),
             entry_flag_depth: 0,
             rd: Rows::new(rd),
             parsed,
@@ -1122,6 +1143,23 @@ impl<'a> Planning<'a> {
             let node = self.ar.refs[p.index()].node;
             *self.ar.ref_mut(p) = RefPlan::nothing(node);
         }
+        // A value's tag made from a box or a prop of one (`<text
+        // extend="$bad"/>`, `<integer extend="$s.numItems"/>`, each in
+        // error), writing nothing of its own, is made from nothing:
+        // missing, the error only at its cause (DIAGNOSTICS-2.4,
+        // DIAGNOSTICS-2.5, #5023, #5816), as a reference to it is.
+        if let Some(p) = self.rd.own_row(t, e).extend
+            && !planned_as.container()
+            && crate::components::PropType::Is(planned_as)
+                .value_kind()
+                .is_some()
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && self.tables[rt.index()].is_box(re)
+            && self.writes_nothing_of_its_own(t, e)
+        {
+            let node = self.ar.refs[p.index()].node;
+            *self.ar.ref_mut(p) = RefPlan::nothing(node);
+        }
         let mut r = self
             .plan_elem_body(t, e)
             .and_then(|()| self.check_ports(t, e));
@@ -1790,8 +1828,15 @@ impl<'a> Planning<'a> {
         // the source's (REFERENCES-1.9); one made from its attributes (a
         // `<sequence>`) does not.
         let kind = ty.def().children.kind;
+        // A value made from a list of its children (a `<max>`, an `<and>`)
+        // is a value, made from its content, as a `<math>` is (#5737).
+        let is_value = |w: crate::components::ComponentType| {
+            w.typing()
+                .is_some_and(|t| t.kind == crate::components::types::TypeKind::Value)
+        };
+        let value_of_list = kind == ChildrenKind::List && is_value(ty);
         let written_list = crate::components::ComponentType::from_tag(d.str(row.node))
-            .is_some_and(|w| w.def().children.kind == ChildrenKind::List);
+            .is_some_and(|w| w.def().children.kind == ChildrenKind::List && !is_value(w));
         // A sort or a shuffle makes its items itself: an extend is the same
         // items, and takes no more; a piecewise function is made of the
         // functions in it, as they are.
@@ -1819,6 +1864,7 @@ impl<'a> Planning<'a> {
             });
         }
         let makes_value = orders
+            || value_of_list
             || !written_list
                 && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
                     || ty.is_notation()
@@ -1826,8 +1872,8 @@ impl<'a> Planning<'a> {
         if !ty.reads_no_text() && !makes_value {
             return Ok(());
         }
-        let value_content =
-            !written_list && matches!(kind, ChildrenKind::Math | ChildrenKind::Value);
+        let value_content = value_of_list
+            || !written_list && matches!(kind, ChildrenKind::Math | ChildrenKind::Value);
         // One a group of its children takes (a point's `<constrainToGrid>`)
         // is no content: an element no group takes is (ADR 0113).
         let group_takes = |tag: &str| {
@@ -2159,17 +2205,18 @@ impl<'a> Planning<'a> {
             ElemShape::ByType(_) if let Some(m) = component_type.def().machinery => {
                 self.plan_machinery(t, e, m)
             }
+            // Written attributes that can't work together refuse the
+            // element, boxed (DIAGNOSTICS-1.2).
+            ElemShape::ByType(_)
+                if let Some(refuses) = component_type.def().refuses
+                    && let node = self.rd.own_row(t, e).node
+                    && node != NodeId::NONE
+                    && let Some(error) = refuses(self.rd.dast, node) =>
+            {
+                Err(error)
+            }
             ElemShape::ByType(extend) => match Self::planner(component_type) {
                 Planner::Props => {
-                    // Written attributes that can't work together refuse
-                    // the element, boxed (DIAGNOSTICS-1.2).
-                    let node = self.rd.own_row(t, e).node;
-                    if let Some(refuses) = component_type.def().refuses
-                        && node != NodeId::NONE
-                        && let Some(error) = refuses(self.rd.dast, node)
-                    {
-                        return Err(error);
-                    }
                     self.plan_attrs(t, e, extend)?;
                     // A repeat's `valueName` and `indexName` make hidden
                     // elements in its body, which its table cannot say.
@@ -2362,12 +2409,16 @@ impl<'a> Planning<'a> {
                 (p, max)
             }
             _ => {
-                let m = self
-                    .rd
-                    .dast
-                    .attr(node, attr)
-                    .and_then(|a| self.rd.single_macro(a))
-                    .ok_or(Error::BadCollect)?;
+                // Written with other than one reference (`from="$v $w"`),
+                // it is the attribute's error (DIAGNOSTICS-2.8, #5519).
+                let written = self.rd.dast.attr(node, attr);
+                let m =
+                    written
+                        .and_then(|a| self.rd.single_macro(a))
+                        .ok_or_else(|| match written {
+                            Some(a) => Error::BadCollect.at_attr(self.rd.dast.attr_name(a)),
+                            None => Error::BadCollect,
+                        })?;
                 let p = match self.container_in_one_case(t, scope, m) {
                     Some(p) => p,
                     None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
@@ -2391,7 +2442,18 @@ impl<'a> Planning<'a> {
             props[pi] = self.collect_hide(t, e);
         }
         if let Some(pi) = own_type.prop_index("maxNumber") {
-            props[pi] = Source::constant(self.collect_max(max_node)?);
+            // Its own `maxNumber`'s references are read where it stands.
+            let own = (max_node == node).then_some(scope);
+            let source = self.collect_max(t, e, max_node, own)?;
+            // A number, as math such as `2$m` gives one (#3832).
+            props[pi] = match source {
+                Source::Flow(Flow::Math(id)) if !self.ar.arena.is_numeric(id) => {
+                    let held = Port::table(props.len());
+                    props.push(Source::sym_expr(id, crate::program::Post::None));
+                    Source::computed(OpSpec::Sym(crate::program::SymKind::Evaluate), vec![held])
+                }
+                source => source,
+            };
         }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.from = Some(p);
@@ -2562,28 +2624,87 @@ impl<'a> Planning<'a> {
         self.repeat_hide(t, e)
     }
 
-    /// A collect's `maxNumber`: a literal number, since how many it
-    /// gathers is the document's structure; NaN for no maximum.
-    fn collect_max(&mut self, el: NodeId) -> Result<f64> {
+    /// A collect's `maxNumber`: a literal number, or one reference, whose
+    /// value can change, and how many it gathers with it (#3832); NaN for
+    /// no maximum.
+    fn collect_max(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+        scope: Option<ElemId>,
+    ) -> Result<Source> {
         let d = self.rd.dast;
         let Some(a) = d.attr(el, "maxNumber") else {
-            return Ok(crate::compile::ir::NO_VALUE);
+            return Ok(Source::constant(crate::compile::ir::NO_VALUE));
         };
-        let text = self.rd.attr_text(a).ok_or_else(|| {
-            Error::Banned(
-                "'maxNumber' of a <collect> must be a literal number: how many it gathers is the document's structure".into(),
-            )
-        })?;
+        let Some(text) = self.rd.attr_text(a) else {
+            // One of the collect it is made from, read where that stands.
+            let Some(scope) = scope else {
+                return Err(Error::Unsupported(
+                    "a <collect> made from another whose 'maxNumber' is a reference".into(),
+                ));
+            };
+            let nodes = d.attr_children(a).to_vec();
+            let value = self.rd.value_children(&mut self.ar, t, scope, nodes)?;
+            let source =
+                self.plan_value_children(t, e, scope, &value, attrs::TextRead::default())?;
+            // What a reader enters can make it gather nothing: an info at
+            // load (DIAGNOSTICS-2.9).
+            if self.reads_an_input(t, &source) {
+                let mut info = crate::Diagnostic::info(
+                    "cells-parameter-may-empty",
+                    Some(el),
+                    "`maxNumber` is read from what a reader enters, which can make this `<collect>` gather nothing.".into(),
+                );
+                info.attribute = Some("maxNumber".into());
+                info.args = crate::diagnostics::texts(vec![
+                    ("attribute", "maxNumber".into()),
+                    ("componentType", "collect".into()),
+                ]);
+                self.ar.report(info);
+            }
+            return Ok(source);
+        };
         match text.trim().parse::<f64>() {
             // Written as 0, which can't be used: lint's error at it, and
             // read as not written (DIAGNOSTICS-2.8, #5234).
-            Ok(0.0) => Ok(crate::compile::ir::NO_VALUE),
-            Ok(v) if !v.is_nan() => Ok(v),
+            Ok(0.0) => Ok(Source::constant(crate::compile::ir::NO_VALUE)),
+            Ok(v) if !v.is_nan() => Ok(Source::constant(v)),
             _ => Err(Error::BadValue {
                 attr: "maxNumber".into(),
                 text: text.trim().into(),
             }),
         }
+    }
+
+    /// Whether value `source` reads an input directly, or a value of one
+    /// a reader sets, as `PlanCtx::input_read_by` finds one.
+    fn reads_an_input(&mut self, t: TemplateId, source: &Source) -> bool {
+        let refs: Vec<RefId> = match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, _))) => vec![*p],
+            Source::Flow(Flow::Op(_, args)) => args
+                .iter()
+                .filter_map(|a| match a {
+                    Arg::Ref(p, _) => Some(*p),
+                    _ => None,
+                })
+                .collect(),
+            Source::Flow(Flow::Math(id)) => {
+                let mut refs = Vec::new();
+                self.ar.arena.cell_leaves(*id, &mut refs);
+                refs
+            }
+            _ => Vec::new(),
+        };
+        refs.into_iter()
+            .any(|p| match self.ar.refs[p.index()].prop {
+                Some(prop) => {
+                    prop.of.is_input() && ctx::READER_SET.contains(&&*prop.of.sel_name(prop.sel))
+                }
+                None => (self.rd.ref_target_type(&self.ar, t, p).ok().flatten())
+                    .is_some_and(|ty| ty.is_input()),
+            })
     }
 
     /// What the element's own `Component` and `After` attributes name, and
@@ -2670,6 +2791,9 @@ impl<'a> Planning<'a> {
                 // Past an end the DoenetML fixes, it names nothing to act on
                 // or wait for: an error at it (DIAGNOSTICS-2.7, #4696).
                 self.error_past_fixed_end(t, p);
+                if decl.kind == crate::components::AttrKind::After(crate::components::Event::Act) {
+                    self.check_waits_on_an_act(t, node, decl.name, p);
+                }
                 links.push((i as u16, p));
                 if decl.kind == crate::components::AttrKind::Component {
                     break;
@@ -2678,6 +2802,42 @@ impl<'a> Planning<'a> {
         }
         self.tables[t.index()].plans[e.index()].links = links;
         Ok(())
+    }
+
+    /// An error at attribute `attr` of `node` (`triggerWith`) where `p`
+    /// names a value that is no action or input, so nothing it does is
+    /// an act to wait on (DIAGNOSTICS-2.8, #5234).
+    fn check_waits_on_an_act(&mut self, t: TemplateId, node: NodeId, attr: &str, p: RefId) {
+        if self.ar.refs[p.index()].names_nothing() || self.ar.refs[p.index()].prop.is_some() {
+            return;
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return;
+        };
+        let ty = self.rd.referent_row(rt, re).component_type;
+        let acts = ty
+            .def()
+            .actions
+            .iter()
+            .any(|a| a.event == crate::components::Event::Act);
+        if crate::components::PropType::Is(ty).value_kind().is_none() || ty.is_input() || acts {
+            return;
+        }
+        crate::compile::diagnostics::error_at_attr_with(
+            &mut self.ar,
+            node,
+            attr,
+            "cells-bad-attribute-value",
+            &format!(
+                "`{attr}` names a `<{}>`, which is no action or input: nothing it does triggers this.",
+                ty.tag()
+            ),
+            vec![
+                ("attribute", attr.to_string()),
+                ("wanted", "trigger".to_string()),
+                ("componentType", ty.tag().to_string()),
+            ],
+        );
     }
 
     /// A diagnostic at `<label>` `node` whose `for` is `p` when what it
@@ -2777,7 +2937,11 @@ impl<'a> Planning<'a> {
             }
             // A copy's clone of a list written whole: a list of its own,
             // of what that loads with (#4438).
-            if self.rd.held_copy(t, e).is_some() {
+            let list = self.rd.held_copy(t, e).or(self.rd.linked_list(t, e));
+            if let Some(from) = list {
+                // Shown by the settings of the one it is of (LISTS-1.5).
+                self.tables[t.index()].plans[e.index()]
+                    .set_settings(Some(SettingsOf { from, entry: None }));
                 return Ok(ElemShape::ByType(None));
             }
             // A repeat rebuilt in a copied container (COPIES-1.10) is

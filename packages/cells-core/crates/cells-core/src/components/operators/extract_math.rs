@@ -41,6 +41,9 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: echo("true"),
+        // What a full simplify of its value assumes, as written, else the
+        // blank, as a `<math>`'s (ADR 0102); made only where read.
+        assumptions: by_planner { derived, expr_of: assumptions },
         // Whether its value is compared in any order, as a `<math>`'s: as
         // written, else a sole reference child's (ADR 0104).
         unordered: display,
@@ -61,6 +64,8 @@ component! {
         expand: On,
         createVectors: On,
         createIntervals: On,
+        // What a full simplify of its value assumes (ADR 0102).
+        assumptions: Math,
         r#type: Text,
         operandNumber: Scalar,
         argumentNumber: Scalar,
@@ -135,23 +140,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 OpSpec::Sym(SymKind::ExtractMath { what }),
                 vec![held, number],
             );
-            over_math::done_after(
+            over_math::done_after_assuming(
                 ctx,
                 &mut wiring,
                 part,
                 attrs.simplify.as_deref(),
                 attrs.expand,
                 (attrs.createVectors, attrs.createIntervals),
-            )
+                attrs.assumptions.as_deref(),
+            )?
         }
-        None => Wire::absent(),
+        None => (Wire::absent(), Wire::absent()),
     };
+    let (expr, assumptions) = expr;
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());
     wiring.set_planned(Planned {
         expr,
         value,
         operandNumber: operand_number,
         argumentNumber: argument_number,
+        assumptions,
     });
     Ok(wiring)
 }

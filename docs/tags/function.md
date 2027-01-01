@@ -118,13 +118,6 @@ expect: { showsOf: [{ name: p, shows: "36, 36, 0" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "6, 6, 6" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "36, 36, 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#5205"
-        reason: "the function in a case not shown is used"
-        fails:
-            - "after the load: p shows"
-            - "after step 2 (setBoolean): p shows"
 ```
 
 ```yaml case
@@ -154,15 +147,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<sequence to=\"3\"/>"'
             - 'unexpected warning doenet-w0203 at "<shuffle>1 2 3</shuffle>"'
             - 'unexpected warning doenet-w0203 at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
-    cells:
-        ref: "#3311, #5208"
-        reason: "no error, and no error box; read as a tuple, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "<list type=\"number\">3 1 2</list>"'
-            - 'no error at "<sequence to=\"3\"/>"'
-            - 'no error at "<shuffle>1 2 3</shuffle>"'
-            - 'no error at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
 ```
 
 ```yaml case
@@ -422,13 +406,6 @@ expect:
         - { name: p, shows: "2 3 6|2 3 6|2 3 6|2 3 6|3 6|2 2" }
         - { name: r, shows: "3 6|2 0 2" }
         - { name: q, shows: "x x s s" }
-expectedFailures:
-    cells:
-        ref: "#5204"
-        reason: "a blank in another variable"
-        fails:
-            - "after the load: p shows"
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -500,14 +477,6 @@ expect:
     showsOf:
         - { name: p, shows: "15|＿ -1" }
         - { name: q, shows: "x, y, z, x_{4}" }
-expectedFailures:
-    cells:
-        ref: "#5206"
-        reason: "a warning that the function takes 3 inputs"
-        fails:
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(5,3,7,1)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$g(-5,2,7,-4)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$g(-5,2,7,-5)"'
 ```
 
 ```yaml case
@@ -530,16 +499,6 @@ expectedFailures:
             - 'after the load: no info at "$$f(1,2)"'
             - 'after step 2 (typeMath): no info at "$$f(1)"'
             - 'after step 3 (reload): no info at "$$f(1)"'
-    cells:
-        ref: "#5383, #5180"
-        reason: "numInputs keeps its first value; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numInputs=\"$n\""'
-            - 'no info at "$$f(1,2)"'
-            - 'no info at "$$f(1)"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (reload): p shows"
 ```
 
 ```yaml case
@@ -553,17 +512,6 @@ doenetML: |
     </setup>
     <p name="p">$f.numInputs|$$f(3,1)|$$g(5,2)</p><p name="q">$k.numInputs|$$h(3,1)|$$k(5,2)</p><p name="r">$j.numInputs|$$j(1,2)</p>
 expect: { showsOf: [{ name: p, shows: "2|(4, 2)|(7, 3)" }, { name: q, shows: "2|(4, 2)|(7, 3)" }, { name: r, shows: "2|3" }] }
-expectedFailures:
-    cells:
-        ref: "#5383"
-        reason: "a numInputs computed from a value is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-banned at "<function name=\"f\" numInputs=\"$f.numOutputs\" variables=\"x y\">(x+y, x-y)</function>"'
-            - 'after the load: unexpected error cells-banned at "<function name=\"h\" numInputs=\"$k.numOutputs\" variables=\"x y\">(x+y, x-y)</function>"'
-            - 'after the load: unexpected error cells-banned at "<function name=\"j\" numInputs=\"$v.numOutputs\">x+y</function>"'
 ```
 
 ```yaml case
@@ -615,16 +563,6 @@ expectedFailures:
             - 'after the load: no info at "$$f(9,9)"'
             - 'after step 2 (typeMath): no info at "$$f(9,9)"'
             - 'after step 1 (typeMath): no info at "$$f(0.5)"'
-    cells:
-        ref: "#5383, #5180"
-        reason: "numInputs keeps its first value, so the domain is an error; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numInputs=\"$n\""'
-            - 'no info at "domain=\"(0,1)\""'
-            - 'no info at "$$f(9,9)"'
-            - 'no info at "$$f(0.5)"'
-            - 'unexpected error doenet-w0039 at "domain=\"(0,1)\""'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -679,13 +617,6 @@ doenetML: |
     <p name="p">$$g(3,5), $$g3(1,2,3,4), $$gy(3,5)</p>
     <p name="q">$g.variables|$g3.variables|$gy.variables</p>
 expect: { showsOf: [{ name: p, shows: "9, 6, 9" }, { name: q, shows: "x, y|x, y, z, x_{4}|y, x_{2}" }] }
-expectedFailures:
-    cells:
-        ref: "#5206"
-        reason: "the source's variables are replaced"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -710,12 +641,6 @@ expectedFailures:
         reason: "the domain of a function of one variable is ignored"
         fails:
             - "after the load: q shows"
-    cells:
-        ref: "#5206"
-        reason: "the domain is ignored"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -734,11 +659,6 @@ expectedFailures:
         reason: "the document stops at the evaluation"
         fails:
             - "does not load"
-    cells:
-        ref: "#5206"
-        reason: "the domain is ignored"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -760,12 +680,11 @@ expectedFailures:
             - 'no info at "variables=\"$v\""'
     cells:
         ref: "#5835"
-        reason: "both counts are 1"
+        reason: "numInputs is 1"
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ### function.outputs: a formula that is a tuple or a vector gives the function several outputs
@@ -820,11 +739,6 @@ expectedFailures:
         fails:
             - 'no info at "numOutputs=\"$n\""'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numOutputs=\"$n\""'
 ```
 
 ```yaml case
@@ -842,13 +756,6 @@ expectedFailures:
     js:
         ref: "#3949, #5422"
         reason: "no info at load where a reader could cause it, and the count is taken as it is"
-        fails:
-            - 'no info at "numOutputs=\"2\""'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-    cells:
-        ref: "#5180, #5422"
-        reason: "no info at load where a reader could cause it, and numOutputs gives the count written"
         fails:
             - 'no info at "numOutputs=\"2\""'
             - "after step 1 (typeMath): p shows"
@@ -890,16 +797,6 @@ expectedFailures:
             - 'after the load: no error at "numOutputs=\"2\""'
             - 'after the load: no error at "numOutputs=\"0\""'
             - 'after the load: unexpected warning doenet-w0249 at "$$f(2)"'
-    cells:
-        ref: "#5422"
-        reason: "only a numInputs or a numOutputs below 1 is an error"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no error at "numInputs=\"1.5\""'
-            - 'after the load: no error at "numOutputs=\"3\""'
-            - 'after the load: no error at "numOutputs=\"1\""'
-            - 'after the load: no error at "numOutputs=\"2\""'
 ```
 
 ```yaml case
@@ -916,12 +813,6 @@ expect:
         - { ref: $m.z, value: -10 }
         - { ref: $n.x, value: "z^2 w^3" }
         - { ref: $n.z, value: "z w" }
-expectedFailures:
-    cells:
-        ref: "#5207"
-        reason: "numOutputs is 1"
-        fails:
-            - "after the load: $f.numOutputs is"
 ```
 
 ```yaml case
@@ -1591,14 +1482,6 @@ expect:
         "c[1]": { extent: [0, 100] }
         "c[2]": { extent: [null, null] }
         "c[3]": { extent: [20, 100] }
-expectedFailures:
-    cells:
-        ref: "#4910"
-        reason: "each is cut to -10 to 10, a graph's default bounds"
-        fails:
-            - "after the load: renders c[1]: extent"
-            - "after the load: renders c[2]: extent"
-            - "after the load: renders c[3]: extent"
 ```
 
 ```yaml case
@@ -1612,13 +1495,6 @@ expect:
     renders:
         "c[1]": { extent: [0, 100] }
         "d[1]": { extent: [0, 100] }
-expectedFailures:
-    cells:
-        ref: "#4910"
-        reason: "each is cut off near 10, a graph's default edge"
-        fails:
-            - "after the load: renders c[1]: extent"
-            - "after the load: renders d[1]: extent"
 ```
 
 ```yaml case
@@ -1663,12 +1539,6 @@ doenetML: |
       <piecewiseFunction name="f"><function domain="[0,3)">2</function><function domain="[3,8]">5</function></piecewiseFunction>
     </graph>
 expect: { renders: { f: { passesThrough: [[1, 2], [2.99, 2], [2.999, 2], [3.001, 5], [3.01, 5], [6, 5]] } } }
-expectedFailures:
-    cells:
-        ref: "#5921"
-        reason: "a nearly vertical line joins the pieces"
-        fails:
-            - "after the load: renders f: passesThrough"
 ```
 
 ```yaml case
@@ -1678,12 +1548,6 @@ doenetML: |
       <function name="f" domain="[0,9]">floor(x/2)</function>
     </graph>
 expect: { renders: { f: { passesThrough: [[1, 0], [1.999, 0], [2.001, 1], [5.999, 2], [6.001, 3], [7, 3]] } } }
-expectedFailures:
-    cells:
-        ref: "#5921"
-        reason: "a nearly vertical line joins the steps"
-        fails:
-            - "after the load: renders f: passesThrough"
 ```
 
 ```yaml case
@@ -1693,12 +1557,6 @@ doenetML: |
       <piecewiseFunction name="f"><function domain="[0,3]">2</function><function domain="[4,8]">5</function></piecewiseFunction>
     </graph>
 expect: { renders: { f: { passesThrough: [[1, 2], [2.99, 2], [3.01, null], [3.5, null], [3.99, null], [4.01, 5], [6, 5]] } } }
-expectedFailures:
-    cells:
-        ref: "#5921"
-        reason: "each piece stops at its last sample"
-        fails:
-            - "after the load: renders f: passesThrough"
 ```
 
 ### function.text: outside a graph a function is drawn as its formula
@@ -2051,10 +1909,11 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
     cells:
         ref: "#4803"
-        reason: "the point is left out, with no warning"
+        reason: "the point is left out, with an error in place of a warning"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "through=\"(1,2) (5,6,7) (3,0)\""'
 ```
 
 ```yaml case
@@ -2255,11 +2114,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "xScale=\"$s\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "xScale=\"$s\""'
 ```
 
 ```yaml case
@@ -2311,10 +2165,9 @@ expectedFailures:
             - "after step 2 (typeMath): p shows"
     cells:
         ref: "#5837"
-        reason: "a blank, with no info"
+        reason: "a blank"
         fails:
             - "after the load: p shows"
-            - 'no info at "xScale=\"$mi\""'
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -2371,12 +2224,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0040 at "<function name=\"g\" through=\"(1,2) (3,4)\" throughSlopes=\"$mi 1\"/>"'
             - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"f\" through=\"(1,2)\" throughSlopes=\"$mi\"/>"'
             - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"g\" through=\"(1,2) (3,4)\" throughSlopes=\"$mi 1\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "throughSlopes=\"$mi\""'
-            - 'no info at "throughSlopes=\"$mi 1\""'
 ```
 
 ### function.points-not-numbers: an entry that isn't a point of numbers is an error, and the others make the function
@@ -2412,15 +2259,6 @@ expectedFailures:
             - 'after the load: no error at "minima=\"(d,e)\""'
             - 'after the load: no error at "throughSlopes=\"5a\""'
             - 'after the load: unexpected warning doenet-w0040 at "<function name=\"f\" through=\"(1,2) (a,b)\" extrema=\"(5,6) (2,a)\" maxima=\"(c,3)\" minima=\"(d,e)\" throughSlopes=\"5a\"/>"'
-    cells:
-        ref: "#5201"
-        reason: "no error at a point with letters, and the slope refuses the function"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "through=\"(1,2) (a,b)\""'
-            - 'after the load: no error at "extrema=\"(5,6) (2,a)\""'
-            - 'after the load: no error at "maxima=\"(c,3)\""'
-            - 'after the load: no error at "minima=\"(d,e)\""'
 ```
 
 ```yaml case
@@ -2453,12 +2291,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "extrema=\"D\""'
     cells:
         ref: "#5201"
-        reason: "no diagnostic"
+        reason: "no diagnostic at throughSlopes"
         fails:
-            - 'after the load: no error at "through=\"A\""'
-            - 'after the load: no error at "minima=\"B\""'
-            - 'after the load: no error at "maxima=\"C\""'
-            - 'after the load: no error at "extrema=\"D\""'
             - 'after the load: no error at "throughSlopes=\"E\""'
 ```
 
@@ -2488,14 +2322,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0041 at "<function name=\"b\" minima=\"(,) (2,3)\"/>"'
             - 'after the load: unexpected warning doenet-w0041 at "<function name=\"c\" extrema=\"(,)\" through=\"(1,2) (3,4)\"/>"'
             - 'after the load: unexpected warning doenet-w0040 at "<function name=\"d\" through=\"(,) (1,2)\"/>"'
-    cells:
-        ref: "#5201"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "maxima=\"(,)\""'
-            - 'after the load: no error at "minima=\"(,) (2,3)\""'
-            - 'after the load: no error at "extrema=\"(,)\""'
-            - 'after the load: no error at "through=\"(,) (1,2)\""'
 ```
 
 ```yaml case
@@ -2954,10 +2780,11 @@ expectedFailures:
 
 **Statement.** On a domain with two ends, `$f.globalMaximum` is the point `(x, y)` where the
 function's value is greatest, and `$f.globalMinimum` where it is least, an end the domain includes
-among the points. When there is none, because the value nears a bound only at an end the domain
-leaves out, it is a blank (VALUES-2.3), and all four are one of a function with no value on its
-domain. `$f.globalSupremum` and `$f.globalInfimum` are the bounds themselves: the greatest and least
-values where there are such, and otherwise that end and the value neared there.
+among the points. When there is none, it is a blank (VALUES-2.3), whatever the reason: the value
+nears a bound only at an end the domain leaves out, or as `x` grows, or it has no bound, as `x^2`
+has no greatest value. All four are a blank for a function with no value on its domain.
+`$f.globalSupremum` and `$f.globalInfimum` are the bounds themselves: the greatest and least values
+where there are such, and otherwise that end and the value neared there.
 `$f.globalMaximum[1]` is its `x` and `$f.globalMaximum[2]` its `y`. A function through points,
 defined for every number, may go on without a bound: its bound is then `(∞, ∞)` or the like, the
 direction and the infinity. So may a formula, on a domain with no end on one side or on both: a
@@ -3108,12 +2935,27 @@ expect:
 
 ```yaml case
 name: a minimum gives way to a maximum, and comes back, as an input changes the function
-principle: VALUES-1.1
+principle: [VALUES-1.1, VALUES-2.3]
 doenetML: <mathInput name="mi" prefill="1"/><function name="f">$mi x^2</function><p name="p">[$f.globalMinimum] [$f.globalMaximum]</p>
-expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] []" }] }
+expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] [＿]" }] }
 steps:
-    - { do: typeMath, name: mi, value: "-1", expect: { showsOf: [{ name: p, shows: "[] [( 0, 0 )]" }] } }
-    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] []" }] } }
+    - { do: typeMath, name: mi, value: "-1", expect: { showsOf: [{ name: p, shows: "[＿] [( 0, 0 )]" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] [＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#5198"
+        reason: "nothing is shown, not a blank"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+    cells:
+        ref: "#5198"
+        reason: "nothing is shown, not a blank"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case

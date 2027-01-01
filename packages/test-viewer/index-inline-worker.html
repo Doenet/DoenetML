@@ -5,6 +5,16 @@
         <link rel="shortcut icon" href="/favicon.ico" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>DoenetML Viewer</title>
+        <script>
+            // The 0.7 viewer's worker, which it would otherwise look for where
+            // the cells core's is, under the same name.
+            window.doenetGlobalConfig = {
+                doenetWorkerUrl: new URL(
+                    "legacy-doenetml-worker/index.js",
+                    location.href,
+                ).href,
+            };
+        </script>
     </head>
     <body>
         <div id="root"></div>

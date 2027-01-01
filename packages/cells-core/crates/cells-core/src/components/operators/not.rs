@@ -46,8 +46,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ChildValue::Text { text, .. } => match text.trim().to_ascii_lowercase().as_str() {
             "true" => Some(1.0),
             "false" => Some(0.0),
-            // A number is true only when it is 1, as in a `<boolean>`.
-            s => s.parse::<f64>().ok().map(|v| f64::from(v == 1.0)),
+            // A number is not true or false, unlike in a `<boolean>`
+            // (VALUES-1.4, #5596): an error at the tag, and not true.
+            s if s.parse::<f64>().is_ok() => {
+                let message = format!(
+                    "`{}` is a number, not true or false: write `true` or `false`, or compare it",
+                    text.trim()
+                );
+                ctx.type_mix(None, &message);
+                Some(0.0)
+            }
+            _ => None,
         },
         _ => None,
     };

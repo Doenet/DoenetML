@@ -622,7 +622,11 @@ impl<'a> Planning<'a> {
 
     /// The element element `e` of template `t` refers to, when the
     /// source says which: its extend's or copy's static target.
-    fn style_referent(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId, &'a Elem)> {
+    fn style_referent(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(TemplateId, ElemId, &'a Elem)> {
         let row = self.rd.own_row(t, e);
         let p = self.tables[t.index()]
             .plans
@@ -632,6 +636,13 @@ impl<'a> Planning<'a> {
         let plan = &self.ar.refs[p.index()];
         if plan.names_nothing() || plan.prop.is_some() {
             return None;
+        }
+        // A copy of an entry of a collect written here is a copy of the
+        // component written there (COPIES-1.9, #5241).
+        if row.copy.unlinked()
+            && let Some(x) = self.collected_written_at(t, p)
+        {
+            return Some((t, x, self.rd.referent_row(t, x)));
         }
         let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
         Some((rt, re, self.rd.referent_row(rt, re)))
@@ -810,6 +821,16 @@ impl<'a> Planning<'a> {
             if let Some(m) = self.rd.single_macro(a) {
                 let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
                 if self.ar.refs[p.index()].names_nothing() {
+                    continue;
+                }
+                // A setting of words (a `lineStyle`) read from another type
+                // is none of them: a type mix at the reference, as if not
+                // written (ATTRIBUTES-1.4, VALUES-1.4, #5713).
+                if kind == ValueKind::Text
+                    && let Some(other) = self.rd.ref_value_kind(&self.ar, t, p)
+                    && other != ValueKind::Text
+                {
+                    self.setting_type_mix(m, name);
                     continue;
                 }
             }

@@ -37,6 +37,11 @@ impl Document {
                 {
                     out.push(LeadChild::Component(k))
                 }
+                // A hidden group, repeat or conditional shows nothing it
+                // holds (li.number-place, #5808).
+                Child::Component(k)
+                    if self.component_type(k).structure_kind().is_some()
+                        && self.hidden_value(k) => {}
                 Child::Component(k) => match self.component_type(k).structure_kind() {
                     Some(StructureKind::Transparent { .. } | StructureKind::Repeat { .. }) => {
                         self.lead_children(k, out)

@@ -238,20 +238,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         vectors,
         intervals,
     };
-    // A `<math>` beside rows or columns is ignored; of several `<math>`
-    // children, the last is used (REFERENCES-1.7). Each is a warning
-    // (`doenet-w0194`).
+    // A `<math>` beside rows or columns is ignored, a warning
+    // (`doenet-w0194`). Of several `<math>` children, the last is used,
+    // an info at each other, at load (REFERENCES-1.7, #5444).
     if maths > 0 && !(rows.is_empty() && columns.is_empty()) {
         ctx.warn_with(
             "doenet-w0194",
             "A <math> written beside the <row> or <column> children of a <matrix> is ignored: the rows or columns give the matrix its entries.",
             &[("reason", "rows".into())],
-        );
-    } else if ctx.supersedes(crate::components::ComponentType::Math) {
-        ctx.warn_with(
-            "doenet-w0194",
-            "A `<matrix>` uses one `<math>` child, the last one written, so the others are ignored. To make one expression from several, write it in one `<math>`.",
-            &[("reason", "several".into())],
         );
     }
     let mut wiring = ElemWiring::of(ctx.component_type());

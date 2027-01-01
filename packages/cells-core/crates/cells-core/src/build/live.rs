@@ -135,6 +135,11 @@ impl SlotCells {
         for l in &x.lengths {
             stack.push(self.cell_of(x.slots().slot(l.list, l.prop)));
         }
+        // The index of a link through a list entry, read when an event
+        // comes (#5801).
+        for (.., cells, _) in &x.link_chosen_slots {
+            stack.extend(cells.iter().map(|&(s, _)| self.cell_of(s)));
+        }
         // The display settings a stand-in chooses among its members', where
         // one writes them: the view reads them through a copy of it
         // (`Document::settings_chain`), as `define`'s walk has it.

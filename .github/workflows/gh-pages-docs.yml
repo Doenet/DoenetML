@@ -149,7 +149,7 @@ jobs:
                   npm run build:docs
             - name: Build Demos
               if: matrix.docs.demos
-              # The demos depend on `doenetml-legacy:build:dev`, a second full Vite
+              # The demos depend on `doenetml:build:dev`, a second full Vite
               # build of DoenetML that runs out of memory at Node's default
               # heap limit.
               run: |

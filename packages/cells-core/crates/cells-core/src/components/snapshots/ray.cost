@@ -10,3 +10,4 @@ a point bound to the direction moves the through point: cells 29 · essential 8 
 all three: the through point is ignored: cells 29 · essential 8 · constant 17 · instrs 1 · components 3
 a bare copy shares the points: cells 29 · essential 8 · constant 17 · instrs 1 · components 4
 fixed: drags are refused: cells 23 · essential 4 · constant 19 · instrs 0 · components 3
+parts with different numbers of coordinates are an error at the ray: cells 25 · essential 8 · constant 17 · instrs 0 · components 3

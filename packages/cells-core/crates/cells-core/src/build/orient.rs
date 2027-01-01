@@ -11,9 +11,10 @@
 //! A sum, a difference, a product or a quotient both of whose inputs lead
 //! to state becomes `AddBoth`, `SubBoth`, `MulBoth` or `DivBoth`, whose
 //! inverse drops: it doesn't run backward (ADR 0026, amended).
-//! An operator of the author's *changes* with its inputs, whether or not a
-//! request can be written through it: in `$a + $b + $c` or `$a^2 + $c`,
-//! `$c` isn't the one changeable value.
+//! An operator *changes* with the values it reads, whether or not a
+//! request can be written through it: in `$a + $b + $c`, `$a^2 + $c` or
+//! `$s + $c` with `$s` a sum over a repeat, `$c` isn't the one changeable
+//! value.
 //!
 //! A component's own table keeps its operators as written. Operators are
 //! oriented from their inputs up, by a depth-first walk from the author's
@@ -28,8 +29,12 @@ struct Leads {
     written: bool,
     /// It is a changeable value to a formula that reads it: a request on it
     /// reaches state, or would past the author's operators that have no
-    /// inverse (`$a^2`, `$a + $b`).
+    /// inverse (`$a^2`, `$a + $b`), or it is computed from a value.
     changes: bool,
+    /// It is a value ([`ComponentType::is_changeable_value`]) no constant
+    /// flag holds, or computed from one (`sum($r)`), not a parameter (a
+    /// sequence's `from`).
+    value: bool,
 }
 
 /// Orientation: a binary operator lowered from the author's math turned round
@@ -47,6 +52,14 @@ impl SlotCells {
         for &s in &x.author_ops {
             author[s.index()] = true;
         }
+        let mut values = vec![false; n];
+        for c in CompIdx::below(x.components.component_type.len()) {
+            let ty = x.components.component_type[c.index()];
+            let np = x.slots().n_public(c);
+            for pi in (0..np).filter(|&pi| ty.is_changeable_value(np, pi)) {
+                values[x.slots().slot(c, pi).index()] = true;
+            }
+        }
         const NEW: u8 = 0;
         const OPEN: u8 = 1;
         const DONE: u8 = 2;
@@ -63,7 +76,7 @@ impl SlotCells {
             while let Some((cell, expanded)) = stack.pop() {
                 let i = cell.index();
                 if expanded {
-                    leads[i] = self.orient_source(x, self.def(cell), &leads, &author);
+                    leads[i] = self.orient_source(x, self.def(cell), &leads, &author, &values);
                     state[i] = DONE;
                     continue;
                 }
@@ -93,6 +106,7 @@ impl SlotCells {
         at: SlotId,
         leads: &[Leads],
         author: &[bool],
+        values: &[bool],
     ) -> Leads {
         let leads_from = |s: SlotId| leads[self.cell_of(s).index()].written;
         let changes = |s: SlotId| leads[self.cell_of(s).index()].changes;
@@ -145,14 +159,25 @@ impl SlotCells {
             BuiltSource::Given(_) => !def.held_always(),
             _ => def.request_targets().any(leads_from),
         };
+        // Computed, it changes with every value it reads, whatever its
+        // inverse writes (`$l[$k]` with `$k`, the entries fixed).
+        let reads_one = |of: &dyn Fn(SlotId) -> bool| {
+            !def.held_always() && def.source.reads(&x.op_inputs).any(of)
+        };
+        let value = match def.source {
+            BuiltSource::Given(_) => written && values[at.index()],
+            _ => reads_one(&|s| leads[self.cell_of(s).index()].value),
+        };
         let changes = written
+            || value
             || match def.source {
-                BuiltSource::Given(_) => false,
-                BuiltSource::Op(..) if author[at.index()] => {
-                    !def.held_always() && def.source.reads(&x.op_inputs).any(changes)
-                }
+                BuiltSource::Op(..) if author[at.index()] => reads_one(&changes),
                 _ => def.request_targets().any(changes),
             };
-        Leads { written, changes }
+        Leads {
+            written,
+            changes,
+            value,
+        }
     }
 }

@@ -466,7 +466,6 @@ export function initializeDoenetCoordinator(
                     viewerId: record.poolViewerId,
                     coreId: String(inner.coreId),
                     standaloneUrl: String(inner.standaloneUrl),
-                    workerFile: inner.workerFile,
                     port: event.ports[0],
                 });
                 return;

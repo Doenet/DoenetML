@@ -6,9 +6,7 @@
     </head>
     <body>
         <script>
-            // The cells core's counterpart of iframes.html: N same-origin
-            // iframes of the prototype viewer's page on the cells core
-            // (/rust/?core=cells), each given the document through the
+            // N same-origin iframes of the viewer's page (/rust/), each given the document through the
             // page's window hook. ?doc= selects the document from
             // /doenetml-source; ?sharedCore=parent hosts every iframe's
             // core on one worker (the viewer page's own option), and
@@ -17,13 +15,11 @@
             const n = parseInt(params.get("n") ?? "1", 10);
             const doc = params.get("doc") ?? "default";
             const viewerUrl =
-                "/rust/?core=cells" +
-                (params.get("sharedCore") === "parent"
-                    ? "&sharedCore=parent"
-                    : "") +
-                (params.get("sharedSpeech") === "parent"
-                    ? "&sharedSpeech=parent"
-                    : "");
+                "/rust/?" +
+                ["sharedCore", "sharedSpeech"]
+                    .filter((name) => params.get(name) === "parent")
+                    .map((name) => `${name}=parent`)
+                    .join("&");
             window.__done = false;
             window.__initializedCount = 0;
             (async () => {

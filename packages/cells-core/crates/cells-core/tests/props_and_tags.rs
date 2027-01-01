@@ -66,3 +66,75 @@ fn a_text_waited_on_for_a_click_is_a_click_target() {
     assert!(!doc.click_target(c(&doc, "u")));
     assert!(!doc.click_target(c(&doc, "v")));
 }
+
+/// A text only an action in content not shown waits on a click of is no
+/// click target until that content shows, and none again once it is
+/// hidden (ACTIONS-1.1, #5809).
+#[test]
+fn a_text_an_action_not_shown_waits_on_is_no_click_target() {
+    let mut doc = load(
+        r#"<booleanInput name="on"/><p><text name="t">a</text></p><number name="n">0</number>
+           <conditionalContent condition="$on"><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/></conditionalContent>"#,
+    )
+    .unwrap();
+    let t = doc.resolve_path("t").unwrap();
+    assert!(!doc.click_target(t));
+    common::set(&mut doc, "on", "value", 1.0);
+    assert!(doc.click_target(t));
+    common::set(&mut doc, "on", "value", 0.0);
+    assert!(!doc.click_target(t));
+}
+
+/// A list entry an index from a value names waits on a click of the entry
+/// the index names when the click comes (LISTS-2.6, NAMES-1.3, #5801).
+#[test]
+fn an_entry_an_index_from_a_value_names_is_clicked() {
+    let mut doc = load(
+        r#"<graph name="g"><list name="l" type="point"><point>(1,2)</point> (3,4)</list></graph>
+           <mathInput name="i" prefill="2"/><number name="n">0</number>
+           <updateValue triggerWhenObjectsClicked="$l[$i]" target="$n" newValue="$n+1"/>"#,
+    )
+    .unwrap();
+    let entry = |doc: &Document, k: usize| doc.resolve_path(&format!("l[{k}]")).unwrap();
+    let (first, second) = (entry(&doc, 1), entry(&doc, 2));
+    assert!(doc.click_target(second) && !doc.click_target(first));
+    doc.act(first, "pointClicked", &[]);
+    assert_eq!(text(&doc, "n"), "0");
+    doc.act(second, "pointClicked", &[]);
+    assert_eq!(text(&doc, "n"), "1");
+    common::type_into(&mut doc, "i", "1");
+    assert!(doc.click_target(first) && !doc.click_target(second));
+    doc.act(second, "pointClicked", &[]);
+    assert_eq!(text(&doc, "n"), "1");
+    doc.act(first, "pointClicked", &[]);
+    assert_eq!(text(&doc, "n"), "2");
+}
+
+/// A trigger naming what every case declares waits on a click of each
+/// case's, one an index from a value chooses too
+/// (ACTIONS-1.1, CHOICES-1.5, #5909).
+#[test]
+fn a_name_every_case_declares_is_clicked() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><mathInput name="i" prefill="2"/><number name="n">0</number><number name="m">0</number>
+           <repeatForSequence name="r" from="1" to="2"><conditionalContent name="cc">
+             <case condition="$b"><text name="x">B</text></case>
+             <else><text name="x">A</text></else></conditionalContent></repeatForSequence>
+           <updateValue triggerWhenObjectsClicked="$r[1].cc.x" target="$n" newValue="$n+1"/>
+           <updateValue triggerWhenObjectsClicked="$r[$i].cc.x" target="$m" newValue="$m+1"/>"#,
+    )
+    .unwrap();
+    let click = |doc: &mut Document, k: usize| {
+        let x = doc.resolve_path(&format!("r[{k}].cc.x")).unwrap();
+        assert!(doc.click_target(x));
+        doc.act(x, "textClicked", &[]);
+        format!("{} {}", text(doc, "n"), text(doc, "m"))
+    };
+    assert_eq!(click(&mut doc, 1), "1 0");
+    assert_eq!(click(&mut doc, 2), "1 1");
+    common::set(&mut doc, "b", "value", 1.0);
+    assert_eq!(click(&mut doc, 1), "2 1");
+    assert_eq!(click(&mut doc, 2), "2 2");
+    common::type_into(&mut doc, "i", "1");
+    assert_eq!(click(&mut doc, 1), "3 3");
+}

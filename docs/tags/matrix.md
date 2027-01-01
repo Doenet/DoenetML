@@ -119,7 +119,6 @@ expectedFailures:
         reason: "the text and the maths aren't joined"
         fails:
             - "after the load: shows"
-            - 'unexpected warning doenet-w0194 at "<matrix>1+<math>2</math>+<math>3</math></matrix>"'
 ```
 
 ```yaml case

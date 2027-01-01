@@ -26,7 +26,6 @@ describe("Prototype Circle Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 <graph name="g">
   <circle name="faint" labelIsName center="(-1.5,0)" radius="1.5" styleNumber="3" filled fillOpacity="0.2" />
@@ -113,7 +112,6 @@ describe("Prototype Circle Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <mathInput name="yMax" prefill="10" />
 <graph name="g" yMax="$yMax">
@@ -200,7 +198,6 @@ describe("Prototype Circle Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <graph name="g" xMin="10" xMax="-10">
     <circle center="(0,11)" radius="2" />

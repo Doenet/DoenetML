@@ -8,9 +8,20 @@ Revised).
 
 Superseded in part by [ADR 0147](0147-the-prototype-viewer-is-the-product-viewer.md)
 (accepted 2026-12-29): the prototype viewer on the cells core is the
-product viewer in 0.8, and `@doenet/doenetml` ships the cells core from
-the switch. The `dist-cells/` split described below holds only until
-then. ADR 0146 already superseded this ADR's rule on a component's props.
+product viewer in 0.8, and `@doenet/doenetml` ships the cells core.
+
+**The split has ended** (the switch, December 2026,
+[plan](../../../../docs/cells-cutover-plan.md)). The published packages
+ship the cells core and no JavaScript core. The core is still built into
+`packages/doenetml-worker/dist-cells/`, as `cells-worker.js`, but every
+package that ships or serves it copies it as `doenetml-worker/index.js`,
+beside `cells_wasm_bg.wasm`. `index.js` is the name 0.7 gave its worker, and
+a published 0.7 `@doenet/doenetml-iframe` asks for that name when it starts
+a shared core pool for whatever bundle it loads. A page that also shows the
+0.7 viewer serves the JavaScript core's worker from a directory of its own
+(`legacy-doenetml-worker/`) and names it in `doenetWorkerUrl`.
+
+ADR 0146 already superseded this ADR's rule on a component's props.
 
 The viewer (`packages/cells-viewer`) was retired in December 2026: the
 prototype's renderers are the cells core's only ones. Before it was

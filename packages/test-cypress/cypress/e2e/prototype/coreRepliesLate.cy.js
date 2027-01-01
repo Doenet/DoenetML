@@ -133,10 +133,7 @@ describe(
             cy.window().then((win) => {
                 control.hold = false;
                 control.held.splice(0);
-                win.postMessage(
-                    { doenetML, usePrototype: true, attemptNumber: 2 },
-                    "*",
-                );
+                win.postMessage({ doenetML, attemptNumber: 2 }, "*");
             });
             // the new attempt starts empty
             cy.get("#ti_input").should("have.value", "");

@@ -63,4 +63,16 @@ spec! {
         act("o", "submitAnswer")
         expect { "t.value" = 1, "f.value" = 0, "a.creditAchieved" = 1, "o.creditAchieved" = 0 }
     }
+
+    // A full simplify of its value assumes what `assumptions` says, as a
+    // `<math>`'s (ADR 0102), as the current core's; with no full simplify
+    // they change nothing, and they read back as written.
+    case "it simplifies under its assumptions" {
+        doenet r#"<convertSetToList name="a" simplify="full" assumptions="x>0">{sqrt(x^2), 2}</convertSetToList>
+                  <convertSetToList name="b" simplify="full">{sqrt(x^2), 2}</convertSetToList>
+                  <convertSetToList name="c" assumptions="x>0">{sqrt(x^2), 2}</convertSetToList>
+                  <math name="r">$a.assumptions</math>"#;
+        diagnostics []
+        expect { "a.expr" = "x, 2", "b.expr" = "sqrt(x^2), 2", "c.expr" = "sqrt(x^2), 2", "r.expr" = "x > 0" }
+    }
 }

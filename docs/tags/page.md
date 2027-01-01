@@ -82,14 +82,6 @@ expectedFailures:
             - 'no warning at "<p>stray</p>"'
             - 'no warning at "<p>loose</p>"'
             - 'no warning at "<math>x</math>"'
-    cells:
-        ref: "#5503, #5558"
-        reason: "the paragraph and the math on the page are shown, and there is no warning at what is left out"
-        fails:
-            - 'after the load: shows'
-            - 'no warning at "<p>stray</p>"'
-            - 'no warning at "<p>loose</p>"'
-            - 'no warning at "<math>x</math>"'
 ```
 
 ```yaml case

@@ -1,6 +1,6 @@
 /**
  * `accessibility/darkModeCodeEditorAccessibility.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 import { expectNoColorContrastViolations } from "../../support/colorContrast";
 import { knownFailure } from "./prototype";
@@ -47,10 +47,7 @@ describe(
         function loadCodeEditor(content, theme, extraAttributes = "") {
             const doenetML = `<codeEditor showResults ${extraAttributes}>\n${content}\n</codeEditor>`;
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML, darkMode: theme },
-                    "*",
-                );
+                win.postMessage({ doenetML, darkMode: theme }, "*");
             });
             cy.get(`[data-theme="${theme}"]`).should("exist");
             cy.get(".doenet-viewer .cm-editor").should("exist");

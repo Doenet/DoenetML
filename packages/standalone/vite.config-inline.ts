@@ -7,6 +7,11 @@ import {
     forceEsbuildMinifyPlugin,
     suppressLogPlugin,
 } from "../../scripts/vite-plugins";
+import { noJsCorePlugin } from "../../scripts/published-build-guard";
+import {
+    fontAssetFileNames,
+    fontsAsFilesPlugin,
+} from "./scripts/fonts-as-files-plugin";
 
 const DIST_DIR = path.join(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -30,6 +35,9 @@ const DIST_DIR = path.join(
 export default defineConfig({
     base: "./",
     plugins: [
+        // For the same stylesheet, and font files, as the main build's.
+        fontsAsFilesPlugin(),
+        noJsCorePlugin(),
         suppressLogPlugin(),
         // Vite's built-in `minify` does not actually minify this lib-mode
         // bundle (see plugin doc). Do it explicitly instead.
@@ -37,7 +45,7 @@ export default defineConfig({
         {
             // This entry's CSS is byte-identical to the `style.css` the main
             // build already emitted (same entry module); remove it after the
-            // write so the published `dist/` carries the 3+ MB stylesheet
+            // write so the published `dist/` carries the stylesheet
             // once. Removal happens in `closeBundle` because Vite's own CSS
             // handling adds the asset after user plugins' `generateBundle`.
             name: "drop-duplicate-css",
@@ -66,6 +74,7 @@ export default defineConfig({
             output: {
                 // The point of this variant: one self-contained file.
                 inlineDynamicImports: true,
+                assetFileNames: fontAssetFileNames,
             },
         },
     },

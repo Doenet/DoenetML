@@ -110,7 +110,7 @@ pub(crate) mod part {
         /// A box of a `<fractionInput>`, its numerator or its denominator:
         /// a math input, planned with its fraction input.
         tags: ["_fractionInputComponent"],
-        flags: [owned, worked],
+        flags: [owned, worked, seeded_with_owner],
         props {
             value: by_planner { interactive, rendered, expr_of: expr },
             expr: by_planner { interactive, rendered, expr_of: expr },
@@ -181,7 +181,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(p) if let Some(math) = ctx.lowered_math(p) => {
             ctx.plan_inner(num, bound_box(math.clone(), false, false))?;
             ctx.plan_inner(den, bound_box(math, false, true))?;
-            ctx.inner_quotient((num, at.expr), (den, at.expr))
+            fraction_of(&mut wiring, num, den)
         }
         // A number (`<number>5</number>`): read as math, which a box's
         // change writes as the number the fraction is, `6` or `2.5`, as
@@ -189,7 +189,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(p) if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Number) => {
             ctx.plan_inner(num, bound_box(Source::reference(p), true, false))?;
             ctx.plan_inner(den, bound_box(Source::reference(p), true, true))?;
-            ctx.inner_quotient((num, at.expr), (den, at.expr))
+            fraction_of(&mut wiring, num, den)
         }
         Some(p) => {
             let id = ctx
@@ -203,12 +203,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 den,
                 bound_box(Source::sym_expr(id, Post::None), false, true),
             )?;
-            Source::sym_expr(id, Post::Fraction)
+            fraction_of(&mut wiring, num, den)
         }
         None => {
             ctx.plan_inner(num, owned_box(num_prefill)?)?;
             ctx.plan_inner(den, owned_box(den_prefill)?)?;
-            ctx.inner_quotient((num, at.expr), (den, at.expr))
+            fraction_of(&mut wiring, num, den)
         }
     };
     let min_width = super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
@@ -225,6 +225,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         minComponentWidth: min_width,
     });
     Ok(wiring)
+}
+
+/// The fraction a fraction input's boxes `num` and `den` make, whose
+/// change writes each (`SymKind::FractionOf`, #4905).
+fn fraction_of(wiring: &mut ElemWiring, num: Inner, den: Inner) -> Source {
+    let at = part::Props::PORTS;
+    let (n, d) = (
+        wiring.hidden_wire(num.port(at.expr).into()),
+        wiring.hidden_wire(den.port(at.expr).into()),
+    );
+    Source::computed(OpSpec::Sym(SymKind::FractionOf), vec![n, d])
 }
 
 /// A box of a bound fraction input: the numerator (or, with `den`, the

@@ -38,12 +38,6 @@ expectedFailures:
         fails:
             - 'no error at "<paginatorControls/>"'
             - 'no error at "paginator=\"$s\""'
-    cells:
-        ref: "#5557"
-        reason: "no diagnostic"
-        fails:
-            - 'no error at "<paginatorControls/>"'
-            - 'no error at "paginator=\"$s\""'
 ```
 
 ### paginatorControls.labels: its three labels are as written, or "Previous", "Next" and "Page"
@@ -65,12 +59,6 @@ doenetML: |
     <document lang="es"><paginator name="p"><p>a</p><p>b</p></paginator><paginatorControls name="c" paginator="$p"/><paginatorControls name="d" paginator="$p" nextLabel="Next" pageLabel="Hoja"/>
     <p name="q">$c.previousLabel|$c.nextLabel|$c.pageLabel|$d.previousLabel|$d.nextLabel|$d.pageLabel</p></document>
 expect: { showsOf: [{ name: q, shows: Anterior|Siguiente|Página|Anterior|Next|Hoja }] }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the labels not written are in English"
-        fails:
-            - 'q shows'
 ```
 
 ### paginatorControls.page: between its buttons it says the page the paginator is on, of how many

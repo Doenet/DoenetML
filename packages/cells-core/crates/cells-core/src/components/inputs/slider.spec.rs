@@ -36,6 +36,10 @@ spec! {
                   <slider name="s" from="$f" initialValue="4"><label>s</label></slider>
                   <slider name="t" to="$b" initialValue="4"><label>t</label></slider>
                   <slider name="u" step="$st" initialValue="4"><label>u</label></slider>"#;
+        // Each an info at load, and at s and t that a reader can put
+        // `from` above `to` (slider.md, DIAGNOSTICS-2.9, #4270, #4261).
+        diagnostics["cells-setting-default", "cells-slider-reader-can-empty",
+            "cells-setting-default", "cells-slider-reader-can-empty", "cells-setting-default"]
         expect { "s.value" = 4, "s.from" = 0, "t.value" = 4, "t.to" = 10, "u.value" = 4, "u.step" = 1 }
         request { "b.expr" = "3" }
         expect { "t.value" = 3, "t.to" = 3 }
@@ -158,6 +162,20 @@ spec! {
         expect { "x.value" = 2, "sum.value" = 3 }
         // A binding that can never write: a warning at it (#3178).
         diagnostics["cells-request-lands-nowhere"]
+    }
+
+    // Its label and its short description name it; they are no part of what
+    // the expression binds it to (INTERACTION-1.3, #5927).
+    case "bound to an expression, with a label or a short description" {
+        doenet r#"<number name="a">60</number>
+                  <slider name="s" from="0" to="100" bindValueTo="100-$a"/>
+                  <slider name="l" from="0" to="100" bindValueTo="100-$a"><label>b</label></slider>
+                  <slider name="d" from="0" to="100" bindValueTo="100-$a"><shortDescription>b</shortDescription></slider>"#;
+        expect { "s.value" = 40, "l.value" = 40, "d.value" = 40 }
+        request { "l.value" = 30 }
+        expect { "a.value" = 70, "s.value" = 30, "l.value" = 30 }
+        request { "d.value" = 10 }
+        expect { "a.value" = 90, "l.value" = 10 }
     }
 
     case "a slider bound to a slider with another step" {

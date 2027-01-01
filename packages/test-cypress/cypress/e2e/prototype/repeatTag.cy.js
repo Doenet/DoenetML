@@ -13,7 +13,6 @@ describe("Prototype Map Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `<document name="doc">
       <setup><sequence name="s" to="3" /></setup>
       <repeat asList for="$s" valueName="v">
@@ -35,7 +34,6 @@ describe("Prototype Map Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `<document name="doc">
       <repeatForSequence asList to="3" valueName="v">
           <p>Hello $v</p>

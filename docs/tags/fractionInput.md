@@ -270,7 +270,7 @@ name: with colorInputsSeparately each box shows its own award's result, whatever
 doenetML: |
     <answer name="a" numAwardsCredited="2" colorInputsSeparately><fractionInput name="f"/><award credit="0.5"><when>$f.numerator = 2</when></award><award credit="0.5"><when>$f.denominator = 3</when></award></answer>
     <fractionInput name="g" forAnswer="$b"/><answer name="b" numAwardsCredited="2" colorInputsSeparately><award credit="2"><when>$g.numerator = 2</when></award><award credit="2"><when>$g.denominator = 3</when></award></answer>
-expect: { renders: { f: { boxCorrectness: [none, none] }, g: { boxCorrectness: [none, none] } } }
+expect: { renders: { f: { boxCorrectness: [none, none] }, g: { boxCorrectness: [none, none] } }, diagnostics: [{ level: error, marks: 'credit="2"' }, { level: error, marks: 'credit="2"' }] }
 steps:
     - { do: typeMath, name: f, box: numerator, value: "2", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
     - { do: typeMath, name: f, box: denominator, value: "5", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
@@ -279,19 +279,17 @@ steps:
     - { do: typeMath, name: g, box: denominator, value: "3", expect: { renders: { g: { boxCorrectness: [none, none] } } } }
     - { do: submit, name: b, expect: { renders: { g: { boxCorrectness: [incorrect, correct] } }, references: [{ ref: $b.creditAchieved, value: 1 }] } }
 expectedFailures:
+    js:
+        ref: "#5284"
+        reason: "no error at a credit above 1"
+        fails:
+            - 'no error at "credit=\"2\""'
     cells:
         ref: "#5821"
         reason: "both boxes are colored by the answer's credit"
         fails:
             - 'after step 3 (submit): renders f: boxCorrectness'
             - 'after step 6 (submit): renders g: boxCorrectness'
-            - 'after the load: unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 1 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 2 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 3 (submit): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 4 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 5 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 6 (submit): unexpected error doenet-e0111 at "credit=\"2\""'
 ```
 
 ## References to it
@@ -318,20 +316,6 @@ expect: { showsOf: [{ name: p, shows: "\\frac{2}{3}|\\frac{2}{3}|\\frac{2}{3}|\\
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "\\frac{4}{3}|\\frac{4}{3}|\\frac{2}{3}|\\frac{2}{3}" }] } }
     - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "\\frac{1}{3}|\\frac{1}{3}|\\frac{2}{3}|\\frac{2}{3}" }] } }
-expectedFailures:
-    cells:
-        ref: "#4905"
-        reason: "an extend of a fraction input is refused, as its boxes aren't shared, and an updateValue of it changes nothing"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
 ```
 
 ```yaml case
@@ -366,16 +350,6 @@ steps:
     - { do: typeMath, name: c, box: numerator, value: "5", expect: { showsOf: [{ name: p, shows: "2/3 2/3 5/＿" }] } }
     - { do: setBoolean, name: s, value: true, expect: { references: [{ ref: $w.text, value: 2/3 }] } }
     - { do: typeMath, name: w, box: numerator, value: "7", expect: { showsOf: [{ name: p, shows: "2/3 2/3 5/＿" }], references: [{ ref: $w.text, value: 7/3 }] } }
-expectedFailures:
-    cells:
-        ref: "#4905"
-        reason: "an extend or a copy of a fraction input is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): Error: can''t type into "e": it isn''t drawn'
-            - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
 ```
 
 ### fractionInput.min-component-width: `minComponentWidth` is the least width of each box, a size

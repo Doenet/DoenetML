@@ -2,13 +2,14 @@
 // raw and brotli (quality 11, what a CDN serves precompressed). Reads the
 // built dists; build them first:
 //   npm run build -w packages/standalone
-//   npm run build:rust-viewer      (the prototype's page for the Rust and
-//                                   cells cores, after building
-//                                   packages/doenetml-prototype)
+//   npm run build:rust-viewer      (the new viewer's page, after building
+//                                   packages/doenetml)
+//   npm run build:legacy-viewer    (the JS core's viewer, after building
+//                                   packages/doenetml-legacy)
 //   BENCH_MACHINE=<id> node src/bundle.mjs   (the run's bundle.json)
 // A set whose dist is not built is skipped with a warning.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { brotliCompressSync } from "node:zlib";
 import { packageRoot, repoRoot } from "./fixtures.mjs";
 import { appendRecord, openRun } from "./results.mjs";
@@ -17,10 +18,7 @@ const standalone = resolve(repoRoot, "packages/standalone/dist");
 const rustViewer = resolve(packageRoot, "browser/rust-viewer/dist");
 const coreWorker = resolve(repoRoot, "packages/doenetml-worker/dist");
 const cellsWorker = resolve(repoRoot, "packages/doenetml-worker/dist-cells");
-const prototypeStandalone = resolve(
-    repoRoot,
-    "packages/doenetml-prototype/dist-standalone",
-);
+const legacyViewer = resolve(packageRoot, "browser/legacy-viewer/dist");
 
 /** Files matched under a dist root; a `*` matches one hashed segment. */
 function files(root, patterns) {
@@ -75,7 +73,7 @@ function eagerModules(root, entry) {
         for (const [, dep] of source.matchAll(
             /(?:^|[;\n}])\s*import\s*(?:[^"'()]*?from\s*)?["']\.\/([^"']+\.js)["']/g,
         )) {
-            visit(dep);
+            visit(join(dirname(file), dep));
         }
     };
     visit(entry);
@@ -83,56 +81,57 @@ function eagerModules(root, entry) {
 }
 
 /**
- * The sets. The JS core's eager set is what every embed loads before a
- * document renders: the facade, the eagerly parsed chunk, the stylesheet,
- * the worker and the Rust wasm the worker fetches for DAST normalization.
- * Renderer chunks loaded on demand are left out; the whole dist (without
- * source maps) is given for context. The Rust core is that wasm alone, as
- * it ships inside the JS core's worker, and, separately, the page that runs
- * it: the prototype viewer (browser/rust-viewer, its eager files) with the
- * core worker it loads, which carries the JS core too since one worker
- * serves both. The cells core is the same page with the cells worker.
+ * The sets. The JS core's eager set is what its embed (browser/legacy-viewer)
+ * loads before a document renders: the script and what it imports statically,
+ * the stylesheet, the worker and the Rust wasm the worker fetches for DAST
+ * normalization. Renderer chunks loaded on demand are left out; the whole dist
+ * (without source maps) is given for context. The Rust core is that wasm
+ * alone. The cells core is the new viewer's page (browser/rust-viewer, its
+ * eager files) with the worker it loads.
  */
 const SETS = {
     // [dist roots the set reads, the files]
     "javascript (eager set)": () => [
-        [standalone],
-        files(standalone, [
-            "doenet-standalone.js",
-            "chunks/index-*.js",
-            "style.css",
-            "doenetml-worker/index.js",
-            "doenetml-worker/lib_doenetml_worker_bg.wasm",
-        ]),
+        [legacyViewer],
+        [
+            ...eagerModules(legacyViewer, "doenet-standalone.js"),
+            ...files(legacyViewer, [
+                "style.css",
+                "doenetml-worker/index.js",
+                "doenetml-worker/lib_doenetml_worker_bg.wasm",
+            ]),
+        ],
     ],
     "javascript (whole dist, no maps)": () => [
-        [standalone],
-        files(standalone, ["*", "*/*", "*/*/*"]).filter(
+        [legacyViewer],
+        files(legacyViewer, ["*", "*/*", "*/*/*"]).filter(
             (f) => !f.endsWith(".map"),
         ),
     ],
     "rust (wasm only)": () => [
-        [standalone],
-        files(standalone, ["doenetml-worker/lib_doenetml_worker_bg.wasm"]),
+        [coreWorker],
+        files(coreWorker, ["lib_doenetml_worker_bg.wasm"]),
     ],
-    "rust (prototype viewer page)": () => [
-        [rustViewer, coreWorker],
-        [
-            ...eagerPage(rustViewer),
-            ...files(coreWorker, ["index.js", "lib_doenetml_worker_bg.wasm"]),
-        ],
-    ],
-    // The prototype's build for embedding (`npm run build:standalone -w
-    // @doenet/doenetml-prototype`), as an embed loads it: the script and
-    // the chunks it imports statically (not the editor's, nor the others
-    // it loads on demand), its stylesheet and the cells worker it starts.
+    // `@doenet/standalone` as an embed loads it: the script, the chunk it
+    // loads and what that imports statically (not the editor's chunks, nor
+    // the others it loads on demand), its stylesheet and the cells worker it
+    // starts.
     "cells (prototype standalone)": () => [
-        [prototypeStandalone],
+        [standalone],
         [
-            ...eagerModules(prototypeStandalone, "doenet-standalone.js"),
-            ...files(prototypeStandalone, [
+            ...files(standalone, ["doenet-standalone.js"]),
+            // Read only where it is built: CI's viewer-perf job skips this set.
+            ...files(standalone, ["doenet-standalone.js"]).flatMap((facade) =>
+                eagerModules(
+                    standalone,
+                    readFileSync(facade, "utf8").match(
+                        /["'`]\.\/(chunks\/index-[^"'`]+\.js)["'`]/,
+                    )[1],
+                ),
+            ),
+            ...files(standalone, [
                 "style.css",
-                "doenetml-worker/cells-worker.js",
+                "doenetml-worker/index.js",
                 "doenetml-worker/cells_wasm_bg.wasm",
             ]),
         ],

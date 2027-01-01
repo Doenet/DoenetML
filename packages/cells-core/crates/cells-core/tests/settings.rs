@@ -7,7 +7,7 @@
 mod common;
 
 use cells_core::Document;
-use cells_core::testing::test_utils::{load_error, load_unpruned};
+use cells_core::testing::test_utils::load_unpruned;
 
 /// Types `s` into text input `name`.
 fn type_into(doc: &mut Document, name: &str, s: &str) {
@@ -64,7 +64,8 @@ fn a_setting_follows_a_text_or_a_boolean() {
     assert_eq!(text(&doc, "p", "labelPosition"), "upperleft");
     assert_eq!(text(&doc, "g", "grid"), "none");
     assert_eq!(text(&doc, "g2", "grid"), "none");
-    for (typed, want) in [("  Dense", "dense"), ("true", "medium"), ("hello", "none")] {
+    // A text of `true` is none of the words (ATTRIBUTES-1.4, #5711).
+    for (typed, want) in [("  Dense", "dense"), ("true", "none"), ("hello", "none")] {
         type_into(&mut doc, "ti", typed);
         assert_eq!(text(&doc, "g", "grid"), want, "{typed}");
     }
@@ -81,11 +82,19 @@ fn a_setting_follows_a_text_or_a_boolean() {
 }
 
 #[test]
-fn a_grid_of_a_lone_math_reference_is_refused() {
-    // A lone reference is read as a text; one to a math is no text (two
-    // spacings are in the graph's spec).
-    let (code, m) = load_error(r#"<mathInput name="m"/><graph grid="$m"/>"#);
-    assert!(code == "cells-unsupported" && m.contains("grid"), "{m}");
+fn a_grid_of_a_lone_math_reference_is_a_type_mix() {
+    // A lone reference is read as a text; one to a math is none of the
+    // grid's words: a type mix at the reference, and the grid read as not
+    // written (ATTRIBUTES-1.4, VALUES-1.4, #5713; a warning, #3311).
+    let doc = load_unpruned(r#"<mathInput name="m"/><graph name="g" grid="$m"/>"#).unwrap();
+    let mixes: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.code == "doenet-w0203")
+        .collect();
+    assert!(
+        mixes.len() == 1 && mixes[0].message.contains("grid"),
+        "{mixes:?}"
+    );
+    assert_eq!(text(&doc, "g", "grid"), "none");
 }
 
 /// A bare reference to a choice input is the text of its choice (ADR

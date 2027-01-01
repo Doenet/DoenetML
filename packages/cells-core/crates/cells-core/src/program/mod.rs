@@ -27,9 +27,9 @@ mod vector;
 pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, ChartDatum, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr,
-    InstrIdx, MemoIdx, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify,
-    SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, sample_at,
-    simplify_level, substitute_post,
+    InstrIdx, MemoIdx, NormalizeFor, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES,
+    Simplify, SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain,
+    sample_at, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -748,6 +748,58 @@ impl Program {
     ) {
         let SymRun { state, engine, .. } = sym;
         let exact = &mut state.exact;
+        // A pair's ends from a point and an offset: a vector's head is its
+        // tail plus its displacement, its tail its head less it, as math
+        // where one of them has an exact number (`π`, #5322).
+        if let Some(VecOp::Pair {
+            by: by @ (PairBy::Offset | PairBy::Back),
+            dim,
+        }) = self.vec_op(&ins.op)
+        {
+            let inputs: Vec<CellIdx> = ins.op.inputs(&self.operands).collect();
+            let d = dim as usize;
+            if inputs.len() != 2 * d {
+                return;
+            }
+            let mut changed = changed;
+            let number = |c: CellIdx| cells.get(c.index()).copied().unwrap_or(f64::NAN);
+            for j in 0..d {
+                let (p, q) = (inputs[j], inputs[d + j]);
+                let (a, b) = (ins.out.offset(j), ins.out.offset(d + j));
+                // Offset: (P, P + Q); Back: (P - Q, P).
+                let (kept, made, op) = match by {
+                    PairBy::Offset => (a, b, '+'),
+                    _ => (b, a, '-'),
+                };
+                let xp = exact_at(exact, engine, cells, p);
+                let xq = exact_at(exact, engine, cells, q);
+                let same = xp.filter(|&h| is_number_of(engine, h, number(kept)));
+                let sum = (xp.is_some() || xq.is_some())
+                    .then(|| {
+                        let (x, y) = (xp.map(Exact::number), xq.map(Exact::number));
+                        engine.exact_math_arith(op, (x, number(p)), (y, number(q)))
+                    })
+                    .flatten()
+                    .filter(|&h| close(engine.evaluate(h, None), number(made)))
+                    .map(Exact::new);
+                for (out, now) in [(kept, same), (made, sum)] {
+                    let now = now.filter(|_| !state.decimal.contains(&out));
+                    let old = match now {
+                        Some(h) => exact.insert(out, h),
+                        None => exact.remove(&out),
+                    };
+                    let same = match (old, now) {
+                        (Some(x), Some(y)) => x == y || engine.equals_syntax(x.typed(), y.typed()),
+                        (None, None) => true,
+                        _ => false,
+                    };
+                    if !same && let Some(changed) = changed.as_deref_mut() {
+                        changed.push(out);
+                    }
+                }
+            }
+            return;
+        }
         let ops: Option<(char, CellIdx, Option<CellIdx>)> = match ins.op {
             Op::Add(a, b) => Some(('+', a, Some(b))),
             Op::Sub(a, b) | Op::SubCoord(a, b) => Some(('-', a, Some(b))),
@@ -930,7 +982,7 @@ fn terms_left(
     if wanted.is_some() { MISSING } else { left }
 }
 
-fn handle(v: f64) -> Option<Handle> {
+pub(crate) fn handle(v: f64) -> Option<Handle> {
     (!v.is_nan()).then_some(Handle::from_value(v))
 }
 
@@ -1249,14 +1301,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
+        // Arithmetic on tuples is the tuple it gives (#5745).
         SymKind::CoordEntry => {
             out[0] = handle(v(0))
+                .map(|h| engine.as_tuple(h))
                 .filter(|&h| engine.is_coordinates(h))
                 .and_then(|h| engine.entry(h, v(1)))
-                .map_or(MISSING, Handle::to_value)
+                .map_or(MISSING, Handle::to_value);
         }
         SymKind::CoordCount => {
             out[0] = handle(v(0))
+                .map(|h| engine.as_tuple(h))
                 .filter(|&h| engine.is_coordinates(h))
                 .map_or(1.0, |h| engine.count(h) as f64)
         }
@@ -1500,6 +1555,20 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = crate::sym::piecewise::pieces(engine, vals[0], &vals[1..]).to_value();
         }
+        SymKind::PiecesIn => {
+            let pieces = handle(v(0))
+                .filter(|&h| crate::sym::piecewise::rows_of_pieces(engine.expr(h)).is_some());
+            let name = |k| handle(v(k)).and_then(|h| engine.variable_name(h));
+            out[0] = match (pieces, name(1), name(2)) {
+                (Some(h), Some(from), Some(to)) => {
+                    let to = engine.store(math_expressions::Expr::sym(&to));
+                    engine
+                        .over_pieces(h, &mut |engine, h| engine.substitute(h, &from, to))
+                        .to_value()
+                }
+                _ => v(3),
+            };
+        }
         // The blank (a NaN math cell) has nothing to take out.
         SymKind::ExtractMath { what } => {
             out[0] = match handle(v(0)) {
@@ -1717,6 +1786,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::FractionPart { den } => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.fraction_part(h, den).to_value());
         }
+        SymKind::FractionOf => {
+            out[0] = engine
+                .fraction_of_parts(handle(v(0)), handle(v(1)))
+                .to_value();
+        }
         SymKind::SampleTape { .. } => unreachable!("tapes run in step_sym"),
         SymKind::StyleText { .. } => unreachable!("style texts run in step_sym"),
         // math-operators group
@@ -1888,6 +1962,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
         | SymKind::DelimitedLatex
+        | SymKind::QuotedText { .. }
+        | SymKind::DelimitedText
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
@@ -2798,16 +2874,25 @@ fn run_text(
             let word = bezier_controls::word(v(0));
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
         }
-        SymKind::NormalizeBy { expand } => {
+        SymKind::NormalizeBy { expand, to } => {
             let text = texts.as_deref().and_then(|t| t.get(v(1))).unwrap_or("none");
             let level = simplify_level(text).unwrap_or(Simplify::None);
             // Expanded rather than simplified when both are asked, as a
             // math whose `simplify` is written (`math::level_post`).
             let post = match level {
-                Simplify::Full if expand => Post::Expand,
+                Simplify::Full if expand && to == NormalizeFor::Math => Post::Expand,
                 level => Post::of_level(level, expand),
             };
             out[0] = match handle(v(0)) {
+                Some(h) if to == NormalizeFor::Content => {
+                    let opts = crate::sym::CompareOpts {
+                        syntactic: true,
+                        simplify: level,
+                        expand,
+                        ..Default::default()
+                    };
+                    engine.before_compare(h, opts).to_value()
+                }
                 Some(h) => post.apply(engine, h).to_value(),
                 None => v(0),
             };
@@ -2937,6 +3022,33 @@ fn run_text(
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 let shown = text_ops::delimited_latex(latex);
+                match texts {
+                    Some(t) => t.intern(&shown),
+                    None => f64::NAN,
+                }
+            };
+        }
+        SymKind::QuotedText { single } => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let shown = match single {
+                    true => format!("\u{2018}{text}\u{2019}"),
+                    false => format!("\u{201c}{text}\u{201d}"),
+                };
+                match texts {
+                    Some(t) => t.intern(&shown),
+                    None => f64::NAN,
+                }
+            };
+        }
+        SymKind::DelimitedText => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let shown = engine.delimited_text(text);
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,
@@ -3450,7 +3562,10 @@ fn substitute_function(engine: &mut Engine, vals: &[f64]) -> Handle {
     // as that has it, a domain's end among it, and shown as its
     // formula where the input is no number.
     let applied = handle(vals[9]).is_some_and(|h| crate::sym::applied::has(engine.expr(h)));
-    let expr = if applied { vals[9] } else { vals[7] };
+    // One interpolated has no formula, but its pieces.
+    let pieces = handle(vals[9])
+        .is_some_and(|h| crate::sym::piecewise::rows_of_pieces(engine.expr(h)).is_some());
+    let expr = if applied || pieces { vals[9] } else { vals[7] };
     let h = eval_function_at(
         engine,
         vals[0] == 1.0,
@@ -3539,6 +3654,21 @@ pub fn eval_function_at(
             blank
         } else {
             engine.num(f64::NAN)
+        };
+    }
+    // A function through points or in pieces, given inputs besides its one,
+    // has its value there whatever they are (function.from-function, #5206).
+    if crate::sym::piecewise::rows_of_pieces(engine.expr(e)).is_some() {
+        let var = engine
+            .store(math_expressions::Expr::sym(&names[0]))
+            .to_value();
+        let mut f = vec![f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
+        f.extend(spline_pieces(engine, e, var).unwrap_or_default());
+        let mut y = [f64::NAN];
+        eval_function(engine, &f, &values[..1], &mut y);
+        return match y[0].is_nan() {
+            true => blank,
+            false => engine.num(y[0]),
         };
     }
     if symbolic {

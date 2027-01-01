@@ -196,12 +196,6 @@ steps:
     - { do: focus, name: D, expect: { showsOf: [{ name: p, shows: "2" }] } }
     - { do: setBoolean, name: fx, value: false, expect: { showsOf: [{ name: p, shows: "2" }] } }
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -7737,12 +7731,6 @@ doenetML: |
     <textInput name="ti"><label name="l">T <em>A</em> <m>x^2</m></label></textInput><textInput name="tj"><label><em>B C</em></label></textInput>
     <p name="p"><text>$ti.label</text>|<text>$l.value</text>|<text>$l</text></p><p name="q"><boolean>$tj.label = B C</boolean>|<text>$t2</text></p><textInput name="t2" bindValueTo="$tj.label"/><graph><label name="g" extend="$tj.label"/></graph>
 expect: { showsOf: [{ name: p, shows: "T A x²|T A x²|T A x²" }, { name: q, shows: "true|B C" }], renders: { g: { text: B C } } }
-expectedFailures:
-    cells:
-        ref: "#5790"
-        reason: "the math in it is LaTeX with its delimiters"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -7757,17 +7745,6 @@ steps:
     - { do: typeText, name: tb, value: Yes, expect: { showsOf: [{ name: p, shows: "Yes|“Hi”" }] } }
     - { do: click, name: ub, expect: { showsOf: [{ name: p, shows: "Yes|“Ho”" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "Yes|“Ho”" }] } }
-expectedFailures:
-    cells:
-        ref: "#5791"
-        reason: "the change is refused"
-        fails:
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"ub\" target=\"$b.label\" newValue=''\"Ho\"'' type=\"text\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): renders a: label'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 3 (click): p shows'
-            - 'after step 4 (reload): p shows'
 ```
 
 ```yaml case

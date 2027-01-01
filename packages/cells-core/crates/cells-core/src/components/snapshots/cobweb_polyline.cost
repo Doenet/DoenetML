@@ -1,12 +1,12 @@
-a logistic cobweb, vertices placed, attracted and graded: cells 593 · essential 41 · constant 97 · instrs 236 · components 24
-a bad initial point, locked to the solution: cells 400 · essential 11 · constant 132 · instrs 57 · components 23
-more points than a cobweb holds: cells 1082 · essential 6 · constant 623 · instrs 253 · components 104
-a cobweb of many points: cells 1519 · essential 15 · constant 686 · instrs 419 · components 126
-a count from an input past what a cobweb holds: cells 483 · essential 13 · constant 103 · instrs 167 · components 25
-a count from an input past what a cobweb holds at the load: cells 1443 · essential 13 · constant 423 · instrs 807 · components 105
-the center of a cobweb of many points: cells 1085 · essential 6 · constant 622 · instrs 257 · components 105
-a vertex with no numeric value is never marked correct: cells 269 · essential 10 · constant 43 · instrs 14 · components 7
-without an initial point, the first vertex is its own: cells 271 · essential 10 · constant 41 · instrs 18 · components 7
-a repeat over its iterate values counts their live length: cells 278 · essential 10 · constant 46 · instrs 20 · components 14
-the variable the iterates are named by: cells 449 · essential 8 · constant 37 · instrs 5 · components 7
-a vertex not graded leaves an answer just submitted: cells 645 · essential 57 · constant 104 · instrs 266 · components 32
+a logistic cobweb, vertices placed, attracted and graded: cells 613 · essential 41 · constant 117 · instrs 236 · components 24
+a bad initial point, locked to the solution: cells 418 · essential 11 · constant 150 · instrs 57 · components 23
+more points than a cobweb holds: cells 1182 · essential 6 · constant 723 · instrs 253 · components 104
+a cobweb of many points: cells 1639 · essential 15 · constant 806 · instrs 419 · components 126
+a count from an input past what a cobweb holds: cells 503 · essential 13 · constant 123 · instrs 167 · components 25
+a count from an input past what a cobweb holds at the load: cells 1543 · essential 13 · constant 523 · instrs 807 · components 105
+the center of a cobweb of many points: cells 1185 · essential 6 · constant 722 · instrs 257 · components 105
+a vertex with no numeric value is never marked correct: cells 273 · essential 10 · constant 47 · instrs 14 · components 7
+without an initial point, the first vertex is its own: cells 274 · essential 10 · constant 44 · instrs 18 · components 7
+a repeat over its iterate values counts their live length: cells 281 · essential 10 · constant 49 · instrs 20 · components 14
+the variable the iterates are named by: cells 451 · essential 8 · constant 39 · instrs 5 · components 7
+a vertex not graded leaves an answer just submitted: cells 663 · essential 57 · constant 122 · instrs 266 · components 32

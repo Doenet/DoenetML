@@ -174,7 +174,6 @@ describe(
                     {
                         doenetML: DOC,
                         initialState: OLDER_FORMAT,
-                        usePrototype: true,
                     },
                     "*",
                 ),

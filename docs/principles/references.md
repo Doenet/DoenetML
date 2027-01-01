@@ -788,18 +788,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<boolean extend=\"$b\"/>"'
             - 'after step 1 (setBoolean): b1 shows'
             - 'after step 1 (setBoolean): b2 shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: b1 shows'
-            - 'after the load: b2 shows'
-            - 'no error at "$b"'
-            - 'no error at "<boolean extend=\"$b\"/>"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-            - 'unexpected warning doenet-w0203 at "<boolean extend=\"$b\"/>"'
-            - 'after step 1 (setBoolean): b1 shows'
-            - 'after step 1 (setBoolean): b2 shows'
 ```
 
 ```yaml case
@@ -918,15 +906,6 @@ steps:
 name: an index into a collect of paragraphs or divs shows the one gathered
 doenetML: <section name="w"><title>W</title><p>a</p><div>d</div></section><setup><collect name="c" from="$w" componentType="p"/><collect name="d" from="$w" componentType="div"/></setup><div name="i">$c[1]</div><div name="j">$d[1]</div>
 expect: { showsOf: [{ name: i, shows: a }, { name: j, shows: d }] }
-expectedFailures:
-    cells:
-        ref: "#5547"
-        reason: "an index into a collect of paragraphs or divs is refused"
-        fails:
-            - 'after the load: i shows'
-            - 'after the load: j shows'
-            - 'unexpected error cells-uncopyable-type at "$c[1]"'
-            - 'unexpected error cells-uncopyable-type at "$d[1]"'
 ```
 
 ```yaml case
@@ -1032,13 +1011,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no error at "$l"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$l"'
-            - 'unexpected warning doenet-w0203 at "$l"'
 ```
 
 ```yaml case
@@ -1059,9 +1031,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
-            - 'after the load: shows'
-            - 'no error at "$l"'
-            - 'unexpected warning doenet-w0203 at "$l"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1108,11 +1078,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
-            - 'after the load: p shows'
-            - 'no error at "$g"'
-            - 'no error at "$n"'
-            - 'unexpected warning doenet-w0203 at "$g"'
-            - 'unexpected warning doenet-w0203 at "$n"'
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1245,14 +1211,6 @@ expect:
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "5 5 5|3 3 3|2 2 2|true true" }, { name: shown, shows: "[5]" }] } }
     - { do: typeText, name: ti, value: "4", expect: { showsOf: [{ name: p, shows: "5 5 5|3 3 3|4 4 4|true true" }, { name: shown, shows: "[5]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5342"
-        reason: "a number made from the text input's group is a wrong number"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeText): p shows'
 ```
 
 ```yaml case
@@ -1285,13 +1243,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<text>$pp</text>"'
             - 'unexpected warning doenet-w0107 at "<math>$pp</math>"'
             - 'unexpected warning doenet-w0107 at "<number>$pp</number>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: q shows'
-            - 'no error at "$pp"'
-            - 'unexpected warning doenet-w0203 at "$pp"'
 ```
 
 ```yaml case
@@ -1320,12 +1271,24 @@ expectedFailures:
         ref: "#3798, #5350"
         reason: "no info at load where a reader could cause it, and a conditional's input isn't read through a group, with a warning"
         fails:
-            - 'after the load: p shows'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 4 (setBoolean): p shows'
-            - 'after step 6 (setBoolean): p shows'
-            - 'unexpected warning doenet-w0203 at "$g"'
-            - 'unexpected warning doenet-w0203 at "$h"'
+            - "after the load: p shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 4 (setBoolean): p shows"
+            - "after step 6 (setBoolean): p shows"
+            - 'after the load: unexpected error doenet-w0203 at "$g"'
+            - 'after the load: unexpected error doenet-w0203 at "$h"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$g"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$h"'
+            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$g"'
+            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$h"'
+            - 'after step 3 (typeMath): unexpected error doenet-w0203 at "$g"'
+            - 'after step 3 (typeMath): unexpected error doenet-w0203 at "$h"'
+            - 'after step 4 (setBoolean): unexpected error doenet-w0203 at "$g"'
+            - 'after step 4 (setBoolean): unexpected error doenet-w0203 at "$h"'
+            - 'after step 5 (setBoolean): unexpected error doenet-w0203 at "$g"'
+            - 'after step 5 (setBoolean): unexpected error doenet-w0203 at "$h"'
+            - 'after step 6 (setBoolean): unexpected error doenet-w0203 at "$g"'
+            - 'after step 6 (setBoolean): unexpected error doenet-w0203 at "$h"'
 ```
 
 ```yaml case
@@ -1351,9 +1314,11 @@ expectedFailures:
         ref: "#5350"
         reason: "a conditional's math isn't read through a group, with a warning"
         fails:
-            - 'after the load: q shows'
-            - 'after step 1 (setBoolean): q shows'
-            - 'unexpected warning doenet-w0203 at "$h"'
+            - "after the load: q shows"
+            - "after step 1 (setBoolean): q shows"
+            - 'after the load: unexpected error doenet-w0203 at "$h"'
+            - 'after step 1 (setBoolean): unexpected error doenet-w0203 at "$h"'
+            - 'after step 2 (typeMath): unexpected error doenet-w0203 at "$h"'
 ```
 
 ```yaml case
@@ -1379,13 +1344,6 @@ steps:
       value: false
       expect:
           showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }, { name: u, shows: "[false] false" }]
-expectedFailures:
-    cells:
-        ref: "#5217"
-        reason: "the input doesn't follow the condition, and bare text in the conditional is refused"
-        fails:
-            - "after the load: u shows"
-            - "after step 2 (setBoolean): u shows"
 ```
 
 ```yaml case
@@ -1401,7 +1359,7 @@ expectedFailures:
         reason: "the number is a blank, with a warning"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$h"'
+            - 'after the load: unexpected error doenet-w0203 at "$h"'
 ```
 
 ```yaml case
@@ -1669,13 +1627,6 @@ expect:
     showsOf: [{ name: after, shows: "after" }]
     diagnostics:
         - { level: error, marks: '<mathInput/>', quotes: ["`<award>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "the whole answer is the error"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\"/><award><mathInput/></award></answer>"'
 ```
 
 ```yaml case
@@ -1690,12 +1641,6 @@ expect:
         - { level: error, marks: '<mathInput/>', quotes: ["`<label>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<title>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<shortDescription>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
@@ -1726,26 +1671,10 @@ expect:
         - { level: error, marks: '<mathInput prefill="4"/>', quotes: ["`<choice>`"] }
 expectedFailures:
     cells:
-        ref: "#5340, #5386"
-        reason: "the error names the choice input, not the choice, there is none for a slider in an answer's choice, nor in a choice added to an extend or to a copy of one, and a copy of an answer is an internal error"
+        ref: "#5386"
+        reason: "a copy of an answer that writes choices of its own is refused"
         fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<slider/>"'
-            - 'after the load: no error at "<booleanInput/>"'
-            - 'after the load: no error at "<matrixInput/>"'
-            - 'after the load: no error at "<mathInput prefill=\"1\"/>"'
-            - 'after the load: no error at "<mathInput prefill=\"2\"/>"'
-            - 'after the load: no error at "<mathInput prefill=\"3\"/>"'
-            - 'after the load: no error at "<mathInput prefill=\"4\"/>"'
-            - 'after the load: no error at "<mathInput prefill=\"5\"/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<textInput/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<booleanInput/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"1\"/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"2\"/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"3\"/>"'
-            - 'after the load: unexpected error cells-internal at "<answer copy=\"$a0\"><choice><mathInput prefill=\"4\"/></choice></answer>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer copy=\"$a0\"><choice><mathInput prefill=\"4\"/></choice></answer>"'
 ```
 
 ```yaml case
@@ -1815,17 +1744,6 @@ expect:
         - { level: error, marks: '<booleanInput/>', quotes: ["`<ref>`"] }
         - { level: error, marks: '<matrixInput/>', quotes: ["`<ref>`"] }
         - { level: error, marks: '<mathInput prefill="1"/>', quotes: ["`<ref>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<slider/>"'
-            - 'after the load: no error at "<booleanInput/>"'
-            - 'after the load: no error at "<matrixInput/>"'
-            - 'after the load: no error at "<mathInput prefill=\"1\"/>"'
 ```
 
 ```yaml case
@@ -1840,15 +1758,6 @@ expect:
         - { level: error, marks: '<choiceInput name="c9" copy="$ci"/>', quotes: ["`<mathInput>`"] }
         - { level: error, marks: '<answer copy="$a0" inline/>', quotes: ["`<textInput>`"] }
         - { level: error, marks: '<choiceInput copy="$c2" inline/>', quotes: ["`<mathInput>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error, except on the extend"
-        fails:
-            - 'after the load: no error at "<choiceInput copy=\"$ci\" inline/>"'
-            - 'after the load: no error at "<choiceInput name=\"c9\" copy=\"$ci\"/>"'
-            - 'after the load: no error at "<answer copy=\"$a0\" inline/>"'
-            - 'after the load: no error at "<choiceInput copy=\"$c2\" inline/>"'
 ```
 
 ```yaml case
@@ -1906,11 +1815,10 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<tally><group><mathInput/></group></tally>"'
             - 'after the load: unexpected error cells-unsupported at "<text><conditionalContent><case condition=\"true\"><slider/></case></conditionalContent></text>"'
             - 'after the load: unexpected error cells-list-of-lists at "<group><mathInput/> 4</group>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<module><mathInput/></module>"'
             - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"1 2\" valueName=\"v\"><mathInput/> $v</repeat></sum>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<list><group><mathInput/> 4</group></list>"'
             - 'after the load: unexpected error cells-no-default-prop at "<tally><p><mathInput/></p></tally>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<p><mathInput/></p>"'
+            - 'after the load: unexpected error doenet-w0203 at "<list><group><mathInput/> 4</group></list>"'
+            - 'after the load: unexpected error doenet-w0203 at "<p><mathInput/></p>"'
 ```
 
 ```yaml case
@@ -1940,9 +1848,10 @@ expectedFailures:
             - 'no error at "<textInput/>"'
             - 'unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
             - 'unexpected error cells-unsupported at "<textInput><label>x</label><group><slider/></group></textInput>"'
-            - 'unexpected warning doenet-w0203 at "<p><textInput/></p>"'
             - 'after the load: unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
             - 'after step 1 (typeText): unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
+            - 'after the load: unexpected error doenet-w0203 at "<p><textInput/></p>"'
+            - 'after step 1 (typeText): unexpected error doenet-w0203 at "<p><textInput/></p>"'
 ```
 
 ```yaml case
@@ -1990,9 +1899,9 @@ expectedFailures:
             - 'after the load: no error at "<group copy=\"$adds\"/>"'
             - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"$v\"/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><group name=\"u\" copy=\"$g\"/> 3</list>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<p copy=\"$pp\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<text><group copy=\"$cc\"/></text>"'
             - 'after the load: unexpected error cells-unsupported at "<text><group copy=\"$sel\"/></text>"'
+            - 'after the load: unexpected error doenet-w0203 at "<p copy=\"$pp\"/>"'
 ```
 
 ```yaml case
@@ -3523,12 +3432,6 @@ expectedFailures:
         fails:
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "$b"'
-            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -3609,11 +3512,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<label>A</label>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<label>A</label>"'
 ```
 
 ```yaml case
@@ -3645,11 +3543,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "<title>A</title>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'no info at "<title>A</title>"'
 ```
 
 ```yaml case
@@ -3668,11 +3561,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<title>A</title>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<title>A</title>"'
 ```
 
 ```yaml case
@@ -3682,11 +3570,6 @@ expect: { shows: "[graph] B", diagnostics: [{ level: info, marks: "<shortDescrip
 expectedFailures:
     js:
         ref: "#5443"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<shortDescription>A</shortDescription>"'
-    cells:
-        ref: "#5444"
         reason: "no info"
         fails:
             - 'after the load: no info at "<shortDescription>A</shortDescription>"'
@@ -3721,11 +3604,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
             - 'unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'no info at "<when>$mi = x</when>"'
 ```
 
 ```yaml case
@@ -3744,11 +3622,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders t: heading"
             - "after the load: renders t: title"
-            - 'after the load: no info at "<title>A</title>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
             - 'after the load: no info at "<title>A</title>"'
 ```
 
@@ -3781,11 +3654,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<caption>A</caption>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<caption>A</caption>"'
 ```
 
 ```yaml case
@@ -3803,12 +3671,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math>"'
             - 'after the load: unexpected warning doenet-w0194 at "<matrix name=\"M\"><math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math><math format=\"latex\">\\begin{bmatrix}5 & 6\\\\7 & 8\\end{bmatrix}</math></matrix>"'
-    cells:
-        ref: "#5444"
-        reason: "a warning at the matrix"
-        fails:
-            - 'after the load: no info at "<math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math>"'
-            - 'after the load: unexpected warning doenet-w0194 at "<matrix name=\"M\"><math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math><math format=\"latex\">\\begin{bmatrix}5 & 6\\\\7 & 8\\end{bmatrix}</math></matrix>"'
 ```
 
 ```yaml case
@@ -3821,11 +3683,6 @@ expect: { showsOf: [{ name: p, shows: "A B C E A B C B" }], diagnostics: [{ leve
 expectedFailures:
     js:
         ref: "#5443"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<title>D</title>"'
-    cells:
-        ref: "#5444"
         reason: "no info"
         fails:
             - 'after the load: no info at "<title>D</title>"'
@@ -4341,17 +4198,6 @@ expect:
         - { level: error, marks: <count extend="$c"><math>5</math></count> }
         - { level: error, marks: <and extend="$n"><boolean>false</boolean></and> }
         - { level: error, marks: <hasSameFactoring extend="$h"><math>y</math></hasSameFactoring> }
-expectedFailures:
-    cells:
-        ref: "#5737"
-        reason: "the component is one more item, or one of the maths compared, with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<max extend=\"$k\"><math>5</math></max>"'
-            - 'after the load: no error at "<sum extend=\"$s\"><math>5</math></sum>"'
-            - 'after the load: no error at "<count extend=\"$c\"><math>5</math></count>"'
-            - 'after the load: no error at "<and extend=\"$n\"><boolean>false</boolean></and>"'
-            - 'after the load: no error at "<hasSameFactoring extend=\"$h\"><math>y</math></hasSameFactoring>"'
 ```
 
 ```yaml case
@@ -5271,14 +5117,6 @@ expect:
     showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a" }]
 steps:
     - { do: click, name: m2.add, expect: { showsOf: [{ name: m.g, shows: "a 1, 2" }, { name: m2.g, shows: "a 1, 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5602"
-        reason: "the extend is refused"
-        fails:
-            - "after the load: showsOf m2.g: it does not resolve (notFound)"
-            - 'after the load: unexpected error cells-uncopyable-type at "<module name=\"m2\" extend=\"$m\"/>'
-            - 'after step 1 (click): Error: "m2.add" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -5967,13 +5805,6 @@ expect: { shows: x x }
 name: a list from a group of several is one item, the group
 doenetML: <group name="g"><math>1</math><math>x</math></group><p><list name="l" extend="$g"/></p><p>$l.numItems</p>
 expect: { shows: "1 x 1 x 1" }
-expectedFailures:
-    cells:
-        ref: "#5160"
-        reason: "a group of several is its children, not one item"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -6109,13 +5940,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$c"'
             - 'unexpected warning doenet-w0107 at "<text>$c</text>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$c"'
-            - 'unexpected warning doenet-w0203 at "$c"'
 ```
 
 ```yaml case
@@ -6364,23 +6188,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "$lb"'
             - 'unexpected warning doenet-w0203 at "<boolean>$l</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: n shows'
-            - 'after the load: m shows'
-            - 'after the load: b shows'
-            - 'no error at "$l"'
-            - 'no error at "<line through=\"(0,0) (1,1)\"/>"'
-            - 'no error at "$f"'
-            - 'no error at "$lb"'
-            - 'no error at "$e"'
-            - 'unexpected warning doenet-w0203 at "$l"'
-            - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,1)\"/>"'
-            - 'unexpected warning doenet-w0203 at "$f"'
-            - 'unexpected warning doenet-w0203 at "$lb"'
-            - 'unexpected warning doenet-w0203 at "$e"'
 ```
 
 ```yaml case
@@ -6399,13 +6206,6 @@ expectedFailures:
             - 'no error at "$i"'
             - 'unexpected warning doenet-w0203 at "$i"'
             - 'unexpected warning doenet-w0203 at "<boolean>$i</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$i"'
-            - 'unexpected warning doenet-w0203 at "$i"'
 ```
 
 ```yaml case
@@ -6437,19 +6237,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "$g"'
             - 'unexpected warning doenet-w0203 at "$s"'
             - 'unexpected warning doenet-w0203 at "$r[1]"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: n shows'
-            - 'no error at "$cc"'
-            - 'no error at "$g"'
-            - 'no error at "$s"'
-            - 'no error at "$r[1]"'
-            - 'unexpected warning doenet-w0203 at "$cc"'
-            - 'unexpected warning doenet-w0203 at "$g"'
-            - 'unexpected warning doenet-w0203 at "$s"'
-            - 'unexpected warning doenet-w0203 at "$r[1]"'
 ```
 
 ```yaml case
@@ -6469,9 +6256,7 @@ expectedFailures:
         ref: "#3311, #4513"
         reason: "a warning, with no error box; a reference to the conditionalContent is an error in each boolean"
         fails:
-            - 'after the load: shows'
-            - 'no error at "$cc"'
-            - 'unexpected warning doenet-w0203 at "$cc"'
+            - "after the load: shows"
             - 'unexpected error cells-unsupported at "<boolean>$cc = true</boolean>"'
 ```
 
@@ -6923,9 +6708,9 @@ expectedFailures:
         reason: "a group of several in a repeat's for is refused at the repeat, so the group made from its value is a box"
         fails:
             - "after the load: ok shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$h\" valueName=\"v\"><p>$v</p></repeat>"'
             - "after step 1 (reload): ok shows"
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$h\" valueName=\"v\"><p>$v</p></repeat>"'
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
 ```
 
 ```yaml case
@@ -7418,9 +7203,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
-            - 'after the load: shows'
-            - 'no error at "<line through=\"(0,0) (1,3)\"/>"'
-            - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,3)\"/>"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -7444,13 +7227,6 @@ expectedFailures:
         ref: "#2804"
         reason: "no info at the math"
         fails:
-            - 'after the load: no info at "<math extend=\"$t\"/>"'
-    cells:
-        ref: "#4336, #4515"
-        reason: "isLatex is refused, and there is no info"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no info at "<angle extend=\"$t\"/>"'
             - 'after the load: no info at "<math extend=\"$t\"/>"'
 ```
 
@@ -7970,9 +7746,7 @@ expectedFailures:
         ref: "#4747, #4586"
         reason: "a list from a group of several, and one from an iteration of several, are refused"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$g\"/>"'
+            - "after the load: q shows"
             - 'after the load: unexpected error cells-ambiguous-iteration at "<list name=\"m\" extend=\"$r[1]\"/>"'
 ```
 
@@ -8154,11 +7928,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "<math extend=\"$h\"/>"'
-    cells:
-        ref: "#4716"
-        reason: "a copy of a collected group is refused"
-        fails:
-            - 'after the load: unexpected error cells-uncopyable-type at "$c[1]"'
 ```
 
 ```yaml case
@@ -8778,10 +8547,8 @@ expectedFailures:
         ref: "#3311, #5187"
         reason: "a warning, with no error box; the line is a blank with a warning"
         fails:
-            - 'after the load: p shows'
-            - 'no error at "$c"'
-            - 'unexpected warning doenet-w0203 at "$l"'
-            - 'unexpected warning doenet-w0203 at "$c"'
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-w0203 at "$l"'
 ```
 
 ```yaml case

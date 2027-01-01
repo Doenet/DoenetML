@@ -311,9 +311,15 @@ impl ComponentType {
     /// Whether an iteration of this type that a rebuild drops forgets
     /// what was written to it, so one brought back is the type's own: a
     /// structural sequence's entry, as the current core makes its
-    /// replacements anew (#3799). A repeat's iteration keeps its state.
+    /// replacements anew (#3799), and a child an `addChildren` added that a
+    /// `deleteChildren` removed, added again as the `<callAction>` writes
+    /// it (callAction.add-children, #5798). A repeat's iteration keeps its
+    /// state.
     pub(crate) fn forgets_dropped_iterations(self) -> bool {
-        self == ComponentType::StructuralSequence
+        matches!(
+            self,
+            ComponentType::StructuralSequence | ComponentType::AddedChildren
+        )
     }
 }
 

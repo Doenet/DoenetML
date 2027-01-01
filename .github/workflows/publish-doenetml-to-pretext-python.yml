@@ -1,7 +1,7 @@
 # Publishes the `doenetml-to-pretext` Python package (source in
 # `packages/doenetml-to-pretext-python`) to PyPI.
 #
-# The Python package version is derived from `packages/doenetml-legacy/package.json`
+# The Python package version is derived from `packages/doenetml/package.json`
 # (see `setup.py:get_doenetml_version`), so it stays in lockstep with the
 # `@doenet/doenetml` npm packages.  Publishing therefore happens on GitHub
 # `release` events only — the same trigger the npm production release uses in
@@ -167,7 +167,7 @@ jobs:
                       fi
                   done
 
-                  # The wheel version is derived from packages/doenetml-legacy/package.json,
+                  # The wheel version is derived from packages/doenetml/package.json,
                   # so on a release it must equal the release tag — otherwise the
                   # Python package would drift from @doenet/doenetml. Both are
                   # compared in Python's spelling: the wheel of 0.8.0-alpha.1 is
@@ -179,7 +179,7 @@ jobs:
                       NORMALIZED=$(python -c "import sys; from packaging.version import Version; print(Version(sys.argv[1]))" "${RELEASE_VERSION#v}")
                       if [ "$WHEEL_VERSION" != "$NORMALIZED" ]; then
                           echo "Error: wheel version ($WHEEL_VERSION) does not match release tag ($NORMALIZED)." >&2
-                          echo "Ensure packages/doenetml-legacy/package.json matches the release version." >&2
+                          echo "Ensure packages/doenetml/package.json matches the release version." >&2
                           exit 1
                       fi
                   fi

@@ -7,5 +7,6 @@ its layout written with a reference follows it: cells 95 · essential 25 · cons
 an attribute nothing reads is an error, and the tag is made without it: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
 no reference names a layout attribute: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
 its layout reads back, its own or its group's: cells 30 · essential 0 · constant 30 · instrs 0 · components 17
+a setup in it is no panel: cells 28 · essential 8 · constant 20 · instrs 0 · components 6
 a change to its layout is refused: cells 42 · essential 11 · constant 25 · instrs 6 · components 8
 a width, widths, margins or alignment that can't be read is an error, read as not written: cells 57 · essential 0 · constant 57 · instrs 0 · components 21

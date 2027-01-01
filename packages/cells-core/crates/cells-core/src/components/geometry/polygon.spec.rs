@@ -139,7 +139,7 @@ spec! {
         expect { "p.vertices" = [1, 2, 4, 2, 1, 5] }
     }
 
-    // #3016: up to `MAX_VERTICES`, through the wide input buffer.
+    // #3016: through the wide input buffer.
     case "past 32 vertices it has a center, a perimeter and an area" {
         doenet r#"<graph><polygon name="p" vertices="(1,0) (2,0) (3,0) (4,0) (5,0) (6,0) (7,0) (8,0) (9,0) (10,0) (11,0) (12,0) (13,0) (14,0) (15,0) (16,0) (17,0) (18,0) (19,0) (20,0) (21,0) (22,0) (23,0) (24,0) (25,0) (26,0) (27,0) (28,0) (29,0) (30,0) (31,0) (32,0) (33,0)"/></graph>"#;
         expect { "p.numVertices" = 33, "p.x33" = 33, "p.center" = (17, 0), "p.perimeter" = 64, "p.area" = 0 }
@@ -179,11 +179,6 @@ spec! {
         request { "q.vertex1" = (2, 2) }
         dropped(1)
         expect { "q.vertices" = [0, 0, 2, 0, 1, 3] }
-    }
-
-    case "a rigid polygon has at most 31 vertices" {
-        doenet r#"<graph><polygon name="p" rigid vertices="(1,0) (2,0) (3,0) (4,0) (5,0) (6,0) (7,0) (8,0) (9,0) (10,0) (11,0) (12,0) (13,0) (14,0) (15,0) (16,0) (17,0) (18,0) (19,0) (20,0) (21,0) (22,0) (23,0) (24,0) (25,0) (26,0) (27,0) (28,0) (29,0) (30,0) (31,0) (32,0)"/></graph>"#;
-        diagnostics["cells-unsupported"]
     }
 
     case "a rigid polygon turns about its centroid when one vertex is dragged" {

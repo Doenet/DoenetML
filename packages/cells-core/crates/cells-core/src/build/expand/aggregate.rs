@@ -503,6 +503,27 @@ impl<'c> Builder<'c> {
         }
         let ty = tpl.row(inst.elem).component_type;
         found.truncate(ty.gathered(&tpl.plan(inst.elem).props, found.len()));
+        // A `maxNumber` that can change: at most what it holds when built,
+        // and built again when it changes (#3832), as a list's live length
+        // is (`Built::structure_settled`).
+        if let Some(pi) = ty.prop_index("maxNumber")
+            && !matches!(
+                tpl.plan(inst.elem).props.get(pi),
+                None | Some(Source::Leaf(Leaf::Const(_)))
+            )
+        {
+            let key = (inst.scope, tpl.row(inst.elem).node);
+            let gathered = self.counts.get(key.0, key.1);
+            if !self.lengths.iter().any(|l| l.key == key) {
+                self.lengths.push(Length {
+                    list: comp,
+                    prop: pi,
+                    key,
+                    gathered,
+                });
+            }
+            found.truncate(gathered as usize);
+        }
         let mut copies = Vec::with_capacity(found.len());
         for &c in &found {
             // Created without a type, the root standing in, so `copy_into`
@@ -520,6 +541,9 @@ impl<'c> Builder<'c> {
                 self.copy_into(copy, c);
                 // One of a list has rows of its own over its entries.
                 self.rows_of(copy, &[], &[]);
+                self.sampled_copies.push((copy, c, comp));
+            } else if component_type.wraps_gathered_text() {
+                self.paragraph_of(copy, c, component_type, inst.scope);
             } else {
                 self.math_of_row(copy, c, component_type);
             }
@@ -545,6 +569,189 @@ impl<'c> Builder<'c> {
         self.fill_aggregate(s0, AggOp::Count, count);
         self.collected.insert(comp, copies);
         Ok(())
+    }
+
+    /// The graph `c` sits in, nearest above it, if any.
+    fn graph_above(&self, c: CompIdx) -> Option<CompIdx> {
+        let mut p = self.components.parent[c.index()];
+        while p != CompIdx::NONE {
+            if self.components.component_type[p.index()]
+                .graph_bounds()
+                .is_some()
+            {
+                return Some(p);
+            }
+            p = self.components.parent[p.index()];
+        }
+        None
+    }
+
+    /// The source of slot `s`, past aliases.
+    fn source_past_aliases(&self, mut s: SlotId) -> (SlotId, &BuiltSource) {
+        for _ in 0..64 {
+            match &self.sources[s.index()] {
+                BuiltSource::Alias(to) => s = *to,
+                _ => break,
+            }
+        }
+        (s, &self.sources[s.index()])
+    }
+
+    /// A curve `copy` of `original` gathered by `collect` into a graph
+    /// `original` isn't in: sampled over that graph, cut to its domain, as
+    /// one written there is, not over its original's graph, or [-10, 10]
+    /// outside one (function.graph, #4910). Its `xmin`, `xmax` and
+    /// `samples` are made again over the collect's graph; the rest stays
+    /// its original's.
+    pub(in crate::build) fn sampled_in_graph(
+        &mut self,
+        copy: CompIdx,
+        original: CompIdx,
+        collect: CompIdx,
+    ) {
+        let ty = self.components.component_type[copy.index()];
+        let (Some(samples), Some(xmin), Some(xmax)) = (
+            ty.prop_index("samples"),
+            ty.prop_index("xmin"),
+            ty.prop_index("xmax"),
+        ) else {
+            return;
+        };
+        let Some(graph) = self.graph_above(collect) else {
+            return;
+        };
+        if self.graph_above(original) == Some(graph) {
+            return;
+        }
+        let gty = self.components.component_type[graph.index()];
+        let Some([gxmin, gxmax, _, _]) = gty.graph_bounds() else {
+            return;
+        };
+        // Past each side by a tenth of its width, as its `curveXmin` and
+        // `curveXmax` are, which have no cells where nothing written in it
+        // reads them.
+        let scope = self.components.scope[copy.index()];
+        let (gxmin, gxmax) = (self.slot(graph, gxmin), self.slot(graph, gxmax));
+        let width = self.op_slot(OpSpec::Sub, &[gxmax, gxmin], scope);
+        let tenth = self.const_slot(0.1);
+        let past = self.op_slot(OpSpec::Mul, &[width, tenth], scope);
+        let gx0 = self.op_slot(OpSpec::Sub, &[gxmin, past], scope);
+        let gx1 = self.op_slot(OpSpec::Add, &[gxmax, past], scope);
+        // Its samples: an operator over its x-range, then the function.
+        let (_, source) = self.source_past_aliases(self.slot(original, samples));
+        let BuiltSource::Op(op, start, n) = source else {
+            return;
+        };
+        let PlannedOp::Spec(spec @ OpSpec::Sym(SymKind::Sample | SymKind::SampleFunction)) = **op
+        else {
+            return;
+        };
+        let inputs: Vec<SlotId> =
+            self.op_inputs[start.index()..start.index() + usize::from(*n)].to_vec();
+        if inputs.len() < 2 {
+            return;
+        }
+        // Its x-range: the graph's, or that cut to its domain.
+        let range = match spec {
+            OpSpec::Sym(SymKind::Sample) => Some((gx0, gx1)),
+            _ => {
+                // Its range's head, output 0, is its `xmin`: the domain
+                // read with the graph's sides.
+                let (_, x0) = self.source_past_aliases(inputs[0]);
+                match x0 {
+                    BuiltSource::Op(op, st, 4)
+                        if matches!(**op, PlannedOp::Spec(OpSpec::Vec(VecOp::DomainRange))) =>
+                    {
+                        let d = &self.op_inputs[st.index()..st.index() + 4];
+                        Some((op.clone(), [d[2], d[3]]))
+                    }
+                    _ => None,
+                }
+                .map(|(op, [d0, d1])| {
+                    let src = self.planned_source(*op, &[gx0, gx1, d0, d1]);
+                    let head = self.anon_slot(src, scope);
+                    (head, self.anon_slot(BuiltSource::VecOut(head, 1), scope))
+                })
+            }
+        };
+        let Some((x0, x1)) = range else {
+            return;
+        };
+        // `Sample` reads its expression first, `SampleFunction` its range.
+        let mut new_inputs = inputs.clone();
+        let at = usize::from(matches!(spec, OpSpec::Sym(SymKind::Sample)));
+        if new_inputs.len() < at + 2 {
+            return;
+        }
+        new_inputs[at] = x0;
+        new_inputs[at + 1] = x1;
+        let src = self.op_source(spec, &new_inputs);
+        let s = self.slot(copy, samples);
+        self.set_source(s, src);
+        let s = self.slot(copy, xmin);
+        self.set_source(s, BuiltSource::Alias(x0));
+        let s = self.slot(copy, xmax);
+        self.set_source(s, BuiltSource::Alias(x1));
+    }
+
+    /// Whether each item of `c` is a paragraph a collect of `wanted` gathers
+    /// ([`ComponentType::writes_gathered_paragraphs`]), as the template
+    /// graph asks.
+    pub(in crate::build) fn writes_paragraphs(
+        &mut self,
+        c: CompIdx,
+        wanted: ComponentType,
+    ) -> bool {
+        let ty = self.components.component_type[c.index()];
+        if !ty.writes_gathered_paragraphs(wanted) {
+            return false;
+        }
+        let unit = ty.prop_index("unit").expect("a lorem's unit");
+        // As planned, its slots being wired later: a copy's is what it
+        // copies has.
+        let mut at = c;
+        for _ in 0..64 {
+            let inst = self.comp_instance[at.index()];
+            match self.plan_props(at).and_then(|props| props.get(unit)) {
+                Some(&Source::Leaf(Leaf::Const(v))) => {
+                    return v == crate::program::lorem::Unit::Paragraph.code();
+                }
+                Some(&Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => {
+                    let scope = self.instances[inst.index()].scope;
+                    let Ok((Resolved::Comp(of), _)) = self.resolve(p, scope) else {
+                        return false;
+                    };
+                    at = of;
+                }
+                _ => match self.components.referent[at.index()] {
+                    CompIdx::NONE => return false,
+                    of => at = of,
+                },
+            }
+        }
+        false
+    }
+
+    /// Make `made`, what a collect of paragraphs gathers for `item`, one a
+    /// `<lorem>` writes (#5507): a `<p>` (`ty`) holding a copy of it, as the
+    /// template graph makes it.
+    fn paragraph_of(&mut self, made: CompIdx, item: CompIdx, ty: ComponentType, scope: ScopeId) {
+        let held = self.components.component_type[item.index()]
+            .scalar_prop()
+            .expect("a text");
+        let held = self.slot(item, held);
+        self.components.component_type[made.index()] = ty;
+        self.components.referent[made.index()] = item;
+        self.allocate_slots(made, ty.prop_defs().len());
+        let missing = self.missing_slot();
+        for pi in 0..ty.prop_defs().len() {
+            let s = self.slot(made, pi);
+            let text = Some(pi) == ty.prop_index("text");
+            self.set_source(s, BuiltSource::Alias(if text { held } else { missing }));
+        }
+        let text = self.new_component(Role::Root.ty(), StrId::NONE, made, NodeId::NONE, scope, 0);
+        self.copy_into(text, item);
+        self.set_children(made, &[ChildEntry::comp(text)]);
     }
 
     /// Make `made`, what a collect of maths gathers for `row`, an entry of a

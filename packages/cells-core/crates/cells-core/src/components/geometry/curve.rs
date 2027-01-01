@@ -329,10 +329,60 @@ pub(crate) mod control_vectors_tag {
         };
         wiring.set_planned(Planned {
             direction,
-            pointNumber: Wire::constant(a.pointNumber.unwrap_or(super::super::NO_VALUE)),
+            // As written; none where that is no number (#5336).
+            pointNumber: match a.pointNumber {
+                Ok(k) if !k.is_nan() => Wire::constant(k),
+                _ => Wire::absent(),
+            },
             numItems: Wire::constant((written + a.vectors.len()) as f64),
         });
         Ok(wiring)
+    }
+}
+
+/// The point a `<controlVectors>` at `node` names with `pointNumber`,
+/// from 0; none where it names none. One that isn't a positive whole
+/// number is an error at it, and names none, so the vector is for the
+/// point it would be with none written (DIAGNOSTICS-2.8, #3072). One a
+/// reader decides is refused: its curve's controls are placed at load
+/// (#5336).
+fn point_number(
+    ctx: &mut PlanCtx<'_, '_>,
+    node: NodeId,
+    read: &Result<f64>,
+) -> Result<Option<usize>> {
+    const NAME: &str = "pointNumber";
+    let Some((text, literal)) = ctx.attr_fixed_text_of(node, NAME) else {
+        // Not written, or written as what isn't fixed: the attribute
+        // reads its default only where it isn't written.
+        if read.is_ok() {
+            return Ok(None);
+        }
+        return Err(Error::Unsupported(
+            "a <controlVectors>'s pointNumber must be fixed in the DoenetML, as a number or a reference to one: its curve's controls are placed at load (#5336)"
+                .into(),
+        ));
+    };
+    let text = text.trim();
+    match crate::compile::constant_math(text) {
+        Some(k) if k.is_finite() && k >= 1.0 && k.fract() == 0.0 => Ok(Some(k as usize - 1)),
+        _ => {
+            let message = format!(
+                "`pointNumber` can't be `{text}`, so it is ignored. It takes a positive whole number."
+            );
+            let args = [
+                ("attribute", NAME.to_string()),
+                ("value", text.to_string()),
+                ("wanted", "positiveInteger".to_string()),
+            ];
+            let code = "cells-bad-attribute-value";
+            if literal {
+                ctx.error_at_attribute_of(node, NAME, code, &message, &args);
+            } else {
+                ctx.warn_at_attribute_of(node, Some(NAME), code, &message, &args);
+            }
+            Ok(None)
+        }
     }
 }
 
@@ -816,11 +866,7 @@ fn given_controls(
         for v in &cv.vectors {
             vs.push(vector_element(ctx, &v.record)?);
         }
-        let k = cv
-            .pointNumber
-            .ok()
-            .filter(|k| k.is_finite() && *k >= 1.0)
-            .map(|k| k as usize - 1);
+        let k = point_number(ctx, member.node, &cv.pointNumber)?;
         written.push((k, cv.direction, vs, Some(cv.hide)));
     }
     let mut next = 0;
@@ -1158,7 +1204,16 @@ pub(crate) fn plan_curve(
     ctx: &mut PlanCtx<'_, '_>,
     component_type: ComponentType,
 ) -> Result<(ElemWiring, CurveWires)> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
+    // A parameter range that is no number: an error at it, and the curve
+    // drawn as if it weren't written (DIAGNOSTICS-2.8, #5234).
+    use super::{Takes, refuse_untaken};
+    if refuse_untaken(ctx, "parMin", Takes::Extended) {
+        attrs.parMin = None;
+    }
+    if refuse_untaken(ctx, "parMax", Takes::Extended) {
+        attrs.parMax = None;
+    }
     let at = Props::PORTS;
     let n = attrs.through.len();
     let mut wiring = ElemWiring::with_list(component_type, n);

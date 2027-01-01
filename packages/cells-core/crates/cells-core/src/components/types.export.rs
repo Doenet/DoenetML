@@ -349,14 +349,14 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
         ],
     ),
     ("select", &["numToSelect", "withReplacement", "type"]),
-    ("group", &["rendered"]),
+    // How often a select picks an option, and for which variants, read by
+    // the select it is in, or the one an `<option copy>` is in
+    // (compile/stages/outline/choice.rs, variants.rs).
+    ("option", &["selectWeight", "selectForVariants"]),
     ("sampleRandomNumbers", &["variantDeterminesSeed"]),
     ("samplePrimeNumbers", &["variantDeterminesSeed"]),
     ("sampleMultivariateRandomNumber", &["variantDeterminesSeed"]),
-    (
-        "module",
-        &["hide", "disabled", "isResponse", "rendered", "asList"],
-    ),
+    ("module", &["hide", "disabled", "isResponse", "asList"]),
     ("codeEditor", &["resultsLocation", "initialOpenTab"]),
 ];
 
@@ -383,6 +383,13 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
             "name": name,
             "type": "text",
             "defaultValue": values.first(),
+            "values": values,
+        }),
+        // A boolean that takes words too, as the current core's keyword.
+        Some(AttrKind::FlagOrWords(values)) => json!({
+            "name": name,
+            "type": "keyword",
+            "defaultValue": true,
             "values": values,
         }),
         Some(AttrKind::Length | AttrKind::LengthOrRef) => {
@@ -694,6 +701,41 @@ pub fn schema() -> Value {
             {
                 properties.push(n);
             }
+            elements.push(json!({
+                "name": tag,
+                "attributes": attributes,
+                "properties": properties,
+            }));
+        }
+    }
+    // An `<else>`, a case with no condition of its own: a case's
+    // element without `condition` (conditionalContent.else-no-condition).
+    if !elements.iter().any(|e| e["name"] == "else")
+        && let Some(case) = elements.iter().find(|e| e["name"] == "case")
+    {
+        let mut other = case.clone();
+        other["name"] = json!("else");
+        if let Some(attrs) = other["attributes"].as_array_mut() {
+            attrs.retain(|a| a["name"] != "condition");
+        }
+        elements.push(other);
+    }
+    // A tag a parent alone reads, as one of its own types (a matching's
+    // `<response>`, `child_types`): its element, with what that type
+    // accepts and what a reference reads of it.
+    for &t in ComponentType::ALL {
+        for &(tag, ty) in t.def().child_types {
+            if elements.iter().any(|e| e["name"] == tag) {
+                continue;
+            }
+            let attributes: Vec<Value> = accepted_attributes(ty)
+                .into_iter()
+                .map(|(name, kind)| schema_attr(name, kind))
+                .collect();
+            let properties: Vec<Value> = prop_names(ty)
+                .into_iter()
+                .map(|n| schema_prop(ty, n))
+                .collect();
             elements.push(json!({
                 "name": tag,
                 "attributes": attributes,

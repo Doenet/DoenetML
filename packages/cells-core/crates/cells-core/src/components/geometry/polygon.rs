@@ -5,9 +5,8 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
-use crate::limits::{MAX_VEC_IN, MAX_WIDE_VEC_IN, byte};
+use crate::limits::{MAX_VEC_IN, byte, two_bytes};
 use crate::program::{Pivot, Post, RigidOpts, SymKind, VecOp};
 use crate::tick::snap::Shape;
 
@@ -268,8 +267,7 @@ pub(super) fn plan_vertices(
         _ => (0..n).map(vertex).collect(),
     };
     // The center, and the perimeter and area: one `Centroid` and one
-    // `PolygonMeasures` over the vertices, each reading at most
-    // `MAX_WIDE_VEC_IN` inputs, which `MAX_VERTICES` fits (#3016).
+    // `PolygonMeasures` over all the vertices (#3016).
     // With no vertices it has no center, and encloses nothing: a perimeter
     // and an area of 0, the current core's (#4140).
     let [cx, cy, perimeter, area] = if n == 0 {
@@ -279,23 +277,13 @@ pub(super) fn plan_vertices(
             Wire::constant(0.0),
             Wire::constant(0.0),
         ]
-    } else if 2 * n > MAX_WIDE_VEC_IN {
-        let w = ctx.warn_with(
-            LIMIT,
-            &format!(
-                "the center, perimeter and area of a polygon of more than {} vertices are not supported",
-                MAX_WIDE_VEC_IN / 2
-            ),
-            &limit_args(ctx.component_type().tag(), Some(MAX_WIDE_VEC_IN / 2)),
-        );
-        [(); 4].map(|_| Wire::undefined(w))
     } else {
         let vertices: Vec<Port> = wiring.items().flatten().collect();
         // A triangle's table is laid out as this one (`triangle.rs`).
         let ports = Props::PORTS;
         let [cx, cy] = ElemWiring::vector(
             [ports.cx, ports.cy],
-            VecOp::Centroid { n: byte(n) },
+            VecOp::Centroid { n: two_bytes(n) },
             vertices.clone(),
         );
         let [perimeter, area] = if component_type == ComponentType::Polyline {
@@ -303,7 +291,10 @@ pub(super) fn plan_vertices(
         } else {
             ElemWiring::vector(
                 [ports.perimeter, ports.area],
-                VecOp::PolygonMeasures { n: byte(n) },
+                VecOp::PolygonMeasures {
+                    n: two_bytes(n),
+                    closed: true,
+                },
                 vertices,
             )
         };
@@ -377,7 +368,13 @@ pub(super) fn plan_vertices(
                 ..
             }) => {
                 let corners: Vec<Port> = vertex_ports.iter().flatten().copied().collect();
-                let measures = wiring.hidden_vector(VecOp::PolygonMeasures { n: byte(n) }, corners);
+                let measures = wiring.hidden_vector(
+                    VecOp::PolygonMeasures {
+                        n: two_bytes(n),
+                        closed: true,
+                    },
+                    corners,
+                );
                 [measures[0], measures[1]]
                     .map(|m| Wire::computed(OpSpec::Vec(VecOp::Choose { n: 1 }), vec![*planar, m]))
             }
@@ -386,7 +383,7 @@ pub(super) fn plan_vertices(
     }
     if component_type == ComponentType::Polygon {
         let text = if ctx.within(|ty| ty == ComponentType::ConsiderAsResponses) {
-            response_text(ctx, &mut wiring, &vertex_ports)
+            response_text(ctx, &mut wiring, (n > 0).then_some(ports.cx))
         } else {
             Wire::absent()
         };
@@ -399,29 +396,18 @@ pub(super) fn plan_vertices(
 }
 
 /// A polygon's `responseText`: the empty text, or the missing text while
-/// any of `vertices` is blank (a coordinate NaN).
-fn response_text(
-    ctx: &mut PlanCtx<'_, '_>,
-    wiring: &mut ElemWiring,
-    vertices: &[[Port; 2]],
-) -> Wire {
+/// any vertex is blank (a coordinate NaN), which `cx`, their mean, then is
+/// too; none for a polygon of no vertices.
+fn response_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, cx: Option<Port>) -> Wire {
     let empty = Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))).into();
-    let mut any: Option<Port> = None;
-    for &[x, _] in vertices {
-        let zero = wiring.hidden(Source::constant(0.0));
-        let one = wiring.hidden(Source::constant(1.0));
-        let none = wiring.hidden(Source::computed(OpSpec::Mul, vec![x, zero]));
-        let blank = wiring.hidden(Source::computed(OpSpec::NanTo, vec![none, one]));
-        any = Some(match any {
-            None => blank,
-            Some(a) => wiring.hidden(Source::computed(OpSpec::Max, vec![a, blank])),
-        });
-    }
-    let Some(any) = any else {
+    let Some(cx) = cx else {
         return empty;
     };
+    let zero = wiring.hidden(Source::constant(0.0));
     let one = wiring.hidden(Source::constant(1.0));
-    let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![any, one]));
+    let none = wiring.hidden(Source::computed(OpSpec::Mul, vec![cx, zero]));
+    let blank = wiring.hidden(Source::computed(OpSpec::NanTo, vec![none, one]));
+    let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![blank, one]));
     let empty = wiring.hidden_wire(empty);
     let missing = wiring.hidden(Source::Leaf(Leaf::missing_text()));
     Wire::computed(
@@ -633,7 +619,12 @@ pub(super) fn in_space(
     let center = match center {
         Some(center) if 2 * zs.len() <= MAX_VEC_IN => {
             let pairs: Vec<Port> = zs.iter().flat_map(|&z| [z, z]).collect();
-            let z = wiring.hidden_vector(VecOp::Centroid { n: byte(zs.len()) }, pairs)[0];
+            let z = wiring.hidden_vector(
+                VecOp::Centroid {
+                    n: two_bytes(zs.len()),
+                },
+                pairs,
+            )[0];
             held_point(wiring, count, center, z)
         }
         _ => wiring.hidden(Source::absent()),

@@ -1,4 +1,7 @@
-a lattice by default, and as written: cells 35 · essential 4 · constant 31 · instrs 0 · components 5
+a lattice by default, and as written: cells 40 · essential 4 · constant 36 · instrs 0 · components 5
 a function it names, whose outputs decide whether it has one: cells 39 · essential 4 · constant 35 · instrs 0 · components 8
 nothing to draw: cells 24 · essential 4 · constant 20 · instrs 0 · components 4
 a function child of one input, with its domain: cells 26 · essential 4 · constant 22 · instrs 0 · components 3
+a spacing of 0 or no number, and a mark length that is no number, read as not written: cells 40 · essential 4 · constant 36 · instrs 0 · components 7
+a spacing a reader makes 0, no number or nothing is 1 meanwhile: cells 45 · essential 11 · constant 28 · instrs 6 · components 6
+variables that are no symbols are an error at variables: cells 27 · essential 4 · constant 23 · instrs 0 · components 3

@@ -21,6 +21,15 @@ pub(crate) enum Numbers {
 /// Reading the source, math text: tokenized, its `$ref`s planned, parsed. Run
 /// by outlining (tokenizing), parsing, and the planners that read math
 /// themselves; writes only the reference and expression arenas.
+/// The message of a component of type `ty`, written where math is read,
+/// that has no value it reads.
+pub(in crate::compile) fn no_value_in_math(ty: ComponentType) -> String {
+    format!(
+        "a <{}> has no value math can read. To read one of its properties, name it and write $name.prop",
+        ty.tag()
+    )
+}
+
 impl SourceReader<'_> {
     /// Tokenize math text with `$ref` children as cell leaves holding plan
     /// ids; with where the text came from, for an error.
@@ -287,6 +296,36 @@ impl SourceReader<'_> {
         Ok((toks, macros))
     }
 
+    /// The type of what reference `p` of math text names whole, where it is
+    /// content that shows its text (a `<label>`, a `<title>`) and the text
+    /// is no condition's, which compares texts. Not one named as a part of
+    /// what it labels (`$P.label`), which is a property, a text.
+    pub(in crate::compile) fn names_what_shows_its_text(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ComponentType> {
+        let plan = &ar.refs[p.index()];
+        if ar.booleans_in_math
+            || plan.prop.is_some()
+            || plan.then.is_some()
+            || !plan.entries.is_empty()
+        {
+            return None;
+        }
+        (self.ref_target_type(ar, t, p).ok().flatten())
+            .filter(|&ty| crate::components::values::boolean::shows_its_text(ty))
+            .filter(|ty| {
+                let d = self.dast;
+                let path = match plan.node {
+                    NodeId::NONE => &[][..],
+                    n => d.macro_path(n),
+                };
+                !matches!(path, [_, .., last] if d.strings.get(*last) == ty.tag())
+            })
+    }
+
     /// The brackets, commas and references of LaTeX `nodes`, as
     /// [`Around`] reads where a reference sits (#4768): `\{` and
     /// `\langle` brackets, `\left` and spacing nothing, a grouping `{` and
@@ -469,22 +508,38 @@ impl SourceReader<'_> {
                 pieces.push(Vec::new());
                 continue;
             }
+            // An unknown tag, in error where it is written (NAMES-1.1):
+            // the blank where it is read, nothing more reported
+            // (DIAGNOSTICS-2.4, #5080).
+            if self.dast.kind(m) == NodeKind::Element
+                && !self.dast.str(m).starts_with('_')
+                && crate::components::ComponentType::from_tag(self.dast.str(m)).is_none()
+            {
+                let nothing = ar.push_ref(RefPlan {
+                    then: None,
+                    hops: 0,
+                    steps: vec![Step::Nothing],
+                    prop: None,
+                    entries: Vec::new(),
+                    display: RefDisplay::Spelled(format!("<{}>", self.dast.str(m)).into()),
+                    node: m,
+                });
+                plans.push(nothing);
+                pieces.push(vec![Token::Cell(nothing)]);
+                continue;
+            }
             // A component with no value a math reads, written here (a
             // `<line>`): a warning at it, and the math made as if it were
             // not written, the blank (VALUES-1.3, #4513).
             if self.dast.kind(m) == NodeKind::Element
                 && self.value_elem(t, m).is_none()
                 && let Some(ty) = crate::components::ComponentType::from_tag(self.dast.str(m))
-                && ty.def().default_prop.is_none()
-                && crate::components::values::boolean::valueless(ty.tag())
+                && ((ty.def().default_prop.is_none()
+                    && crate::components::values::boolean::valueless(ty.tag()))
+                    // A label alone, its text no math's (#4976).
+                    || self.settled.content_labels.contains(&m))
             {
-                ar.type_mix(
-                    m,
-                    &format!(
-                        "a <{}> has no value math can read. To read one of its properties, name it and write $name.prop",
-                        ty.tag()
-                    ),
-                );
+                ar.type_mix(m, &no_value_in_math(ty));
                 // Its attributes are read, as it is: they make nothing here.
                 for a in self.dast.attrs(m) {
                     self.dast.attr(m, self.dast.attr_name(a));
@@ -579,7 +634,13 @@ impl SourceReader<'_> {
             // A group of one stands in as its component, read as its
             // value here as in a text (ADR 0076 §5, LISTS-2.4); not a
             // `<when>`, which an award reads as its condition.
-            let p = match self.stand_in_plan(ar, t, p) {
+            // In a condition, a conditional of words alone is the math they
+            // write (#5628).
+            let words = match ar.booleans_in_math {
+                true => self.word_cases_math(ar, t, p),
+                false => None,
+            };
+            let p = match words.or_else(|| self.stand_in_plan(ar, t, p)) {
                 Some(q)
                     if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
                         self.elem(qt, qe).component_type.plays(Role::When)
@@ -632,6 +693,20 @@ impl SourceReader<'_> {
             {
                 let display = self.dast.macro_display(m);
                 ar.mix_ref(p, &boolean_as_number(&display))
+            } else if let Some(ty) = self.names_what_shows_its_text(ar, t, p) {
+                // A label's text is a text's where a text is read and
+                // nowhere else: no value math reads (REFERENCES-2.2, #4976).
+                let message = if self.dast.is_macro(m) {
+                    let reader = self.read_in(m).map_or("math", |n| self.dast.str(n));
+                    let shown = format!("${}", self.dast.macro_display(m));
+                    format!(
+                        "{shown} is a <{}>, which has no value a <{reader}> can read. To read one of its properties, name it, as {shown}.prop",
+                        ty.tag()
+                    )
+                } else {
+                    no_value_in_math(ty)
+                };
+                ar.mix_ref(p, &message)
             } else if let Some(p) = ar.own_hide_as_number(p) {
                 p
             } else if one_value
@@ -1128,6 +1203,29 @@ impl SourceReader<'_> {
             );
             return Ok((vec![Token::Cell(q)], vec![q]));
         }
+        // Too few or too many, each one input whatever it is worth: a blank
+        // there, with the count's diagnostic at the evaluation (LISTS-1.7,
+        // DIAGNOSTICS-2.5, #5353). An input that may be a list or a
+        // conditional gives a count this can't say.
+        if entries.len() != vars.len()
+            && !entries.is_empty()
+            && entries.iter().flatten().all(|tok| match tok {
+                Token::Cell(p) => self.one_input(ar, t, *p),
+                _ => true,
+            })
+        {
+            self.miscounted_evaluation(ar, ev, &entries, vars.len());
+            let nothing = ar.push_ref(RefPlan {
+                then: None,
+                hops: 0,
+                steps: vec![Step::Nothing],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("$${}", d.macro_display(m)).into()),
+                node: ev,
+            });
+            return Ok((vec![Token::Cell(nothing)], vec![nothing]));
+        }
         if entries.len() != vars.len() {
             return Err(refuse(format!(
                 "of {named} at {} inputs, where it takes {}",
@@ -1156,6 +1254,38 @@ impl SourceReader<'_> {
             })
             .collect();
         Ok((out, plans))
+    }
+
+    /// Whether reference `p`, in an evaluation's input, is one input
+    /// whatever its value is: no list, and nothing that may be none.
+    fn one_input(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        matches!(
+            self.ref_value_kind(ar, t, p),
+            Some(ValueKind::Number | ValueKind::Math)
+        ) && !self.names_a_list_value(ar, t, p)
+    }
+
+    /// `doenet-w0249` (LISTS-1.7) for evaluation `ev`, inlined in math,
+    /// given `entries` where its function takes `takes`: a warning at a
+    /// call, an error at the `input` an `<evaluate>` writes, as for one
+    /// that is not inlined.
+    fn miscounted_evaluation(
+        &self,
+        ar: &mut Arenas,
+        ev: NodeId,
+        entries: &[Vec<Token>],
+        takes: usize,
+    ) {
+        let tuple = entries.len() == 1 && expr::tuple_entries(&entries[0]).is_some();
+        let (message, args) =
+            crate::components::values::evaluate::argument_count_words(entries.len(), takes, tuple);
+        let mut d = crate::diagnostics::Diagnostic::warning("doenet-w0249", Some(ev), message);
+        d.args = crate::diagnostics::texts(args.to_vec());
+        if !self.dast.is_from_function_macro(ev) {
+            d.kind = crate::diagnostics::Kind::Error;
+            d.attribute = Some("input".into());
+        }
+        ar.report(d);
     }
 
     /// The inputs evaluation `ev`, inlined in math, writes (`nodes`, its
@@ -1844,6 +1974,52 @@ impl SourceReader<'_> {
                     && matches!(self.outlined(rt).elems[re.index()].body,
                         Body::Choice(c) if self.choice(c).reactive)
             })
+    }
+
+    /// Whether the document has a conditional of words alone.
+    pub(in crate::compile) fn has_word_cases(&self) -> bool {
+        !self.settled.word_cases.is_empty()
+    }
+
+    /// Whether choice `cid` is one of them.
+    pub(in crate::compile) fn of_words_alone(&self, cid: ChoiceId) -> bool {
+        self.settled.word_cases.contains(&cid)
+    }
+
+    /// The conditional of words alone reference `p`, planned from `t`,
+    /// names whole ([`Settled::word_cases`]).
+    pub(in crate::compile) fn names_word_cases(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ChoiceId> {
+        if self.settled.word_cases.is_empty() || !self.names_reactive_choice(ar, t, p) {
+            return None;
+        }
+        let (rt, re) = self.static_target(ar, t, p)?;
+        match self.outlined(rt).elems[re.index()].body {
+            Body::Choice(cid) => self.settled.word_cases.contains(&cid).then_some(cid),
+            _ => None,
+        }
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a conditional
+    /// of words alone that has no else.
+    pub(in crate::compile) fn words_at_times(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        self.names_word_cases(ar, t, p).is_some_and(|cid| {
+            self.choice(cid)
+                .conditions
+                .last()
+                .is_some_and(|c| c.is_some())
+        })
+    }
+
+    /// The math the case shown writes, of the conditional of words alone
+    /// `p` names.
+    fn word_cases_math(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<RefId> {
+        self.names_word_cases(ar, t, p)?;
+        self.cases_in_math(ar, t, p)
     }
 
     /// The conditional reference `p`, planned from `t`, names bare, with

@@ -1,7 +1,7 @@
-// JS coverage of the prototype standalone embed's eager chunk: unused
+// JS coverage of the standalone bundle's eager chunk: unused
 // bytes per source module (via its sourcemap), union over documents and a
-// keystroke each.  env: DOCS=a,b CHUNK=index-CF6hfHjJ.js
-// Writes .bench/tti/coverage.txt. Needs the prototype's build:standalone.
+// keystroke each.  env: DOCS=a,b CHUNK=chunks/index-CF6hfHjJ.js
+// Writes .bench/tti/coverage.txt. Needs packages/standalone built.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SourceMapConsumer } from "source-map-js";
@@ -14,12 +14,12 @@ import {
     repoRoot,
 } from "./common.mjs";
 const DOCS = (process.env.DOCS ?? Object.keys(META).join(",")).split(",");
-const DIST = resolve(repoRoot, "packages/doenetml-prototype/dist-standalone");
-// The entry's one static import is the eager chunk.
+const DIST = resolve(repoRoot, "packages/standalone/dist");
+// The entry loads the eager chunk.
 const CHUNK =
     process.env.CHUNK ??
     readFileSync(resolve(DIST, "doenet-standalone.js"), "utf8").match(
-        /from\s*"\.\/(index-[^"]+\.js)"/,
+        /["'`]\.\/(chunks\/index-[^"'`]+\.js)["'`]/,
     )[1];
 const code = readFileSync(`${DIST}/${CHUNK}`, "utf8");
 const used = new Uint8Array(code.length); // 1 = executed in some run

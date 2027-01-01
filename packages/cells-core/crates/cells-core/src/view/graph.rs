@@ -256,7 +256,31 @@ fn hold_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         r.num(c, "draggable");
     }
     let held = out.contains_key("fixed") || out.contains_key("fixLocation");
-    out.insert("movable".into(), (!held && r.doc.movable(c)).into());
+    out.insert(
+        "movable".into(),
+        (!held && r.doc.movable(c) && source_movable(r, c)).into(),
+    );
+}
+
+/// Whether what a list's entry `c` came from, if it is one, may be moved,
+/// as the entry then may not (INHERITANCE-1.1, #5800): a copy's row's
+/// flags are not its source's.
+fn source_movable(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let mut at = c;
+    for _ in 0..16 {
+        let Some(of) = r.doc.entry_stands_for(at) else {
+            return true;
+        };
+        if ["fixed", "fixLocation"]
+            .iter()
+            .any(|name| holds(r, of, name))
+            || !r.doc.movable(of)
+        {
+            return false;
+        }
+        at = of;
+    }
+    true
 }
 
 pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -279,6 +303,11 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Sent when a drag may not move it (ADR 0070).
     if prop_cell(doc, c, "draggable").is_some() && r.num(c, "draggable") == 0.0 {
         out.insert("draggable".into(), false.into());
+    }
+    // Drawn open, as an endpoint a list of points holds is (#5308): sent
+    // only then, so a style's unfilled marker still draws any other.
+    if prop_cell(doc, c, "open").is_some() && r.num(c, "open") == 1.0 {
+        out.insert("open".into(), true.into());
     }
     let mut held = Props::new();
     hold_props(r, c, &mut held);
@@ -567,13 +596,30 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let height = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
         .find(|&p| doc.component_type(p).tag() == "graph")
         .map_or(20.0, |g| r.num(g, "ymax") - r.num(g, "ymin"));
-    let breaks = pole_breaks(&ys, height);
-    let mut vertices: Vec<Value> = Vec::with_capacity(n + breaks.len());
+    let poles = pole_breaks(&ys, height);
+    // Where it jumps, or a piece of it ends (function.jumps, #5921): the
+    // cells that places it at are followed, since it may move between two
+    // samples and change neither.
+    let (jumps, from) = match prop_cell(doc, c, "samples") {
+        Some(samples) => super::jumps::of_curve(doc, samples, [xmin, xmax], &ys, height),
+        None => Default::default(),
+    };
+    for cell in from {
+        r.follow(cell);
+    }
+    let mut jumps = jumps.into_iter().peekable();
+    let mut vertices: Vec<Value> = Vec::with_capacity(n + poles.len());
     for (i, &y) in ys.iter().enumerate() {
         vertices.push(json!([crate::program::sample_at(xmin, xmax, i), y]));
-        if breaks.contains(&i) {
+        let jump = jumps.next_if(|b| b.after == i);
+        let [end, start] = jump.map_or([None, None], |b| b.ends);
+        vertices.extend(end.map(|p| json!(p)));
+        // Between a sample and one that is no number it is broken already.
+        let drawn = |k: usize| ys.get(k).is_some_and(|y| y.is_finite());
+        if (jump.is_some() || poles.contains(&i)) && drawn(i) && drawn(i + 1) {
             vertices.push(json!([f64::NAN, f64::NAN]));
         }
+        vertices.extend(start.map(|p| json!(p)));
     }
     let mut out = props([("numericalVertices", vertices.into())]);
     function_definition_props(r, c, &mut out);
@@ -1390,6 +1436,22 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         "decorative",
     ] {
         out.insert(name.into(), r.bool(c, name).into());
+    }
+    // How much of each axis is drawn (graph.half-axis, #5630), as the
+    // current core's portion: all of it unless half is asked.
+    for (name, prop) in [
+        ("xAxisPortion", "xAxisPortion"),
+        ("yAxisPortion", "yAxisPortion"),
+    ] {
+        if prop_cell(r.doc, c, prop).is_none() {
+            continue;
+        }
+        let portion = match r.num(c, prop) as i64 {
+            2 => "positiveOnly",
+            3 => "negativeOnly",
+            _ => "full",
+        };
+        out.insert(name.into(), portion.into());
     }
     out.insert("grid".into(), grid);
     axis_labels(r, c, out);

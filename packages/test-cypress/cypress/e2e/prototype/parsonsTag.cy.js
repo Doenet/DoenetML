@@ -12,7 +12,6 @@ describe("Prototype Parsons Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <parsons name="labelOnly">
       <label>Order the days</label>
@@ -58,7 +57,6 @@ describe("Prototype Parsons Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <parsons name="p" shuffle="false">
       <shortDescription>Days of the week</shortDescription>

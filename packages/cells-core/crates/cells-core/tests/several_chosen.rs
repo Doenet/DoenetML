@@ -65,8 +65,6 @@ fn bare_it_is_the_list_of_what_is_chosen() {
             (r#"<sort type="text">$ci</sort>"#, "", "cat, monkey"),
             ("<sum>$ci.selectedIndices</sum>", "0", "4"),
             ("<sum>$ci.selectedIndices 10</sum>", "10", "14"),
-            // A list, not one value: a blank, with a warning (LISTS-1.7).
-            ("<math>$ci.selectedIndices</math>", "＿", "＿"),
             ("<math>($ci.selectedIndices)</math>", "＿", "(1, 3)"),
             ("<list>$ci.selectedIndices</list>", "", "1, 3"),
             ("$ci.selectedValue", "＿", "cat"),
@@ -135,4 +133,24 @@ fn an_input_bound_to_it_is_an_error() {
         "{:?}",
         doc.diagnostics()
     );
+}
+
+/// A list, not one value, in a math outside brackets: a blank, with an
+/// error at the reference, whatever its count (LISTS-1.7, #3311).
+#[test]
+fn bare_in_a_math_it_is_a_blank_with_an_error() {
+    let mut doc = load(&format!(
+        r#"{CI}<p name="p"><math>$ci.selectedIndices</math></p>"#
+    ))
+    .unwrap();
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(errors, ["doenet-w0203"], "{:?}", doc.diagnostics());
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿");
+    let c = doc.resolve_path("ci").unwrap();
+    doc.act(c, "updateSelectedIndices", &[1.0, 3.0]);
+    assert_eq!(doc.rendered_text(p), "＿");
 }

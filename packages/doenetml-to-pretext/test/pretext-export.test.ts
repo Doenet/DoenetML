@@ -21,7 +21,7 @@ function renderToPretextString(flatDast: FlatDastRoot) {
 /**
  * `xml` with its `doenet-id-N`s renumbered 1, 2, … in order of first
  * appearance. The N is the core's flat DAST id, which is not stable across
- * cores (`doenetml-prototype/docs/cypress-specs.md`), so a test that names
+ * cores (`doenetml/docs/cypress-specs.md`), so a test that names
  * ids compares them this way: every id is still there, distinct, and the
  * same id wherever it is referenced.
  */
@@ -1792,7 +1792,7 @@ describe("Pretext export", async () => {
     });
 
     it("<paginator> passes children through without the tag", async () => {
-        source = `<paginator><p>Content</p></paginator><paginatorControls />`;
+        source = `<paginator name="p"><p>Content</p></paginator><paginatorControls paginator="$p" />`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
         ).toMatchInlineSnapshot(`"<p>Content</p>"`);

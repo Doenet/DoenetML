@@ -1,8 +1,7 @@
 # @doenet/memory-benchmark
 
-Headless-browser memory benchmark for the prototype viewer on the cells core.
-It serves packages/benchmark's prototype viewer page (at `?core=cells`)
-locally, loads it in headless Chromium, one same-origin iframe per viewer,
+Headless-browser memory benchmark for the viewer on the cells core.
+It serves packages/benchmark's viewer page locally, loads it in headless Chromium, one same-origin iframe per viewer,
 and reports steady-state memory per scenario. It measures the budget of
 20 MB marginal per viewer on a page (`packages/benchmark/METHOD.md`).
 
@@ -46,13 +45,13 @@ Playwright's Chromium must be installed once: `npx playwright install chromium`.
 
 ## Scenarios
 
-| Scenario   | What it models                                                                                 |
-| ---------- | ---------------------------------------------------------------------------------------------- |
-| `blank`    | Browser baseline, no DoenetML                                                                  |
-| `iframe-N` | N viewers in one same-origin iframe each                                                       |
-| `shared-core-N` | `--shared-core`: N viewers whose cores share one cells worker |
-| `shared-speech-N` | `--shared-speech`: N viewers whose MathJax speech workers are one worker on the parent page |
-| `repeat-S` | One viewer with a generated `<repeatForSequence>` document of S iterations (≈5S components) — document scaling |
+| Scenario          | What it models                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| `blank`           | Browser baseline, no DoenetML                                                                                  |
+| `iframe-N`        | N viewers in one same-origin iframe each                                                                       |
+| `shared-core-N`   | `--shared-core`: N viewers whose cores share one cells worker                                                  |
+| `shared-speech-N` | `--shared-speech`: N viewers whose MathJax speech workers are one worker on the parent page                    |
+| `repeat-S`        | One viewer with a generated `<repeatForSequence>` document of S iterations (≈5S components) — document scaling |
 
 Each scenario runs in a fresh browser instance. The harness waits for every
 viewer to load its document, lets workers/MathJax settle, forces a GC, then
@@ -71,7 +70,7 @@ measures.
   `totalPssMB`, so it can't change it; the summary prints both marginals. The
   budget is read against `totalPssMB`.
 - **`mainRealmJsHeapMB`**: the top page realm's `performance.memory` JS heap.
-  It does *not* include worker or iframe heaps, so use PSS for conclusions.
+  It does _not_ include worker or iframe heaps, so use PSS for conclusions.
 - **`workers` / `frames`**: live worker and frame counts.
 - **`speechWorkers` / `workerKinds`** (the summary's `speech` column): how many of the workers are MathJax's speech worker (one per document it typesets, so one per iframe; about 2.4 MB fixed and 8.5–12 MB of heap each, below), and every worker by its script's file name.
 
@@ -85,6 +84,7 @@ the small document.
 **Measured: about 100 MB per additional viewer, five times the budget.**
 
 Setup:
+
 - `node src/measure.mjs --counts 1,4,8 --sizes 25,250`, three runs.
 - The cells core in the prototype viewer, one same-origin iframe per viewer.
 - MathJax served from a local npm mirror (`BENCH_NPM_MIRROR`), since the machine could not reach the CDN.
@@ -162,19 +162,20 @@ The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −
 
 **Compiling the wasm once** (2026-12-23, after ee43106a0: the page compiles the cells wasm and gives the module to each worker it starts; one run each, total PSS for 1 / 2 / 4 viewers):
 
-| Build | Own workers (MB) | One core worker (MB) |
-| ----- | ---------------- | -------------------- |
-| Before (9bcc903f) | 341 / 433 / 607 | 343 / 409 / 543 |
-| After (ee43106a0) | 340 / 426 / 598 | 340 / 408 / 537 |
-| Cache on the top window (local experiment, before 5853b671) | 339 / 418 / 568 | 340 / 406 / 537 |
-| Top window, finished modules only (64dd8373) | 340 / 428 / 599 | 342 / 408 / 538 |
-| Top window, pending compiles shared too (37f53701, at 5fd10ebb) | 342 / 419 / 573 | 341 / 409 / 539 |
+| Build                                                           | Own workers (MB) | One core worker (MB) |
+| --------------------------------------------------------------- | ---------------- | -------------------- |
+| Before (9bcc903f)                                               | 341 / 433 / 607  | 343 / 409 / 543      |
+| After (ee43106a0)                                               | 340 / 426 / 598  | 340 / 408 / 537      |
+| Cache on the top window (local experiment, before 5853b671)     | 339 / 418 / 568  | 340 / 406 / 537      |
+| Top window, finished modules only (64dd8373)                    | 340 / 428 / 599  | 342 / 408 / 538      |
+| Top window, pending compiles shared too (37f53701, at 5fd10ebb) | 342 / 419 / 573  | 341 / 409 / 539      |
 
 - As committed, the module is compiled once per realm, and each iframe is a realm of its own. So the marginal barely moves (89 → 86 MB per viewer); it helps several viewers in one realm.
 - Kept on the topmost same-origin window instead, the cache is shared by the iframes. Storing only finished modules shares nothing when the iframes start together (each looks before any compile has finished). Sharing the pending compile as well brings the marginal to about 77 MB, the ~10 MB expected.
 - With one core worker, there is only one module to share, so compiling once adds nothing.
 
 **One MathJax speech worker, probed; future work** (a page of 12 expressions per iframe, MathJax only, no viewer). Parked: the 20 MB budget is a goal for later, not a switch gate (2026-12-23), and the context menu below would need MathJax patched.
+
 - With MathJax loaded by each iframe, each extra iframe costs about 65 MB.
 - One engine on the parent page, with a MathDocument per iframe (`mathjax.document(iframeDocument, …)` with a handler on the iframe's window), still starts a speech worker per document and costs the same.
 - Pointing every document at one speech worker (`doc.webworker = MathJax.startup.document.webworker`) costs about 5–7 MB per extra iframe, with speech on every expression and each document's CHTML styles in its own head.
@@ -191,7 +192,7 @@ The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −
 
 - The marginal goes from 75 to about 38 MB per extra viewer. Run 2's 624 at 8 viewers is an outlier.
 - Speech was the same in three iframes with and without it.
-- Its risks are in `packages/doenetml-prototype/docs/criterion-6.md` §4.
+- Its risks are in `packages/doenetml/docs/criterion-6.md` §4.
 - The same machine's JS viewer, run with this harness as it was before 2026-12-22, costs about 194 MB per extra viewer.
 
 **What each iframe repeats at boot; future levers** (2026-12-23, at cc893a7ff; test-cypress pages in 3 or 4 same-origin iframes in Chromium, warm HTTP cache, network logged per frame). Parked with the speech worker above: the 20 MB budget is a goal for later, and both levers change packages the legacy viewer uses too.

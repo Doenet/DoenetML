@@ -178,12 +178,6 @@ doenetML: |
     <number name="x">10</number><number name="y">3</number>
     <p name="p"><sort name="s" type="number">$x$y 7</sort>; $s.numItems</p>
 expect: { showsOf: [{ name: p, shows: "7, 30; 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5686"
-        reason: "each reference is an item of its own"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -193,12 +187,6 @@ doenetML: |
     <number name="x">10</number><number name="y">3</number>
     <p name="p"><sort type="number">2$x, 7, $x+$y</sort></p>
 expect: { showsOf: [{ name: p, shows: "7, 13, 20" }] }
-expectedFailures:
-    cells:
-        ref: "#5690"
-        reason: "each formula is a wrong number"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### sort.objects: points and vectors sort by one coordinate, `sortByComponent`, or by what `sortByProp` names

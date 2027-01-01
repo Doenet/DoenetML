@@ -16,7 +16,8 @@ pub enum CommaFix {
     /// A `<number>` or an `<integer>`: a `<list>` in its place, or the
     /// number without a thousands separator.
     Number,
-    /// A point, a vector or an interval, and their coordinates: one value
+    /// A point, a vector, an interval, a matrix or a coords, and their
+    /// coordinates: one value
     /// in brackets.
     Brackets,
     /// A `<mathInput>`: an input that takes a list is `<mathInput list>`.
@@ -31,7 +32,7 @@ impl ComponentType {
         Some(match self {
             C::Math | C::Function => CommaFix::List,
             C::Number | C::Integer => CommaFix::Number,
-            C::Point | C::Vector | C::Interval | C::Matrix => CommaFix::Brackets,
+            C::Point | C::Vector | C::Interval | C::Matrix | C::Coords => CommaFix::Brackets,
             C::MathInput => CommaFix::ListInput,
             _ => return None,
         })

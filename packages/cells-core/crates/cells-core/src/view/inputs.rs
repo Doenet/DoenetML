@@ -977,8 +977,21 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
             .filter(|l| !l.is_empty())
             .unwrap_or_else(|| name_as_label(doc, c));
     }
-    if let Some(referent) = doc.referent(c) {
+    // An extended or copied answer's input, the label its answer writes.
+    if let Some(answer) = answer_relabeling(doc, c) {
+        return label_of(r, answer);
+    }
+    // A list's entry, the label of what it came from (INHERITANCE-1.9,
+    // #5800).
+    if let Some(referent) = doc.referent(c).or_else(|| doc.entry_stands_for(c)) {
         return label_of(r, referent);
+    }
+    // A sort's or a shuffle's entry, the label of the operand it shows.
+    if doc.components.dast_node[c.index()] == NodeId::NONE
+        && let Some((of, _)) = super::read::operand_shown(r, c, 0)
+        && of != c
+    {
+        return label_of(r, of);
     }
     // The input an answer makes (no source of its own) shows the answer's
     // label (ADR 0077).
@@ -1026,8 +1039,13 @@ fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         || doc
             .setting_written(c, "labelIsName")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
-        || doc.referent(c).is_some()
     {
+        return None;
+    }
+    if let Some(answer) = answer_relabeling(doc, c) {
+        return label_source(doc, answer);
+    }
+    if doc.referent(c).is_some() {
         return None;
     }
     if doc.components.dast_node[c.index()] == NodeId::NONE
@@ -1037,6 +1055,33 @@ fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         return label_source(doc, parent);
     }
     sole_input_of(doc, c).and_then(|answer| label_source(doc, answer))
+}
+
+/// The answer that extends or copies another and writes a label of its
+/// own, which its one input `c`, itself of the other's, shows over the
+/// other answer's (answer.label, #5792). None where the input it is of has
+/// a label written on it.
+fn answer_relabeling(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    let labels =
+        |k: CompIdx| kept_child(doc, k, "label").is_some() || doc.attr_text(k, "label").is_some();
+    let mut at = doc.referent(c)?;
+    let made = (doc.components.dast_node[c.index()] == NodeId::NONE)
+        .then(|| doc.parent(c))
+        .flatten()
+        .filter(|&p| is_tag(doc, p, "answer"));
+    let answer = made.or_else(|| sole_input_of(doc, c))?;
+    if !labels(answer) {
+        return None;
+    }
+    loop {
+        if labels(at) {
+            return None;
+        }
+        match doc.referent(at) {
+            Some(next) => at = next,
+            None => return Some(answer),
+        }
+    }
 }
 
 /// The answer `c` is the only input of, if it is one: the nearest answer
@@ -1066,6 +1111,40 @@ fn sole_input_of(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 }
 
 /// The text of a `<label>`: its text, and math in it as `\(…\)`.
+/// The one literal text `c` holds, alone or inside a chain of inline
+/// markup tags, each the only child of the one around it
+/// (`<label><em>Hello</em></label>`), between the curly quotes of a `<q>`
+/// or an `<sq>` among them (#5791).
+fn sole_marked_text(doc: &Document, c: CompIdx) -> Option<String> {
+    use crate::components::ComponentType as C;
+    let (mut at, mut quote) = (c, None);
+    for _ in 0..10 {
+        match &doc.children(at).collect::<Vec<_>>()[..] {
+            [Child::Text(text)] => {
+                return Some(match quote {
+                    None => text.to_string(),
+                    Some(false) => format!("\u{201c}{text}\u{201d}"),
+                    Some(true) => format!("\u{2018}{text}\u{2019}"),
+                });
+            }
+            [Child::Component(k)] => {
+                let ty = doc.component_type(*k);
+                if !ty.is_inline_markup() {
+                    return None;
+                }
+                match ty {
+                    C::Q | C::Sq if quote.is_none() => quote = Some(ty == C::Sq),
+                    _ if ty.text_kind().is_some() => return None,
+                    _ => {}
+                }
+                at = *k;
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
 pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A label of one literal text holds it as a value a write through the
@@ -1076,7 +1155,7 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     if ["label", "xLabel", "yLabel"]
         .iter()
         .any(|&tag| is_tag(doc, c, tag))
-        && let [Child::Text(text)] = &doc.children(c).collect::<Vec<_>>()[..]
+        && let Some(text) = sole_marked_text(doc, c)
         && let Some(cell) = prop_cell(doc, c, "value")
     {
         match r.kept(cell) {

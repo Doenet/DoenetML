@@ -58,7 +58,7 @@ describe(
     `;
 
             cy.window().then(async (win) => {
-                win.postMessage({ doenetML, usePrototype: true }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#ready").should("have.text", "ready");
@@ -103,7 +103,7 @@ describe(
     `;
 
                 cy.window().then(async (win) => {
-                    win.postMessage({ doenetML, usePrototype: true }, "*");
+                    win.postMessage({ doenetML }, "*");
                 });
 
                 cy.get("#ready").should("have.text", "ready");

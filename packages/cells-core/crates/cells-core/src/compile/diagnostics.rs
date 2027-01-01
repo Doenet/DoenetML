@@ -283,12 +283,25 @@ pub(in crate::compile) fn error_at_attr(
     code: &'static str,
     message: &str,
 ) {
+    error_at_attr_with(ar, node, attr, code, message, Vec::new());
+}
+
+/// [`error_at_attr`], with the args its catalog entry reads.
+pub(in crate::compile) fn error_at_attr_with(
+    ar: &mut crate::compile::read::Arenas,
+    node: NodeId,
+    attr: &str,
+    code: &'static str,
+    message: &str,
+    args: Vec<(&'static str, String)>,
+) {
     if node == NodeId::NONE {
         return;
     }
     let mut d = Diagnostic::warning(code, Some(node), message.into());
     d.kind = Kind::Error;
     d.attribute = Some(attr.to_string());
+    d.args = crate::diagnostics::texts(args);
     ar.report(d);
 }
 
@@ -720,7 +733,8 @@ impl Error {
             Error::ChoiceNotConstant(c) => Some(&c.attr),
             Error::ChoiceNotAnalysable { attr, .. } => Some(attr),
             Error::UnsupportedAttribute { attr, .. }
-            | Error::UndeclaredModuleAttribute { attr } => Some(attr),
+            | Error::UndeclaredModuleAttribute { attr }
+            | Error::InvalidAttribute { attr, .. } => Some(attr),
             _ => None,
         }
     }
@@ -739,10 +753,27 @@ impl Error {
                 Vec::from([("reason", kind.to_string()), ("text", text)])
             }
             Error::TooLarge(_) => Vec::from([("reason", "load".to_string())]),
+            Error::ChoiceNotANumber { tag, attr, when } => Vec::from([
+                ("componentType", tag.clone()),
+                ("kind", "number".to_string()),
+                ("when", when.clone()),
+                ("attribute", attr.clone()),
+            ]),
+            Error::BooleanAsCount { shown } => Vec::from([
+                ("reason", "booleanAsNumber".to_string()),
+                ("form", "reference".to_string()),
+                ("place", "attribute".to_string()),
+                ("source", shown.clone()),
+            ]),
             Error::GraphBoundsEqual(axes) => {
                 Vec::from([("axes", axes.to_string()), ("bounds", "equal".to_string())])
             }
             // Its reason stays out of the entry, which says what is missing.
+            Error::NoElement { tag, attr, text } => Vec::from([
+                ("componentType", tag.clone()),
+                ("attribute", attr.clone()),
+                ("text", text.clone()),
+            ]),
             Error::MissingAttribute { tag, attr, .. } => {
                 Vec::from([("componentType", tag.clone()), ("attribute", attr.clone())])
             }
@@ -834,12 +865,17 @@ impl Error {
                 ("property", prop.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
-            Error::CollectionHasNoProp { name, prop, tag } => Vec::from([
+            Error::CollectionHasNoProp {
+                name,
+                prop,
+                tag,
+                suggestion,
+            } => Vec::from([
                 ("reference", format!("{}.{prop}", shown_label(name))),
-                ("name", prop.clone()),
+                ("name", prop.split('.').next().unwrap_or(prop).to_string()),
                 ("component", tag.clone()),
                 ("kind", "property".to_string()),
-                ("suggestion", format!("{}[1].{prop}", shown_label(name))),
+                ("suggestion", suggestion.clone()),
             ]),
             Error::PathTooDeep(shown)
             | Error::DynamicIndex(shown)
@@ -997,6 +1033,19 @@ impl Error {
                 ("componentType", tag.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
+            Error::InvalidAttribute {
+                tag,
+                attr,
+                suggestion,
+            } => {
+                let mut args = Vec::from([
+                    ("attribute", attr.clone()),
+                    ("componentType", tag.clone()),
+                    ("hasSuggestion", suggestion.is_some().to_string()),
+                ]);
+                args.extend(suggestion.clone().map(|s| ("suggestion", s)));
+                args
+            }
             Error::UndeclaredModuleAttribute { attr } => Vec::from([
                 ("attribute", attr.clone()),
                 ("componentType", "module".to_string()),
@@ -1016,6 +1065,11 @@ impl Error {
                 ("attribute", attr.clone()),
                 ("componentType", tag.clone()),
                 ("part", part.clone()),
+            ]),
+            // The referent as a reference names it (#4730).
+            Error::ExtendModuleAttribute { referent, attr } => Vec::from([
+                ("source", shown_label(referent)),
+                ("attribute", attr.clone()),
             ]),
             Error::ExtendPresentationNotTaken {
                 referent,
@@ -1081,6 +1135,9 @@ impl Error {
                     args.push(("least", least.to_string()));
                     args.push(("most", most.to_string()));
                 }
+                if let crate::error::Wanted::Outputs(n) = wanted {
+                    args.push(("least", n.to_string()));
+                }
                 args
             }
             Error::BadKeyword {
@@ -1117,9 +1174,12 @@ impl Error {
             Error::SliderEmptyRange { from, to } => {
                 Vec::from([("from", from.clone()), ("to", to.clone())])
             }
-            Error::ClampEmptyRange { lower, upper } | Error::WrapEmptyRange { lower, upper } => {
-                Vec::from([("lower", lower.clone()), ("upper", upper.clone())])
-            }
+            Error::ClampEmptyRange { tag, lower, upper }
+            | Error::WrapEmptyRange { tag, lower, upper } => Vec::from([
+                ("componentType", tag.to_string()),
+                ("lower", lower.clone()),
+                ("upper", upper.clone()),
+            ]),
             Error::UnsupportedAttribute { tag, attr } => {
                 // What describes it, which the tag takes as a child.
                 let ty = crate::components::ComponentType::from_tag(tag);
@@ -1198,7 +1258,7 @@ impl Error {
             UnsupportedTag(_) | RetiredTag { .. } => "doenet-e0002",
             UnsupportedAttribute { .. } => "cells-unsupported-attribute",
             // attribute-invalid-for-component
-            UndeclaredModuleAttribute { .. } => "doenet-e0004",
+            UndeclaredModuleAttribute { .. } | InvalidAttribute { .. } => "doenet-e0004",
             // extend-module-attribute
             ExtendModuleAttribute { .. } => "doenet-e0060",
             // extend-choice-input-choices
@@ -1230,7 +1290,7 @@ impl Error {
             CollectionHasNoProp { .. } => "doenet-w0200",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
-            NoValueToRead { .. } => "doenet-w0203",
+            NoValueToRead { .. } | BooleanAsCount { .. } => "doenet-w0203",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
             // component-action-unavailable
@@ -1256,6 +1316,7 @@ impl Error {
                 "cells-bad-attribute-value"
             }
             BadKeyword { .. } => "cells-bad-keyword",
+            NoElement { .. } => "cells-no-element",
             EmptyAttribute { .. } => "doenet-e0072",
             BadSize { .. } => "cells-bad-size",
             // As the current core words it, but an error (DIAGNOSTICS-2.8).
@@ -1304,7 +1365,7 @@ impl Error {
             NoResponse(_) => "doenet-e0101",
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
-            MathListInList(_) | MathCommas(_) => "doenet-e0098",
+            MathCommas(_) => "doenet-e0098",
             ListOfLists | CaseOfSeveral | IterationOfSeveral | RepeatOfLists(_)
             | CollectOfLists(..) | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
@@ -1335,7 +1396,7 @@ impl Error {
             OnlyFromItsTag { .. } => "doenet-e0071",
             ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
             ChoiceNotConstant(_) => "cells-choice-not-constant",
-            ChoiceDomain { .. } => "doenet-e0073",
+            ChoiceDomain { .. } | ChoiceNotANumber { .. } => "doenet-e0073",
             ChoiceNotAnalysable { .. } => "doenet-e0074",
             SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,

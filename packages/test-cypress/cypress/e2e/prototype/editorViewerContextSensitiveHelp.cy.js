@@ -1,6 +1,6 @@
 /**
  * `EditorViewer/contextSensitiveHelp.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 import { isMacPlatform } from "@doenet/utils";
 
@@ -72,7 +72,7 @@ describe(
         it("shows component help with reference link for cursor on tag name", () => {
             const doenetML = `<math>x</math>`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             // Wait for the editor (not the viewer) to receive the source.
             // The viewer renders math text via Unicode italics so plain "x"
@@ -106,7 +106,7 @@ describe(
         it("shows attribute help with description and default value", () => {
             const doenetML = `<point draggable="true"/>`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",
@@ -136,7 +136,7 @@ describe(
         it("shows the accepted sizes, and offers a height no percentage", () => {
             const doenetML = `<textInput expanded width="600" height="300"/>`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",
@@ -189,7 +189,7 @@ describe(
         it("says a graph width picks the nearest size preset", () => {
             const doenetML = `<graph width="400px"/>`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",
@@ -210,7 +210,7 @@ describe(
         it("offers a sideBySide width the percentage only", () => {
             const doenetML = `<sideBySide width="50%"><p>a</p><p>b</p></sideBySide>`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",
@@ -239,7 +239,7 @@ describe(
         it("redirects <row> inside <matrix> to matrixRow help via childAliases", () => {
             const doenetML = `<matrix>\n<row>1 2 3</row>\n</matrix>`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",
@@ -272,7 +272,7 @@ describe(
         it("uses tabular row docs when <row> is NOT inside <matrix>", () => {
             const doenetML = `<tabular>\n<row>cell</row>\n</tabular>`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",
@@ -295,7 +295,7 @@ describe(
         it("shows refName sentence and references link for cursor on a bare $name", () => {
             const doenetML = `<math name="m">x</math>\n$m`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",
@@ -328,7 +328,7 @@ describe(
             // the booleanInput descendant rather than a section property.
             const doenetML = `<section name="sec"><booleanInput name="bi"/></section>\n$sec.bi`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",
@@ -355,7 +355,7 @@ describe(
         it("suggests components to try when the cursor is in an element body", () => {
             const doenetML = `<section>\n\n</section>`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",
@@ -392,7 +392,7 @@ describe(
         it("explains an invalid reference instead of showing the default text", () => {
             const doenetML = `<math name="m">x</math>\n$bad`;
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(".cm-content", { timeout: 10000 }).should(
                 "contain.text",

@@ -15,7 +15,7 @@ function load(doenetML) {
     cy.visit("/");
     cy.get("#testRunner_toggleControls").should("exist");
     cy.window().then((win) => {
-        win.postMessage({ usePrototype: true, doenetML }, "*");
+        win.postMessage({ doenetML }, "*");
     });
     cy.get(".open-keyboard-button").should("exist");
 }

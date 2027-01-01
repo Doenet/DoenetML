@@ -4,3 +4,4 @@ a set that follows a value: cells 24 · essential 7 · constant 11 · instrs 6 �
 its text is read as a math's: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
 simplify, expand and the shapes are done after: cells 18 · essential 0 · constant 18 · instrs 0 · components 4
 it compares in any order, as an award too: cells 99 · essential 30 · constant 30 · instrs 37 · components 18
+it simplifies under its assumptions: cells 18 · essential 0 · constant 18 · instrs 0 · components 5

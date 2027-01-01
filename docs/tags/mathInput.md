@@ -1687,14 +1687,6 @@ steps:
       name: m1
       value: "30"
       expect: { references: [{ ref: $a, value: 70 }] }
-expectedFailures:
-    cells:
-        ref: "#5927"
-        reason: "the label or the short description is taken into the value bound to"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error'
-            - 'after step 1 (typeMath): $a'
 ```
 
 ```yaml case
@@ -1844,13 +1836,6 @@ expect:
         - { level: error, marks: $l }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$l"'
-            - 'unexpected warning doenet-w0203 at "$l"'
-    cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
@@ -2025,15 +2010,6 @@ expect:
 expectedFailures:
     js:
         ref: "#5114"
-        reason: "a warning at each attribute, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "additionalFunctionNames=\"erf e f1\"" quoting ["e","f1"]'
-            - 'after the load: no error at "resetFunctionNames=\"abc a x1\"" quoting ["a","x1"]'
-            - 'after the load: unexpected warning doenet-w0082 at "additionalFunctionNames=\"erf e f1\""'
-            - 'after the load: unexpected warning doenet-w0082 at "resetFunctionNames=\"abc a x1\""'
-    cells:
-        ref: "#5115"
         reason: "a warning at each attribute, and no error box"
         fails:
             - "after the load: shows"

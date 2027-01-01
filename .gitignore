@@ -12,7 +12,6 @@ dist
 dist-ssr
 dist-dev
 dist-cells
-dist-standalone
 *.local
 
 # Editor directories and files
@@ -64,7 +63,6 @@ stats.html
 tsconfig.tsbuildinfo
 .vscode
 packages/docs-nextra/public/bundle
-packages/docs-nextra/public/bundle-prototype
 # Derived from the release tags by docs-nextra's build:pre, never committed:
 # a stored copy could only ever be stale, never more correct.
 packages/docs-nextra/generated/

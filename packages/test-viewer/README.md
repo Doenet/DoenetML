@@ -1,7 +1,8 @@
 # Test Viewer
 
-This workspace contains a test-viewer that imports from `@doenet/doenetml`. The `packages/doenetml-legacy` workspace
-must be built before this test-viewer can be built.
+This workspace contains a test-viewer that imports from `@doenet/doenetml`. A checkbox switches to the viewer of
+0.7, on the JavaScript core, from `@doenet/doenetml-legacy`. Both workspaces must be built before this test-viewer
+can be built.
 
 ## Running
 

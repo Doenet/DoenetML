@@ -1170,6 +1170,11 @@ impl RequestEngine<'_> {
         let engine = &mut *self.sym.engine;
         let mut held = Vec::with_capacity(links.len());
         for (at, &(kind, _, k)) in links.iter().enumerate().rev() {
+            // A coordinate of arithmetic on tuples is one of the tuple it
+            // gives, which the write replaces it with (#5745).
+            if kind == SymKind::CoordEntry {
+                h = engine.as_tuple(h);
+            }
             held.push((kind, k, h));
             if at > 0 {
                 h = match kind {
@@ -2407,8 +2412,9 @@ impl RequestEngine<'_> {
                     }
                 }
                 // A simplified math's expression (`SymKind::Normalize`), or a
-                // value showing its `valueOnBlank` where it is blank (#4492):
-                // the value written, to the state it reads.
+                // value showing its `valueOnBlank` where it is blank (#4492),
+                // or a `<text>`'s content of one text: the value written, to
+                // the state it reads.
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
@@ -2416,6 +2422,7 @@ impl RequestEngine<'_> {
                             | SymKind::NormalizeBy { .. }
                             | SymKind::MathOnBlank
                             | SymKind::TextOnBlank
+                            | SymKind::JoinWith { n: 1, .. }
                     ) =>
                 {
                     let inputs = self.program.operands_at(start, 1);
@@ -2444,6 +2451,45 @@ impl RequestEngine<'_> {
                         let [h, m, r, d] = [h, m, r, d].map(Handle::from_value);
                         crate::sym::math_ops::unsubstitute(self.sym.engine, h, m, r, d)
                             .map(Handle::to_value)
+                    };
+                    match written {
+                        Some(w) => {
+                            produced.write(inputs[0], w);
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                // A text `<substitute>`'s value: each replacement made the
+                // match again, written to its text, as the current core's
+                // inverse (substitute.change, #5360); the value itself when
+                // nothing is substituted; refused where a replacement in
+                // the text or a match in the value can't be told apart.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::SubstituteText) =>
+                {
+                    let inputs = self.program.operands_at(start, 6);
+                    let v = |k: usize| self.cells[inputs[k].index()];
+                    let missing = |x: f64| crate::program::is_missing(x) || x.is_nan();
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let written = if missing(v(1)) || missing(v(2)) {
+                        Some(d)
+                    } else if missing(v(0)) || missing(d) {
+                        None
+                    } else {
+                        let opts = crate::program::text_ops::ReplaceOpts {
+                            match_case: v(3) == 1.0,
+                            whole_word: v(4) == 1.0,
+                            preserve_case: v(5) == 1.0,
+                        };
+                        let texts = self.sym.texts.as_mut();
+                        texts.and_then(|t| {
+                            let text = |x: f64| t.get(x).unwrap_or("").to_string();
+                            let (o, m, r, want) = (text(v(0)), text(v(1)), text(v(2)), text(d));
+                            let back =
+                                crate::program::text_ops::unreplace(&o, &want, &m, &r, opts)?;
+                            Some(t.intern(&back))
+                        })
                     };
                     match written {
                         Some(w) => {
@@ -2525,6 +2571,41 @@ impl RequestEngine<'_> {
                                 let inner = t
                                     .strip_prefix("\\(")
                                     .and_then(|t| t.strip_suffix("\\)"))
+                                    .unwrap_or(t);
+                                let id = texts.intern(inner);
+                                produced.write(input, id);
+                                true
+                            }
+                            None => false,
+                        },
+                        None => false,
+                    }
+                }
+                // Text between quotes (a label's of a `<q>`, #5791): the
+                // text asked, its quotes, curly or straight, taken off where
+                // it has them, to the text.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::QuotedText { .. }
+                    ) =>
+                {
+                    let SymKind::QuotedText { single } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let (open, close): (&[char], &[char]) = match single {
+                        true => (&['\'', '\u{2018}'], &['\'', '\u{2019}']),
+                        false => (&['"', '\u{201c}'], &['"', '\u{201d}']),
+                    };
+                    match self.sym.texts.as_mut() {
+                        Some(texts) => match texts.get(d).map(str::to_string) {
+                            Some(text) => {
+                                let t = text.trim();
+                                let inner = t
+                                    .strip_prefix(open)
+                                    .and_then(|t| t.strip_suffix(close))
                                     .unwrap_or(t);
                                 let id = texts.intern(inner);
                                 produced.write(input, id);
@@ -2683,6 +2764,63 @@ impl RequestEngine<'_> {
                     };
                     let (h, d) = (blank(engine, cur), blank(engine, d));
                     produced.write(input, engine.with_fraction_part(h, den, d).to_value());
+                    true
+                }
+                // A fraction input's value (#4905): what is asked split
+                // as its boxes split it, its numerator to the one, its
+                // denominator to the other, each that changes; the
+                // blank's parts are blank.
+                Op::Sym(_, _, s, start)
+                    if self.program.syms[s.index()].kind == SymKind::FractionOf =>
+                {
+                    let inputs = self.program.operands_at(start, 2);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    // Bound boxes, each a part of one value (`FractionPart`):
+                    // that value takes the fraction whole, once.
+                    let part_of = |c: CellIdx| {
+                        let p = self.program.producer_of(c)?;
+                        match self.program.instrs.get(p.index())?.op {
+                            Op::Sym(_, _, s, start)
+                                if matches!(
+                                    self.program.syms[s.index()].kind,
+                                    SymKind::FractionPart { .. }
+                                ) =>
+                            {
+                                Some(self.program.operands_at(start, 1)[0])
+                            }
+                            _ => None,
+                        }
+                    };
+                    let shared = match (part_of(inputs[0]), part_of(inputs[1])) {
+                        (Some(a), Some(b)) if a == b => Some(a),
+                        _ => None,
+                    };
+                    let engine = &mut *self.sym.engine;
+                    let d = if d.is_nan() {
+                        engine.blank()
+                    } else {
+                        Handle::from_value(d)
+                    };
+                    if let Some(bound) = shared {
+                        let (n, m) = (
+                            engine.fraction_part(d, false),
+                            engine.fraction_part(d, true),
+                        );
+                        let whole = engine.fraction_of_parts(Some(n), Some(m));
+                        produced.write(bound, whole.to_value());
+                    } else {
+                        for (k, &input) in inputs.iter().enumerate() {
+                            let part = engine.fraction_part(d, k == 1);
+                            let have = self.cells[input.index()];
+                            let same = !have.is_nan()
+                                && engine.equals_syntax(Handle::from_value(have), part);
+                            if same {
+                                produced.keep(input, have);
+                            } else {
+                                produced.write(input, part.to_value());
+                            }
+                        }
+                    }
                     true
                 }
                 // A matrix input's size, read from a value it is bound to

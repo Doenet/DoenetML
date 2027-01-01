@@ -457,7 +457,11 @@ fn held_by(r: &mut Reader<'_>, c: CompIdx) -> Option<CompIdx> {
 /// The component whose value row `row` of a list that orders its operands
 /// (a `<sort>`) shows now, with whether the repeat or select it is an item
 /// of is hidden. None where no component gives it.
-fn operand_shown(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(CompIdx, bool)> {
+pub(super) fn operand_shown(
+    r: &mut Reader<'_>,
+    row: CompIdx,
+    depth: usize,
+) -> Option<(CompIdx, bool)> {
     let doc = r.doc;
     let list = doc.parent(row)?;
     let Some(operands) = doc.components.operands.get(&list) else {

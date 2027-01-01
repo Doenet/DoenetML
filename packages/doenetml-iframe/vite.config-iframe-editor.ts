@@ -1,10 +1,11 @@
 import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
+import { noJsCorePlugin } from "../../scripts/published-build-guard";
 
 // https://vitejs.dev/config/
 export default defineConfig({
     base: "./",
-    plugins: [dts()],
+    plugins: [dts(), noJsCorePlugin()],
     build: {
         minify: false,
         sourcemap: false,

@@ -304,11 +304,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<shortDescription>first</shortDescription>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
 ```
 
 ```yaml case
@@ -322,11 +317,6 @@ expect:
 expectedFailures:
     js:
         ref: "#5443"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
-    cells:
-        ref: "#5444"
         reason: "no info"
         fails:
             - 'after the load: no info at "<shortDescription>first</shortDescription>"'
@@ -361,11 +351,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<shortDescription>full</shortDescription>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
 ```
 
 ```yaml case
@@ -378,11 +363,6 @@ expect:
 expectedFailures:
     js:
         ref: "#5443"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
-    cells:
-        ref: "#5444"
         reason: "no info"
         fails:
             - 'after the load: no info at "<shortDescription>full</shortDescription>"'

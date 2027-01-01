@@ -29,12 +29,12 @@
             // ignores the query, and the worker's own `.wasm` resolves
             // against the path.
             const workerUrlSentinel =
-                window.doenetGlobalConfig.doenetWorkerUrl +
-                (window.doenetGlobalConfig.doenetWorkerUrl.includes("?")
+                window.doenetGlobalConfig.doenetCellsWorkerUrl +
+                (window.doenetGlobalConfig.doenetCellsWorkerUrl.includes("?")
                     ? "&"
                     : "?") +
                 "firstCopy=1";
-            window.doenetGlobalConfig.doenetWorkerUrl = workerUrlSentinel;
+            window.doenetGlobalConfig.doenetCellsWorkerUrl = workerUrlSentinel;
             const ns2 = await import(
                 "/standalone/doenet-standalone-inline.js?copy=2"
             );
@@ -58,7 +58,7 @@
                 paletteIsFirstCopys:
                     window.getDoenetStylePalette === first.palette,
                 workerUrlIsFirstCopys:
-                    window.doenetGlobalConfig.doenetWorkerUrl ===
+                    window.doenetGlobalConfig.doenetCellsWorkerUrl ===
                     workerUrlSentinel,
             };
             window.renderDoenetViewerToContainer(

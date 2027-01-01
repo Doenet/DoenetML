@@ -196,15 +196,6 @@ jobs:
             - name: Check cells worker size
               run: npm run check:size -w packages/doenetml-worker
 
-            # What the prototype's standalone bundle makes a page fetch before
-            # it draws: its eager chunks and stylesheet, held raw and at
-            # brotli 11 to 3% above their last observation, and no module it
-            # loads with import() (the editor, the input, graph and rare
-            # renderers) back in those chunks, which a static import would
-            # quietly do (packages/benchmark/METHOD.md, TTI).
-            - name: Check prototype standalone bundle
-              run: npm run check:size -w packages/doenetml-prototype
-
             # The language server ships embedded in the code editor as well as
             # in the VS Code extension, so its size is editor startup cost. It
             # also has no locale, so a message catalog reaching it is always a
@@ -222,10 +213,16 @@ jobs:
               run: npm run check:i18n-instances
 
             # The same for every module whose state the viewer and the editor
-            # share (contexts, stores, queues), in the prototype's standalone
-            # bundle too.
+            # share (contexts, stores, queues).
             - name: Check for duplicate stateful modules
               run: npm run check:state-instances
+
+            # Only the cells core is published. The builds above fail when
+            # their code reaches the JavaScript core
+            # (scripts/published-build-guard.ts); this looks at the files each
+            # package would publish, for its worker or its WASM copied there.
+            - name: Check the published packages' files
+              run: npm run check:published-files
 
             # The cells core's session memory (Doenet/DoenetML#3022): 10,000
             # symbolic drags, 100 reloads and 5,000 keystrokes in one wasm
@@ -380,7 +377,9 @@ jobs:
             # thread: the cells core's, the JavaScript core's of each directory,
             # which take the longest, and the other tests. The report has to name
             # each part: a `-t` that matches no test passes. A stall in one source
-            # once held this step for over an hour.
+            # once held this step for over an hour. They start 20 seconds apart:
+            # each takes about 3 GB while it loads its modules, and four at
+            # once with the tests' own memory passed the runner's 16 GB.
             - name: Test the principle cases
               timeout-minutes: 30
               working-directory: packages/doenetml-worker-javascript
@@ -389,6 +388,7 @@ jobs:
                   dir=src/test/principles
                   npx vitest run $dir/ --exclude "**/cases.test.ts" & pids=($!)
                   for part in "cells core " "js core principles/" "js core tags/"; do
+                      sleep 20
                       npx vitest run $dir/cases.test.ts -t "^Principle cases $part" & pids+=($!)
                   done
                   status=0
@@ -468,7 +468,7 @@ jobs:
                   if-no-files-found: ignore
 
     # The parity harness's lock (packages/test-cypress/parity/lock): renders
-    # its fixed documents in the JavaScript viewer and the prototype viewer
+    # its fixed documents in the 0.7 viewer and the new one
     # and fails on any difference lock/known.json doesn't record, or on a
     # recorded one that is gone. Reuses Build's artifacts, like the Cypress
     # jobs, and the runner's Chrome rather than Playwright's download.
@@ -526,7 +526,7 @@ jobs:
                   if-no-files-found: ignore
 
     # Criterion 6 of packages/cells-core/docs/exit-criteria.md (#2862): the
-    # cells viewer (the prototype's renderers on the cells core) is no slower
+    # new viewer, on the cells core, is no slower
     # than the JS viewer to first render, to answer a keystroke or a drag,
     # and keeps within its bundle budget. Both viewers are measured in one
     # run on this runner, a document in one and then in the other, so the
@@ -556,8 +556,9 @@ jobs:
             - name: Build (cached)
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build -w packages/standalone -w packages/doenetml-prototype
+                  npm run build -w packages/doenetml-legacy -w packages/doenetml
                   npm run build:rust-viewer -w @doenet/benchmark
+                  npm run build:legacy-viewer -w @doenet/benchmark
               env:
                   WIREIT_CACHE: "local"
 
@@ -643,14 +644,13 @@ jobs:
             # `?raw` import in its harness, and uses the iframe-iife bundles
             # built by the iframe package itself. Wireit cache restores both
             # quickly here since the upstream Build job already produced them.
-            # DoenetViewer.prototypeBundle loads the prototype viewer's
-            # standalone bundle (doenetml-prototype's build:standalone).
+            # DoenetViewer.codeSplitBundle loads the same package's code-split
+            # bundle by URL.
             - name: Build doenetml-iframe deps (cached)
               if: matrix.test-group == 'doenetml-iframe-cypress'
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
                   npm run build --workspace packages/standalone --workspace packages/doenetml-iframe
-                  npm run build:standalone --workspace packages/doenetml-prototype
               env:
                   WIREIT_CACHE: "local"
 
@@ -683,8 +683,9 @@ jobs:
               uses: actions/upload-artifact@v7
               with:
                   name: cypress-screenshots-${{ matrix.test-group }}
-                  # e2e screenshots land under test-cypress; component-test
-                  # screenshots land under the package whose harness ran them.
+                  # The new viewer's e2e screenshots land under test-cypress;
+                  # the 0.7 viewer's, and component tests', under the package
+                  # whose specs they are.
                   path: |
                       ./packages/test-cypress/cypress/screenshots
                       ./packages/codemirror/cypress/screenshots

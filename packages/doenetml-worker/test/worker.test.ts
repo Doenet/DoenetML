@@ -371,9 +371,28 @@ describe("state reports", () => {
                 },
                 "otherCore",
             ],
-            [{ ...report, release: "0.0.0+elsewhere" }, "otherRelease"],
+            // As 0.7.27 reports it: no `data_format_version` either.
+            [
+                {
+                    cid: "bafk",
+                    coreInfo: "{}",
+                    coreState: "{}",
+                    rendererState: null,
+                    initializeCounters: {},
+                    docId: "doc",
+                    attemptNumber: 1,
+                    activityId: "act",
+                    onSubmission: false,
+                },
+                "otherCore",
+            ],
+            [{ ...report, release: "0.0.0+elsewhere" }, "earlierRelease"],
+            [{ ...report, release: "999.0.0" }, "otherRelease"],
             [{ coreKind: "cells" }, "malformed"],
+            [{ something: "else" }, "malformed"],
             ["a string", "malformed"],
+            // An empty object is no saved work.
+            [{}, "none"],
         ];
         for (const [initialState, refusal] of cases) {
             const other = await start(SOURCE);
@@ -1019,7 +1038,15 @@ describe("saved state, local and the host's", () => {
         expect(await worker.stateRestore()).toBe("restored");
         expect(props("boolean").value).toBe(true);
 
+        // A host's state that is refused is said to be, once the local one
+        // has proved no use.
+        const refused = await open({ allowLocalState: true }, {
+            coreState: "{}",
+        } as any);
+        expect(await refused.worker.stateRestore()).toBe("otherCore");
+
         // With no host state to fall back on, it loads fresh, unannounced.
+        kept.set("cells|act|doc|1", { ...report, state: "not a state" });
         const fresh = await open({ allowLocalState: true });
         expect(await fresh.worker.stateRestore()).toBe("none");
         expect(fresh.props("boolean").value).toBe(false);

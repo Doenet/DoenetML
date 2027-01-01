@@ -1,6 +1,6 @@
 /**
  * `EditorViewer/editorViewerClickToNavigate.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 describe(
     "Prototype EditorViewer Click-to-navigate Tests",
@@ -65,10 +65,7 @@ describe(
          */
         function clickAndExpectCursorOnSourceLine(name, text) {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML: threeParagraphs },
-                    "*",
-                );
+                win.postMessage({ doenetML: threeParagraphs }, "*");
             });
 
             cy.get(`#${name}`).should("have.text", text);
@@ -91,10 +88,7 @@ describe(
 
         it("a plain click on a rendered element does not move the editor's cursor", () => {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML: threeParagraphs },
-                    "*",
-                );
+                win.postMessage({ doenetML: threeParagraphs }, "*");
             });
 
             cy.get("#p2").should("have.text", "Second paragraph.");
@@ -113,7 +107,7 @@ describe(
             const doenetML = manyParagraphs(60);
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p60").should("have.text", "Paragraph number 60.");
@@ -158,7 +152,7 @@ describe(
             ].join("\n");
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p42").should("contain.text", "Paragraph number 42.");
@@ -192,7 +186,7 @@ describe(
             const doenetML = manyParagraphs(60);
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p60").should("have.text", "Paragraph number 60.");
@@ -233,7 +227,7 @@ describe(
             const doenetML = manyParagraphs(60);
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p60").should("have.text", "Paragraph number 60.");
@@ -259,7 +253,7 @@ describe(
             const doenetML = manyParagraphs(100);
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p100").should("have.text", "Paragraph number 100.");
@@ -294,7 +288,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: [
                             `<p name="p1">First paragraph.</p>`,
                             `<graph name="g">`,

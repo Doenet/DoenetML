@@ -103,7 +103,7 @@ spec! {
     case "an attribute nothing reads warns, and the document loads" {
         doenet r#"<document name="d" bogus="es"><number name="n">3</number><answer>x</answer></document>"#;
         expect { "n.value" = 3, "d.creditAchieved" = 0 }
-        diagnostics["cells-unsupported-attribute"]
+        diagnostics["doenet-e0004"]
     }
 
     case "an answer counts only while every case around it is active" {

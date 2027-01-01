@@ -60,6 +60,7 @@ const BLANK: PropDef = PropDef {
     interactive: false,
     written_by_action: false,
     rendered: false,
+    takes_no_change: false,
     score: false,
     read_by_action: false,
     span: 1,
@@ -415,6 +416,11 @@ impl Prop {
         self.def.rendered = true;
         self
     }
+    /// No write to this prop ever lands ([`PropDef::takes_no_change`]).
+    pub(super) const fn takes_no_change(mut self) -> Self {
+        self.def.takes_no_change = true;
+        self
+    }
     /// A grader reads this prop: an output wherever its component is.
     pub(super) const fn score(mut self) -> Self {
         self.def.score = true;
@@ -546,6 +552,7 @@ pub(super) const fn definition(
             internal: false,
             owned: false,
             owner_reads_hide: false,
+            seeded_with_owner: false,
             passes_disabled: false,
             not_extendable: false,
             located: false,
@@ -569,6 +576,7 @@ pub(super) const fn definition(
             text_drawn: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
+            settings_for_entries: false,
             value_in_text: false,
             read_by_view: false,
             drawn_by_parent: false,
@@ -576,6 +584,7 @@ pub(super) const fn definition(
             solution: false,
             presses_in_turn: false,
             navigation: false,
+            read_only_attr: false,
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
@@ -656,6 +665,11 @@ impl ComponentDef {
     /// `disabled` (ADR 0122).
     pub(super) const fn worked(mut self) -> Self {
         self.flags.worked = true;
+        self
+    }
+    /// A copy with state of its owner starts it as the source's is.
+    pub(super) const fn seeded_with_owner(mut self) -> Self {
+        self.flags.seeded_with_owner = true;
         self
     }
     /// Whether its table ends with `disabled` (ADR 0122): what a reader
@@ -939,6 +953,12 @@ impl ComponentDef {
         self
     }
 
+    /// A `readOnly` that refuses a reader ([`super::Flags::read_only_attr`]).
+    pub(super) const fn read_only_attr(mut self) -> Self {
+        self.flags.read_only_attr = true;
+        self
+    }
+
     pub(super) const fn collapsible(mut self) -> Self {
         self.flags.collapsible = true;
         self
@@ -1147,6 +1167,11 @@ impl ComponentDef {
     /// A collect gathers it whole ([`super::Flags::gathered_whole`]).
     pub(super) const fn gathered_whole(mut self) -> Self {
         self.flags.gathered_whole = true;
+        self
+    }
+    /// Its display settings are its entries' ([`super::Flags::settings_for_entries`]).
+    pub(super) const fn settings_for_entries(mut self) -> Self {
+        self.flags.settings_for_entries = true;
         self
     }
     /// A copy of it is it rebuilt ([`super::Flags::rebuilt_on_copy`]).
@@ -2579,6 +2604,7 @@ macro_rules! component {
     (@kind Choice($c:expr)) => { $crate::components::AttrKind::Choice($c) };
     (@kind Length) => { $crate::components::AttrKind::Length };
     (@kind ChoiceOrRef($c:expr)) => { $crate::components::AttrKind::ChoiceOrRef($c) };
+    (@kind FlagOrWords($c:expr)) => { $crate::components::AttrKind::FlagOrWords($c) };
     (@kind LengthOrRef) => { $crate::components::AttrKind::LengthOrRef };
     (@kind Math) => { $crate::components::AttrKind::Math };
     (@kind Ref) => { $crate::components::AttrKind::Ref };
@@ -2616,6 +2642,7 @@ macro_rules! component {
     (@field Choice($c:expr)) => { Option<&'static str> };
     (@field Length) => { Option<$crate::components::Length> };
     (@field ChoiceOrRef($c:expr)) => { Option<$crate::components::OrRef<&'static str>> };
+    (@field FlagOrWords($c:expr)) => { Option<$crate::components::WordFlag> };
     (@field LengthOrRef) => { Option<$crate::components::OrRef<$crate::components::Length>> };
     (@field Math) => { Option<Box<[$crate::dast::NodeId]>> };
     (@field Ref) => { Option<$crate::compile::ir::RefId> };
@@ -2647,6 +2674,7 @@ macro_rules! component {
     (@get Choice($c:expr), $r:ident, $a:expr) => { $r.choice($a) };
     (@get Length, $r:ident, $a:expr) => { $r.length($a) };
     (@get ChoiceOrRef($c:expr), $r:ident, $a:expr) => { $r.choice_or_ref($a) };
+    (@get FlagOrWords($c:expr), $r:ident, $a:expr) => { $r.word_flag($a) };
     (@get LengthOrRef, $r:ident, $a:expr) => { $r.length_or_ref($a) };
     (@get Math, $r:ident, $a:expr) => { $r.math($a) };
     (@get Ref, $r:ident, $a:expr) => { $r.reference($a) };

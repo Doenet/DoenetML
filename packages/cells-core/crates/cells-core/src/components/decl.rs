@@ -52,7 +52,7 @@ pub struct ComponentDef {
     /// What owns an `owned` type, for the refusal of a free one.
     pub owner: Option<ComponentType>,
     /// An element of the type carrying this attribute is one of that type
-    /// instead: `<group rendered="c">` is a conditional content.
+    /// instead: a `<matrixInput bindValueTo>` is a bound one.
     pub rewrite: Option<(&'static str, ComponentType)>,
     /// The type an element of the type is when its count follows a value
     /// (ADR 0041, decision 2): a structural sequence.
@@ -107,13 +107,11 @@ pub struct ComponentDef {
     /// children contributes its entries; None for a record it cannot
     /// count.
     pub(crate) static_count: Option<fn(&crate::compile::api::Record) -> Option<usize>>,
-    /// An element of a table-planned type ([`Planner::Props`]) whose
-    /// written attributes can't work together, which it refuses before it
-    /// is planned, boxed (DIAGNOSTICS-1.2): a `<clampNumber>` whose bounds,
-    /// as the DoenetML shows them, are the wrong way round. Given the
-    /// document and the element's node; None where it can be made.
-    ///
-    /// [`Planner::Props`]: crate::compile::api::Planner::Props
+    /// An element whose written attributes can't work together, which it
+    /// refuses before it is planned, boxed (DIAGNOSTICS-1.2): a
+    /// `<clampNumber>` whose bounds, as the DoenetML shows them, are the
+    /// wrong way round. Given the document and the element's node; None
+    /// where it can be made.
     pub(crate) refuses:
         Option<fn(&crate::dast::Dast, crate::dast::NodeId) -> Option<crate::error::Error>>,
     /// How many entries a static sequence counted from an attribute has
@@ -379,6 +377,12 @@ pub enum AttrKind {
     /// A [`Length`](AttrKind::Length) as written, or one reference (a
     /// graph's `width`): [`OrRef`].
     LengthOrRef,
+    /// A [`Flag`](AttrKind::Flag) that also takes words (`true` and
+    /// `false` among them, the first two): a word written, in any case;
+    /// one reference to a text, which the planner reads as words as the
+    /// document runs; or a flag as [`Flag`](AttrKind::Flag) is one (a
+    /// graph's `displayXAxis`): [`WordFlag`]. None when absent.
+    FlagOrWords(&'static [&'static str]),
     /// Math text, kept as the nodes it is written in for the planner to
     /// parse as it needs (a line's equation).
     Math,
@@ -396,6 +400,17 @@ pub enum AttrKind {
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.
     After(Event),
+}
+
+/// What an [`AttrKind::FlagOrWords`] attribute gives.
+#[derive(Debug, Clone)]
+pub(crate) enum WordFlag {
+    /// A word written, other than `true` and `false`, as declared.
+    Word(&'static str),
+    /// One reference to a text, read as words as the document runs.
+    Text(crate::compile::ir::RefId),
+    /// A flag: `true` or `false` written, or a boolean.
+    Flag(crate::compile::ir::Source),
 }
 
 /// What an [`AttrKind::Limit`] attribute gives.
@@ -1562,7 +1577,7 @@ pub enum ListItemRole {
     /// that renders, its title aside.
     Section,
     /// A wrapper (`<div>`, `<figure>`): forwards a lead to its first child
-    /// that renders, a label or caption aside.
+    /// that renders, a caption aside.
     Wrapper,
     /// An `<answer>`: forwards a lead to its first block choice input.
     Answer,
@@ -1575,7 +1590,7 @@ pub enum ListItemRole {
     Choices,
     /// A lead that asks for its first line (`baseline`): a paragraph.
     Baseline,
-    /// What names its container and never leads (a label, a caption).
+    /// What names its container and never leads (a figure's caption).
     Naming,
     /// A section's title, which never leads it.
     Title,
@@ -1604,6 +1619,10 @@ pub struct Flags {
     /// vectors, `hiddenControls`), not a setting that hides nothing (a
     /// point's constraint, ADR 0133).
     pub owner_reads_hide: bool,
+    /// Owned, and what a reader works its owner by: a copy with state of
+    /// the owner starts it as the source's is (a fraction input's boxes,
+    /// COPIES-1.2, #4905).
+    pub seeded_with_owner: bool,
     /// What it makes reads its `disabled`, as what is in a container
     /// reads the container's (INHERITANCE-1.4): a repeat's iterations, a
     /// conditional content's case, as the current core's replacements
@@ -1688,6 +1707,10 @@ pub struct Flags {
     /// (a `<p>`, CORE-REQUESTS 89): a container a copy of which is its
     /// content, with no numbering, checking or state of its own.
     pub gathered_whole: bool,
+    /// A list whose entries show by its display settings and style
+    /// number, which are theirs, no property of it (a `<cumulativeSum>`,
+    /// LISTS-2.3).
+    pub settings_for_entries: bool,
     /// Drawn in text as its value (a `<function>` as its formula,
     /// function.text, CORE-REQUESTS 130): outside a graph, where its type
     /// is not rendered, its default prop is still an output, and nothing
@@ -1718,6 +1741,10 @@ pub struct Flags {
     /// `<hint>`, a `<section>`, a `<solution>` and a `<givenAnswer>`; a
     /// collapsible division is one too.
     pub navigation: bool,
+    /// A written `readOnly` refuses what a reader enters, a button or what
+    /// it is bound to still changing it: a `<codeEditor>`
+    /// (codeEditor.read-only, #5237).
+    pub read_only_attr: bool,
     /// Its text, written in the DoenetML, warns at an operator with
     /// nothing on one side (`8/`), which is likely a typo, and holds the
     /// blank there (#3509, DIAGNOSTICS-2.2): a `<math>`.
@@ -2130,6 +2157,10 @@ pub struct PropDef {
     pub written_by_action: bool,
     /// A renderer reads this prop.
     pub rendered: bool,
+    /// No write to this prop ever lands, whatever its attribute is written
+    /// as: which props take a change at all is the type's (ATTRIBUTES,
+    /// Tier 3; a math's `format`, #5337). Held as by a literal `fixed`.
+    pub takes_no_change: bool,
     /// A grader reads this prop.
     pub score: bool,
     /// An action reads this prop.

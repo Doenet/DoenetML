@@ -1,14 +1,14 @@
 /**
  * `tagSpecific/list.cy.js`, ported whole to the prototype viewer on the
- * cells core (#2934, family 6 of `doenetml-prototype/docs/cypress-specs.md`).
- * The same documents, sent with `usePrototype`, and the same measurements.
+ * cells core (#2934, family 6 of `doenetml/docs/cypress-specs.md`).
+ * The same documents and the same measurements.
  */
 import { cesc } from "@doenet/utils";
 import {
     verifyListItemMarkerOnFirstRow,
     verifyListItemMarkerSharesRowWith,
-} from "../tagSpecific/utils/listItemNumberAlignment";
-import { verifySideBySideColumnTopAlignment } from "../tagSpecific/utils/listItemAlignment";
+} from "../utils/listItemNumberAlignment";
+import { verifySideBySideColumnTopAlignment } from "../utils/listItemAlignment";
 
 /*
  * Fixed in #1668: a real `<ol>/<ul>` `<li>` whose first child is a labeled block
@@ -46,7 +46,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="li1">
@@ -117,7 +116,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="liDiv">
@@ -216,7 +214,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="liHidden">
@@ -285,7 +282,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <booleanInput name="b" />
     <ol>
@@ -339,7 +335,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="liWrapped">
@@ -387,7 +382,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="liHiddenPanel">
@@ -446,7 +440,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="li1">
@@ -493,7 +486,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li>
@@ -552,7 +544,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="liP"><p name="pIn">Paragraph first child</p></li>
@@ -604,7 +595,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p>
       <answer name="ansPlain">
@@ -719,7 +709,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <ol>
       <li name="item">
@@ -823,7 +812,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <ol>
       <li name="textItem">Plain text item</li>
@@ -871,7 +859,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="textItem">Plain text item</li>
@@ -906,7 +893,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <setup><graph name="g" size="small" decorative><point>(1,2)</point></graph></setup>
     <ol>
@@ -933,7 +919,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="textItem">Plain text item</li>
@@ -987,7 +972,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <ol>
       <li name="textItem">Plain text item</li>
@@ -1013,7 +997,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="item"><md>
@@ -1057,7 +1040,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="item"><me>x = \\begin{array}{c} a \\\\ b \\\\ c \\end{array}</me></li>
@@ -1094,7 +1076,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ul>
       <li name="li1">
@@ -1133,7 +1114,6 @@ describe("Prototype List Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <ol>
       <li name="li1">

@@ -63,12 +63,6 @@ doenetML: |
     <setup><solveEquations name="a">x^2-a=0</solveEquations><solveEquations name="b">a^2=4</solveEquations><solveEquations name="c" variables="b">ab=0</solveEquations></setup>
     <p name="p">$a.numSolutions|$b.numSolutions|$c.solutions</p>
 expect: { showsOf: [{ name: p, shows: "0|0|0" }] }
-expectedFailures:
-    cells:
-        ref: "#5509"
-        reason: "no solution where one side is 0 whatever the letter is"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ### solveEquations.settings: `variables`, `minVar` and `maxVar` say what is solved for, and between what
@@ -130,12 +124,6 @@ doenetML: |
     <solveEquations name="s">x_(2t)=1</solveEquations><solveEquations name="t">x=t</solveEquations>
     <p name="p">$s.numSolutions|$t.numSolutions</p>
 expect: { showsOf: [{ name: p, shows: "0|0" }], diagnostics: [{ level: warning, marks: '<solveEquations name="s">x_(2t)=1</solveEquations>', code: doenet-w0057 }] }
-expectedFailures:
-    cells:
-        ref: "#5510"
-        reason: "no warning"
-        fails:
-            - 'no warning at "<solveEquations name=\"s\">x_(2t)=1</solveEquations>"'
 ```
 
 ```yaml case

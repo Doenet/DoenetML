@@ -63,12 +63,6 @@ expectedFailures:
             - "after the load: renders b: vertices"
             - 'after the load: no warning at "center=\"(,1)\""'
             - 'after the load: no warning at "center=\"(1,)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "center=\"(,1)\""'
-            - 'after the load: no warning at "center=\"(1,)\""'
 ```
 
 ```yaml case

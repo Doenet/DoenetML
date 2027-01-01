@@ -50,7 +50,7 @@ export type RendererStateToUpdate = {
 
 /**
  * Convert a single child instruction from the JS core into the
- * `FlatDastElementContent` form expected by the rust core / `doenetml-prototype`.
+ * `FlatDastElementContent` form expected by the rust core / `doenetml`.
  *
  * Component children become `{ id, annotation: "original" }`; text children are
  * passed through as raw strings. As a side effect, any component child's string
@@ -176,7 +176,7 @@ export function applyElementJsToRustFixups(
 
 /**
  * Transform the initial output from the JS core, i.e., `documentToRender` and `updateInstructions`
- * into the `FlatDastRoot` structure produced by the rust core and expected by `doenetml-prototype`.
+ * into the `FlatDastRoot` structure produced by the rust core and expected by `doenetml`.
  */
 export function flatDastFromJS(
     documentToRender: ComponentInstruction,

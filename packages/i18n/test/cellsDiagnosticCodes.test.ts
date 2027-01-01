@@ -109,6 +109,7 @@ const TRANSLATED = [
     "doenet-w0053",
     "doenet-w0055",
     "doenet-w0056",
+    "doenet-w0057",
     "doenet-w0060",
     "doenet-w0061",
     "doenet-w0063",
@@ -139,6 +140,7 @@ const TRANSLATED = [
     "doenet-w0107",
     "doenet-w0108",
     "doenet-w0109",
+    "doenet-w0111",
     "doenet-w0119",
 ];
 

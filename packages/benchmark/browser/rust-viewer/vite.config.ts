@@ -1,5 +1,5 @@
-// Builds the Rust core's bench page into dist/, served at /rust/. The core
-// runs in the doenetml-worker build, which the page loads from
+// Builds the new viewer's bench page into dist/, served at /rust/. The core
+// runs in the cells worker, which the page loads from
 // /doenetml-worker/ (served there by browser/serve.mjs and by
 // packages/memory-benchmark).
 import { defineConfig } from "vite";
@@ -10,7 +10,7 @@ import autoprefixer from "autoprefixer";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const prototype = resolve(__dirname, "../../../doenetml-prototype");
+const prototype = resolve(__dirname, "../../../doenetml");
 const tailwindConfig = (await import(resolve(prototype, "tailwind.config.js")))
     .default;
 const { version } = JSON.parse(
@@ -22,7 +22,7 @@ export default defineConfig({
     base: "/rust/",
     plugins: [react()],
     define: { DOENETML_VERSION: JSON.stringify(version) },
-    // Written in ASCII, as the prototype's standalone bundle (the embed) is:
+    // Written in ASCII, as `@doenet/standalone` (the embed) is:
     // a script with any character above Latin-1 is held two bytes a
     // character for as long as the page lives, so the memory benchmark
     // would count ~5.5 MB the embed does not hold.

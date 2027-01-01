@@ -23,7 +23,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><booleanInput name="atb" >
       <label>As Toggle</label>
@@ -91,7 +90,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><booleanInput name="atb" ><label name="label1">It is <m>\\int_a^b f(x)\\,dx</m></label></booleanInput></p>
     <p><booleanInput name="bi" asToggleButton="$atb"><label name="label2">Hello <math>a/b</math></label></booleanInput></p>
@@ -166,7 +164,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><booleanInput name="asToggleButton" labelIsName /></p>
     <p><booleanInput name="AnotherInput" asToggleButton="$asToggleButton" labelIsName /></p>
@@ -208,7 +205,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <booleanInput name="bi">
         <shortDescription>Click</shortDescription>
@@ -251,7 +247,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <booleanInput name="bi">
         <shortDescription>Click</shortDescription>
@@ -273,7 +268,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p>Start label:
     <booleanInput name="bl" labelPosition="start">
@@ -311,7 +305,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><booleanInput name="bl" labelPosition="start">
       <label>start</label>
@@ -362,7 +355,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <tabular>
       <row>
@@ -400,7 +392,6 @@ describe(
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
     <p><booleanInput name="bi">
       <label>hello</label>
@@ -432,7 +423,6 @@ describe(
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
     <p><booleanInput name="bi">
       <label>hello</label>
@@ -486,7 +476,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><booleanInput name="bi">
       <label>hello</label>
@@ -520,7 +509,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <boolean name="stuck">can't <text>update</text> <text>me</text></boolean>
     <p><booleanInput name="bi" bindValueTo="$stuck">

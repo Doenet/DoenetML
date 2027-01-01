@@ -480,14 +480,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "1" }] } }
     - { do: click, name: add, expect: { showsOf: [{ name: p, shows: "(1, 2), (0, 0)" }] } }
     - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "0" }] } }
-expectedFailures:
-    cells:
-        ref: "#5629"
-        reason: "the comparison is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<when>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### collect.list-entries: a list among what a collect gathers gives each of its entries
@@ -593,14 +585,6 @@ doenetML: |
 expect: { renders: { "h/point[1]": { coords: [3, 1], label: A }, "h/point[2]": { coords: [1, 2], movable: false }, "i/point[1]": { coords: [1, 2], movable: false }, "i/point[2]": { coords: [3, 1], label: A }, "j/vector[1]": { tail: [1, 1], head: [2, 3] } } }
 steps:
     - { do: drag, name: A, to: [0, 0], expect: { renders: { "h/point[1]": { coords: [0, 0] }, "i/point[1]": { coords: [0, 0], label: A } } } }
-expectedFailures:
-    cells:
-        ref: "#5800"
-        reason: "a point read by a reference in a sort or a shuffle has no label, and a fixed one is movable"
-        fails:
-            - 'after the load: renders i/point[1]: movable is true, expected false'
-            - 'after the load: renders i/point[2]: label is "", expected "A"'
-            - 'after step 1 (drag): renders i/point[1]: label is "", expected "A"'
 ```
 
 ```yaml case
@@ -630,13 +614,6 @@ steps:
     - { do: drag, name: "e/point[1]", to: [2, 0], expect: { renders: { A: { coords: [2, 0] }, "w/point[1]": { coords: [2, 0] } } } }
     - { do: drag, name: "e/point[2]", to: [9, 9], expect: { renders: { B: { coords: [1, 2] } } } }
     - { do: drag, name: "w/point[2]", to: [4, 4], expect: { renders: { A: { coords: [4, 4] } } } }
-expectedFailures:
-    cells:
-        ref: "#5800"
-        reason: "a point read by a reference in a sort or a shuffle has no label, and a fixed one is movable"
-        fails:
-            - 'after the load: renders w/point[1]: label is "", expected "A"'
-            - 'after the load: renders w/point[2]: label is "", expected "A"'
 ```
 
 ```yaml case
@@ -682,16 +659,21 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an extend of an entry gathered may write its own label, fixed and draggable
-principle: [REFERENCES-1.5, INHERITANCE-1.1, INHERITANCE-1.3]
+name: an extend of an entry gathered may write its own label and draggable, and fixed written false can't unfix a fixed entry
+principle: [REFERENCES-1.5, INHERITANCE-1.1, INHERITANCE-1.3, INHERITANCE-1.6]
 doenetML: |
     <graph name="g"><point name="A" labelIsName fixed>(1,2)</point><point name="B" draggable="false">(3,4)</point></graph><collect name="c" componentType="point" from="$g"/>
     <graph><point name="Q" extend="$c[1]" fixed="false"><label>Q</label></point><point name="D" extend="$c[2]" draggable="true"/></graph>
-expect: { renders: { Q: { coords: [1, 2], label: Q, movable: true }, D: { coords: [3, 4], movable: true } } }
+expect: { renders: { Q: { coords: [1, 2], label: Q, movable: false }, D: { coords: [3, 4], movable: true } } }
 steps:
     - { do: drag, name: Q, to: [5, 5], expect: { renders: { A: { coords: [1, 2] } } } }
     - { do: drag, name: D, to: [0, 7], expect: { renders: { B: { coords: [0, 7] } } } }
 expectedFailures:
+    js:
+        ref: "#3204"
+        reason: "fixed written false unfixes it"
+        fails:
+            - "after the load: renders Q: movable is true, expected false"
     cells:
         ref: "#5311"
         reason: "an attribute on an extend of an entry is refused"
@@ -709,16 +691,6 @@ principle: [LISTS-1.4, INHERITANCE-1.9, INHERITANCE-1.1]
 doenetML: |
     <shuffle name="sh"><point fixed>(1,2)<label><m>x^2</m></label></point></shuffle><graph name="g">$sh[1] <point name="E" extend="$sh[1]"/></graph>
 expect: { renders: { "g/point[1]": { label: '\(x^2\)', labelHasLatex: true, movable: false }, E: { label: '\(x^2\)', labelHasLatex: true, movable: false } } }
-expectedFailures:
-    cells:
-        ref: "#5800"
-        reason: "an entry of a shuffle has no label, and one read by its index is movable"
-        fails:
-            - 'after the load: renders g/point[1]: label is'
-            - 'after the load: renders g/point[1]: labelHasLatex is'
-            - 'after the load: renders g/point[1]: movable is true, expected false'
-            - 'after the load: renders E: label is'
-            - 'after the load: renders E: labelHasLatex is'
 ```
 
 ```yaml case
@@ -730,10 +702,9 @@ doenetML: |
 expect: { renders: { "g/math[2]": { anchor: [5, 5] }, "h/text[1]": { anchor: [1, 3] }, "i/math[2]": { anchor: [5, 5] } } }
 expectedFailures:
     cells:
-        ref: "#5799, #5828"
-        reason: "a value read by a reference has no anchor"
+        ref: "#5799"
+        reason: "a sort's entry given by reference has no anchor of its source"
         fails:
-            - 'after the load: renders h/text[1]: anchor is [null,null], expected [1,3]'
             - 'after the load: renders g/math[2]: anchor is [0,0], expected [5,5]'
             - 'after the load: renders i/math[2]: anchor is [0,0], expected [5,5]'
 ```
@@ -747,15 +718,6 @@ doenetML: |
 expect: { renders: { "f/point[1]": { coords: [3, 1], label: A, movable: false }, "f/point[2]": { movable: false }, E: { movable: false }, K: { movable: false }, A: { movable: true } } }
 steps:
     - { do: drag, name: "f/point[1]", to: [7, 8], expect: { renders: { A: { coords: [3, 1] } } } }
-expectedFailures:
-    cells:
-        ref: "#5802"
-        reason: "the graph's fixed doesn't hold a reference to an entry, or a copy of one"
-        fails:
-            - 'after the load: renders f/point[1]: movable is true, expected false'
-            - 'after the load: renders f/point[2]: movable is true, expected false'
-            - 'after the load: renders K: movable is true, expected false'
-            - 'after step 1 (drag): renders A: coords is [7,8], expected [3,1]'
 ```
 
 ```yaml case
@@ -837,20 +799,6 @@ expectedFailures:
             - 'no info at "length=\"$n\""'
             - 'no info at "maxNumber=\"$m\""'
             - 'no info at "maxNumber=\"2$m\""'
-    cells:
-        ref: "#3832, #3798, #5180"
-        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in each collect's place; no info at load where a reader could cause it"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 5 (typeMath): shows'
-            - 'no info at "maxNumber=\"$m\""'
-            - 'no info at "maxNumber=\"2$m\""'
-            - 'unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
-            - 'unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
 ```
 
 ```yaml case
@@ -1111,12 +1059,6 @@ expectedFailures:
             - 'after the load: no error at "from"'
             - 'after the load: unexpected warning doenet-w0072 at "<collect componentType=\"math\"/>"'
             - 'after the load: unexpected warning doenet-w0072 at "<collect componentType=\"math\" from/>"'
-    cells:
-        ref: "#5065"
-        reason: "the error for a from with no value is at the whole tag"
-        fails:
-            - 'after the load: no error at "from"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"math\" from/>"'
 ```
 
 ```yaml case
@@ -1131,12 +1073,6 @@ expectedFailures:
         fails:
             - 'no error at "from=\"$v $w\""'
             - 'unexpected warning doenet-w0072 at "<collect name=\"c\" from=\"$v $w\" componentType=\"p\"/>"'
-    cells:
-        ref: "#5519"
-        reason: "the error is at the whole collect"
-        fails:
-            - 'no error at "from=\"$v $w\""'
-            - 'unexpected error cells-bad-collect at "<collect name=\"c\" from=\"$v $w\" componentType=\"p\"/>"'
 ```
 
 ### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning, and a `maxNumber` of 0 an error

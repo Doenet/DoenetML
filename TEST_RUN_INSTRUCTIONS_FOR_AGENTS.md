@@ -33,12 +33,12 @@ yourself rather than using the `test:prefigure-live-accessibility` script:
 
 ```bash
 npm run test-cypress-fast-fail -w @doenet/test-cypress -- \
-  --config specPattern="cypress/e2e/prefigure/*Live*.cy.js" \
+  --config specPattern="cypress/e2e/prototype/*Live*.cy.js" \
   --env RUN_LIVE_PREFIGURE_ACCESSIBILITY=1
 ```
 
 The glob matters: `RUN_LIVE_PREFIGURE_ACCESSIBILITY` gates more than one suite
-(`prefigureLiveAccessibility.cy.js` and `chartLive.cy.js` today), and naming a
+(`prefigureLiveAccessibility.cy.js` and `prefigureChartLive.cy.js` among them), and naming a
 single file silently runs a fraction of what the variable enables.
 
 If you do start one by accident, it will not exit on its own and it will block whatever is
@@ -205,7 +205,7 @@ If you are using an agent terminal tool, run this in a background terminal.
 Single spec (reliable for agents):
 
 ```bash
-npm exec -w @doenet/test-cypress -- cypress run -b chrome --headless --config-file cypress.config.js --config video=false,retries=0,specPattern=cypress/e2e/prefigure/prefigureNoRuntimeOnNonPrefigurePage.cy.js
+npm exec -w @doenet/test-cypress -- cypress run -b chrome --headless --config-file cypress.config.js --config video=false,retries=0,specPattern=cypress/e2e/prototype/prefigureNoRuntimeOnNonPrefigurePage.cy.js
 ```
 
 Notes:
@@ -215,7 +215,7 @@ Notes:
 - Fast-fail single-spec example:
 
 ```bash
-npm exec -w @doenet/test-cypress -- cypress run -b chrome --headless --config video=false,retries=0,defaultCommandTimeout=8000,specPattern=cypress/e2e/tagSpecific/choiceinput.cy.js
+npm exec -w @doenet/test-cypress -- cypress run -b chrome --headless --config video=false,retries=0,defaultCommandTimeout=8000,specPattern=cypress/e2e/prototype/choiceInputTag.cy.js
 ```
 
 - Prefer this direct `npm exec ... cypress run` form when you must run exactly one spec.
@@ -229,7 +229,7 @@ npm run test-cypress-fast-fail -w @doenet/test-cypress
 Pass a single-spec override to that script with:
 
 ```bash
-npm run test-cypress-fast-fail -w @doenet/test-cypress -- --config specPattern=cypress/e2e/tagSpecific/choiceinput.cy.js
+npm run test-cypress-fast-fail -w @doenet/test-cypress -- --config specPattern=cypress/e2e/prototype/choiceInputTag.cy.js
 ```
 
 Or run by tag groups (already headless):
@@ -237,6 +237,20 @@ Or run by tag groups (already headless):
 ```bash
 npm run test:group4 -w @doenet/test-cypress
 ```
+
+### The 0.7 viewer's specs
+
+The specs of the 0.7 viewer on the JavaScript core are in
+`packages/doenetml-legacy/test/cypress/e2e`. They run against the same built pages and the
+same preview server (steps 1 and 2 above), at `/legacy.html`:
+
+```bash
+npm exec -w @doenet/doenetml-legacy -- cypress run --e2e -b chrome --headless --config video=false,retries=0 --spec test/cypress/e2e/tagSpecific/choiceinput.cy.js
+npm run test:group4 -w @doenet/doenetml-legacy
+```
+
+`--e2e` matters: that package has component specs too. `npm run test:e2e-group4` at the root
+runs the group in both packages.
 
 ### 4. Stop preview server when done
 

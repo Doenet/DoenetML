@@ -18,7 +18,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <fractionInput name="frac">
         <label>Enter a fraction</label>
@@ -45,7 +44,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <fractionInput name="frac" prefillNumerator="5" prefillDenominator="7">
             <label>Edit the fraction</label>
@@ -72,7 +70,6 @@ describe(
 
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <answer name="ans">
             <label>Simplify two tenths</label>
@@ -181,7 +178,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <mathInput name="mi" prefill="2/3"><label>src</label></mathInput>
         <fractionInput name="frac" bindValueTo="$mi">

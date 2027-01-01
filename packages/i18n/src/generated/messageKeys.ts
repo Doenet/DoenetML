@@ -154,6 +154,7 @@ export type MessageKey =
     | "core-start-retry"
     | "saved-state-unavailable"
     | "saved-state-from-older-version"
+    | "saved-state-started-fresh"
     | "saved-state-held"
     | "saved-state-replace"
     | "parsons-source-heading"
@@ -946,6 +947,9 @@ export type MessageKey =
     | "repeat-count-reads-iterations"
     | "type-depends-on-itself"
     | "type-from-several"
+    | "list-compared-never-equal"
+    | "list-compared-may-be-one"
+    | "list-compared-part-of-the-credit"
     | "list-of-lists-unsupported"
     | "collect-gathers-nothing"
     | "constraint-has-no-object"
@@ -956,6 +960,7 @@ export type MessageKey =
     | "style-value-not-taken"
     | "attribute-unsupported"
     | "slider-range-empty"
+    | "slider-reader-can-empty"
     | "clamp-number-range-empty"
     | "wrap-number-range-empty"
     | "random-numbers-range-empty"
@@ -963,13 +968,19 @@ export type MessageKey =
     | "graph-bounds-cross"
     | "position-from-input"
     | "shape-reader-can-unmake"
+    | "input-may-be-held"
+    | "fit-data-from-input"
+    | "intersection-objects-vary"
     | "radius-follows-drag"
+    | "radius-from-dragged-point"
+    | "point-blank-coordinate"
     | "coords-overridden-now"
     | "chart-value-from-input"
     | "graph-bounds-may-cross"
     | "anchor-may-be-no-point"
     | "constraint-may-have-no-object"
     | "parameter-empty-while-unusable"
+    | "replaced-by-a-later-one"
     | "attribute-default-while-unusable"
     | "pattern-parameter-may-be-lacking"
     | "choice-input-preselect-names-none"
@@ -1000,6 +1011,7 @@ export type MessageKey =
     | "not-allowed-here"
     | "larger-than-can-be-built"
     | "attribute-needed-missing"
+    | "ode-system-no-equation"
     | "region-between-curves-needs-two-functions"
     | "operator-items-may-be-none"
     | "region-boundary-values-written-empty"
@@ -1007,6 +1019,12 @@ export type MessageKey =
     | "region-between-curves-function-ignored"
     | "function-points-share-x"
     | "function-points-may-share-x"
+    | "chemical-element-none-named"
+    | "ion-atom-passed-over"
+    | "ionic-compound-charges-same-sign"
+    | "orbital-diagram-entry-not-a-box"
+    | "list-draws-only-items"
+    | "sort-by-no-coordinate"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1242,6 +1260,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "core-start-retry",
     "saved-state-unavailable",
     "saved-state-from-older-version",
+    "saved-state-started-fresh",
     "saved-state-held",
     "saved-state-replace",
     "parsons-source-heading",
@@ -2034,6 +2053,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "repeat-count-reads-iterations",
     "type-depends-on-itself",
     "type-from-several",
+    "list-compared-never-equal",
+    "list-compared-may-be-one",
+    "list-compared-part-of-the-credit",
     "list-of-lists-unsupported",
     "collect-gathers-nothing",
     "constraint-has-no-object",
@@ -2044,6 +2066,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "style-value-not-taken",
     "attribute-unsupported",
     "slider-range-empty",
+    "slider-reader-can-empty",
     "clamp-number-range-empty",
     "wrap-number-range-empty",
     "random-numbers-range-empty",
@@ -2051,13 +2074,19 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "graph-bounds-cross",
     "position-from-input",
     "shape-reader-can-unmake",
+    "input-may-be-held",
+    "fit-data-from-input",
+    "intersection-objects-vary",
     "radius-follows-drag",
+    "radius-from-dragged-point",
+    "point-blank-coordinate",
     "coords-overridden-now",
     "chart-value-from-input",
     "graph-bounds-may-cross",
     "anchor-may-be-no-point",
     "constraint-may-have-no-object",
     "parameter-empty-while-unusable",
+    "replaced-by-a-later-one",
     "attribute-default-while-unusable",
     "pattern-parameter-may-be-lacking",
     "choice-input-preselect-names-none",
@@ -2088,6 +2117,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "not-allowed-here",
     "larger-than-can-be-built",
     "attribute-needed-missing",
+    "ode-system-no-equation",
     "region-between-curves-needs-two-functions",
     "operator-items-may-be-none",
     "region-boundary-values-written-empty",
@@ -2095,6 +2125,12 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "region-between-curves-function-ignored",
     "function-points-share-x",
     "function-points-may-share-x",
+    "chemical-element-none-named",
+    "ion-atom-passed-over",
+    "ionic-compound-charges-same-sign",
+    "orbital-diagram-entry-not-a-box",
+    "list-draws-only-items",
+    "sort-by-no-coordinate",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

@@ -82,13 +82,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<clampFunction lowerValue=\"5\" upperValue=\"1\">$f</clampFunction>"'
             - 'after the load: no error at "<clampFunction lowerValue=\"10\">$f</clampFunction>"'
-    cells:
-        ref: "#5195"
-        reason: "no error; a blank is shown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<clampFunction lowerValue=\"5\" upperValue=\"1\">$f</clampFunction>"'
-            - 'after the load: no error at "<clampFunction lowerValue=\"10\">$f</clampFunction>"'
 ```
 
 ## Open items

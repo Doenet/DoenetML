@@ -2,7 +2,7 @@
     "name": "@doenet/doenetml-headless",
     "type": "module",
     "description": "Run DoenetML without a browser: grade a saved state, check a document, drive its inputs",
-    "version": "0.7.27",
+    "version": "0.8.0-alpha.0",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,
@@ -45,7 +45,8 @@
                 "../../scripts/transform-package-json.ts",
                 "../../scripts/vite-plugins.ts",
                 "../doenetml-core/src/**/*.ts",
-                "../doenetml-worker/src/cells/**/*.ts"
+                "../doenetml-worker/src/cells/**/*.ts",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "dist/**"

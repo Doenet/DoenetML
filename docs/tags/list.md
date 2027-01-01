@@ -173,13 +173,6 @@ expect:
         - { level: warning, marks: "<intervalList>(1,2) <interval>[3,4)</interval></intervalList>", code: doenet-w0267 }
         - { level: warning, marks: "<intervalList>(1,2) <group>[3,4]</group></intervalList>", code: doenet-w0267 }
         - { level: warning, marks: "<mathList><group><math>x</math></group> 8</mathList>", code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4443"
-        reason: "a group among a list's pieces is an error at the list (cells-no-default-prop)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-no-default-prop"
 ```
 
 ```yaml case
@@ -301,13 +294,6 @@ expectedFailures:
         reason: "the error box takes the item's place, with no ＿ and no comma: ⟦e0098⟧3"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#4280"
-        reason: "the error marks the whole list, which shows only an error box"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<math>1,2</math>"'
-            - 'after the load: unexpected error doenet-e0098 at "<mathList><math>1,2</math><math>3</math></mathList>"'
 ```
 
 ```yaml case
@@ -874,13 +860,6 @@ name: an entry of a list of points that comes from a vector or a point is drawn 
 principle: LISTS-1.4
 doenetML: <graph name="g"><vector name="v" head="(1,2)" styleNumber="2"/><list type="point">$v <vector head="(3,4)" styleNumber="3"/> <point styleNumber="2">(5,6)</point></list></graph>
 expect: { renders: { "g/point[1]": { coords: [1, 2], style: { markerColor: "#D4042D" } }, "g/point[2]": { coords: [3, 4], style: { markerColor: "#a6510c" } }, "g/point[3]": { coords: [5, 6], style: { markerColor: "#D4042D" } } } }
-expectedFailures:
-    cells:
-        ref: "#5803"
-        reason: "a vector's entry is drawn in style 1"
-        fails:
-            - 'after the load: renders g/point[1]: style.markerColor is "#1f5dff", expected "#D4042D"'
-            - 'after the load: renders g/point[2]: style.markerColor is "#1f5dff", expected "#a6510c"'
 ```
 
 ### list.max-number: `maxNumber` keeps the first that many entries, and may follow a value that changes

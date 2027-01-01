@@ -195,7 +195,16 @@ pub(crate) fn operands_up_to(
                         PieceKind::Boolean => match text.to_ascii_lowercase().as_str() {
                             "true" => Some(1.0),
                             "false" => Some(0.0),
-                            s => s.parse::<f64>().ok().map(|v| f64::from(u8::from(v == 1.0))),
+                            // A number is not true or false (VALUES-1.4,
+                            // #5596): an error at the tag, and not true.
+                            s if s.parse::<f64>().is_ok() => {
+                                let message = format!(
+                                    "`{text}` is a number, not true or false: write `true` or `false`, or compare it"
+                                );
+                                ctx.type_mix(None, &message);
+                                return Ok(wiring.hidden_wire(Wire::constant(0.0)));
+                            }
+                            _ => None,
                         },
                     };
                     let Some(v) = v else {
@@ -205,6 +214,17 @@ pub(crate) fn operands_up_to(
                         }
                         if ctx.brackets_ignored(None) {
                             return Ok(wiring.hidden_wire(Wire::absent()));
+                        }
+                        // A word is not true or false (VALUES-1.4): an
+                        // error at the tag, and not true (#5734).
+                        if let PieceKind::Boolean = kind
+                            && text.chars().all(char::is_alphanumeric)
+                        {
+                            let message = format!(
+                                "`{text}` is not true or false: write `true` or `false`, or compare it"
+                            );
+                            ctx.type_mix(None, &message);
+                            return Ok(wiring.hidden_wire(Wire::constant(0.0)));
                         }
                         return Err(Error::Unsupported(format!(
                             "`{text}` among the operands of <{}>: an operand is a literal or a reference",
@@ -231,6 +251,12 @@ pub(crate) const MAX_REDUCED: usize = (MAX_VEC_IN - 1) * (MAX_VEC_IN - 1);
 /// DIAGNOSTICS-2.2): a `<sum/>` is 0, a `<mean/>` the blank.
 pub(crate) fn no_items_written(ctx: &mut PlanCtx<'_, '_>) {
     let tag = ctx.component_type().tag().to_string();
+    no_items_written_as(ctx, tag);
+}
+
+/// [`no_items_written`] of an element written `tag` (a `<searchSorted>`,
+/// whose type is a list's).
+pub(crate) fn no_items_written_as(ctx: &mut PlanCtx<'_, '_>, tag: String) {
     ctx.warn_with(
         "doenet-w0268",
         &format!("`<{tag}>` has no items to compute from."),
@@ -246,6 +272,18 @@ pub(crate) fn info_if_items_may_be_none(
     ctx: &mut PlanCtx<'_, '_>,
     pieces: &[crate::compile::api::ListEntry],
 ) {
+    let tag = ctx.component_type().tag().to_string();
+    info_if_items_may_be_none_then(ctx, pieces, &format!("`<{tag}>` is a blank"));
+}
+
+/// [`info_if_items_may_be_none`], saying what the operator is while it
+/// holds none as `meanwhile` (a `<summaryStatistics>`'s count 0 and its
+/// other statistics blank).
+pub(crate) fn info_if_items_may_be_none_then(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: &[crate::compile::api::ListEntry],
+    meanwhile: &str,
+) {
     use crate::compile::api::ListEntry;
     let all_live = !pieces.is_empty()
         && pieces.iter().all(
@@ -257,7 +295,7 @@ pub(crate) fn info_if_items_may_be_none(
             None,
             "cells-items-may-be-none",
             &format!(
-                "what `<{tag}>` computes from is read from what a reader enters: while it holds no items, `<{tag}>` is a blank"
+                "what `<{tag}>` computes from is read from what a reader enters: while it holds no items, {meanwhile}"
             ),
             &[("component", tag.clone())],
         );
@@ -451,6 +489,13 @@ pub(crate) mod abs {
         let at = Props::PORTS;
         let attrs = Attrs::of(ctx.record());
         let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
+        // With nothing in it, the blank and no brackets (`abs.value`,
+        // `floor.value`, `ceil.value`, #5197, #5273); of a blank there, the
+        // operator of it (`|＿|`).
+        let post = match (&attrs.children.value, &attrs.children.element) {
+            (ChildValue::Blank, None) if post != Post::Sign => Post::None,
+            _ => post,
+        };
         over_math::plan_one_input(
             ctx,
             &attrs.children,
@@ -647,11 +692,7 @@ pub(crate) mod wrap_number_periodic {
     /// The error of a `<wrapNumberPeriodic>` whose bounds, as the DoenetML
     /// shows them, leave no period (wrapNumberPeriodic.impossible).
     fn impossible(d: &crate::dast::Dast, node: crate::dast::NodeId) -> Option<crate::error::Error> {
-        let (lower, upper) = crate::components::values::clamp_number::written_bounds(d, node)?;
-        (lower >= upper).then(|| crate::error::Error::WrapEmptyRange {
-            lower: crate::program::texts::js_number_text(lower),
-            upper: crate::program::texts::js_number_text(upper),
-        })
+        crate::components::values::clamp_number::no_period(d, node, "wrapNumberPeriodic")
     }
 }
 

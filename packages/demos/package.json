@@ -23,7 +23,7 @@
                 "dist/**/*"
             ],
             "dependencies": [
-                "../doenetml-legacy:build:dev",
+                "../doenetml:build:dev",
                 "../doenetml-print:build:dev",
                 "../doenetml-to-pretext:build:dev"
             ]

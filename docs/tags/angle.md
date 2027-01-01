@@ -262,13 +262,6 @@ expectedFailures:
         fails:
             - '$a2.degrees is'
             - '$c2.degrees is'
-    cells:
-        ref: "#5636"
-        reason: "degrees written on a copy is ignored beside the radians of its source, and content beside its radians or degrees"
-        fails:
-            - '$a2.degrees is'
-            - '$a3.degrees is'
-            - '$b3.degrees is'
 ```
 
 ```yaml case
@@ -364,14 +357,6 @@ expectedFailures:
             - 'renders be: vertex'
             - 'renders be: arc'
             - '$ae.degrees is'
-    cells:
-        ref: "#5659"
-        reason: "over a source made by points or lines, blank, or the points are ignored"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: vertex'
-            - 'renders be: arc'
-            - '$ae.degrees is'
 ```
 
 ```yaml case
@@ -412,14 +397,6 @@ expectedFailures:
             - 'renders be: vertex'
             - 'renders be: arc'
             - '$ae.degrees is'
-    cells:
-        ref: "#5659"
-        reason: "over a source made by points the extend is blank, and over one made by lines its point is ignored"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: vertex'
-            - 'renders be: arc'
-            - '$ae.degrees is'
 ```
 
 ```yaml case
@@ -436,13 +413,6 @@ expect:
     diagnostics: []
 expectedFailures:
     js:
-        ref: "#5659"
-        reason: "over a source made by points the extend is blank, at the origin"
-        fails:
-            - 'renders ae: vertex'
-            - 'renders ae: arc'
-            - '$ae.degrees is'
-    cells:
         ref: "#5659"
         reason: "over a source made by points the extend is blank, at the origin"
         fails:
@@ -470,13 +440,6 @@ expectedFailures:
         reason: "the document does not load"
         fails:
             - 'does not load'
-    cells:
-        ref: "#5659"
-        reason: "over a source made by lines the extend is blank, at the origin"
-        fails:
-            - 'renders be: vertex'
-            - 'renders be: arc'
-            - 'p shows'
 ```
 
 ```yaml case
@@ -510,17 +473,6 @@ expectedFailures:
             - 'no warning at "through=\"(1,1) (0,0) (2,0)\""'
             - 'no warning at "through=\"(1,1) (0,0) (3,0)\""'
             - 'no warning at "through=\"(1,1) (0,0) (4,0)\""'
-    cells:
-        ref: "#5659, #5544"
-        reason: "over a source made by points or lines, the extend's own give its measure, or its points are ignored; no warning"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: arc'
-            - '$ae.degrees is'
-            - 'no warning at "through=\"(1,1) (0,0) (1,0)\""'
-            - 'no warning at "through=\"(1,1) (0,0) (2,0)\""'
-            - 'no warning at "through=\"(1,1) (0,0) (3,0)\""'
-            - 'no warning at "through=\"(1,1) (0,0) (4,0)\""'
 ```
 
 ```yaml case
@@ -538,14 +490,6 @@ expect:
     diagnostics: []
 expectedFailures:
     js:
-        ref: "#5659"
-        reason: "blank over a source made by points or lines"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: arc'
-            - '$ae.degrees is'
-            - '$be.degrees is'
-    cells:
         ref: "#5659"
         reason: "blank over a source made by points or lines"
         fails:
@@ -587,18 +531,6 @@ expectedFailures:
             - 'no warning at "betweenLines=\"$l $m2\""'
             - 'no warning at "betweenLines=\"$l $m3\""'
             - 'no warning at "betweenLines=\"$l $m4\""'
-    cells:
-        ref: "#5659, #5544"
-        reason: "over a source made by points or lines, the extend's own give its measure; no warning"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: arc'
-            - '$ae.degrees is'
-            - '$be.degrees is'
-            - 'no warning at "betweenLines=\"$l $m1\""'
-            - 'no warning at "betweenLines=\"$l $m2\""'
-            - 'no warning at "betweenLines=\"$l $m3\""'
-            - 'no warning at "betweenLines=\"$l $m4\""'
 ```
 
 ```yaml case
@@ -631,18 +563,6 @@ expectedFailures:
             - 'no warning at "chooseReflexAngle=\"ALWAYS\""'
             - 'no warning at "chooseReflexAngle=\"allowed\""'
             - 'no warning at "chooseReflexAngle=\"never\""'
-    cells:
-        ref: "#5659, #4071"
-        reason: "over a source made by points or lines, the extend's choice is used, and nowhere is there a warning"
-        fails:
-            - '$ae.degrees is'
-            - '$be.degrees is'
-            - '$re.degrees is'
-            - 'no warning at "chooseReflexAngle=\"always\""'
-            - 'no warning at "chooseReflexAngle=\"Always\""'
-            - 'no warning at "chooseReflexAngle=\"ALWAYS\""'
-            - 'no warning at "chooseReflexAngle=\"allowed\""'
-            - 'no warning at "chooseReflexAngle=\"never\""'
 ```
 
 ```yaml case
@@ -661,12 +581,6 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "45" }], renders: { a: { arc: [0, 45] }, e: { vertex: [1, 1], arc: [90, 135] } } } }
 expectedFailures:
     js:
-        ref: "#5659"
-        reason: "the extend is blank"
-        fails:
-            - 'p shows'
-            - 'renders e: arc'
-    cells:
         ref: "#5659"
         reason: "the extend is blank"
         fails:
@@ -1165,11 +1079,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "chooseReflexAngle=\"always\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "chooseReflexAngle=\"always\""'
 ```
 
 ### angle.between-lines: two lines give an angle, where they meet
@@ -1567,11 +1476,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "through=\"(1,0) (0,0) (0,1) (3,3)\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "through=\"(1,0) (0,0) (0,1) (3,3)\""'
 ```
 
 ```yaml case
@@ -1642,14 +1546,6 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(0,1) (0,0) (-1,0)\""'
             - 'after the load: no warning at "through=\"(1,1) (5,5) (0,1)\""'
             - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "degrees=\"45\""'
-            - 'after the load: no warning at "through=\"(0,1) (0,0) (-1,0)\""'
-            - 'after the load: no warning at "through=\"(1,1) (5,5) (0,1)\""'
-            - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
 ```
 
 ```yaml case
@@ -1678,13 +1574,6 @@ expectedFailures:
             - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
             - 'no warning at "betweenLines=\"$l1 $l2\""'
             - 'no warning at "through=\"(1,0) (0,0) (-1,1)\""'
-    cells:
-        ref: "#5544"
-        reason: "no warning at what isn't used"
-        fails:
-            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
-            - 'no warning at "betweenLines=\"$l1 $l2\""'
-            - 'no warning at "through=\"(1,0) (0,0) (-1,1)\""'
 ```
 
 ```yaml case
@@ -1706,11 +1595,6 @@ expectedFailures:
             - 'after step 1 (submit): renders C: arc'
             - 'after step 1 (submit): renders cc.D: arc'
             - 'after step 1 (submit): $C.radians is'
-    cells:
-        ref: "#5544"
-        reason: "no warning at what isn't used"
-        fails:
-            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
 ```
 
 ### angle.point-not-a-point: a point that isn't one, or isn't numbers, gives no measure
@@ -1732,12 +1616,6 @@ expect:
     showsOf: [{ name: p, shows: ＿ }]
     renders: { a: { arc: null } }
     diagnostics: [{ level: warning, marks: 'through="(0,1) (0,0) (,5)"' }]
-expectedFailures:
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "through=\"(0,1) (0,0) (,5)\""'
 ```
 
 ```yaml case
@@ -2096,12 +1974,6 @@ expectedFailures:
             - "after step 2 (typeMath): $a.radians is"
             - "after step 4 (typeMath): $n is"
             - "after step 4 (typeMath): $b.radians is"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "radians=\"$m\""'
-            - 'no info at "degrees=\"$n\""'
 ```
 
 ```yaml case
@@ -2296,8 +2168,8 @@ expectedFailures:
         fails:
             - 'no info at "radius=\"$r\""'
     cells:
-        ref: "#5180, #5429"
-        reason: "no info at load where a reader could cause it, and the angle is drawn with radius 1 when its radius is no positive number"
+        ref: "#5429"
+        reason: "the angle is drawn with radius 1 when its radius is no positive number"
         fails:
             - "after the load: renders a: radius"
             - "after step 2 (typeMath): renders a: radius"

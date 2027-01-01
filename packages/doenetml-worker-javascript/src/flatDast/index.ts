@@ -1,6 +1,6 @@
 /**
  * The JavaScript core's renderer instructions as flat DAST: what the worker
- * (`@doenet/doenetml-worker`) sends `doenetml-prototype`'s renderers, and
+ * (`@doenet/doenetml-worker`) sends `doenetml`'s renderers, and
  * what the headless core's `getFlatDast` returns.
  */
 export {

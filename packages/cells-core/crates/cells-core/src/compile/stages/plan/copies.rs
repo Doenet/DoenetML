@@ -1315,6 +1315,52 @@ impl<'a> Planning<'a> {
         Some(Source::op(OpSpec::Sym(SymKind::Coordinate), vec![arg, arg]))
     }
 
+    /// The boxes of `e`, a `copyWithState` of the fraction input `referent`
+    /// (what its owner is worked by, `ComponentType::seeded_with_owner`),
+    /// each start as its source's box is when the copy is made (COPIES-1.2,
+    /// #4905), a box whose prefill the copy writes (`own_attrs`) aside. Each
+    /// is an element of its own, planned with `e` as its source's was with
+    /// it, so port for port the same.
+    fn seed_boxes(&mut self, t: TemplateId, e: ElemId, referent: Referent, own_attrs: &[String]) {
+        let (rt, re) = match referent {
+            Referent::Here(r) => (t, r),
+            Referent::Path(_, rt, re) => (rt, re),
+        };
+        let boxes = |rd: &super::Rows<'_>, t, e| -> Vec<ElemId> {
+            let mut held = rd.elem_children(t, e);
+            held.retain(|&x| rd.own_row(t, x).component_type.seeded_with_owner());
+            held
+        };
+        let of = boxes(&self.rd, rt, re);
+        let written = ["prefillNumerator", "prefillDenominator"]
+            .map(|a| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a)));
+        for (k, (x, rx)) in boxes(&self.rd, t, e).into_iter().zip(of).enumerate() {
+            if written[k] {
+                continue;
+            }
+            let at = match referent {
+                Referent::Here(_) => None,
+                Referent::Path(p, ..) => {
+                    let mut plan = self.ar.refs[p.index()].clone();
+                    plan.entries.clear();
+                    plan.prop = None;
+                    plan.steps.push(Step::Elem(rx));
+                    Some(self.ar.push_ref(plan))
+                }
+            };
+            let props = &mut self.tables[t.index()].plans[x.index()].props;
+            for (i, source) in props.iter_mut().enumerate() {
+                if super::attrs::is_seeded_leaf(source) {
+                    let arg = match at {
+                        None => Arg::Elem(rx, Port::table(i)),
+                        Some(q) => Arg::Ref(q, Sel::Port(i as u16)),
+                    };
+                    *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+                }
+            }
+        }
+    }
+
     /// Each port of planned element `e` that reads reference `p`, a seed of
     /// what it reads: a copy holds what it is made with (COPIES-1.5). Not
     /// how it is held or shown, which follows as written (LISTS-1.4).
@@ -2168,6 +2214,36 @@ impl<'a> Planning<'a> {
                     _ => None,
                 },
             )
+            // An entry of a collect the source alone says is a component
+            // written here: a copy of it keeps all its source wrote
+            // (COPIES-1.9, #5241).
+            .or_else(|| {
+                copy.unlinked()
+                    .then(|| self.collected_written_at(t, p))
+                    .flatten()
+                    .map(Referent::Here)
+            })
+    }
+
+    /// The component written in template `t` that reference `p`, an entry
+    /// of a collect by a literal index (`$c[1]`), names, where the source
+    /// alone says which, no reference itself and holding none: a copy of
+    /// the entry is a copy of it, keeping all it writes (COPIES-1.9,
+    /// #5241). Any other holds its value as made.
+    pub(super) fn collected_written_at(&mut self, t: TemplateId, p: RefId) -> Option<ElemId> {
+        if !self.names_collected(p) {
+            return None;
+        }
+        let x = self.entry_written_at(t, p)?;
+        let row = self.rd.own_row(t, x);
+        // Its content is text alone: one that reads a reference is held
+        // as the value it is when the copy is made (COPIES-1.5).
+        let d = self.rd.dast;
+        let literal = d
+            .children(row.node)
+            .iter()
+            .all(|&n| d.kind(n) == NodeKind::Text);
+        (row.extend.is_none() && !row.cloned && literal).then_some(x)
     }
 
     /// What entry `p` (`$pl[2]`, a literal index) of a list of points or
@@ -2273,6 +2349,7 @@ impl<'a> Planning<'a> {
                 path: None,
                 unlinked: true,
                 elems: HashMap::from_iter([(r, e)]),
+                around: None,
             },
         });
         self.plan_unlinked_clone(t, e, w, maps);
@@ -2371,6 +2448,7 @@ impl<'a> Planning<'a> {
             || !d.attrs(node).all(|a| shown_or_held(d.attr_name(a)))
             || !d.children(node).iter().all(|&n| self.rd.is_not_content(n))
             || self.extend_referent(t, p).is_some() && !self.made_from_a_value(t, p)
+            || self.collected_written_at(t, p).is_some()
         {
             return None;
         }
@@ -2408,6 +2486,22 @@ impl<'a> Planning<'a> {
     ) -> Result<()> {
         let d = self.rd.dast;
         let el = self.rd.own_row(t, e).node;
+        // An order an extend can't write is an error, whatever it extends:
+        // a select's pick, in a case not shown too (REFERENCES-1.9, #5086).
+        if el != NodeId::NONE
+            && self.rd.own_row(t, e).copy == CopyKind::Extend
+            && let Some(p) = extend
+            && crate::components::inputs::choice_input::extend_takes_no_order(
+                self.rd.own_row(t, e).component_type,
+            )
+            && d.attr_peek(el, "shuffleOrder").is_some()
+        {
+            let referent = d
+                .attr_peek(el, "extend")
+                .map(|a| d.source(d.attr_children(a)).trim().to_string())
+                .unwrap_or_else(|| format!("${}", self.ar.ref_display(d, p)));
+            return Err(Error::ExtendChoiceInputShuffleOrder { referent });
+        }
         // Own attributes other than name and extend, or children, override
         // the referent's; with none, the copy aliases every public prop.
         // A clone (one a module's attribute gives content, ADR 0117) writes
@@ -2461,8 +2555,15 @@ impl<'a> Planning<'a> {
                     && d.str(n).starts_with('_')
                     && d.children(n).iter().all(|&k| self.rd.is_not_content(k))
         };
+        // One that owns inner elements (a spreadsheet's grid) and that an
+        // adder targets has a grid of its own for what is added to it
+        // (`add_inner_inputs_of`, #5319).
+        let added = crate::components::ComponentType::added_children();
         let has_children = (written && !d.children(el).iter().all(|&n| no_content(n)))
-            || self.rd.module_attr(&self.ar, t, e).is_some();
+            || self.rd.module_attr(&self.ar, t, e).is_some()
+            || (!self.rd.own_row(t, e).component_type.inner().is_empty()
+                && (self.rd.elem_children(t, e).into_iter())
+                    .any(|x| self.rd.own_row(t, x).component_type == added));
         // A copy is planned from its record always, and shares nothing
         // (ADR 0056).
         let copy = self.rd.own_row(t, e).copy;
@@ -2755,6 +2856,7 @@ impl<'a> Planning<'a> {
                     path: Some(path),
                     unlinked: true,
                     elems: HashMap::from_iter([(re, e)]),
+                    around: None,
                 };
                 self.plan_unlinked_clone(t, e, (rt, re), vec![map]);
                 return Ok(());
@@ -2904,6 +3006,9 @@ impl<'a> Planning<'a> {
         }
         self.store_wiring(t, e, wiring);
         self.hold_what_reads(t, e, &inherited.held);
+        if seed && let Some(r) = referent.filter(|_| !has_children) {
+            self.seed_boxes(t, e, r, &own_attrs);
+        }
         if let Some(p) = holds {
             self.seed_what_reads(t, e, p);
             self.held_dims.push(((t, e), p));

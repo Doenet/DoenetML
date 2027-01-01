@@ -24,7 +24,11 @@ const SPEC_DIRS = [
     ["principles", path.join(REPO, "docs/principles")],
     ["tags", path.join(REPO, "docs/tags")],
 ];
-const CYPRESS_DIR = path.join(REPO, "packages/test-cypress/cypress/e2e");
+/** The end-to-end specs of the new viewer and of 0.7's. */
+const CYPRESS_DIRS = [
+    path.join(REPO, "packages/test-cypress/cypress/e2e"),
+    path.join(REPO, "packages/doenetml-legacy/test/cypress/e2e"),
+];
 /** The CI lock's fixed documents (`lock/README.md`). */
 export const LOCK_DIR = path.join(here, "lock/documents");
 
@@ -141,8 +145,13 @@ function specCases() {
 function cypressDocs() {
     const docs = [];
     const re = /doenetML\s*(?::|=)\s*`((?:[^`\\]|\\.)*)`/g;
-    for (const file of walk(CYPRESS_DIR, (n) => n.endsWith(".cy.js"))) {
-        const rel = path.relative(CYPRESS_DIR, file);
+    const files = CYPRESS_DIRS.flatMap((dir) =>
+        walk(dir, (n) => n.endsWith(".cy.js")).map((file) => ({
+            file,
+            rel: path.relative(dir, file),
+        })),
+    );
+    for (const { file, rel } of files) {
         const content = fs.readFileSync(file, "utf8");
         for (const m of content.matchAll(re)) {
             const raw = m[1];

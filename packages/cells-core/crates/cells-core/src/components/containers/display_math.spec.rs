@@ -33,7 +33,7 @@ spec! {
     case "an attribute nothing reads is an error, and the tag is made without it" {
         doenet r#"<me simplify>x+x</me><number name="n">1</number>"#;
         expect { "n.value" = 1 }
-        diagnostics["cells-unsupported-attribute"]
+        diagnostics["doenet-e0004"]
     }
 
     case "its latex is its rows', each tagged, and its text theirs with their numbers (#4266)" {

@@ -31,6 +31,9 @@ pub struct FactoringOpts {
     pub error_is_absolute: bool,
     /// `includeErrorInNumberExponents`.
     pub error_in_exponents: bool,
+    /// `numSignErrorsMatched`: how many sign errors the first comparison
+    /// forgives, as the current core's.
+    pub sign_errors: u8,
 }
 
 /// Whether `a` and `b` have the same factoring in the variable `var`.
@@ -40,6 +43,7 @@ pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts)
         allowed_error_bits: opts.allowed_error_bits,
         error_is_absolute: opts.error_is_absolute,
         error_in_exponents: opts.error_in_exponents,
+        sign_errors: opts.sign_errors,
         ..CompareOpts::default()
     };
     if check_equality(a, b, within_error, &eq) != 1.0 {
@@ -53,7 +57,21 @@ pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts)
     let (t1, t2) = (expand_powers(t1), expand_powers(t2));
     let (f1, f2) = match (product(&t1), product(&t2)) {
         (Some(f1), Some(f2)) => (f1, f2),
-        (None, None) => return true,
+        // With an attribute, a math over a number is not a product, but is
+        // still looked into: no attribute allows what is refused without
+        // one (hasSameFactoring.strictness, #5732).
+        (None, None) => {
+            let (u1, u2) = (undivide(t1), undivide(t2));
+            let (u1, u2) = (expand_powers(u1), expand_powers(u2));
+            return match (product(&u1), product(&u2)) {
+                (Some(f1), Some(f2)) => {
+                    same_degrees(f1, f2, var)
+                        && (!opts.only_sign_differences || same_but_for_signs(&u1, &u2, opts))
+                }
+                (None, None) => true,
+                _ => false,
+            };
+        }
         _ => return false,
     };
     if opts.monomial_must_match || opts.only_sign_differences {
@@ -65,21 +83,31 @@ pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts)
         }
     }
     if opts.only_sign_differences {
-        let (n1, n2) = (normalize_signs(&t1), normalize_signs(&t2));
-        return match (n1, n2) {
-            (Some(n1), Some(n2)) => me::equals_syntactic(
-                &n1,
-                &n2,
-                &me::EqOptions {
-                    allowed_error_in_numbers: f64::from_bits(opts.allowed_error_bits),
-                    allowed_error_is_absolute: opts.error_is_absolute,
-                    include_error_in_number_exponents: opts.error_in_exponents,
-                    ..eq.clone()
-                },
-            ),
-            _ => false,
-        };
+        return same_but_for_signs(&t1, &t2, opts);
     }
+    same_degrees(f1, f2, var)
+}
+
+/// Whether two products have equal factors, but for their signs.
+fn same_but_for_signs(t1: &Value, t2: &Value, opts: FactoringOpts) -> bool {
+    match (normalize_signs(t1), normalize_signs(t2)) {
+        (Some(n1), Some(n2)) => me::equals_syntactic(
+            &n1,
+            &n2,
+            &me::EqOptions {
+                allowed_error_in_numbers: f64::from_bits(opts.allowed_error_bits),
+                allowed_error_is_absolute: opts.error_is_absolute,
+                include_error_in_number_exponents: opts.error_in_exponents,
+                ..me::EqOptions::default()
+            },
+        ),
+        _ => false,
+    }
+}
+
+/// Whether two products have as many linear and as many quadratic factors
+/// in `var`, and no other, among those that are not constants.
+fn same_degrees(f1: &[Value], f2: &[Value], var: &str) -> bool {
     let degrees = |factors: &[Value]| -> Option<(usize, usize)> {
         let (mut linear, mut quadratic) = (0, 0);
         for f in factors.iter().filter(|f| num_variables(f) > 0) {
@@ -143,7 +171,8 @@ fn product(t: &Value) -> Option<&[Value]> {
 }
 
 /// A positive integer power of `t`, or of a factor of `t`, written out as
-/// a product of its base (`expandPositiveIntegerPowers`).
+/// a product of its base (`expandPositiveIntegerPowers`), or of its base's
+/// factors where that is a product (#5733).
 fn expand_powers(t: Value) -> Value {
     let repeated = |f: &Value| -> Option<Vec<Value>> {
         let a = f.as_array()?;
@@ -151,7 +180,10 @@ fn expand_powers(t: Value) -> Value {
             return None;
         }
         let n = a[2].as_f64()?;
-        (n.fract() == 0.0 && n > 0.0 && n <= 64.0).then(|| vec![a[1].clone(); n as usize])
+        (n.fract() == 0.0 && n > 0.0 && n <= 64.0).then(|| match product(&a[1]) {
+            Some(fs) => vec![fs; n as usize].concat(),
+            None => vec![a[1].clone(); n as usize],
+        })
     };
     let t = match repeated(&t) {
         Some(fs) => star(fs),
@@ -175,14 +207,15 @@ fn star(factors: Vec<Value>) -> Value {
 }
 
 /// The constant factors in front of a product, before its first factor
-/// with a variable (a variable alone counts as constant here, as in the
-/// current core's `findMonomialFromFactors`); the blank when constant
+/// with a variable (a variable alone, or with a minus sign, counts as
+/// constant here, as in the current core's `findMonomialFromFactors`); the blank when constant
 /// factors stand apart.
 fn monomial(factors: &[Value]) -> Expr {
     let mut found: Vec<Value> = Vec::new();
     let mut inside = false;
     for f in factors {
-        if f.is_string() || num_variables(f) == 0 {
+        let alone = unminus(f.clone()).is_string();
+        if alone || num_variables(f) == 0 {
             if !inside {
                 if !found.is_empty() {
                     return Expr::Blank;
@@ -202,32 +235,27 @@ fn monomial(factors: &[Value]) -> Expr {
     try_from_js(&tree).unwrap_or(Expr::Blank)
 }
 
-/// `t` simplified with each factor's sign made positive: a negative
-/// number's, a negated factor's, and a sum's whose first term is negative
-/// (`normalizeFactorSigns`).
+/// The product `t`, each factor simplified and its sign made positive: a
+/// negative number's, a negated factor's, and that of a product or a sum
+/// whose first term is negative (`normalizeFactorSigns`). The factors are
+/// looked at before the product is simplified, which would write equal
+/// ones as a power (#5732).
 fn normalize_signs(t: &Value) -> Option<Expr> {
-    let simplified = to_js(&me::simplify(&try_from_js(t).ok()?));
-    let simplified = unminus(simplified);
-    let Some(factors) = product(&simplified) else {
-        return Some(me::simplify(&try_from_js(&simplified).ok()?));
-    };
-    let mut out = Vec::with_capacity(factors.len());
-    for f in factors {
-        let flipped = if let Some(x) = f.as_f64() {
+    let simplified = |t: &Value| Some(me::simplify(&try_from_js(t).ok()?));
+    let mut out = Vec::new();
+    for f in product(t)? {
+        let f = to_js(&simplified(f)?);
+        out.push(if let Some(x) = f.as_f64() {
             Value::from(x.abs())
-        } else if !f.is_array() {
-            f.clone()
-        } else if head(f) == Some("-") {
-            f[1].clone()
-        } else if head(f) == Some("+") && first_term_negative(&f[1]) {
-            let negated = Value::Array(vec![Value::from("-"), f.clone()]);
-            to_js(&me::simplify(&try_from_js(&negated).ok()?))
+        } else if head(&f) == Some("-") {
+            unminus(f)
+        } else if first_term_negative(&f) || head(&f) == Some("+") && first_term_negative(&f[1]) {
+            to_js(&simplified(&Value::Array(vec![Value::from("-"), f]))?)
         } else {
-            f.clone()
-        };
-        out.push(flipped);
+            f
+        });
     }
-    Some(me::simplify(&try_from_js(&star(out)).ok()?))
+    simplified(&star(out))
 }
 
 /// Whether a sum's first term is written negative: a negative number, a

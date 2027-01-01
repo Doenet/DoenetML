@@ -373,6 +373,19 @@ impl ComponentType {
         self == wanted || self.gathered_as_math(wanted) || self.built_on(wanted)
     }
 
+    /// Whether a `<collect>` of `wanted` gathers a `<p>` for each item of a
+    /// component of this type while it writes paragraphs (its `unit`): a
+    /// `<lorem>`'s (`lorem.count`, #5507).
+    pub fn writes_gathered_paragraphs(self, wanted: ComponentType) -> bool {
+        self == ComponentType::Lorem && wanted == ComponentType::P
+    }
+
+    /// Whether a `<collect>` of this type wraps what it gathers of no such
+    /// type, a text ([`Self::writes_gathered_paragraphs`]).
+    pub fn wraps_gathered_text(self) -> bool {
+        self == ComponentType::P
+    }
+
     /// Whether this is an object type built on object type `base`, by the
     /// relation the types declare, transitively.
     pub fn built_on(self, base: ComponentType) -> bool {
@@ -478,7 +491,17 @@ impl ComponentType {
             Vector => Named(Typing::of(Object).converts_to(VECTOR)),
             Endpoint | EquilibriumPoint => object_is(&[Point]),
 
-            BestFitLine | EquilibriumLine => object_is(&[Line]),
+            // As a line, each shows its equation (#5565).
+            BestFitLine | EquilibriumLine => {
+                Named(
+                    Typing::of(Object)
+                        .is_a(&[Line])
+                        .stands_in(StandsIn::Shows {
+                            prop: "equation",
+                            ty: Math,
+                        }),
+                )
+            }
             Triangle | Rectangle | RegularPolygon => object_is(&[Polygon]),
             EquilibriumCurve => object_is(&[Curve]),
             Derivative | ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => {
@@ -584,6 +607,9 @@ impl ComponentType {
             | AddedChildren
             | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
+            // A module is a group whose attributes it declares: what it
+            // holds where a value is read (PLACEMENT-1.1, #5318).
+            Module => ByElement,
             // Settled as a typed list before anything reads its type.
             UntypedList => ByElement,
 
@@ -621,8 +647,10 @@ impl ComponentType {
                 prop: "text",
                 ty: Text,
             })),
-            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0134).
-            SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0134),
+            // as a table's cell does in a `<text>` (a math reads its math,
+            // `math_in_math`, #4034).
+            SpreadsheetPlace | Cell => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "text",
                 ty: Text,
             })),
@@ -653,7 +681,6 @@ impl ComponentType {
             | Tabular
             | Spreadsheet
             | Row
-            | Cell
             | Legend
             | Em
             | Alert
@@ -774,7 +801,6 @@ impl ComponentType {
             Paginator
             | PaginatorControls
             | FeedbackDefinition
-            | Module
             | ModuleAttributes => TypeDecl::Named(Typing::of(Content)),
 
             // regions-geometry group
@@ -1027,6 +1053,12 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
         return ExtendAs::NotA(Some(format!(
             "A number is not made from coords, which are a tuple: to show them as they are, write ${referent}"
         )));
+    }
+    // A text is not made from coords, which are a tuple: coords are made
+    // into a point, a vector, coords or a math alone (REFERENCES-2.2,
+    // #5747).
+    if from == ComponentType::Coords && is_a(to, ComponentType::Text) {
+        return ExtendAs::NotA(None);
     }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),

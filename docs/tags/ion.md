@@ -110,12 +110,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no info at "<atom symbol=\"Na\"/>"'
-    cells:
-        ref: "#5522"
-        reason: "the first atom is used, with no info"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "<atom symbol=\"Na\"/>"'
 ```
 
 ```yaml case
@@ -137,13 +131,6 @@ expectedFailures:
             - 'after the load: no warning at "symbol=\"Na\""'
             - 'after the load: no warning at "atomicNumber=\"17\""'
             - 'after the load: no warning at "atomicNumber=\"11\""'
-    cells:
-        ref: "#5521"
-        reason: "no warning at the attribute it ignores"
-        fails:
-            - 'after the load: no warning at "symbol=\"Na\""'
-            - 'after the load: no warning at "atomicNumber=\"17\""'
-            - 'after the load: no warning at "atomicNumber=\"11\""'
 ```
 
 ```yaml case
@@ -155,14 +142,6 @@ expect:
         - { name: p, shows: "\\text{Na}^+" }
     diagnostics:
         - { level: warning, marks: <ion symbol="Na">Cl</ion> }
-expectedFailures:
-    cells:
-        ref: "#5525"
-        reason: "the ion is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<ion symbol=\"Na\">'
-            - 'after the load: unexpected error cells-unsupported at "<ion symbol=\"Na\">'
 ```
 
 ### ion.no-element: with no element named it is no ion
@@ -188,12 +167,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<ion name=\"i\"/>"'
             - 'after the load: no error at "symbol=\"Xx\""'
-    cells:
-        ref: "#5521"
-        reason: "no error at an ion that names no element"
-        fails:
-            - 'after the load: no error at "<ion name=\"i\"/>"'
-            - 'after the load: no error at "symbol=\"Xx\""'
 ```
 
 ```yaml case
@@ -205,13 +178,6 @@ expect:
     diagnostics: [{ level: error, marks: <ion/> }, { level: error, marks: 'atomicNumber="0"' }]
 expectedFailures:
     js:
-        ref: "#5521"
-        reason: "it has no error, and says it is invalid"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<ion/>"'
-            - 'after the load: no error at "atomicNumber=\"0\""'
-    cells:
         ref: "#5521"
         reason: "it has no error, and says it is invalid"
         fails:
@@ -290,12 +256,6 @@ doenetML: <setup><ion name="a" symbol="Fe" charge="1.7"/></setup><p name="p">$a 
 expect:
     showsOf:
         - { name: p, shows: "\\text{Fe}^{2+} 2" }
-expectedFailures:
-    cells:
-        ref: "#5524"
-        reason: "the charge is not rounded"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -318,12 +278,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "charge=\"x\""'
             - 'after the load: no warning at "charge=\"\""'
-    cells:
-        ref: "#5521"
-        reason: "the charge that is no number is 0, with no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "charge=\"x\""'
 ```
 
 ```yaml case
@@ -471,12 +425,6 @@ doenetML: |
     <setup><ion name="cl" symbol="Cl" charge="-1"/><ion name="o" symbol="O" charge="-2"/><ion name="na" symbol="Na" charge="1"/><ion name="i2" symbol="Fe" charge="2"/><ion name="i3" symbol="Fe" charge="3"/><ion name="im" symbol="Fe" charge="-2"/></setup>
     <p name="p">$cl.name|$o.name|$na.name|$i2.name|$i3.name|$im.name</p><p name="q">$i2.groupName|$na.metalCategory</p>
 expect: { showsOf: [{ name: p, shows: Cloruro|Óxido|Sodio|Hierro (II)|Hierro (III)|Hierro }, { name: q, shows: Transition Metal|Metal }] }
-expectedFailures:
-    cells:
-        ref: "#5573"
-        reason: "its name is in English"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ### ion.properties: its element's `symbol`, `atomicNumber`, `group`, `groupName`, `period` and `metalCategory`
@@ -525,15 +473,6 @@ steps:
     - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
     - { do: typeMath, name: b, value: "H^+", expect: {} }
     - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5526"
-        reason: "the ion is a blank in the math, with a warning"
-        fails:
-            - 'unexpected warning doenet-w0203 at "<ion>'
-            - 'unexpected warning doenet-w0203 at "<ion extend=\"$H\"/>"'
-            - "after step 4 (submit): $a.creditAchieved is"
-            - "after step 8 (submit): $b.creditAchieved is"
 ```
 
 ```yaml case
@@ -567,13 +506,4 @@ steps:
     - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
     - { do: typeMath, name: b, value: "S^{2-}", expect: {} }
     - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5526"
-        reason: "the answer is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" splitSymbols=\"false\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\" splitSymbols=\"false\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
 ```

@@ -33,9 +33,9 @@ spec! {
         }
     }
 
-    case "literals, whatever their case, and numbers true only at 1" {
-        doenet r#"<and name="a">TRUE true 1</and>
-                  <or name="o">false False 0 2</or>"#;
+    case "literals, whatever their case" {
+        doenet r#"<and name="a">TRUE true</and>
+                  <or name="o">false False</or>"#;
         expect { "a.value" = 1, "o.value" = 0 }
     }
 
@@ -69,9 +69,12 @@ spec! {
         expect { "c.value" = 1, "b.value" = 1 }
     }
 
-    case "a piece that is no boolean is refused" {
-        doenet r#"<and name="a">true x</and>"#;
-        diagnostics["cells-unsupported"]
+    // A word is not true or false: an error at the tag, and not true
+    // (VALUES-1.4, #5734).
+    case "a piece that is no boolean is not true, with an error" {
+        doenet r#"<and name="a">true x</and><or name="o">x true</or>"#;
+        diagnostics["doenet-w0203", "doenet-w0203"]
+        expect { "a.value" = 0, "o.value" = 1 }
     }
 
     // Its value as the word it shows, as a `<boolean>`'s `text`.
@@ -90,5 +93,14 @@ spec! {
                   <text name="at">$a.symbolicEquality $a.allowedErrorInNumbers $i.numSignErrorsMatched</text>"#;
         diagnostics []
         expect { "a.value" = 1, "i.value" = 1, "at.value" = "true 0.1 1" }
+    }
+
+    // A number written is not true or false: an error at the tag, and not
+    // true (VALUES-1.4, #5596).
+    case "a number written is not true, with an error" {
+        doenet r#"<and name="a">1 true</and><or name="o">1 false</or><not name="n">1</not>
+                  <implies name="i">true 1</implies>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "a.value" = 0, "o.value" = 0, "n.value" = 1, "i.value" = 0 }
     }
 }

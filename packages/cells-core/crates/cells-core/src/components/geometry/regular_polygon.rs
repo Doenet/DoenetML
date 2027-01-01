@@ -9,7 +9,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::limits::MAX_VERTICES;
+use crate::limits::MAX_PLACED_VERTICES;
 use crate::program::{RegularBy, VecOp};
 
 component! {
@@ -131,6 +131,79 @@ const SIZES: [(Attr, u8); 5] = [
     (attr::area, 3),
 ];
 
+/// A warning at each attribute written on the element that its placement
+/// doesn't use (regularPolygon.overspecified, DIAGNOSTICS-2.8, #4071), of
+/// `vertices` points given, `center` given or not: `numSides` beside
+/// `numVertices`; points of `vertices` past those used, one with a center,
+/// else two; every measure where those points size it, else each after the
+/// first of them in [`MEASURES`]' order.
+fn warn_unused(ctx: &mut PlanCtx<'_, '_>, vertices: usize, center: bool) {
+    use crate::diagnostics::{IGNORED, ignored, ignored_beside};
+    // Written empty is as if not written (regularPolygon.overspecified).
+    let written = |ctx: &PlanCtx<'_, '_>, name: &str| {
+        ctx.written_attr_nodes(name).is_some_and(|n| !n.is_empty())
+            && ctx
+                .written_attr_text(name)
+                .is_none_or(|t| !t.trim().is_empty())
+    };
+    if written(ctx, "numVertices") && written(ctx, "numSides") {
+        ctx.warn_at_attribute(
+            "numSides",
+            IGNORED,
+            "The `numSides` attribute is ignored, because `numVertices` takes its place.",
+            &ignored_beside("numSides", "numVertices"),
+        );
+    }
+    let used = if center { 1 } else { 2 };
+    if vertices > used && written(ctx, "vertices") {
+        let mut args = ignored("vertices", "extra");
+        args.push(("used", used.to_string()));
+        ctx.warn_at_attribute(
+            "vertices",
+            IGNORED,
+            &format!(
+                "Only the first {used} points written in `vertices` are used. The rest are ignored."
+            ),
+            &args,
+        );
+    }
+    let sized = vertices >= used;
+    let mut first: Option<&str> = None;
+    for name in MEASURES {
+        if !written(ctx, name) {
+            continue;
+        }
+        if sized {
+            ctx.warn_at_attribute(
+                name,
+                IGNORED,
+                &format!("The `{name}` attribute is ignored, because the points written already place and size the polygon."),
+                &ignored(name, "sized"),
+            );
+        } else if let Some(first) = first {
+            ctx.warn_at_attribute(
+                name,
+                IGNORED,
+                &format!("The `{name}` attribute is ignored, because `{first}` takes its place."),
+                &ignored_beside(name, first),
+            );
+        } else {
+            first = Some(name);
+        }
+    }
+}
+
+/// A regular polygon's measures, in the order the first written is used.
+const MEASURES: [&str; 7] = [
+    "circumRadius",
+    "radius",
+    "inRadius",
+    "apothem",
+    "sideLength",
+    "perimeter",
+    "area",
+];
+
 /// Plans a regular polygon of `numVertices` (or `numSides`, 3 by default)
 /// vertices, as the current core does: from two adjacent `vertices`; from
 /// the `center` and the first vertex; or from the first vertex or the
@@ -177,18 +250,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let rounded = match attrs.numVertices.as_ref().or(attrs.numSides.as_ref()) {
         None => rounded,
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
-            if v.round() > MAX_VERTICES as f64 {
-                super::past_most(ctx, MAX_VERTICES);
+            if v.round() > MAX_PLACED_VERTICES as f64 {
+                super::past_most(ctx, MAX_PLACED_VERTICES);
             }
             rounded
         }
         Some(_) => {
-            super::places(ctx, MAX_VERTICES, MAX_VERTICES);
-            super::count_read(ctx, &mut wiring, rounded, MAX_VERTICES, MAX_VERTICES)
+            super::places(ctx, MAX_PLACED_VERTICES, MAX_PLACED_VERTICES);
+            super::count_read(
+                ctx,
+                &mut wiring,
+                rounded,
+                MAX_PLACED_VERTICES,
+                MAX_PLACED_VERTICES,
+            )
         }
     };
     let lo = wiring.hidden(Source::constant(0.0));
-    let hi = wiring.hidden(Source::constant(MAX_VERTICES as f64));
+    let hi = wiring.hidden(Source::constant(MAX_PLACED_VERTICES as f64));
     let num_vertices = Wire::computed(OpSpec::Vec(VecOp::Clamp), vec![rounded, lo, hi]);
     let n = at.numVertices;
     let [draggable, vertices_draggable] = super::drag::flags(
@@ -198,6 +277,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attr::verticesDraggable,
         at.draggable,
     );
+    warn_unused(ctx, attrs.vertices.len(), attrs.center.is_some());
     let center = super::in_plane(ctx, "center", attrs.center)?;
     let vertices = attrs.vertices;
     // The circumradius from the first size given.
@@ -340,6 +420,7 @@ fn vertex(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
         z: Wire::missing(),
         numDimensions: Wire::constant(2.0),
         x4: Wire::missing(),
+        open: Wire::constant(0.0),
     }
 }
 

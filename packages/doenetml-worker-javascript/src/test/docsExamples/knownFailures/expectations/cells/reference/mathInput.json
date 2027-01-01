@@ -1,7 +1,7 @@
 {
     "reference/mathInput.mdx#d84fe8031c": {
-        "ref": "#3610, #5180",
-        "reason": "a <mathInput list> bound by its content keeps the list's count; no info at load at an index past the entries a reader enters",
-        "fails": ["after the load: shows", "no info at \"$roots[1]\""]
+        "ref": "#3610",
+        "reason": "a <mathInput list> bound by its content keeps the list's count",
+        "fails": ["after the load: shows"]
     }
 }

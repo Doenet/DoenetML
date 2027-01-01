@@ -93,6 +93,9 @@ component! {
         parallelTo: Written,
         perpendicularTo: Written,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042), as on a line's.
+    actions { lineClicked: super::point::nothing [Click], lineFocused: super::point::nothing [Focus] }
     children: None,
     planner: Plan(plan),
 }
@@ -118,6 +121,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 &crate::diagnostics::ignored_beside(name, "data"),
             );
         }
+    }
+    // A point there whose coordinate a reader enters, which they can make
+    // no number: left out of the fit meanwhile (DIAGNOSTICS-2.9, #5180).
+    // A collect of points reaches an input only by how many it gathers,
+    // which the fit follows: no info for it, beside points written as
+    // numbers.
+    let collects_only = attrs.data.iter().all(|p| match p {
+        GivenPoint::Ref(r) => ctx.names_points_collect(*r),
+        GivenPoint::Tuple(xy) => xy.iter().all(|c| matches!(c, Source::Leaf(_))),
+        _ => false,
+    });
+    if !collects_only && ctx.position_reads_an_input(Some("data")) {
+        ctx.info_at_attribute(
+            Some("data"),
+            "cells-fit-data-from-input",
+            "`data` is read from what a reader enters. While a point there has a coordinate that is no number, it is left out of the fit.",
+            &[],
+        );
     }
     let data = attrs.data;
     // A point written with a coordinate that is no number (`(a, 5)`,

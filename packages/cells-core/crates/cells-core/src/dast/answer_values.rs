@@ -42,6 +42,17 @@ impl Dast {
         }
     }
 
+    /// Whether [`Dast::write_answer_values`] wrote reference `n` again.
+    pub(super) fn is_answer_value(&self, n: NodeId) -> bool {
+        self.document.is_some_and(|part| {
+            n.index() < part.nodes
+                && self.is_macro(n)
+                && self.a_start[n.index()] as usize >= part.path
+                && (self.macro_path(n).last())
+                    .is_some_and(|&name| self.strings.get(name) == "submittedResponse")
+        })
+    }
+
     /// The references that name an answer in the `extend` of a value.
     fn answer_values(&self) -> Vec<NodeId> {
         let names = AnswerNames::of(self);
@@ -64,13 +75,14 @@ impl Dast {
             .collect()
     }
 
-    /// The bare references to a choice answer (`$a`) read as a value: in
+    /// The bare references to a choice answer (`$a`, or by a path, `$s.a`,
+    /// `$r[1].a`, #5928) read as a value: in
     /// what an element holds, or in an attribute that takes no reference
     /// to a component. Each is the answer's submitted response, the text
     /// of the choice submitted, as `$a.submittedResponse` names it
     /// (ANSWERS-1.2, #4016, #5182).
     fn choice_answer_reads(&self, names: &AnswerNames) -> Vec<NodeId> {
-        let choice_answers: HashSet<&str> = self
+        let mut choice_answers: HashSet<&str> = self
             .elements()
             .filter(|&n| self.str(n) == "answer" && self.holds_choices(n))
             .filter_map(|n| self.written_name(n))
@@ -79,10 +91,30 @@ impl Dast {
         if choice_answers.is_empty() {
             return Vec::new();
         }
+        // One that extends or copies one is one too.
+        let made: Vec<(&str, &str)> = (self.elements())
+            .filter(|&n| self.str(n) == "answer")
+            .filter_map(|n| {
+                let a = (self.attr_peek(n, "extend")).or_else(|| self.attr_peek(n, "copy"))?;
+                let &[m] = self.attr_children(a) else {
+                    return None;
+                };
+                let of = self.strings.get(*self.macro_path(m).last()?).trim();
+                let name = self.written_name(n)?;
+                names.0.contains(name).then_some((name, of))
+            })
+            .collect();
+        while let Some(&(name, _)) = (made.iter())
+            .find(|(name, of)| choice_answers.contains(of) && !choice_answers.contains(name))
+        {
+            choice_answers.insert(name);
+        }
         let bare = |m: NodeId| {
             self.kind(m) == NodeKind::Macro
-                && !self.macro_has_index(m)
-                && matches!(self.macro_path(m), [name] if choice_answers.contains(self.strings.get(*name).trim()))
+                && !self.macro_ends_in_index(m)
+                && (self.macro_path(m).last())
+                    .is_some_and(|&name| choice_answers.contains(self.strings.get(name).trim()))
+                && names.name(self, m)
         };
         // What names a component rather than reading its value.
         // A label's `for` names the input the answer makes (#5885).

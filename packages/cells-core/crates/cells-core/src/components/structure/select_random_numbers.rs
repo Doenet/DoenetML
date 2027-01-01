@@ -348,6 +348,17 @@ pub(super) fn plan_random(
             ) && kinds.iter().any(|k| k.eq_ignore_ascii_case(of))
         })
         .find_map(|&(name, _)| Some((name, ctx.no_number_written(name)?)));
+    // A selection that can't be made: its box alone, the error at the
+    // attribute (DIAGNOSTICS-2.8, #5401). A sampler draws blanks.
+    if let Some((_, (attr, text))) = &no_number
+        && ctx.component_type().tag().starts_with("select")
+    {
+        return Err(Error::BadValue {
+            attr: attr.clone(),
+            text: text.clone(),
+        }
+        .at_attr(attr));
+    }
     let (dist, params, excludes) = match of {
         _ if let Some((at, (attr, text))) = no_number => {
             ctx.unusable_parameters(
@@ -683,9 +694,31 @@ pub(super) fn plan_draws_with(
         .chain(&excludes)
         .map(|s| !s.gives_document_constant())
         .collect();
+    // A parameter or an exclude read from a text is the number it writes,
+    // never the text's own cell (VALUES-1.4, #5342, #5426).
+    let text_as_number = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, s: Source| match s {
+        Source::Flow(Flow::Alias(Arg::Ref(p, _))) if ctx.ref_kind(p) == Some(ValueKind::Text) => {
+            let text = wiring.hidden(s);
+            Some(Source::computed(
+                OpSpec::Sym(crate::program::SymKind::TextAsNumber {
+                    nan: false,
+                    latex: false,
+                }),
+                vec![text],
+            ))
+        }
+        _ => None,
+    };
     let excludes: Vec<Source> = excludes
         .into_iter()
-        .map(|s| ctx.as_number(&mut wiring, s))
+        .map(|s| match text_as_number(ctx, &mut wiring, s.clone()) {
+            Some(number) => number,
+            None => ctx.as_number(&mut wiring, s),
+        })
+        .collect();
+    let params: Vec<Source> = params
+        .into_iter()
+        .map(|s| text_as_number(ctx, &mut wiring, s.clone()).unwrap_or(s))
         .collect();
     let inputs: Vec<Port> = params
         .into_iter()
@@ -705,15 +738,34 @@ pub(super) fn plan_draws_with(
     // `n` (ADR 0129), how many it draws, each past it missing and its row
     // hidden.
     // A count read from a math (a math input's) is the number it holds.
+    // A boolean is no count (VALUES-1.4): the selection selects nothing,
+    // an error at the reference (#5426).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &live
+        && ctx.ref_kind(*p) == Some(ValueKind::Boolean)
+    {
+        let (mark, shown) = ctx.ref_mark(*p);
+        let error = Error::BooleanAsCount { shown };
+        return Err(match mark {
+            Some(mark) => Error::AtNode {
+                mark,
+                error: Box::new(error),
+            },
+            None => error,
+        });
+    }
     let live = live.map(|source| {
-        let source = ctx.as_number(&mut wiring, source);
+        let source = match text_as_number(ctx, &mut wiring, source.clone()) {
+            Some(number) => number,
+            None => ctx.as_number(&mut wiring, source),
+        };
         let count = wiring.hidden(source);
-        if on.resample.is_none() {
-            return count;
-        }
-        // A sampler's is rounded as a written one is (`draw_count`), and
-        // none where it is no number.
+        // Rounded as a written one is (`draw_count`), as the current core
+        // reads it as an `<integer>` (#5393).
         let whole = wiring.hidden(Source::computed(OpSpec::Round, vec![count]));
+        if on.resample.is_none() {
+            return whole;
+        }
+        // A sampler's none where it is no number.
         let some = wiring.hidden(Source::computed_k(OpSpec::Max, whole, 0.0));
         wiring.hidden(Source::computed_k(OpSpec::FiniteTo, some, 0.0))
     });

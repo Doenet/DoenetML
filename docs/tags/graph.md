@@ -749,12 +749,6 @@ expectedFailures:
         fails:
             - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
             - 'no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
-            - 'no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
 ```
 
 ```yaml case
@@ -1277,16 +1271,6 @@ expect:
         - { ref: $g1.displayYAxis, value: true }
         - { ref: $g3.displayXAxis, value: true }
         - { ref: $g3.displayYAxis, value: false }
-expectedFailures:
-    cells:
-        ref: "#5630"
-        reason: "`displayXAxis` and `displayYAxis` take only true and false"
-        fails:
-            - 'xAxisPortion is not sent'
-            - 'yAxisPortion is not sent'
-            - 'renders g3: yAxis'
-            - '$g3.displayYAxis is'
-            - 'unexpected error cells-bad-keyword'
 ```
 
 ```yaml case
@@ -1299,13 +1283,6 @@ expect:
         e: { xAxis: true, xAxisPortion: positiveOnly }
         c: { xAxis: true, xAxisPortion: positiveOnly }
         w: { xAxis: false }
-expectedFailures:
-    cells:
-        ref: "#5630"
-        reason: "`displayXAxis` and `displayYAxis` take only true and false"
-        fails:
-            - 'xAxisPortion is not sent'
-            - 'unexpected error cells-bad-keyword'
 ```
 
 ```yaml case
@@ -1349,34 +1326,6 @@ steps:
       expect:
           renders:
               g: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: positiveOnly }
-expectedFailures:
-    cells:
-        ref: "#5630"
-        reason: "`displayXAxis` and `displayYAxis` take only true and false"
-        fails:
-            - "after the load: renders g: xAxis"
-            - "after the load: renders g: xAxisPortion"
-            - "after the load: renders g: yAxis"
-            - "after the load: renders g: yAxisPortion"
-            - 'no info at "displayXAxis=\"$t\""'
-            - 'no info at "displayYAxis=\"$t\""'
-            - 'unexpected warning doenet-w0203 at "$t"'
-            - "after step 1 (typeText): renders g: xAxis"
-            - "after step 1 (typeText): renders g: xAxisPortion"
-            - "after step 1 (typeText): renders g: yAxis"
-            - "after step 1 (typeText): renders g: yAxisPortion"
-            - "after step 3 (typeText): renders g: xAxis"
-            - "after step 3 (typeText): renders g: xAxisPortion"
-            - "after step 3 (typeText): renders g: yAxis"
-            - "after step 3 (typeText): renders g: yAxisPortion"
-            - "after step 4 (typeText): renders g: xAxis"
-            - "after step 4 (typeText): renders g: xAxisPortion"
-            - "after step 4 (typeText): renders g: yAxis"
-            - "after step 4 (typeText): renders g: yAxisPortion"
-            - "after step 5 (reload): renders g: xAxis"
-            - "after step 5 (reload): renders g: xAxisPortion"
-            - "after step 5 (reload): renders g: yAxis"
-            - "after step 5 (reload): renders g: yAxisPortion"
 ```
 
 ```yaml case
@@ -1407,14 +1356,6 @@ steps:
       expect:
           renders:
               g: { yAxis: false }
-expectedFailures:
-    cells:
-        ref: "#5630"
-        reason: "`displayXAxis` and `displayYAxis` take only true and false"
-        fails:
-            - 'renders g: yAxis is'
-            - 'yAxisPortion is not sent'
-            - 'unexpected warning doenet-w0203'
 ```
 
 ```yaml case
@@ -1476,34 +1417,6 @@ expect:
         - { level: warning, marks: 'displayYAxis="$f"' }
         - { level: warning, marks: 'displayYAxis="$e"' }
         - { level: warning, marks: 'displayYAxis="$w"' }
-expectedFailures:
-    cells:
-        ref: "#5630"
-        reason: "`displayXAxis` and `displayYAxis` take only true and false"
-        fails:
-            - "after the load: renders g1: xAxis"
-            - "after the load: renders g1: xAxisPortion"
-            - "after the load: renders g2: xAxis"
-            - "after the load: renders g2: xAxisPortion"
-            - "after the load: renders g3: yAxis"
-            - "after the load: renders g3: yAxisPortion"
-            - "after the load: renders g4: yAxis"
-            - "after the load: renders g4: yAxisPortion"
-            - "after the load: renders g5: xAxis"
-            - "after the load: renders g5: xAxisPortion"
-            - "after the load: renders g5: yAxis"
-            - "after the load: renders g5: yAxisPortion"
-            - "after the load: $g1.displayXAxis is"
-            - "after the load: $g3.displayYAxis is"
-            - 'after the load: no warning at "displayXAxis=\"$w\""'
-            - 'after the load: no warning at "displayXAxis=\"$t\""'
-            - 'after the load: no warning at "displayYAxis=\"$f\""'
-            - 'after the load: no warning at "displayYAxis=\"$e\""'
-            - 'after the load: no warning at "displayYAxis=\"$w\""'
-            - 'after the load: unexpected warning doenet-w0203 at "$w"'
-            - 'after the load: unexpected warning doenet-w0203 at "$t"'
-            - 'after the load: unexpected warning doenet-w0203 at "$f"'
-            - 'after the load: unexpected warning doenet-w0203 at "$e"'
 ```
 
 ```yaml case
@@ -1523,23 +1436,6 @@ steps:
     - { do: typeText, name: t, value: NegativeOnly, expect: { renders: { g: { xAxis: true, xAxisPortion: negativeOnly } } } }
     - { do: typeText, name: t, value: "false", expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
     - { do: reload, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
-expectedFailures:
-    cells:
-        ref: "#5630"
-        reason: "`displayXAxis` and `displayYAxis` take only true and false"
-        fails:
-            - "after the load: renders g: xAxis"
-            - "after the load: renders g: xAxisPortion"
-            - 'no info at "displayXAxis=\"$t\""'
-            - 'unexpected warning doenet-w0203 at "$t"'
-            - "after step 2 (typeText): renders g: xAxis"
-            - "after step 2 (typeText): renders g: xAxisPortion"
-            - "after step 3 (typeText): renders g: xAxis"
-            - "after step 3 (typeText): renders g: xAxisPortion"
-            - "after step 4 (typeText): renders g: xAxis"
-            - "after step 4 (typeText): renders g: xAxisPortion"
-            - "after step 5 (reload): renders g: xAxis"
-            - "after step 5 (reload): renders g: xAxisPortion"
 ```
 
 ```yaml case
@@ -1571,32 +1467,6 @@ steps:
     - { do: choose, name: c2, text: foo, expect: { renders: { g2: { xAxis: true, xAxisPortion: full } } } }
     - { do: setBoolean, name: b, value: true, expect: { renders: { g3: { xAxis: true, xAxisPortion: full } } } }
     - { do: reload, expect: { renders: { g: { xAxisPortion: full }, g1: { xAxis: false }, g2: { xAxis: true }, g3: { xAxis: true } } } }
-expectedFailures:
-    cells:
-        ref: "#5630"
-        reason: "`displayXAxis` and `displayYAxis` take only true and false"
-        fails:
-            - "after the load: renders g: xAxis"
-            - "after the load: renders g: xAxisPortion"
-            - "after the load: renders g1: xAxis"
-            - "after the load: renders g1: xAxisPortion"
-            - 'no info at "displayXAxis=\"$t\""'
-            - 'no info at "displayXAxis=\"$c1\""'
-            - 'no info at "displayXAxis=\"$c2\""'
-            - 'no info at "displayXAxis=\"$cc\""'
-            - 'unexpected warning doenet-w0203 at "$t"'
-            - 'unexpected warning doenet-w0203 at "$c1"'
-            - 'unexpected warning doenet-w0203 at "$c2"'
-            - 'unexpected warning doenet-w0203 at "$cc"'
-            - "after step 1 (click): renders g: xAxis"
-            - "after step 1 (click): renders g: xAxisPortion"
-            - "after step 3 (choose): renders g2: xAxis"
-            - "after step 3 (choose): renders g2: xAxisPortion"
-            - "after step 4 (setBoolean): renders g3: xAxis"
-            - "after step 4 (setBoolean): renders g3: xAxisPortion"
-            - "after step 5 (reload): renders g: xAxisPortion"
-            - "after step 5 (reload): renders g2: xAxis"
-            - "after step 5 (reload): renders g3: xAxis"
 ```
 
 ```yaml case
@@ -1625,29 +1495,6 @@ steps:
     - { do: typeText, name: t, value: foo, expect: { renders: { g3: { xAxis: true, xAxisPortion: full } } } }
     - { do: choose, name: c3, text: foo, expect: { renders: { g3: { xAxis: true, xAxisPortion: full } } } }
     - { do: typeText, name: u, value: foo, expect: { renders: { g4: { xAxis: true, xAxisPortion: full } } } }
-expectedFailures:
-    cells:
-        ref: "#5630"
-        reason: "`displayXAxis` and `displayYAxis` take only true and false"
-        fails:
-            - "after the load: renders g1: xAxis is"
-            - "after the load: renders g1: xAxisPortion is"
-            - "after the load: renders g2: xAxis is"
-            - "after the load: renders g2: xAxisPortion is"
-            - "after the load: renders g3: xAxis is"
-            - "after the load: renders g3: xAxisPortion is"
-            - 'no info at "displayXAxis=\"$c3\""'
-            - 'no info at "displayXAxis=\"$c4\""'
-            - 'unexpected warning doenet-w0203 at "$c1"'
-            - 'unexpected warning doenet-w0203 at "$c2"'
-            - 'unexpected warning doenet-w0203 at "$c3"'
-            - 'unexpected warning doenet-w0203 at "$c4"'
-            - "after step 2 (typeText): renders g3: xAxis is"
-            - "after step 2 (typeText): renders g3: xAxisPortion is"
-            - "after step 3 (choose): renders g3: xAxis is"
-            - "after step 3 (choose): renders g3: xAxisPortion is"
-            - "after step 4 (typeText): renders g4: xAxis is"
-            - "after step 4 (typeText): renders g4: xAxisPortion is"
 ```
 
 ```yaml case
@@ -1663,15 +1510,6 @@ expect:
         - { level: info, marks: 'displayXAxis="$cc"' }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
-expectedFailures:
-    cells:
-        ref: "#5628, #5630"
-        reason: "a reference to a conditional whose cases hold plain text has no value there"
-        fails:
-            - "after the load: renders g: it is not drawn"
-            - 'no info at "displayXAxis=\"$cc\""'
-            - 'unexpected error cells-no-default-prop at "<graph name=\"g\" displayXAxis=\"$cc\"/>"'
-            - "after step 1 (setBoolean): renders g: it is not drawn"
 ```
 
 ```yaml case
@@ -1705,13 +1543,6 @@ steps:
       expect:
           renders:
               g: { xAxis: true, xAxisPortion: full }
-expectedFailures:
-    cells:
-        ref: "#5630"
-        reason: "`displayXAxis` and `displayYAxis` take only true and false"
-        fails:
-            - 'xAxisPortion is not sent'
-            - 'unexpected error cells-bad-keyword'
 ```
 
 ### graph.grid: `grid` draws grid lines, `medium` or `dense`, or at the spacings written
@@ -1923,11 +1754,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"$t\"/>"'
     cells:
         ref: "#5656"
-        reason: "an empty grid is a medium one, and there are no warnings"
+        reason: "an empty grid is a medium one, with no warning"
         fails:
             - "after the load: renders g1: grid"
             - 'after the load: no warning at "grid=\"\""'
-            - 'after the load: no warning at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -2007,11 +1837,6 @@ expectedFailures:
             - "after the load: renders h: grid"
             - 'no info at "grid=\"$t\""'
             - 'after step 4 (typeText): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
-    cells:
-        ref: "#5711"
-        reason: "a text of true is read as true"
-        fails:
-            - "after the load: renders h: grid"
 ```
 
 ```yaml case
@@ -5102,14 +4927,6 @@ expect:
         i2: { kind: image, anchor: [1, 2] }
         mi2: { kind: mathInput, anchor: [3, 4] }
         u2: { kind: updateValue, anchor: [5, 6] }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it isn't drawn"
-        fails:
-            - "after the load: renders i2: anchor"
-            - "after the load: renders mi2: anchor"
-            - "after the load: renders u2: anchor"
 ```
 
 ```yaml case
@@ -5130,17 +4947,6 @@ expect:
         c2.d: { anchor: [4, 5] }
         m2.e: { anchor: [8, 9] }
         m3.e: { anchor: [6, 7] }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it isn't drawn"
-        fails:
-            - "after the load: renders g2.a: anchor"
-            - "after the load: renders r2[1].b: anchor"
-            - "after the load: renders r2[2].b: anchor"
-            - "after the load: renders c2.d: anchor"
-            - "after the load: renders m2.e: anchor"
-            - "after the load: renders m3.e: anchor"
 ```
 
 ```yaml case
@@ -5154,24 +4960,6 @@ steps:
     - { do: drag, name: t2, to: [6, 1], expect: { renders: { Q: { coords: [6, 1] }, t2: { anchor: [6, 1] }, m2: { anchor: [6, 2] } } } }
     - { do: drag, name: m2, to: [-3, 4], expect: { renders: { Q: { coords: [-3, 3] }, t2: { anchor: [-3, 3] }, m2: { anchor: [-3, 4] } } } }
     - { do: reload, expect: { renders: { Q: { coords: [-3, 3] }, t2: { anchor: [-3, 3] }, m2: { anchor: [-3, 4] } } } }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it isn't drawn, and a drag of it moves nothing"
-        fails:
-            - "after the load: renders t2: anchor"
-            - "after the load: renders m2: anchor"
-            - "after step 1 (drag): renders t2: anchor"
-            - "after step 1 (drag): renders m2: anchor"
-            - "after step 2 (drag): renders Q: coords"
-            - "after step 2 (drag): renders t2: anchor"
-            - "after step 2 (drag): renders m2: anchor"
-            - "after step 3 (drag): renders Q: coords"
-            - "after step 3 (drag): renders t2: anchor"
-            - "after step 3 (drag): renders m2: anchor"
-            - "after step 4 (reload): renders Q: coords"
-            - "after step 4 (reload): renders t2: anchor"
-            - "after step 4 (reload): renders m2: anchor"
 ```
 
 ### graph.controls: with `addControls`, a graph has a control beside it for each object a reader can move
@@ -5345,13 +5133,11 @@ expectedFailures:
             - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
             - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
     cells:
-        ref: "#5652, #5630"
-        reason: "the whole axis is drawn, and the words are errors"
+        ref: "#5652"
+        reason: "the PreFigure conversion draws the whole axis"
         fails:
             - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
             - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
-            - 'after the load: unexpected error cells-bad-keyword at "displayXAxis=\"positiveOnly\""'
-            - 'after the load: unexpected error cells-bad-keyword at "displayYAxis=\"negativeOnly\""'
 ```
 
 ```yaml case
@@ -7083,14 +6869,6 @@ doenetML: |
     <setup><text name="t" anchor="(1,2)">a</text><number name="n" anchor="(5,6)">7</number></setup><p><math name="m" anchor="(3,4)">x</math></p>
     <graph name="g" renderer="prefigure">$t $m $n</graph>
 expect: { renders: { g: { kind: prefigure, draws: [{ at: [1, 2], text: a }, { at: [3, 4], text: '\(x\)' }, { at: [5, 6], text: "7" }] } } }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it is drawn at the origin"
-        fails:
-            - "after the load: renders g: draws[1].at"
-            - "after the load: renders g: draws[2].at"
-            - "after the load: renders g: draws[3].at"
 ```
 
 ```yaml case

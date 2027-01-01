@@ -1,6 +1,6 @@
 /**
  * `prefigure/chartLive.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  *
  * The prototype draws a graph with `renderer="prefigure"`, and a chart,
  * through PreFigure (`doenet/prefigure.tsx`, #2925), its diagram XML made
@@ -96,7 +96,6 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <text name="ready">ready</text>
 <chart name="c" type="bar" categories="North South East West">
@@ -180,7 +179,6 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <text name="ready">ready</text>
 <chart name="s" type="scatter">
@@ -259,7 +257,6 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <text name="ready">ready</text>
 <chart name="p" type="pie" categories="North South East West">
@@ -403,7 +400,6 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <text name="ready">ready</text>
 <chart name="b" type="box">
@@ -564,7 +560,6 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <text name="ready">ready</text>
 <chart name="h" type="histogram">
@@ -688,7 +683,6 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <text name="ready">ready</text>
 <chart name="c" type="bar" categories="North South">

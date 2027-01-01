@@ -110,7 +110,6 @@ describe(
       </case>
     </conditionalContent>
     `,
-                        usePrototype: true,
                     },
                     "*",
                 );
@@ -139,7 +138,6 @@ describe(
       <case condition="$P.x < 1"><p name="pw"><mathInput name="w" bindValueTo="$x"/></p></case>
     </conditionalContent>
     `,
-                        usePrototype: true,
                     },
                     "*",
                 );

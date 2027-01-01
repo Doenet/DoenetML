@@ -1304,7 +1304,9 @@ impl ComponentType {
                 ("vertices", ListOf(Point)),
             ],
             // Its vertices are the iterations' points (ADR 0075).
-            PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
+            PolylineOverIterations | PolygonOverIterations => &[],
+            // Its points' values, as a collect's are (#5629).
+            PointListOverIterations => &[("values", Is(Math))],
             ConsiderAsResponses => &[("numResponses", Is(Integer))],
             Rectangle => &[
                 ("width", Is(Number)),

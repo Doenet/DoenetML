@@ -1,7 +1,5 @@
-// The prototype viewer, which renders the flat DAST the Rust core produces,
-// mounted with the Rust core (or, with `?core=cells`, the cells core behind
-// its bridge, or with `?core=javascript`, the JavaScript core; the bridge is
-// ADR 0020 in packages/cells-core) and driven from
+// The new viewer, which renders the flat DAST the cells core's bridge makes
+// (ADR 0020 in packages/cells-core), driven from
 // `window.__rust`: load a source, say when it has rendered, resolve a name,
 // dispatch an action as a renderer would. Imports the prototype's sources so
 // the store is the viewer's own.
@@ -9,8 +7,8 @@
 // one another in a cycle that only resolves in that order. Not the entry
 // itself, which also exports the editor, which a page that only views a
 // document does not load.
-import "../../../doenetml-prototype/src/styles/index.css";
-import "../../../doenetml-prototype/src/DoenetML";
+import "../../../doenetml/src/styles/index.css";
+import "../../../doenetml/src/DoenetML";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
@@ -18,15 +16,15 @@ import { Provider } from "react-redux";
 // version Doenet pins and Doenet's options, as the JS viewer's page has.
 import { MathJaxContext } from "@doenet/utils/mathjax";
 import { mathjaxConfig } from "@doenet/utils";
-import { PageViewer } from "../../../doenetml-prototype/src/viewer/page-viewer";
-import { createDoenetStore } from "../../../doenetml-prototype/src/state/store";
-import { defaultFlags } from "../../../doenetml-prototype/src/DoenetML";
-import { coreThunks } from "../../../doenetml-prototype/src/state/redux-slices/core/thunks";
-import { useAppSelector } from "../../../doenetml-prototype/src/state/hooks";
-import { numberFromSerializedAst } from "../../../doenetml-prototype/src/utils/math/math-expression-utils";
+import { PageViewer } from "../../../doenetml/src/viewer/page-viewer";
+import { createDoenetStore } from "../../../doenetml/src/state/store";
+import { defaultFlags } from "../../../doenetml/src/DoenetML";
+import { coreThunks } from "../../../doenetml/src/state/redux-slices/core/thunks";
+import { useAppSelector } from "../../../doenetml/src/state/hooks";
+import { numberFromSerializedAst } from "../../../doenetml/src/utils/math/math-expression-utils";
 import * as Comlink from "comlink";
 import type { Remote } from "comlink";
-import { doenetGlobalConfig } from "../../../doenetml-prototype/src/global-config";
+import { doenetGlobalConfig } from "../../../doenetml/src/global-config";
 import type { CellsSession } from "../../../doenetml-worker/src/cells/session";
 import { shareSpeechWorkerWithParent } from "./shared-speech";
 
@@ -35,20 +33,16 @@ type CellsTimings = NonNullable<ReturnType<CellsSession["timings"]>>;
 const root = createRoot(document.getElementById("root")!);
 /** The viewer's store; its worker is `store.instance.worker`. */
 const store = createDoenetStore();
-/** The core behind the viewer: the Rust core, the cells core, or the
- * JavaScript core. */
-const requested = new URLSearchParams(location.search).get("core");
-const coreType =
-    requested === "cells" || requested === "javascript" ? requested : "rust";
+/** The core behind the viewer, for the bench adapter: the one it has. */
+const coreType = "cells";
 /**
- * With `?core=cells&sharedCore=parent` in a same-origin iframe, the
+ * With `?sharedCore=parent` in a same-origin iframe, the
  * iframes of one page host their cores on one cells worker, as a host's
  * shared core pool would (`createExternalCoreWorkerPort`): the first iframe
  * starts the worker and keeps it on the parent page for the others. For the
  * memory benchmark (`packages/memory-benchmark`, `--shared-core`).
  */
 if (
-    coreType === "cells" &&
     new URLSearchParams(location.search).get("sharedCore") === "parent" &&
     window.parent !== window
 ) {
@@ -94,10 +88,8 @@ if (
 ) {
     shareSpeechWorkerWithParent();
 }
-/** The cells worker's timings (`cells-worker.js`); null for another core,
- * whose worker does not time its work. */
+/** The worker's timings of its work. */
 async function cellsTimings(): Promise<CellsTimings | null> {
-    if (coreType !== "cells") return null;
     const worker = store.instance.worker as unknown as Remote<{
         cellsTimings(): CellsTimings | null;
     }>;
@@ -110,7 +102,7 @@ const flags = {
 };
 
 /** One tick through the prototype path, in ms: the core's tick and the
- * bridge's work in the worker (the cells core only), the rest of the round
+ * bridge's work in the worker, the rest of the round
  * trip (the worker hop: messages, Comlink, structured clone), the store
  * update and React's render until it commits, and the boards' redraws (the
  * graph renderers redraw as they render, so `react` includes them). `total`
@@ -218,7 +210,6 @@ const rust = {
                             source={source}
                             flags={flags}
                             darkMode="light"
-                            coreType={coreType}
                         />
                         <CommitProbe />
                     </MathJaxContext>
@@ -234,13 +225,12 @@ const rust = {
         timeDispatches();
         rust.ready = true;
     },
-    /** Where the load's time went in the worker (the cells core only). */
+    /** Where the load's time went in the worker. */
     async loadTimings() {
         const t = await cellsTimings();
         return t?.load ?? null;
     },
-    /** The ticks since the last call, each with where its time went; the
-     * cells core only, since only its worker times its ticks. */
+    /** The ticks since the last call, each with where its time went. */
     async tickSamples(): Promise<TickSample[]> {
         const t = await cellsTimings();
         const ticks = t?.ticks ?? [];
