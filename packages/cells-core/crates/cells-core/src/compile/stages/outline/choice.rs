@@ -1782,9 +1782,18 @@ impl Outlining<'_> {
             if let Some(q) = self.outlined(rt).elems[re.index()].extend
                 && self.ar.refs[q.index()].prop.is_some()
             {
-                if rt != t {
+                let q = if rt == t {
+                    q
+                } else if given.is_some() && self.ar.refs[p.index()].prop.is_none() {
+                    // A case made for an index (`$sh[1]`, #3767) reads it
+                    // from there.
+                    let source = self.source_node(rt, re);
+                    self.outlined_mut(t).elems[e.index()].set_source(source);
+                    let rd = Reader::new(self.dast, &self.settled);
+                    rd.rebase_ref_through(&mut self.ar, p, q)
+                } else {
                     return Err(refused());
-                }
+                };
                 return self.add_prop_choice(t, e, q);
             }
             self.refuse_choice_changed_by_extend(t, e, p)?;

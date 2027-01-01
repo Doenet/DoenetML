@@ -13403,7 +13403,17 @@ impl<'a> SourceReader<'a> {
         }
         let whole = |rt: TemplateId, y: ElemId| {
             let el = self.elem(rt, y);
-            rt == t && matches!(el.body, Body::Plain) && self.kept_whole(rt, y)
+            // A conditional that shows one thing or nothing (a
+            // `<feedback>`, #3767) is one.
+            let one = match el.body {
+                Body::Plain => true,
+                Body::Choice(cid) => {
+                    let of = self.choice(cid);
+                    of.reactive && of.branches.len() == 1
+                }
+                _ => false,
+            };
+            rt == t && one && self.kept_whole(rt, y)
         };
         let named = |ar: &Arenas, p: RefId| {
             let (rt, y) = self.static_target(ar, t, p)?;
@@ -13412,7 +13422,12 @@ impl<'a> SourceReader<'a> {
         (self.list_items(t, x).iter())
             .map(|c| match *c {
                 Child::Elem(y) => match self.elem(t, y).extend {
-                    Some(p) if self.elem(t, y).node == NodeId::NONE => named(ar, p),
+                    Some(p)
+                        if self.elem(t, y).node == NodeId::NONE
+                            && !matches!(self.elem(t, y).body, Body::Choice(_)) =>
+                    {
+                        named(ar, p)
+                    }
                     _ => whole(t, y).then_some(y),
                 },
                 Child::Macro(id) => {

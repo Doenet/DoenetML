@@ -1774,8 +1774,23 @@ impl Outlining<'_> {
             let rp = self.ar.push_ref(through);
             // `$sh[1]` of an item that is no group is one as it is. (A
             // written `<group extend="$sh[1]"/>` of one is an error.)
-            let ty = (self.rd().static_target(&self.ar, bt, rp))
-                .map(|(rt, x)| self.outlined(rt).elems[x.index()].component_type)
+            let target = self.rd().static_target(&self.ar, bt, rp);
+            let named = target.map(|(rt, x)| &self.outlined(rt).elems[x.index()]);
+            // A conditional (a `<feedback>`, #3767) is shown again whole,
+            // as `$f` shows it, before what `e` writes.
+            if let Some(named) = named.filter(|el| matches!(el.body, Body::Choice(_))) {
+                let ty = named.component_type;
+                let r = self.add_synthetic(bt, ty, StrId::NONE);
+                self.outlined_mut(bt).elems[r.index()].extend = Some(rp);
+                self.rebuild_choice_extend(bt, r, Some(rp), &[], &mut HashSet::default(), 0);
+                self.work.to_plan.push((bt, r));
+                self.outlined_mut(bt).children = std::iter::once(Child::Elem(r))
+                    .chain(own.iter().cloned())
+                    .collect();
+                branches.push(bt);
+                continue;
+            }
+            let ty = (named.map(|el| el.component_type))
                 .filter(|_| shuffled)
                 .unwrap_or(ty);
             let r = self.add_synthetic(bt, ty, StrId::NONE);
