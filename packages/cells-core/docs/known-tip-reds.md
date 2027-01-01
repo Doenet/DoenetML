@@ -21,10 +21,9 @@ A regression is not re-recorded to keep the tip clean. These fail until their ow
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| native `answer.rs`, `an_entry_of_a_list_field_is_the_responses_entry`: gets `doenet-i0054` infos at `$a.submittedResponse[2]` and `$a.submittedResponses.mi[2]` | between d2f8816ff and 03074eef2, not traced | D1 | routed by the orchestrator | 2026-12-31 20:10, 03074eef2 |
-| native `curve_piecewise.rs` (2 tests) and `release_contract.rs`, reported by C12 on c378cad1d | after 03074eef2, where both files pass | C10's second session; the API stream | routed by the orchestrator | 2026-12-31 20:03, c378cad1d (C12's run) |
-| principles `screening.test.ts` (2 tests): `docs/tags/screening/prefigureGraph.md` names tests of `src/test/prefigure` that were renamed or moved | C10's PreFigure commits | C10's second session (019Xq7C39vmFfGtgnWxRtKp3) | routed | 2026-12-31 20:10, 03074eef2 |
-| doenetml-core `rendererProtocol.test.ts`: renderer-protocol.md lacked the inputs' `focusChanged` | before 03074eef2 | the renderer protocol's stream | fixed in `b84a4e6cc` | 2026-12-31 20:10, 03074eef2 |
+| perf gate: peak memory of a load, 8 to 14% up in most cases, over two budgets (breadth-10000 2,727 bytes an element of 2,590; refs-10000 5,477 of 4,892), and the exact counts | `1b0359972` | C9 | routed; the next checkpoint waits for it | 2026-12-31 23:16, 7d56eb1ac |
+| doenetml-core `document.test.ts` (2 tests) and doenetml-headless `check.test.ts` and `setValue.test.ts`: an answer in a repeat's group is `r[1].g.a` to the host, not `r[1].a` | `517d73c59` | C1 | fixed in `7e9d83c09` | 2026-12-31 23:04, 7d56eb1ac |
+| JS core `countoperators.test.ts` "non-numeric values are a warning" | `5a3ba4e97` | stream I | fixed in `3a2903b8f` | 2026-12-31 22:24, 7d56eb1ac |
 | nightly fuzz on main (094083628, 12-31, the 12th red night; before the checkpoint 799033a26): `load_binary`, `load_and_tick` and `load_json` panic at `compile/stages/plan/copies.rs:1317`; `math_text` passes. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-31 06:49, 094083628 (main) |
 
 ### Regressions under a marker
@@ -33,7 +32,32 @@ A marked case doesn't fail its test on cells, so these show only as a drift, or 
 
 | Case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| choices.md "content that reads nothing from the variant…" and diagnostics.md "a selection in error is reported once…": `to="$$f($a)"` says "attribute 'to' cannot be 'evaluate'", where it was `doenet-e0074` | d36811010 (#5401) | 019Xq7C2wQghUsXPnxmDHBR4 | routed, 2 drifts held | 2026-12-31 20:10, 03074eef2 |
+| references.md "an input written in a list operator, a collect…": `<math>1 + <mathInput/></math>` has a `cells-bad-math` warning beside the input's error | most likely `f2afe3c14` (#3490), not traced | C11 | routed, 1 drift held | 2027-01-01 00:05, f2afe3c14 |
+
+## Pass 53 (7d56eb1ac)
+
+- The first pass with every job of CI that can run here. Green: the build, typecheck, the four size checks, i18n lint
+  and instances, state instances, prettier, the test inventory, filename collisions, schema freshness, docs coverage,
+  the long-session memory, fmt and clippy on both workspaces, `doc:public`, `doc`, the harness's own tests.
+- The JavaScript core: groups 1 to 4 pass 970, 1,955, 4,349 (296 expected failures) and 7,532, with the one red above;
+  its spec cases 9,209 of 9,209.
+- Cells: spec cases 9,209 of 9,209; the other principle tests all pass; docs examples 4,936; native 4,538 passed, none
+  failed, 6 ignored.
+- Packages: doenetml-core 297 of 299 and doenetml-headless 54 of 56 (above); doenetml-worker 342; the prototype 737; i18n
+  2,475; to-pretext 168, 5 skipped. Every other package's tests pass.
+- Fixed since Pass 52, and seen to pass: `answer.rs`, `curve_piecewise.rs`, `release_contract.rs`, `screening.test.ts`,
+  `rendererProtocol.test.ts`, and the two #5401 drifts (choices.md, diagnostics.md).
+- The perf gate fails on memory (above). Its first run also had loads at 1.27 to 1.75 times the merge base's; five
+  rounds on a quiet machine put every one within its limit, 1.18 at worst.
+- Parity lock: one new difference (image.mdx:355), a recorded one under another name, recorded again in `7d603a5e0`.
+- The wasm: 10,594.4 kB raw and 2,887.0 kB brotli, 63.8 and 17.5 kB over 3ee8fc07b.
+- `PlanCtx` has 427 methods there. The limit is 448 since `34da334b4`.
+- On f2afe3c14, for C11's two commits: cells spec cases 9,210 of 9,210, with the drift above; docs examples 4,936. Three
+  markers and records are gone (#3490, #5274).
+- Markers on eddce6ccc: 417 of 9,212 (409 to do, 8 accepted). The JavaScript core: 3,069.
+- Checkpoint #5939, merged as a1112b638: on main 38 jobs succeeded, 3 skipped, none failed.
+- Not run: Cypress (stream Y1 ran it on this commit), Build Docs and its accessibility check, Viewer Perf, determinism
+  on wasm32, the Prefigure browser check, the devcontainer jobs, the fuzzer, the everyday sweep and debug loads.
 
 ## Pass 52 (03074eef2), with Pass 51 (d2f8816ff)
 
@@ -85,22 +109,5 @@ A marked case doesn't fail its test on cells, so these show only as a drift, or 
 - Not run: the JavaScript core's spec cases, the perf gate, the memory session, determinism on wasm32,
   `npm run doc`, the everyday sweep, debug loads, the parity lock and the typecheck. Nothing in this pass covers
   the commits after ed13cdae2.
-
-## Pass 49 (d460e7856; markers on bb7a4c8ff)
-
-- Cargo 4079/0 (batched): C12's fb978315 fixed the 5 #5180 reds, and `grown_list.rs:204` passes again.
-  fmt and clippy clean. Events 146/146; worker.test 87/87; docs examples 4936/4936.
-- doenetml-core 294/295: `bridgeAsView.test.ts` chemistry, from 8f288f876 (row above).
-- Principles 31500/31503: `inputBoxes.test.ts` (with the maintainer) and the 2 `visibility.test.ts` draws
-  from 78b53ad2a (row above; checked on the wasm at it and at its parent).
-- Drifts: 46 on d460e7856, 45 on bb7a4c8ff. 44 re-recorded (`cf42f7b2d`): 22 stale, 22 new marks, mostly
-  e5d693855's errors (#3311), some shown in the text as ⟦w0203⟧, ⟦w0139⟧ and ⟦w0221⟧. No wrong values
-  besides fractionInput.md, still held.
-- Perf counts drifted +2 allocs per document and +16 bytes per element. Bisected on the gate's build to
-  61657e6a0 (#5558 and others: lists of problems, asides, lorem), a deliberate feature; re-recorded in
-  `c56433996`.
-- Markers on cf42f7b2d: 1,024 of 9,169 (1,009 to do, 15 accepted), from 1,128 at Pass 48 (the baseline
-  after #5194 is 740). The JavaScript core: 3,070.
-- No checkpoint newer than 07c918b1b.
 
 Earlier passes are in this file's history: `git log -p -- packages/cells-core/docs/known-tip-reds.md`.
