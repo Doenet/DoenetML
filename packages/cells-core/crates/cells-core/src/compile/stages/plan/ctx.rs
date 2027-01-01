@@ -11311,9 +11311,23 @@ impl<'a> PlanCtx<'_, 'a> {
         {
             return false;
         }
+        let mut told = false;
         for one in placed {
             let row = self.p.rd.own_row(one.at.0, one.at.1);
             let (ty, node) = (row.component_type, row.node);
+            if node == NodeId::NONE && !ty.is_function() && ty.structure_kind().is_none() {
+                // What a tag makes of itself (an iterate of a
+                // `<functionIterates>`) is told at the tag, once.
+                let maker = self.p.rd.own_row(self.t, x);
+                let (tag, node) = (maker.component_type.tag(), maker.node);
+                if node != NodeId::NONE
+                    && !std::mem::replace(&mut told, true)
+                    && self.component_type().plays(Role::PiecewiseFunction)
+                {
+                    self.no_piece(node, format!("<{tag}>"));
+                }
+                continue;
+            }
             if ty.is_function() {
                 out.push(HeldFunction {
                     ty,
