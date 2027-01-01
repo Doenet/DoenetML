@@ -600,10 +600,7 @@ impl<'c> Builder<'c> {
     /// component where the list keeps it (LISTS-1.4, #5799).
     fn operand_anchors(&mut self, comp: CompIdx, scope: ScopeId, elems: &[(u32, EntryOf)]) {
         let ty = self.components.component_type[comp.index()];
-        let Some(kept) = ty.prop_index("rowAnchors") else {
-            return;
-        };
-        if self.planned_const(comp, kept) {
+        if ty.prop_index("rowAnchors").is_none() || self.keeps_no_anchors(comp) {
             return;
         }
         let shape = self.components.shape(comp);
@@ -814,6 +811,27 @@ impl<'c> Builder<'c> {
         )
     }
 
+    /// Whether `c` keeps where none of its rows was dragged
+    /// (`rowAnchors`): a list or a sort no graph draws (#4378), a copy of
+    /// one, or a stand-in for such alone.
+    pub(super) fn keeps_no_anchors(&self, c: CompIdx) -> bool {
+        let Some(pi) = self.components.component_type[c.index()].prop_index("rowAnchors") else {
+            return true;
+        };
+        if self.planned_const(c, pi) {
+            return true;
+        }
+        if let Some(members) = self.stand_ins.get(&c) {
+            return members.iter().all(|&m| self.keeps_no_anchors(m));
+        }
+        let of = self.components.referent[c.index()];
+        if of != CompIdx::NONE && of != c {
+            return self.keeps_no_anchors(of);
+        }
+        matches!(self.sources[self.slot(c, pi).index()], BuiltSource::Alias(at)
+            if Some(at) == self.missing)
+    }
+
     /// Port `pi` of `c`: its slot, or the constant planned for it where a
     /// pruned build gives the constant no slot (ADR 0126, decision 3).
     pub(in crate::build) fn slot_or_const(&mut self, c: CompIdx, pi: usize) -> Option<SlotId> {
@@ -907,7 +925,7 @@ impl<'c> Builder<'c> {
                 list_ty.prop_index("rowAnchors"),
                 row.prop_index("anchorX"),
                 row.prop_index("anchorY"),
-            ) && !self.planned_const(comp, list)
+            ) && !self.keeps_no_anchors(comp)
             {
                 // Keyed by the operand the row shows, its place in
                 // `componentOrder`, so a dragged row's anchor follows its

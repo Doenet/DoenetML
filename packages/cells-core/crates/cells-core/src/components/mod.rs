@@ -2422,13 +2422,6 @@ impl ComponentType {
     /// (#4176). None for another list, or a prop no default stands for.
     pub(crate) fn made_row_prop(self, list: ComponentType, pi: usize) -> Option<MadeRowProp> {
         let def = &self.prop_defs()[pi];
-        // Of a list that keeps where a reader drags them, drawn in no
-        // graph: at the origin (#4378).
-        if list.prop_index("rowAnchors").is_some()
-            && self.anchor_props().is_some_and(|at| at.contains(&pi))
-        {
-            return Some(MadeRowProp::Const(0.0));
-        }
         if !list.computes_entries() {
             return None;
         }

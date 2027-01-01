@@ -1807,7 +1807,15 @@ impl<'c> Stamp<'c> {
         let hides: Vec<usize> = (self.shape(Comp::Made(w)).hide_slots(n_public))
             .skip(1)
             .collect();
+        // Where its rows were dragged, kept by none of them.
+        let no_anchors = (ty.prop_index("rowAnchors"))
+            .filter(|_| members.iter().all(|&m| self.keeps_no_anchors(m)));
         for port in 0..n_public {
+            if Some(port) == no_anchors {
+                let (s, missing) = (self.slot(Comp::Made(w), port), self.missing());
+                self.set(s, Def::Alias(missing));
+                continue;
+            }
             let branch: Vec<GraphNode> = members
                 .iter()
                 .map(|&m| {

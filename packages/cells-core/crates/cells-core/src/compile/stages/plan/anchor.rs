@@ -179,6 +179,16 @@ impl Planning<'_> {
             name_scope: scope,
             ..
         } = *self.rd.own_row(t, e);
+        // A copy of a list keeps its rows' anchors as its source does: none
+        // where nothing draws or reads them, which costs no state.
+        if let Some(kept) = component_type.prop_index("rowAnchors")
+            && !self.anchor_named
+            && !self.rd.under_graph(t, e)
+            && !self.drawn_by_reference(t, e)
+            && let Some(of) = self.tables[t.index()].plans[e.index()].props.get_mut(kept)
+        {
+            *of = Source::absent();
+        }
         let Some(at) = component_type.anchor_props() else {
             return Ok(());
         };

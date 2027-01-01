@@ -319,7 +319,8 @@ impl<'a> Planning<'a> {
             });
         // A site reading an anchor reads it too (`$n.anchor`, ADR 0120): an
         // anchor planned outside a graph is shown nowhere.
-        let anchor_named = rd.dast.mentions_part_or_site("anchor");
+        let anchor_named = (["anchor", "anchorX", "anchorY"].into_iter())
+            .any(|name| rd.dast.mentions_part_or_site(name));
         let style_written = rd.dast.writes_attr("styleNumber");
         use crate::components::containers::spreadsheet::placement;
         let input_written = rd
