@@ -2710,7 +2710,11 @@ impl<'a> Planning<'a> {
                         .and_then(|a| self.rd.single_macro(a))
                         .ok_or_else(|| match written {
                             Some(a) => Error::BadCollect.at_attr(self.rd.dast.attr_name(a)),
-                            None => Error::BadCollect,
+                            // Something to gather written in it: an input's
+                            // error is at the input (REFERENCES-1.11).
+                            None => (self.rd)
+                                .only_an_input(self.rd.dast.children(node))
+                                .unwrap_or(Error::BadCollect),
                         })?;
                 let from = match self.gathered_in_branches(t, scope, m) {
                     Some((from, in_every)) => {

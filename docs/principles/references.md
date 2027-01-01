@@ -1531,18 +1531,6 @@ expect:
         - { level: error, marks: '<mathInput/>', quotes: ["`<point>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<math>`"] }
         - { level: error, marks: '<textInput prefill="w"/>', quotes: ["`<when>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340, #5093"
-        reason: "no error for a text, and another one, at the whole tag, for a boolean, a when, a collect and a matrix whose row a repeat makes"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<booleanInput/>"'
-            - 'after the load: no error at "<textInput prefill=\"w\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"math\"><mathInput/></collect>"'
-            - 'after the load: unexpected error cells-unsupported at "<boolean><booleanInput/></boolean>"'
-            - 'after the load: unexpected error cells-unsupported at "<when><textInput prefill=\"w\"/></when>"'
 ```
 
 ```yaml case
