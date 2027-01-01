@@ -256,6 +256,10 @@ around it (`tests/capacity_limits.rs`, #3016):
   (needs `node`). The tests in `crates/cells-core/tests/` load DoenetML
   snippets with `testing::test_utils::load` and read cells by component
   name and prop; copy one to try a document without the browser.
+- `node scripts/test-all.mjs`: the same tests of `crates/cells-core`, its
+  800 test files built as one binary instead of linked one by one. Run it
+  before pushing a change to the core. A filter is part of a test's path, its
+  file's name first: `node scripts/test-all.mjs diagnostics:: line::`.
 - `npm run build`: compiles the core to wasm in `pkg/`, which
   `packages/doenetml-worker` builds into `dist-cells/cells-worker.js` and
   copies beside it; the published packages ship that worker as
