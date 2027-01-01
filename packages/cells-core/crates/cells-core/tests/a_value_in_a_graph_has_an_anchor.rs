@@ -226,3 +226,45 @@ fn an_item_drawn_in_a_repeat_of_the_graph_has_one_too() {
         assert_eq!(places(&reloaded), moved);
     }
 }
+
+/// In a repeat in a repeat each has one of its own, which an iteration more
+/// of either leaves where it is.
+#[test]
+fn a_value_in_a_repeat_in_a_repeat_has_one() {
+    let source = r#"<setup><math name="m">x^2</math></setup><number name="n">2</number><number name="k">2</number>
+<updateValue name="u" target="$n" newValue="3"/><updateValue name="w" target="$k" newValue="3"/>
+<graph name="g"><repeatForSequence length="$n" valueName="v"><repeatForSequence length="$k" valueName="i">$m.value$i</repeatForSequence></repeatForSequence></graph>"#;
+    for load in [load, load_unpruned] {
+        let mut doc = load(source).unwrap();
+        let places = |doc: &Document| -> Vec<f64> {
+            (values_in(doc, doc.resolve_path("g").unwrap()).into_iter())
+                .map(|c| doc.cells[doc.prop_cells(c, "anchorX").unwrap()[0].index()])
+                .collect()
+        };
+        assert_eq!(places(&doc), [0.0; 8]);
+        let g = doc.resolve_path("g").unwrap();
+        for (k, c) in values_in(&doc, g).into_iter().enumerate() {
+            let cells = ["anchorX", "anchorY"].map(|prop| doc.prop_cells(c, prop).unwrap()[0]);
+            let values = [k as f64 + 1.0, -1.0];
+            let outcome = doc.request_points(&[PointRequest { cells, values }]);
+            assert!(outcome.dropped.is_empty(), "{:?}", outcome.dropped);
+        }
+        assert_eq!(places(&doc), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+        let u = doc.resolve_path("u").unwrap();
+        doc.act(u, "updateValue", &[]);
+        let more = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 0.0, 0.0, 0.0, 0.0];
+        assert_eq!(places(&doc), more);
+        let w = doc.resolve_path("w").unwrap();
+        doc.act(w, "updateValue", &[]);
+        let all = [
+            [1.0, 2.0, 3.0, 4.0, 0.0, 0.0],
+            [5.0, 6.0, 7.0, 8.0, 0.0, 0.0],
+            [0.0; 6],
+        ];
+        assert_eq!(places(&doc), all.concat());
+        let state = doc.save_state();
+        let mut reloaded = load(source).unwrap();
+        reloaded.restore_state(&state).unwrap();
+        assert_eq!(places(&reloaded), all.concat());
+    }
+}

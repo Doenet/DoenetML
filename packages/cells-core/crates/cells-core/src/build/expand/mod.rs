@@ -3193,7 +3193,8 @@ impl<'c> Builder<'c> {
     /// The `valueAnchors` of the graph that draws component `idx`, a value
     /// a reference makes: the one it is in, in groups and conditionals of
     /// it too; none where it keeps none. And which iteration (from 1) of a
-    /// repeat of the graph it is made in, in `scope`; 1 in none.
+    /// repeat of the graph it is made in, in `scope`; 1 in none, and one
+    /// number for all in a repeat in a repeat.
     fn value_anchors_over(&self, idx: CompIdx, scope: ScopeId) -> Option<(SlotId, u32)> {
         let mut iteration = None;
         let mut at = self.components.parent[idx.index()];
@@ -3206,8 +3207,14 @@ impl<'c> Builder<'c> {
                     return Some((self.slot(at, list), iteration.unwrap_or(1)));
                 }
             }
-            if self.components.component_type[at.index()].repeats_values() && iteration.is_none() {
-                iteration = Some(self.iteration_of(at, scope)?);
+            if self.components.component_type[at.index()].repeats_values() {
+                // Of a repeat in a repeat, a number for each pair of their
+                // iterations that no change in how many either has moves.
+                let here = self.iteration_of(at, scope)?;
+                iteration = Some(match iteration {
+                    None => here,
+                    Some(within) => paired(within, here)?,
+                });
             } else if !self.components.component_type[at.index()].holds_values_once() {
                 return None;
             }
@@ -4816,4 +4823,12 @@ mod tests {
         assert!(request(&mut doc, "w.value", 9.0).dropped.is_empty());
         assert_eq!(value(&doc, "v.value"), 9.0);
     }
+}
+
+/// A number from 1 for each pair of numbers from 1, another for each, those
+/// of small ones small (Cantor's); none past what a place can be.
+fn paired(a: u32, b: u32) -> Option<u32> {
+    let before = (a - 1).checked_add(b - 1)?;
+    let triangle = before.checked_mul(before.checked_add(1)?)? / 2;
+    triangle.checked_add(b)
 }

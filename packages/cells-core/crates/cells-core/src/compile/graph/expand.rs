@@ -1870,9 +1870,8 @@ impl Stamp<'_> {
             let row = tpl.row(e);
             if let Body::Repeat { template } = row.body
                 && row.component_type.repeats_values()
-                && repeated.is_none()
             {
-                repeated = Some(template);
+                repeated = repeated.or(Some(template));
             } else if !row.component_type.holds_values_once() {
                 return None;
             }
