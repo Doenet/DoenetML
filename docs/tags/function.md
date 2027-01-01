@@ -1794,13 +1794,6 @@ doenetML: |
     <graph><function name="f">x^2</function><point name="P">(2,_)<constrainTo>$f</constrainTo></point></graph>
     <p name="p">($P.x,$P.y)</p>
 expect: { showsOf: [{ name: p, shows: "(2,4)" }] }
-expectedFailures:
-    cells:
-        ref: "#5274"
-        reason: "not parsed"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(2,_)<constrainTo>$f</constrainTo></point>"'
 ```
 
 ### function.piecewise-piece: a function in a `<piecewiseFunction>` is the piece on its domain
