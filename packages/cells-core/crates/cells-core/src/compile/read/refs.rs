@@ -353,6 +353,25 @@ impl<'a> SourceReader<'a> {
         (t, e)
     }
 
+    /// Notes the `credit` of `node`, read as `v`, when it is a reference
+    /// and nothing more: whether its value is a credit is known once the
+    /// graph is made (#5410). `v` is a reference's value, or the number a
+    /// text's writes.
+    pub(in crate::compile) fn note_credit(&self, ar: &mut Arenas, node: NodeId, v: &Source) {
+        let d = self.dast;
+        if let Some(a) = d.attr_peek(node, "credit")
+            && let &[m] = d.attr_children(a)
+            && d.kind(m) == NodeKind::Macro
+            // One warned about already ([`Self::warn_credit_of_blank`]).
+            && !ar.warnings.iter().any(|w| {
+                w.code == crate::diagnostics::CREDIT_NOT_A_NUMBER && w.node == Some(node)
+            })
+        {
+            let text = !matches!(v, Source::Flow(Flow::Alias(_)));
+            ar.credit_refs.insert(m, (node, text));
+        }
+    }
+
     /// Warns at the `credit` of `node` when it is `v`, a reference to a
     /// math whose text holds a blank, never a number (#3701).
     pub(in crate::compile) fn warn_credit_of_blank(
@@ -363,10 +382,10 @@ impl<'a> SourceReader<'a> {
         v: &Source,
     ) {
         let d = self.dast;
-        let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *v else {
+        let Some(a) = d.attr_peek(node, "credit") else {
             return;
         };
-        let Some(a) = d.attr_peek(node, "credit") else {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *v else {
             return;
         };
         let Some((it, x)) = self.static_target(ar, t, p) else {

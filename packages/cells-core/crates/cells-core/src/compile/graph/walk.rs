@@ -783,6 +783,12 @@ impl<'c> Stamp<'c> {
             _ => None,
         };
         let (mut nodes, mut label) = self.port_targets_of(p, at, prop, label, t, expected);
+        let written_at = self.c.plans.refs[p.index()].node;
+        if self.c.plans.credit_refs.contains_key(&written_at)
+            && let [Some(value)] = nodes[..]
+        {
+            self.g.credits.push((value, written_at));
+        }
         // A property of an entry: nothing while the entry isn't there.
         if let Some(q) = entry {
             (nodes, label) = self.while_present(q, nodes, label, t);

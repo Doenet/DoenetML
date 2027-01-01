@@ -80,6 +80,9 @@ pub(in crate::compile) struct Arenas {
     /// written with, by node: each an error where nothing changes the math
     /// (DIAGNOSTICS-2.7, #5341).
     pub(in crate::compile) past_written: crate::fx::HashSet<NodeId>,
+    /// The references that are the whole of a `credit`, by node, with the
+    /// element it is written on, and whether it names a text (#5410).
+    pub(in crate::compile) credit_refs: HashMap<NodeId, (NodeId, bool)>,
     /// Those of them an earlier compile found nothing gives an entry.
     pub(in crate::compile) never_given: crate::fx::HashSet<NodeId>,
     /// The elements an action calls (`<callAction target="$P">`), by node:

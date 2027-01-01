@@ -2681,7 +2681,11 @@ impl Reader<'_> {
                             self.warn_credit_of_blank(ar, t, node, &v);
                             crate::compile::diagnostics::credit_out_of_range(ar, d, node);
                         }
-                        AttrValue::Scalar(self.number_of_text_ref(ar, t, v))
+                        let v = self.number_of_text_ref(ar, t, v);
+                        if decl.name == "credit" {
+                            self.note_credit(ar, node, &v);
+                        }
+                        AttrValue::Scalar(v)
                     }
                 }
             }

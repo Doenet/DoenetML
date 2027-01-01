@@ -4771,6 +4771,7 @@ impl<'a> Planning<'a> {
                 let v = self.rd.number_of_text_ref(&mut self.ar, t, v);
                 if let Some(&at) = els.iter().find(|&&el| d.attr_peek(el, "credit").is_some()) {
                     self.rd.warn_credit_of_blank(&mut self.ar, t, at, &v);
+                    self.rd.note_credit(&mut self.ar, at, &v);
                     crate::compile::diagnostics::credit_out_of_range(&mut self.ar, d, at);
                 }
                 v

@@ -1126,6 +1126,7 @@ pub(crate) fn check_choices(
     check_draw_indexes(g, k, c, &picks)?;
     check_written_entries(g, k, c)?;
     warn_value_indexes(g, k, c);
+    warn_credits(g, k, c);
     Ok(picks)
 }
 
@@ -1166,6 +1167,37 @@ fn least_count(k: &mut Constants<'_, '_>, n: GraphNode, depth: u32) -> f64 {
                 .fold(f64::INFINITY, f64::min)
         }
         _ => 0.0,
+    }
+}
+
+/// A warning at a `credit` written as a reference (`credit="$n"`) whose
+/// value nothing can change and is no credit: no number, or one below 0 or
+/// above 1, which counts as the nearer (DIAGNOSTICS-2.2, #5410).
+fn warn_credits(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledRef<'_>) {
+    use crate::compile::diagnostics as dg;
+    let d = c.dast;
+    for &(n, m) in &g.credits {
+        let (at, text) = c.plans.credit_refs[&m];
+        if !k.is_constant(n) {
+            continue;
+        }
+        let mut read = k.range(n);
+        let mut no_number = k.is_nan(n);
+        if let Some(id) = read.as_point()
+            && text
+        {
+            read = k.text_number(id);
+            no_number = read == Range::Top;
+        }
+        let (tag, value) = (d.str(at).to_string(), d.reference_written(m));
+        let warning = match read.as_point() {
+            _ if no_number => dg::credit_not_a_number(at, tag, value),
+            Some(x) if !(0.0..=1.0).contains(&x) => dg::credit_not_in_range(at, tag, value, x),
+            _ => continue,
+        };
+        if !(k.warnings.iter()).any(|w| w.code == warning.code && w.node == warning.node) {
+            k.warnings.push(warning);
+        }
     }
 }
 

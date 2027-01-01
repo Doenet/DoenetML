@@ -5028,13 +5028,6 @@ expectedFailures:
             - 'no warning at "credit=\"$n\""'
             - 'no warning at "credit=\"$k\""'
             - 'no warning at "credit=\"$z\""'
-    cells:
-        ref: "#5410"
-        reason: "no warning"
-        fails:
-            - 'no warning at "credit=\"$n\""'
-            - 'no warning at "credit=\"$k\""'
-            - 'no warning at "credit=\"$z\""'
 ```
 
 ```yaml case

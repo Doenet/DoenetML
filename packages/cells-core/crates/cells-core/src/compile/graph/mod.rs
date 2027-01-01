@@ -467,6 +467,9 @@ pub(crate) struct TemplateGraph {
     /// written with, and the math's node: an error where that can't change,
     /// else an info (DIAGNOSTICS-2.7, #5341).
     pub(crate) past_written: Vec<(GraphNode, RefId)>,
+    /// What each of the plans' `credit_refs` reads, with the reference's
+    /// node.
+    pub(crate) credits: Vec<(GraphNode, crate::dast::NodeId)>,
     /// Each index a value gives (`$l[$k]`) into the entries a list has,
     /// with how many it has and the node of its length where that can
     /// change: past the end, where the load fixes the index, a warning

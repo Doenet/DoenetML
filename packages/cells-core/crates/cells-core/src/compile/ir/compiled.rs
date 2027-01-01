@@ -132,6 +132,11 @@ pub(crate) struct Plans {
     /// written with, by node: each an error where nothing changes the math
     /// (DIAGNOSTICS-2.7, #5341), as the reader found them.
     pub(crate) past_written: crate::fx::HashSet<crate::dast::NodeId>,
+    /// The references that are the whole of a `credit`, by node, with the
+    /// element it is written on, and whether it names a text: a warning at
+    /// one whose value nothing can change and is no credit
+    /// (DIAGNOSTICS-2.2, #5410).
+    pub(crate) credit_refs: HashMap<crate::dast::NodeId, (crate::dast::NodeId, bool)>,
     /// The hidden components of list entries whose properties references
     /// read (`$l[2].matrixSize`, `Settled::entry_rows`, #4378).
     pub(crate) entry_rows: crate::fx::HashSet<(TemplateId, ElemId)>,
