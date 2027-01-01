@@ -831,6 +831,13 @@ impl<'a> Planning<'a> {
                     self.warn_if_complex(el.node, text);
                 }
                 match r {
+                    // What an action writes that no math is, it can never
+                    // write: an error there (ACTIONS-1.3, #3190).
+                    Err(error @ Error::BadMath { .. })
+                        if el.component_type.def().triggers.is_some() =>
+                    {
+                        return Err(error);
+                    }
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
                     Err(error @ Error::BadMath { .. }) if el.node != NodeId::NONE => {

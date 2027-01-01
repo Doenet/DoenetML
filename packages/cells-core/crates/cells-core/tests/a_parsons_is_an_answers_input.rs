@@ -24,7 +24,9 @@ fn submitted(doc: &str) -> (String, usize) {
     let answer = doc.resolve_path("a").unwrap();
     assert_eq!(doc.act(answer, "submitAnswer", &[]).dropped, []);
     let refused = (doc.diagnostics().iter())
-        .filter(|d| d.code.starts_with("cells-"))
+        // A `type` on one holding only a problem is ignored, with a
+        // warning (parsons.correct, #5244).
+        .filter(|d| d.code.starts_with("cells-") && d.code != "cells-attribute-ignored")
         .count();
     (common::text(&doc, "q"), refused)
 }
@@ -63,7 +65,9 @@ fn a_text_answer_holding_one_makes_no_input() {
     ] {
         let doc = load(&answer).unwrap();
         let refused: Vec<_> = (doc.diagnostics().iter())
-            .filter(|d| d.code.starts_with("cells-"))
+            // A `type` on one holding only a problem is ignored, with a
+            // warning (parsons.correct, #5244).
+            .filter(|d| d.code.starts_with("cells-") && d.code != "cells-attribute-ignored")
             .collect();
         assert!(refused.is_empty(), "{answer}: {refused:?}");
         let drawn = View::new(&doc, DisplayFlags::default(), HashMap::new()).tree(&doc);

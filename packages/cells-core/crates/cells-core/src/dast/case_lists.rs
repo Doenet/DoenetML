@@ -265,7 +265,7 @@ impl Dast {
 
     /// Whether `n` is text that shows nothing.
     #[inline(never)]
-    pub(super) fn is_space(&self, n: NodeId) -> bool {
+    pub(crate) fn is_space(&self, n: NodeId) -> bool {
         self.kind(n) == NodeKind::Text && self.str(n).trim().is_empty()
     }
 

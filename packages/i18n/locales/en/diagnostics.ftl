@@ -4177,6 +4177,7 @@ attribute-does-nothing =
         [ratio] The `{ $attribute }` attribute is ignored: with `identicalAxisScales` and this `aspectRatio`, the range must be longer. Leave out one of the four bounds, or the `aspectRatio`.
         [maths] The `{ $attribute }` attribute is ignored, because maths have no order to sort them by.
         [award] The `{ $attribute }` attribute is ignored: this choice's `<answer>` has an `<award>`, which gives the credit.
+        [problem] The `{ $attribute }` attribute is ignored: this `<answer>` holds only a `<parsons>`, which has no type.
         [graphInGraph] The `{ $attribute }` attribute is ignored, because a graph in a graph is drawn on the outer graph's axes.
         [set] The `{ $attribute }` attribute is ignored, because a set's elements have no positions.
         [ordered] The `{ $attribute }` attribute is ignored: without `matchPartial`, nothing compared here is unordered.

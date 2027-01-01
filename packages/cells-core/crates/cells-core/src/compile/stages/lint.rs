@@ -1753,6 +1753,21 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             }
             "answer" if d.copy_kind(n).is_none() => {
                 let is = |c: &NodeId, t: &str| d.kind(*c) == NodeKind::Element && d.str(*c) == t;
+                // A `type` where a `<parsons>` is all there is to respond
+                // with (parsons.correct, #5244).
+                let others = ["parsons", "label", "shortDescription"];
+                let problem_alone = d.children(n).iter().any(|c| is(c, "parsons"))
+                    && (d.children(n).iter())
+                        .all(|&c| d.is_space(c) || others.iter().any(|t| is(&c, t)));
+                if problem_alone && d.attr_peek(n, "type").is_some() {
+                    ignored(
+                        n,
+                        "type",
+                        "the `type` attribute is ignored: this `<answer>` holds only a `<parsons>`, which has no type"
+                            .to_string(),
+                        crate::diagnostics::ignored("type", "problem"),
+                    );
+                }
                 if !d.children(n).iter().any(|c| is(c, "award")) {
                     continue;
                 }
