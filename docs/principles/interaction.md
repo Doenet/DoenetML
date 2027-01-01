@@ -6636,13 +6636,6 @@ steps:
     - { do: typeMath, name: mi, value: "(5,7)", expect: { showsOf: [{ name: p, shows: '5 (5, 7)|1 (1, \frac{1}{2})|1 (1, \frac{1}{2})' }] } }
     - { do: typeMath, name: ki, value: "(6,8)", expect: { showsOf: [{ name: p, shows: '5 (5, 7)|6 (6, 8)|1 (1, \frac{1}{2})' }] } }
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: '5 (5, 7)|6 (6, 8)|3 (3, 4)' }] } }
-expectedFailures:
-    cells:
-        ref: "#5597"
-        reason: "typing into the LaTeX one snaps back"
-        fails:
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 3 (drag): p shows'
 ```
 
 ```yaml case

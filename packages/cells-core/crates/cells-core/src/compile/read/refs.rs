@@ -12645,6 +12645,7 @@ impl<'a> SourceReader<'a> {
                         | Token::Open(_)
                         | Token::Close(_)
                         | Token::Opaque(_)
+                        | Token::Latex(_)
                 )
             })
     }

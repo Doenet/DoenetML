@@ -80,6 +80,9 @@ pub(crate) fn parse(toks: &[Token], arena: &mut Arena<RefId>) -> Result<ExprId, 
     if let Some(Token::Opaque(reason)) = toks.iter().find(|t| matches!(t, Token::Opaque(_))) {
         return Err(reason.clone());
     }
+    if toks.iter().any(|t| matches!(t, Token::Latex(_))) {
+        return Err("LaTeX, which the engine reads".into());
+    }
     SCRATCH.with(|scratch| {
         let mut scratch = scratch.borrow_mut();
         let Scratch {
