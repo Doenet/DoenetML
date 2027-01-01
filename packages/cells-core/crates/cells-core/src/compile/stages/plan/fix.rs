@@ -500,6 +500,16 @@ impl<'a> Planning<'a> {
             // An expression is a condition (ATTRIBUTES-1.3, ADR 0113), through
             // hidden ports after the element's.
             if self.is_flag_condition(attr) {
+                // An answer's extend, made whole from its referent, has none:
+                // its source's flag was taken in silence.
+                if row.component_type.prop_index("creditAchieved").is_some()
+                    && self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent
+                {
+                    return Err(Error::Unsupported(format!(
+                        "'{name}' written as an expression on an extend of a <{}>: write a <boolean> of it and refer to that",
+                        row.component_type.tag()
+                    )));
+                }
                 let scope = row.name_scope;
                 let component_type = row.component_type;
                 let n_ports = self.tables[t.index()].plans[e.index()].props.len();
@@ -2114,9 +2124,17 @@ impl Planning<'_> {
         component_type: ComponentType,
         flag: Source,
     ) -> Result<Source> {
-        let closed = component_type
-            .prop_index("closed")
-            .map(|pi| Source::own(Port::table(pi)));
+        let closed = component_type.prop_index("closed").map(|pi| {
+            // An extend made whole from its referent has a `disabled` of
+            // its own where one is written on it or around it, from what
+            // is no port of its own (`own_settings`, #5965).
+            let whole = self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent
+                && self.rd.nearest_attr(t, e, "disabled", true).is_some();
+            match whole {
+                true => Source::alias(Arg::Elem(e, Port::table(pi))),
+                false => Source::own(Port::table(pi)),
+            }
+        });
         // What a reader enters into: not a button, an answer, or a
         // container of what it works (a Parsons problem).
         let enters = component_type.reader_works()

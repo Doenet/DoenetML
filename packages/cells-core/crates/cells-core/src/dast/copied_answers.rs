@@ -51,7 +51,11 @@ impl Dast {
                 || matches!(n, "showCorrectness" | "colorCorrectness" | "submitLabel")
                 // Whether it is shown, which grades nothing
                 // (REFERENCES-1.9, #4590).
-                || n.eq_ignore_ascii_case("hide"))
+                || n.eq_ignore_ascii_case("hide")
+                // How an extend takes what is entered there
+                // (answer.extend-copy, #5965).
+                || n.eq_ignore_ascii_case("disabled")
+                    && self.copy_kind(el) == Some(CopyKind::Extend))
         })
     }
 
