@@ -49,10 +49,14 @@ buttons and content such as a `<p>`, which is shown as its source is, with what 
 hidden. The type is the one a list's items have (LISTS-2.5): an `<interval>` is a type of its own,
 not a math, so `componentType="math"` doesn't gather it. Every number is a math, and a math whose
 value is a number is a number, so a collect of maths gathers numbers too, and a collect of numbers
-those maths (VALUES-1.8). Lists can't be gathered, as a collect of them would be a list of lists
-(LISTS-2.11): `componentType="list"`, or one of the typed list tags (`mathList`, `numberList`, …),
-is an error at the attribute. To gather the entries of the lists in `x`, name their type
-(`componentType="math"`).
+those maths (VALUES-1.8). So `componentType="integer"` is an error at the attribute, which suggests
+`number`, as it is on a list (LISTS-2.8). A tag that computes one value, such as a `<sum>`, a
+`<max>` or an `<and>`, has its value's type, as among a list's items: a collect of maths or of
+numbers gathers the `3` of `<sum>1 2</sum>`, and a collect of booleans what an `<and>` gives. What
+is written inside one is part of that value, and isn't gathered (VALUES-1.5). Lists can't be
+gathered, as a collect of them would be a list of lists (LISTS-2.11): `componentType="list"`, or one
+of the typed list tags (`mathList`, `numberList`, …), is an error at the attribute. To gather the
+entries of the lists in `x`, name their type (`componentType="math"`).
 
 ```yaml case
 name: points from two graphs, an extend among them, in document order
@@ -177,6 +181,50 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "componentType=\"numberList\""'
+```
+
+```yaml case
+name: a tag that computes one value is gathered as that value, and what is written in it isn't
+principle: [VALUES-1.5, LISTS-2.5]
+doenetML: |
+    <p name="s"><sum><number>1</number> <math>2</math></sum> <mean>4 6</mean> <max>3 9</max> <product>2 x</product> <count>1 2</count> <and>true false</and></p>
+    <p name="p"><collect componentType="number" from="$s"/>|<collect componentType="math" from="$s"/>|<collect componentType="boolean" from="$s"/></p>
+expect:
+    showsOf: [{ name: p, shows: "3, 5, 9, 2|3, 5, 9, 2 x, 2|false" }]
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "the numbers written in a sum and the like are gathered, and no value computed"
+        fails:
+            - 'after the load: p shows'
+    js:
+        ref: "#5975"
+        reason: "what is written in a sum is gathered, not its value"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a collect of integers is an error at its componentType
+principle: VALUES-1.8
+doenetML: |
+    <p name="s"><integer>4</integer> <number>3</number></p><p name="p">a<collect componentType="integer" from="$s"/>b</p>
+expect:
+    showsOf: [{ name: p, shows: "a⟦⟧b" }]
+    diagnostics: [{ level: error, marks: componentType="integer" }]
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "no error: it gathers each `<integer>`"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "componentType=\"integer\""'
+    js:
+        ref: "#5975"
+        reason: "no error: it gathers each `<integer>`"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "componentType=\"integer\""'
 ```
 
 ### collect.inside-source: a collect written inside what it gathers from is an error at its `from`
