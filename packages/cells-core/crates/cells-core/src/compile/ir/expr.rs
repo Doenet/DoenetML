@@ -881,16 +881,15 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
 ///
 /// It also reads the names the engine evaluates a closed expression with
 /// (math-expressions' `mathjs_constant`, the scope the JavaScript library
-/// evaluated in): `E`, `LN2`, `SQRT2` and the like, so `1E-3 + 2` is
-/// `1·E − 3 + 2`, as the engine reads it.
+/// evaluated in): `LN2`, `SQRT2` and the like, but `E`.
 pub(crate) fn named_constant(name: &str) -> Option<f64> {
     match name {
         "e" => Some(std::f64::consts::E),
         "\u{3c0}" => Some(std::f64::consts::PI),
         "infinity" | "Infinity" => Some(f64::INFINITY),
         // The engine's parser splits `PI` into `P·I`, so text never names
-        // that one.
-        "PI" => None,
+        // that one. `E` is a letter (math.scientific-notation, #4833).
+        "PI" | "E" => None,
         _ => math_expressions::expr::sym::mathjs_constant(name).filter(|v| !v.is_nan()),
     }
 }

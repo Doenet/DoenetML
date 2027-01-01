@@ -1018,11 +1018,6 @@ expectedFailures:
         reason: "left as written"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4835"
-        reason: "left as written"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1033,11 +1028,6 @@ expect:
     shows: '3.1|1234.6|3|3.1|\operatorname{round}( x, 1 )'
 expectedFailures:
     js:
-        ref: "#4832"
-        reason: "left as written; NaN in a number"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#4832"
         reason: "left as written; NaN in a number"
         fails:
@@ -1100,11 +1090,6 @@ doenetML: <p><number>E</number>|<number>E+1</number>|<isNumber>E</isNumber>|<mat
 expect: { shows: "NaN|NaN|false|2 E|NaN" }
 expectedFailures:
     js:
-        ref: "#4833"
-        reason: "E is Euler's number"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#4833"
         reason: "E is Euler's number"
         fails:

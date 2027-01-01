@@ -33,7 +33,7 @@ fn one_a_reader_enters_is_an_info_given_once() {
 
 #[test]
 fn a_number_is_neither() {
-    for angles in ["0", "45deg, pi/3, sqrt(2), 1E-1, 3*pi/4", "$m", "$m/2, 1"] {
+    for angles in ["0", "45deg, pi/3, sqrt(2), 0.1, 3*pi/4", "$m", "$m/2, 1"] {
         assert!(codes(angles).is_empty(), "{angles}: {:?}", codes(angles));
     }
 }

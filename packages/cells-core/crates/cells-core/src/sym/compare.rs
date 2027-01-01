@@ -343,11 +343,13 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
     } else if opts.syntactic {
         (a.clone(), b.clone())
     } else {
-        // Sums of vectors and multiples of them, as their entries.
-        (
-            me::perform_vector_matrix_additions_scalar_multiplications(a),
-            me::perform_vector_matrix_additions_scalar_multiplications(b),
-        )
+        // What the engine leaves as written (`round(2.718, 2)`) at its
+        // value, and sums of vectors and multiples of them as their entries.
+        let of = |e: &Expr| {
+            let worked = super::engine::worked_out(e);
+            me::perform_vector_matrix_additions_scalar_multiplications(worked.as_ref().unwrap_or(e))
+        };
+        (of(a), of(b))
     };
     let (a, b) = if opts.case_insensitive {
         (lower_case_symbols(&a), lower_case_symbols(&b))

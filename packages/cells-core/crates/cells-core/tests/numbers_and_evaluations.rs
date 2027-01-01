@@ -170,7 +170,8 @@ fn a_math_keeps_min_and_max_as_written() {
 
 /// CORE-REQUESTS row 195: a `<number>` evaluates the engine's functions of
 /// numbers as the current core does, over literals and references; `log(x,
-/// b)` and `round(x, n)` are kept as written, so NaN as a number; `log(0)`
+/// b)` is kept as written, so NaN as a number, and `round(x, n)` is to `n`
+/// decimal places (math.functions, #4832); `log(0)`
 /// is NaN, a math's number too; and a formula keeps `round`, `floor`, `min`
 /// and `max` as written.
 #[test]
@@ -187,7 +188,7 @@ fn the_engines_functions_are_evaluated_in_a_number() {
         text(&doc, "p"),
         "0.843|0.549|0.481|1.32|0.464|20|10|-2|120|3.14|3|0"
     );
-    assert_eq!(text(&doc, "q"), "NaN|NaN|NaN|10|120|NaN|NaN");
+    assert_eq!(text(&doc, "q"), "NaN|NaN|2.35|10|120|NaN|NaN");
     // A formula and a math keep them as written: the engine's to read.
     assert_eq!(text(&doc, "r"), "4.5|round(x)|log(8, 2)|erf(1)");
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());

@@ -238,8 +238,11 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
             return evaluate_to_constant(&me::substitute(&plain, &dollar));
         }
     }
-    if let Some(snapped) = snapped(e, &HashMap::new()) {
+    if let Some(snapped) = snapped(e, &HashMap::new(), false) {
         return evaluate_to_constant(&snapped);
+    }
+    if names_capital_e(e) {
+        return None;
     }
     if exp_below_floor(e) {
         me::evaluate_fast_f64(e, &HashMap::new())
@@ -248,8 +251,31 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
     }
 }
 
-/// Whether `e` applies `floor` or `ceil`.
-fn rounds(e: &Expr) -> bool {
+/// Whether `e` names the letter `E`, which has no numerical value
+/// (math.scientific-notation, #4833), though the engine reads it as `e`.
+fn names_capital_e(e: &Expr) -> bool {
+    match e {
+        Expr::Sym(s) => *s == me::Sym::new("E"),
+        Expr::Num(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Apply(_, xs) | Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) => {
+            xs.iter().any(names_capital_e)
+        }
+        Expr::Div(a, b) | Expr::Pow(a, b) => names_capital_e(a) || names_capital_e(b),
+        Expr::Neg(x) => names_capital_e(x),
+        _ => e.children().into_iter().any(names_capital_e),
+    }
+}
+
+/// Whether `e` applies a function [`snapped`] may work out, by its `exact`.
+/// By hand for the common shapes, which allocate nothing: every constant
+/// the core folds is walked.
+fn works_out(e: &Expr, exact: bool) -> bool {
+    let go = |e: &Expr| works_out(e, exact);
     match e {
         Expr::Num(_)
         | Expr::Sym(_)
@@ -258,55 +284,180 @@ fn rounds(e: &Expr) -> bool {
         | Expr::RootOf { .. }
         | Expr::Blank
         | Expr::Ldots => false,
-        Expr::Apply(f, xs) => is_floor_or_ceil(f) || xs.iter().any(rounds),
-        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) => xs.iter().any(rounds),
-        Expr::Div(a, b) | Expr::Pow(a, b) => rounds(a) || rounds(b),
-        Expr::Neg(x) => rounds(x),
-        _ => e.children().into_iter().any(rounds),
+        Expr::Apply(f, xs) => {
+            let here = match Snapped::named(f) {
+                Some(Snapped::Floor | Snapped::Ceil) => true,
+                Some(Snapped::Round) => exact || xs.len() == 2,
+                Some(Snapped::Count) => xs.iter().any(is_one_argument),
+                Some(_) => exact,
+                None => false,
+            };
+            here || xs.iter().any(go)
+        }
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) => xs.iter().any(go),
+        Expr::Div(a, b) | Expr::Pow(a, b) => go(a) || go(b),
+        Expr::Neg(x) => go(x),
+        _ => e.children().into_iter().any(go),
     }
 }
 
-fn is_floor_or_ceil(f: &Expr) -> bool {
-    matches!(f, Expr::Sym(s) if *s == me::Sym::new("floor") || *s == me::Sym::new("ceil"))
+thread_local! {
+    /// The names of the functions of [`Snapped`]: the engine numbers names
+    /// thread by thread.
+    static SNAPPED: [(me::Sym, Snapped); 8] = [
+        ("floor", Snapped::Floor),
+        ("ceil", Snapped::Ceil),
+        ("round", Snapped::Round),
+        ("count", Snapped::Count),
+        ("min", Snapped::Min),
+        ("max", Snapped::Max),
+        ("abs", Snapped::Abs),
+        ("sign", Snapped::Sign),
+    ]
+    .map(|(name, f)| (me::Sym::new(name), f));
 }
 
-/// `e` with each `floor` and `ceil` of a value within roundoff of a whole
-/// number as that number (`floor(0.29*100)` is 29), as
-/// [`crate::program::snap_to_integer`] takes one (math.functions, #4736),
-/// the symbols of `at` at their values. None where there is no such one.
-fn snapped(e: &Expr, at: &HashMap<String, f64>) -> Option<Expr> {
-    fn snap(e: &mut Expr, at: &HashMap<String, f64>) -> bool {
+/// A function [`snapped`] works out.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Snapped {
+    Floor,
+    Ceil,
+    Round,
+    Count,
+    Min,
+    Max,
+    Abs,
+    Sign,
+}
+
+impl Snapped {
+    /// The one `f` is the name of.
+    fn named(f: &Expr) -> Option<Snapped> {
+        let Expr::Sym(s) = f else { return None };
+        SNAPPED.with(|names| names.iter().find(|(name, _)| name == s).map(|&(_, f)| f))
+    }
+
+    /// This function of `xs`, whose values are `v`: of exact numbers, where
+    /// it is exact (`floor(pi)` is 3, `max(pi, 3)` is π), else None. One so
+    /// near a whole number, or near another, that roundoff would decide is
+    /// left as written.
+    fn of_exact(self, xs: &[Expr], v: &[f64]) -> Option<Expr> {
+        const NEAR: f64 = 1e-12;
+        let apart = |a: f64, b: f64| (a - b).abs() > NEAR * a.abs().max(b.abs()).max(1.0);
+        // The engine works out one of numbers itself.
+        if v.iter().any(|v| !v.is_finite()) || xs.iter().all(|x| matches!(x, Expr::Num(_))) {
+            return None;
+        }
+        let whole =
+            |v: f64, to: f64| (apart(v, v.round()) && v.abs() < 1.0 / NEAR).then(|| number(to));
+        match (self, xs, v) {
+            (Snapped::Floor, _, &[v]) => whole(v, v.floor()),
+            (Snapped::Ceil, _, &[v]) => whole(v, v.ceil()),
+            (Snapped::Round, _, &[v]) => {
+                apart((v - v.floor()).abs(), 0.5).then(|| number(v.round() + 0.0))
+            }
+            (Snapped::Abs, [x], &[v]) if apart(v, 0.0) => Some(match x {
+                _ if v > 0.0 => x.clone(),
+                Expr::Neg(x) => (**x).clone(),
+                x => Expr::Neg(Box::new(x.clone())),
+            }),
+            (Snapped::Sign, _, &[v]) if apart(v, 0.0) => Some(number(v.signum())),
+            (Snapped::Min | Snapped::Max, [_, _, ..], v) => {
+                let before = |a: f64, b: f64| if self == Snapped::Min { a < b } else { a > b };
+                let at = (0..v.len()).reduce(|a, b| if before(v[b], v[a]) { b } else { a })?;
+                let alone = (0..v.len()).all(|i| i == at || xs[i] == xs[at] || apart(v[i], v[at]));
+                alone.then(|| xs[at].clone())
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Whether `e` has entries but is one argument of a function: a tuple or an
+/// array (LISTS-1.7).
+fn is_one_argument(e: &Expr) -> bool {
+    use me::expr::SeqKind as K;
+    matches!(e, Expr::Seq(k, _) if !matches!(k, K::List | K::Set))
+}
+
+/// `e` with what the engine leaves of a value worked out ([`snapped`]).
+pub(super) fn worked_out(e: &Expr) -> Option<Expr> {
+    snapped(e, &HashMap::new(), false)
+}
+
+/// `e` with what the engine leaves, or works out otherwise, worked out, the
+/// symbols of `at` at their values (math.functions); None where there is
+/// nothing such:
+///
+/// - each `floor` and `ceil` of a value within roundoff of a whole number
+///   as that number (`floor(0.29*100)` is 29), as
+///   [`crate::program::snap_to_integer`] takes one (#4736);
+/// - each `round` to a number of decimal places (#4832);
+/// - each `count` with a tuple among its arguments, one each (#4837);
+/// - where `exact`, as for a full simplify, each function of exact numbers
+///   whose value is exact ([`Snapped::of_exact`], #4835).
+fn snapped(e: &Expr, at: &HashMap<String, f64>, exact: bool) -> Option<Expr> {
+    fn of(f: &Expr, xs: &[Expr], at: &HashMap<String, f64>, exact: bool) -> Option<Expr> {
+        let f = Snapped::named(f)?;
+        let value = |x: &Expr| match names_capital_e(x) && !at.contains_key("E") {
+            true => f64::NAN,
+            false => real(me::evaluate_fast_f64(x, at)),
+        };
+        match (f, xs) {
+            (Snapped::Count, xs) if xs.iter().any(is_one_argument) => {
+                return Some(number(xs.len() as f64));
+            }
+            (Snapped::Round, [x, n]) => {
+                let (v, n) = (value(x), value(n));
+                let n = Some(n).filter(|n| n.is_finite() && n.fract() == 0.0)?;
+                // An exact number that is no fraction is not replaced.
+                return v
+                    .is_finite()
+                    .then(|| number(crate::program::round_to_decimals(v, n)));
+            }
+            (Snapped::Floor | Snapped::Ceil, [x]) => {
+                let v = value(x);
+                let whole = crate::program::snap_to_integer(v, |_| f64::NAN);
+                if !whole.is_nan() && whole != v {
+                    return Some(number(whole));
+                }
+            }
+            _ => {}
+        }
+        if !exact {
+            return None;
+        }
+        f.of_exact(xs, &xs.iter().map(value).collect::<Vec<_>>())
+    }
+    fn snap(e: &mut Expr, at: &HashMap<String, f64>, exact: bool) -> bool {
         // Every one is walked, the inner ones first.
-        let all = |xs: &mut Vec<Expr>| xs.iter_mut().fold(false, |any, x| snap(x, at) | any);
+        let go = |x: &mut Expr| snap(x, at, exact);
+        let all = |xs: &mut Vec<Expr>| xs.iter_mut().fold(false, |any, x| go(x) | any);
         match e {
             Expr::Apply(f, xs) => {
                 let any = all(xs);
-                if let [x] = xs.as_slice()
-                    && is_floor_or_ceil(f)
-                {
-                    let v = real(me::evaluate_fast_f64(x, at));
-                    let whole = crate::program::snap_to_integer(v, |_| f64::NAN);
-                    if !whole.is_nan() && whole != v {
-                        *e = number(whole);
-                        return true;
+                match of(f, xs, at, exact) {
+                    Some(worked) => {
+                        *e = worked;
+                        true
                     }
+                    None => any,
                 }
-                any
             }
             Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::And(xs) | Expr::Or(xs) => {
                 all(xs)
             }
             Expr::Relation { operands, .. } => all(operands),
-            Expr::Div(a, b) | Expr::Pow(a, b) | Expr::Index(a, b) => snap(a, at) | snap(b, at),
-            Expr::Neg(x) | Expr::Not(x) => snap(x, at),
+            Expr::Div(a, b) | Expr::Pow(a, b) | Expr::Index(a, b) => go(a) | go(b),
+            Expr::Neg(x) | Expr::Not(x) => go(x),
             _ => false,
         }
     }
-    if !rounds(e) {
+    if !works_out(e, exact) {
         return None;
     }
     let mut out = e.clone();
-    snap(&mut out, at).then_some(out)
+    snap(&mut out, at, exact).then_some(out)
 }
 
 /// Makes each product and quotient in `e` that a factor 0 makes 0 that 0,
@@ -3059,7 +3210,7 @@ impl Engine {
     /// `h` simplified.
     pub fn simplify(&mut self, h: Handle) -> Handle {
         let e = &self.exprs[h.index()];
-        let e = me::simplify(snapped(e, &HashMap::new()).as_ref().unwrap_or(e));
+        let e = me::simplify(snapped(e, &HashMap::new(), true).as_ref().unwrap_or(e));
         self.push(e)
     }
 
@@ -3082,7 +3233,7 @@ impl Engine {
             }
         }
         let e = &self.exprs[h.index()];
-        let e = snapped(e, &HashMap::new()).unwrap_or_else(|| e.clone());
+        let e = snapped(e, &HashMap::new(), true).unwrap_or_else(|| e.clone());
         let e = if expand { me::expand(&e) } else { e };
         let e = me::simplify_with(&e, &set);
         self.push(e)
@@ -3231,7 +3382,7 @@ impl Engine {
                 Expr::Blank
             } else {
                 number(real(me::evaluate_fast_f64(
-                    snapped(e, &b).as_ref().unwrap_or(e),
+                    snapped(e, &b, false).as_ref().unwrap_or(e),
                     &b,
                 )))
             }
@@ -4010,7 +4161,10 @@ impl Engine {
             Some((name, x)) => {
                 let mut b = HashMap::with_capacity(1);
                 b.insert(name.to_string(), x);
-                let snapped = snapped(e, &b);
+                if names_capital_e(e) && name != "E" {
+                    return f64::NAN;
+                }
+                let snapped = snapped(e, &b, false);
                 let e = snapped.as_ref().unwrap_or(e);
                 let mut v = [real(me::evaluate_fast_f64(e, &b))];
                 self.real_where_nan(h, name, &[x], &mut v);
