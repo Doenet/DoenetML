@@ -2961,7 +2961,7 @@ fn nested_document_lang(d: &Dast, n: NodeId) -> Result<()> {
 /// Mark every attribute of element `n` and of the elements inside it read:
 /// an element left out is not made, so the unread-attribute check doesn't
 /// report what it writes.
-fn mark_read(d: &Dast, n: NodeId) {
+pub(in crate::compile) fn mark_read(d: &Dast, n: NodeId) {
     let mut stack = vec![n];
     while let Some(n) = stack.pop() {
         if d.kind(n) != NodeKind::Element {

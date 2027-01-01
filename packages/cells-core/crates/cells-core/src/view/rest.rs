@@ -813,6 +813,10 @@ fn parsons_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     let max_indent = r.num(c, "maxIndent");
     let ids: Vec<Value> = shown.iter().map(|&b| r.id_of(b).into()).collect();
+    // What a move is announced by, as the current core's `blocks[].text`.
+    let texts: Vec<String> = (shown.iter())
+        .map(|&b| super::matching::item_text(r.doc, b))
+        .collect();
     let layout = if r.text(c, "layout") == "horizontal" {
         "horizontal"
     } else {
@@ -830,6 +834,7 @@ fn parsons_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         c,
         [
             ("blocks", ids.into()),
+            ("blockTexts", texts.into()),
             ("initialOrder", (1..=n).collect::<Vec<_>>().into()),
             ("allSolutionOrder", order.into()),
             ("allSolutionIndents", indents.into()),
@@ -920,6 +925,22 @@ pub(crate) fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
     false
 }
 
+/// Whether `to` is an address a link may go to: not empty, not a reference
+/// to what isn't there (`$x`), and not one a browser runs as a script or
+/// makes a page of (it skips spaces and control characters in the scheme).
+fn is_address(to: &str) -> bool {
+    let plain: String = to
+        .chars()
+        .filter(|ch| !ch.is_whitespace() && !ch.is_control())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    !plain.is_empty()
+        && !plain.starts_with('$')
+        && !["javascript:", "vbscript:", "data:"]
+            .iter()
+            .any(|scheme| plain.starts_with(scheme))
+}
+
 /// The element a ref's `to` names: the component the core resolved where
 /// the ref is written (#2947); none for a web address, or a reference
 /// that names nothing.
@@ -933,15 +954,14 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .and_then(|t| t.strip_prefix("doenet:"))
         .map(|rest| rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len())))
         .map(|(id, postfix)| (id.to_string(), postfix.to_string()));
-    // A web address, or a fragment of this page (`#n`), which the current
-    // core sends as written.
+    let target = r.doc.components.link_target(c);
+    // Any other address as written, as the current core sends it: a web
+    // address, a mail or telephone one, one relative to the page, or a
+    // fragment of it (`#n`).
     let url = to
-        .filter(|t| t.starts_with("http:") || t.starts_with("https:") || t.starts_with('#'))
+        .filter(|t| target.is_none() && activity.is_none() && is_address(t))
         .map_or(Value::Null, Value::from);
-    let target = r
-        .doc
-        .components
-        .link_target(c)
+    let target = target
         .and_then(|t| r.id_of(t))
         .map_or(Value::Null, Value::from);
     let mut out = props([
@@ -955,6 +975,8 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             "createButton",
             super::graph::flag_or(r.doc, c, "createButton", false).into(),
         ),
+        // A button that is disabled can't be pressed; a link stays one.
+        ("disabled", (r.kept_prop(c, "disabled") == Some(1.0)).into()),
     ]);
     if let Some((id, postfix)) = activity {
         out.insert("activityId".into(), id.into());

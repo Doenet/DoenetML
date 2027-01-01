@@ -99,11 +99,78 @@ impl SpatialRead {
     }
 }
 
+/// The steps of plan `p` read from `by` templates further down, the plans
+/// of the cells their indices read too.
+fn steps_from_below(ar: &mut Arenas, p: RefId, by: u32) -> Vec<Step> {
+    let steps = ar.refs[p.index()].steps.clone();
+    if by == 0 {
+        return steps;
+    }
+    (steps.iter())
+        .map(|step| match step.shifted(by) {
+            Step::Iter(ix) => Step::Iter(cells_from_below(ar, ix, by)),
+            Step::Item(c, ix) => Step::Item(c, cells_from_below(ar, ix, by)),
+            other => other,
+        })
+        .collect()
+}
+
+/// Index `ix` with the plan of each cell it reads made from `by` templates
+/// further down ([`steps_from_below`]).
+fn cells_from_below(ar: &mut Arenas, mut ix: IndexPlan, by: u32) -> IndexPlan {
+    for term in &mut ix.terms {
+        if let IndexTerm::Cell(p, _) = term {
+            let mut plan = ar.refs[p.index()].clone();
+            plan.steps = steps_from_below(ar, *p, by);
+            plan.hops += by;
+            for entry in &mut plan.entries {
+                let Step::Item(_, index) =
+                    Step::Item(Collection::Items, entry.index.clone()).shifted(by)
+                else {
+                    unreachable!("an item's step is one shifted");
+                };
+                entry.index = cells_from_below(ar, index, by);
+            }
+            *p = ar.push_ref(plan);
+        }
+    }
+    ix
+}
+
 /// Reference plans: name lookup through template scopes and `$a.b[k].c` paths,
 /// run by outlining, parsing and planning (ADR 0031, "Code more than one stage
 /// runs"). Writes only the reference arena.
 impl<'a> SourceReader<'a> {
-    /// A copy of plan `p` naming `prop` instead of its own (`$l` -> `$l.x2`).
+    /// Where `steps`, from template `t`, end, when they go through elements
+    /// and iterations to one, or to an entry of one that orders components:
+    /// the template it is in, and the element, the one component of an
+    /// iteration where it holds one. None for any other path.
+    fn named_by_steps(
+        &self,
+        t: TemplateId,
+        steps: &[Step],
+    ) -> Option<(TemplateId, Option<ElemId>)> {
+        let (mut t, mut at) = (t, None);
+        for (i, step) in steps.iter().enumerate() {
+            match step {
+                Step::Elem(x) => at = Some(*x),
+                Step::Iter(_) => {
+                    let Body::Repeat { template } = self.outlined(t).elems[at?.index()].body else {
+                        return None;
+                    };
+                    t = template;
+                    at = self.one_elem(t);
+                }
+                Step::Item(Collection::Items, _) if i + 1 == steps.len() => {}
+                _ => return None,
+            }
+        }
+        (!steps.is_empty()).then_some((t, at))
+    }
+
+    /// A copy of plan `p` naming `prop` instead of its own (`$l` -> `$l.x2`);
+    /// a private one, which no reference names, by its position
+    /// ([`PropDef::private`](crate::components::PropDef::private)).
     pub(in crate::compile) fn plan_with_prop(
         &self,
         ar: &mut Arenas,
@@ -111,7 +178,15 @@ impl<'a> SourceReader<'a> {
         p: RefId,
         prop: &'static str,
     ) -> Result<RefId> {
-        let named = self.prop_named(ar, t, p, prop)?;
+        let private = |ty: ComponentType| {
+            let at = ty.prop_index(prop)?;
+            let sel = PropSel::At(PropAt::Position(at));
+            (ty.prop_defs()[at].private).then(|| RefProp::of(ty, sel))
+        };
+        let named = match self.ref_target_type(ar, t, p).ok().flatten() {
+            Some(ty) if let Some(private) = private(ty) => Some(private),
+            _ => self.prop_named(ar, t, p, prop)?,
+        };
         let mut plan = ar.refs[p.index()].clone();
         plan.prop = named;
         plan.display = RefDisplay::Prop(Box::new(plan.display), prop);
@@ -10192,8 +10267,9 @@ impl<'a> SourceReader<'a> {
                             item_of = Some((cur_t, e, x));
                         }
                         // An item written as a reference: what it names,
-                        // from the list, where that is an element of the
-                        // same template the path is in.
+                        // from the list: an element of the template the
+                        // path is in, an iteration of a repeat there, or an
+                        // entry of what orders components (#5331).
                         Some(Child::Macro(id)) => {
                             let node = self.outlined(cur_t).ref_children[id.index()].node;
                             let q = self.plan_ref_naming(ar, cur_t, e, node)?;
@@ -10202,14 +10278,22 @@ impl<'a> SourceReader<'a> {
                                 && plan.prop.is_none()
                                 && plan.entries.is_empty()
                                 && steps.iter().all(|s| matches!(s, Step::Elem(_)));
-                            let Some(&Step::Elem(x)) = plan.steps.last().filter(|_| plain) else {
+                            let named = plain
+                                .then(|| self.named_by_steps(cur_t, &plan.steps))
+                                .flatten();
+                            let Some((into, x)) = named else {
                                 return Err(Error::Unsupported(format!(
                                     "'${display}' names an item of a <list> that is a reference to no one component"
                                 )));
                             };
-                            steps = plan.steps.clone();
-                            at = At::Elem(x);
-                            item_of = Some((cur_t, e, x));
+                            // Its indices are read from where the list is.
+                            steps = steps_from_below(ar, q, hops);
+                            item_of = x.map(|x| (cur_t, e, x));
+                            at = match (steps.last(), x) {
+                                (Some(Step::Iter(_)), _) | (_, None) => At::Iteration,
+                                (_, Some(x)) => At::Elem(x),
+                            };
+                            cur_t = into;
                         }
                         // Past its items (DIAGNOSTICS-2.7).
                         _ => {

@@ -1914,6 +1914,10 @@ impl ComponentType {
         if self.prop_index("componentMissing") == Some(pi) {
             return Some(SentIfGiven::Unless(0.0));
         }
+        // A ref drawn as a button is one that can't be pressed (#3350).
+        if self == ComponentType::Ref && self.hold_prop(DISABLED) == Some(pi) {
+            return Some(SentIfGiven::Unless(0.0));
+        }
         self.anchor_props()?;
         if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
             return Some(SentIfGiven::Unless(0.0));

@@ -49,10 +49,10 @@ pub enum Pieces {
     Numeric,
     /// A piecewise function's, each on what of the domain is its own.
     Piecewise,
-    /// A piecewise function's, each piece followed by a cell that says
-    /// whether it is itself a piecewise function, whose pieces are then
-    /// searched in its place, each on what of the domain is the piece's
-    /// (#5209). An interpolated piece is not: as the current core's, its
+    /// A piecewise function's, each piece followed by a cell, the scale of
+    /// its own search (its `xScale`, #5349), negative where it is itself a
+    /// piecewise function, whose pieces are then searched in its place,
+    /// each on what of the domain is the piece's (#5209). An interpolated piece is not: as the current core's, its
     /// formula, none, is all the search has of it.
     Nested,
     /// A spline's (an interpolated function's): a piecewise function's
@@ -720,6 +720,8 @@ fn finalize(
 struct Piece<'a> {
     formula: Formula<'a>,
     domain: &'a [f64],
+    /// Its search's scale.
+    scale: f64,
 }
 
 /// A piecewise function's value at `x` (`returnPiecewiseNumericalFunction
@@ -769,7 +771,7 @@ fn piecewise_minima(pieces: &mut [Piece<'_>], d: &[f64], xscale: f64, spline: bo
             }
             let closed = |v: bool| if v { 1.0 } else { 0.0 };
             let cells = [lo, hi, closed(lo_in), closed(hi_in)];
-            let dom = Domain::of(&cells, true, xscale);
+            let dom = Domain::of(&cells, true, p.scale);
             let found = formula_minima(&mut p.formula, dom, GRID, 0);
             let found = beyond_the_grid(&mut p.formula, &cells, dom, found);
             let mut minima = found.local;
@@ -845,19 +847,30 @@ fn piecewise_minima(pieces: &mut [Piece<'_>], d: &[f64], xscale: f64, spline: bo
 /// [`PIECE_CELLS`] per piece, as [`SymKind::EvalFunction`](crate::program::SymKind::EvalFunction)
 /// reads one), or its maxima when `max`: a `<function>`'s one piece
 /// searched on its domain, or, when `piecewise`, a piecewise function's
-/// pieces. None for a piece with no expression or variable.
-pub(crate) fn search(engine: &mut Engine, f: &[f64], xscale: f64, max: bool, of: Pieces) -> Minima {
+/// pieces, each to its own scale of `scales` where that has any. None for a
+/// piece with no expression or variable.
+pub(crate) fn search(
+    engine: &mut Engine,
+    f: &[f64],
+    xscale: f64,
+    scales: &[f64],
+    max: bool,
+    of: Pieces,
+) -> Minima {
     let piecewise = !matches!(of, Pieces::One | Pieces::Numeric);
     let sign = if max { -1.0 } else { 1.0 };
-    let xscale = if xscale.is_finite() && xscale > 0.0 {
-        xscale
-    } else {
-        1.0
+    let usable = |scale: f64| {
+        if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            1.0
+        }
     };
+    let xscale = usable(xscale);
     let (d, cells) = f.split_at(DOMAIN_CELLS);
     let engine = RefCell::new(engine);
     let mut pieces = Vec::new();
-    for p in cells.as_chunks::<PIECE_CELLS>().0 {
+    for (k, p) in cells.as_chunks::<PIECE_CELLS>().0.iter().enumerate() {
         let (Some(e), Some(var)) = (
             handle(p[0]),
             handle(p[1]).and_then(|v| engine.borrow().symbol(v)),
@@ -872,6 +885,7 @@ pub(crate) fn search(engine: &mut Engine, f: &[f64], xscale: f64, max: bool, of:
         pieces.push(Piece {
             formula: Formula::new(&e, &var, sign, of == Pieces::Numeric, applied),
             domain: &p[2..],
+            scale: scales.get(k).map_or(xscale, |&s| usable(s)),
         });
     }
     let found = if piecewise {

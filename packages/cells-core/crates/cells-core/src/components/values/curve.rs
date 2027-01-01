@@ -1170,6 +1170,20 @@ pub(crate) fn evaluated_as(
     Ok(evaluated_named(ctx, p)?.map(|(_, _, evaluated)| evaluated))
 }
 
+/// The private `xscale` of the function `nodes` names alone.
+fn scale_named(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Result<Option<Source>> {
+    let [Token::Cell(p)] = ctx.math_tokens(nodes)?.0[..] else {
+        return Ok(None);
+    };
+    let Some((p, ty)) = function_and_type(ctx, p)? else {
+        return Ok(None);
+    };
+    if !ty.prop_defs().iter().any(|d| d.name == "xscale") {
+        return Ok(None);
+    }
+    Ok(Some(Source::reference(ctx.with_prop(p, "xscale")?)))
+}
+
 /// The variables of the function `nodes` names alone, where its DoenetML
 /// writes them ([`PlanCtx::referent_variables`]).
 fn inherited_variables(
@@ -1737,8 +1751,15 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let at = Props::PORTS;
     let mt = ctx.math_text(&nodes)?;
     let is_function = differentiated == Differentiated::No;
-    let xscale =
-        Wire::attr(attr::xscale, attrs.xscale.clone()).unwrap_or_else(|| Wire::constant(1.0));
+    let xscale = match Wire::attr(attr::xscale, attrs.xscale.clone()) {
+        Some(written) => written,
+        // A function made from a function seeks its extrema as far as that
+        // one does (#5349).
+        None if is_function && !ctx.extends() => {
+            scale_named(ctx, &nodes)?.map_or_else(|| Wire::constant(1.0), Wire::from)
+        }
+        None => Wire::constant(1.0),
+    };
     let yscale =
         Wire::attr(attr::yscale, attrs.yscale.clone()).unwrap_or_else(|| Wire::constant(1.0));
     // Given by points it passes through, maxima, minima or extrema: a

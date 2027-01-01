@@ -1601,6 +1601,7 @@ impl Reader<'_> {
             return Ok(children);
         }
         let d = self.dast;
+        let owner = tag;
         let mut content = Vec::new();
         for &n in kids {
             if self.is_not_content(n) {
@@ -1713,6 +1714,32 @@ impl Reader<'_> {
                         .copied()
                         .filter(|&c| !self.is_not_content(c)),
                 );
+                continue;
+            }
+            // Among a point's constraints, a tag none of them is does nothing,
+            // a warning at it, or an input an error at it, and the point is
+            // made of the rest (DIAGNOSTICS-2.1, REFERENCES-1.11, #5351).
+            if decl.kind == ChildrenKind::Math
+                && decl.groups.iter().any(|g| g.name == "constraints")
+                && !(decl.groups.iter())
+                    .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                crate::compile::stages::outline::mark_read(d, n);
+                if !self.report_input_in_value(ar, n) {
+                    let children = format!("`<{}>`", d.str(n));
+                    ar.warn_with(
+                        n,
+                        "doenet-w0107",
+                        &format!(
+                            "Invalid children for `<{owner}>`: Found invalid children: {children}"
+                        ),
+                        Vec::from([
+                            ("componentType", owner.to_string()),
+                            ("children", children.clone()),
+                            ("rowOfTabular", "false".to_string()),
+                        ]),
+                    );
+                }
                 continue;
             }
             let member = self.parse_member(ar, t, scope, n, decl, None)?;

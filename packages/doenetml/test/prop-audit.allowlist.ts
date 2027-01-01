@@ -20,6 +20,10 @@ export const UNREAD: Record<string, string> = {
         "an answer is named through its inputs and its check-work button, each with its own shortDescription; DoenetViewer answer.tsx does not read it",
     "aside.divisionType":
         "internal to the core, and DoenetViewer does not read it either",
+    "aside.sectionNumber":
+        "a list item's number, as the JavaScript core names it; division.tsx draws the same number from codeNumber",
+    "aside.titleChildName":
+        "a list item's title element, as the JavaScript core names it; division.tsx draws the same element from title",
     "aside.useListItemGridLayout":
         "read only for a list item that is neither boxed nor titled (division.tsx:232); the corpus's case is not one",
     "blockQuote.listItemInlineAlignment":
@@ -54,6 +58,10 @@ export const UNREAD: Record<string, string> = {
         "internal to the core, and DoenetViewer does not read it either",
     "division.numSubmissions":
         "internal to the core, and DoenetViewer does not read it either",
+    "division.sectionNumber":
+        "a list item's number, as the JavaScript core names it; division.tsx draws the same number from codeNumber",
+    "division.titleChildName":
+        "a list item's title element, as the JavaScript core names it; division.tsx draws the same element from title",
     "division.suppressAnswerSubmitButtons":
         "internal to the core, and DoenetViewer does not read it either",
     "document.numSubmissions":
@@ -135,6 +143,10 @@ export const UNREAD: Record<string, string> = {
     "pretzel.mode": "neither viewer reads it: the pretzel draws its own frame",
     "proof.divisionType":
         "internal to the core, and DoenetViewer does not read it either",
+    "proof.sectionNumber":
+        "a list item's number, as the JavaScript core names it; division.tsx draws the same number from codeNumber",
+    "proof.titleChildName":
+        "a list item's title element, as the JavaScript core names it; division.tsx draws the same element from title",
     "proof.useListItemGridLayout":
         "read only for a list item that is neither boxed nor titled (division.tsx:232); the corpus's case is not one",
     "round.draggable":

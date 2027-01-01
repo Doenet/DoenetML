@@ -13,7 +13,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Provider } from "react-redux";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
@@ -198,6 +198,11 @@ describe("a slider", () => {
         ]);
         expect(container.textContent).toContain("a = -3.14");
         expect(container.textContent).not.toContain("3.14159");
+        // A screen reader reads out the same, and never calls it invalid,
+        // as Chrome does where its own rounding of `from` is below `min`.
+        const range = container.querySelector("input[type=range]")!;
+        expect(range.getAttribute("aria-valuetext")).toBe("-3.14");
+        expect(range.getAttribute("aria-invalid")).toBe("false");
     });
 
     it("spans its ticks over a finite width, over a huge range too", async () => {
@@ -361,5 +366,46 @@ describe("a footnote", () => {
         );
         await act(async () => button.click());
         expect(live.textContent).toBe("");
+    });
+});
+
+describe("a Parsons problem", () => {
+    it("announces a move by the block's text, its math written out", async () => {
+        const container = await draw([
+            {
+                name: "parsons",
+                props: {
+                    label: "",
+                    labelHasLatex: false,
+                    // The document is element 0, the problem 1.
+                    blocks: [2],
+                    blockTexts: ["x¹⁰/x³"],
+                    initialOrder: [1],
+                    allSolutionOrder: [],
+                    allSolutionIndents: [],
+                    indentationGraded: false,
+                    maxIndent: 1,
+                    layout: "vertical",
+                    horizontalAlign: "left",
+                    disabled: false,
+                },
+                children: [{ name: "p", children: ["drawn"] }],
+            },
+        ]);
+        // Its renderer loads when first drawn.
+        const block = await vi.waitFor(async () => {
+            await act(async () => {});
+            const li = container.querySelector("li[tabindex='0']");
+            expect(li).not.toBeNull();
+            return li!;
+        });
+        await act(async () => {
+            block.dispatchEvent(
+                new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+            );
+        });
+        expect(container.textContent).toContain(
+            "Moved x¹⁰/x³ to solution position 1",
+        );
     });
 });

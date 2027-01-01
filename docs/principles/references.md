@@ -1539,7 +1539,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5340, #5093"
-        reason: "no error for a text, and another one, at the whole tag, for a boolean, a when, a point, a collect and a matrix whose row a repeat makes"
+        reason: "no error for a text, and another one, at the whole tag, for a boolean, a when, a collect and a matrix whose row a repeat makes"
         fails:
             - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<textInput/>"'
@@ -1547,7 +1547,6 @@ expectedFailures:
             - 'after the load: no error at "<textInput prefill=\"w\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"math\"><mathInput/></collect>"'
             - 'after the load: unexpected error cells-unsupported at "<boolean><booleanInput/></boolean>"'
-            - 'after the load: unexpected error cells-unsupported at "<point><mathInput/></point>"'
             - 'after the load: unexpected error cells-unsupported at "<when><textInput prefill=\"w\"/></when>"'
 ```
 
