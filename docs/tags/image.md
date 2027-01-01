@@ -15,28 +15,38 @@ with `renders` (`docs/tags/README.md`): its `width`, the CSS length it is drawn 
 
 **Statement.** An image is drawn at one of five sizes: `tiny` (70px), `small` (255px), `medium`
 (425px, the default), `large` (595px) and `full` (850px). `size` names one; `width`, as a length or
-a percentage of the full width, is drawn at the size nearest it, and one over `100%` is an error at the
-attribute, read as not written (DIAGNOSTICS-2.8). A width with no unit is in pixels, and one halfway
-between two sizes is drawn at the smaller, as a graph's is (graph.size). A reader can't change either
-through an input bound to it: the change is refused, as for a graph (ATTRIBUTES-2.1).
+a percentage of the full width, is drawn at the size nearest it, and one over `100%` is an error at
+the attribute, read as not written (DIAGNOSTICS-2.8). A width with no unit is in pixels, and one
+halfway between two sizes is drawn at the smaller, as a graph's is (graph.size). `$i.width` is the
+width it is drawn at, as a graph's is: `255px`. A reader can't change either through an input bound
+to it: the change is refused, as for a graph (ATTRIBUTES-2.1).
 
 ```yaml case
 name: an image's width and size aren't changed through an input
 principle: ATTRIBUTES-2.1
 doenetML: |
     <image name="i" width="255px" source="https://example.com/a.png" decorative/>
-    <mathInput name="w" bindValueTo="$i.width"/><textInput name="z" bindValueTo="$i.size"/>
-expect: { showsOf: [{ name: z, shows: "[small]" }], renders: { i: { width: 255px } } }
+    <textInput name="w" bindValueTo="$i.width"/><textInput name="z" bindValueTo="$i.size"/>
+expect: { showsOf: [{ name: w, shows: "[255px]" }, { name: z, shows: "[small]" }], renders: { i: { width: 255px } } }
 steps:
-    - { do: typeMath, name: w, value: "595", expect: { showsOf: [{ name: w, shows: "[255]" }, { name: z, shows: "[small]" }], renders: { i: { width: 255px } } } }
-    - { do: typeText, name: z, value: large, expect: { showsOf: [{ name: w, shows: "[255]" }, { name: z, shows: "[small]" }], renders: { i: { width: 255px } } } }
+    - { do: typeText, name: w, value: 595px, expect: { showsOf: [{ name: w, shows: "[255px]" }, { name: z, shows: "[small]" }], renders: { i: { width: 255px } } } }
+    - { do: typeText, name: z, value: large, expect: { showsOf: [{ name: w, shows: "[255px]" }, { name: z, shows: "[small]" }], renders: { i: { width: 255px } } } }
 expectedFailures:
     js:
         ref: "#4057"
-        reason: "the image takes the reader's size"
+        reason: "a text input doesn't take the width, and the image takes the reader's size"
         fails:
-            - "after step 1 (typeMath)"
-            - "after step 2 (typeText)"
+            - 'after the load: w shows'
+            - 'after the load: unexpected warning doenet-w0106'
+            - 'after step 1 (typeText)'
+            - 'after step 2 (typeText)'
+    cells:
+        ref: "#4057"
+        reason: "the width is a number, which a text input doesn't take"
+        fails:
+            - 'after the load: w shows'
+            - 'after the load: unexpected error cells-value-does-not-fit'
+            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue that the core API'
 ```
 
 ```yaml case

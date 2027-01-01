@@ -6174,7 +6174,7 @@ doenetML: |
 expect: { shows: "«a» «b», «c» «d», «e» «f» 3 [«a» «b»] «g» «h», «i» «j», «k» «l» «m» «n», «o» «p» 3 2" }
 steps:
     - do: load
-      variant: 2
+      variant: 3
       expect: { shows: "«≠a» «b2», «c2» «d2», «e2» «f2» 3 [«≠a» «b2»] «g2» «h2», «i2» «j2», «k2» «l2» «m2» «n2», «o2» «p2» 3 2" }
 expectedFailures:
     cells:
@@ -7383,8 +7383,17 @@ doenetML: |
     <p>$n.numItems $n2.numItems $n3.numItems $t.numItems $t[1]|$t3.numItems $t2.numItems $t2[1]|$b.numItems</p>
 expect:
     shows: "2, 3|1, 2|1, 2, 3|hello world, goodbye|a, b, c|f(a, b), g|true, false 2 2 3 2 hello world|3 2 f(a, b)|2"
-    diagnostics:
-        - { level: info, marks: '<list type="text" name="t2">f(a, b) g</list>', code: doenet-i0065 }
+expectedFailures:
+    cells:
+        ref: "#5979"
+        reason: "an info for an entry whose commas are inside brackets"
+        fails:
+            - 'after the load: unexpected info doenet-i0065'
+    js:
+        ref: "#5979"
+        reason: "an info for an entry whose commas are inside brackets"
+        fails:
+            - 'after the load: unexpected info doenet-i0065'
 ```
 
 ```yaml case
@@ -7969,13 +7978,12 @@ doenetML: |
     <p name="p">$pl.numItems $pl[1] | $ml.numItems $ml[1] | $tl.numItems $tl[1]</p>
 expect:
     showsOf: [{ name: p, shows: "2 (5, 6) | 2 \\langle 5, 6 \\rangle | 2 ⟨a,b⟩" }]
-    diagnostics: [{ level: info, marks: '<list type="text" name="tl">⟨a,b⟩ c</list>', code: doenet-i0065 }]
 expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "no info"
+    js:
+        ref: "#5979"
+        reason: "an info for an entry whose commas are inside brackets"
         fails:
-            - 'after the load: no info at "<list type=\"text\" name=\"tl\">⟨a,b⟩ c</list>"'
+            - 'after the load: unexpected info doenet-i0065'
 ```
 
 ```yaml case
@@ -9857,7 +9865,8 @@ name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always
   it, or, in a copy of what holds it, at the list as written. A list that isn't shown now, hidden
   with `hide` or in a case not shown, has the info too, at load (DIAGNOSTICS-2.9). Where a reader
   could type a comma into a text entry (a `<textInput>` in the list), the info is there whatever the
-  entry is at load. Text split at its commas, an entry with none, and a list shown without commas
+  entry is at load. Text split at its commas, an entry with none, one whose commas are all
+  inside brackets, which reads as one (a point, `(1, 2)`, or `f(a, b)`), and a list shown without commas
   (`displayWithCommas="false"`) give none.
 
 **Examples.**
@@ -9883,7 +9892,8 @@ so authors had no tag for a list of components.
 **Related.** LISTS-1.3, LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-2.1.
 
 **Status.** Known violations: #4653 (the cells core gives no info for a text entry holding a comma
-in a module copy's list, or one only the run knows), #4659 (the JavaScript core gives no info for a
+in a module copy's list, or one only the run knows), #5979 (both cores give it for an entry whose
+commas are all inside brackets), #4659 (the JavaScript core gives no info for a
 list hidden with `hide` until it is shown), #4622 (the JavaScript core's info names a `<textList>`
 `<list>`), #5317 (the cells core gives the hint for words for the name of a Greek letter or a
 function), #5316, #5320 and #5331 (the cells core: a list of objects written in a sort by a property
@@ -11771,26 +11781,12 @@ expect:
         - { name: w, shows: "a, b, 3, 4, 5, 6, true, (7, 8), [[1, 2]], L, 9, 10" }
         - { name: cr, shows: "a, b, 3, 4, 5, 6, true, (3, 4), (7, 8), 7, [[1, 2]], L, 9, 10, 11, 12, false, ＿" }
         - { name: wr, shows: "a, b, 3, 4, 5, 6, true, (3, 4), (7, 8), 7, [[1, 2]], L, 9, 10, 11, 12, false, ＿" }
-    diagnostics:
-        - { level: info, marks: '<list type="text" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
 expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "an info at the list for an entry holding a comma is missing"
+    js:
+        ref: "#5979"
+        reason: "an info for an entry whose commas are inside brackets"
         fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'after the load: unexpected info doenet-i0065'
 ```
 
 ```yaml case
@@ -11833,13 +11829,6 @@ expect:
         - { name: a, shows: "a, b, 7|a, b, 7" }
         - { name: cr, shows: "a, b, (5, 6)" }
         - { name: wr, shows: "a, b, (5, 6)" }
-    diagnostics:
-        - { level: info, marks: '<list type="text" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l <point>(3,4)</point> <vector>(5,6)</vector></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l <point>(3,4)</point> <vector>(5,6)</vector></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l">$rVector</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l $rVector</list>', code: doenet-i0065 }
 expectedFailures:
     js:
         ref: "#3254, #4977"
@@ -11850,23 +11839,11 @@ expectedFailures:
             - 'after the load: a shows'
             - 'after the load: cr shows'
             - 'after the load: wr shows'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
             - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><angle>7</angle></list>"'
             - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <angle>7</angle></list>"'
             - 'after the load: unexpected warning doenet-w0107 at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<vector>(5,6)</vector>"'
             - 'after the load: unexpected warning doenet-w0107 at "$rVector"'
-    cells:
-        ref: "#4653"
-        reason: "an info at the list for an entry holding a comma is missing"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
 ```
 
 ```yaml case
