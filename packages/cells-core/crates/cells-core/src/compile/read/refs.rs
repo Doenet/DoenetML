@@ -6142,7 +6142,8 @@ impl<'a> SourceReader<'a> {
         let list_ty = row.component_type;
         // Any other entry may have a style of its own, and one past the
         // last has none.
-        if style && !self.is_text_entry(rt, e, &plan.entries) {
+        let past = self.past_written_text(row, &plan.entries);
+        if style && !past && !self.is_text_entry(rt, e, &plan.entries) {
             return None;
         }
         if row.extend.is_some() {
@@ -6293,7 +6294,8 @@ impl<'a> SourceReader<'a> {
         let hidden = RefProp::named(list, if style { name } else { "hidden" })?;
         let plan = &mut ar.refs[r.index()];
         plan.node = m;
-        if of_list {
+        // Past the end there is no entry for the list's to be.
+        if of_list && !past {
             plan.entries.clear();
             plan.prop = Some(hidden);
         } else {
@@ -6308,6 +6310,26 @@ impl<'a> SourceReader<'a> {
             });
         }
         Some(r)
+    }
+
+    /// Whether the one index of `entries` is a literal past the last word of
+    /// `row`, a list, a sort or a shuffle written with text alone.
+    fn past_written_text(&self, row: &Elem, entries: &[EntryIndex]) -> bool {
+        let [only] = entries else { return false };
+        let Some(k) = only.index.constant_value() else {
+            return false;
+        };
+        let ty = row.component_type;
+        if !(crate::components::values::list::holds_sources(ty) || ty.reads_literals_as_math())
+            || row.node == NodeId::NONE
+            || !self.written_text_only(row)
+        {
+            return false;
+        }
+        let d = self.dast;
+        let text: String = d.children(row.node).iter().map(|&c| d.str(c)).collect();
+        let n = crate::components::values::list::split_pieces(&text).len();
+        n > 0 && usize::try_from(k).is_ok_and(|k| k > n)
     }
 
     /// Whether the one index of `entries` names an entry that list `e` of
@@ -6716,6 +6738,24 @@ impl<'a> SourceReader<'a> {
         }
         (ar.refs[r.index()].hops, ar.refs[r.index()].steps) = (plan.hops, plan.steps.clone());
         let row = &self.outlined(rt).elems[e.index()];
+        // Past the end, no entry to have it: a blank, and the error a value
+        // past the end is.
+        if self.past_written_text(row, &plan.entries)
+            && RefProp::named(self.made_row_type(rt, e)?, name).is_some()
+        {
+            let plan = &mut ar.refs[r.index()];
+            plan.node = m;
+            plan.then = Some(ValueText {
+                latex: false,
+                boolean: false,
+                number: false,
+                hide: true,
+                entry_hide: None,
+                words: None,
+                whether: None,
+            });
+            return Some(r);
+        }
         // How an entry shows, where its list says: not its component's alone
         // to answer (LISTS-1.5), so its own row does (`Settled::entry_rows`).
         let mut settings = crate::document::DISPLAY_SETTINGS.iter();
@@ -6733,6 +6773,20 @@ impl<'a> SourceReader<'a> {
                 .any(|f| f.eq_ignore_ascii_case(name))
             {
                 return None;
+            }
+            // Each of its own words is fixed as the sort is, whichever the
+            // order puts there.
+            if ["fixed", "fixLocation"]
+                .iter()
+                .any(|f| f.eq_ignore_ascii_case(name))
+                && self.written_text_only(row)
+            {
+                let prop = RefProp::named(row.component_type, name)?;
+                let plan = &mut ar.refs[r.index()];
+                plan.entries.clear();
+                plan.prop = Some(prop);
+                plan.node = m;
+                return Some(r);
             }
             // The rows' type is its operands', read as the build reads
             // the prop on a row, by its name.
