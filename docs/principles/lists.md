@@ -5841,16 +5841,6 @@ expect:
         - { name: l, shows: "a, x^2, cats, 123, +" }
         - { name: p, shows: "5" }
         - { name: q, shows: "a, b, c" }
-expectedFailures:
-    cells:
-        ref: "#5594"
-        reason: "an error of several types at each"
-        fails:
-            - 'after the load: l shows'
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><text>a</text> <latex>'
-            - 'after the load: unexpected error doenet-e0076 at "<sort><latex>'
 ```
 
 ```yaml case
@@ -5881,14 +5871,6 @@ doenetML: |
     <div><list name="l"><p>a</p>$f $lb</list></div><div><list name="k"><p>a</p><displayDoenetML><p>b</p></displayDoenetML></list></div>
     <p name="p">$l.numItems $k.numItems</p>
 expect: { showsOf: [{ name: p, shows: "3 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5594"
-        reason: "an error of several types at each list"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><p>a</p>$f $lb</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><p>a</p><displayDoenetML>'
 ```
 
 ```yaml case
