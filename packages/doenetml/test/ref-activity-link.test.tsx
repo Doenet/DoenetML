@@ -76,10 +76,19 @@ describe("a ref to another activity", () => {
         expect(render({ url: null, activityId: "" })).toContain('href="#"');
     });
 
-    it("leaves a web address as it is", () => {
+    it("opens another page in a new tab, and a fragment in this one", () => {
         const html = render({ url: "https://doenet.org", activityId: "" });
         expect(html).toContain('href="https://doenet.org"');
-        expect(html).not.toContain("target=");
+        expect(html).toContain('target="_blank"');
+        expect(render({ url: "#n" })).not.toContain("target=");
+    });
+
+    it("is a button that can't be pressed when disabled", () => {
+        const button = { url: "https://doenet.org", createButton: true };
+        expect(render({ ...button, disabled: true })).toContain("disabled");
+        expect(render({ ...button, disabled: false })).not.toContain(
+            "disabled",
+        );
     });
 
     it("with no content, shows its link text, else its address", () => {

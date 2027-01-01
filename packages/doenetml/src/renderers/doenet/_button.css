@@ -33,5 +33,11 @@
             @apply cursor-not-allowed;
             background-color: var(--bg-disabled);
         }
+
+        /* A ref's, as in DoenetViewer. */
+        &.ref-button:disabled {
+            color: black;
+            background-color: var(--mainGray);
+        }
     }
 }
