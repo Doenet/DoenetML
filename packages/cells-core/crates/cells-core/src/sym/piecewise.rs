@@ -244,7 +244,9 @@ pub(crate) fn scales_of_pieces(e: &Expr) -> Vec<Option<f64>> {
 /// list of a tuple per piece, its expression in the variable the math
 /// cell `var` holds (its pieces, when it is an interpolated function's)
 /// and its domain's endpoints and closedness, then the `xScale` it is
-/// sought to, where that is a finite number. The blank without a variable.
+/// sought to, where that is a finite number. The blank without a variable,
+/// or where it has no piece now (each in a case not shown), as at any
+/// number no piece holds (#5268).
 pub(crate) fn pieces(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
     let Some(var) = handle(var) else {
         return engine.blank();
@@ -267,6 +269,9 @@ pub(crate) fn pieces(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
                 .map(|&v| super::engine::number(v)),
         );
         list.push(Expr::Seq(SeqKind::Tuple, tuple));
+    }
+    if list.is_empty() {
+        return engine.blank();
     }
     engine.store(Expr::Seq(SeqKind::List, list))
 }

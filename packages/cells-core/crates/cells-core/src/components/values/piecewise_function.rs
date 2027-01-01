@@ -169,18 +169,22 @@ fn prop_there(
 }
 
 /// Prop `name` of the first of `pieces` that is there: the first, unless
-/// it may not be (one in a case, #5210).
+/// it may not be (one in a case, #5210); `otherwise` while none is, as
+/// where none is written. `None` of no pieces.
 fn first_there(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     pieces: &[HeldFunction],
     name: &'static str,
+    otherwise: Source,
 ) -> Result<Option<Source>> {
-    let n = match pieces.iter().position(|piece| !comes_and_goes(piece)) {
-        Some(k) => k + 1,
-        None => pieces.len(),
+    if pieces.is_empty() {
+        return Ok(None);
+    }
+    let (n, mut first) = match pieces.iter().position(|piece| !comes_and_goes(piece)) {
+        Some(k) => (k + 1, None),
+        None => (pieces.len(), Some(otherwise)),
     };
-    let mut first: Option<Source> = None;
     for piece in pieces[..n].iter().rev() {
         let Some(own) = prop_there(ctx, wiring, piece, name)? else {
             continue;
@@ -223,11 +227,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .into_iter()
         .next()
         .flatten();
-    let num_outputs = match first_there(ctx, &mut wiring, &children, "numOutputs")? {
-        Some(n) => Wire::from(n),
-        None => Wire::constant(1.0),
-    };
-    let first_variable = first_there(ctx, &mut wiring, &children, "variable")?;
+    let one = Source::constant(1.0);
+    let num_outputs = first_there(ctx, &mut wiring, &children, "numOutputs", one.clone())?;
+    let num_outputs = Wire::from(num_outputs.unwrap_or(one));
+    let x = ctx.symbol("x");
+    let first_variable = first_there(ctx, &mut wiring, &children, "variable", x)?;
     let variable = match (written, first_variable) {
         (Some(v), _) => Some(v.wire),
         (None, Some(first)) => Some(Wire::from(first)),

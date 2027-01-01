@@ -66,3 +66,16 @@ fn a_repeat_of_a_length_a_value_gives_has_its_pieces() {
     common::type_into(&mut doc, "n", "0");
     assert_eq!(common::text(&doc, "p"), "＿ ＿ ＿ ＿ -∞ ∞");
 }
+
+/// With none of its pieces there, a blank at every number, in `x`, as one
+/// written with no pieces.
+#[test]
+fn one_whose_every_piece_is_in_a_case_not_shown_is_a_blank() {
+    let mut doc = loaded(
+        r#"<mathInput name="n" prefill="0"/><setup><piecewiseFunction name="g"><conditionalContent condition="$n=1"><function variable="t" domain="(0,1)">t+5</function></conditionalContent></piecewiseFunction></setup>
+        <p name="p">$$g(0.5) $$g(3) $g.variable $g.numOutputs</p>"#,
+    );
+    assert_eq!(common::text(&doc, "p"), "＿ ＿ x 1");
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(common::text(&doc, "p"), "5.5 ＿ t 1");
+}
