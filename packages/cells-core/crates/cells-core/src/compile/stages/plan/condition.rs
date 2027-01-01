@@ -2631,6 +2631,45 @@ impl<'t> CondParser<'t> {
         mix
     }
 
+    /// Whether boolean `a`, by reference or written, is an entry of `b`, a
+    /// list of booleans whose entries are known at load (`$b elementof $bl`):
+    /// one of them is it (LISTS-2.8). None for anything else.
+    fn among_booleans(
+        &self,
+        cp: &mut Planning,
+        wiring: &mut ElemWiring,
+        a: &Operand,
+        b: &Operand,
+    ) -> Option<Port> {
+        let one = match self.lone(&a.span) {
+            Lone::Boolean => match self.toks[a.span.clone()] {
+                [Token::Cell(p)] => Source::reference(p),
+                _ => return None,
+            },
+            Lone::Literal(l) => Source::constant(f64::from(u8::from(l))),
+            _ => return None,
+        };
+        let [Token::Cell(list)] = self.toks[b.span.clone()] else {
+            return None;
+        };
+        let (rt, x) = cp.rd.static_target(&cp.ar, self.t, list)?;
+        if cp.rd.own_row(rt, x).component_type.list_entry()
+            != Some(crate::components::EntryKind::Boolean)
+        {
+            return None;
+        }
+        let n = cp.static_entries(self.t, list).filter(|&n| n < 32)?;
+        let one = wiring.hidden(one);
+        let mut any = wiring.hidden(Source::constant(0.0));
+        for k in 1..=n {
+            let q = cp.entry_ref(self.t, list, k);
+            let entry = wiring.hidden(Source::reference(q));
+            let eq = wiring.hidden(Source::computed(OpSpec::Eq, vec![one, entry]));
+            any = wiring.hidden(Source::computed(OpSpec::Max, vec![any, eq]));
+        }
+        Some(any)
+    }
+
     /// The type mix of a boolean that `a` reads where `b`, which it is asked
     /// to be in or to hold, has none.
     fn boolean_beside(&self, cp: &mut Planning, a: &Operand, b: &Operand) -> Option<Source> {
@@ -2858,6 +2897,14 @@ impl<'t> CondParser<'t> {
                 if let Some((m, _)) = self.text_in(o) {
                     return Err(self.text_refused(m));
                 }
+            }
+            if rel == crate::sym::SetRel::ElementOf
+                && let Some(port) = self.among_booleans(cp, wiring, &a, &b)
+            {
+                return Ok(match negated {
+                    true => wiring.hidden(Source::computed(OpSpec::Not, vec![port])),
+                    false => port,
+                });
             }
             // A boolean is no number or math: a type mix, in no set of them
             // (VALUES-1.4, #2854).

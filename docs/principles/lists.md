@@ -3121,11 +3121,6 @@ expectedFailures:
             - 'no info at "displayDigits=\"$dd\""'
             - 'unexpected warning doenet-w0200 at "$c.value"'
             - 'unexpected warning doenet-w0200 at "$c.text"'
-    cells:
-        ref: "#4378"
-        reason: "past the end of the results, an entry's displayDigits shows its default and its hidden is false, not a blank; a sum of a repeat over the results is rounded by their digits"
-        fails:
-            - "after step 4 (typeMath): shows"
 ```
 
 ```yaml case

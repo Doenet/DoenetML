@@ -3438,6 +3438,11 @@ impl<'a> SourceReader<'a> {
                             let at = plan.entries.first()?.index.constant_value()?;
                             let (fixed, length) = self.list_counted_by_input(rt, *x)?;
                             (at > fixed as i64).then_some(length)
+                        })
+                        // The hide of an operator's result (`$c[2].hidden`).
+                        .or_else(|| {
+                            plan.then.filter(|then| then.hide)?;
+                            self.results_counted_by_input(rt, *x, 0)
                         }),
                     // A property after an entry of a list operator's results
                     // (`$c[2].fixed`), whose count a reader sets through its
@@ -6467,7 +6472,14 @@ impl<'a> SourceReader<'a> {
         let plan = &mut ar.refs[r.index()];
         plan.node = m;
         // Past the end there is no entry for the list's to be.
-        if of_list && !past {
+        // Nor is there one past the results an operator has for now
+        // (`$c[2].hidden`, #4378): where nothing in the document writes
+        // `hide`, an entry there is is not hidden.
+        let unhidden = || {
+            let d = self.dast;
+            !NodeId::below(d.len()).any(|n| d.attr_peek(n, "hide").is_some())
+        };
+        if of_list && !past && !(computed && !style && unhidden()) {
             plan.entries.clear();
             plan.prop = Some(hidden);
         } else {

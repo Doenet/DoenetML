@@ -745,6 +745,7 @@ fn live_joined(
     let blank = wiring.hidden(Source::constant(empty.to_value()));
     // Entry k shows while k is within the live length, the blank past it,
     // which the join leaves out.
+    let n = items.len();
     let parts: Vec<Port> = items
         .into_iter()
         .enumerate()
@@ -764,11 +765,16 @@ fn live_joined(
             let text = wiring.hidden(text);
             let k = wiring.hidden(Source::constant((i + 1) as f64));
             let mut past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, k]));
-            // Or hidden by its own hide, an unset one shown.
-            if let Some(&h) = hides.get(i) {
+            // Or hidden by its own hide, an unset one shown; or a conditional
+            // that shows no case.
+            for &h in hides.iter().skip(i).step_by(n) {
+                let gate = ctx.ref_prop_name(h).is_some_and(|name| name == "choice");
                 let h = wiring.hidden(Source::reference(h));
                 let zero = wiring.hidden(Source::constant(0.0));
-                let h = wiring.hidden(Source::computed(OpSpec::NanTo, vec![h, zero]));
+                let h = wiring.hidden(match gate {
+                    true => Source::computed(OpSpec::Not, vec![h]),
+                    false => Source::computed(OpSpec::NanTo, vec![h, zero]),
+                });
                 past = wiring.hidden(Source::computed(OpSpec::Max, vec![past, h]));
             }
             let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));

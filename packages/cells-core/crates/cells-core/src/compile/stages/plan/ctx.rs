@@ -8784,7 +8784,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// [`Self::collect_items_shown`] of a repeat or a sequence `p` whose
-    /// iterations are each one value.
+    /// iterations are each one value. Where each holds a conditional that may
+    /// show nothing, the `choice` of each follows the hides: 0, and it is no
+    /// item (VALUES-1.7).
     #[allow(clippy::type_complexity)]
     fn repeat_value_items(
         &mut self,
@@ -8808,18 +8810,22 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect::<Option<Vec<_>>>()?;
         // The component of each iteration, read for its `hide`.
         let hides = match self.p.first_repeat_objects(self.t, p, n) {
-            Some((ty, refs)) => ty
-                .resolve_prop("hide")
-                .map(|hide| {
-                    refs.into_iter()
-                        .map(|q| {
-                            let mut plan = self.p.ar.refs[q.index()].clone();
-                            plan.prop = Some(RefProp::of(ty, hide));
-                            self.p.ar.push_ref(plan)
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
+            Some((ty, refs)) => {
+                let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+                let gate = (self.p.rd.iterations_may_show_none(rt, x))
+                    .then(|| ty.resolve_prop("choice"))
+                    .flatten();
+                let read = [ty.resolve_prop("hide"), gate];
+                let mut props = Vec::with_capacity(2 * n);
+                for prop in read.into_iter().flatten() {
+                    for q in &refs {
+                        let mut plan = self.p.ar.refs[q.index()].clone();
+                        plan.prop = Some(RefProp::of(ty, prop));
+                        props.push(self.p.ar.push_ref(plan));
+                    }
+                }
+                props
+            }
             None => Vec::new(),
         };
         Some((count, items, hides))

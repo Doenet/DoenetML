@@ -2905,12 +2905,13 @@ impl Engine {
                 self.num(v)
             };
         }
-        // A sum of none is 0; another reduction of none the blank.
+        // A sum of none is 0 and a product 1 (sum.md, product.md); another
+        // reduction of none the blank.
         if n == 0 {
-            return if op == Reduction::Sum {
-                self.num(0.0)
-            } else {
-                self.push(Expr::Blank)
+            return match op {
+                Reduction::Sum => self.num(0.0),
+                Reduction::Product => self.num(1.0),
+                _ => self.push(Expr::Blank),
             };
         }
         // One item has no sample variance (variance.md).

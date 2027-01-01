@@ -2015,9 +2015,20 @@ impl Planning<'_> {
             // A value written as the whole content (`<math><math
             // displayDigits="5">…</math></math>`): its setting, as a
             // reference's (#3478).
+            NodeKind::Element
+                if let Some(k) = (self.rd.elem_children(t, e).into_iter()).find(|&k| {
+                    let row = self.rd.own_row(t, k);
+                    row.node == m && several(row.component_type)
+                }) =>
+            {
+                let named = RefDisplay::Spelled("(a child)".into());
+                let list = RefPlan::made(0, vec![Step::Elem(k)], None, named);
+                let list = self.ar.push_ref(list);
+                self.setting_of_one_item(t, e, list, name)
+            }
             NodeKind::Element => Ok(self.rd.elem_children(t, e).into_iter().find_map(|k| {
                 let row = self.rd.own_row(t, k);
-                (row.node == m && !several(row.component_type))
+                (row.node == m)
                     .then(|| row.component_type.prop_index(name))
                     .flatten()
                     .filter(|&pi| row.component_type.prop_defs()[pi].from == PropFrom::Display)
@@ -2032,9 +2043,107 @@ impl Planning<'_> {
                     .own_row(t, e)
                     .component_type
                     .plays(crate::components::Role::Function);
-                self.ref_setting(t, scope, m, name, defaults, one_value)
+                let found = self.ref_setting(t, scope, m, name, defaults, one_value)?;
+                if found.is_some() || !one_value || d.macro_has_index(m) {
+                    return Ok(found);
+                }
+                let n = self.ar.refs.len();
+                // One that can't be planned is refused where the content
+                // reads it.
+                let Ok(list) = self.rd.plan_ref(&mut self.ar, t, scope, m) else {
+                    return Ok(None);
+                };
+                let several = (self.rd.ref_target_type(&self.ar, t, list)?).is_some_and(is_several);
+                match several && self.ar.refs[list.index()].prop.is_none() {
+                    true => self.setting_of_one_item(t, e, list, name),
+                    false => {
+                        self.ar.truncate_refs(n);
+                        Ok(None)
+                    }
+                }
             }
         }
+    }
+
+    /// Setting `name` the one item of the list `p` names shows by, for an
+    /// operator `e` over it alone, while it has one item: that is then the
+    /// one value of its content (VALUES-2.1, #4378). None for a list of any
+    /// other count.
+    fn setting_of_one_item(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let said = (crate::document::DISPLAY_SETTINGS.iter())
+            .position(|&n| n == name)
+            .filter(|&at| self.settings_said[at]);
+        let (Some(at), Some((rt, x))) = (said, self.rd.static_target(&self.ar, t, p)) else {
+            return Ok(None);
+        };
+        let row = self.rd.referent_row(rt, x);
+        let count = match self.static_entries(t, p) {
+            Some(1) => None,
+            Some(_) => return Ok(None),
+            None => {
+                let ty = row.component_type;
+                let counted = || {
+                    let count = crate::components::AggOp::Count;
+                    ty.aggregate_prop(count, Collection::Gathered)
+                };
+                let Some(prop) = (ty.live_len().or_else(|| ty.count_prop())).or_else(counted)
+                else {
+                    return Ok(None);
+                };
+                let mut count = self.ar.refs[p.index()].clone();
+                count.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(prop))));
+                Some(self.ar.push_ref(count))
+            }
+        };
+        let first = match row.body {
+            Body::Repeat { .. } => {
+                let mut first = self.ar.refs[p.index()].clone();
+                first.steps.push(Step::Iter(IndexPlan::constant(1)));
+                self.ar.push_ref(first)
+            }
+            _ => self.entry_ref(t, p, 1),
+        };
+        let mut item = self.entry_setting(t, first, name, at)?;
+        // A repeat's, as the one component its iteration holds, or as what
+        // the list a reference there is an item of writes (`$ev.number`).
+        if item.is_none()
+            && let Body::Repeat { template } = row.body
+        {
+            if let Some((_, refs)) = self.first_repeat_objects(t, p, 1) {
+                item = self.setting_of(t, refs[0], name, true, false)?;
+            } else if let [Child::Macro(id)] = *self.rd.template_children(template)
+                && let node = self.rd.ref_child(template, id).node
+                && let Ok(q) = self.rd.plan_ref(&mut self.ar, template, ROOT_SCOPE, node)
+            {
+                let mut owner = self.ar.refs[q.index()].clone();
+                (owner.prop, owner.then) = (None, None);
+                let owner = self.ar.push_ref(owner);
+                item = self.entry_setting(template, owner, name, at)?;
+                // A setting a value gives, read from here.
+                if let Some(Source::Flow(Flow::Alias(Arg::Ref(q, Sel::Whole)))) = item {
+                    let mut of = self.ar.refs[q.index()].clone();
+                    let out = of.hops.checked_sub(1);
+                    of.hops = out.unwrap_or(0) + self.ar.refs[p.index()].hops;
+                    item = (out.is_some()).then(|| Source::reference(self.ar.push_ref(of)));
+                }
+            }
+        }
+        let (Some(item), Some(count)) = (item.clone(), count) else {
+            return Ok(item);
+        };
+        let [item, count, one] = [item, Source::reference(count), Source::constant(1.0)]
+            .map(|source| self.hide(t, e, source));
+        let sole = self.hide(t, e, Source::computed(OpSpec::Eq, vec![count, one]));
+        Ok(Some(Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 1 }),
+            vec![sole, item],
+        )))
     }
 
     /// Setting `name` of the function the element at `node` names (an
