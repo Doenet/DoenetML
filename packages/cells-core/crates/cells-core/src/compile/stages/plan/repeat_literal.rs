@@ -1100,7 +1100,16 @@ impl Planning<'_> {
                     }
                     id => id?,
                 };
-                Source::sym_expr(id, Post::None)
+                // Written as math alone, it is the author's value, which a
+                // write changes as it does a number's (INTERACTION-1.7).
+                let written = no_refs
+                    .then(|| self.ar.sym_text.get(&id))
+                    .flatten()
+                    .and_then(|text| text.parse_tree(d, &mut crate::sym::Engine::new()).ok());
+                match written {
+                    Some(tree) => Source::Leaf(Leaf::given_math(Some(tree))),
+                    None => Source::sym_expr(id, Post::None),
+                }
             }
             EntryKind::Text if no_refs => {
                 Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text()))))
