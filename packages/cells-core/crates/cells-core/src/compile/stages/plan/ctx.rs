@@ -5606,11 +5606,15 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Vec<NodeId> {
         let rd = &self.p.rd;
         let mut nodes = vec![row.node];
-        while nodes.len() < 32
-            && (copies || row.copy == crate::dast::CopyKind::Extend)
-            && let Some(p) = row.extend
-            && let Some((rt, re)) = rd.static_target(&self.p.ar, t, p)
-        {
+        // So many steps, not nodes: one that extends itself adds none.
+        for _ in 0..32 {
+            if !copies && row.copy != crate::dast::CopyKind::Extend {
+                break;
+            }
+            let Some((rt, re)) = (row.extend).and_then(|p| rd.static_target(&self.p.ar, t, p))
+            else {
+                break;
+            };
             row = rd.referent_row(rt, re);
             t = rt;
             if row.node != NodeId::NONE && !nodes.contains(&row.node) {
