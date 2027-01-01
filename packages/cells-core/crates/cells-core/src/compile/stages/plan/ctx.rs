@@ -6155,14 +6155,24 @@ impl<'a> PlanCtx<'_, 'a> {
     /// there is (VALUES-2.7, #4049): the operator that reads it.
     pub(crate) fn read_text_as_written(&mut self, p: RefId) -> crate::program::SymKind {
         use crate::program::SymKind;
+        // One of LaTeX (a `<latex>`, `$m.latex`) is read as LaTeX.
+        let latex = (self.p.ar.text_reads.get(&p)).is_some_and(|r| r.latex)
+            || self.p.rd.reads_latex(&self.p.ar, self.t, p, false);
+        let plain = match latex {
+            true => {
+                self.p.ar.text_reads.entry(p).or_default().latex = true;
+                SymKind::LatexAsMath
+            }
+            false => SymKind::TextAsMath,
+        };
         let Some(opts) = self.list_read_opts().filter(|o| !o.is_default()) else {
-            return SymKind::TextAsMath;
+            return plain;
         };
         let mut read = self.p.ar.text_read(self.p.rd.dast, &opts);
         if read.is_plain() {
-            return SymKind::TextAsMath;
+            return plain;
         }
-        read.latex = (self.p.ar.text_reads.get(&p)).is_some_and(|r| r.latex);
+        read.latex = latex;
         self.p.ar.text_reads.insert(p, read);
         SymKind::TextAsMathIn(read)
     }

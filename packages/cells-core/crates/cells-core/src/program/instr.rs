@@ -2045,6 +2045,14 @@ pub enum Entries {
 }
 
 impl SymKind {
+    /// Whether it reads a text as LaTeX, as a math.
+    pub fn reads_latex(&self) -> bool {
+        matches!(
+            self,
+            SymKind::LatexAsMath | SymKind::TextAsMathIn(TextRead { latex: true, .. })
+        )
+    }
+
     /// How many cells it writes: [`SAMPLES`] for a sampler, else 1.
     pub fn n_out(self) -> usize {
         match self {

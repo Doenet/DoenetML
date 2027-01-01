@@ -673,7 +673,8 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text)
     {
         let text = wiring.hidden(Source::reference(p));
-        let expr = Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text]);
+        let read = ctx.read_text_as_written(p);
+        let expr = Source::computed(OpSpec::Sym(read), vec![text]);
         planned(
             &mut wiring,
             min_width,
@@ -683,9 +684,12 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
-    // A point it names whole is what a math of it reads: its tuple.
-    let read_as_math =
-        from_prefill.is_some_and(|p| ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point));
+    // A point it names whole is what a math of it reads: its tuple; and a
+    // `<latex>`, its math.
+    let read_as_math = from_prefill.is_some_and(|p| {
+        ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)
+            || ctx.ref_elem_type(p) == Some(ComponentType::Latex)
+    });
     // A prefill naming a value is followed until a value is written to the
     // input (ADR 0012, amended; #3602): the value's expression, a number's
     // as math, is the input's until the reader enters one, and an entry is

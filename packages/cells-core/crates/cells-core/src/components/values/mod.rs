@@ -1046,7 +1046,7 @@ pub(crate) fn fit_entry(
             let held = wiring.hidden(Source::reference(p));
             let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber {
                 nan: true,
-                latex: false,
+                latex: ctx.read_text_as_written(p).reads_latex(),
             });
             Some(Source::computed(op, vec![held]))
         }
