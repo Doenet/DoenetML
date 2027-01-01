@@ -2,6 +2,8 @@
 //! something can give the math that entry, and an error where the DoenetML
 //! proves nothing does (DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, #5341).
 
+mod common;
+
 use cells_core::testing::test_utils::load;
 
 /// The codes of the diagnostics about entries that `$a[2]`, read by a
@@ -161,8 +163,25 @@ fn of_an_expression_of_single_values() {
         assert_eq!(of(input, math), ["doenet-i0054"], "{math}");
     }
     assert_eq!(of(r#"<mathInput name="i"/>"#, "$i+1"), ["doenet-i0054"]);
-    // One that may have entries says nothing.
+    // An operation has none whatever it is of.
     let pair = r#"<math name="t">(1,2)</math>"#;
-    assert!(of(pair, "$t+(1,1)").is_empty());
-    assert!(of(pair, "2$t").is_empty());
+    for math in ["$t+(1,1)", "2$t", "$t/2", "$t $t", "sin($b)"] {
+        assert_eq!(of(pair, math), ["cells-no-entry"], "{math}");
+    }
+    // One that may have entries says nothing.
+    for math in ["$t^T", "$t'", "+$t"] {
+        assert!(of(pair, math).is_empty(), "{math}");
+    }
+}
+
+/// An operation simplified may come to a tuple, where it is or in what is
+/// made from it.
+#[test]
+fn of_an_operation_simplified() {
+    let doc = load(
+        r#"<math name="t">(1,2)</math><math name="m">2$t</math><math name="a" simplify>2$t</math><math name="b" extend="$m" simplify/><math name="c" simplify>$m</math><p name="p">$a[2] $b[2] $c[2]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().all(|d| d.code != "cells-no-entry"));
+    assert_eq!(common::text(&doc, "p"), "4 4 4");
 }

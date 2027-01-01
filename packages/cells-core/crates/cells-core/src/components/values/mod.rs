@@ -332,6 +332,12 @@ fn plan_limited(
     if kind == EntryKind::Math {
         ctx.list_read_opts();
     }
+    let pieces = if component_type.list_entry() == Some(EntryKind::Boolean) {
+        let as_condition = crate::components::operators::condition_piece;
+        pieces.into_iter().map(as_condition).collect()
+    } else {
+        pieces
+    };
     let entries = ctx.list_entries(pieces.clone(), max)?;
     // Each is a value of its own.
     if entries.len() > crate::limits::MAX_PORTS {
@@ -446,30 +452,11 @@ fn plan_limited(
     let mut wiring = ElemWiring::with_list(component_type, n);
     // A boolean list's entry written as math text with references
     // (`!$p.open`, `$a and $b`) is a condition, as in a `<boolean>`.
-    let mut conditions = Vec::new();
-    if kind == EntryKind::Boolean {
-        for piece in &pieces {
-            if let ListPiece::Math(frags) = piece {
-                let mut toks = Vec::new();
-                for frag in frags {
-                    match frag {
-                        crate::compile::api::PieceFrag::Text(text) => {
-                            crate::compile::ir::expr::tokenize(text, &mut toks).map_err(
-                                |reason| crate::error::Error::BadMath {
-                                    text: text.clone(),
-                                    reason,
-                                },
-                            )?
-                        }
-                        crate::compile::api::PieceFrag::Ref(p) => {
-                            toks.push(crate::compile::api::Token::Cell(*p))
-                        }
-                    }
-                }
-                conditions.push(ctx.condition_of_tokens(&toks, &mut wiring)?);
-            }
-        }
-    }
+    let conditions = if kind == EntryKind::Boolean {
+        crate::components::operators::conditions(ctx, &mut wiring, &pieces)?
+    } else {
+        Vec::new()
+    };
     let mut conditions = conditions.into_iter();
     // Math text with references inside its brackets is read where math is.
     if !matches!(

@@ -3231,6 +3231,9 @@ pub(crate) fn attr_takes_text_or_list(tag: &str, attr: &str) -> bool {
                         a.kind,
                         AttrKind::Content | AttrKind::Entries | AttrKind::Scalars
                     )
+                    // What an `<indexOf>` looks for may be of any type.
+                    || a.name == "target" && matches!(a.kind, AttrKind::Scalar)
+                        && crate::dast::same_attr(attr, a.name)
             })
     })
 }

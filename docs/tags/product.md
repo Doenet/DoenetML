@@ -55,12 +55,6 @@ expect:
         - { level: warning, marks: <product/> }
         - { level: warning, marks: <product forceNumeric/> }
         - { level: warning, marks: <product forceSymbolic/> }
-expectedFailures:
-    cells:
-        ref: "#4235"
-        reason: "a blank, not 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

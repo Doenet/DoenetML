@@ -33,6 +33,18 @@ spec! {
         }
     }
 
+    // LISTS-1.6, #4726.
+    case "a comparison among them, by commas" {
+        doenet r#"<mathInput name="x" prefill="3"/><boolean name="t">true</boolean>
+                  <or name="o">false, $x = 3</or>
+                  <and name="a">$x$x = 9, $t</and>
+                  <and name="n">1 < 2, 3 > 2, !false</and>
+                  <xor name="e">$x = 3, $t</xor>"#;
+        expect { "o.value" = 1, "a.value" = 1, "n.value" = 1, "e.value" = 0 }
+        request { "x.value" = 4 }
+        expect { "o.value" = 0, "a.value" = 0, "n.value" = 1, "e.value" = 1 }
+    }
+
     case "literals, whatever their case" {
         doenet r#"<and name="a">TRUE true</and>
                   <or name="o">false False</or>"#;

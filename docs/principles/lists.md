@@ -7293,13 +7293,6 @@ doenetML: |
     <setup><number name="a">3</number><number name="b">4</number></setup>
     <p><sum simplify>1 + 1, 3</sum>|<sum>1 2 3</sum>|<sum>$a $b</sum>|<sum>$a, $b, 1</sum>|<max simplify>1 + 5, 3</max>|<and>1 < 2, 3 > 2</and></p>
 expect: { shows: "5|6|7|8|6|true" }
-expectedFailures:
-    cells:
-        ref: "#4726"
-        reason: "comparisons in an <and>'s text are refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<and>1 < 2, 3 > 2</and>"'
 ```
 
 ```yaml case
@@ -7378,14 +7371,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: unexpected warning doenet-w0203 at "$x"'
             - 'after the load: unexpected warning doenet-w0203 at "$y"'
-    cells:
-        ref: "#4726"
-        reason: "a comparison is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<or>false, $x = 3</or>"'
-            - 'after the load: unexpected error cells-unsupported at "<and>$x$y = 15, $t</and>"'
-            - 'after the load: unexpected error cells-unsupported at "<xor>$x = 3, $y = 5</xor>"'
 ```
 
 ```yaml case

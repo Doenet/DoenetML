@@ -17577,8 +17577,7 @@ impl SourceReader<'_> {
                 return true;
             }
             // One written in it as a component (`$pl[1].z`).
-            if let Some(x) = self.point_written_at(rt, x, k)
-                && let Some(n) = self.fixed_coordinates(ar, rt, x)
+            if let Some(n) = self.dims_written_at(ar, rt, x, k)
                 && j >= n
             {
                 self.error_no_coordinate(ar, m, n, 1);
@@ -17605,27 +17604,64 @@ impl SourceReader<'_> {
         false
     }
 
-    /// The point or vector written as element child `k`, 1 the first, of
-    /// list `x` of template `t`, where as many are written before it and
-    /// nothing else. By what is written: a list of points of different
-    /// sizes holds references to them, no longer the points.
-    fn point_written_at(&self, t: TemplateId, x: ElemId, k: usize) -> Option<ElemId> {
+    /// The count of coordinates of entry `k`, 1 the first, of list `x` of
+    /// template `t`, where the DoenetML fixes it and as many points and
+    /// vectors are written before it and nothing else: as components,
+    /// references to one (`$A`) and tuples. By what is written: a list of
+    /// points of different sizes holds references to them, no longer the
+    /// points.
+    fn dims_written_at(&self, ar: &Arenas, t: TemplateId, x: ElemId, k: usize) -> Option<usize> {
         let (row, d) = (self.elem(t, x), self.dast);
         if row.node == NodeId::NONE || (row.extend.is_some() && !row.cloned) {
             return None;
         }
         let elems = &self.outlined(t).elems;
-        let mut points = (d.children(row.node).iter())
-            .filter(|&&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty())
-            .map(|&c| {
-                let i = elems.iter().position(|el| el.node == c)?;
-                RefProp::named(elems[i].component_type, "xs")
-                    .is_some_and(|xs| xs.sel.is_list_parts())
-                    .then(|| ElemId::from_index(i))
-            });
-        (points.by_ref().take(k - 1))
-            .all(|x| x.is_some())
-            .then(|| points.next()?)?
+        let is_point = |t: TemplateId, e: ElemId| {
+            RefProp::named(self.elem(t, e).component_type, "xs")
+                .is_some_and(|xs| xs.sel.is_list_parts())
+        };
+        let mut before = k - 1;
+        for &c in d.children(row.node) {
+            let (pt, e) = match d.kind(c) {
+                NodeKind::Text => {
+                    let text = d.str(c);
+                    if text.trim().is_empty() {
+                        continue;
+                    }
+                    // Apart from the tags and references beside it.
+                    if !text.starts_with(char::is_whitespace) && c != d.children(row.node)[0] {
+                        return None;
+                    }
+                    for piece in crate::components::values::list::split_pieces(text) {
+                        let piece = piece.trim();
+                        if piece.is_empty() {
+                            continue;
+                        }
+                        let n = tuple_dims(piece)?;
+                        if before == 0 {
+                            return Some(n);
+                        }
+                        before -= 1;
+                    }
+                    continue;
+                }
+                NodeKind::Macro if d.macro_path(c).len() == 1 && !d.macro_has_index(c) => {
+                    self.source_named(t, row.name_scope, c)?.1
+                }
+                _ => (
+                    t,
+                    ElemId::from_index(elems.iter().position(|el| el.node == c)?),
+                ),
+            };
+            if !is_point(pt, e) {
+                return None;
+            }
+            if before == 0 {
+                return self.fixed_coordinates(ar, pt, e);
+            }
+            before -= 1;
+        }
+        None
     }
 
     /// The error at reference `m`, to a coordinate past the `dims` there

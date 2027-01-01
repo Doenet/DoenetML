@@ -57,8 +57,8 @@ pub(crate) mod split;
 pub(crate) mod substitute;
 
 use crate::compile::api::{
-    Arg, ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren,
-    ValueKind, Wire,
+    Arg, ChildValue, ElemWiring, GivenId, ListEntry, ListPiece, PieceFrag, PlanCtx, Port, Source,
+    Token, ValueChildren, ValueKind, Wire,
 };
 use crate::error::{Error, Result};
 use crate::limits::MAX_VEC_IN;
@@ -244,6 +244,48 @@ pub(crate) fn operands_up_to(
             Ok(wiring.hidden_wire(wire))
         })
         .collect()
+}
+
+/// A piece of booleans, one of text that compares or negates (`1 < 2`,
+/// `!true`) as the math text it is, read as a condition ([`conditions`]).
+pub(crate) fn condition_piece(piece: ListPiece) -> ListPiece {
+    match piece {
+        ListPiece::Text(text)
+            if text.contains(char::is_alphanumeric)
+                && text.contains(['<', '>', '=', '≠', '≤', '≥', '!']) =>
+        {
+            ListPiece::Math(vec![PieceFrag::Text(text)])
+        }
+        other => other,
+    }
+}
+
+/// The condition each piece of `pieces` written as math text is (`$x = 3`,
+/// LISTS-1.6, #4726), as in a `<boolean>`, in a hidden port of `wiring`.
+pub(crate) fn conditions(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[ListPiece],
+) -> Result<Vec<Port>> {
+    let mut out = Vec::new();
+    for piece in pieces {
+        let ListPiece::Math(frags) = piece else {
+            continue;
+        };
+        let mut toks = Vec::new();
+        for frag in frags {
+            match frag {
+                PieceFrag::Text(text) => crate::compile::ir::expr::tokenize(text, &mut toks)
+                    .map_err(|reason| Error::BadMath {
+                        text: text.clone(),
+                        reason,
+                    })?,
+                PieceFrag::Ref(p) => toks.push(Token::Cell(*p)),
+            }
+        }
+        out.push(ctx.condition_of_tokens(&toks, wiring)?);
+    }
+    Ok(out)
 }
 
 /// The most operands [`reduce`] reduces: a chunk of them per input of

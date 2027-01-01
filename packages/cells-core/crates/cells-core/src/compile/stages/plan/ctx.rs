@@ -9717,8 +9717,11 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let d = self.p.rd.dast;
         node != NodeId::NONE
-            && (d.emptied().iter())
-                .any(|&(n, a)| n == node && d.attr_name(a).eq_ignore_ascii_case(name))
+            && (d.emptied().iter().copied())
+                .chain((d.rejected().iter()).filter_map(|&(n, a, why)| {
+                    matches!(why, crate::dast::Rejected::NoValue).then_some((n, a))
+                }))
+                .any(|(n, a)| n == node && d.attr_name(a).eq_ignore_ascii_case(name))
     }
 
     /// The node the element's `extend` names, as written.

@@ -1543,3 +1543,17 @@ fn a_list_input_bound_to_a_list_with_a_conditional_writes_what_it_shows() {
     seen.push(common::text(&doc, "p"));
     assert_eq!(seen, ["5|5", "5|5", "7|7", "1, 7|1, 7"]);
 }
+
+/// A comparison with no reference in it is a condition among booleans, as
+/// one with a reference is (LISTS-1.6, #4726).
+#[test]
+fn a_comparison_of_literals_among_booleans() {
+    let doc = load(r#"<p name="p"><list type="boolean">1 < 2, 3 < 2, !false</list></p>"#).unwrap();
+    assert_eq!(text(&doc, "p"), "true, false, true");
+}
+/// A product of no items is 1 (#4235).
+#[test]
+fn a_product_of_nothing() {
+    let doc = load(r#"<p name="p"><product/> <product forceSymbolic/> <sum/></p>"#).unwrap();
+    assert_eq!(text(&doc, "p"), "1 1 0");
+}
