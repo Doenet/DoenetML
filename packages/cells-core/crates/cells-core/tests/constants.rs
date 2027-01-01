@@ -5,10 +5,39 @@
 
 use std::collections::HashSet;
 
+use cells_core::api::Element;
 use cells_core::build::SlotClass;
 use cells_core::program::SAMPLES;
 use cells_core::testing::test_utils::{dast_json, golden_paths, stem};
+use cells_core::view::{DisplayFlags, View};
 use cells_core::{Document, LoadOptions};
+
+/// The points the curve of `name` is drawn through.
+fn drawn(doc: &Document, name: &str) -> Vec<[f64; 2]> {
+    let mut view = View::new(doc, DisplayFlags::default(), Default::default());
+    let root = view.tree(doc);
+    let id = view.id_of(doc.resolve_path(name).unwrap()).unwrap();
+    let Element::Component { properties, .. } = &root.elements[&id] else {
+        panic!("{name} is not drawn");
+    };
+    let points = properties["numericalVertices"].as_array().unwrap();
+    points
+        .iter()
+        .map(|p| [0, 1].map(|k| p[k].as_f64().unwrap()))
+        .collect()
+}
+
+/// Checks that the curve of `name` is drawn through the points of `a`x² at
+/// its samples' places.
+fn assert_parabola_drawn(doc: &Document, name: &str, a: f64) {
+    let points = drawn(doc, name);
+    assert_eq!(points.len(), SAMPLES, "{name}");
+    for (k, [x, y]) in points.into_iter().enumerate() {
+        let at = -1.2 + 2.4 * k as f64 / (SAMPLES - 1) as f64;
+        assert!((x - at).abs() < 1e-9, "{name}: point {k} is at {x}");
+        assert!((y - a * at * at).abs() < 1e-9, "{name}: point {k} is {y}");
+    }
+}
 
 /// (name, source) of the golden set and `sir.doenet`.
 fn documents() -> Vec<(String, String)> {
@@ -91,28 +120,18 @@ fn a_full_recompute_changes_no_constant() {
     }
 }
 
-/// A curve's samples fold like any instruction over constants, and the
-/// curve is still drawn: its whole run of samples is output.
+/// A curve over constants alone (`fixAxes`) is drawn as any other: its whole
+/// run of samples is output. The samples don't fold, for what computes them
+/// gives the view more points where the curve bends (`view::refine`).
 #[test]
-fn a_folded_curve_is_still_drawn() {
-    for (src, folds) in [
-        (
-            r#"<graph xMin="-1" xMax="1"><function name="f">x^2</function></graph>"#,
-            false,
-        ),
-        (
-            r#"<graph xMin="-1" xMax="1" fixAxes><function name="f">x^2</function></graph>"#,
-            true,
-        ),
+fn a_curve_over_constants_is_still_drawn() {
+    for src in [
+        r#"<graph xMin="-1" xMax="1"><function name="f">x^2</function></graph>"#,
+        r#"<graph xMin="-1" xMax="1" fixAxes><function name="f">x^2</function></graph>"#,
     ] {
         let (doc, _) = Document::load(dast_json(src).as_bytes(), LoadOptions::default()).unwrap();
         assert_eq!(doc.value("f", "curve"), Some(1.0), "{src}");
         let samples = doc.cell("f", "samples").unwrap();
-        assert_eq!(
-            doc.is_const(samples),
-            folds,
-            "{src}: the samples are constants"
-        );
         assert!(!doc.is_essential(samples), "{src}");
         let outputs = doc.output_cells();
         for k in 0..SAMPLES {
@@ -121,7 +140,7 @@ fn a_folded_curve_is_still_drawn() {
                 outputs.binary_search(&cell).is_ok(),
                 "{src}: samples[{k}] is not an output"
             );
-            assert_eq!(doc.is_const(cell), folds, "{src}: samples[{k}]");
+            assert!(!doc.is_const(cell), "{src}: samples[{k}] is folded");
             // Past each side of the graph by a tenth of its width
             // (CORE-REQUESTS row 29).
             let x = -1.2 + 2.4 * k as f64 / (SAMPLES - 1) as f64;
@@ -132,6 +151,7 @@ fn a_folded_curve_is_still_drawn() {
                 x * x
             );
         }
+        assert_parabola_drawn(&doc, "f", 1.0);
     }
     // A function of several variables has no curve: one absent constant.
     let src = r#"<graph fixAxes><function name="g" variables="x y">x+y</function></graph>"#;
@@ -186,7 +206,7 @@ fn a_document_constant_keeps_its_cell_across_rebuilds() {
 /// expression over the same cells share their samples, and both
 /// functions' samples are outputs.
 #[test]
-fn a_shared_folded_curve_is_still_drawn() {
+fn a_shared_curve_over_constants_is_still_drawn() {
     let src = r#"<number name="a">2</number>
 <graph xMin="-1" xMax="1" fixAxes>
   <function name="f">$a x^2</function>
@@ -206,9 +226,11 @@ fn a_shared_folded_curve_is_still_drawn() {
             outputs.binary_search(&cell).is_ok(),
             "samples[{k}] is not an output"
         );
-        assert!(doc.is_const(cell), "samples[{k}] is not folded");
+        assert!(!doc.is_const(cell), "samples[{k}] is folded");
         let x = -1.2 + 2.4 * k as f64 / (SAMPLES - 1) as f64;
         let y = doc.cells[cell.index()];
         assert!((y - 2.0 * x * x).abs() < 1e-9, "samples[{k}] is {y}");
     }
+    assert_parabola_drawn(&doc, "f", 2.0);
+    assert_parabola_drawn(&doc, "g", 2.0);
 }
