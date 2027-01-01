@@ -843,48 +843,43 @@ pub mod choice {
             None => attrs.credit.unwrap_or(Source::given(0.0)),
         };
         let credit = wiring.held_credit(&written, Props::PORTS.writtenCredit);
-        // Its feedback, read when compiled: literal text (a reference
-        // gives none, with a warning).
-        for (name, given) in [
-            ("feedbackText", &attrs.feedbackText),
-            ("feedbackCodes", &attrs.feedbackCodes),
-        ] {
-            if given.is_none() && ctx.written_attr_nodes(name).is_some() {
-                ctx.warn_with(
-                    "cells-unsupported-attribute",
-                    &format!(
-                        "attribute '{name}' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none"
-                    ),
-                    &crate::diagnostics::given_by_reference(name, "choice"),
-                );
-            }
+        // Its feedback's codes, read when compiled: what the DoenetML fixes
+        // (another reference gives none, with a warning).
+        let codes = match attrs.feedbackCodes {
+            None => ctx.attr_fixed_text("feedbackCodes"),
+            codes => codes,
+        };
+        if codes.is_none() && ctx.written_attr_nodes("feedbackCodes").is_some() {
+            ctx.warn_with(
+                "cells-unsupported-attribute",
+                "attribute 'feedbackCodes' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none",
+                &crate::diagnostics::given_by_reference("feedbackCodes", "choice"),
+            );
         }
-        let texts = ctx.feedback_texts(
-            attrs.feedbackCodes.as_deref(),
-            attrs.feedbackText.as_deref(),
-        );
+        // Its text where a reference gives it: what it is now.
+        let live = match ctx.written_attr_nodes("feedbackText") {
+            Some(nodes) if attrs.feedbackText.is_none() => {
+                Some(ctx.text_of_nodes(&mut wiring, &nodes)?)
+            }
+            _ => None,
+        };
+        let reads_entries = crate::compile::reads_name("feedbacks");
+        let sep = match reads_entries {
+            true => crate::program::texts::Sep::Entries,
+            false => crate::program::texts::Sep::Words,
+        };
+        let written_text = attrs.feedbackText.as_deref();
+        let shown = ctx.feedback_texts(codes.as_deref(), written_text, live, sep, &mut wiring);
         // Not written, a blank (VALUES-2.3, #4555).
         let feedback_text = match &attrs.feedbackText {
+            _ if let Some(live) = live => Source::own(live),
             Some(text) => Source::Leaf(Leaf::GivenText(Some(ctx.intern(text)))),
             None => Source::constant(crate::program::MISSING),
         };
-        let reads_entries = crate::compile::reads_name("feedbacks");
-        let (feedbacks, entries, num_feedbacks) = if texts.is_empty() {
-            (
-                Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
-                Wire::absent(),
-                Wire::constant(0.0),
-            )
-        } else {
+        let (feedbacks, entries, num_feedbacks) = if let Some((n, given)) = shown {
             let at = Props::PORTS;
             let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at.submitted, 1.0));
             let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
-            let sep = match reads_entries {
-                true => crate::program::texts::Sep::Entries,
-                false => crate::program::texts::Sep::Words,
-            };
-            let given = ctx.intern(&texts.join(sep.as_str()));
-            let given = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(given))));
             let given = Wire::from(Source::computed(
                 OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
                 vec![pick, none, given],
@@ -904,11 +899,13 @@ pub mod choice {
             (
                 all,
                 entries,
-                Wire::from(Source::computed_k(
-                    OpSpec::Mul,
-                    at.submitted,
-                    texts.len() as f64,
-                )),
+                Wire::from(Source::computed_k(OpSpec::Mul, at.submitted, n as f64)),
+            )
+        } else {
+            (
+                Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
+                Wire::absent(),
+                Wire::constant(0.0),
             )
         };
         let math = match ctx.reads_prop("math") {

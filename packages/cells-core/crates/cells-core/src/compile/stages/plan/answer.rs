@@ -2246,37 +2246,46 @@ impl<'a> Planning<'a> {
     /// texts its `feedbackCodes` name, matched without regard to case, in
     /// the `<feedbackDefinition>`s of the sections around award `a` and
     /// their `<setup>`s (an inner one's over an outer's, the current
-    /// core's defaults under all), then its `feedbackText`. Read when
-    /// compiled, so both are literal: one given by a reference warns and
-    /// gives none, and the award is graded as before it had feedback. It
-    /// shows them while it is awarded.
+    /// core's defaults under all), then its `feedbackText`, as it is now.
+    /// The codes are read when compiled: those a reference the DoenetML
+    /// doesn't fix gives warn and give none, and the award is graded as
+    /// before it had feedback. It shows them while it is awarded.
     fn award_feedback(
         &mut self,
         t: TemplateId,
         a: ElemId,
         els: &[NodeId],
         wiring: &mut ElemWiring,
-    ) -> AwardFeedback {
+    ) -> Result<AwardFeedback> {
         let d = self.rd.dast;
-        let mut literal = |name: &str| -> Option<String> {
-            let (el, at) = els
-                .iter()
-                .find_map(|&el| d.attr(el, name).map(|at| (el, at)))?;
-            let text = self.rd.attr_text(at);
-            if text.is_none() {
-                self.ar.warn_with(
-                    el,
-                    "cells-unsupported-attribute",
-                    &format!(
-                        "attribute '{name}' given by a reference is not supported on <award> in this core: feedback is read when the document is compiled, so the award shows none"
-                    ),
-                    crate::diagnostics::given_by_reference(name, "award").into(),
-                );
-            }
-            text
+        let scope = self.rd.own_row(t, a).name_scope;
+        let given = |name: &str| els.iter().find_map(|&el| Some((el, d.attr(el, name)?)));
+        let (codes, text) = (given("feedbackCodes"), given("feedbackText"));
+        let mut refused = |el: NodeId, name: &str| {
+            self.ar.warn_with(
+                el,
+                "cells-unsupported-attribute",
+                &format!(
+                    "attribute '{name}' given by a reference is not supported on <award> in this core: feedback is read when the document is compiled, so the award shows none"
+                ),
+                crate::diagnostics::given_by_reference(name, "award").into(),
+            );
         };
-        let codes = literal("feedbackCodes");
-        let text = literal("feedbackText");
+        let codes = codes.and_then(|(el, at)| {
+            let fixed = self.rd.fixed_text(t, scope, d.attr_children(at));
+            if fixed.is_none() {
+                refused(el, "feedbackCodes");
+            }
+            fixed
+        });
+        // Its text where a reference gives it: what it is now.
+        let live = match text {
+            Some((_, at)) if self.rd.attr_text(at).is_none() => {
+                Some(self.plan_text_of(t, a, scope, wiring, d.attr_children(at), true)?)
+            }
+            _ => None,
+        };
+        let text = text.and_then(|(_, at)| self.rd.attr_text(at));
         let mut texts = Vec::new();
         if let Some(codes) = &codes
             && let Some(&el) = els
@@ -2288,6 +2297,7 @@ impl<'a> Planning<'a> {
         texts.extend(text.clone());
         let empty = self.ar.intern_literal(d, "");
         let text_source = match &text {
+            _ if let Some(live) = live => Source::own(live),
             Some(text) => Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, text)))),
             // Not written, a blank (VALUES-2.3, #4555).
             None => Source::constant(crate::program::MISSING),
@@ -2295,23 +2305,23 @@ impl<'a> Planning<'a> {
         // The host's `showFeedback` false: it gives none, as the current
         // core hides each feedback (#2993).
         if !self.host.show_feedback {
-            return AwardFeedback {
+            return Ok(AwardFeedback {
                 text: text_source,
                 count: Source::constant(0.0),
                 first: Source::Leaf(Leaf::GivenText(Some(empty))),
                 all: Source::Leaf(Leaf::GivenText(Some(empty))),
                 entries: Source::absent(),
-            };
+            });
         }
-        let Some(first) = texts.first() else {
-            return AwardFeedback {
+        if texts.is_empty() && live.is_none() {
+            return Ok(AwardFeedback {
                 text: text_source,
                 count: Source::constant(0.0),
                 first: Source::constant(crate::program::MISSING),
                 all: Source::Leaf(Leaf::GivenText(Some(empty))),
                 entries: Source::absent(),
-            };
-        };
+            });
+        }
         let at = award::Props::PORTS;
         let shows = wiring.hidden(Source::op(
             OpSpec::Lt,
@@ -2321,15 +2331,20 @@ impl<'a> Planning<'a> {
         let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
         // Its first feedback is missing while it shows none.
         let missing = wiring.hidden(Source::constant(crate::program::MISSING));
-        let first = self.ar.intern_literal(d, first);
-        let first = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(first))));
+        let first = match (texts.first(), live) {
+            (None, Some(live)) => live,
+            (first, _) => {
+                let first = self.ar.intern_literal(d, first.map_or("", |t| t));
+                wiring.hidden(Source::Leaf(Leaf::GivenText(Some(first))))
+            }
+        };
         let reads = crate::compile::reads_name("feedbacks");
         let sep = match reads {
             true => crate::program::texts::Sep::Entries,
             false => crate::program::texts::Sep::Words,
         };
-        let given = self.ar.intern_literal(d, &texts.join(sep.as_str()));
-        let given = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(given))));
+        let count = texts.len() + usize::from(live.is_some());
+        let given = self.feedbacks_joined(&texts, live, sep, wiring);
         let given = Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, given]);
         // Told apart where the document reads them, and joined from those.
         let (all, entries) = match reads {
@@ -2342,15 +2357,39 @@ impl<'a> Planning<'a> {
             ),
             false => (given, Source::absent()),
         };
-        AwardFeedback {
+        Ok(AwardFeedback {
             text: text_source,
-            count: Source::computed_k(OpSpec::Mul, shows, texts.len() as f64),
+            count: Source::computed_k(OpSpec::Mul, shows, count as f64),
             first: Source::computed(
                 OpSpec::Vec(VecOp::Choose { n: 2 }),
                 vec![pick, missing, first],
             ),
             all,
             entries,
+        })
+    }
+
+    /// The feedbacks `texts`, then the one port `live` holds, joined by
+    /// `sep`: a hidden port of `wiring`.
+    pub(super) fn feedbacks_joined(
+        &mut self,
+        texts: &[String],
+        live: Option<Port>,
+        sep: crate::program::texts::Sep,
+        wiring: &mut ElemWiring,
+    ) -> Port {
+        let fixed = (self.ar).intern_literal(self.rd.dast, &texts.join(sep.as_str()));
+        match live {
+            Some(live) if texts.is_empty() => live,
+            live => {
+                let fixed = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(fixed))));
+                let Some(live) = live else { return fixed };
+                let join = match sep {
+                    crate::program::texts::Sep::Entries => crate::program::texts::entries_joined(2),
+                    _ => crate::program::texts::words_joined(2),
+                };
+                wiring.hidden(Source::computed(join, vec![fixed, live]))
+            }
         }
     }
 
@@ -2428,16 +2467,10 @@ impl<'a> Planning<'a> {
             .iter()
             .map(|&(c, t)| (c.to_string(), t.to_string()))
             .collect();
+        let scope = self.rd.own_row(t, a).name_scope;
         let literal = |n: NodeId, name: &str| -> Option<String> {
             let at = d.attr_peek(n, name)?;
-            let mut text = String::new();
-            for &c in d.attr_children(at) {
-                match d.kind(c) {
-                    NodeKind::Text => text.push_str(d.str(c)),
-                    _ => return None,
-                }
-            }
-            Some(text)
+            self.rd.fixed_text(t, scope, d.attr_children(at))
         };
         fn walk(d: &Dast, n: NodeId, depth: u8, take: &mut dyn FnMut(NodeId)) {
             for &c in d.children(n) {
@@ -3643,7 +3676,7 @@ impl<'a> Planning<'a> {
                     }
                 }
             };
-            let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
+            let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring)?;
             let awarded = award_awarded(&mut award_wiring, e, awards, j, credited);
             award_wiring.set_public_sources(award::Props {
                 credit,
@@ -3973,7 +4006,7 @@ impl<'a> Planning<'a> {
                         ))
                     }
                 };
-                let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
+                let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring)?;
                 let awarded = award_awarded(&mut award_wiring, e, awards, j, credited);
                 award_wiring.set_public_sources(award::Props {
                     credit,
@@ -4499,7 +4532,7 @@ impl<'a> Planning<'a> {
             None => holds,
         };
         self.check_references_are_responses(t, answer_e, form)?;
-        let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring);
+        let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring)?;
         let awarded = award_awarded(&mut wiring, answer_e, awards, j, credited);
         wiring.set_public_sources(award::Props {
             credit,

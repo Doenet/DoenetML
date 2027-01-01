@@ -12317,15 +12317,20 @@ impl PlanCtx<'_, '_> {
     /// codes `codes` of its `feedbackCodes` name in the
     /// `<feedbackDefinition>`s around it (`feedback.codes`), in the order
     /// written, one that names none giving none, with a warning; then its
-    /// `feedbackText`, `text`. None while the host's `showFeedback` flag
+    /// `feedbackText`, `text`, or the port `live` that holds it: how many
+    /// they are and a hidden port of `wiring` that joins them by `sep`.
+    /// None where there are none, and while the host's `showFeedback` flag
     /// is false.
     pub(crate) fn feedback_texts(
         &mut self,
         codes: Option<&str>,
         text: Option<&str>,
-    ) -> Vec<String> {
+        live: Option<Port>,
+        sep: crate::program::texts::Sep,
+        wiring: &mut ElemWiring,
+    ) -> Option<(usize, Port)> {
         if !self.p.host.show_feedback {
-            return Vec::new();
+            return None;
         }
         let node = self.node();
         let mut texts = match codes {
@@ -12333,7 +12338,8 @@ impl PlanCtx<'_, '_> {
             None => Vec::new(),
         };
         texts.extend(text.map(str::to_string));
-        texts
+        let n = texts.len() + usize::from(live.is_some());
+        (n > 0).then(|| (n, self.p.feedbacks_joined(&texts, live, sep, wiring)))
     }
 
     /// Prop `name` of the nearest ancestor of the element whose type
