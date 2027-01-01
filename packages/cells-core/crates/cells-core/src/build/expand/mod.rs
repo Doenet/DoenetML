@@ -4641,17 +4641,22 @@ impl Builder<'_> {
 
     /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
     /// answer's response when it is one: an answer's own `response` or
-    /// `submitted`, or any prop of a `response` it records (kept as the
+    /// `submitted`, the whole record of its several, or any prop of a `response` it records (kept as the
     /// response, whose answer is its parent). It then shows the digits the answer's
     /// `displayDigitsForResponses` asks (#2991).
     fn note_response_copy(&mut self, copy: CompIdx, owner: CompIdx, sel: PropSel) {
         use crate::components::{Machinery, Role};
         let ty = self.components.component_type[owner.index()];
         let answer = if ty.def().machinery == Some(Machinery::Answer) {
-            let response = ["response", "submitted"]
-                .iter()
-                .filter_map(|name| ty.prop_index(name))
-                .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
+            let response = [
+                "response",
+                "submitted",
+                "currentResponses",
+                "submittedResponses",
+            ]
+            .iter()
+            .filter_map(|name| ty.prop_index(name))
+            .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
             response.then_some(owner)
         } else if ty.plays(Role::Response) {
             // Its answer, its parent, is found where it is shown: the

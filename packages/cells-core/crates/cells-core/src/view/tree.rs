@@ -639,6 +639,9 @@ impl View {
         {
             return;
         }
+        if self.each_response(r, k, out) {
+            return;
+        }
         if let Some(id) = self.id_of(k) {
             out.push(element_ref(id));
         }
@@ -679,22 +682,65 @@ impl View {
         let texts = entries.as_deref().unwrap_or(&shown);
         let sep = crate::program::texts::Sep::Entries.as_str();
         for (i, text) in texts.split(sep).filter(|t| !t.is_empty()).enumerate() {
-            let id = self.id_for_key(format!("feedback:{of}:{i}"));
             let heading = r.word("feedback", "Feedback");
-            let element = Element::Component {
-                id,
-                html_id: Some(format!("_id_{id}")),
-                node: dast_node_of(doc, k),
-                properties: super::elements::props([("heading", heading.into())]),
-                editable_properties: Vec::new(),
-                children: vec![ApiChild::Text(text.to_string())],
-                component_type: "feedback".to_string(),
-            };
-            if self.sent.get(&id) != Some(&element) {
-                self.note_before(id);
-                self.sent.insert(id, element);
+            out.push(self.made_element(
+                format!("feedback:{of}:{i}"),
+                "feedback",
+                dast_node_of(doc, k),
+                super::elements::props([("heading", heading.into())]),
+                vec![ApiChild::Text(text.to_string())],
+            ));
+        }
+        true
+    }
+
+    /// An element of no component, of type `tag`, whose id is kept by `key`.
+    fn made_element(
+        &mut self,
+        key: String,
+        tag: &str,
+        node: Option<u32>,
+        properties: Props,
+        children: Vec<ApiChild>,
+    ) -> ApiChild {
+        let id = self.id_for_key(key);
+        let element = Element::Component {
+            id,
+            html_id: Some(format!("_id_{id}")),
+            node,
+            properties,
+            editable_properties: Vec::new(),
+            children,
+            component_type: tag.to_string(),
+        };
+        if self.sent.get(&id) != Some(&element) {
+            self.note_before(id);
+            self.sent.insert(id, element);
+        }
+        element_ref(id)
+    }
+
+    /// A reference to an answer's whole record of several responses
+    /// (`$a.currentResponses`), into `out`: each drawn as what it is, a
+    /// math typeset (TYPES-2.2), and a comma between. Returns false for any
+    /// other reference, and for a record showing nothing.
+    fn each_response(&mut self, r: &mut Reader<'_>, k: CompIdx, out: &mut Vec<ApiChild>) -> bool {
+        let doc = r.doc;
+        let (Some(entries), Some(of)) = (super::submission::record_entries(r, k), self.id_of(k))
+        else {
+            return false;
+        };
+        for (i, (tag, properties)) in entries.into_iter().enumerate() {
+            if i > 0 {
+                out.push(ApiChild::Text(", ".into()));
             }
-            out.push(element_ref(id));
+            out.push(self.made_element(
+                format!("response:{of}:{i}"),
+                tag,
+                dast_node_of(doc, k),
+                properties,
+                Vec::new(),
+            ));
         }
         true
     }

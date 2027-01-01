@@ -158,12 +158,14 @@ impl Document {
                 // What it writes, a literal or the echo's cell where a
                 // reference planned it, else 10, the attribute's default.
                 const NAME: &str = "displayDigitsForResponses";
-                let written = self
-                    .attr_text(answer, NAME)
-                    .and_then(|text| text.trim().parse::<f64>().ok())
-                    .filter(|v| v.is_finite());
-                let digits = written
-                    .or_else(|| self.own_setting(answer, NAME, 1.0, &mut reads))
+                // A copied answer's are its source's where it writes none.
+                let digits = std::iter::successors(Some(answer), |&c| self.referent(c))
+                    .find_map(|answer| {
+                        self.attr_text(answer, NAME)
+                            .and_then(|text| text.trim().parse::<f64>().ok())
+                            .filter(|v| v.is_finite())
+                            .or_else(|| self.own_setting(answer, NAME, 1.0, &mut reads))
+                    })
                     .unwrap_or(10.0);
                 d.digits = digits;
                 d.decimals = f64::NEG_INFINITY;
