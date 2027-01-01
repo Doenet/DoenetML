@@ -303,18 +303,24 @@ const GraphWithBoard: BasicComponent<GraphData> = ({ node, htmlId }) => {
         node.data.props.yMin,
     ];
 
-    if (
-        board &&
-        (!previousBoundingBox.current ||
-            !arrayEq(boundingBox, previousBoundingBox.current))
-    ) {
+    // Once drawn, not while drawing: what follows the board's bounds (a point
+    // drawn at the edge it is past) is told, and draws itself again.
+    React.useLayoutEffect(() => {
+        if (
+            !board ||
+            (previousBoundingBox.current &&
+                arrayEq(boundingBox, previousBoundingBox.current))
+        ) {
+            return;
+        }
         // Noted first: the board tells of any change of its bounds, and one the
         // core made is no pan or zoom to send back to it.
         previousBoundingBox.current = boundingBox;
         board.setBoundingBox(boundingBox);
         // seem to need to call fullUpdate to get the ticks correct
         board.fullUpdate();
-    }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [board, ...boundingBox]);
 
     const props = node.data.props;
 

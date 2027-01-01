@@ -13,7 +13,8 @@
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
 import "../src/index";
-import React from "react";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToString } from "react-dom/server";
@@ -27,6 +28,7 @@ import {
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { _coreReducerActions } from "../src/state/redux-slices/core/slice";
+import { refusalNotes } from "../src/state/refusal-notes";
 import { PageViewer } from "../src/viewer/page-viewer";
 import { defaultFlags } from "../src/DoenetML";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
@@ -95,6 +97,61 @@ describe("the page viewer", () => {
             /data-doenet-error=""[^>]*><b>Error<\/b>: (<!-- -->)?[^<]*has no closing tag/,
         );
         expect(html).not.toContain("Error: [");
+    });
+
+    it("draws a new document afresh, and an update of one in place", async () => {
+        (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+        const load = async (source: string) => {
+            const bridge = await loadCellsDocument(
+                normalizeDocumentDast(lezerToDast(source)),
+            );
+            act(() => {
+                store.dispatch(
+                    _dastReducerActions._setFlatDastRoot(bridge.flatDast()),
+                );
+            });
+        };
+        await load(`<p>one</p>`);
+        const host = document.createElement("div");
+        const root = createRoot(host);
+        // Its effects ask for a worker, which a test has none of.
+        const quiet = {
+            ...store,
+            dispatch: (a: any) =>
+                typeof a === "function" ? Promise.resolve() : store.dispatch(a),
+        };
+        act(() =>
+            root.render(
+                <Provider store={quiet as typeof store}>
+                    <PageViewer
+                        source=""
+                        flags={defaultFlags}
+                        darkMode="light"
+                    />
+                </Provider>,
+            ),
+        );
+        const drawn = () => host.querySelector(".doenet-document");
+        const first = drawn();
+        expect(first?.textContent).toContain("one");
+        act(() => {
+            store.dispatch(_dastReducerActions.processElementUpdates({}));
+        });
+        expect(drawn()).toBe(first);
+        const note = () => host.querySelector(".doenet-refusal-note");
+        const refused = { code: "c", message: "No.", reason: "r" };
+        act(() =>
+            refusalNotes(store.instance).show([{ component: 1, ...refused }]),
+        );
+        expect(note()).not.toBeNull();
+        // What a renderer holds (a formula typed and not entered) is the
+        // last document's, so none of its elements is kept.
+        await load(`<p>two</p>`);
+        expect(drawn()?.textContent).toContain("two");
+        expect(drawn()).not.toBe(first);
+        // Nor is what the last one refused told of this one's element.
+        expect(note()).toBeNull();
+        act(() => root.unmount());
     });
 
     it("shows why the core could not load a document, in place of it", async () => {

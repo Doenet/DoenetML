@@ -18,6 +18,8 @@ export const REFUSAL_NOTE_MS = 6000;
 export type RefusalNotes = {
     /** Show what a call refused, replacing an element's earlier note. */
     show(notes: RefusalNote[]): void;
+    /** Take every note down: a new document numbers its own elements. */
+    clear(): void;
     /** The note shown at `id` now, if any. */
     get(id: number): RefusalNote | undefined;
     subscribe(id: number, wake: () => void): () => void;
@@ -53,6 +55,12 @@ export function refusalNotes(instance: DoenetInstance): RefusalNotes {
                 shown.set(id, { note, timer });
                 wake(id);
             }
+        },
+        clear() {
+            const ids = [...shown.keys()];
+            for (const { timer } of shown.values()) clearTimeout(timer);
+            shown.clear();
+            ids.forEach(wake);
         },
         get: (id) => shown.get(id)?.note,
         subscribe(id, listener) {

@@ -24,6 +24,12 @@ export interface DastState {
     dastFromSource: DastRoot;
     dastErrors: DastError[];
     flatDastRoot: FlatDastRootWithErrors;
+    /**
+     * How many documents have been drawn: a new one, or another attempt,
+     * is drawn afresh, as what it has its renderers hold (a formula typed and
+     * not entered) is the last one's.
+     */
+    documentNumber: number;
 }
 
 // Define the initial state using that type
@@ -32,6 +38,7 @@ const initialState: DastState = {
     dastFromSource: { type: "root", children: [], sources: [] },
     dastErrors: [],
     flatDastRoot: { type: "root", children: [], elements: [], warnings: [] },
+    documentNumber: 0,
 };
 
 const dastSlice = createSlice({
@@ -53,6 +60,7 @@ const dastSlice = createSlice({
         ) => {
             state.flatDastRoot =
                 action.payload as Draft<FlatDastRootWithErrors>;
+            state.documentNumber += 1;
         },
         /**
          * Process an `elementUpdate` coming from Core.

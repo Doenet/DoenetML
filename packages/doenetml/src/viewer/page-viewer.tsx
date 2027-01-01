@@ -15,6 +15,7 @@ import {
     type HostSettings,
 } from "../host";
 import { localizeDiagnostics } from "../state/instance";
+import { refusalNotes } from "../state/refusal-notes";
 import { selfSelector as coreSelector } from "../state/redux-slices/core/slice";
 import { coreActions } from "../state/redux-slices/core";
 import {
@@ -115,6 +116,13 @@ export function PageViewer({
     // host's callback gets them (#3997). Only a core that sends them (the
     // cells core) fills them.
     const diagnostics = useAppSelector(flatDastSelector).diagnostics;
+    const documentNumber = useAppSelector((s) => s.dast.documentNumber);
+    // What the last document refused is told of an element by its number,
+    // which is another element's in this one.
+    React.useLayoutEffect(
+        () => refusalNotes(store.instance).clear(),
+        [store, documentNumber],
+    );
     const diagnosticsRef = React.useRef(diagnostics);
     diagnosticsRef.current = diagnostics;
     React.useEffect(() => {
@@ -245,7 +253,14 @@ export function PageViewer({
     // the cells core shows a syntax error as a box where it is, beside the
     // content around it (its ADR 0096), and a warning (a deprecation, an
     // attribute's case) goes to the diagnostics, not over the document.
-    return <Element id={0} ancestors="" annotation="original" />;
+    return (
+        <Element
+            key={documentNumber}
+            id={0}
+            ancestors=""
+            annotation="original"
+        />
+    );
 }
 
 /**
