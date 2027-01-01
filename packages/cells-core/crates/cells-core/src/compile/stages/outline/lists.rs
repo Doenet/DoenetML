@@ -860,16 +860,18 @@ impl Outlining<'_> {
         if let Some(a) = self.items_extended(t, e) {
             self.settled.extend_as_content.insert((t, e));
             let scope = self.outlined(t).elems[e.index()].name_scope;
-            kids.extend(self.add_children(t, Some(e), scope, d.attr_children(a), false));
+            let extended = self.add_children(t, Some(e), scope, d.attr_children(a), false);
+            // Before what is written in it (REFERENCES-1.9).
+            kids.splice(0..0, extended);
         }
         kids.extend(elems);
         self.outlined_mut(t).elems[e.index()].children = kids;
     }
 
     /// The `extend` of list `e` of template `t`, one of components, when it
-    /// names whole a repeat, a select of several, or a sort or a shuffle of
-    /// components: the list's items are those, the reference its content
-    /// (LISTS-1.8, #3840).
+    /// names whole a repeat, a select of several, a sort or a shuffle of
+    /// components, or one component: the list's items are those, the
+    /// reference its content (LISTS-1.8, #3840).
     fn items_extended(&mut self, t: TemplateId, e: ElemId) -> Option<crate::dast::AttrId> {
         let el = &self.outlined(t).elems[e.index()];
         let (node, scope) = (el.node, el.name_scope);
@@ -883,11 +885,27 @@ impl Outlining<'_> {
         let p = Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
         self.ar.whole_select = false;
         let named = p.is_ok_and(|p| {
-            self.components_named_whole(t, p).is_some() || self.names_components_ordered(t, p)
+            self.components_named_whole(t, p).is_some()
+                || self.names_components_ordered(t, p)
+                || self.names_one_component(t, p)
         });
         self.ar.truncate_refs(n);
         // Read as its content, so the attribute is not one nothing reads.
         named.then(|| self.dast.attr(node, "extend")).flatten()
+    }
+
+    /// Whether reference `p` of template `t` names one component that is no
+    /// list and no collection (an atom, `$a[2]` of a list of paragraphs),
+    /// which a list made from it holds alone (LISTS-1.8, #4579, #5320). Not
+    /// a name the cases of a conditional declare, which has its own list in
+    /// each (#3840).
+    fn names_one_component(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Iface(..)))
+            && matches!(self.rd().ref_target_type(&self.ar, t, p), Ok(Some(ty))
+                if is_component(ty) && !ty.plays(Role::ItemList) && !ty.plays(Role::Group))
     }
 
     /// Whether reference `p` of template `t` names whole a sort or a
@@ -2631,18 +2649,20 @@ impl Outlining<'_> {
         out
     }
 
-    /// The references `<list>` `e` of template `t` reads as items: its
-    /// children's and its `extend`'s, each planned from where it is.
-    /// Whether a reference written in list `e` names an entry of a list
+    /// Whether a reference written in list `e`, or the one it extends, names an entry of a list
     /// whose type isn't settled yet, which planning refuses until it is.
     fn names_an_unsettled_entry(&mut self, t: TemplateId, e: ElemId) -> bool {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let (node, scope) = (el.node, el.name_scope);
+        let rd = Reader::new(self.dast, &self.settled);
+        let extended = (d.attr_peek(node, "extend"))
+            .and_then(|a| rd.single_macro(a))
+            .filter(|&m| d.macro_has_index(m));
         let macros: Vec<NodeId> = (d.children(node).iter().copied())
             .filter(|&n| d.kind(n) == NodeKind::Macro)
+            .chain(extended)
             .collect();
-        let rd = Reader::new(self.dast, &self.settled);
         macros.into_iter().any(|m| {
             matches!(rd.plan_ref_naming(&mut self.ar, t, scope, m),
                 Err(crate::error::Error::Unsupported(why)) if why.ends_with("read before its type is settled"))
@@ -2723,6 +2743,8 @@ impl Outlining<'_> {
         Some(self.ar.push_ref(plan))
     }
 
+    /// The references `<list>` `e` of template `t` reads as items: its
+    /// children's and its `extend`'s, each planned from where it is.
     pub(super) fn list_refs(&mut self, t: TemplateId, e: ElemId) -> Vec<RefId> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];

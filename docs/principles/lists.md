@@ -9855,13 +9855,6 @@ expect:
         - { name: p, shows: "\\text{C}, \\text{H} 2 Carbon" }
         - { name: q, shows: "\\text{C} 1 Carbon" }
         - { name: t, shows: "2 two" }
-expectedFailures:
-    cells:
-        ref: "#5320"
-        reason: "an entry of a list of objects or content is refused in another list, or a property of it is"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$l2[1].name"'
 ```
 
 ```yaml case
