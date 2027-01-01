@@ -136,6 +136,11 @@ fn words_beside_a_boolean_input_equal_nothing() {
             0.0,
         ),
         (r#"<answer name="a" type="boolean">Is it?</answer>"#, 0.0),
+        // A reference of another type is a blank, false here (VALUES-1.4).
+        (
+            r#"<number name="n">2</number><answer name="a"><booleanInput/><award>$n + 0</award></answer>"#,
+            1.0,
+        ),
     ] {
         let (got, doc) = earned(answer, "");
         assert_eq!(got, credit, "{answer}");

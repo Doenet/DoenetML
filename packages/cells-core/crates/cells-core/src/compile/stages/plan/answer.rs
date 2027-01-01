@@ -3889,11 +3889,16 @@ impl<'a> Planning<'a> {
             p.ar.warnings.iter().filter(of).count()
         };
         let before = mixes(self);
+        let words = nodes
+            .iter()
+            .all(|&n| self.rd.dast.kind(n) == NodeKind::Text || self.rd.is_blank(n));
         match self.plan_condition_content(t, scope, nodes, compare, wiring) {
-            // What can't be read (`Is it true?`), or holds what is no
-            // boolean (`Is it`, `2`), equals nothing, false or not, and is
-            // an error at `at` or the one it has (ANSWERS-1.3, #5964).
-            Ok(_) if mixes(self) > before => {
+            // Words that can't be read (`Is it true?`), or are no boolean
+            // (`Is it`, `2`), equal nothing, false or not, and are an error
+            // at `at` or the one they have (ANSWERS-1.3, #5964). A
+            // reference of another type is a blank, so what it is in is
+            // read as false (VALUES-1.4).
+            Ok(_) if words && mixes(self) > before => {
                 Ok(wiring.hidden(Source::constant(crate::program::MISSING)))
             }
             Err(error @ Error::BadMath { .. }) => {
