@@ -253,3 +253,18 @@ fn a_when_compares_a_text_a_case_holds_with_a_text() {
         }
     }
 }
+
+/// A `<mathInput list>` in each case is recorded as its list, so it is
+/// compared entry by entry, as one written in the answer is.
+#[test]
+fn a_list_input_a_case_holds_is_recorded_as_its_list() {
+    for compared in ["<list>1 2</list>", r#"<sequence to="2"/>"#] {
+        let mut doc = answer(&format!(
+            r#"<conditionalContent><case condition="$b"><mathInput name="mi" list="true"/></case><else><mathInput name="mi" list="true"/></else></conditionalContent><award><when>$mi = {compared}</when></award>"#
+        ));
+        for (typed, shown) in [("1,2", "1 1, 2"), ("1", "0 1"), ("2,1", "0 2, 1")] {
+            type_into(&mut doc, "mi", typed);
+            assert_eq!(submit(&mut doc), shown, "{compared}");
+        }
+    }
+}

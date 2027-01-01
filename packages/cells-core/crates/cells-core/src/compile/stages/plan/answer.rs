@@ -5323,7 +5323,14 @@ impl<'a> Planning<'a> {
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
                 let list_input = self.names_list_input(t, p);
                 let response = if list_input {
-                    empty_list_if_missing(Arg::Ref(p, crate::compile::ir::Sel::Whole))
+                    // Its math, as an input written in the answer is read:
+                    // whole, it is a number, which a list is not.
+                    let mut held = self.ar.refs[p.index()].clone();
+                    held.prop = named_input
+                        .and_then(|(ty, _)| Some((ty, ty.response()?.prop())))
+                        .map(|(ty, at)| RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+                    let held = self.ar.push_ref(held);
+                    empty_list_if_missing(Arg::Ref(held, crate::compile::ir::Sel::Whole))
                 } else {
                     Source::sym_expr(id, Post::None)
                 };
