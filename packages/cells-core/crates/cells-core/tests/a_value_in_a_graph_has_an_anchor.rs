@@ -148,3 +148,52 @@ fn a_value_in_a_group_or_a_conditional_of_the_graph_has_one_too() {
         assert_eq!(places(&reloaded), moved);
     }
 }
+
+/// So is one in each iteration of a repeat of the graph, each its own,
+/// through a change of how many there are, and of a copy of the graph.
+#[test]
+fn a_value_in_a_repeat_of_the_graph_has_one_in_each_iteration() {
+    let source = r#"<setup><math name="m">x^2</math><text name="t">One</text></setup><number name="n">3</number>
+<updateValue name="fewer" target="$n" newValue="2"><label>2</label></updateValue><updateValue name="more" target="$n" newValue="4"><label>4</label></updateValue>
+<graph name="g">$m.value<repeatForSequence length="$n">$m.value<group>$t.value</group></repeatForSequence><repeat for="a b" valueName="v"><point name="P">(1,2)</point>$P.x</repeat></graph><graph name="h" copy="$g"/>"#;
+    for load in [load, load_unpruned] {
+        let mut doc = load(source).unwrap();
+        let in_graph = |doc: &Document, name: &str| {
+            let of = |k: &CompIdx| !doc.component_type(*k).is_graphical();
+            let mut all = values_in(doc, doc.resolve_path(name).unwrap());
+            all.retain(of);
+            all
+        };
+        let places = |doc: &Document, name: &str| -> Vec<f64> {
+            (in_graph(doc, name).into_iter())
+                .map(|k| doc.cells[doc.prop_cells(k, "anchorX").unwrap()[0].index()])
+                .collect()
+        };
+        assert_eq!(places(&doc, "g"), [0.0; 9]);
+        for (name, by) in [("g", 1.0), ("h", 101.0)] {
+            for (k, c) in in_graph(&doc, name).into_iter().enumerate() {
+                let cells = ["anchorX", "anchorY"].map(|prop| doc.prop_cells(c, prop).unwrap()[0]);
+                let values = [k as f64 + by, -1.0];
+                let outcome = doc.request_points(&[PointRequest { cells, values }]);
+                assert!(outcome.dropped.is_empty(), "{:?}", outcome.dropped);
+            }
+        }
+        let moved: Vec<f64> = (1..=9).map(f64::from).collect();
+        assert_eq!(places(&doc, "g"), moved);
+        let copied: Vec<f64> = (101..=109).map(f64::from).collect();
+        assert_eq!(places(&doc, "h"), copied);
+        let mut press = |doc: &mut Document, name: &str| {
+            let button = doc.resolve_path(name).unwrap();
+            doc.act(button, "updateValue", &[]);
+        };
+        press(&mut doc, "fewer");
+        assert_eq!(places(&doc, "g"), [1.0, 2.0, 3.0, 4.0, 5.0, 8.0, 9.0]);
+        press(&mut doc, "more");
+        let more = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 0.0, 0.0, 8.0, 9.0];
+        assert_eq!(places(&doc, "g"), more);
+        let state = doc.save_state();
+        let mut reloaded = load(source).unwrap();
+        reloaded.restore_state(&state).unwrap();
+        assert_eq!(places(&reloaded, "g"), more);
+    }
+}

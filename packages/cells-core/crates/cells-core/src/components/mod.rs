@@ -2034,6 +2034,12 @@ impl ComponentType {
             || self.sheet_hold(pi)
     }
 
+    /// Whether it is a repeat, which draws what it holds once an iteration
+    /// in what holds it.
+    pub(crate) fn repeats_values(self) -> bool {
+        matches!(self.tag(), "repeat" | "repeatForSequence")
+    }
+
     /// Whether what it holds is drawn in what holds it, and once: a group,
     /// a conditional and a case of one, not a repeat.
     pub(crate) fn holds_values_once(self) -> bool {

@@ -888,14 +888,15 @@ impl Template {
 
 /// The graph that keeps where the value `child`, a `$ref` child of template
 /// `t`, makes is drawn: the one it is in, directly or in groups and
-/// conditionals of it, each of which is there once. In a repeat of the graph
-/// there are several, and none is kept.
+/// conditionals of it, each of which is there once, or in one repeat of it,
+/// whose every iteration has one. In a repeat of a repeat none is kept.
 pub(crate) fn graph_of_value<'a>(
     outlined: impl Fn(TemplateId) -> &'a Outlined,
     mut t: TemplateId,
     child: &RefChild,
 ) -> Option<(TemplateId, ElemId)> {
     let mut at = child.owner;
+    let mut repeated = false;
     loop {
         let e = match at.filter(|&e| e != ROOT_SCOPE) {
             Some(e) => e,
@@ -909,7 +910,12 @@ pub(crate) fn graph_of_value<'a>(
         if elem.component_type.prop_index("valueAnchors").is_some() {
             return Some((t, e));
         }
-        if !elem.component_type.holds_values_once() {
+        if matches!(elem.body, Body::Repeat { .. }) && elem.component_type.repeats_values() {
+            if repeated {
+                return None;
+            }
+            repeated = true;
+        } else if !elem.component_type.holds_values_once() {
             return None;
         }
         at = Some(elem.name_scope).filter(|&up| up != e);

@@ -2877,9 +2877,13 @@ impl<'c> Builder<'c> {
                     component_type.prop_index("anchorX"),
                     component_type.prop_index("anchorY"),
                 ) && let Some(&k) = self.compiled.plans.value_places.get(&plan)
-                    && let Some(list) = self.value_anchors_over(idx)
+                    && let Some((list, iteration)) = self.value_anchors_over(idx, scope)
                 {
-                    let k = self.const_slot(f64::from(k));
+                    // Of a repeat of the graph, another in each iteration:
+                    // after every place of the iterations before.
+                    let places = self.compiled.plans.value_places.len() as u32;
+                    let k = f64::from(k) + f64::from(iteration - 1) * f64::from(places);
+                    let k = self.const_slot(k);
                     let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
                     let sx = self.slot(idx, x);
                     self.set_source(sx, source);
@@ -3200,8 +3204,10 @@ impl<'c> Builder<'c> {
 
     /// The `valueAnchors` of the graph that draws component `idx`, a value
     /// a reference makes: the one it is in, in groups and conditionals of
-    /// it too; none where it keeps none.
-    fn value_anchors_over(&self, idx: CompIdx) -> Option<SlotId> {
+    /// it too; none where it keeps none. And which iteration (from 1) of a
+    /// repeat of the graph it is made in, in `scope`; 1 in none.
+    fn value_anchors_over(&self, idx: CompIdx, scope: ScopeId) -> Option<(SlotId, u32)> {
+        let mut iteration = None;
         let mut at = self.components.parent[idx.index()];
         while at != CompIdx::NONE {
             let inst = self.comp_instance[at.index()];
@@ -3209,13 +3215,26 @@ impl<'c> Builder<'c> {
                 let inst = self.instances[inst.index()];
                 let tpl = &self.compiled.plans.templates[inst.template.index()];
                 if let Some(list) = tpl.value_anchors(inst.elem) {
-                    return Some(self.slot(at, list));
+                    return Some((self.slot(at, list), iteration.unwrap_or(1)));
                 }
             }
-            if !self.components.component_type[at.index()].holds_values_once() {
+            if self.components.component_type[at.index()].repeats_values() && iteration.is_none() {
+                iteration = Some(self.iteration_of(at, scope)?);
+            } else if !self.components.component_type[at.index()].holds_values_once() {
                 return None;
             }
             at = self.components.parent[at.index()];
+        }
+        None
+    }
+
+    /// Which iteration (from 1) of repeat `repeat` scope `s` is in.
+    fn iteration_of(&self, repeat: CompIdx, mut s: ScopeId) -> Option<u32> {
+        while s != ScopeId::NONE {
+            if self.scope_repeat.get(s.index()) == Some(&repeat) {
+                return Some(self.scopes[s].2);
+            }
+            s = self.scopes[s].0;
         }
         None
     }

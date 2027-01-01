@@ -690,10 +690,18 @@ impl<'c> Stamp<'c> {
                         // A case's own child, whose conditional holds it.
                         None => self.c.plans.templates[t.index()].parent,
                     }
-                    && let Some((gt, ge, list)) = self.value_anchors_over(t, e)
+                    && let Some((gt, ge, list, repeated)) = self.value_anchors_over(t, e)
                 {
                     let list = self.slot(Comp::Elem(gt, ge), list);
-                    let k = self.constant(f64::from(k));
+                    let k = match repeated {
+                        // Another in each iteration.
+                        Some(body) => {
+                            let n = self.value(body, Def::Const(Known::of(f64::from(k))));
+                            self.g.scope_leaves.insert(n, ScopeLeaf::Varies);
+                            n
+                        }
+                        None => self.constant(f64::from(k)),
+                    };
                     let sx = self.slot(Comp::Made(m), x);
                     let op = GraphOp::Spec(OpSpec::Sym(SymKind::RowAnchor));
                     self.set(sx, Def::op(op, vec![list, k]));
@@ -1869,19 +1877,26 @@ impl<'c> Stamp<'c> {
 
 impl Stamp<'_> {
     /// The graph that keeps where a value in element `e` of template `t` is
-    /// drawn, and the port it keeps it in, as the build's.
+    /// drawn, and the port it keeps it in, as the build's; and the body of
+    /// the repeat of the graph the value is in, if it is in one.
     fn value_anchors_over(
         &self,
         mut t: TemplateId,
         mut e: ElemId,
-    ) -> Option<(TemplateId, ElemId, usize)> {
+    ) -> Option<(TemplateId, ElemId, usize, Option<TemplateId>)> {
+        let mut repeated = None;
         loop {
             let tpl = &self.c.plans.templates[t.index()];
             if let Some(list) = tpl.value_anchors(e) {
-                return Some((t, e, list));
+                return Some((t, e, list, repeated));
             }
             let row = tpl.row(e);
-            if !row.component_type.holds_values_once() {
+            if let Body::Repeat { template } = row.body
+                && row.component_type.repeats_values()
+                && repeated.is_none()
+            {
+                repeated = Some(template);
+            } else if !row.component_type.holds_values_once() {
                 return None;
             }
             (t, e) = match row.name_scope {
