@@ -6735,21 +6735,11 @@ impl Outlining<'_> {
     }
 
     /// Whether `node` is an `<answer>` copy (`copy`, `copyWithState`)
-    /// that writes children of its own: an answer of its own, made of its
-    /// referent's children, cloned, and then its own (ADR 0056).
+    /// that writes children of its own, or an attribute deciding how it
+    /// grades: an answer of its own, made of its referent's children, cloned,
+    /// and then its own (ADR 0056).
     pub(super) fn answer_copy_with_content(&self, node: NodeId) -> bool {
-        let d = self.dast;
-        node != NodeId::NONE
-            && d.kind(node) == NodeKind::Element
-            && ComponentType::from_tag(d.str(node))
-                .is_some_and(|ty| ty.def().machinery == Some(Machinery::Answer))
-            && d.copy_kind(node).is_some_and(|k| k.unlinked())
-            && d.children(node).iter().any(|&n| match d.kind(n) {
-                NodeKind::Element => !self.rd().is_presentation_child(n),
-                NodeKind::Macro => true,
-                NodeKind::Text => !d.str(n).trim().is_empty(),
-                NodeKind::Other => false,
-            })
+        node != NodeId::NONE && self.dast.is_answer_copied_apart(node)
     }
 }
 

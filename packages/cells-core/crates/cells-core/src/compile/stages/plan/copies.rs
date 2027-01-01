@@ -2304,6 +2304,8 @@ impl<'a> Planning<'a> {
             || node == NodeId::NONE
             || d.str(node) != "answer"
             || d.copy_kind(node).is_none()
+            // One planned on its own counts its own.
+            || d.is_answer_copied_apart(node)
         {
             return None;
         }

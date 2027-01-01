@@ -351,6 +351,45 @@ impl<'a> Planning<'a> {
         None
     }
 
+    /// An attribute the source of answer copy `e` writes and it doesn't
+    /// ([`crate::dast::Dast::write_choice_repeats`] gives it those of a
+    /// source it names by name).
+    fn setting_not_copied(&self, t: TemplateId, e: ElemId) -> Option<String> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (copy, mut t, mut p) = (row.node, t, row.extend?);
+        for _ in 0..32 {
+            let lacks = |n: NodeId| {
+                (d.attrs(n).map(|a| d.attr_name(a)))
+                    .find(|&name| {
+                        !name.eq_ignore_ascii_case("name")
+                            && !crate::dast::is_extend_attr(name)
+                            && d.attr_peek(copy, name).is_none()
+                    })
+                    .map(str::to_string)
+            };
+            let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                // Which iteration's is not told here: any of its name.
+                let &[m] = d.attr_children(d.attr_peek(copy, "extend")?) else {
+                    return None;
+                };
+                let name = d.strings.get(*d.macro_path(m).last()?).trim();
+                return (d.elements())
+                    .filter(|&n| d.str(n) == "answer" && d.written_name(n) == Some(name))
+                    .find_map(lacks);
+            };
+            let source = self.rd.referent_row(rt, re);
+            let n = source.node;
+            if n != NodeId::NONE
+                && let Some(name) = lacks(n)
+            {
+                return Some(name);
+            }
+            (t, p) = (rt, source.extend?);
+        }
+        None
+    }
+
     pub(super) fn plan_answer(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let d = self.rd.dast;
         let Elem {
@@ -376,20 +415,32 @@ impl<'a> Planning<'a> {
                     .into(),
             ));
         }
-        // A copy that writes no content, yet an attribute that decides how it
-        // grades, has none of its referent's children: refused, not an answer
-        // with nothing to check.
+        // A copy that writes an attribute deciding how it grades and no
+        // content is its source's, written again (`dast/copied_answers.rs`),
+        // or has its source's inputs and awards, cloned. One whose source has
+        // neither is refused, not an answer with nothing to check.
         let content = (d.children(el).iter()).any(|&n| match d.kind(n) {
             NodeKind::Element => !self.rd.is_presentation_child(n),
             NodeKind::Macro => true,
             NodeKind::Text => !d.str(n).trim().is_empty(),
             NodeKind::Other => false,
         });
-        if d.copy_kind(el).is_some() && !content {
+        let made = (self.rd.elem_children(t, e).into_iter()).any(|k| {
+            let ty = self.rd.owned_row(t, e, k).component_type;
+            ty.plays(Role::Award) || ty.response().is_some()
+        });
+        if d.copy_kind(el).is_some() && !content && !made {
             return Err(Error::Unsupported(
                 "a copy of an <answer> that writes an attribute deciding how it grades: write the answer out"
                     .into(),
             ));
+        }
+        // Nor is one that lacks a setting its source writes, which a source
+        // named by an index gives: it would grade otherwise than its source.
+        if let Some(attr) = self.setting_not_copied(t, e) {
+            return Err(Error::Unsupported(format!(
+                "a copy of an <answer> named by an index, whose '{attr}' it doesn't write: write '{attr}' on the copy"
+            )));
         }
         // A copy of an answer of `<choice>`s that writes choices of its
         // own would add them to the choice input it makes, which this core

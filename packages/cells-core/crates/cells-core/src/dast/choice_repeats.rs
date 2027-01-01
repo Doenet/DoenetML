@@ -538,7 +538,12 @@ impl Dast {
     /// answer with content beside its awards ([`Dast::answer_runs`]). The
     /// version hash stays the document's.
     pub(crate) fn write_choice_repeats(&mut self) {
-        // First, so that an award copied is one of its answer's.
+        // First, so that what it is made of is written as any answer's is.
+        let copies = self.copied_answers();
+        if !copies.is_empty() {
+            self.write_again(&mut |w| w.copied_answers(&copies));
+        }
+        // Then, so that an award copied is one of its answer's.
         let copies = self.copied_awards();
         if !copies.is_empty() {
             self.write_again(&mut |w| w.copied_awards(&copies));

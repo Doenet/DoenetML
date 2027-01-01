@@ -1545,17 +1545,7 @@ impl<'a> Outlining<'a> {
         if component_type.def().machinery == Some(Machinery::Answer) && answer_copy.is_some() {
             let linked = answer_copy == Some(CopyKind::Extend);
             let d = self.dast;
-            let grading = d.attrs(el).map(|a| d.attr_name(a)).find(|&n| {
-                !(n == "name"
-                    || crate::dast::is_extend_attr(n)
-                    || component_type.def().presentation.contains(&n)
-                    // Appearance settings planned as props
-                    // (answer.show-correctness, answer.submit-label).
-                    || matches!(n, "showCorrectness" | "colorCorrectness" | "submitLabel")
-                    // Whether it is shown, which grades nothing
-                    // (REFERENCES-1.9, #4590).
-                    || n.eq_ignore_ascii_case("hide"))
-            });
+            let grading = d.grading_attr(el);
             // Those it reads as the source's: the clone's are the
             // source's settings (marked read, so not refused as unread).
             for name in ["showCorrectness", "colorCorrectness", "submitLabel", "hide"] {

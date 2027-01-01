@@ -19,6 +19,7 @@ pub(crate) use case_lists::WholeCases;
 pub(crate) mod choice_cases;
 pub(crate) mod choice_repeats;
 mod considered_lists;
+mod copied_answers;
 mod copied_awards;
 mod curve_functions;
 mod fixed_settings;
@@ -2478,6 +2479,13 @@ impl DastWriter {
         kids: &[NodeId],
     ) -> NodeId {
         let id = self.push_node(NodeKind::Element, tag);
+        self.set_attrs(id, attrs);
+        self.set_children(id, kids);
+        id
+    }
+
+    /// Gives element `id` the attributes `attrs`, in place of its own.
+    pub(crate) fn set_attrs(&mut self, id: NodeId, attrs: Vec<(StrId, Vec<NodeId>)>) {
         let d = &mut self.dast;
         d.a_start[id.index()] = d.attr_name.len() as u32;
         d.a_count[id.index()] = attrs.len() as u32;
@@ -2488,8 +2496,6 @@ impl DastWriter {
             d.attr_c_count.push(c.len() as u32);
             d.children.extend_from_slice(&c);
         }
-        self.set_children(id, kids);
-        id
     }
 
     /// A macro of the path `path`: each part's name and its `[index]`

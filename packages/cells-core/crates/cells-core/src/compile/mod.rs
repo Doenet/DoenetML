@@ -1432,6 +1432,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || dast.has_choice_repeats()
         || dast.has_held_awards()
         || dast.has_copied_awards()
+        || dast.has_copied_answers()
         || dast.has_indexed_options()
         || dast.has_math_cases()
         || dast.has_no_cases()
