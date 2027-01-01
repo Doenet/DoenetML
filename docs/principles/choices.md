@@ -9508,25 +9508,55 @@ steps:
 ```yaml case
 name: a conditional that shows a boolean is read in a condition as that boolean
 doenetML: |
-    <booleanInput name="b" prefill="true"/><booleanInput name="z" prefill="true"/>
-    <p name="p"><boolean><conditionalContent condition="$b">$z</conditionalContent> and true</boolean></p>
+    <booleanInput name="b" prefill="true"/><booleanInput name="z" prefill="true"/><booleanInput name="w"/>
+    <p name="p"><boolean><conditionalContent><case condition="$b">$z</case><else>$w</else></conditionalContent> and true</boolean></p>
 expect: { showsOf: [{ name: p, shows: "true" }] }
 steps:
-    - { do: setBoolean, name: z, value: false, expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: setBoolean, name: w, value: true, expect: { showsOf: [{ name: p, shows: "true" }] } }
 expectedFailures:
     cells:
         ref: "#5217"
         reason: "refused with cells-unsupported"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<boolean>'
             - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<boolean>'
+            - 'after step 2 (setBoolean): p shows'
+            - 'unexpected error cells-unsupported at "<boolean>'
+```
+
+```yaml case
+name: a condition beside a conditional that shows nothing is read as if nothing were written there, so and true is false, with an info at load
+principle: [VALUES-1.7, boolean.content, DIAGNOSTICS-2.9]
+doenetML: |
+    <booleanInput name="b" prefill="true"/><booleanInput name="z" prefill="true"/>
+    <p name="p"><boolean><conditionalContent condition="$b">$z</conditionalContent> and true</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "true" }]
+    diagnostics: [{ level: info, marks: '<boolean><conditionalContent condition="$b">$z</conditionalContent> and true</boolean>' }]
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "true" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<boolean>'
+    cells:
+        ref: "#5217"
+        reason: "refused with cells-unsupported"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): p shows'
+            - 'no info at "<boolean>'
+            - 'unexpected error cells-unsupported at "<boolean>'
 ```
 
 ```yaml case
 name: a property after a select, an option of which holds nothing, has an info in every variant
-principle: [DIAGNOSTICS-1.1, DIAGNOSTICS-2.2]
+principle: [NAMES-1.3, DIAGNOSTICS-1.1, DIAGNOSTICS-2.2]
 variants: [1, 2]
 doenetML: <select name="s"><option><group/></option><option><point>(1,2)</point></option></select><p>[$s.x]</p>
 expect:

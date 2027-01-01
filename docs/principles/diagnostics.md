@@ -8067,8 +8067,6 @@ expectedFailures:
             - 'no info at "$s[3]"'
 ```
 
----
-
 ```yaml case
 principle: REPEATS-1.3
 name: a reference past what a repeat makes, now or after it shrinks, has an info from the load
@@ -8095,6 +8093,8 @@ expectedFailures:
             - 'no info at "$r[2].q"'
             - 'no info at "$r[5].q"'
 ```
+
+---
 
 ## Tier 3
 

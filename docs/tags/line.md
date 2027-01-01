@@ -186,7 +186,10 @@ doenetML: |
     <graph><line name="l" through="$k[1] $k[2]"/></graph>
 expect:
     renders: { l: { points: [[1, 2], [3, 4]] } }
-    diagnostics: [{ level: info, marks: "$k[1]" }, { level: info, marks: "$k[2]" }]
+    diagnostics:
+        - { level: info, marks: "$k[1]" }
+        - { level: info, marks: "$k[2]" }
+        - { level: info, marks: 'through="$k[1] $k[2]"' }
 steps:
     - { do: typeMath, name: i, value: "(0,1),(2,5)", expect: { renders: { l: { points: [[0, 1], [2, 5]] } } } }
 expectedFailures:
@@ -196,6 +199,7 @@ expectedFailures:
         fails:
             - 'no info at "$k[1]"'
             - 'no info at "$k[2]"'
+            - 'no info at "through=\"$k[1] $k[2]\""'
     cells:
         ref: "#5779"
         reason: "the document does not load: the line's coordinates are refused after the load"

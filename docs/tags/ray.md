@@ -247,7 +247,9 @@ doenetML: |
     <graph><ray name="r" through="$k[2]"/></graph>
 expect:
     renders: { r: { endpoint: [0, 0], through: [3, 4] } }
-    diagnostics: [{ level: info, marks: "$k[2]" }]
+    diagnostics:
+        - { level: info, marks: "$k[2]" }
+        - { level: info, marks: 'through="$k[2]"' }
 steps:
     - { do: typeMath, name: i, value: "(0,1),(2,5)", expect: { renders: { r: { endpoint: [0, 0], through: [2, 5] } } } }
 expectedFailures:
@@ -256,6 +258,7 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$k[2]"'
+            - 'no info at "through=\"$k[2]\""'
     cells:
         ref: "#5779"
         reason: "the document does not load: the ray's coordinates are refused after the load"

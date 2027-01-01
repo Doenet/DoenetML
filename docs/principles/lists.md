@@ -1652,30 +1652,6 @@ expect:
         - { name: r, shows: "3 x + 2 y b|c|(2, x + y)" }
 ```
 
-```yaml case
-name: a list of a repeat of points that holds a repeat of points is a list of all the points
-doenetML: |
-    <graph><repeat name="r" for="1" valueName="i"><point>(1,2)</point><repeat for="1" valueName="j"><point>(3,4)</point></repeat></repeat></graph>
-    <p name="p"><list name="l">$r</list></p><p name="q">$l[2]</p>
-expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4)" }, { name: q, shows: "(3, 4)" }] }
-expectedFailures:
-    js:
-        ref: "#3732"
-        reason: "the untyped list is the two points as one item, with no comma"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected warning doenet-w0181 at "$l[2]"'
-    cells:
-        ref: "#3732"
-        reason: "the reference is refused as a list of lists"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-list-of-lists at "$r"'
-            - 'after the load: unexpected error cells-no-entry at "$l[2]"'
-```
-
 ### LISTS-2.2: how a list is built never shows
 
 **Rule.** A repeat, a collect, a sort or a shuffle may be built as one list or as its items, and
@@ -5968,6 +5944,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a label among a sum's items is an error at the sum, as in a list of numbers
+principle: LISTS-2.8
+doenetML: <setup><label name="k">3</label></setup><p name="p"><sum>$k 1</sum></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧" }]
+    diagnostics: [{ level: error, marks: <sum>$k 1</sum> }]
+expectedFailures:
+    js:
+        ref: "#4976"
+        reason: "a warning at the label, and a blank in its place"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<sum>$k 1</sum>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$k"'
+    cells:
+        ref: "#4976"
+        reason: "the label's text is read as the number 3, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<sum>$k 1</sum>"'
+```
+
+```yaml case
 name: a point among the items of a sum, a mean and a max is a tuple, as in a list of maths
 doenetML: <p><sum>1 <point>(1,2)</point></sum> | <mean>1 <point>(1,2)</point></mean> | <max>1 <point>(1,2)</point></max></p>
 expect:
@@ -6167,6 +6166,28 @@ expectedFailures:
         reason: "no commas between the groups: `1x1x`"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a repeat whose iterations each make a point and a repeat, in a list with no type, is one item for each iteration
+principle: LISTS-2.11
+doenetML: |
+    <graph><repeat name="r" for="1 2" valueName="i"><point>($i,2)</point><repeat for="1" valueName="j"><point>(3,4)</point></repeat></repeat></graph>
+    <p name="p"><list name="l">$r</list></p><p name="q">$l.numItems</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2)(3, 4), (2, 2)(3, 4)" }, { name: q, shows: "2" }] }
+expectedFailures:
+    js:
+        ref: "#3312"
+        reason: "no comma between the two items"
+        fails:
+            - 'after the load: p shows'
+    cells:
+        ref: "#3732"
+        reason: "the reference is refused as a list of lists"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-list-of-lists at "$r"'
 ```
 
 ```yaml case
