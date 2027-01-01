@@ -10362,6 +10362,22 @@ impl<'a> SourceReader<'a> {
                     });
                     continue;
                 }
+                // A group given by reference in a `<shuffle>` tells whether it
+                // is one of several once its clones are made (#3894).
+                if prop.is_none() && ek.orders_by_draw() {
+                    let waits = self.elem_children(cur_t, e).into_iter().find(|&y| {
+                        let el = self.elem(cur_t, y);
+                        el.clones_pending
+                            && el.node == NodeId::NONE
+                            && el.component_type.plays(Role::Group)
+                    });
+                    if let Some(y) = waits {
+                        return Err(Error::AwaitsClones {
+                            template: cur_t.get(),
+                            elem: y.get(),
+                        });
+                    }
+                }
                 // `$s[k]` of a `<sort>` or `<shuffle>` of components
                 // (LISTS-2.5): the component it shows `k`-th, its child at the
                 // position its `componentOrder` holds there.

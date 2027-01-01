@@ -1586,7 +1586,10 @@ impl Outlining<'_> {
     ) -> Option<(Vec<RefPlan>, IndexPlan)> {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
-        if !ty.container() || el.children.iter().any(|c| !matches!(c, Child::Text(_))) {
+        // A group's own components stay its own, after what it shows.
+        if !ty.container()
+            || !ty.plays(Role::Group) && el.children.iter().any(|c| !matches!(c, Child::Text(_)))
+        {
             return None;
         }
         let plan = self.ar.refs[p.index()].clone();
@@ -1707,9 +1710,14 @@ impl Outlining<'_> {
     ) -> Result<()> {
         let plan = self.ar.refs[p.index()].clone();
         let n = cases.len();
-        let (copy, own) = {
+        let (copy, mut own) = {
             let el = &self.outlined(t).elems[e.index()];
             (el.copy, el.children.clone())
+        };
+        // Components it writes, in a group, which are in this template.
+        let after = match own.iter().any(|c| !matches!(c, Child::Text(_))) {
+            true => std::mem::take(&mut own),
+            false => Vec::new(),
         };
         let shuffled = self.outlined(t).elems[e.index()].node == NodeId::NONE
             && matches!(plan.steps.last(), Some(Step::Item(Collection::Items, _)));
@@ -1810,6 +1818,7 @@ impl Outlining<'_> {
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.children = vec![Child::Elem(ne)];
+            el.children.extend(after);
             el.extend = None;
             el.cloned = false;
             return Ok(());
