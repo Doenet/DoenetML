@@ -2261,11 +2261,6 @@ expectedFailures:
             - 'after the load: no error at "$P.z"'
             - 'after the load: no error at "$P[3]"'
             - 'after the load: no error at "$P.xs[3]"'
-    cells:
-        ref: "#2674"
-        reason: "the number made from $P.z is a blank with the box after it, as in diagnostics.md's cases of a tag made from a reference that names nothing, not the box alone"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case

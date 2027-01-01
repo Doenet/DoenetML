@@ -6782,6 +6782,11 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
+    cells:
+        ref: "#4717"
+        reason: "one blank fewer is shown beside the errors"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6809,6 +6814,11 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
+    cells:
+        ref: "#4717"
+        reason: "one blank fewer is shown beside the errors"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -11124,6 +11134,11 @@ expectedFailures:
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
+    cells:
+        ref: "#4717"
+        reason: "one blank fewer is shown beside the errors"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

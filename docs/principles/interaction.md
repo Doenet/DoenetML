@@ -11325,13 +11325,6 @@ expectedFailures:
             - 'after the load: no error at "xThreshold=\"-0.25\""'
             - 'after the load: no error at "angleThreshold=\"-0.7\""'
             - 'after the load: no error at "attractThreshold=\"-0.25\""'
-    cells:
-        ref: "#5533"
-        reason: "the cobweb has no function, which cobwebPolyline.function-missing makes an error at it, so its threshold isn't read"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "attractThreshold=\"-0.25\""'
-            - 'after the load: unexpected error cells-missing-attribute at "<cobwebPolyline name=\"w\" attractThreshold=\"-0.25\"/>"'
 ```
 
 ```yaml case

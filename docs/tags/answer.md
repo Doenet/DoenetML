@@ -733,12 +733,6 @@ expectedFailures:
             - 'no warning at "<answer name=\"a\">A+</answer>"'
             - "after step 2 (submit): p shows"
             - "after step 4 (submit): p shows"
-    cells:
-        ref: "#3490"
-        reason: "`A+` is one symbol, which equals itself"
-        fails:
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): p shows"
 ```
 
 ```yaml case
@@ -8729,12 +8723,6 @@ expect: { renders: { s: { checkWork: { state: unsubmitted } } } }
 steps:
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: submit, name: s, expect: { renders: { s: { checkWork: { state: submitted } } } } }
-expectedFailures:
-    cells:
-        ref: "#5846"
-        reason: "the button says that the answer is right"
-        fails:
-            - "after step 2 (submit): renders s: checkWork.state"
 ```
 
 ```yaml case
