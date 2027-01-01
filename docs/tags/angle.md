@@ -843,16 +843,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "through=\"$pts\""'
-    cells:
-        ref: "#5456, #5180"
-        reason: "no angle, with an error at it, and no info at load where a reader could cause it"
-        fails:
-            - 'after the load: p shows'
-            - 'no info at "through=\"$pts\""'
-            - 'after step 2 (typeMath): p shows'
-            - 'after the load: unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
 ```
 
 ```yaml case

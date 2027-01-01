@@ -44,7 +44,7 @@ component! {
         y2: by_planner { rendered, unnamed },
         // The third point: the third `through` point, else the point a
         // unit from the vertex at the measure from the first ray, as the
-        // current core's `points` has it. Drawn through by the PreFigure
+        // current core has it. Drawn through by the PreFigure
         // conversion (CORE-REQUESTS row 220).
         x3: by_planner { rendered, unnamed },
         y3: by_planner { rendered, unnamed },
@@ -288,6 +288,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if !own[2] {
             attrs.children = None;
         }
+    }
+    // The points of a repeat whose count a value gives: its first three,
+    // each blank while there are fewer, so no angle then (#5456).
+    if let [GivenPoint::Ref(p)] = attrs.through[..]
+        && ctx.ref_kind(p) != Some(ValueKind::Point)
+        && let Some(points) = (1..=3)
+            .map(|k| ctx.item_ref(p, k).map(GivenPoint::Ref))
+            .collect()
+    {
+        if ctx.count_from_input(p) {
+            super::info_position_from_input(ctx, Some("through"));
+        }
+        attrs.through = points;
     }
     // Points written on a copy replace its source's lines, as lines do its
     // points, and three points or two lines, which give a measure, its
@@ -668,7 +681,12 @@ fn extending(ctx: &mut PlanCtx<'_, '_>, p: RefId, ty: Option<ComponentType>) -> 
         own_lines,
     };
     if ty == Some(ComponentType::Angle) {
-        let mut prop = |name: &'static str| ctx.with_prop(p, name).ok().map(Source::reference);
+        // Its points are no properties of it (angle.properties, #5471).
+        let mut prop = |name: &'static str| {
+            (ctx.with_prop(p, name).ok())
+                .or_else(|| ctx.with_private_prop(p, ComponentType::Angle, name))
+                .map(Source::reference)
+        };
         if let (Some(r), Some(x1), Some(y1), Some(x2), Some(y2)) = (
             prop("radians"),
             prop("x1"),
