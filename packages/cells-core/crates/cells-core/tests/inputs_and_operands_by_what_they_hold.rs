@@ -70,3 +70,22 @@ fn a_module_of_one_value_is_it() {
         );
     }
 }
+
+/// A list made from one thing by its `extend` has its style number
+/// (INHERITANCE-2.4, #4747); one that holds a reference to it, its own.
+#[test]
+fn a_list_extending_one_thing_has_its_style() {
+    for (list, want) in [
+        (r#"<list extend="$P" name="l"/>"#, "3"),
+        (r#"<list extend="$P" name="l" styleNumber="2"/>"#, "2"),
+        (r#"<list name="l">$P</list>"#, "0"),
+    ] {
+        for of in ["<point", "<math"] {
+            let tag = &of[1..];
+            let (text, _) = shown(&format!(
+                r#"<setup>{of} name="P" styleNumber="3">(1,2)</{tag}>{list}</setup><p name="p">$l.styleNumber</p>"#
+            ));
+            assert_eq!(text, want, "{list} {tag}");
+        }
+    }
+}

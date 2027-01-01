@@ -168,6 +168,7 @@ impl<'a> Planning<'a> {
             && (node == NodeId::NONE || self.rd.dast.attr(node, "styleNumber").is_none())
             && row.extend.is_none()
             && self.tables[t.index()].plans[e.index()].extend.is_none()
+            && self.rd.content_extend(t, e).is_none()
             && !row.cloned
             && !row.component_type.gathers_components()
     }
@@ -798,7 +799,9 @@ impl<'a> Planning<'a> {
             .plans
             .get(e.index())
             .and_then(|plan| plan.extend)
-            .or(row.extend)?;
+            .or(row.extend)
+            // A list of what its `extend` names (INHERITANCE-2.4).
+            .or_else(|| self.rd.content_extend(t, e))?;
         let plan = &self.ar.refs[p.index()];
         if plan.names_nothing() || plan.prop.is_some() {
             return None;
