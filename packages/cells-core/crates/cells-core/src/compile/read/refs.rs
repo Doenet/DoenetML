@@ -9520,7 +9520,7 @@ impl<'a> SourceReader<'a> {
                                 let collection = older
                                     || component_type.lists_items()
                                         && !component_type.is_input()
-                                        && item_spelling(component_type, &prop).is_none();
+                                        && !in_another_case(component_type, &prop);
                                 // A prop of its items, in their spelling,
                                 // after a list of values or of objects too
                                 // (`$l.x` → `$l[1].x`, LISTS-2.3, #5139).
@@ -11678,7 +11678,7 @@ impl<'a> SourceReader<'a> {
         }
         // A property of its own in another case is that one misspelled
         // (NAMES-1.1, #5344).
-        if item_spelling(ty, written).is_some() {
+        if in_another_case(ty, written) {
             return None;
         }
         let item = self.collection_item_type(ar, t, e, ty)?;
@@ -18734,6 +18734,20 @@ fn written_within(d: &crate::dast::Dast, node: NodeId, m: NodeId) -> bool {
         }
     }
     false
+}
+
+/// Whether `name` is a prop a reference to a `ty` reads but for its case: not
+/// as the prop is named, nor as the language spells it where that is another
+/// name of it (a regular polygon's `circumRadius`).
+fn in_another_case(ty: ComponentType, name: &str) -> bool {
+    // What a collect names so is an item's.
+    !ty.gathers_components()
+        && item_spelling(ty, name).is_some_and(|own| {
+            let spelled = (ty.alternate_names())
+                .find(|(from, to)| *to == own && from.eq_ignore_ascii_case(own))
+                .map_or(own, |(from, _)| from);
+            spelled != name && ty.named_prop(spelled).is_some()
+        })
 }
 
 /// Prop `name` of an item of type `ty`, in the item's spelling: its own
