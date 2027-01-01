@@ -2030,6 +2030,7 @@ impl Compiler {
             style_zero,
             list_entries,
             past_written,
+            written_ends,
             credit_refs,
             called,
             ..
@@ -2093,6 +2094,7 @@ impl Compiler {
             inlined_refs,
             boolean_refs,
             past_written,
+            written_ends,
             credit_refs,
             called,
             choices: (choices.into_iter().zip(choice_seals))

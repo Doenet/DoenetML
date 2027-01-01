@@ -2983,6 +2983,87 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// How many entries what the last index of reference `r`, which a value
+    /// gives, goes into is written with, and whether that is a math named
+    /// whole (`$w[$n]`), which something may change; an item of a list, or
+    /// an entry in it, is taken as written, as by a literal index. None
+    /// where the last index is a literal, one before it isn't, or the
+    /// DoenetML doesn't write the entries.
+    fn written_end(&self, ar: &Arenas, t: TemplateId, r: RefId) -> Option<(usize, bool)> {
+        let plan = &ar.refs[r.index()];
+        let (last, before) = plan.entries.split_last()?;
+        let [Step::Elem(x)] = plan.steps[..] else {
+            return None;
+        };
+        if !last.index.is_dynamic() {
+            return None;
+        }
+        let path: Vec<usize> = (before.iter())
+            .map(|e| (usize::try_from(e.index.constant_value()?).ok()).filter(|&k| k > 0))
+            .collect::<Option<_>>()?;
+        let up = self.template_up(t, plan.hops);
+        let prop = plan.prop?;
+        if prop.sel == PropSel::At(PropAt::List) {
+            let (&first, inside) = path.split_first()?;
+            return Some((self.written_item_entries(ar, up, x, first, inside)?, false));
+        }
+        let ty = self.elem(up, x).component_type;
+        let whole =
+            Some(prop.sel) == ty.handle_sel() || ty.resolve_prop("entries") == Some(prop.sel);
+        if !whole {
+            return None;
+        }
+        let n = self.written_entries_at(ar, up, x, &path)?;
+        Some((n, path.is_empty()))
+    }
+
+    /// Whether item `k` (from 1) of list `x` of template `t` is a reference
+    /// to what a reader types ([`Self::shape_typed`]), after items each
+    /// written as one (`$m 2`).
+    fn item_shape_typed(&self, t: TemplateId, x: ElemId, k: i64) -> bool {
+        let (row, d) = (self.elem(t, x), self.dast);
+        if row.node == NodeId::NONE || row.extend.is_some() || d.kind(row.node) != NodeKind::Element
+        {
+            return false;
+        }
+        let mut before = k - 1;
+        for &c in d.children(row.node) {
+            match d.kind(c) {
+                NodeKind::Text => {
+                    let text = d.str(c);
+                    let pieces = crate::components::values::list::split_pieces(text);
+                    let n = pieces.iter().filter(|p| !p.trim().is_empty()).count();
+                    if n > 0
+                        && !text.starts_with(char::is_whitespace)
+                        && c != d.children(row.node)[0]
+                    {
+                        return false;
+                    }
+                    before -= i64::try_from(n).unwrap_or(i64::MAX);
+                }
+                NodeKind::Macro if d.macro_path(c).len() == 1 && !d.macro_has_index(c) => {
+                    let Some((_, (st, s))) = self.source_named(t, row.name_scope, c) else {
+                        return false;
+                    };
+                    if before == 0 {
+                        return self.shape_typed(st, s, 0);
+                    }
+                    let tag = self.elem(st, s).component_type.tag();
+                    if !matches!(tag, "math" | "number" | "integer") && !self.shape_typed(st, s, 0)
+                    {
+                        return false;
+                    }
+                    before -= 1;
+                }
+                _ => return false,
+            }
+            if before < 0 {
+                return false;
+            }
+        }
+        false
+    }
+
     /// Whether `plan`, of template `t`, is one of a shape's points of which
     /// it always has as many (a line's two) by the one index `c`, and the
     /// input `c` reads starts at one of them.
@@ -3017,6 +3098,9 @@ impl<'a> SourceReader<'a> {
         // A property of an entry is read through a component made for the
         // entry: the index is in what that one extends (#4378).
         let r = self.entry_read_of(t, scope, m).unwrap_or(r);
+        if let Some(end) = self.written_end(ar, t, r) {
+            ar.written_ends.insert(m, end);
+        }
         let plan = &ar.refs[r.index()];
         let indices = plan
             .entries
@@ -3339,6 +3423,23 @@ impl<'a> SourceReader<'a> {
                     {
                         format!(
                             "'${}' names nothing while there are fewer matches, and what is matched is what a reader enters: it shows a blank then",
+                            written()
+                        )
+                    }
+                    // An entry of an item of a list that is what a reader
+                    // types (`$k[1][5]` of `<list>$m 2</list>`, #5214).
+                    (None, [Step::Elem(x)], false)
+                        if plan
+                            .prop
+                            .is_some_and(|p| p.sel == PropSel::At(PropAt::List))
+                            && plan.entries.len() > 1
+                            && plan.entries[0]
+                                .index
+                                .constant_value()
+                                .is_some_and(|k| self.item_shape_typed(rt, *x, k)) =>
+                    {
+                        format!(
+                            "'${}' names nothing while what a reader enters has nothing there: it shows a blank then",
                             written()
                         )
                     }

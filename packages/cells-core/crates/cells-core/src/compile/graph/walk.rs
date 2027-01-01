@@ -1501,6 +1501,11 @@ impl<'c> Stamp<'c> {
         {
             self.g.past_written.push((math, p));
         }
+        let end = self.c.plans.written_ends.get(&written_at).copied();
+        let whole = match end {
+            Some((_, true)) => nodes.iter().copied().flatten().collect(),
+            _ => Vec::new(),
+        };
         for (i, entry) in entries.iter().enumerate() {
             self.last_index = None;
             (nodes, label) = self.entry_of(&nodes, entry, label, t);
@@ -1509,6 +1514,12 @@ impl<'c> Stamp<'c> {
                 && let Some((index, n)) = self.last_index.take()
             {
                 self.g.value_indexes.push((index, n, live, p));
+            }
+            if i + 1 == entries.len()
+                && let Some((n, _)) = end
+                && let Some((index, _)) = self.last_index
+            {
+                self.g.written_ends.push((index, n, whole.clone(), p));
             }
             self.walking = p;
         }
@@ -1774,7 +1785,9 @@ impl<'c> Stamp<'c> {
         }
         let cell = if entry.index.is_dynamic() {
             let (index, index_label) = self.dynamic_index(&entry.index, t);
-            Some((self.or_missing(index), index_label))
+            let index = self.or_missing(index);
+            self.last_index = Some((index, usize::MAX));
+            Some((index, index_label))
         } else {
             None
         };
