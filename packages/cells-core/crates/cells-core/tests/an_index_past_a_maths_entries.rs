@@ -139,3 +139,30 @@ fn a_math_made_from_what_is_written() {
         assert_eq!(found, Vec::from_iter(code), "{rest}");
     }
 }
+
+/// A math computed from single values has no entries, as one written as a
+/// number has none (#5378).
+#[test]
+fn of_an_expression_of_single_values() {
+    let made = r#"<math name="b">2</math><number name="c">3</number>"#;
+    let of = |rest: &str, math: &str| {
+        let doc = load(&format!(
+            r#"{made}{rest}<math name="m">{math}</math><p>$m[2]</p>"#
+        ))
+        .unwrap();
+        (doc.diagnostics().iter())
+            .map(|d| d.code)
+            .filter(|c| ["doenet-i0054", "cells-no-entry"].contains(c))
+            .collect::<Vec<_>>()
+    };
+    for math in ["$b+1", "2$b", "$b^$c+$c$b"] {
+        assert_eq!(of("", math), ["cells-no-entry"], "{math}");
+        let input = r#"<mathInput bindValueTo="$b"/>"#;
+        assert_eq!(of(input, math), ["doenet-i0054"], "{math}");
+    }
+    assert_eq!(of(r#"<mathInput name="i"/>"#, "$i+1"), ["doenet-i0054"]);
+    // One that may have entries says nothing.
+    let pair = r#"<math name="t">(1,2)</math>"#;
+    assert!(of(pair, "$t+(1,1)").is_empty());
+    assert!(of(pair, "2$t").is_empty());
+}

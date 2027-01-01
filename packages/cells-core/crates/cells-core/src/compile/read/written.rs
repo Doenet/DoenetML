@@ -71,7 +71,42 @@ impl SourceReader<'_> {
         {
             return self.entries_of_named(ar, t, e, m, path, depth);
         }
+        if path.is_empty() && self.computes_one_value(ar, (t, e), children, depth) {
+            return Some(0);
+        }
         self.entries_in_text(children, path)
+    }
+
+    /// Whether `nodes`, the content of math `at`, compute one value from
+    /// references to single ones (`$n+1`): no brackets or commas beside
+    /// them, and each written with no entries, or a math a reader enters,
+    /// which the graph tells may change (#5378).
+    fn computes_one_value(
+        &self,
+        ar: &Arenas,
+        (t, e): (TemplateId, ElemId),
+        nodes: &[NodeId],
+        depth: usize,
+    ) -> bool {
+        let d = self.dast;
+        let mut named = false;
+        nodes.iter().all(|&n| match d.kind(n) {
+            NodeKind::Text => !d
+                .str(n)
+                .contains(['(', ')', '[', ']', '{', '}', '⟨', '⟩', '|', ',', '\\']),
+            NodeKind::Macro if d.is_macro(n) => {
+                named = true;
+                self.entries_of_named(ar, t, e, n, &[], depth) == Some(0)
+                    || matches!(d.macro_path(n), [_])
+                        && !d.macro_has_index(n)
+                        && self
+                            .source_named(t, self.elem(t, e).name_scope, n)
+                            .is_some_and(|(of, _)| {
+                                d.str(of) == "mathInput" && d.attr_peek(of, "list").is_none()
+                            })
+            }
+            _ => false,
+        }) && named
     }
 
     /// [`Self::written_entries_at`] of math `e` of template `t` made of
