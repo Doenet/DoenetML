@@ -768,6 +768,14 @@ impl<'a> Planning<'a> {
                 "an <answer> whose cases hold an input that nothing in it reads".into(),
             ));
         }
+        if self.holds_nothing(t, e, el)? {
+            // Or the reference that would say whether a person grades it.
+            let by_hand = self.hand_graded_by_reference(el);
+            return Err(by_hand.unwrap_or_else(|| Error::UnsupportedFor {
+                reason: "nothingToCheck",
+                message: "an <answer> with nothing to check".into(),
+            }));
+        }
         if text_answer && !several {
             let forms: Vec<_> = awards
                 .iter()
@@ -6328,6 +6336,21 @@ impl<'a> Planning<'a> {
         let attr = "handGraded".into();
         (self.rd.attr_text(written).is_none())
             .then_some(Error::AttributeWrittenAsReference { attr })
+    }
+
+    /// Whether answer `e`, written as `el`, has nothing in it to grade a
+    /// response by, a label aside, nor an input that names it: an error
+    /// (answer.added-input). Not one a person grades, nor one that holds
+    /// what gives nothing now (a case not shown) or is in error itself.
+    fn holds_nothing(&self, t: TemplateId, e: ElemId, el: NodeId) -> Result<bool> {
+        let d = self.rd.dast;
+        let blank = |&n: &NodeId| self.rd.is_blank(n) || self.rd.is_presentation_child(n);
+        Ok(d.children(el).iter().all(blank)
+            && d.copy_kind(el).is_none()
+            && self.rd.own_row(t, e).extend.is_none()
+            && !self.rd.hand_graded(el)?
+            && self.rd.for_answer(t, e).is_empty()
+            && !self.rd.has_for_answer_recorder(t, e))
     }
 
     /// The text the content of `el` (a text answer or one of its awards)

@@ -4672,6 +4672,7 @@ not-supported-yet =
         [blank] Part of this `<{ $componentType }>` can't be worked out as it is written yet, so that part is blank.
         [change] This change is not possible yet, so nothing was changed.
         [noOptions] This `<{ $componentType }>` has no options, so it has nothing to pick.
+        [nothingToCheck] This `<answer>` has nothing to check. Give it the correct response, or an `<award>`.
         [allFour] A sequence with `from`, `to`, `step` and `length` all given can't be made yet. Leave one of them out.
         [renameTo] `renameTo` can be written only on a `<problems>` or an `<exercises>`.
         [sortByProp] Components can be sorted only by a property they have. Name it in `sortByProp`.

@@ -1376,6 +1376,11 @@ fn rarely_seen_messages_send_their_values() {
             "doenet-e0035",
             &[("numOptions", "2"), ("numToSelect", "3")],
         ),
+        (
+            "<answer />",
+            "cells-unsupported",
+            &[("componentType", "answer"), ("reason", "nothingToCheck")],
+        ),
     ] {
         assert_eq!(args(src, code), pairs(values), "{src}");
     }
