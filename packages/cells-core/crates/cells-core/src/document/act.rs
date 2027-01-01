@@ -1145,7 +1145,7 @@ impl Document {
     }
 
     /// A component's key across rebuilds.
-    fn key(&self, c: CompIdx) -> Key {
+    pub(super) fn key(&self, c: CompIdx) -> Key {
         let scope = self.components.scope[c.index()];
         let (mut k, mut place, mut width) = (c, 0u64, 1u64);
         while self.components.dast_node[k.index()] == NodeId::NONE {

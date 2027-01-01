@@ -294,6 +294,36 @@ impl Dast {
         }
     }
 
+    /// Each `<slider>` bound to what one element is named, by the last name
+    /// in its `bindValueTo`, and that element.
+    pub(crate) fn bound_sliders(&self) -> std::sync::Arc<[(NodeId, NodeId)]> {
+        let bound = |n: NodeId| {
+            let a = (self.str(n) == "slider").then(|| self.attr_peek(n, "bindValueTo"))??;
+            match self.attr_children(a) {
+                &[m] if self.kind(m) == NodeKind::Macro => Some((n, m)),
+                _ => None,
+            }
+        };
+        let sliders: Vec<(NodeId, NodeId)> = self.elements().filter_map(bound).collect();
+        if sliders.is_empty() {
+            return [].into();
+        }
+        let named = self.named_elements();
+        (sliders.into_iter())
+            .filter_map(|(n, m)| {
+                // Before the property it ends in (`$P.x`).
+                (self.macro_path(m).iter().rev()).find_map(|&part| {
+                    let name = self.strings.get(part).trim();
+                    let mut of_it = named.iter().filter(|&&(x, _)| x == name);
+                    match (of_it.next(), of_it.next()) {
+                        (Some(&(_, to)), None) => Some((n, to)),
+                        _ => None,
+                    }
+                })
+            })
+            .collect()
+    }
+
     /// The document's own nodes, which those written after them are not.
     fn mark_document(&mut self) {
         if self.document.is_none() {

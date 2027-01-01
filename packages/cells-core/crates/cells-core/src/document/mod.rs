@@ -97,6 +97,10 @@ pub struct Document {
     /// follow-ups may change a response, whose submission is nested in it,
     /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
     auto_submitted: Option<u32>,
+    /// While a reader's entry in an input is carried out, the sliders bound
+    /// to something else, with what that is before it
+    /// (`sliders_bound_beside`).
+    entered_in: Vec<(act::Key, f64)>,
     /// The input a reader last typed in without entering it, by key: while
     /// it is in sight its edit may go on (SAVING-2.4).
     editing: Option<act::Key>,
@@ -234,6 +238,9 @@ pub struct Loaded {
     /// The elements that are copies cut from their referents (`copy`,
     /// `copyWithState`), in node order.
     pub(crate) unlinked: Arc<[NodeId]>,
+    /// The sliders with a `bindValueTo` that names a component, and that
+    /// component ([`Dast::bound_sliders`](crate::dast::Dast)).
+    pub(crate) bound_sliders: Arc<[(NodeId, NodeId)]>,
     /// The elements made from a reference in error (`extend` or `copy`),
     /// in node order: one boxed for it shows the blank, not a box, and the
     /// reference's error box follows it (DIAGNOSTICS-2.7, #4900).
@@ -408,6 +415,7 @@ impl Loaded {
                         && (compiled.dast.copy_kind(n)).is_some_and(|kind| kind.unlinked())
                 })
                 .collect(),
+            bound_sliders: compiled.dast.bound_sliders(),
             written: Arc::new(
                 NodeId::below(compiled.dast.len())
                     .map(|n| compiled.dast.str_id(n))
@@ -467,6 +475,7 @@ impl Document {
             read_only: false,
             auto_submit: false,
             auto_submitted: None,
+            entered_in: Vec::new(),
             editing: None,
             gesture: act::Gesture::default(),
             submitters: Default::default(),

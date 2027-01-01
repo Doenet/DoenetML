@@ -105,7 +105,57 @@ impl Document {
                 ..TickOutcome::default()
             };
         }
-        self.request(requests)
+        self.entered_in = self.sliders_bound_beside(comp);
+        let out = self.request(requests);
+        self.entered_in.clear();
+        out
+    }
+
+    /// The sliders, by key, bound to something other than input `comp`, each
+    /// with the value it is bound to now: what `comp` writes to it is snapped
+    /// to the value the slider shows (INTERACTION-2.3), where what is typed
+    /// in the input a slider is bound to stays as typed (slider.bound).
+    fn sliders_bound_beside(&self, comp: CompIdx) -> Vec<(super::act::Key, f64)> {
+        if self.loaded.bound_sliders.is_empty() {
+            return Vec::new();
+        }
+        let typed_in = self.components.dast_node.get(comp.index());
+        (self.bound_sliders().into_iter())
+            .filter(|&(_, to, _, _)| typed_in != Some(&to))
+            .filter_map(|(s, _, at, _)| Some((self.key(s), *self.cells.get(at.index())?)))
+            .collect()
+    }
+
+    /// Each slider of numbers bound to a component: what it is bound to, the
+    /// cell of that value, and the value the slider shows.
+    fn bound_sliders(&self) -> Vec<(CompIdx, crate::dast::NodeId, CellIdx, f64)> {
+        CompIdx::below(self.n_components())
+            .filter_map(|s| {
+                let node = self.components.dast_node.get(s.index())?;
+                let (_, to) = *(self.loaded.bound_sliders.iter()).find(|(n, _)| n == node)?;
+                let one = |prop| self.prop_cells(s, prop)?.first().copied();
+                let shown = *self.cells.get(one("value")?.index())?;
+                Some((s, to, one("preliminaryValue")?, shown))
+            })
+            .collect()
+    }
+
+    /// The writes that snap what an input wrote to a value sliders are bound
+    /// to ([`Self::sliders_bound_beside`]), now that it is written.
+    fn snapped_by_sliders(&mut self) -> Vec<Request> {
+        let beside = std::mem::take(&mut self.entered_in);
+        if beside.is_empty() {
+            return Vec::new();
+        }
+        (self.bound_sliders().into_iter())
+            .filter_map(|(s, _, cell, value)| {
+                let key = self.key(s);
+                let &(_, was) = beside.iter().find(|(k, _)| *k == key)?;
+                let at = *self.cells.get(cell.index())?;
+                (at.is_finite() && at != was && at != value && value.is_finite())
+                    .then_some(Request { cell, value })
+            })
+            .collect()
     }
 
     /// Apply a point group: points dragged together, which keep their shape
@@ -238,6 +288,7 @@ impl Document {
         // What is entered now is known once it has settled, too.
         stores.extend(self.entered_clears());
         stores.extend(self.moved_from_written());
+        stores.extend(self.snapped_by_sliders());
         if !stores.is_empty() {
             let (more, _) = self.tick_once(&stores, &[], false);
             if more.rebuilt {
