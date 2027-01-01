@@ -819,12 +819,6 @@ doenetML: |
     <p name="p">$$g(3)</p>
 expect:
     showsOf: [{ name: p, shows: "(6, 9)" }]
-expectedFailures:
-    cells:
-        ref: "#2851"
-        reason: "it is NaN, with no diagnostic"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1264,11 +1258,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - "after the load: r shows"
-    cells:
-        ref: "#5268"
-        reason: "the blank is put before the other term of the sum"
-        fails:
             - "after the load: r shows"
 ```
 

@@ -345,13 +345,6 @@ doenetML: |
     <graph><sort name="s" sortByProp="area">$t $r</sort></graph>
     <p name="p">$s[1].area $s[2].area</p>
 expect: { showsOf: [{ name: p, shows: "1 8" }] }
-expectedFailures:
-    cells:
-        ref: "#5954"
-        reason: "the sort is refused with cells-no-default-prop"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
 ```
 
 ## As the document runs

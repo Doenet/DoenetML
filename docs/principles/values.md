@@ -1150,12 +1150,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$r\"/>"'
-    cells:
-        ref: "#5009"
-        reason: "a conditional that never shows a case is counted, as a case of references.md has it"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -2246,11 +2240,6 @@ expectedFailures:
             - 'after the load: no error at "$P.z"'
             - 'after the load: no error at "$P[3]"'
             - 'after the load: no error at "$P.xs[3]"'
-    cells:
-        ref: "#2674"
-        reason: "the number made from $P.z is a blank with the box after it, as in diagnostics.md's cases of a tag made from a reference that names nothing, not the box alone"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -4803,13 +4792,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "$k"'
             - 'unexpected info doenet-i0014 at "<sequence'
             - 'unexpected warning doenet-w0106 at "xs='
-    cells:
-        ref: "#4976"
-        reason: "the label's text is read as the number 3, with no diagnostic"
-        fails:
-            - "after the load: s shows"
-            - "after the load: p shows"
-            - 'after the load: no error at "$k"'
 ```
 
 ---

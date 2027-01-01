@@ -7764,13 +7764,6 @@ doenetML: |
     <select name="d"><option><graph name="h"><point>(1,2)</point></graph></option><option><graph name="h"><point>(1,2)</point></graph></option></select><graph name="k" extend="$d.h"><point>(3,4)</point></graph>
     <p name="q">$u.title, $g.caption, $z.figureEnumeration</p>
 expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one, two, 3" }, { name: k, shows: "[graph: point, point]" }] }
-expectedFailures:
-    cells:
-        ref: "#5918"
-        reason: "each is nested around the picked one"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: k shows'
 ```
 
 ```yaml case
@@ -7781,13 +7774,6 @@ doenetML: |
     <select name="d"><option><graph name="h"><point>(1,2)</point></graph></option><option><graph name="h"><point>(1,2)</point></graph></option></select><graph name="k" copy="$d.h"><point>(3,4)</point></graph>
     <p name="q">$u.title</p>
 expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one" }, { name: k, shows: "[graph: point, point]" }] }
-expectedFailures:
-    cells:
-        ref: "#5918"
-        reason: "each is nested around the picked one"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: k shows'
 ```
 
 ```yaml case
@@ -7798,16 +7784,6 @@ doenetML: |
 expect: { showsOf: [{ name: u, shows: "two y more" }, { name: q, shows: "two" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one" }] } }
-expectedFailures:
-    cells:
-        ref: "#5918"
-        reason: "content written in an extend of what the cases hold is refused"
-        fails:
-            - 'after the load: u shows'
-            - 'after the load: q shows'
-            - 'after step 1 (setBoolean): u shows'
-            - 'after step 1 (setBoolean): q shows'
-            - 'unexpected error cells-unsupported at "<section name=\"u\" extend=\"$cc.s\">'
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
@@ -9057,15 +9033,6 @@ expect: { showsOf: [{ name: p, shows: "true" }] }
 steps:
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false" }] } }
     - { do: setBoolean, name: w, value: true, expect: { showsOf: [{ name: p, shows: "true" }] } }
-expectedFailures:
-    cells:
-        ref: "#5217"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): p shows'
-            - 'unexpected error cells-unsupported at "<boolean>'
 ```
 
 ```yaml case

@@ -5981,14 +5981,6 @@ expectedFailures:
         reason: "an entry drawn in the graph with fixLocation is sent as movable"
         fails:
             - 'after the load: renders h/point[2]: movable'
-    cells:
-        ref: "#5802"
-        reason: "both graphs let the points be dragged, and the drag moves the source"
-        fails:
-            - 'after the load: renders f/point[1]: movable'
-            - 'after the load: renders h/point[2]: movable'
-            - 'after step 1 (drag): renders A: coords'
-            - 'after step 2 (drag): renders B: coords'
 ```
 
 ```yaml case
@@ -7792,12 +7784,6 @@ principle: [COPIES-1.1, label.value]
 name: a text copied from a label with math is its text, the math written as text
 doenetML: <textInput><label name="l">Area <m>x^2</m></label></textInput><p name="p"><text copy="$l"/></p>
 expect: { showsOf: [{ name: p, shows: "Area x²" }] }
-expectedFailures:
-    cells:
-        ref: "#5790"
-        reason: "the math is LaTeX with its delimiters"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -7805,12 +7791,6 @@ principle: label.value
 name: a label of text and math that holds a reference is its text in a text
 doenetML: <number name="n">3</number><textInput><label name="l">A <m>x^$n</m></label></textInput><p name="p"><text>$l</text></p>
 expect: { showsOf: [{ name: p, shows: "A x³" }] }
-expectedFailures:
-    cells:
-        ref: "#5790"
-        reason: "the text is empty"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

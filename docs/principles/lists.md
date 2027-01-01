@@ -2281,12 +2281,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$v.z"'
-    cells:
-        ref: "#2674"
-        reason: "a blank with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$v.z"'
 ```
 
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
@@ -6712,6 +6706,11 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
+    cells:
+        ref: "#4717"
+        reason: "one blank fewer is shown beside the errors"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6739,6 +6738,11 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
+    cells:
+        ref: "#4717"
+        reason: "one blank fewer is shown beside the errors"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -7731,11 +7735,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "exclude=\"$a - $b\""'
             - 'after the load: no error at "exclude=\"3 abc\""'
-    cells:
-        ref: "#5957"
-        reason: "a lone - is ignored with no diagnostic"
-        fails:
-            - 'after the load: no error at "exclude=\"$a - $b\""'
 ```
 
 ### LISTS-1.7: a math is one value; several values are a `<list>`
@@ -10952,6 +10951,11 @@ expectedFailures:
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
+    cells:
+        ref: "#4717"
+        reason: "one blank fewer is shown beside the errors"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

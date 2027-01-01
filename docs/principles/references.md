@@ -522,14 +522,6 @@ expectedFailures:
         reason: "no info at the math"
         fails:
             - 'no info at "<math extend=\"$cc\"/>"'
-    cells:
-        ref: "#3235"
-        reason: "an error: this core cannot make it"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (setBoolean): p shows"
-            - 'no info at "<math extend=\"$cc\"/>"'
-            - 'unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
 ```
 
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
@@ -1825,12 +1817,6 @@ doenetML: |
     <p name="p3"><group><mathInput prefill="7"/> <math>4</math></group></p><graph><mathInput name="a" prefill="1"/><point>(1,2)</point></graph><p><m>x+<mathInput name="b" prefill="2"/></m></p><pretzel><problem><statement>s</statement><answer><mathInput name="c" prefill="3"/></answer></problem><problem><statement>t</statement><answer>t</answer></problem></pretzel><p name="p4">$a $b $c</p>
 expect:
     showsOf: [{ name: p1, shows: "[4] [5] [6] [7] [8]" }, { name: p2, shows: "[1], [2]" }, { name: p3, shows: "[7] 4" }, { name: p4, shows: "1 2 3" }]
-expectedFailures:
-    cells:
-        ref: "#5191"
-        reason: "the deprecation warnings that aside.postpone asks for, which the case doesn't list"
-        fails:
-            - 'after the load: unexpected warning doenet-w0110 at "postponeRendering"'
 ```
 
 ```yaml case

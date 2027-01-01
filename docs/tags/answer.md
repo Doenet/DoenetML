@@ -709,6 +709,12 @@ expectedFailures:
             - "after the load: shows"
             - 'no error at "<answer name=\"a\"/>"'
             - 'no error at "<answer name=\"b\" type=\"text\"/>"'
+    cells:
+        ref: "#3311"
+        reason: "an answer with nothing in it and no type has no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<answer name=\"a\"/>"'
 ```
 
 ```yaml case
@@ -731,12 +737,6 @@ expectedFailures:
         reason: "`A+` is one symbol, which equals itself, with no warning"
         fails:
             - 'no warning at "<answer name=\"a\">A+</answer>"'
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): p shows"
-    cells:
-        ref: "#3490"
-        reason: "`A+` is one symbol, which equals itself"
-        fails:
             - "after step 2 (submit): p shows"
             - "after step 4 (submit): p shows"
 ```
@@ -5594,13 +5594,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'unexpected error doenet-e0101 at "$a.submittedResponses.r1"'
             - "after step 2 (submit): p shows"
-    cells:
-        ref: "#3683"
-        reason: "r1 names no response of the answer"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.r1"'
-            - "after step 2 (submit): p shows"
 ```
 
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
@@ -8714,12 +8707,6 @@ expect: { renders: { s: { checkWork: { state: unsubmitted } } } }
 steps:
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: submit, name: s, expect: { renders: { s: { checkWork: { state: submitted } } } } }
-expectedFailures:
-    cells:
-        ref: "#5846"
-        reason: "the button says that the answer is right"
-        fails:
-            - "after step 2 (submit): renders s: checkWork.state"
 ```
 
 ```yaml case

@@ -310,13 +310,6 @@ expectedFailures:
         reason: "the response is nothing, not a blank"
         fails:
             - "after step 1 (submit): q shows"
-    cells:
-        ref: "#5244"
-        reason: "the answer is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### parsons.partial-credit: the longest run of blocks in a right order, over the blocks needed

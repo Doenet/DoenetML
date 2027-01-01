@@ -2150,11 +2150,6 @@ expectedFailures:
         reason: "a row from rows and a column from columns are matrices, equal to no vector"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3495"
-        reason: "a row from rows and a column from columns are matrices, equal to no vector"
-        fails:
-            - "after the load: shows"
 ```
 
 ### math.list: `list` is a tuple's entries as a list; `numListItems` is retired

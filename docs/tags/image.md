@@ -37,6 +37,12 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath)"
             - "after step 2 (typeText)"
+    cells:
+        ref: "#4057"
+        reason: "the width is `255px`, as a graph's is, so the math input shows `255 p x`; the reader's change is refused"
+        fails:
+            - "after step 1 (typeMath): w shows"
+            - "after step 2 (typeText): w shows"
 ```
 
 ```yaml case

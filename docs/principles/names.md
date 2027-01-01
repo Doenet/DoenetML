@@ -268,11 +268,6 @@ expectedFailures:
         reason: "no error box after the tag"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5344, #5094"
-        reason: "the error at the attribute in another case shows its box after the tag, as DIAGNOSTICS-1.2 says"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -3223,6 +3218,12 @@ expectedFailures:
         fails:
             - 'no info at "xmax='
             - 'no info at "xmin='
+    cells:
+        ref: "#5761"
+        reason: "no info at a module's attribute that names a math an input is bound to"
+        fails:
+            - 'after the load: no info at "xmax='
+            - 'after the load: no info at "xmin='
 ```
 
 ```yaml case

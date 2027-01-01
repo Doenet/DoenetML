@@ -3819,11 +3819,6 @@ expectedFailures:
         reason: "the legend is the error"
         fails:
             - "after the load: renders lg:"
-    cells:
-        ref: "#2857"
-        reason: "the legend also warns at the unknown tag"
-        fails:
-            - 'after the load: unexpected warning doenet-w0107 at "<bogus/>"'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document

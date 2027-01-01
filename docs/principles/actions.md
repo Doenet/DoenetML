@@ -4421,12 +4421,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
     - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "70" }] } }
-expectedFailures:
-    cells:
-        ref: "#3016"
-        reason: "the chain stops at 65 actions, with no diagnostic"
-        fails:
-            - 'after step 1 (click): p shows'
 ```
 
 ### ACTIONS-2.2: `$uv` is the same button; an `extend` or `copy` is a new button with no triggers

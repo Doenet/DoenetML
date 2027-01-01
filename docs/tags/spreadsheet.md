@@ -253,11 +253,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "height=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
-    cells:
-        ref: "#4020"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "height=\"abc\""'
 ```
 
 ```yaml case
