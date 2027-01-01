@@ -4,7 +4,7 @@
 
 mod common;
 
-use cells_core::testing::test_utils::load;
+use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::{Child, CompIdx, Document, PointRequest};
 
 /// What graph `name` draws, in order.
@@ -76,4 +76,22 @@ fn an_extend_of_the_graph_shares_them_and_a_copy_does_not() {
     assert_eq!(anchors(&doc, "c"), [[0.0, 0.0]]);
     assert_eq!(anchors(&doc, "r[1].g"), [[0.0, 0.0]]);
     assert_eq!(anchors(&doc, "r[2].g"), [[5.0, 6.0]]);
+}
+
+/// A math a collect gathers is where the graph draws its value, before a
+/// drag and after one, through a reload too.
+#[test]
+fn a_collected_math_follows_its_value() {
+    let source = r#"<setup><math name="m">x^2</math></setup><graph name="g">$m.value</graph>
+<collect componentType="math" from="$g" name="c"/><p name="p">$c[1].anchor</p><graph name="h">$c</graph>"#;
+    for load in [load, load_unpruned] {
+        let mut doc = load(source).unwrap();
+        assert_eq!(common::text(&doc, "p"), "(0, 0)");
+        drag(&mut doc, "g", 0, [3.0, 4.0]);
+        assert_eq!(common::text(&doc, "p"), "(3, 4)");
+        let state = doc.save_state();
+        let mut reloaded = load(source).unwrap();
+        reloaded.restore_state(&state).unwrap();
+        assert_eq!(common::text(&reloaded, "p"), "(3, 4)");
+    }
 }

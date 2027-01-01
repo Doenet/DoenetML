@@ -1023,13 +1023,19 @@ impl<'c> Builder<'c> {
             } else if let Some(k) = anchor.iter().position(|&a| a == pi) {
                 // Where it is drawn in a graph: where its value is, else
                 // the origin, as a math written there with none is.
-                // A math value's is none it was given (#4176).
-                match Some(row_type)
-                    .filter(|&r| r != Role::MathValue.ty())
-                    .and_then(|r| r.anchor_props())
-                {
-                    Some(at) => BuiltSource::Alias(self.slot(row, at[k])),
-                    None => BuiltSource::Const(0.0),
+                // A math value's is none it was given (#4176), but where
+                // the graph it is written in keeps one (#2934).
+                match row_type.anchor_props().map(|at| self.slot(row, at[k])) {
+                    Some(at)
+                        if row_type != Role::MathValue.ty()
+                            || matches!(
+                                self.sources[at.index()],
+                                BuiltSource::Op(..) | BuiltSource::VecOut(..)
+                            ) =>
+                    {
+                        BuiltSource::Alias(at)
+                    }
+                    _ => BuiltSource::Const(0.0),
                 }
             } else {
                 BuiltSource::Alias(missing)
