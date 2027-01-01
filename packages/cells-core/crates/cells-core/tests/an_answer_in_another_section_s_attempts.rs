@@ -85,3 +85,39 @@ fn its_input_is_open_while_it_is() {
     doc.act(e, "submitAnswer", &[]);
     assert_eq!(doc.rendered_text(p), "true true x 1");
 }
+
+/// `disableAfterCorrect` is the section's each stands in, too: one in a
+/// section with it takes no submission after a correct one.
+#[test]
+fn each_stops_when_correct_as_its_own_section_says() {
+    const A: &str =
+        r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>"#;
+    const E: &str = r#"<answer name="e" extend="$a"/>"#;
+    for (source, wrong, right, stops) in [
+        (
+            format!("{A}<section disableAfterCorrect>{E}</section>"),
+            "∞ ∞ 1|false false",
+            "∞ ∞ 2|false true",
+            "e",
+        ),
+        (
+            format!("<section disableAfterCorrect>{A}</section>{E}"),
+            "∞ ∞ 1|false false",
+            "∞ ∞ 2|true false",
+            "a",
+        ),
+    ] {
+        let mut doc = load(&format!("{source}{SHOWN}")).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        for (typed, shown) in [("y", wrong), ("x", right)] {
+            type_into(&mut doc, "mi", typed);
+            let c = doc.resolve_path(stops).unwrap();
+            doc.act(c, "submitAnswer", &[]);
+            assert_eq!(doc.rendered_text(p), shown, "{source}");
+        }
+        let c = doc.resolve_path(stops).unwrap();
+        doc.act(c, "submitAnswer", &[]);
+        assert_eq!(doc.rendered_text(p), right, "{source}");
+        assert_eq!(doc.value("a", "creditAchieved"), Some(1.0));
+    }
+}

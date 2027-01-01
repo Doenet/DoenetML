@@ -1803,24 +1803,15 @@ impl<'a> Planning<'a> {
         // Its own `disableAfterCorrect`, else the nearest container's that
         // writes one (ANSWERS-1.4, #3221).
         const AFTER_CORRECT: &str = "disableAfterCorrect";
-        let after_correct = match self.nearest_setting(t, e, AFTER_CORRECT) {
-            Some(node)
-                if d.attr_peek(node, AFTER_CORRECT)
-                    .is_some_and(|a| self.rd.attr_text(a).is_some()) =>
-            {
-                self.rd.attr_flag(node, AFTER_CORRECT)
-            }
-            // One written with a reference is as not written: an error at
-            // it, a container's its own (DIAGNOSTICS-2.8).
-            Some(node) => {
-                if node == el {
-                    let attr = AFTER_CORRECT.into();
-                    (self.ar).error_at(node, &Error::AttributeWrittenAsReference { attr });
-                }
-                false
-            }
-            None => false,
-        };
+        let after_correct = self.stops_when_correct(t, e);
+        // One written with a reference is as not written: an error at it, a
+        // container's its own (DIAGNOSTICS-2.8).
+        if self.nearest_setting(t, e, AFTER_CORRECT) == Some(el)
+            && (d.attr_peek(el, AFTER_CORRECT)).is_some_and(|a| self.rd.attr_text(a).is_none())
+        {
+            let attr = AFTER_CORRECT.into();
+            (self.ar).error_at(el, &Error::AttributeWrittenAsReference { attr });
+        }
         // `$a.disableAfterCorrect` is the value that applies, as
         // `$a.maxNumAttempts` is.
         let passed_after_correct = if d.attr(el, AFTER_CORRECT).is_none() && after_correct {

@@ -461,6 +461,14 @@ scalar_ops! {
         drops,
         range: a.corners(b, |x, y| nan_max(x - y, 0.0)),
     }
+    /// Whether credit `b` is all that `a`, the factor it was earned at,
+    /// allows, and not 0: whether an answer with it is correct.
+    Correct(a, b) {
+        missing: reads,
+        eval: bit(b > 0.0 && a <= b),
+        drops,
+        range: Range::UNIT,
+    }
     /// NaN if either argument is NaN (unlike `f64::min`).
     Min(a, b) {
         eval: nan_min(a, b),

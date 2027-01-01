@@ -2286,9 +2286,21 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether answer `e` stops once a submission is correct: its own
+    /// `disableAfterCorrect`, else the nearest container's that writes one
+    /// (ANSWERS-1.4). One written with a reference is as not written.
+    pub(super) fn stops_when_correct(&self, t: TemplateId, e: ElemId) -> bool {
+        const AFTER_CORRECT: &str = "disableAfterCorrect";
+        self.nearest_setting(t, e, AFTER_CORRECT).is_some_and(|n| {
+            (self.rd.dast.attr_peek(n, AFTER_CORRECT))
+                .is_some_and(|a| self.rd.attr_text(a).is_some())
+                && self.rd.attr_flag(n, AFTER_CORRECT)
+        })
+    }
+
     /// The source of `e`, an answer made from a reference, where another
-    /// `maxNumAttempts` applies than at that source (INHERITANCE-1.5,
-    /// #3221).
+    /// `maxNumAttempts` or `disableAfterCorrect` applies than at that source
+    /// (INHERITANCE-1.5, #3221).
     pub(super) fn attempts_elsewhere(
         &self,
         t: TemplateId,
@@ -2308,12 +2320,14 @@ impl<'a> Planning<'a> {
             return None;
         }
         let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
-        ((rt, re) != (t, e) && self.nearest_setting(t, e, MAX) != self.nearest_setting(rt, re, MAX))
-            .then_some((rt, re))
+        ((rt, re) != (t, e)
+            && (self.nearest_setting(t, e, MAX) != self.nearest_setting(rt, re, MAX)
+                || self.stops_when_correct(t, e) != self.stops_when_correct(rt, re)))
+        .then_some((rt, re))
     }
 
-    /// An answer made from a reference, where another `maxNumAttempts`
-    /// applies than at its source, stops at that one, and the two share
+    /// An answer made from a reference, where another `maxNumAttempts` or
+    /// `disableAfterCorrect` applies than at its source, stops at that one, and the two share
     /// one count ([`Self::attempts_elsewhere`]). Refused where more than
     /// the limit decides when it stops, or an action may write it: not a
     /// count that silently isn't its own.
@@ -2323,6 +2337,13 @@ impl<'a> Planning<'a> {
         e: ElemId,
         ty: ComponentType,
     ) -> Result<()> {
+        let (Some(after), Some(factor), Some(credit)) = (
+            ty.prop_index("disableAfterCorrect"),
+            ty.prop_index("creditFactorUsed"),
+            ty.prop_index("credit"),
+        ) else {
+            return Ok(());
+        };
         let (Some(left), Some(max), Some(count), Some(closed), Some(disabled)) = (
             ty.prop_index("numAttemptsLeft"),
             ty.prop_index("maxNumAttempts"),
@@ -2347,14 +2368,16 @@ impl<'a> Planning<'a> {
                                 .is_some_and(|&l| d.is_named(l, "maxNumAttempts"))
                     })
         });
-        let other = ["sectionWideCheckWork", "disableAfterCorrect", "disabled"]
-            .iter()
-            .any(|a| {
-                self.nearest_setting(t, e, a).is_some() || self.nearest_setting(rt, re, a).is_some()
-            });
-        if !bare || written || other {
+        let when_correct = self.stops_when_correct(t, e);
+        let limited = when_correct
+            && (self.nearest_setting(t, e, "maxNumAttempts").is_some()
+                || self.host.max_num_attempts.is_some());
+        let other = ["sectionWideCheckWork", "disabled"].iter().any(|a| {
+            self.nearest_setting(t, e, a).is_some() || self.nearest_setting(rt, re, a).is_some()
+        });
+        if !bare || written || other || limited {
             return Err(Error::Unsupported(
-                "an extend of an answer where another maxNumAttempts applies than at its source: \
+                "an extend of an answer where another maxNumAttempts or disableAfterCorrect applies than at its source: \
                  its attempts would stop at its source's"
                     .into(),
             ));
@@ -2370,7 +2393,14 @@ impl<'a> Planning<'a> {
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         props[max] = limit;
         props[left] = Source::op(OpSpec::Left, vec![own(max), own(count)]);
-        props[closed] = Source::op(OpSpec::Lt, vec![own(left), Arg::Const(1.0)]);
+        props[closed] = match when_correct {
+            true => Source::op(OpSpec::Correct, vec![own(factor), own(credit)]),
+            false => Source::op(OpSpec::Lt, vec![own(left), Arg::Const(1.0)]),
+        };
+        props[after] = match when_correct {
+            true => Source::constant(1.0),
+            false => Source::absent(),
+        };
         props[disabled] = Source::alias(own(closed));
         let hold = self.plan_holds(t, e, true)?;
         self.tables[t.index()].plans[e.index()].hold = hold;

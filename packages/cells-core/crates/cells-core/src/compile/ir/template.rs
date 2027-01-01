@@ -584,7 +584,7 @@ pub(crate) const COUPLED_SETTINGS: [(&str, &str); 2] = [
 /// The props of an answer, and of what may hold answers, that a copy made
 /// whole has from where it sits rather than from its referent, unless its
 /// source writes them (INHERITANCE-1.5; `correctness_where_shown`).
-pub(crate) const PLACED_SETTINGS: [&str; 7] = [
+pub(crate) const PLACED_SETTINGS: [&str; 8] = [
     "showCorrectness",
     "colorCorrectness",
     "colorCorrectnessWritten",
@@ -594,6 +594,7 @@ pub(crate) const PLACED_SETTINGS: [&str; 7] = [
     "maxNumAttempts",
     "numAttemptsLeft",
     "closed",
+    "disableAfterCorrect",
 ];
 
 /// The display props of a copy made whole from its referent
