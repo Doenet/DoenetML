@@ -1307,7 +1307,7 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             if self.reference_entries(p).is_some()
                 || self.names_capped(p).is_some()
-                || self.collect_value_items(p, cap).is_some()
+                || self.collect_items_shown(p, cap, false).is_some()
                 || self.entry_kind(&ListEntry::Ref(p)).is_some()
             {
                 return Ok(Some(show(self, wiring, p)));
@@ -2949,12 +2949,6 @@ impl<'a> PlanCtx<'_, 'a> {
             .filter(|&n| !self.p.rd.is_not_content(n) && !self.p.rd.is_blank(n))
             .collect();
         self.p.rd.only_an_input(&content)
-    }
-
-    /// Content or attribute `nodes` as written, when a comma in their text
-    /// is outside brackets: several values where one is read (LISTS-1.7).
-    pub(crate) fn several_written(&self, nodes: &[NodeId]) -> Option<String> {
-        self.p.rd.several_written(nodes)
     }
 
     /// An error about the element that boxes nothing: it is made all the
@@ -8372,10 +8366,17 @@ impl<'a> PlanCtx<'_, 'a> {
         (self.p.rd.ref_target_type(&self.p.ar, self.t, p).ok()).flatten()
     }
 
+    /// `nodes`, written for what `p` names, as written, when a comma in
+    /// their text is outside brackets and `p` takes one value (LISTS-1.7).
+    pub(crate) fn several_for_one(&mut self, p: RefId, nodes: &[NodeId]) -> Option<String> {
+        let several = self.p.rd.several_written(nodes)?;
+        (!self.may_take_a_list(p)).then_some(several)
+    }
+
     /// Whether what `p` names may take a list where one value is read: a
     /// `<mathInput list>`, named whole or by a property of it, or one a
     /// case or an option may hold.
-    pub(crate) fn may_take_a_list(&mut self, p: RefId) -> bool {
+    fn may_take_a_list(&mut self, p: RefId) -> bool {
         if self.reads_as_list(p)
             || self
                 .ref_of_elem(p)
@@ -8641,18 +8642,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// items (#3847): a reference to how many it holds; one to each of its
     /// first `cap` (`$c[k]`), the missing value past its end, or to as many
     /// as the DoenetML writes, up to what a join reads; and one to each
-    /// one's `hide`, where it has one. None for anything else.
-    #[allow(clippy::type_complexity)]
-    pub(crate) fn collect_value_items(
-        &mut self,
-        p: RefId,
-        cap: usize,
-    ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
-        self.collect_items_shown(p, cap, false)
-    }
-
-    /// [`Self::collect_value_items`], and with `points` a collect of points
-    /// too, each item its point (`<label>$c</label>`, #5512).
+    /// one's `hide`, where it has one. None for anything else. With `points`
+    /// a collect of points too, each item its point (`<label>$c</label>`,
+    /// #5512).
     #[allow(clippy::type_complexity)]
     pub(crate) fn collect_items_shown(
         &mut self,
@@ -8700,7 +8692,7 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((count, items, hides))
     }
 
-    /// [`Self::collect_value_items`] of a repeat or a sequence `p` whose
+    /// [`Self::collect_items_shown`] of a repeat or a sequence `p` whose
     /// iterations are each one value.
     #[allow(clippy::type_complexity)]
     fn repeat_value_items(

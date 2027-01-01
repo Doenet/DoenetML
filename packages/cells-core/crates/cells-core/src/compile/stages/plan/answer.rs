@@ -5257,7 +5257,7 @@ impl<'a> Planning<'a> {
             let mut ctx = super::ctx::PlanCtx::new(self, t, r, record, Vec::new(), None);
             let cap = ctx.live_cap().min(crate::limits::MAX_VEC_IN - 1);
             let live = ctx.capped_items(p, cap).or_else(|| {
-                let (count, items, _) = ctx.collect_value_items(p, cap)?;
+                let (count, items, _) = ctx.collect_items_shown(p, cap, false)?;
                 Some((super::lists::LiveCount::of(count), items))
             });
             if let Some((count, items)) = live.filter(|(_, items)| !items.is_empty()) {

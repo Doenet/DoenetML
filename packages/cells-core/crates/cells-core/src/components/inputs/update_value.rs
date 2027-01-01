@@ -738,10 +738,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             if matches!(
                 kind,
                 Some(ValueKind::Number | ValueKind::Math | ValueKind::Point)
-            ) && !ctx.ref_list_parts(*p)
-                && !ctx.may_take_a_list(*p) =>
+            ) && !ctx.ref_list_parts(*p) =>
         {
-            ctx.several_written(&v.nodes)
+            ctx.several_for_one(*p, &v.nodes)
         }
         _ => None,
     };

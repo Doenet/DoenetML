@@ -236,7 +236,7 @@ fn collection_items(
 ) -> Result<Option<Source>> {
     // Its count is a byte.
     let cap = ctx.live_cap().min(255);
-    let (count, items) = match ctx.collect_value_items(p, cap) {
+    let (count, items) = match ctx.collect_items_shown(p, cap, false) {
         Some((count, items, _)) => (wiring.hidden(Source::reference(count)), items),
         // A list whose length a value gives (`<list>1 $r</list>`).
         None => match ctx.names_capped(p).and_then(|_| ctx.capped_items(p, cap)) {
