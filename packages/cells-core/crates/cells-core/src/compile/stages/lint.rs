@@ -3286,6 +3286,7 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
 ///   `<tabular>` or a `<spreadsheet>` in a paragraph (#4036), and so a
 ///   `<chart>`, an `<orbitalDiagram>`, an `<orbitalDiagramInput>` or a
 ///   `<subsetOfRealsInput>` (#5587);
+/// - a `<series>` in anything but a chart (#5090);
 /// - a `<shortDescription>` in a paragraph, a `<div>`, a division or the
 ///   document (#4093);
 /// - a `<label>` in a paragraph or a `<div>`, which labels nothing there
@@ -3309,6 +3310,7 @@ fn misplaced_tables_and_descriptions(
         "orbitalDiagram",
         "orbitalDiagramInput",
         "subsetOfRealsInput",
+        "series",
         "shortDescription",
         "label",
     ];
@@ -3462,6 +3464,20 @@ fn misplaced_tables_and_descriptions(
                 invalid(n, o.unwrap_or(Dast::ROOT), &[format!("`<{t}>`")]);
             }
             "cell" | "row" if at_top => {}
+            // A part of a chart, which nothing else uses (#5090). One that
+            // is a module's attribute is read from there, and a tag that
+            // stands for its content, or that the core doesn't know, isn't
+            // told of.
+            "series"
+                if at_top
+                    || o_tag.is_some_and(|t| {
+                        !matches!(t, "chart" | "moduleAttributes")
+                            && ComponentType::from_tag(t)
+                                .is_some_and(|ty| ty.structure_kind().is_none())
+                    }) =>
+            {
+                invalid(n, o.unwrap_or(Dast::ROOT), &[format!("`<{t}>`")]);
+            }
             "cell" | "row" | "shortDescription" if at_top || o_tag.is_some_and(holds_content) => {
                 invalid(n, o.unwrap_or(n), &[format!("`<{t}>`")]);
             }

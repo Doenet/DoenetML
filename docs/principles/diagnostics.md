@@ -1828,13 +1828,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<section><p>a</p><series>4</series></section>"'
             - 'after the load: unexpected warning doenet-w0107 at "<section><p>b</p><group><series>5</series></group></section>"'
             - 'after the load: unexpected warning doenet-w0107 at "<section><p>c</p><repeat for=\"1 2\" valueName=\"v\"><series>$v</series></repeat></section>"'
-    cells:
-        ref: "#5090"
-        reason: "no warning for a series outside a chart"
-        fails:
-            - 'after the load: no warning at "<series>4</series>" quoting ["<series>"]'
-            - 'after the load: no warning at "<series>5</series>" quoting ["<series>"]'
-            - 'after the load: no warning at "<series>$v</series>" quoting ["<series>"]'
 ```
 
 ```yaml case
