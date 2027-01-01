@@ -1853,7 +1853,8 @@ pub(crate) mod evaluate {
         let shown = chosen.and_then(|_| ctx.may_show_none(p));
         let ty = match ctx.reference_type(p)? {
             Some(ty) => Some(ty),
-            None => chosen,
+            // One in an iteration, by its index (`$r[2].f`), too.
+            None => chosen.or_else(|| ctx.ref_elem_type(p)),
         };
         let target = ty.and_then(|ty| ty.def().constrain_target);
         let reference = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name| {

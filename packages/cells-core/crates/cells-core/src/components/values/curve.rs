@@ -1101,7 +1101,9 @@ fn function_and_type(
     if let Some((f, _)) = ctx.function_of_a_case(p) {
         return Ok(Some((f, crate::components::ComponentType::Function)));
     }
-    Ok(ctx.reference_type(p)?.map(|ty| (p, ty)))
+    let ty = ctx.reference_type(p)?;
+    // One in an iteration, by its index (`$r[2].f`), too.
+    Ok(ty.or_else(|| ctx.ref_elem_type(p)).map(|ty| (p, ty)))
 }
 
 /// [`referenced_function`] of the element `p` names.
