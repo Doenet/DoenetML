@@ -190,6 +190,21 @@ impl<'a> SourceReader<'a> {
                 Token::Cell(p) => {
                     let p = *p;
                     i += 1;
+                    // The entries of a list input, or of a list holding one
+                    // (#5779): as many as are read, where nothing follows.
+                    if self.names_points_as_math(ar, t, p) && ar.refs[p.index()].prop.is_none() {
+                        if live && i == toks.len() {
+                            out.push(GivenPoint::Ref(p));
+                            continue;
+                        }
+                        let n = first
+                            .filter(|_| i == toks.len())
+                            .ok_or_else(points_in_a_math)?;
+                        let n = n.saturating_sub(out.len());
+                        let entries = self.list_input_entries(ar, t, p, n);
+                        out.extend(entries.into_iter().map(GivenPoint::Iteration));
+                        continue;
+                    }
                     // How many points it names, planning what tells.
                     let counted = self.count_points_named(ar, t, p);
                     // A list of points named whole (`through="$pts"`): a
@@ -2033,6 +2048,33 @@ impl<'a> SourceReader<'a> {
                         || self.list_of_a_list_input(ar, rt, x)
                 }),
             }
+    }
+
+    /// The first `n` entries of the list input, or of the list holding one,
+    /// reference `p` names whole ([`Self::names_points_as_math`]): past its
+    /// end each a blank.
+    pub(in crate::compile) fn list_input_entries(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Vec<RefId> {
+        let of = (self.ref_target_type(ar, t, p).ok().flatten()).filter(|ty| ty.is_input());
+        (1..=n)
+            .map(|k| {
+                let index = IndexPlan::constant(k as i64);
+                let mut plan = ar.refs[p.index()].clone();
+                if let Some(ty) = of {
+                    plan.prop = RefProp::named(ty, "value");
+                    let width = EntryIndex::ITEM;
+                    plan.entries.push(EntryIndex { index, width });
+                } else {
+                    plan.steps.push(Step::Iter(index));
+                }
+                ar.push_ref(plan)
+            })
+            .collect()
     }
 
     /// Whether element `x` of template `t` is a list of values (no points)

@@ -1535,7 +1535,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
 /// another dimension), at the same attribute, or at a reference written
 /// there (an index past the end), it says what the reader could cause,
 /// and the position's info is left out (DIAGNOSTICS-2.9, #5180). An
-/// accessibility warning is about something else.
+/// accessibility warning is about something else. So is how many entries a
+/// reader has typed, where the position is one of them (`$i[1]` of a list
+/// input, #5779): the one there may be no coordinates.
 fn one_position_info_at_a_place(dast: &Dast, list: &mut Vec<Diagnostic>) {
     const POSITION: &str = "cells-position-from-input";
     if !list.iter().any(|d| d.code == POSITION) {
@@ -1551,6 +1553,7 @@ fn one_position_info_at_a_place(dast: &Dast, list: &mut Vec<Diagnostic>) {
         .collect();
     let mut places: crate::fx::HashSet<(Option<NodeId>, Option<String>)> =
         crate::fx::HashSet::default();
+    let names = Names::default();
     // One at a reference written there (`$l[$i]` in its content, `$cc.x`
     // in its `x`) is at the place too.
     for d in list.iter().filter(|d| d.code == POSITION) {
@@ -1564,14 +1567,46 @@ fn one_position_info_at_a_place(dast: &Dast, list: &mut Vec<Diagnostic>) {
         };
         if elements.contains(&(d.node, None))
             || elements.contains(&(d.node, d.attribute.clone()))
-            || list
-                .iter()
-                .any(|o| told(o) && o.node.is_some_and(|m| inside.contains(&m)))
+            || list.iter().any(|o| {
+                told(o)
+                    && o.node.is_some_and(|m| {
+                        inside.contains(&m)
+                            && !(o.code == "doenet-i0054" && names_a_typed_entry(dast, &names, m))
+                    })
+            })
         {
             places.insert((d.node, d.attribute.clone()));
         }
     }
     list.retain(|d| d.code != POSITION || !places.contains(&(d.node, d.attribute.clone())));
+}
+
+/// Whether macro `m` names, by an index, an entry of a list input, or of a
+/// list holding one and nothing else.
+fn names_a_typed_entry(dast: &Dast, names: &Names, m: NodeId) -> bool {
+    let mut m = m;
+    for _ in 0..8 {
+        let &[name] = dast.macro_path(m) else {
+            return false;
+        };
+        let Some(e) = names.only(dast, dast.strings.get(name).trim()) else {
+            return false;
+        };
+        if ComponentType::from_tag(dast.str(e)).is_some_and(ComponentType::is_input) {
+            return dast.attr_peek(e, "list").is_some();
+        }
+        let mut content = (dast.children(e).iter().copied())
+            .filter(|&n| dast.kind(n) != NodeKind::Text || !dast.str(n).trim().is_empty());
+        m = match (content.next(), content.next()) {
+            (Some(n), None)
+                if crate::dast::list_actions::is_list(dast.str(e)) && dast.is_macro(n) =>
+            {
+                n
+            }
+            _ => return false,
+        };
+    }
+    false
 }
 
 /// The input signature of `dast`, read off the template graph's

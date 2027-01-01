@@ -8682,6 +8682,9 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(repeated)
         } else if self.names_live_points(p) {
             self.capped_items(p, cap)
+        } else if self.p.ar.refs[p.index()].prop.is_none() && self.names_points_as_math(p) {
+            let items = (self.p.rd).list_input_entries(&mut self.p.ar, self.t, p, cap);
+            Some((LiveCount::of(self.with_prop(p, "numItems")?), items))
         } else {
             // A collect's, where its source doesn't count them (#3847).
             let reader = self.node();

@@ -86,12 +86,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "endpoints=\"$k\""'
-    cells:
-        ref: "#5779"
-        reason: "the default segment"
-        fails:
-            - 'after the load: renders s: endpoints'
-            - 'after step 1 (typeMath): renders s: endpoints'
 ```
 
 ### lineSegment.defaults: an endpoint not written is worked out, or is the origin

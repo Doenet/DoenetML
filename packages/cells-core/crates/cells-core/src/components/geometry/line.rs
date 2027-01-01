@@ -797,6 +797,16 @@ pub(super) fn pick_of_iteration(
     r: RefId,
 ) -> Result<Port> {
     // A point there has a number of coordinates, and nothing has none.
+    // An entry of a list input is a blank while there are fewer (#5779).
+    if ctx.ref_kind(r) == Some(ValueKind::Math) {
+        let entry = wiring.hidden(Source::reference(r));
+        let blank = OpSpec::Sym(SymKind::IsBlank { matrix: false });
+        let blank = wiring.hidden(Source::computed(blank, vec![entry]));
+        return Ok(wiring.hidden(Source::op(
+            OpSpec::Sub,
+            vec![Arg::Const(2.0), Arg::Own(blank)],
+        )));
+    }
     let dims = wiring.hidden(Source::reference(ctx.with_prop(r, "numDimensions")?));
     let there = wiring.hidden(Source::computed(OpSpec::Truthy, vec![dims]));
     Ok(wiring.hidden(Source::computed_k(OpSpec::Add, there, 1.0)))

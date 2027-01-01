@@ -90,22 +90,9 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     // A part read from what a reader enters can be no point, which leaves
-    // the ray blank: an info at it, at load (DIAGNOSTICS-2.9, #5180). An
-    // entry of a list (`$l[1]`) has its own (ADR 0137).
+    // the ray blank: an info at it, at load (DIAGNOSTICS-2.9, #5180).
     for name in ["endpoint", "through", "direction"] {
-        if ctx.attr_ref_written(name).is_some_and(|r| r.contains('[')) {
-            continue;
-        }
-        // What a case holds is no value a reader enters: that it may show
-        // none is told at the reference (VALUES-1.2).
-        if !ctx.position_reads_an_input(Some(name)) {
-            continue;
-        }
-        ctx.info_if_reader_decides(
-            name,
-            crate::diagnostics::Meanwhile::Blank,
-            &format!("`{name}` is read from what a reader enters: while that is no point, the ray is blank"),
-        );
+        super::info_if_position_from_input(ctx, Some(name));
     }
     let attrs = Attrs::of(ctx.record());
     let points = [attrs.endpoint, attrs.through, attrs.direction].map(|p| {

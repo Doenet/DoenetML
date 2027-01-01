@@ -237,6 +237,8 @@ impl Outlining<'_> {
         }
         let rd = Reader::new(self.dast, &self.settled);
         let live = rd.names_live_points(&self.ar, t, p)
+            || rd.names_points_as_math(&self.ar, t, p)
+                && self.ar.refs[p.index()].prop.is_none()
             || rd.names_repeat_of_points(&self.ar, t, p)
                 && rd.repeat_iteration_points(&mut self.ar, t, p).is_none()
             || matches!(
@@ -249,6 +251,7 @@ impl Outlining<'_> {
                     let body = &self.outlined(st).elems[se.index()].body;
                     matches!(body, Body::Repeat { .. })
                 });
+
         let boxed = (self.rd().static_target(&self.ar, t, p))
             .is_some_and(|(st, se)| self.tables[st.index()].is_box(se));
         if live && !boxed {

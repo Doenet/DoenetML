@@ -3540,10 +3540,22 @@ impl<'a> SourceReader<'a> {
                         )
                     }
                     // A list input's: as many as a reader enters.
-                    (None, [Step::Elem(x)], false) if self.is_list_input(rt, *x) => format!(
-                        "'${}' names nothing while a reader has entered fewer: it shows a blank then",
-                        written()
-                    ),
+                    // Or a list's that holds one (#5779).
+                    (None, [Step::Elem(x), rest @ ..], no_entry)
+                        if match rest {
+                            [] => !no_entry && self.is_list_input(rt, *x),
+                            [Step::Iter(at)] => {
+                                at.constant_value().is_some()
+                                    && self.list_of_a_list_input(ar, rt, *x)
+                            }
+                            _ => false,
+                        } =>
+                    {
+                        format!(
+                            "'${}' names nothing while a reader has entered fewer: it shows a blank then",
+                            written()
+                        )
+                    }
                     // An entry of what a reader types in a math or a
                     // matrix input, or of a math that is it: the math
                     // typed may have none there.
