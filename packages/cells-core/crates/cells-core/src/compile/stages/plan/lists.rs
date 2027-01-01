@@ -2773,6 +2773,23 @@ impl<'a> Planning<'a> {
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
+                    // A repeat whose iterations each hold text beside a
+                    // reference (`$v^2` with no tag around it) likewise:
+                    // the text would be left out.
+                    None if converts && self.repeats_with_text(t, p) => {
+                        let plan = &self.ar.refs[p.index()];
+                        let node = match (&piece_kind, plan.steps.last()) {
+                            (ListPiece::Element(_), Some(&Step::Elem(x))) => {
+                                let rt = self.rd.template_up(t, plan.hops);
+                                self.rd.referent_row(rt, x).node
+                            }
+                            _ => plan.node,
+                        };
+                        if node != NodeId::NONE {
+                            self.ar.error_at(node, &Error::Unsupported("a repeat in a list of values, each of its iterations a component and text beside it: write one of them, or each in a tag".into()));
+                        }
+                        entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                    }
                     // A select of several whose picks hold lists likewise:
                     // one error and one blank, at the first.
                     None if let Some(first) = self.pick_of_a_collection(t, p) => {

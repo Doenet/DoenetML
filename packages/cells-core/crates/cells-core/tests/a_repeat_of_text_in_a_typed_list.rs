@@ -25,6 +25,20 @@ fn it_is_an_error() {
     }
 }
 
+/// The error is at the repeat, which is one blank entry; the rest shows.
+#[test]
+fn the_rest_of_the_list_shows() {
+    for source in [
+        r#"<p name="p"><list type="text">a <repeat for="1 2" valueName="v">$v^2</repeat> b</list></p>"#,
+        r#"<setup><repeat name="r" for="1 2" valueName="v">$v^2</repeat></setup><p name="p"><list type="text">a $r b</list></p>"#,
+    ] {
+        let doc = load(source).unwrap();
+        assert_eq!(doc.diagnostics().len(), 1, "{:?}", doc.diagnostics());
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "a, ＿, b", "{source}");
+    }
+}
+
 #[test]
 fn one_in_a_tag_is_an_item() {
     let doc = load(

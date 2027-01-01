@@ -361,19 +361,6 @@ fn plan_limited(
             )));
         }
     }
-    // One whose iterations each hold text beside a component or a reference
-    // (`$v^2` with no tag around it), read by name: the text would be left
-    // out.
-    for entry in &entries {
-        if let ListEntry::Ref(p) = entry
-            && ctx.repeats_with_text(*p)
-        {
-            return Err(crate::error::Error::Unsupported(format!(
-                "a repeat whose iterations are each a component and text beside it, in a <{}>: write one of them, or each in a tag",
-                component_type.tag()
-            )));
-        }
-    }
     let entries_written = entries.clone();
     // As many items of each collection as it reads.
     let cap = ctx.live_cap();
