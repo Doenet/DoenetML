@@ -133,8 +133,8 @@ fn a_flag_read_at_the_load_by_a_changing_reference_leaves_the_component() {
             2,
         ),
         (
-            r#"<p name="p">x</p><graph><curve flipFunction="$b">x^2</curve></graph><odeSystem number="$b"><rightHandSide>x</rightHandSide></odeSystem><matching disableAfterCorrect="$b" handGraded="$b"><match><premise>A</premise><response>1</response></match></matching>"#,
-            4,
+            r#"<p name="p">x</p><odeSystem number="$b"><rightHandSide>x</rightHandSide></odeSystem><matching disableAfterCorrect="$b" handGraded="$b"><match><premise>A</premise><response>1</response></match></matching>"#,
+            3,
         ),
     ] {
         let doc = load(&format!(r#"<booleanInput name="b"/>{source}"#)).unwrap();

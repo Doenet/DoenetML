@@ -909,7 +909,6 @@ const READ_AT_LOAD: &[(&str, &[&str])] = &[
     ("number", &["odeSystem"]),
     ("handGraded", &["matching", "cardSort", "pretzel"]),
     ("shuffle", &["parsons"]),
-    ("flipFunction", &["curve", "equilibriumCurve"]),
 ];
 
 /// Whether flag `attr` of a `tag` is read as the document loads; one that
