@@ -3571,14 +3571,6 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): unexpected error doenet-e0004 at "value=\"4 5\""'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
-    cells:
-        ref: "#2690"
-        reason: "a list has no append action: an error at actionName, an error box in place of the button"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0102 at "actionName=\"append\""'
-            - "after step 1 (click): shows"
-            - "after step 1 (click): unexpected error doenet-w0102 at \"actionName=\\\"append\\\"\""
 ```
 
 ```yaml case

@@ -4,6 +4,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::components::structure::added_children::Props as AddedProps;
+use crate::dast::list_actions;
 use crate::document::ActionView;
 use crate::error::{Error, Result};
 use crate::tick::Request;
@@ -199,6 +200,35 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // An action that can never act: an error at `actionName`, an
             // error box in place of the button, and nothing chained to it
             // runs (ACTIONS-1.5). Named as the author wrote the target.
+            // A list's own action, not written as the `<updateValue>` it
+            // stands for (`Dast::write_list_actions`): with nothing to add,
+            // or one this core does not do.
+            if ctx.ref_prop_is_none(target)
+                && ctx
+                    .ref_written_tag(target)
+                    .is_some_and(list_actions::is_list)
+                && let Some(takes_a_value) = list_actions::action_of_a_list(name)
+            {
+                return Err(if takes_a_value {
+                    Error::ActionCannotAct {
+                        tag: "callAction",
+                        why: format!("`{name}` adds what its value gives, and it has none"),
+                        reason: "noValue",
+                        args: vec![("action", name.to_string())],
+                    }
+                } else if ctx.written_attr_nodes("value").is_some() {
+                    Error::ActionCannotAct {
+                        tag: "callAction",
+                        why: format!("`{name}` takes no value"),
+                        reason: "takesNoValue",
+                        args: vec![("action", name.to_string())],
+                    }
+                } else {
+                    Error::Unsupported(format!(
+                        "the action `{name}` of this list (a list of texts or booleans)"
+                    ))
+                });
+            }
             // An entry as its index writes it, of its list's item type
             // (`$il[2]`, an `<interval>`).
             let (reference, tag) = match ctx.entry_component_type(target) {

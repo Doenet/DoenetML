@@ -4515,7 +4515,9 @@ answer-inside-math =
 
 # $componentType is an action's tag, such as `updateValue`. $reason says why it
 # can never act, each its own situation: `fixed`, nothing its target reaches can
-# change; `several`, its target $target holds several components, and
+# change; `noValue`, the list's action $action needs the attribute `value`;
+# `takesNoValue`, $action takes none;
+# `several`, its target $target holds several components, and
 # $suggestion, when $hasSuggestion is `true`, names one; `ordered`, its target
 # is a `<{ $targetType }>`, which orders other values; `dimension`, the new
 # value has $found coordinates and the target $expected; `maxNumber`,
@@ -4541,6 +4543,8 @@ action-can-never-act =
            *[other] This `<{ $componentType }>` can never act: its target `{ $target }` holds several components, and an action changes one. Give the one to change a name, and use that name.
         }
         [noTarget] This `<{ $componentType }>` can never act: it has no `target`. Write the value it changes as its `target`.
+        [noValue] This `<{ $componentType }>` can never act: `{ $action }` adds to the list what its `value` gives, and it has no `value`.
+        [takesNoValue] This `<{ $componentType }>` can never act: `{ $action }` takes no `value`. Leave the `value` out.
         [ordered] This `<{ $componentType }>` can never act: the values of a `<{ $targetType }>` can't be changed as a whole. Change what it orders instead.
         [newValueBoolean] This `<{ $componentType }>` can never act: its `newValue` is true or false, and its target holds a number or math. Write a `newValue` of the target's type.
         [targetBoolean] This `<{ $componentType }>` can never act: its target holds true or false, and its `newValue` is a number, math or text. Write a `newValue` of the target's type.

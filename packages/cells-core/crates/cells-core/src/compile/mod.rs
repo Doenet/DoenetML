@@ -309,6 +309,7 @@ fn compile_once(
     dast.write_curve_functions();
     dast.write_drawn_responses();
     dast.write_joined_refs();
+    dast.write_list_actions();
     write_named_refs(&mut dast);
     dast.append_case_lists();
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
@@ -1450,6 +1451,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || !dast.curve_functions().is_empty()
         || !dast.drawn_responses().is_empty()
         || !dast.joined_refs().is_empty()
+        || !dast.list_actions().is_empty()
         || ["shortDescription", "label"]
             .iter()
             .any(|tag| !stages::outline::description_refs(dast, tag).is_empty()))
@@ -1463,6 +1465,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         made.write_curve_functions();
         made.write_drawn_responses();
         made.write_joined_refs();
+        made.write_list_actions();
         write_named_refs(&mut made);
         made.append_case_lists();
         made
