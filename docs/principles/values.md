@@ -154,15 +154,17 @@ steps:
 ### VALUES-1.5: what is written inside a value component is part of its value
 
 **Rule.** What is written inside a `<math>`, `<number>`, `<integer>`, `<text>` or `<boolean>`
-becomes part of its value and is not a component on the page, so a `<collect>` doesn't find it.
-The same holds for a display wrapper (`<m>`, `<me>`, `<label>`), whose content becomes what it
-shows, and for an object made from its content: in `<point>(<number>1</number>, 2)</point>` the
-number is a coordinate. A `<list>` doesn't absorb: its entries are what a collect finds. Nor does a
-list operator, but what a collect finds in one is its results, not what is written in it: the totals
-of a `<cumulativeSum>`, the positions of a `<sortIndices>`, not the `<math>`s it orders. The results
-of a `<sort>` or a `<shuffle>` are the components written in it, so those are found. Collecting from
-a value component finds nothing. A name written inside still works. A collect never looks into an
-attribute. Which of the values found are maths, and which are numbers, is VALUES-1.8's.
+becomes part of its value and is not a component on the page, so a `<collect>` doesn't find it. The
+same holds for a display wrapper (`<m>`, `<me>`, `<label>`), whose content becomes what it shows,
+and for an object made from its content: in `<point>(<number>1</number>, 2)</point>` the number is a
+coordinate. So it does for a tag that computes one value from its content, such as a `<sum>`: a
+collect finds the value, a number, and not what is added (`collect.component-type`). A `<list>`
+doesn't absorb: its entries are what a collect finds. Nor does a list operator, but what a collect
+finds in one is its results, not what is written in it: the totals of a `<cumulativeSum>`, the
+positions of a `<sortIndices>`, not the `<math>`s it orders. The results of a `<sort>` or a
+`<shuffle>` are the components written in it, so those are found. Collecting from a value component
+finds nothing. A name written inside still works. A collect never looks into an attribute. Which of
+the values found are maths, and which are numbers, is VALUES-1.8's.
 
 A reference follows the same rule, with nothing of its own: `$n` is `<number extend="$n"/>`
 (REFERENCES-1.2), so in a `<p>` it is a number on the page and is collected, and inside
@@ -364,7 +366,8 @@ are asked for by type:
 - **A `<collect>`** of maths, and one of numbers, gathers these. Of `$P.x`, `$C.area` and `$L.slope` in
   a paragraph, each gathers all three. It gathers components and converts none: an area of `π` is
   shown, and read, as `π` in a collect of numbers too. An entry of a list is gathered by the same
-  rule.
+  rule, and so is the value a tag such as a `<sum>` computes. There is no collect of integers:
+  `componentType="integer"` is an error, which suggests `number`.
 - **A `<number>` is always one,** also while it has no value (`NaN`).
 - **Whether a math is a number follows its value.** A math a reader makes a number is gathered then,
   in its place, and one that stops being a number is not, so an index may reach another entry. Where
