@@ -2469,11 +2469,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -2650,11 +2645,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -2681,11 +2671,6 @@ expect:
         - { ref: $g.styleNumber, value: 3 }
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:
@@ -2900,11 +2885,6 @@ steps:
                     - { level: info, marks: 'styleNumber="$sn"' }
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:
@@ -4054,11 +4034,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -4091,11 +4066,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-            - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
 ```
 

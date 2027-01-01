@@ -10365,11 +10365,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -13835,11 +13830,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -14876,11 +14866,6 @@ expect:
     shows: "(1, 2), (3, 4) 3 2"
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:

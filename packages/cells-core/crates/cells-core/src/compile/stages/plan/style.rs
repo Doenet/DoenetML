@@ -698,16 +698,11 @@ impl<'a> Planning<'a> {
                         // Written here as a reference, which may read what
                         // a reader enters (`warn_style_from_input`).
                         // Read where it is written: the walk of an element
-                        // in a template below reads it as lifted there. One
-                        // drawn as text outside a graph has the info that
-                        // its style colors it only in a graph instead
-                        // (`doenet-i0067`, INHERITANCE-1.13).
+                        // in a template below reads it as lifted there.
                         if depth == 0
                             && hops == 0
                             && kt == t
                             && krow.node != NodeId::NONE
-                            && !(krow.component_type.drawn_as_text_outside_graph()
-                                && !self.rd.under_graph(kt, ke))
                             && let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = source
                         {
                             // What a 0 gives way to, where it is a number
