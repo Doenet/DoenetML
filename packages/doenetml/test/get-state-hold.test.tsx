@@ -449,6 +449,48 @@ describe("saved work and a host slow to answer", () => {
         expect(stored.A?.coreState).toBe("blank+x");
     });
 
+    // The coordinator's answer on a page set to have no server for saved work
+    // (`data-no-backend`).
+    const noBackend = async () => {
+        const [asked] = posted("SPLICE.getState");
+        await act(async () =>
+            tell({
+                subject: "SPLICE.getState.response",
+                message_id: asked.message_id,
+                state: null,
+                no_backend: true,
+            }),
+        );
+    };
+
+    it("starts at once, with no message, on a page that says it has no server", async () => {
+        delay = null;
+        const { worker, container, button } = await open();
+        await noBackend();
+        await pass(6000);
+        expect(button()).toBeUndefined();
+        expect(container.textContent).not.toContain("saved work");
+        // Nothing is reported for a document no one has touched.
+        window.dispatchEvent(new Event("pagehide"));
+        expect(reports).toEqual([]);
+        worker.type("x");
+        expect(reports).toEqual([{ activity: "A", work: "blank+x" }]);
+    });
+
+    it("restores the work of a server that answers on such a page all the same", async () => {
+        await save("A");
+        delay = 2000;
+        const { worker } = await open();
+        await noBackend();
+        await pass(1000);
+        expect(reports).toEqual([]);
+        await pass(6000);
+        expect(worker.initialize).toHaveBeenCalledTimes(2);
+        expect(reports).toEqual([{ activity: "A", work: "saved" }]);
+        worker.type("x");
+        expect(stored.A?.coreState).toBe("saved+x");
+    });
+
     it("reports nothing after the click until the reader does something", async () => {
         delay = null;
         const { worker, send, store, start } = await open();

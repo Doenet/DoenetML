@@ -54,6 +54,7 @@ Options are read from the script tag's `data-` attributes:
     data-flush-timeout-ms="5000"
     data-boot-watchdog-ms="90000"
     data-shared-core-workers="true"
+    data-no-backend="true"
     data-iframe-selector="iframe[src$='-if.html']"
 ></script>
 ```
@@ -63,13 +64,29 @@ never reports either outcome of its boot — an ancient bundle, or a realm that
 died outright. Activities running a current bundle report both success and
 failure, so the watchdog rarely fires.
 
-**Something on the page has to answer `SPLICE.getState`.** The coordinator
-answers only once it holds an activity's work, because it can't tell whether a
-backend on the page is about to. Until something answers, the student can read
-an activity but not work in it; after 5 seconds it offers them a **Start
-without saved work** button (see the standalone README's "Reports wait for the
-answer"). On a page with no backend, that is every activity they open. Answer
-such requests yourself, with `state: null`, when nothing is saved.
+**Something on the page has to answer `SPLICE.getState`, or the page has to
+say that it has no backend.** The coordinator answers only once it holds an
+activity's work, because it can't tell whether a backend on the page is about
+to. Until something answers, the student can read an activity but not work in
+it; after 5 seconds it offers them a **Start without saved work** button (see
+the standalone README's "Reports wait for the answer").
+
+If nothing on the page keeps students' work, add `data-no-backend="true"` (off
+by default):
+
+```html
+<script src="…/coordinator.js" data-no-backend="true"></script>
+```
+
+Each activity then starts at once. Work is still kept while the page is open,
+when an activity is parked and restored.
+
+Don't set it on a page whose backend may answer, however slowly. An activity
+there still restores the saved work if the answer comes before the student does
+something, and reports nothing until then. But once the student has done
+something, a later answer is ignored and their new work is reported in its
+place. On such a page, have the backend answer every request, with
+`state: null` when nothing is saved.
 
 For programmatic control, set `data-doenet-manual-init` on the script tag
 and call `window.initializeDoenetCoordinator({ maxLiveViewers: 3, … })`

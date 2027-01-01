@@ -25,6 +25,13 @@
  * answered with work saved for another source, the reader is told, and may
  * start without it: an answer that comes later is ignored. No timer does.
  *
+ * An answer with no state and `no_backend` is the coordinator's, on a page
+ * that says it has no server for saved work (`noBackend` in
+ * `packages/standalone/src/coordinator.ts`). The document starts at once, but
+ * is reported only from what the reader does in it, and the request stays
+ * open: should the page be wrong, work that a server answers with is
+ * restored until the reader has acted, and not replaced by a blank document.
+ *
  * An error answer leaves it open too, and its message is a notice beside
  * the document (`StateLoadNotice`), as `DocViewer`'s (#1741), with the
  * reports held back from the host so the work it could not hand back
@@ -219,7 +226,11 @@ export function useSpliceSavedState(
                 // Nothing is saved, so nothing can be lost.
                 if (isNoSavedState(state)) {
                     answeredNothing = true;
-                    endAskingHold(instance);
+                    if (e.data.no_backend === true) {
+                        startWithoutSavedWork(instance);
+                    } else {
+                        endAskingHold(instance);
+                    }
                     setSettled(key);
                 } else if (typeof (state as any).cid === "string") {
                     // Saved for another source, so it can't be loaded. Another

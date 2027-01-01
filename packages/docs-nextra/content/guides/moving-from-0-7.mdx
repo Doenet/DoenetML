@@ -121,6 +121,12 @@ These load without complaint and give a different result.
 
 A 0.8 viewer given work saved by 0.7 doesn't apply it. It opens the activity fresh, tells the reader, and holds back its reports so that nothing overwrites the saved work until the reader chooses to replace it. To let readers finish what they started, keep serving those attempts with 0.7 and start only new attempts on 0.8. With `@doenet/doenetml-iframe`, `doenetmlVersion` sets the version of each viewer. Record the version with each attempt, since saved work from 0.7 doesn't say which release it is from.
 
+### Requests for saved work
+
+A viewer with the flag `allowLoadState` and no `initialState` asks your page for saved work with a `SPLICE.getState` message. Always answer, with `state: null` when nothing is saved. Until you do, the reader can't change anything in a 0.8 viewer. After 5 seconds it offers a button to start without saved work, and ignores an answer that comes after the button is pressed.
+
+If your page has no server that keeps saved work, leave `allowLoadState` out. If the page uses the coordinator of `@doenet/standalone`, add `data-no-backend="true"` to the coordinator's script tag instead.
+
 ### The worker's address
 
 If your page sets `doenetWorkerUrl` in `window.doenetGlobalConfig` to load the worker from your own server, set `doenetCellsWorkerUrl` instead, to the address of the 0.8 worker. The WebAssembly file must be beside the worker. A 0.8 viewer doesn't read `doenetWorkerUrl`, so a page with viewers of both versions can set both.

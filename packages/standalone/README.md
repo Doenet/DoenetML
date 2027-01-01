@@ -472,6 +472,13 @@ only reaches the console doesn't end the wait either, nor does state for a
 different `cid`: the message then comes at once, and says that the work
 belongs to another version of the activity.
 
+**If your page has no server that keeps students' work**, leave
+`allowLoadState` out: the viewer then asks for nothing and doesn't wait. On a
+page where the coordinator manages the activities, which need the flag to get
+their work back after being parked, set `data-no-backend="true"` on the
+coordinator's script tag (off by default; see
+[COORDINATION.md](https://github.com/Doenet/DoenetML/blob/main/packages/standalone/COORDINATION.md)).
+
 While the viewer waits:
 
 - `SPLICE.flushState` is acknowledged at once, with `hadState: false`, as
