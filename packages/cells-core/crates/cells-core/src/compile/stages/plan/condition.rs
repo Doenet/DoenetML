@@ -705,7 +705,7 @@ impl<'a> Planning<'a> {
         let (typed, wanted) = (entries[0].len(), entries[1].len());
         let mut args = entries.concat();
         let args: Vec<Port> = std::mem::take(&mut args);
-        let equal = |unordered: bool| {
+        let equal = |wiring: &mut ElemWiring, unordered: bool| {
             let op = SymKind::TextListEquals {
                 typed: crate::limits::byte(typed),
                 n: crate::limits::byte(wanted),
@@ -715,7 +715,7 @@ impl<'a> Planning<'a> {
                 exact: compare.exact_positions,
                 live: 0,
             };
-            Source::computed(OpSpec::Sym(op), args.clone())
+            wiring.hidden(Source::computed(OpSpec::Sym(op), args.clone()))
         };
         Ok(Some(Self::in_order_or_not(
             wiring, unordered, &by_value, equal,
@@ -891,7 +891,7 @@ impl<'a> Planning<'a> {
             let swapped = counts[0] == 0;
             let live = if swapped { [live[1], live[0]] } else { live };
             let (typed, wanted) = (entries[0].len(), entries[1].len());
-            let equal = |unordered: bool| {
+            let equal = |wiring: &mut ElemWiring, unordered: bool| {
                 let op = SymKind::TextListEquals {
                     typed: crate::limits::byte(typed),
                     n: crate::limits::byte(wanted),
@@ -901,7 +901,7 @@ impl<'a> Planning<'a> {
                     exact: compare.exact_positions,
                     live: u8::from(live[0]) | u8::from(live[1]) << 1,
                 };
-                Source::computed(OpSpec::Sym(op), entries.concat())
+                wiring.hidden(Source::computed(OpSpec::Sym(op), entries.concat()))
             };
             let eq = Self::in_order_or_not(wiring, unordered, &by_value, equal);
             return Ok(Some(negated(wiring, eq, rel == "!=")));
@@ -2130,7 +2130,7 @@ impl<'a> Planning<'a> {
         wiring: &mut ElemWiring,
         unordered: bool,
         by_value: &[RefId],
-        equal: impl Fn(bool) -> Source,
+        mut equal: impl FnMut(&mut ElemWiring, bool) -> Port,
     ) -> Port {
         let mut on: Option<Port> = None;
         for &flag in by_value.iter().filter(|_| !unordered) {
@@ -2142,9 +2142,9 @@ impl<'a> Planning<'a> {
             });
         }
         let Some(on) = on else {
-            return wiring.hidden(equal(unordered));
+            return equal(wiring, unordered);
         };
-        let (ordered, any) = (wiring.hidden(equal(false)), wiring.hidden(equal(true)));
+        let (ordered, any) = (equal(wiring, false), equal(wiring, true));
         let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
         wiring.hidden(Source::vector(
             VecOp::Choose { n: 2 },
@@ -3252,7 +3252,7 @@ impl<'t> CondParser<'t> {
         // A side that is one reference to a math whose `unordered` is
         // written as a value (`unordered="$b"`): compared both ways, and
         // the one its value chooses where it runs (ADR 0041, decision 7,
-        // amended).
+        // amended); either side's is enough.
         let by_value = |o: &Operand| match &self.toks[o.span.clone()] {
             [Token::Cell(p)] => self
                 .unordered_by_value
@@ -3261,29 +3261,15 @@ impl<'t> CondParser<'t> {
                 .map(|&(_, flag)| flag),
             _ => None,
         };
-        let flag = if compare.unordered {
-            None
-        } else {
-            by_value(&a_op).or_else(|| by_value(&b_op))
+        let flags: Vec<RefId> = [&a_op, &b_op].into_iter().filter_map(by_value).collect();
+        let equal = |wiring: &mut ElemWiring, unordered: bool| {
+            let compare = Compare {
+                unordered,
+                ..compare
+            };
+            self.equal(cp, wiring, (&a_op, &b_op), (a, b), in_engine, compare)
         };
-        let eq = match flag {
-            None => self.equal(cp, wiring, (&a_op, &b_op), (a, b), in_engine, compare),
-            Some(flag) => {
-                let ordered = self.equal(cp, wiring, (&a_op, &b_op), (a, b), in_engine, compare);
-                let any = Compare {
-                    unordered: true,
-                    ..compare
-                };
-                let unordered = self.equal(cp, wiring, (&a_op, &b_op), (a, b), in_engine, any);
-                let flag = wiring.hidden(Source::reference(flag));
-                let on = wiring.hidden(Source::computed(OpSpec::Truthy, vec![flag]));
-                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
-                wiring.hidden(Source::vector(
-                    VecOp::Choose { n: 2 },
-                    vec![pick, ordered, unordered],
-                ))
-            }
-        };
+        let eq = Planning::in_order_or_not(wiring, compare.unordered, &flags, equal);
         Ok(match rel {
             "=" => eq,
             _ => wiring.hidden(Source::computed(OpSpec::Not, vec![eq])),

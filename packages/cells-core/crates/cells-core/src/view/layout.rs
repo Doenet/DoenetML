@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 
 use super::kinds::{OMITTED, TRANSPARENT, is};
-use super::read::{Reader, children_of_type, flag, is_tag, kept_child, prop_cell};
+use super::read::{Reader, children_of_type, is_tag, kept_child, prop_cell};
 
 /// A size as the renderer reads it.
 fn size_json(s: Size) -> Value {
@@ -831,7 +831,7 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
     let mut cells = vec![vec![Value::from(""); num_cols]; num_rows];
     let mut in_header = vec![vec![Value::Bool(false); num_cols]; num_rows];
     // A fixed spreadsheet fixes every cell, a written one or not.
-    let all_fixed = flag(doc, s, "fixed");
+    let all_fixed = r.bool(s, "fixed");
     let mut fixed = vec![vec![Value::Bool(all_fixed); num_cols]; num_rows];
     // Its own grid, or its referent's for an extend that shares it (ADR
     // 0134).

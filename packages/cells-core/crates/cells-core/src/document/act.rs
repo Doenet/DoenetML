@@ -531,10 +531,9 @@ impl ActionView<'_> {
             .unwrap_or_default()
     }
 
-    /// The literal text of an attribute of the component's element (an
-    /// `actionName`); none for a copy, or one holding a reference.
-    pub fn attr_text(&self, name: &str) -> Option<String> {
-        self.doc.attr_text(self.comp, name)
+    /// [`Self::attr_through_of`] the component itself.
+    pub fn attr_through(&self, name: &str) -> Option<String> {
+        self.attr_through_of(self.comp, name)
     }
 
     /// Attribute `name` of component `comp` as written, else as the
