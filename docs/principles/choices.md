@@ -1576,7 +1576,7 @@ expectedFailures:
             - 'after the load: no error at "$f[9995]"'
     cells:
         ref: "#4348"
-        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is, so $f holds one entry fewer and $f[9995] is a blank with no error"
+        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is, and an index past the end of a sequence of more than 1000 values is a blank with no error"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$f[9995]"'

@@ -887,8 +887,14 @@ impl<'a> Planning<'a> {
             // An extend that writes none takes what its source writes
             // (INHERITANCE-1.5), which a copy of it takes as written, not
             // a change to it (COPIES-1.4, #5000).
+            // So does a copy of a whole component (COPIES-2.1).
             let writes = self.rd.dast.attr_peek(row.node, name).is_some();
-            if writes || row.cloned || row.copy.unlinked() || depth >= 16 {
+            let followed = match row.copy {
+                CopyKind::CopyWithState => false,
+                _ if row.copy.unlinked() => self.names_whole(q),
+                _ => true,
+            };
+            if writes || row.cloned || !followed || depth >= 16 {
                 return Ok(None);
             }
             return self.written_flag_at(rt, q, name, depth + 1);
@@ -1743,6 +1749,16 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// Whether `p` names a whole component by names alone: no property, no
+    /// entry, no item of a collection.
+    fn names_whole(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && !plan.names_nothing()
+            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+    }
+
     /// [`Self::referent_writes`], `depth` extends deep: what a linked
     /// extend writes nothing of is written where it extends (#3844).
     fn referent_writes_at(&self, t: TemplateId, p: RefId, name: &str, depth: u32) -> bool {
@@ -1758,7 +1774,15 @@ impl<'a> Planning<'a> {
             return true;
         }
         match row.extend {
-            Some(q) if row.copy == CopyKind::Extend && depth < 16 => {
+            Some(q)
+                if depth < 16
+                    && (row.copy == CopyKind::Extend
+                        // A copy of a copy is what that one was made of,
+                        // written out again (COPIES-2.1).
+                        || row.copy.unlinked()
+                            && row.copy != CopyKind::CopyWithState
+                            && self.names_whole(q)) =>
+            {
                 self.referent_writes_at(rt, q, name, depth + 1)
             }
             _ => false,

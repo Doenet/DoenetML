@@ -1786,7 +1786,9 @@ impl Planning<'_> {
                     _ => WrittenHide::Reference,
                 });
             }
-            match row.extend {
+            // A list made from one component has that as its content, and its
+            // `hide` too ([`Self::hide_of_content_extend`]).
+            match row.extend.or_else(|| self.rd.content_extend(rt, re)) {
                 None => return Some(WrittenHide::Literal(0.0)),
                 Some(p) => (t, q) = (rt, p),
             }

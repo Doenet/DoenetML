@@ -4883,13 +4883,6 @@ steps:
     - { do: setBoolean, name: bh, value: true, expect: { showsOf: [{ name: u, shows: "true false true false false|false false" }] } }
     - { do: setBoolean, name: bm, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|false false" }] } }
     - { do: setBoolean, name: bl, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|true true" }] } }
-expectedFailures:
-    cells:
-        ref: "#2982, #4597, #4749, #4766"
-        reason: "a list has no hidden or styleNumber property, nor a math hidden; the extend of a copy of a copy of the list shows 0, 1"
-        fails:
-            - 'after the load: v shows'
-            - 'after step 1 (setBoolean): v shows'
 ```
 
 ```yaml case
