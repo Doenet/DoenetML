@@ -125,7 +125,7 @@ enum Made {
 }
 
 /// The elements of a tree, in order.
-pub(super) struct Elements<'a>(&'a Dast, usize);
+pub(crate) struct Elements<'a>(&'a Dast, usize);
 
 impl Iterator for Elements<'_> {
     type Item = NodeId;
@@ -151,7 +151,7 @@ fn is_of(n: NodeId, l: NodeId) -> bool {
 
 impl Dast {
     /// The elements, in order.
-    pub(super) fn elements(&self) -> Elements<'_> {
+    pub(crate) fn elements(&self) -> Elements<'_> {
         Elements(self, 0)
     }
 
@@ -244,7 +244,7 @@ impl Dast {
 
     /// Attribute `name` of element `n`, where it is text alone.
     #[inline(never)]
-    pub(super) fn word(&self, n: NodeId, name: &str) -> Option<&str> {
+    pub(crate) fn word(&self, n: NodeId, name: &str) -> Option<&str> {
         match self.attr_children(self.attr_peek(n, name)?) {
             &[k] if self.kind(k) == NodeKind::Text => Some(self.str(k).trim()),
             _ => None,

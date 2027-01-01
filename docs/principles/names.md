@@ -6135,17 +6135,6 @@ expect:
         - { level: error, marks: '<module name="n" extend="$m" t="y"/>' }
         - { level: error, marks: '<sort name="s"><div>$r</div><div>b</div></sort>' }
         - { level: error, marks: '<sort name="w"><div>$u</div><div>b</div></sort>' }
-expectedFailures:
-    cells:
-        ref: "#5517, #5512"
-        reason: "a cycle beside the error of the module's extend and of the sort, and a type warning at the collect"
-        fails:
-            - 'unexpected error doenet-e0005 at "$n"'
-            - 'unexpected error doenet-e0005 at "$q"'
-            - 'unexpected error doenet-e0005 at "$s"'
-            - 'unexpected error doenet-e0005 at "$r"'
-            - 'after the load: unexpected error doenet-e0005 at "$m"'
-            - 'after the load: unexpected error doenet-w0203 at "$c"'
 ```
 
 ## Tier 3

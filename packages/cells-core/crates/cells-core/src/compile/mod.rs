@@ -70,6 +70,7 @@ pub(crate) mod diagnostics;
 pub(crate) mod graph;
 mod inputs_read;
 pub(crate) mod ir;
+mod loops_through_errors;
 mod name_case;
 mod read;
 mod stages;
@@ -378,6 +379,7 @@ fn compile_once(
     tell_at_originals(&dast, &mut list);
     inputs_read::report(&dast, &mut list);
     cycles_at_references(&dast, &mut list);
+    loops_through_errors::settle(&dast, &mut list);
     misplaced_beside_no_error(&mut list);
     quote_references(&dast, &mut list);
     name_case::suggest_names(&dast, &mut list);
@@ -1462,6 +1464,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     tell_at_originals(dast, &mut list);
     inputs_read::report(dast, &mut list);
     cycles_at_references(dast, &mut list);
+    loops_through_errors::settle(dast, &mut list);
     misplaced_beside_no_error(&mut list);
     quote_references(dast, &mut list);
     name_case::suggest_names(dast, &mut list);
