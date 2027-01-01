@@ -121,16 +121,12 @@ impl Dast {
             })
     }
 
-    /// The copies of answers that write content of their own, and the
-    /// answers they are made from, as far as their names say, each to the one
+    /// The copies of answers that write content of their own, or an
+    /// attribute deciding how they grade, and the answers they are made from, as far as their names say, each to the one
     /// that is no copy.
     pub(super) fn answers_added_to(&self) -> HashSet<NodeId> {
         let mut todo: Vec<NodeId> = (self.elements())
-            .filter(|&n| {
-                self.is_answer_copied_apart(n)
-                    && self.has_content(n)
-                    && !self.holds_choices_alone(n)
-            })
+            .filter(|&n| self.is_answer_copied_apart(n) && !self.holds_choices_alone(n))
             .collect();
         let mut found = HashSet::default();
         if todo.is_empty() {
