@@ -163,11 +163,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'no warning at "data=\"$ps\""'
-    cells:
-        ref: "#5463"
-        reason: "no warning for points a collect gathers"
-        fails:
-            - 'no warning at "data=\"$ps\""'
 ```
 
 ```yaml case

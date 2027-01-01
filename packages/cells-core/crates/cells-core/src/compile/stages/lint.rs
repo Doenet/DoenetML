@@ -13,6 +13,7 @@ use crate::diagnostics::Diagnostic;
 use crate::diagnostics::{IGNORED, UNUSED, ignored_beside, texts};
 use crate::order::InOrder as _;
 
+mod points_left_out;
 mod unmade_circles;
 
 /// The lint's diagnostics for `dast`, in node order.
@@ -79,6 +80,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(graph_settings(dast, &shown));
     list.extend(shapes_a_reader_unmakes(dast, &shown, &names));
     list.extend(unmade_circles::unmade_circles(dast, &shown, &names));
+    list.extend(points_left_out::points_left_out(dast, &shown, &names));
     list.extend(blank_coordinates(dast, &shown));
     list.extend(radii_from_dragged_points(dast, &shown, &names));
     list.extend(positions_from_anchor(dast, &shown));
