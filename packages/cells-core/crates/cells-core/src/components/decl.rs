@@ -447,6 +447,10 @@ pub(crate) enum OrRef<T> {
     Ref(crate::compile::ir::RefId),
 }
 
+/// The font size a page starts with, in pixels: what an `em` is where the
+/// core needs a number of pixels (the preset nearest a graph's width).
+const FONT_SIZE: f64 = 16.0;
+
 /// A length written as the current core's `<componentSize>` reads it
 /// ([`AttrKind::LengthOrRef`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -454,20 +458,20 @@ pub struct Length {
     /// Its size: in pixels when `absolute`, else a percentage.
     pub size: f64,
     /// Whether it is in pixels (`100`, `100px`, `1in`, `12pt`) rather
-    /// than relative (`50%`, an `em` a hundred percent).
+    /// than a percentage (`50%`).
     pub absolute: bool,
 }
 
 impl Length {
     /// The length `text` is, as every size is read
-    /// ([`crate::program::text_ops::read_size`]), an `em` as 100%; none
-    /// for one that can't be, a negative one or one in no known unit
-    /// (#5092).
+    /// ([`crate::program::text_ops::read_size`]), an `em` as the font size
+    /// a page starts with (#4020); none for one that can't be, a negative
+    /// one or one in no known unit (#5092).
     pub fn parse(text: &str) -> Option<Length> {
         let (size, unit) = crate::program::text_ops::read_size(text)?;
         Some(Length {
-            size: if unit == "em" { 100.0 * size } else { size },
-            absolute: unit == "px",
+            size: if unit == "em" { FONT_SIZE * size } else { size },
+            absolute: unit != "%",
         })
     }
 }

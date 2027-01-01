@@ -233,18 +233,18 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             super::graph::flag_or(r.doc, c, name, fallback).into(),
         );
     }
+    use crate::components::containers::table_layout::{Size, parse_size};
     // Its width as its renderer draws it (`sizeToCSS`), 300 pixels unless
     // written as a length or a percentage (slider.drawn).
     let width = r
         .doc
         .attr_through(c, "width")
-        .and_then(|text| crate::components::inputs::text_input::read_size(&text))
-        .filter(|&(_, unit)| unit != "em")
-        .unwrap_or((300.0, "px"));
-    out.insert(
-        "width".into(),
-        serde_json::json!({ "size": width.0, "isAbsolute": width.1 == "px" }),
-    );
+        .and_then(|text| parse_size(&text))
+        .unwrap_or(Size {
+            size: 300.0,
+            is_absolute: true,
+        });
+    out.insert("width".into(), super::layout::size_json(width));
     out
 }
 

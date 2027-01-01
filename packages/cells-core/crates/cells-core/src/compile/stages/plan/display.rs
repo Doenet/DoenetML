@@ -106,6 +106,22 @@ impl Planning<'_> {
             {
                 self.info_setting_from_input(t, e, def.name, choices, default);
             }
+            // A size that can't be read is an error at it, read as not
+            // written (DIAGNOSTICS-2.8, #4020).
+            let bad_size = (matches!(def.name, "width" | "height") && node != NodeId::NONE)
+                .then(|| d.attr_peek(node, def.name))
+                .flatten()
+                .and_then(|a| self.rd.attr_text(a))
+                .filter(|text| crate::program::text_ops::read_size(text).is_none());
+            if let Some(text) = &bad_size {
+                self.ar.error_at(
+                    node,
+                    &Error::BadSize {
+                        attr: def.name.into(),
+                        text: text.trim().into(),
+                    },
+                );
+            }
             // One the document never reads is the missing value (ADR 0127).
             if crate::compile::unread_derived(def) {
                 continue;
@@ -118,7 +134,7 @@ impl Planning<'_> {
                 continue;
             }
             // As below, one refused for a reference is not written.
-            let written = if node == NodeId::NONE {
+            let written = if node == NodeId::NONE || bad_size.is_some() {
                 None
             } else {
                 d.attr_peek(node, def.name).filter(|&a| {

@@ -2142,11 +2142,6 @@ expectedFailures:
         fails:
             - 'after the load: renders g: width'
             - 'after the load: unexpected warning doenet-w0219 at "width=\"0.5em\""'
-    cells:
-        ref: "#4020"
-        reason: "it is drawn at the default width"
-        fails:
-            - 'after the load: renders g: width'
 ```
 
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up

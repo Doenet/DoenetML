@@ -79,13 +79,14 @@ pub(crate) mod tabular_tag {
             setting(ctx, &mut wiring, "bottomBorder", at.bottomBorderRead)?;
         let (end_border_read, end_border) =
             setting(ctx, &mut wiring, "endBorder", at.endBorderRead)?;
+        crate::components::containers::table_layout::refuse_unreadable_size(ctx, "height");
         // Not read: not made (ADR 0127).
         let height = if !ctx.reads_prop("height") {
             Wire::absent()
         } else if let Some(live) = ctx.live_own(&mut wiring, "height", TableRead::Size) {
             live
         } else {
-            crate::components::containers::table_layout::written_size(ctx, "height")?
+            crate::components::containers::table_layout::written_size(ctx, "height")
                 .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
         };
         let mut read = |name: &str| {

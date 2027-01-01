@@ -12,7 +12,8 @@ use super::kinds::{OMITTED, TRANSPARENT, is};
 use super::read::{Reader, children_of_type, is_tag, kept_child, prop_cell};
 
 /// A size as the renderer reads it.
-fn size_json(s: Size) -> Value {
+/// A size as its renderer draws it (`sizeToCSS`).
+pub(super) fn size_json(s: Size) -> Value {
     json!({ "size": s.size, "isAbsolute": s.is_absolute })
 }
 
@@ -597,7 +598,7 @@ mod tests {
                 is_absolute: false
             })
         );
-        assert_eq!(parse_size(" 2 em").map(|s| s.size), Some(200.0));
+        assert_eq!(parse_size(" 2 em").map(|s| s.size), Some(32.0));
         assert_eq!(
             parse_size("1in").map(|s| (s.size, s.is_absolute)),
             Some((96.0, true))

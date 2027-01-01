@@ -336,26 +336,11 @@ fn media_layout(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert("hidden".into(), false.into());
 }
 
-/// A size attribute as CSS, as the current core's `sizeToCSS` writes
-/// one: a bare number in pixels; none when absent.
+/// A size attribute as CSS, a bare number in pixels; none when absent, or
+/// no size that can be read (DIAGNOSTICS-2.8).
 fn size_attr(doc: &Document, c: CompIdx, name: &str) -> Option<String> {
     let text = doc.attr_through(c, name)?;
-    let text = text.trim();
-    if text.is_empty() {
-        return None;
-    }
-    let bare = {
-        let (int, frac) = text.split_once('.').unwrap_or((text, "0"));
-        !int.is_empty()
-            && int.bytes().all(|b| b.is_ascii_digit())
-            && !frac.is_empty()
-            && frac.bytes().all(|b| b.is_ascii_digit())
-    };
-    Some(if bare {
-        format!("{text}px")
-    } else {
-        text.to_string()
-    })
+    crate::components::containers::table_layout::size_text(&text)
 }
 
 /// An orbital diagram's rows, from the JSON the core holds them as; one

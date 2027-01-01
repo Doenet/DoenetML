@@ -900,11 +900,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "width=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"abc\""'
-    cells:
-        ref: "#4020"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "width=\"abc\""'
 ```
 
 ### slider.held: a disabled or fixed slider doesn't move
