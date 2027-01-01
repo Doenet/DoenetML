@@ -2914,12 +2914,6 @@ expectedFailures:
         fails:
             - 'no warning at "endpoints=\"$a (1,2)\""'
             - 'no warning at "vertices=\"$a (1,2) (3,4)\""'
-    cells:
-        ref: "#5844"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "endpoints=\"$a (1,2)\""'
-            - 'no warning at "vertices=\"$a (1,2) (3,4)\""'
 ```
 
 ---

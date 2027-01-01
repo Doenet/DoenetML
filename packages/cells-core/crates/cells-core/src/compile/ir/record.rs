@@ -2786,7 +2786,17 @@ impl Reader<'_> {
                 AttrValue::Point(PointAttr::Point(GivenPoint::Tuple([blank(), blank()])))
             }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
-                Ok(p) => PointAttr::Point(p),
+                Ok(p) => {
+                    // One a reader can change has its own info, whatever it
+                    // is written as (`cells-position-from-input`); a point's
+                    // planner says it of `coords`.
+                    if decl.name != "coords"
+                        && let GivenPoint::Ref(p) = p
+                    {
+                        self.say_array_named(ar, t, node, a, p, false);
+                    }
+                    PointAttr::Point(p)
+                }
                 // Not a point (`center="A"`): the planner's to warn about
                 // or refuse.
                 Err(e @ Error::BadMath { .. }) if self.single_macro(a).is_none() => {

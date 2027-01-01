@@ -98,6 +98,67 @@ struct Unplanned {
 /// Reading the source, point lists: an attribute's points and how many a list
 /// holds. Run by parsing, for an element's record.
 impl<'a> SourceReader<'a> {
+    /// `doenet-i0053` at attribute `a` of the element at `node` where `p`,
+    /// read there as a point, names a math written as what isn't coordinates
+    /// (`<math>[3,4]</math>`, #5844): a warning, or an info where a reader
+    /// can change the math (DIAGNOSTICS-2.2), said only with `changeable`.
+    pub(in crate::compile) fn say_array_named(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        node: NodeId,
+        a: AttrId,
+        p: RefId,
+        changeable: bool,
+    ) {
+        use crate::components::geometry::point::{not_coordinates, says_not_coordinates};
+        let d = self.dast;
+        let r = &ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return;
+        }
+        let Some((rt, e)) = self.static_target(ar, t, p) else {
+            return;
+        };
+        let el = self.elem(rt, e);
+        let input = match el.component_type.tag() {
+            "math" => false,
+            "mathInput" => true,
+            _ => return,
+        };
+        let (Some(ty), true) = (
+            ComponentType::from_tag(d.str(node)),
+            el.node != NodeId::NONE,
+        ) else {
+            return;
+        };
+        let text = match d.attr_peek(el.node, "prefill").filter(|_| input) {
+            Some(prefill) => self.attr_text(prefill),
+            None => (d.children(el.node).iter())
+                .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                .collect(),
+        };
+        let Some((text, (kind, tuple))) =
+            text.and_then(|t| Some((t.clone(), not_coordinates(&t)?)))
+        else {
+            return;
+        };
+        let attr = d.attr_name(a);
+        let (message, args) = says_not_coordinates(ty, Some(attr), &text, kind, tuple);
+        let changes = input || self.bound_by_input(el) || self.action_writes(rt, e);
+        if changes && !changeable {
+            return;
+        }
+        let mut said = if changes {
+            Diagnostic::info("doenet-i0053", Some(node), message)
+        } else {
+            Diagnostic::warning("doenet-i0053", Some(node), message)
+        };
+        said.args = crate::diagnostics::texts(args.to_vec());
+        said.attribute = Some(attr.to_string());
+        ar.report(said);
+    }
+
     /// The points of attribute `a` of the element at `node`: bare
     /// references, parenthesized tuples (which may contain references), and
     /// references to list props (`$l.points`), which contribute one point
@@ -222,7 +283,10 @@ impl<'a> SourceReader<'a> {
                         {
                             return Err(repeat_beside_points(d.attr_name(a)));
                         }
-                        None => out.push(GivenPoint::Ref(p)),
+                        None => {
+                            self.say_array_named(ar, t, node, a, p, true);
+                            out.push(GivenPoint::Ref(p));
+                        }
                     }
                 }
                 Token::LParen => {

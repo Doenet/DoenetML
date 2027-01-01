@@ -4257,7 +4257,7 @@ impl<'a> SourceReader<'a> {
     /// bound to that attribute's prop (`<angle name="a" radians="$m"/>`
     /// and `<mathInput>$a.radians</mathInput>`): the input's change
     /// passes to it.
-    fn bound_by_input(&self, el: &Elem) -> bool {
+    pub(super) fn bound_by_input(&self, el: &Elem) -> bool {
         let d = self.dast;
         if el.node == NodeId::NONE
             || !matches!(
