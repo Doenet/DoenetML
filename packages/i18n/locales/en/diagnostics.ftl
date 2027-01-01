@@ -4387,7 +4387,7 @@ graph-bounds-may-cross =
 # may be no point of the plane: while it is none, the anchor keeps none. An
 # info at load (DIAGNOSTICS-2.9). `anchor` is DoenetML and stays in English.
 anchor-may-be-no-point =
-    `anchor` is read from what a reader enters. While that is no point, the anchor keeps none.
+    `anchor` is read from what a reader enters. While that is no point, the anchor stays at the last point entered, or at (0,0) before any.
 
 # What a <$componentType> constraint (a `<constrainTo>`) constrains to is
 # made by a repeat whose count a reader enters; while it makes none, the
