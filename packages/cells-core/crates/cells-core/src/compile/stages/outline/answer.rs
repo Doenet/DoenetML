@@ -752,6 +752,18 @@ impl Outlining<'_> {
         }
     }
 
+    /// Whether an input is written in answer `e`, as planning finds it: a
+    /// child, or in the content of one (`<p>Name: <textInput/></p>`).
+    fn holds_an_input(&self, t: TemplateId, e: ElemId) -> bool {
+        self.rd().elem_children(t, e).into_iter().any(|k| {
+            let ty = self.outlined(t).elems[k.index()].component_type;
+            ty.response().is_some()
+                || !ty.plays(Role::Award)
+                    && !self.rd().is_answer_value_child(t, k)
+                    && (self.rd().inputs_inside(t, k)).is_some_and(|inside| !inside.is_empty())
+        })
+    }
+
     /// Add answer `e`'s synthetic children. Stops early where the answer's
     /// planner would refuse it.
     fn add_answer_children_of(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -798,12 +810,7 @@ impl Outlining<'_> {
         // A boolean answer with no input of its own checks one it makes
         // (ADR 0077).
         if !conditions_alone && self.rd().answer_is_boolean(t, e, el) {
-            let has_input = self.rd().elem_children(t, e).into_iter().any(|k| {
-                self.outlined(t).elems[k.index()]
-                    .component_type
-                    .response()
-                    .is_some()
-            });
+            let has_input = self.holds_an_input(t, e);
             if !has_input {
                 self.add_implicit_input(t, e, Role::ImplicitBooleanInput);
             }
@@ -821,12 +828,7 @@ impl Outlining<'_> {
         // A text answer with no input of its own types into one it makes
         // (ADR 0067).
         if text_answer && !conditions_alone {
-            let has_input = self.rd().elem_children(t, e).into_iter().any(|k| {
-                self.outlined(t).elems[k.index()]
-                    .component_type
-                    .response()
-                    .is_some()
-            });
+            let has_input = self.holds_an_input(t, e);
             if !has_input {
                 self.add_implicit_input(t, e, Role::ImplicitTextInput);
             }

@@ -1023,6 +1023,8 @@ impl<'a> Planning<'a> {
         };
         // The variable of the subset of the reals it is compared with.
         let mut subset = None;
+        // Whether its content is no math that can be read, equal to nothing.
+        let mut unread = false;
         let correct = if text_nodes.is_empty() {
             Source::absent()
         } else if let Some((k, branches)) = self.lone_conditional(t, e, &text_nodes) {
@@ -1056,9 +1058,16 @@ impl<'a> Planning<'a> {
             // likely a typo: a warning at the answer (#3700,
             // DIAGNOSTICS-2.2).
             self.warn_dangling(el, &text_nodes);
-            let id = self.answer_math(t, scope, &[el], &text_nodes)?;
-            subset = self.math_subset_variable(t, id);
-            Source::sym_expr(id, Post::None)
+            match self.answer_math_read_at(t, scope, &[el], &text_nodes, el)? {
+                Some(id) => {
+                    subset = self.math_subset_variable(t, id);
+                    Source::sym_expr(id, Post::None)
+                }
+                None => {
+                    unread = true;
+                    Source::constant(crate::program::MISSING)
+                }
+            }
         };
         let mut submitted = Source::Leaf(Leaf::given_math(None));
         let weight = wiring.held_weight(self.plan_weight(t, e, el)?);
@@ -1091,7 +1100,7 @@ impl<'a> Planning<'a> {
                     response,
                     correct,
                     submitted,
-                    credit: if nothing {
+                    credit: if nothing || unread {
                         Source::constant(0.0)
                     } else {
                         compared
@@ -4576,20 +4585,25 @@ impl<'a> Planning<'a> {
                 if form.content_el == form.el {
                     self.warn_dangling(form.el, &form.nodes);
                 }
-                let id = self.answer_math(t, form.e, &els, &form.nodes)?;
-                let correct = wiring.hidden(Source::sym_expr(id, Post::None));
-                let mut sides = [
-                    Arg::Elem(answer_e, answer::Props::PORTS.submitted),
-                    Arg::Own(correct),
-                ];
-                // A subset of the reals is compared as the set it is (#5542).
-                if let Some(v) = self.math_subset_variable(t, id) {
-                    sides = sides.map(|s| Arg::Own(as_subset(&mut wiring, s, v)));
+                let at = form.content_el;
+                match self.answer_math_read_at(t, form.e, &els, &form.nodes, at)? {
+                    None => wiring.hidden(Source::constant(0.0)),
+                    Some(id) => {
+                        let correct = wiring.hidden(Source::sym_expr(id, Post::None));
+                        let mut sides = [
+                            Arg::Elem(answer_e, answer::Props::PORTS.submitted),
+                            Arg::Own(correct),
+                        ];
+                        // A subset of the reals is compared as the set it is (#5542).
+                        if let Some(v) = self.math_subset_variable(t, id) {
+                            sides = sides.map(|s| Arg::Own(as_subset(&mut wiring, s, v)));
+                        }
+                        let at = (t, scope, form.e);
+                        let compared =
+                            self.content_compared(at, &form.nodes, compare, &mut wiring, sides)?;
+                        wiring.hidden(compared)
+                    }
                 }
-                let at = (t, scope, form.e);
-                let compared =
-                    self.content_compared(at, &form.nodes, compare, &mut wiring, sides)?;
-                wiring.hidden(compared)
             }
         };
         // One held in a case or an option is there while that is (#3709).
@@ -6477,6 +6491,27 @@ impl<'a> Planning<'a> {
         let hold = self.plan_hold(t, made)?;
         self.tables[t.index()].plans[made.index()].hold = hold;
         Ok(())
+    }
+
+    /// [`Self::answer_math`], or None where it is no math that can be read
+    /// (`What is it?`), with the warning a `<math>` of it has, at `at`: it
+    /// equals nothing, and the rest of the answer stands (DIAGNOSTICS-2.1).
+    fn answer_math_read_at(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        els: &[NodeId],
+        nodes: &[NodeId],
+        at: NodeId,
+    ) -> Result<Option<ExprId>> {
+        match self.answer_math(t, scope, els, nodes) {
+            Err(error @ Error::BadMath { .. }) => {
+                self.ar
+                    .warn_with(at, error.code(), &error.to_string(), error.args());
+                Ok(None)
+            }
+            read => read.map(Some),
+        }
     }
 
     /// The math text `nodes` of an answer (its content or an award's),
