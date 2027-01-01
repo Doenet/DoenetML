@@ -3952,6 +3952,21 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.shows_nothing_at_times(p)
     }
 
+    /// Where reference `p` names the list each case of a conditional with no
+    /// else holds, whether that is nothing while no case is shown, as the
+    /// conditional whole is, or one blank, as a name in its cases is
+    /// (CHOICES-1.5, CHOICES-1.8); None for any other.
+    pub(crate) fn case_list_is_nothing(&self, p: RefId) -> Option<bool> {
+        let Some(Step::Iface(cid, path)) = self.p.ar.refs[p.index()].steps.last() else {
+            return None;
+        };
+        let def = self.p.rd.choice(*cid);
+        let b = *def.branches.first().filter(|_| def.may_show_none())?;
+        let x = self.p.rd.iface_member(b, path)?;
+        let node = self.p.rd.referent_row(b, x).node;
+        Some(node != NodeId::NONE && self.p.rd.dast.is_whole_case_list(node))
+    }
+
     /// Whether reference `p` names bare a conditional that never shows a
     /// case: each one's condition is written `false`.
     pub(crate) fn never_shows(&self, p: RefId) -> bool {

@@ -601,6 +601,10 @@ impl Dast {
             return out;
         }
         let named = self.named_elements();
+        let written = self.elements().any(|n| {
+            self.is_in(n, &["updateValue"])
+                || self.is_in(n, &["mathInput"]) && self.attr_peek(n, "list").is_some()
+        });
         for n in self.elements() {
             // In a math, only what is in brackets is its items (LISTS-2.9).
             let in_math = self.is_in(n, &["math", "number"]);
@@ -639,9 +643,12 @@ impl Dast {
                 let Some(held) = self.held_by_cases(x) else {
                     continue;
                 };
-                // Values, or lists of one length, are read as they are.
+                // Values, or lists of one length, are read as they are, those
+                // but where a list may be written whole (ACTIONS-1.4, #4273).
                 if held.iter().all(|&h| h == Held::Value)
-                    || matches!(held[0], Held::List(Some(_))) && held.iter().all(|h| *h == held[0])
+                    || !written
+                        && matches!(held[0], Held::List(Some(_)))
+                        && held.iter().all(|h| *h == held[0])
                 {
                     continue;
                 }

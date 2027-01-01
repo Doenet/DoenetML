@@ -240,10 +240,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                     .entry_math(&ListEntry::Ref(p))
                     .expect("a reference is math");
                 let held = wiring.hidden(Source::sym_expr(id, crate::program::Post::None));
-                Some(Wire::computed(
-                    OpSpec::Sym(crate::program::SymKind::ListCount),
-                    vec![held],
-                ))
+                let count = OpSpec::Sym(crate::program::SymKind::ListCount);
+                // By a name in the cases of a conditional with no else, one
+                // blank while it shows none (CHOICES-1.5).
+                Some(if ctx.case_list_is_nothing(p) == Some(false) {
+                    let n = wiring.hidden(Source::computed(count, vec![held]));
+                    let shown = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![held]));
+                    Wire::own(or_one(&mut wiring, shown, n))
+                } else {
+                    Wire::computed(count, vec![held])
+                })
             }
             Fold::Reduce(op @ Reduction::Median, _) => {
                 let held = wiring.hidden(over_math::reduced_value(ctx, p, op, false));
@@ -420,15 +426,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                                 None => match ctx.indexed_list_count(*p) {
                                     Some(q) => {
                                         let n = wiring.hidden(Source::reference(q));
-                                        let one = wiring.hidden(Source::constant(1.0));
                                         let made = wiring
                                             .hidden(Source::computed(OpSpec::IsFinite, vec![n]));
-                                        let pick = wiring
-                                            .hidden(Source::computed(OpSpec::Add, vec![one, made]));
-                                        counts.push(wiring.hidden(Source::vector(
-                                            VecOp::Choose { n: 2 },
-                                            vec![pick, one, n],
-                                        )));
+                                        counts.push(or_one(&mut wiring, made, n));
                                     }
                                     // What a conditional shows, none at
                                     // times (CHOICES-1.8).
@@ -500,6 +500,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     };
     wiring.set_planned(Planned { expr, value });
     Ok(wiring)
+}
+
+/// Count `n`, or one, a blank, while `shown` is 0.
+fn or_one(wiring: &mut ElemWiring, shown: Port, n: Port) -> Port {
+    let one = wiring.hidden(Source::constant(1.0));
+    let any = wiring.hidden(Source::computed_k(OpSpec::Min, shown, 1.0));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+    wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![pick, one, n]))
 }
 
 /// How many a conditional shows, its cases showing `each`: none while its

@@ -919,6 +919,11 @@ impl<'s, 'a> Types<'s, 'a> {
         };
         cells.at.iter().all(|&(ct, ce, pi)| {
             let ty = self.row(ct, ce).component_type;
+            // So a list written whole, one math of its entries (#4273).
+            if crate::components::values::over_value::is_over_value(ty) {
+                let held = ty.prop_defs().get(pi).map(|def| def.name);
+                return held.is_some() && held == ty.default_prop();
+            }
             ty.default_prop().is_none()
                 && ty.prop_defs().get(pi).is_some_and(|def| {
                     matches!(

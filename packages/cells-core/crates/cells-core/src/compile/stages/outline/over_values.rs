@@ -1071,7 +1071,7 @@ impl Outlining<'_> {
         let def = &self.settled.choices[cid.index()];
         // With no else, a list of it has a blank or nothing while no case is
         // shown, which the value is not.
-        if !def.reactive || !def.always_one() || path.is_empty() {
+        if !def.reactive || path.is_empty() {
             return None;
         }
         let (at, branches) = (def.at, def.branches.clone());
@@ -1528,7 +1528,13 @@ impl Outlining<'_> {
         let node = self.source_node(t, e);
         let el = &self.outlined(t).elems[e.index()];
         let (name_scope, ty) = (el.name_scope, el.component_type);
-        let Some(over) = whole_type(ty) else {
+        // A list of live length over a list now written whole, as what a
+        // conditional shows is (`<sum>$cc 5</sum>`), is that list (#4273);
+        // one made in a case is so with its other cases' alone
+        // (`lists_in_cases`).
+        let uncapped = crate::components::values::list::uncapped_of(ty)
+            .filter(|_| node == NodeId::NONE || !self.dast.is_whole_case_list(node));
+        let Some(over) = whole_type(uncapped.unwrap_or(ty)) else {
             return false;
         };
         // One of texts or booleans is over the text another holds, not over
@@ -1545,7 +1551,7 @@ impl Outlining<'_> {
                 .find(|&n| d.kind(n) == NodeKind::Macro),
         };
         let Some(m) = m else {
-            return self.settle_over_held(t, e, over);
+            return uncapped.is_none() && self.settle_over_held(t, e, over);
         };
         let rd = Reader::new(self.dast, &self.settled);
         let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
@@ -1555,6 +1561,7 @@ impl Outlining<'_> {
         // One entry of a point list (`$l.points[$n]`): a list of it, or
         // of none, by the index (ADR 0074).
         if !of_text
+            && uncapped.is_none()
             && let Some(entry) = ty.over_entry()
             && d.attr_peek(node, "extend").is_some()
             && self.names_point_entry(p)
@@ -1573,6 +1580,9 @@ impl Outlining<'_> {
             && self
                 .whole_type_of(t, p)
                 .is_some_and(|source| same_whole(source, over));
+        if uncapped.is_some() && !extends_over_value {
+            return false;
+        }
         let of_shape = !of_text
             && one_list
             && ty.lists_points()
@@ -1780,7 +1790,6 @@ impl Outlining<'_> {
         let plan = &self.ar.refs[p.index()];
         if let Some(Step::Iface(cid, path)) = plan.steps.last()
             && !path.is_empty()
-            && self.settled.choices[cid.index()].always_one()
             && plan.prop.is_none()
             && plan.entries.is_empty()
         {

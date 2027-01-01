@@ -478,6 +478,17 @@ fn plan_over(
         {
             joined_op(ctx, wiring, vec![Joined::Value(list)], true)?
         }
+        // By a name in cases, one blank while none is shown, and written
+        // whole.
+        Some(list) if ctx.case_list_is_nothing(p) == Some(false) => {
+            // Not of the list, which a write would then reach twice.
+            let nothing = Joined::Value(Source::constant(crate::program::MISSING));
+            let blank = joined_op(ctx, wiring, vec![nothing], true)?;
+            let list = wiring.hidden(list);
+            let blank = wiring.hidden_wire(blank);
+            let no = wiring.hidden(Source::constant(0.0));
+            Wire::computed(OpSpec::Sym(SymKind::MathOnBlank), vec![list, blank, no])
+        }
         Some(list) => list.into(),
         None => Source::sym_expr(
             ctx.entry_math(&ListEntry::Ref(p))
@@ -586,7 +597,13 @@ fn whole_list(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> O
         return None;
     }
     let id = ctx.entry_math(&ListEntry::Ref(p))?;
-    Some(Source::sym_expr(id, Post::None))
+    let list = Source::sym_expr(id, Post::None);
+    if picked.is_some() && ctx.case_list_is_nothing(p) == Some(true) {
+        let list = wiring.hidden(list);
+        let empty = OpSpec::Sym(SymKind::EmptyIfMissing { text: false });
+        return Some(Source::computed(empty, vec![list]));
+    }
+    Some(list)
 }
 
 /// Whether `ty` is a list over a math value, whose count follows it: one
