@@ -14034,14 +14034,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: *a }
     - { do: click, name: two, expect: { showsOf: [{ name: p, shows: "true false|true false|2: false" }] } }
     - { do: click, name: one, expect: *a }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 4 (click): p shows'
 ```
 
 ```yaml case
