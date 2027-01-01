@@ -813,6 +813,10 @@ fn parsons_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     let max_indent = r.num(c, "maxIndent");
     let ids: Vec<Value> = shown.iter().map(|&b| r.id_of(b).into()).collect();
+    // What a move is announced by, as the current core's `blocks[].text`.
+    let texts: Vec<String> = (shown.iter())
+        .map(|&b| super::matching::item_text(r.doc, b))
+        .collect();
     let layout = if r.text(c, "layout") == "horizontal" {
         "horizontal"
     } else {
@@ -830,6 +834,7 @@ fn parsons_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         c,
         [
             ("blocks", ids.into()),
+            ("blockTexts", texts.into()),
             ("initialOrder", (1..=n).collect::<Vec<_>>().into()),
             ("allSolutionOrder", order.into()),
             ("allSolutionIndents", indents.into()),

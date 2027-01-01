@@ -159,15 +159,7 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Each item's text with its white space collapsed to single spaces and
     // trimmed, as the current core's `clean`.
     let text = |r: &mut Reader<'_>, items: &[CompIdx]| -> Vec<String> {
-        items
-            .iter()
-            .map(|&k| {
-                slot_text(r.doc, k)
-                    .split_whitespace()
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .collect()
+        items.iter().map(|&k| item_text(r.doc, k)).collect()
     };
     let premise_texts = text(r, &s.premises);
     let response_texts = text(r, &s.responses);
@@ -324,6 +316,14 @@ fn check_work(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     for name in ["forceFullCheckWorkButton", "forceSmallCheckWorkButton"] {
         out.insert(name.into(), flag(doc, c, name).into());
     }
+}
+
+/// [`slot_text`], its white space collapsed to single spaces and trimmed.
+pub(super) fn item_text(doc: &crate::document::Document, k: CompIdx) -> String {
+    slot_text(doc, k)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// An item's text as its slot names it: its text, an `<m>` among its

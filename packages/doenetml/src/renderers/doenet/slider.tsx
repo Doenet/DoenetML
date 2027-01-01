@@ -371,6 +371,11 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     list={ticksId}
                     disabled={disabled}
                     {...ariaProps(labelProps)}
+                    // The value as shown: the browser would read out its
+                    // own, of 15 digits, which may also round to just under
+                    // `min` (from `-2pi`), and is then called invalid.
+                    aria-valuetext={shownText}
+                    aria-invalid={false}
                     onChange={(e) => change(moveTo(Number(e.target.value)))}
                     onMouseDown={() => (held.current = true)}
                     onPointerDown={() => (held.current = true)}

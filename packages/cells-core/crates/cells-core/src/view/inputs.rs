@@ -1262,7 +1262,10 @@ fn label_piece(r: &mut Reader<'_>, k: CompIdx) -> String {
         && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
         && !r.cell(cell).is_nan()
     {
-        format!("\\({}\\)", r.held_latex(cell))
+        // By its display settings, as it is drawn on its own (`$r.length`
+        // is 3.16, not every digit of it).
+        let latex = super::math::displayed_held_latex(r, k, cell);
+        format!("\\({latex}\\)")
     } else {
         record_all(r, k);
         doc.rendered_text(k)

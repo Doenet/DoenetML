@@ -4846,6 +4846,46 @@ fn an_angles_rectangle_swatch_is_filled() {
     assert_eq!(swatches, [("rectangle", true), ("rectangle", false)]);
 }
 
+/// A math that a component computes is rounded in a label on a graph as it
+/// is in a paragraph: a circle's radius, in a point's label and a legend's.
+#[test]
+fn a_computed_math_in_a_graphs_label_is_rounded() {
+    let doc = load(
+        r#"<graph><circle name="c" radius="sqrt(2)"/><point name="P"><label>r = $c.radius</label></point>
+             <legend name="lg"><label>r = $c.radius</label></legend></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "P"))["labelForGraph"],
+        "r = \\(1.41\\)"
+    );
+    let legend = props(element(&root, &v, &doc, "lg"));
+    assert_eq!(
+        legend["legendElements"][0]["label"]["value"],
+        "r = \\(1.41\\)"
+    );
+}
+
+/// A Parsons problem sends each block's text, its math written out, as
+/// what a move is announced by.
+#[test]
+fn a_parsons_problem_sends_its_blocks_texts() {
+    let doc = load(
+        r#"<parsons name="p" shuffleOrder="false"><block>Let  <m>x^7</m></block><block>two</block></parsons>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let mut texts: Vec<&str> = props(element(&root, &v, &doc, "p"))["blockTexts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t.as_str().unwrap())
+        .collect();
+    texts.sort_unstable();
+    assert_eq!(texts, ["Let x⁷", "two"]);
+}
+
 /// The LaTeX typed into a math input is saved with its edit: after a
 /// reload its field shows it as typed, not the value's own LaTeX, while
 /// the value is still that edit; once the value changes otherwise, the
