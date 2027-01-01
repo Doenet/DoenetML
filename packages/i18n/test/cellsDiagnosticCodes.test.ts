@@ -73,7 +73,6 @@ const TRANSLATED = [
     "doenet-i0012",
     "doenet-i0013",
     "doenet-i0014",
-    "doenet-i0017",
     "doenet-i0020",
     "doenet-i0023",
     "doenet-i0024",
