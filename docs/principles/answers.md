@@ -5604,6 +5604,26 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
 ```
 
+```yaml case
+name: a copy of an award in a repeat, with content of its own, is an award of the answer it is in
+doenetML: |
+    <answer name="a"><mathInput name="mi"/><award copy="$r[1].aw"><when>$mi = y</when></award></answer>
+    <repeat name="r" for="1" valueName="v"><award name="aw" credit="0.5"/></repeat>
+    <p name="p">$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "y", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#5078"
+        reason: "the whole answer is refused with cells-unsupported"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'after step 1 (typeMath): Error: "mi" does not resolve'
+```
+
 ---
 
 ## Tier 3

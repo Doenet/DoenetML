@@ -5501,6 +5501,34 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0091 at "$a.currentResponses"'
 ```
 
+```yaml case
+principle: ANSWERS-1.2
+name: a component marked isResponse is a field of the record, by its name
+doenetML: |
+    <mathInput name="mi"/>
+    <answer name="a"><award><when><math name="r1" extend="$mi" isResponse/> = x</when></award></answer>
+    <p name="p">[$a.submittedResponses.r1]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }] }
+steps:
+    - { do: typeMath, name: mi, value: "y", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[y]" }] } }
+expectedFailures:
+    js:
+        ref: "#3683"
+        reason: "r1 isn't one of the answer's responses"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0101 at "$a.submittedResponses.r1"'
+            - "after step 2 (submit): p shows"
+    cells:
+        ref: "#3683"
+        reason: "r1 names no response of the answer"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0101 at "$a.submittedResponses.r1"'
+            - "after step 2 (submit): p shows"
+```
+
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
 
 **Statement.** `isResponse`, and the mark `referencesAreResponses` puts on what it names, are on the

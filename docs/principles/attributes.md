@@ -1388,6 +1388,33 @@ expectedFailures:
             - 'unexpected error doenet-w0203 at "$w"'
 ```
 
+```yaml case
+name: a fixed text in a group, which is none of the words of an attribute, is a warning at it, not an info
+principle: DIAGNOSTICS-2.2
+doenetML: <group name="G"><text>foo</text></group><graph name="g" displayXAxis="$G"/><graph name="h" grid="$G"/>
+expect:
+    renders: { g: { xAxis: true }, h: { grid: none } }
+    diagnostics:
+        - { level: warning, marks: 'displayXAxis="$G"' }
+        - { level: warning, marks: 'grid="$G"' }
+expectedFailures:
+    js:
+        ref: "#5676"
+        reason: "an info at each, as though the text could change"
+        fails:
+            - 'after the load: no warning at "displayXAxis=\"$G\""'
+            - 'after the load: no warning at "grid=\"$G\""'
+            - 'after the load: unexpected info doenet-w0279 at "displayXAxis=\"$G\""'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$G\"/>"'
+    cells:
+        ref: "#5676"
+        reason: "an info at displayXAxis, and nothing at grid"
+        fails:
+            - 'after the load: no warning at "displayXAxis=\"$G\""'
+            - 'after the load: no warning at "grid=\"$G\""'
+            - 'after the load: unexpected info doenet-w0279 at "displayXAxis=\"$G\""'
+```
+
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references
 
 **Rule.** A change to an attribute written as exactly one reference, from an input bound to it or

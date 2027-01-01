@@ -240,6 +240,45 @@ expect:
         s: { kind: spreadsheet, rows: [[name, value, ""], [a, "1", ""]], headerCells: [A1, B1] }
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a height that can't be read is an error at it
+doenetML: <spreadsheet name="s" height="abc"/>
+expect:
+    diagnostics: [{ level: error, marks: 'height="abc"' }]
+expectedFailures:
+    js:
+        ref: "#4020"
+        reason: "a warning, not an error"
+        fails:
+            - 'after the load: no error at "height=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
+    cells:
+        ref: "#4020"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "height=\"abc\""'
+```
+
+```yaml case
+name: a width in em is a multiple of the font size, with no diagnostic
+doenetML: <spreadsheet name="s" width="2em"/>
+expect:
+    renders: { s: { kind: spreadsheet, width: 2em } }
+expectedFailures:
+    js:
+        ref: "#4020"
+        reason: "em is a percentage, capped at 100% with a warning"
+        fails:
+            - 'after the load: renders s: width'
+            - 'after the load: unexpected warning doenet-w0220 at "width=\"2em\""'
+    cells:
+        ref: "#4020"
+        reason: "2em is drawn 200% wide"
+        fails:
+            - 'after the load: renders s: width'
+```
+
 ### spreadsheet.size-number: a least size or a number of fixed rows or columns that isn't whole is rounded; one below 0 is an error
 
 **Statement.** `minNumRows`, `minNumColumns`, `fixedRowsTop` and `fixedColumnsLeft` written as a
