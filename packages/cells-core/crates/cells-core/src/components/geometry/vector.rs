@@ -61,7 +61,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        addControls: echo_choice(&["displacement", "headandtail=headAndTail", "headonly=headOnly", "tailonly=tailOnly", "none", "true=displacement", "false=none"]),
+        addControls: echo_choice(&["displacement", "headandtail", "headonly", "tailonly", "none", "true=displacement", "false=none"]),
         // Whether it shows as ⟨1, 2⟩, a 0/1 cell that may be bound
         // (#3428).
         displayWithAngleBrackets: by_planner { rendered, boolean },

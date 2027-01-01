@@ -772,14 +772,6 @@ steps:
               - { ref: $c.addControls, value: none }
               - { ref: $r.addControls, value: none }
               - { ref: $w.addControls, value: none }
-expectedFailures:
-    cells:
-        ref: "#5714"
-        reason: "a word of several is in its tag's camel case, `centerAndRadius`, not in lower case"
-        fails:
-            - "after the load: $c.addControls is"
-            - "after the load: $r.addControls is"
-            - "after the load: $w.addControls is"
 ```
 
 ```yaml case
@@ -1287,13 +1279,6 @@ expectedFailures:
             - 'no info at "draggable=\"$c\""'
             - 'no info at "addControls=\"$w\""'
             - 'unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
-    cells:
-        ref: "#5716"
-        reason: "no info at a boolean or at addControls"
-        fails:
-            - 'no info at "showBorder=\"$c\""'
-            - 'no info at "draggable=\"$c\""'
-            - 'no info at "addControls=\"$w\""'
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references

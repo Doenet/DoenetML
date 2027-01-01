@@ -59,7 +59,7 @@ component! {
         // that points to it while it is off the graph, as written. A
         // graph's `hideOffGraphIndicators` isn't read yet.
         hideOffGraphIndicator: echo("false"),
-        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true=centerAndRadius", "false=none"]),
+        addControls: echo_choice(&["centerandradius", "center", "radius", "none", "true=centerandradius", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // A curve's parameter range, which a circle has none of: the
