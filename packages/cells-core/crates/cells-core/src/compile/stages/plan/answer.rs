@@ -440,6 +440,15 @@ impl<'a> Planning<'a> {
                 "a copy of an <answer> named by an index, whose '{attr}' it doesn't write: write '{attr}' on the copy"
             )));
         }
+        // One beside which the copy writes awards: an award of its own there
+        // (COPIES-1.10), which a source named by an index or in a copied
+        // container isn't written as: refused, never left out.
+        if content && d.copies_a_content_shortcut(el) {
+            return Err(Error::Unsupported(
+                "a copy of an <answer> named by an index, or in a copied container, whose content is in no <award>, with content of its own: write the source's in an <award>"
+                    .into(),
+            ));
+        }
         // A copy of an answer of `<choice>`s that writes choices of its
         // own would add them to the choice input it makes, which this core
         // doesn't do yet (#5386): refused. An input in one of its choices,

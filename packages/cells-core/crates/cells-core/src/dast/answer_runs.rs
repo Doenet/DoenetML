@@ -217,6 +217,20 @@ impl Dast {
         })
     }
 
+    /// Whether answer `n` holds what it compares, with no award or input
+    /// beside it: the shortcut for one award (answer.content-award).
+    pub(super) fn is_content_shortcut(&self, n: NodeId) -> bool {
+        let mut content = false;
+        for &k in self.children(n) {
+            match self.part_of_answer(k) {
+                Some(Part::Content) => content = true,
+                Some(Part::Space | Part::Aside) => {}
+                _ => return false,
+            }
+        }
+        content
+    }
+
     /// Whether child `k` of an answer is no part of one.
     pub(super) fn is_stray_in_answer(&self, k: NodeId) -> bool {
         self.part_of_answer(k) == Some(Part::Stray)
