@@ -174,6 +174,18 @@ impl Dast {
             .any(|n| self.str(n) == tag && self.written_name(n) == Some(name))
     }
 
+    /// Whether reference `n` names something in a case, or ends at the name
+    /// of a `<group>` or a `<conditionalContent>`, which is the label its
+    /// case shows (#4513): its type is that of what is held there.
+    pub(crate) fn names_by_what_holds_it(&self, n: NodeId) -> bool {
+        self.names_in_a_case(n)
+            || self.kind(n) == NodeKind::Macro
+                && self.macro_path(n).last().is_some_and(|&name| {
+                    let name = self.strings.get(name).trim();
+                    self.writes_as("group", name) || self.writes_as("conditionalContent", name)
+                })
+    }
+
     /// Whether macro `m` names something a conditional's case or a
     /// select's option holds (`$mi`, `$cc.mi`), told by name.
     pub(crate) fn names_in_a_case(&self, m: NodeId) -> bool {

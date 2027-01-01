@@ -364,7 +364,10 @@ impl SourceReader<'_> {
             .map(|(&key, _)| key)
             .peekable();
         let read_as_math = reads.peek().is_some()
-            && !reads.any(|(at, scope, m)| self.node_reads_text(at, scope, m));
+            && !reads.any(|(at, scope, m)| {
+                // One in a case, or in what holds one, is the text it is.
+                self.node_reads_text(at, scope, m) || self.dast.names_by_what_holds_it(m)
+            });
         match self.ref_value_kind(ar, t, *p)? {
             ValueKind::Text if read_as_math => Some(ValueKind::Math),
             kind => Some(kind),

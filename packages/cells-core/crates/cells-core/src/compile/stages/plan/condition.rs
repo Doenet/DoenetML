@@ -522,7 +522,7 @@ impl<'a> Planning<'a> {
                     .rd
                     .plan_value_ref(&mut self.ar, t, scope, n, "a condition"))
                 .is_ok_and(|p| self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text))
-            || (self.names_what_holds_one(n) || self.rd.dast.names_in_a_case(n))
+            || self.rd.dast.names_by_what_holds_it(n)
                 && (self.text_ref(t, scope, n)).is_ok_and(|p| {
                     // A conditional's, by what its cases hold.
                     let ty = self.rd.ref_type(&self.ar, t, p);
@@ -530,17 +530,6 @@ impl<'a> Planning<'a> {
                         || matches!(ty, crate::compile::Typed::Is(ty)
                                 if ty.value_kind() == Some(ValueKind::Text))
                 })
-    }
-
-    /// Whether the last name of reference `n` is a `<group>`'s, or a
-    /// `<conditionalContent>`'s, which is the label its case shows (#4513).
-    fn names_what_holds_one(&self, n: NodeId) -> bool {
-        let d = self.rd.dast;
-        d.kind(n) == NodeKind::Macro
-            && d.macro_path(n).last().is_some_and(|&name| {
-                let name = d.strings.get(name).trim();
-                d.writes_as("group", name) || d.writes_as("conditionalContent", name)
-            })
     }
 
     /// The reference of node `n`, which reads a text, or that of the one
