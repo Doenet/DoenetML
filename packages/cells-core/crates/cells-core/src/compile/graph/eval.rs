@@ -29,6 +29,7 @@ use crate::program::{
     Dist, MAX_PRIME, MAX_PRIME_SPAN, Range, VecOp, fewest_in_sequence, primes_between, run_values,
     sequence_count, sequence_index,
 };
+use std::rc::Rc;
 
 mod combos;
 
@@ -91,11 +92,24 @@ pub(crate) struct Constants<'a, 'c> {
     /// An engine of the evaluator's own, for a math constant's value;
     /// made when first needed.
     engine: std::cell::RefCell<Option<crate::sym::Engine>>,
+    /// The symbolic templates read as arithmetic, each leaf the place of
+    /// the input it reads; made when first read.
+    trees: std::cell::RefCell<FxMap<u32, Option<Rc<crate::sym::Tree<u32>>>>>,
     /// The warnings that checking the choices finds.
     pub(crate) warnings: Vec<Diagnostic>,
     /// The options' weights of each select that writes one with a reference,
     /// as checking it evaluated them (#5805).
     pub(crate) weights: Vec<(ChoiceId, Vec<f64>)>,
+}
+
+/// What each need comes to before any is judged.
+fn first_verdicts(g: &TemplateGraph) -> Vec<Verdict> {
+    (g.needs.iter())
+        .map(|need| match need {
+            Need::Unstable => Verdict::Unstable,
+            Need::All(_) => Verdict::Stable,
+        })
+        .collect()
 }
 
 impl<'a, 'c> Constants<'a, 'c> {
@@ -182,27 +196,20 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
         drop(fill);
         drop(holds);
-        let verdicts = g
-            .needs
-            .iter()
-            .map(|need| match need {
-                Need::Unstable => Verdict::Unstable,
-                Need::All(_) => Verdict::Stable,
-            })
-            .collect();
         let mut k = Constants {
             g,
             d,
             c,
             changeable,
             nonconst: vec![false; n],
-            verdicts,
+            verdicts: first_verdicts(g),
             memo: FxMap::default(),
             later,
             reader_start,
             readers,
             flags,
             engine: std::cell::RefCell::new(None),
+            trees: Default::default(),
             warnings: Vec::new(),
             weights: Vec::new(),
         };
@@ -1095,27 +1102,31 @@ impl<'a, 'c> Constants<'a, 'c> {
 /// which speaks for its first output only.
 fn apply(spec: OpSpec, rs: &[Range], k: usize) -> Range {
     let points: Option<Vec<f64>> = rs.iter().map(|r| r.as_point()).collect();
-    if let Some(vals) = points {
-        return match spec {
-            OpSpec::Sym(_) => Range::Top,
-            OpSpec::Vec(v) => {
-                if vals.len() != v.n_in() || k >= v.n_out() {
-                    return Range::Top;
-                }
-                let mut out = vec![0.0; v.n_out()];
-                v.eval(&vals, &mut out);
-                Range::point(out[k])
-            }
-            spec => match spec.scalar_arity() {
-                Some(n) if n == vals.len() => {
-                    let op = spec.bind_scalar(&CellIdx::below(n).collect::<Vec<_>>());
-                    Range::point(op.eval(&vals))
-                }
-                _ => Range::Top,
-            },
-        };
+    match points {
+        Some(vals) => evaluate(spec, &vals, k).map_or(Range::Top, Range::point),
+        None if k == 0 => spec.range(rs),
+        None => Range::Top,
     }
-    if k == 0 { spec.range(rs) } else { Range::Top }
+}
+
+/// Output `k` of operator `spec` over inputs `vals`, NaN where it is no
+/// number; None for one only the engine evaluates.
+fn evaluate(spec: OpSpec, vals: &[f64], k: usize) -> Option<f64> {
+    match spec {
+        OpSpec::Sym(_) => None,
+        OpSpec::Vec(v) => {
+            if vals.len() != v.n_in() || k >= v.n_out() {
+                return None;
+            }
+            let mut out = vec![0.0; v.n_out()];
+            v.eval(vals, &mut out);
+            Some(out[k])
+        }
+        spec => (spec.scalar_arity() == Some(vals.len())).then(|| {
+            let op = spec.bind_scalar(&CellIdx::below(vals.len()).collect::<Vec<_>>());
+            op.eval(vals)
+        }),
+    }
 }
 
 /// How a range reads in a message.
@@ -1192,13 +1203,16 @@ pub(crate) fn check_choices(
             Err(error) if error_may_be_combined(&error) => {
                 match sequence_combinations(g, k, c, t, e, false) {
                     Some(Combined::Always) => Ok(()),
-                    // Of letters, whose numbers no range tells: where it
-                    // fails (#5396).
-                    Some(Combined::Fails { when, avoided })
-                        if matches!(&error, Error::AtAttr { error, .. }
-                            if matches!(**error, Error::ChoiceNotAnalysable { .. }))
-                            && of_letters_or_maths(c, row.node) =>
-                    {
+                    // An end with no end of its own (an index of a repeat
+                    // an input lengthens).
+                    None if let Some(held) = sequence_surely_holds(g, k, c, t, e) => {
+                        more.extend(held.map(|n| (row.node, n)));
+                        Ok(())
+                    }
+                    // Parameters no range tells, whose every value the
+                    // load knows: the selection fails, and no form of a
+                    // parameter is to blame (CHOICES-2.5, #5395, #5396).
+                    Some(Combined::Fails { when, avoided }) if not_told(&error) => {
                         let tag = row.component_type.tag();
                         Err(avoid_fails(c, node, tag, when, avoided))
                     }
@@ -1208,6 +1222,10 @@ pub(crate) fn check_choices(
                     ))),
                     _ => Err(error),
                 }
+            }
+            Err(Error::MoreItems(found)) => {
+                more.extend(found);
+                Ok(())
             }
             Err(error) => Err(error),
         }
@@ -2321,8 +2339,24 @@ fn check_sequence(
         VecOp::Draws {
             n, counted: true, ..
         } => {
-            let count = k.range(ports[ports.len() - 1]);
+            use crate::components::structure::select_random_numbers::DRAWS_AT_ONCE;
+            let count = match k.range(ports[ports.len() - 1]) {
+                Range::Top => {
+                    (k.range_over_combinations(ports[ports.len() - 1])).unwrap_or(Range::Top)
+                }
+                r => r,
+            };
             let most = match count {
+                // More than it is compiled to hold, and no more than one
+                // draws at once: compiled again to hold them.
+                Range::Span(lo, hi)
+                    if lo > -1e-6
+                        && hi >= n as f64 + 1e-6
+                        && hi < DRAWS_AT_ONCE as f64 + 1e-6
+                        && may_grow(c, node, hi) =>
+                {
+                    return Err(Error::MoreItems(vec![(node, (hi + 1e-6).floor() as u32)]));
+                }
                 // A range a little wide of whole numbers, as an operator's
                 // round-off makes it, holds the whole numbers in it.
                 Range::Span(lo, hi) if lo > -1e-6 && hi < n as f64 + 1e-6 => (hi + 1e-6).floor(),
@@ -2339,7 +2373,7 @@ fn check_sequence(
                         tag: tag.into(),
                         reason: format!(
                             "its numToSelect (\"{}\") can be {}, and a numToSelect that is no \
-                             literal is a whole number from 0 to {n}",
+                             literal is a whole number from 0 to {DRAWS_AT_ONCE}",
                             attr_text(c, node, "numToSelect"),
                             show(count)
                         ),
@@ -2699,9 +2733,7 @@ fn avoid_fails(
     avoided: bool,
 ) -> Error {
     let written = |name: &str| node.is_some_and(|n| c.dast.attr_peek(n, name).is_some());
-    let what = if !avoided {
-        "its sequence"
-    } else if written("excludeCombinations") {
+    let what = if written("excludeCombinations") {
         "its excludeCombinations"
     } else if written("coprime") {
         "its coprime"
@@ -2710,7 +2742,10 @@ fn avoid_fails(
     };
     Error::ChoiceDomain {
         tag: tag.into(),
-        reason: format!("{what} can leave nothing to draw (when {when})"),
+        reason: match avoided {
+            true => format!("{what} can leave nothing to draw (when {when})"),
+            false => format!("it can have too few values to draw (when {when})"),
+        },
         when,
         left: None,
     }
@@ -2729,6 +2764,93 @@ fn error_may_be_combined(error: &Error) -> bool {
     }
 }
 
+/// Whether the selection at `node` can be compiled again to hold `n`
+/// values: it wasn't for as many.
+fn may_grow(c: CompiledRef<'_>, node: NodeId, n: f64) -> bool {
+    let known = c.plans.live_needs.items.get(&node).copied().unwrap_or(0);
+    !node.is_none() && f64::from(known) + 1e-6 < n
+}
+
+/// Whether `error` says the load can't tell what a parameter is.
+fn not_told(error: &Error) -> bool {
+    match error {
+        Error::AtAttr { error, .. } => not_told(error),
+        error => matches!(error, Error::ChoiceNotAnalysable { .. }),
+    }
+}
+
+/// The sequence pick or draw of element `e` of template `t`: its operator
+/// and the nodes it reads, the draw first.
+fn drawn_from(
+    g: &TemplateGraph,
+    c: CompiledRef<'_>,
+    t: TemplateId,
+    e: ElemId,
+) -> Option<(VecOp, Vec<GraphNode>)> {
+    let props = &c.plans.templates[t.index()].plan(e).props;
+    let (op, args) = props.iter().find_map(|s| match s {
+        Source::Flow(Flow::Op(spec, args)) => match **spec {
+            OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })) => {
+                Some((op, args))
+            }
+            _ => None,
+        },
+        _ => None,
+    })?;
+    let ports = (args.iter())
+        .map(|a| match a {
+            Arg::Own(p) => Some(g.port(t, e, p.index())),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    Some((op, ports))
+}
+
+/// Whether the sequence that pick `(t, e)` draws from surely holds enough
+/// values, by how its parameters differ
+/// ([`Constants::surely_holds`]): for one whose values can't be enumerated.
+/// One that avoids something, or draws from runs or primes, isn't told.
+/// None where it may not; else how many it must be compiled to hold, where
+/// that is more than it is: a count with no end, the most one draws.
+fn sequence_surely_holds(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    t: TemplateId,
+    e: ElemId,
+) -> Option<Option<u32>> {
+    use crate::components::structure::select_random_numbers::DRAWS_AT_ONCE;
+    use crate::program::Avoid;
+    let (op, ports) = drawn_from(g, c, t, e)?;
+    let (replace, n, n_exclude, counted) = match op {
+        VecOp::SequencePick { n_exclude } => (true, 1, n_exclude, false),
+        VecOp::Draws {
+            dist:
+                Dist::Sequence {
+                    replace,
+                    avoid: Avoid::Nothing,
+                    runs: false,
+                    ..
+                },
+            n,
+            n_exclude,
+            counted,
+        } => (replace, n, n_exclude, counted),
+        _ => return None,
+    };
+    let &[_, from, step, to, ..] = &ports[..] else {
+        return None;
+    };
+    let count = counted.then(|| (ports[ports.len() - 1], f64::from(n)));
+    let drawn = if replace { 1.0 } else { f64::from(n) };
+    let endless = k.surely_holds([from, step, to], drawn, count, n_exclude.into())?;
+    if !endless || usize::from(n) >= DRAWS_AT_ONCE {
+        return Some(None);
+    }
+    let node = c.plans.templates[t.index()].row(e).node;
+    may_grow(c, node, DRAWS_AT_ONCE as f64).then_some(Some(DRAWS_AT_ONCE as u32))
+}
+
 /// What every combination of the values a pick's parameters read comes
 /// to (CHOICES-2.5, #5395, #5394).
 #[derive(Debug, Clone, PartialEq)]
@@ -2744,7 +2866,7 @@ enum Combined {
 /// draws can be drawn at every combination of the values its parameters
 /// read, what it avoids (`coprime`, `excludeCombinations`, ADR 0079)
 /// avoided (CHOICES-2.5, #5395, #5394); None where the combinations can't
-/// be enumerated. With `avoiding`, only a pick that avoids something is
+/// be enumerated, or it fails for a parameter and not for what is picked. With `avoiding`, only a pick that avoids something is
 /// checked.
 fn sequence_combinations(
     g: &TemplateGraph,
@@ -2755,22 +2877,7 @@ fn sequence_combinations(
     avoiding: bool,
 ) -> Option<Combined> {
     use crate::program::Avoid;
-    let tpl = &c.plans.templates[t.index()];
-    let (op, args) = tpl.plan(e).props.iter().find_map(|s| match s {
-        Source::Flow(Flow::Op(spec, args)) => match **spec {
-            OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })) => {
-                Some((op, args))
-            }
-            _ => None,
-        },
-        _ => None,
-    })?;
-    let ports: Vec<GraphNode> = (args.iter())
-        .map(|a| match a {
-            Arg::Own(p) => Some(g.port(t, e, p.index())),
-            _ => None,
-        })
-        .collect::<Option<_>>()?;
+    let (op, ports) = drawn_from(g, c, t, e)?;
     // Primes or not, how many excludes and values; whether the values are
     // drawn again, and counted by the last input; what they avoid.
     let (primes, n_exclude, replace, n, counted, avoid) = match op {
@@ -2852,9 +2959,12 @@ fn sequence_combinations(
             false => Vec::new(),
         };
         let excludes = if runs { &of_runs[..] } else { excludes };
-        if excludes.iter().any(|x| !x.is_finite()) {
-            return fail(false);
-        }
+        // An entry that isn't there leaves out nothing; what is no number
+        // may leave out one.
+        let unsure = (excludes.iter())
+            .filter(|&&x| !x.is_finite() && !crate::program::is_missing(x))
+            .count() as f64;
+        let need = need + unsure;
         let excluded = |v: f64| {
             excludes
                 .iter()
@@ -2877,9 +2987,9 @@ fn sequence_combinations(
             if count < need {
                 return fail(false);
             }
-            if count > MAX_AVOID_LISTED {
-                // Too many to list: each exclude takes off at most one,
-                // and what it avoids is the draw's.
+            if avoid == Avoid::Nothing || count > MAX_AVOID_LISTED {
+                // Counted, not listed: each exclude takes off at most one.
+                // What it avoids, of too many to list, is the draw's.
                 let mut hit: Vec<u64> = Vec::new();
                 for &x in excludes {
                     if let Some(i) = sequence_index(f, s, count, x)
@@ -2917,6 +3027,18 @@ fn sequence_combinations(
         return Some(Combined::Always);
     }
     let (vals, avoided) = failing.into_inner()?;
+    // Of parameters nothing random decides, or with one that is no number
+    // whatever is picked, the error is that parameter's.
+    if !avoiding && !avoided {
+        if k.leaves_of(roots)?.is_empty() {
+            return None;
+        }
+        for &param in &roots[..n_params] {
+            if k.every_combination(&[param], |v| !v[0].is_finite()) == Some(true) {
+                return None;
+            }
+        }
+    }
     let names: &[&str] = if primes {
         &["from", "to"]
     } else {

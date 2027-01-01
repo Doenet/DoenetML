@@ -1697,13 +1697,6 @@ expect:
         - { level: error, marks: '<selectFromSequence from="$a9" to="5" numToSelect="2" coprime/>' }
         - { level: error, marks: '<selectFromSequence to="$a11" numToSelect="2" withReplacement excludeCombinations="(1 1) (2 2)"/>' }
         - { level: error, marks: '<selectFromSequence from="2" to="4" exclude="$a14" numToSelect="2" coprime/>' }
-expectedFailures:
-    cells:
-        ref: "#5394, #5395"
-        reason: "`coprime` and excludeCombinations a value makes impossible are no error, and a range from a prime selection is one"
-        fails:
-            - 'no error at "<selectPrimeNumbers to=\"$a6\" numToSelect=\"3\"/>"'
-            - 'unexpected error doenet-e0074 at "to=\"$a6\""'
 ```
 
 ```yaml case
@@ -1749,14 +1742,6 @@ expect:
         - { level: error, marks: '<selectFromSequence to="$d5"/>' }
         - { level: error, marks: '<selectFromSequence to="$a7" exclude="$b7" numToSelect="$a7-1"/>' }
         - { level: error, marks: '<selectFromSequence to="3" exclude="$a9 $b9" numToSelect="2"/>' }
-expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "an error on a selection that can always be made"
-        fails:
-            - 'after the load (variant 1): pp10 shows'
-            - 'after the load (variant 2): pp10 shows'
-            - 'unexpected error doenet-e0074 at "to=\"$a10+$c10+40000*$b10/$b10\""'
 ```
 
 ```yaml case
@@ -1808,21 +1793,6 @@ expectedFailures:
         reason: "no info at an index past the count of some variants"
         fails:
             - 'after the load: no info at "$b6[2]"'
-    cells:
-        ref: "#5395, #3906"
-        reason: "errors on the selections that can always be made, and at the parameter on those that can't, and no info at an index past the count of some variants"
-        fails:
-            - 'after the load: no info at "$b6[2]"'
-            - 'after the load: pp4 shows'
-            - 'after the load: pp6 shows'
-            - 'after the load: no error at "<selectFromSequence to=\"$b1[2]+$a1\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<selectFromSequence to=\"$b2[$k2]\"/>"'
-            - 'after the load: no error at "<selectFromSequence from=\"$b8[2]\" to=\"$b8[2]+3\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b1[2]+$a1\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b2[$k2]\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b4[$k4]\""'
-            - 'after the load: unexpected error doenet-e0074 at "exclude=\"$b6[2]\""'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"$b8[2]\""'
 ```
 
 ```yaml case
@@ -1878,13 +1848,6 @@ expect:
         - { level: error, marks: '<selectFromSequence type="math" from="$a8" length="2" numToSelect="3"/>' }
         - { level: error, marks: '<selectFromSequence type="letters" from="$a10" length="3"/>' }
         - { level: error, marks: '<selectFromSequence type="letters" from="a" step="$b11" length="3"/>' }
-expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "the error is at the parameter"
-        fails:
-            - 'no error at "<selectFromSequence type=\"letters\" from=\"a\" step=\"$b11\" length=\"3\"/>"'
-            - 'unexpected error doenet-e0074 at "step=\"$b11\""'
 ```
 
 ```yaml case
@@ -1948,27 +1911,6 @@ expect:
         - { level: error, marks: '<selectFromSequence from="$m11" to="$m11+3"/>' }
         - { level: error, marks: '<selectFromSequence to="$a12" numToSelect="2"/>' }
         - { level: error, marks: '<selectFromSequence to="$a13" numToSelect="2"/>' }
-expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "the errors are at the parameter"
-        fails:
-            - 'no error at "<selectFromSequence from=\"$b1\" to=\"$b1+3\"/>"'
-            - 'no error at "<selectFromSequence from=\"0*$b2+1\" to=\"0*$b2+4\"/>"'
-            - 'no error at "<selectFromSequence from=\"$b3\" length=\"3\"/>"'
-            - 'no error at "<selectPrimeNumbers from=\"0*$b6+2\" to=\"20\"/>"'
-            - 'no error at "<selectFromSequence from=\"$m7\" to=\"$m7+3\"/>"'
-            - 'no error at "<selectFromSequence to=\"$l9[$k9]\"/>"'
-            - 'no error at "<selectFromSequence from=\"$m11\" to=\"$m11+3\"/>"'
-            - 'no error at "<selectFromSequence to=\"$a13\" numToSelect=\"2\"/>"'
-            - 'unexpected error doenet-e0074 at "from=\"$b1\""'
-            - 'unexpected error doenet-e0074 at "from=\"0*$b2+1\""'
-            - 'unexpected error doenet-e0074 at "from=\"$b3\""'
-            - 'unexpected error doenet-e0074 at "from=\"0*$b6+2\""'
-            - 'unexpected error doenet-e0074 at "from=\"$m7\""'
-            - 'unexpected error doenet-e0074 at "to=\"$l9[$k9]\""'
-            - 'unexpected error doenet-e0074 at "from=\"$m11\""'
-            - 'unexpected error doenet-e0074 at "to=\"$a13\""'
 ```
 
 ```yaml case
@@ -1991,15 +1933,6 @@ expect:
     diagnostics:
         - { level: error, marks: '<selectFromSequence from="3" step="$b1" length="5" exclude="3" numToSelect="2"/>' }
         - { level: error, marks: '<selectFromSequence from="1" to="$a2" length="3" exclude="1"/>' }
-expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "the errors are at the parameter"
-        fails:
-            - 'after the load: no error at "<selectFromSequence from=\"3\" step=\"$b1\" length=\"5\" exclude=\"3\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<selectFromSequence from=\"1\" to=\"$a2\" length=\"3\" exclude=\"1\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "step=\"$b1\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$a2\""'
 ```
 
 ```yaml case
@@ -2094,11 +2027,7 @@ expectedFailures:
         ref: "#5395"
         reason: "errors on selections that can always be made"
         fails:
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i3\" to=\"$i3+5\" numToSelect=\"3\"/>"'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$i4\" numToSelect=\"$i4\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$i9+3\""'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" length=\"$i10+1\" numToSelect=\"$i10+1\"/>"'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i11\" to=\"$i11+0.3\" step=\"0.1\" numToSelect=\"4\"/>"'
 ```
 
 ```yaml case
@@ -2781,13 +2710,6 @@ expect:
         - { level: error, marks: '<selectFromSequence to="$a10" exclude="$k10" numToSelect="2"/>' }
         - { level: error, marks: '<selectFromSequence to="$a12" exclude="$k12" numToSelect="2"/>' }
         - { level: error, marks: '<selectFromSequence to="6" numToSelect="$m13"/>' }
-expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "an error on the count from a `<math>` that can always be made"
-        fails:
-            - 'after the load: pp14 shows'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"6\" numToSelect=\"$m14\" name=\"s14\"/>"'
 ```
 
 ```yaml case

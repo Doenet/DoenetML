@@ -124,10 +124,11 @@ fn math_is_as_written_or_worked_out_exactly() {
 
 #[test]
 fn the_parameter_that_reads_a_value_is_the_one_not_known() {
-    // Not the `from` written as a letter or a number.
+    // Not the `from` written as a letter or a number. One that only some
+    // pick makes no number is the selection's error.
     for from in [r#"type="letters" from="a""#, r#"from="1""#] {
         let source = format!(
-            r#"<setup><select name="a" type="math">x 1</select></setup><p name="p"><selectFromSequence {from} step="$a" length="3"/></p>"#
+            r#"<setup><select name="a" type="math">x y</select></setup><p name="p"><selectFromSequence {from} step="$a" length="3"/></p>"#
         );
         let doc = load_with_seed(&source, 0).unwrap();
         let messages: Vec<String> = doc

@@ -180,7 +180,7 @@ spec! {
     }
 
     case "a numToSelect past the cap is refused" {
-        doenet r#"<selectFromSequence name="n" from="40" to="40"/><selectFromSequence name="s" from="1" to="100" numToSelect="$n"/>"#;
+        doenet r#"<selectFromSequence name="n" from="300" to="300"/><selectFromSequence name="s" from="1" to="1000" numToSelect="$n"/>"#;
         diagnostics["doenet-e0073"]
     }
 

@@ -141,13 +141,15 @@ pub(super) struct RandomProps {
     pub(super) probability: Wire,
 }
 
-/// The most values a selection whose `numToSelect` is no literal holds:
-/// a capped list of this many, its live length the count (ADR 0129).
+/// The most values a selection whose `numToSelect` is no literal holds,
+/// unless the check finds its count can be more: a capped list of this
+/// many, its live length the count (ADR 0129).
 pub(crate) const MAX_PICKS: usize = 32;
 
 /// How many a selection draws from its count attribute `n`, a literal
 /// or a reference to a document constant (`Literal`): its count; or, for
-/// a reference the record refuses (to a selection, say), [`MAX_PICKS`]
+/// a reference the record refuses (to a selection, say), [`MAX_PICKS`],
+/// or as many as the check says it can be, up to `most`
 /// (for a sampler, whose count may change after the load, as many as it has
 /// been asked for, up to `most`)
 /// and the attribute read as a value, the live length of a capped list,
@@ -166,13 +168,16 @@ pub(super) fn picks(
                     let held = ctx.live_cap_up_to(MAX_LIVE_ITEMS, most);
                     Ok((held, Some(ctx.scalar_of(&nodes)?)))
                 }
-                Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
+                Some(nodes) => {
+                    let held = ctx.live_cap_up_to(MAX_PICKS, most);
+                    Ok((held, Some(ctx.scalar_of(&nodes)?)))
+                }
                 // A copy writing none follows its referent's count.
                 None => match ctx.copied_live_count(attr) {
                     Some(count) if sampler => {
                         Ok((ctx.live_cap_up_to(MAX_LIVE_ITEMS, most), Some(count)))
                     }
-                    Some(count) => Ok((MAX_PICKS, Some(count))),
+                    Some(count) => Ok((ctx.live_cap_up_to(MAX_PICKS, most), Some(count))),
                     None => Err(error),
                 },
             }
@@ -337,7 +342,7 @@ pub(super) fn draw_count(attr: &str, n: Result<f64>, most: usize) -> Result<usiz
 }
 
 /// The most values one operator draws.
-pub(super) const DRAWS_AT_ONCE: usize = u8::MAX as usize;
+pub(crate) const DRAWS_AT_ONCE: usize = u8::MAX as usize;
 
 /// The most values a sampler draws, whether its count is written or a value
 /// gives it (docs/size-limits.md).
