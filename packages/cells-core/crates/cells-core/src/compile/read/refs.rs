@@ -2273,7 +2273,9 @@ impl<'a> SourceReader<'a> {
                     ar.literal_indices.push((t, indexed));
                 }
                 self.spatial_coord(ar, t, r, m);
-                self.check_responses_decided(ar, t, r, m)?;
+                if let Err(e) = self.check_responses_decided(ar, t, r, m) {
+                    return self.undecided_in_choice(ar, m, e);
+                }
                 // An entry of a math that lists booleans is one (#5470).
                 // Asked first: `ref_mut` copies the plan it gives.
                 let plan = &ar.refs[r.index()];
@@ -2285,8 +2287,24 @@ impl<'a> SourceReader<'a> {
                 }
                 Ok(r)
             }
-            other => other,
+            Err(e) => self.undecided_in_choice(ar, m, e),
         }
+    }
+
+    /// Error `e` of reference `m`. Where `m` is written in a `<choice>` and
+    /// reads responses of undecided types, a blank in its place: the error
+    /// is the reference's, and the input has its choices (DIAGNOSTICS-2.5,
+    /// #5848).
+    fn undecided_in_choice(&self, ar: &mut Arenas, m: NodeId, e: Error) -> Result<RefId> {
+        if let Error::ResponseTypesUndecided { mark, .. } = &e
+            && self
+                .read_in(m)
+                .is_some_and(|n| self.dast.str(n) == "choice")
+        {
+            ar.error_at(*mark, &e);
+            return Ok(self.nothing(ar, m));
+        }
+        Err(e)
     }
 
     /// The tag reference `m` makes (its `extend`), which an error of what it

@@ -1057,12 +1057,6 @@ doenetML: |
     <answer name="a"><award><when><repeat for="1 2" valueName="v"><math isResponse>$v</math></repeat><text isResponse>hi</text></when></award></answer>
     <choiceInput name="ci"><choice>$a.currentResponses</choice><choice><math>x</math></choice></choiceInput><p name="p">$ci</p>
 expect: { diagnostics: [{ level: error, marks: $a.currentResponses }] }
-expectedFailures:
-    cells:
-        ref: "#5848"
-        reason: "an error at the choice input too"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"><choice>$a.currentResponses</choice><choice><math>x</math></choice></choiceInput>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type
