@@ -269,9 +269,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// Its equation's two variables, the horizontal one first: those of
 /// `variables`, a missing one the usual name. With an entry that is no symbol,
 /// an error at the attribute, all of it is read as not written
-/// (bestFitLine.variables, DIAGNOSTICS-2.8, #5465).
+/// (bestFitLine.variables, DIAGNOSTICS-2.8, #5465). One a reader enters may
+/// be no symbol: an info at load (DIAGNOSTICS-2.9).
 fn variables(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<[Wire; 2]> {
-    let mut written = curve::variables_of(ctx, "variables", pieces)?;
+    let (mut written, input) = curve::variables_and_input(ctx, "variables", pieces)?;
+    if let Some(reference) = input {
+        let message = format!(
+            "`variables` is read from `{reference}`, which a reader enters: while what they enter is not a symbol, the line's equation has its usual variable, `x` or `y`, in its place"
+        );
+        let args = [("reference", reference)];
+        ctx.info_at_attribute(
+            Some("variables"),
+            "cells-fit-variables-from-input",
+            &message,
+            &args,
+        );
+    }
     let empty = |text: &str| text.trim().is_empty();
     if written.is_empty()
         && ctx

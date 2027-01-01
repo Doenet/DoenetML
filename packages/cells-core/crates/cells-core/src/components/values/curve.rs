@@ -538,6 +538,18 @@ pub(crate) fn variables_of(
     variables_reading(ctx, name, pieces, &mut None, None)
 }
 
+/// [`variables_of`], and the first input a variable is a reference to, as
+/// the reference shows it: a reader may enter what is no variable there.
+pub(crate) fn variables_and_input(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    pieces: Vec<ListPiece>,
+) -> Result<(Vec<Option<Variable>>, Option<String>)> {
+    let mut input = None;
+    let variables = variables_reading(ctx, name, pieces, &mut input, None)?;
+    Ok((variables, input))
+}
+
 /// [`variables_of`], with `input` set to the first input a variable is a
 /// reference to, as the reference shows it.
 fn variables_reading(
