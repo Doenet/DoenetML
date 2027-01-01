@@ -1673,17 +1673,19 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             // piece is that function's pieces, searched as they are.
             let mut of = of;
             let one = 1 + DOMAIN_CELLS;
+            let mut scales = Vec::new();
             if of == Pieces::Nested {
                 // A piece that is a piecewise function: its pieces, each
                 // cut to that piece's domain (#5209).
                 let mut flat = vals[..one].to_vec();
                 for p in vals[one..].as_chunks::<{ PIECE_CELLS + 1 }>().0 {
-                    let (piece, nested) = p.split_at(PIECE_CELLS);
-                    if nested[0] != 0.0 {
+                    let (piece, scale) = p.split_at(PIECE_CELLS);
+                    if scale[0] < 0.0 {
                         flat_pieces(engine, piece, &mut flat);
                     } else {
                         flat.extend_from_slice(piece);
                     }
+                    scales.resize((flat.len() - one) / PIECE_CELLS, scale[0].abs());
                 }
                 vals = flat;
                 of = Pieces::Piecewise;
@@ -1718,7 +1720,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 out[0] = engine.store(e).to_value();
                 return;
             }
-            let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);
+            let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], &scales, max, of);
             out[0] = engine.extrema_value(&found).to_value();
         }
         SymKind::Interpolate { n, .. } => {

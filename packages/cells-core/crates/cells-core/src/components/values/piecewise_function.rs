@@ -232,6 +232,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Whether each piece is a piecewise function, whose pieces its extrema
     // search in its place (`Pieces::Nested`).
     let mut nested = Vec::new();
+    // The `xScale` each piece writes, which its own search goes by, unless
+    // the whole writes one (#5349).
+    let whole = Wire::attr(attr::xscale, attrs.xscale);
+    let mut scales: Vec<Option<Source>> = Vec::new();
     // The ends of each piece's domain, where one is a letter: the line of
     // the cases it has holds them as written (#5272).
     let mut letters: Vec<Option<[Port; 4]>> = Vec::new();
@@ -245,6 +249,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             [lo, hi, lo_in, hi_in]
         }));
         nested.push(piece.ty == ComponentType::PiecewiseFunction);
+        scales.push(prop_there(ctx, &mut wiring, piece, "xscale")?);
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
             let port = prop_there(ctx, &mut wiring, piece, name)?
                 .ok_or_else(|| Error::Unsupported(format!("a <{}> as a piece", piece.ty.tag())))?;
@@ -262,6 +267,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .all(|name| ty.prop_index(name).is_some())
     {
         nested.push(ty == ComponentType::PiecewiseFunction);
+        let scale = ty.prop_index("xscale").is_some();
+        scales.push(match scale {
+            true => Some(Source::reference(ctx.with_prop(p, "xscale")?)),
+            false => None,
+        });
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
             let r = ctx.with_prop(p, name)?;
             let port = wiring.hidden(Source::reference(r));
@@ -299,21 +309,28 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         Wire::computed(OpSpec::Sym(SymKind::PiecewiseCases), cases)
     };
-    let xscale = Wire::attr(attr::xscale, attrs.xscale).unwrap_or_else(|| Wire::constant(1.0));
+    let of_whole = whole.is_some();
+    let xscale = whole.unwrap_or_else(|| Wire::constant(1.0));
     let mut f = vec![
         at.domainMin,
         at.domainMax,
         at.domainMinClosed,
         at.domainMaxClosed,
     ];
-    for (piece, &nested) in pieces
+    for ((piece, &nested), scale) in pieces
         .as_chunks::<{ crate::program::PIECE_CELLS }>()
         .0
         .iter()
         .zip(&nested)
+        .zip(scales)
     {
         f.extend_from_slice(piece);
-        f.push(wiring.hidden_wire(Wire::constant(if nested { 1.0 } else { 0.0 })));
+        let scale = match scale.filter(|_| !of_whole) {
+            Some(scale) => wiring.hidden(scale),
+            None => at.xscale,
+        };
+        let sign = if nested { -1.0 } else { 1.0 };
+        f.push(wiring.hidden(Source::computed_k(OpSpec::Mul, scale, sign)));
     }
     let extrema = curve::plan_extrema(
         &mut wiring,

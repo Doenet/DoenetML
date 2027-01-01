@@ -178,7 +178,15 @@ impl<'a> SourceReader<'a> {
         p: RefId,
         prop: &'static str,
     ) -> Result<RefId> {
-        let named = self.prop_named(ar, t, p, prop)?;
+        let private = |ty: ComponentType| {
+            let at = ty.prop_index(prop)?;
+            let sel = PropSel::At(PropAt::Position(at));
+            (ty.prop_defs()[at].private).then(|| RefProp::of(ty, sel))
+        };
+        let named = match self.ref_target_type(ar, t, p).ok().flatten() {
+            Some(ty) if let Some(private) = private(ty) => Some(private),
+            _ => self.prop_named(ar, t, p, prop)?,
+        };
         let mut plan = ar.refs[p.index()].clone();
         plan.prop = named;
         plan.display = RefDisplay::Prop(Box::new(plan.display), prop);
