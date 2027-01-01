@@ -570,6 +570,10 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
     {
         return Some(Source::reference(q));
     }
+    // What could not be built shows nothing, and has its own error (#5518).
+    if ty == ComponentType::Error {
+        return Some(Source::absent());
+    }
     let shown = ctx.ref_shown(p);
     let message = format!(
         "{shown} is a <{}>, which has no value a <text> can show. To show one of its properties, name it, as {shown}.prop",
