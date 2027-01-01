@@ -2605,8 +2605,9 @@ fn collects_of_nothing(
     found
 }
 
-/// A `<number>` with a point or a vector written in it, which it leaves
-/// out: a warning (`doenet-w0107`) at each one left out (#5232).
+/// A `<number>` with a point or a vector written in it, or a `<text>` with
+/// a block, which it leaves out: a warning (`doenet-w0107`) at each one left
+/// out (#5232).
 fn points_in_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let left_out = crate::components::values::math::left_out_of_number;
     NodeId::below(d.len())
@@ -2614,10 +2615,17 @@ fn points_in_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagno
         .flat_map(|n| {
             (d.children(n).iter().copied())
                 .filter(move |&c| left_out(d, n, c))
+                .chain(crate::components::values::text::left_out(d, n))
                 .map(move |c| (n, c))
         })
         .map(|(n, c)| {
-            let shown_as = crate::components::values::math::left_out_tag(d, c).unwrap_or("");
+            let shown_as = match crate::components::values::math::left_out_tag(d, c) {
+                // A `<section>` is a division of that type.
+                Some("division") if let Some(a) = d.attr_peek(c, "type") => {
+                    attr_text(d, a).trim().to_string()
+                }
+                tag => tag.unwrap_or("").to_string(),
+            };
             let (tag, child) = (d.str(n), format!("`<{shown_as}>`"));
             Diagnostic {
                 args: crate::diagnostics::texts(vec![

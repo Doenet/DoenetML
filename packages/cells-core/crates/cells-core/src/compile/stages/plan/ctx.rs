@@ -463,7 +463,7 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
-        let children = self.elem().children.clone();
+        let children = read_in_its_text(self, self.elem().children.clone());
         // A label of one text element is that text, which a change
         // written to the label sets (`$ti.label` of
         // `<label><text>Hello</text></label>`, INHERITANCE-1.9, #2984).
@@ -1915,7 +1915,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // Of the text made for a case or an option, what that holds.
         let children = match self.p.rd.holds_case_text(t, self.e) {
             true => self.p.rd.template_children(t).to_vec(),
-            false => self.elem().children.clone(),
+            false => read_in_its_text(self, self.elem().children.clone()),
         };
         let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| ctx.joined_ref(w, p);
         let mut parts = Vec::with_capacity(children.len());
@@ -12825,6 +12825,25 @@ enum RowPlace {
     Written(ElemId),
     /// A repeat that makes one an iteration.
     Repeated(ElemId),
+}
+
+/// The `children` of `ctx`'s element that are part of its text: of a
+/// choice, which holds inline content, all but a block and the like
+/// (choiceInput.choice-content); of any other, all.
+fn read_in_its_text(ctx: &PlanCtx<'_, '_>, mut children: Vec<Child>) -> Vec<Child> {
+    if ctx.component_type().plays(Role::Choice) {
+        let rd = &ctx.p.rd;
+        children.retain(|ch| match *ch {
+            Child::Elem(k) => {
+                let node = rd.own_row(ctx.t, k).node;
+                node == NodeId::NONE
+                    || rd.dast.kind(node) != NodeKind::Element
+                    || !crate::components::values::text::no_inline_content(rd.dast, node)
+            }
+            _ => true,
+        });
+    }
+    children
 }
 
 /// The prop holding what a text of a value of type `ty` shows: its `text`,

@@ -91,6 +91,96 @@ pub(crate) fn holds_latex(ty: ComponentType) -> bool {
     ty == ComponentType::Latex
 }
 
+/// The elements written in the `<text>` `n` of `d` that it leaves out
+/// (DIAGNOSTICS-2.1): a block, what holds or reveals one, a link, a button
+/// or an answer. A text is the characters, the values and the inline markup
+/// written in it (text.content, text.markup).
+pub(crate) fn left_out(
+    d: &crate::dast::Dast,
+    n: crate::dast::NodeId,
+) -> impl Iterator<Item = crate::dast::NodeId> {
+    use crate::components::ComponentType as T;
+    written_in_text(d, n).filter(|&c| {
+        no_inline_content(d, c)
+            || matches!(
+                T::from_tag(d.str(c)),
+                Some(T::P | T::Title | T::Caption | T::Footnote | T::Ref | T::Br)
+            )
+    })
+}
+
+/// Whether element `c` of `d` is no inline content: a block, what holds or
+/// reveals one, a button or an answer. No part of the text of what holds
+/// inline content, a `<choice>` (choiceInput.choice-content).
+pub(crate) fn no_inline_content(d: &crate::dast::Dast, c: crate::dast::NodeId) -> bool {
+    use crate::components::ComponentType as T;
+    // A conditional's other name, which shows its content or nothing.
+    d.str(c) == "feedback"
+        || matches!(
+            T::from_tag(d.str(c)),
+            Some(
+                T::Div
+                    | T::Span
+                    | T::Pre
+                    | T::BlockQuote
+                    | T::Section
+                    | T::Introduction
+                    | T::Conclusion
+                    | T::Statement
+                    | T::Aside
+                    | T::Proof
+                    | T::Hint
+                    | T::Solution
+                    | T::GivenAnswer
+                    | T::List
+                    | T::Ol
+                    | T::ListItem
+                    | T::SideBySide
+                    | T::SbsGroup
+                    | T::Stack
+                    | T::Table
+                    | T::Tabular
+                    | T::Spreadsheet
+                    | T::Figure
+                    | T::Graph
+                    | T::Image
+                    | T::Video
+                    | T::Hr
+                    | T::Answer
+                    | T::UpdateValue
+                    | T::CallAction
+                    | T::TriggerSet,
+            )
+        )
+}
+
+/// The inputs written in the `<text>` `n` of `d` among other content, which
+/// stand for no value there: an error at each, left out of the text
+/// (REFERENCES-1.11). One alone is the text's own error.
+pub(crate) fn inputs_in_text(
+    d: &crate::dast::Dast,
+    n: crate::dast::NodeId,
+) -> impl Iterator<Item = crate::dast::NodeId> {
+    use crate::components::ComponentType;
+    written_in_text(d, n)
+        .filter(move |_| d.children(n).len() > 1)
+        .filter(|&c| ComponentType::from_tag(d.str(c)).is_some_and(ComponentType::is_input))
+}
+
+/// The elements written directly in `n` of `d`, a `<text>`; of any other
+/// node, none.
+fn written_in_text(
+    d: &crate::dast::Dast,
+    n: crate::dast::NodeId,
+) -> impl Iterator<Item = crate::dast::NodeId> {
+    use crate::dast::NodeKind::Element;
+    let children = match d.kind(n) == Element && d.str(n) == "text" {
+        true => d.children(n),
+        false => &[],
+    };
+    (children.iter().copied()).filter(|&c| d.kind(c) == Element)
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let (on_blank, is_latex) = (attrs.valueOnBlank, attrs.isLatex);
