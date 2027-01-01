@@ -967,9 +967,6 @@ impl Conversion {
             (C::Math | C::Number | C::Text, C::Angle) => return x_type.default_prop(),
             (C::Point, C::Vector | C::Math | C::Coords) => "coords",
             (C::Vector, C::Point | C::Math | C::Coords) => "displacement",
-            // An iterate (`$fi[1]`) is one math, whose entries a point or a
-            // vector reads as it does a math's in its content (#4287).
-            (C::Math, C::Point | C::Vector | C::Coords) if x_type == C::Tuple => "value",
             // Entries 1 and 2 of a math holding its entries (ADR 0064 §1),
             // which outlining checks are two.
             (C::Math, C::Point | C::Vector) => "entries",

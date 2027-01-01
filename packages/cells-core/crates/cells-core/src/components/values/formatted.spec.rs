@@ -60,7 +60,7 @@ spec! {
         doenet r#"<intComma name="a">1234567 89</intComma><intComma name="b">not a number</intComma>
                   <intComma name="c">007</intComma>
                   <text name="o">$a.text|$b|$c|$a.numWords|$a.numCharacters|$a.numListItems|$a.number</text>"#;
-        expect { "o.value" = "1,234,567 89|not a number|007|2|12|3|NaN" }
+        expect { "o.value" = "1,234,567 89|not a number|007|2|12|3|109876463" }
     }
 
     // An integer's value before rounding when it isn't a number, a

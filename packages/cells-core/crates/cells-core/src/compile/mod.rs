@@ -2342,6 +2342,23 @@ fn read_names(
     {
         read.push(name);
     }
+    // A number grouped for its reader (an `<intComma>`) in what reads values
+    // is read as its math, and that as a number (intComma.value, #4652).
+    let grouped = |n: crate::dast::NodeId| {
+        dast.kind(n) == crate::dast::NodeKind::Element
+            && ComponentType::from_tag(dast.str(n)).is_some_and(|ty| ty.def().flags.groups_a_number)
+    };
+    let holds_grouped = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            dast.kind(n) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| !ty.container() && !ty.plays(crate::components::Role::Root))
+                && dast.children(n).iter().any(|&c| grouped(c))
+        });
+    if holds_grouped {
+        read.extend(all.iter().filter(|&&a| matches!(a, "math" | "number")));
+    }
     // A math as written, which a comparison as written reads of each
     // math it names (`symbolicEquality`, #3471).
     let as_written = (0..dast.len())
