@@ -185,7 +185,7 @@ fn a_bare_call_in_a_copy_is_one_error_at_the_reference() {
         doc.rendered_text(doc.resolve_path("p").unwrap()),
         "[＿][＿]"
     );
-    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code.as_ref()).collect();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(
         codes,
         ["cells-evaluates-nothing", "cells-evaluates-nothing"]
