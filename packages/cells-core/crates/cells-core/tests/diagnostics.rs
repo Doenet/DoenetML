@@ -1719,6 +1719,14 @@ fn an_index_a_fixed_value_gives_past_a_fixed_end_is_a_warning() {
         ),
         ["cells-no-entry: '$l[$five]' names nothing: the index is past the end"]
     );
+    // Of a repeat, a collect and a list of components too.
+    assert_eq!(
+        warned(
+            r#"<repeat name="r" for="1 2"><text name="k">k</text></repeat><group name="g"><text>a</text></group><collect name="c" from="$g" componentType="text"/><list name="l"><text>b</text><text>c</text></list><number name="n">3</number><number name="m">1</number><p>$r[$n] $r[$n].k $c[$n] $l[$n] $r[$m] $c[$m] $l[$m]</p>"#
+        ),
+        ["$r[$n]", "$r[$n].k", "$c[$n]", "$l[$n]"]
+            .map(|r| format!("cells-no-entry: '{r}' names nothing: the index is past the end"))
+    );
     assert!(
         warned(r#"<list name="l">1 2</list><number name="two">2</number><p>$l[$two]</p>"#)
             .is_empty()
