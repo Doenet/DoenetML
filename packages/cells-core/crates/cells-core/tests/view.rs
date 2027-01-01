@@ -4872,7 +4872,7 @@ fn a_computed_math_in_a_graphs_label_is_rounded() {
 #[test]
 fn a_parsons_problem_sends_its_blocks_texts() {
     let doc = load(
-        r#"<parsons name="p" shuffleOrder="false"><block>Let  <m>x^7</m></block><block>two</block></parsons>"#,
+        r#"<parsons name="p"><block>Let  <m>x^7</m></block><block>two</block></parsons>"#,
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
