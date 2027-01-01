@@ -7593,13 +7593,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "xs=\"$a - $b\""'
             - 'after the load: no warning at "xs=\"$a + $b\""'
-    cells:
-        ref: "#5906"
-        reason: "with spaces around the operator it is one entry, the difference or the sum, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "xs=\"$a - $b\""'
-            - 'after the load: no warning at "xs=\"$a + $b\""'
 ```
 
 ```yaml case

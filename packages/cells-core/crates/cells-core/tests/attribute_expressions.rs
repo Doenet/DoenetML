@@ -134,8 +134,7 @@ fn a_credit_that_is_no_number_is_a_warning() {
 }
 
 /// A list attribute's items may be expressions (`xs="2$n+1 1"`); spaces
-/// around an operator between operands, or inside brackets, do not end
-/// an item, and a drag writes through each.
+/// inside brackets do not end an item, and a drag writes through each.
 #[test]
 fn a_list_attributes_items_may_be_expressions() {
     let mut doc = load(
@@ -143,7 +142,7 @@ fn a_list_attributes_items_may_be_expressions() {
            <graph description="g">
              <point name="C" xs="2$n+1 1"/>
              <point name="E" xs="$n -$n"/>
-             <point name="F" xs="$n - 1 ( $n + 1 )"/>
+             <point name="F" xs="$n-1 ( $n + 1 )"/>
            </graph>"#,
     )
     .unwrap();
@@ -156,6 +155,30 @@ fn a_list_attributes_items_may_be_expressions() {
     // An item that is no number is its math, as in the content.
     let doc = load(r#"<p name="p"><point xs="x 1"/></p>"#).unwrap();
     assert_eq!(text(&doc, "p"), "(x, 1)");
+}
+
+/// Spaces around an operator split the items, and the operator alone is
+/// one: a blank coordinate with a warning at the attribute, and no number
+/// in a list of numbers, an error that leaves the element (LISTS-1.6, #5906).
+#[test]
+fn spaces_around_an_operator_split_a_list_attributes_items() {
+    let doc = load(
+        r#"<mathInput name="a" prefill="3"/><point name="P" xs="$a - 1"/><p name="p"><isBetween limits="$a - 5">4</isBetween></p>"#,
+    )
+    .unwrap();
+    assert_eq!((v(&doc, "P", "x"), v(&doc, "P", "z")), (3.0, 1.0));
+    assert_eq!(text(&doc, "p"), "false");
+    let found: Vec<_> = (doc.diagnostics().iter())
+        .map(|d| (d.code, d.attribute.as_deref()))
+        .collect();
+    assert!(
+        found.contains(&("cells-missing-operand", Some("xs"))),
+        "{found:?}"
+    );
+    assert!(
+        found.iter().any(|d| d.0 == "cells-bad-attribute-value"),
+        "{found:?}"
+    );
 }
 
 /// A math input whose binding or content reads a math in error is a math
