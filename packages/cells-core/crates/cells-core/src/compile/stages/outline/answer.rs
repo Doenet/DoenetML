@@ -52,6 +52,33 @@ impl Outlining<'_> {
         }
     }
 
+    /// Marks what each copied answer compares with as its original's is:
+    /// read as a value, never drawn, which would show the reader the answer.
+    /// The clones are made before the originals' children are marked.
+    pub(super) fn mark_compared_clones(&mut self) {
+        let of = |at: &(TemplateId, ElemId)| self.work.clones.of.get(at).map(|&(of, _)| of);
+        let mut compared = Vec::new();
+        for t in TemplateId::below(self.settled.templates.len()) {
+            for el in &self.outlined(t).elems {
+                if el.component_type.def().machinery != Some(Machinery::Answer) {
+                    continue;
+                }
+                let kids = el.children.iter().filter(|c| match **c {
+                    Child::Elem(c) => std::iter::successors(of(&(t, c)), of)
+                        .any(|(t, c)| self.outlined(t).elems[c.index()].is_value()),
+                    _ => false,
+                });
+                let kids: Vec<Child> = kids.cloned().collect();
+                if !kids.is_empty() {
+                    compared.push((t, kids));
+                }
+            }
+        }
+        for (t, kids) in compared {
+            self.mark_values(t, &kids);
+        }
+    }
+
     /// The children outlining made for each answer (its responses, an
     /// implicit input), cloned into every clone of it a copy made, which
     /// was cloned before they were: an unlinked copy's (#4073), so

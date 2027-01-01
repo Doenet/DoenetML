@@ -583,6 +583,7 @@ impl<'a> Outlining<'a> {
                 }
             }
         }
+        self.mark_compared_clones();
         self.settle_clones_outlined();
         self.settle_case_clones();
         self.settle_replacements();
