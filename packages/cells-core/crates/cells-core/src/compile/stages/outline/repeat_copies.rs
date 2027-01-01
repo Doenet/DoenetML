@@ -609,15 +609,20 @@ impl Outlining<'_> {
             && !self.tables[t.index()].is_box(e)
     }
 
+    /// Give `<functionIterates>` `e` of template `t` its body: one hidden
+    /// tuple per iteration, planned with the element
+    /// (`plan_function_iterates`); it is element 0 of the body.
+    pub(super) fn add_iterates_body(&mut self, t: TemplateId, e: ElemId) {
+        let sub = self.push_template(Some((t, e)));
+        let it = self.add_synthetic(sub, Role::Item.ty(), StrId::NONE);
+        self.outlined_mut(sub).children = vec![Child::Elem(it)];
+        self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
+    }
+
     /// The repeat node element `e` of template `t` is built from: its
     /// source when it is rebuilt, else its own.
     pub(super) fn source_node(&self, t: TemplateId, e: ElemId) -> NodeId {
-        let el = &self.outlined(t).elems[e.index()];
-        if el.source() != NodeId::NONE {
-            el.source()
-        } else {
-            el.node
-        }
+        self.outlined(t).elems[e.index()].made_from()
     }
 
     /// Give copy `e` of template `t` its body: the referent's children

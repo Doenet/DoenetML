@@ -4501,7 +4501,11 @@ impl Planning<'_> {
         let row = self.rd.own_row(t, e);
         // A repeat a copy of its container rebuilt with a count of its own
         // reads its source's attributes where it sits (#4645).
-        let node = match self.rd.rebuilt_counts_its_own(t, e) {
+        // So does a `<functionIterates>` made again in a copied container.
+        let iterates = row.component_type.def().machinery
+            == Some(crate::components::Machinery::FunctionIterates)
+            && row.node == NodeId::NONE;
+        let node = match iterates || self.rd.rebuilt_counts_its_own(t, e) {
             true => row.source(),
             false => row.node,
         };

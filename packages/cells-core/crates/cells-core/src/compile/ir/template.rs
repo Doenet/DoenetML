@@ -202,6 +202,15 @@ impl Elem {
         self.made_of.as_ref().map_or(NodeId::NONE, |m| m.source)
     }
 
+    /// The node the element is made from: its [`source`](Self::source)
+    /// where it is made again from another's DoenetML, else its own.
+    pub(crate) fn made_from(&self) -> NodeId {
+        match self.source() {
+            NodeId::NONE => self.node,
+            source => source,
+        }
+    }
+
     /// For a copy of a copy, the elements of the copies between it and
     /// [`Self::source`], the nearest first: what they write comes before
     /// what the source does.

@@ -3142,6 +3142,11 @@ impl Outlining<'_> {
                     // its DoenetML, where its clone stands (COPIES-1.10).
                     // One rebuilt itself (in a copy that is copied again,
                     // #3868) is rebuilt again from the same DoenetML.
+                    // A `<functionIterates>` is iterated again where its
+                    // clone stands, from the function, the initial value
+                    // and the count its DoenetML names there.
+                    let iterates =
+                        component_type.def().machinery == Some(Machinery::FunctionIterates);
                     let rebuilt = repeat
                         && super::repeat_copies::rebuilt_on_copy(component_type)
                         && (el.extend.is_none() || el.source() != NodeId::NONE);
@@ -3161,7 +3166,7 @@ impl Outlining<'_> {
                     // copyWithState it takes its original's draws; in a
                     // copy it chooses for itself (CHOICES-1.1).
                     let follower = choice == Some(false);
-                    if (repeat && !rebuilt) || (choice == Some(false) && !follower) {
+                    if (repeat && !rebuilt && !iterates) || (choice == Some(false) && !follower) {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()
@@ -3244,6 +3249,20 @@ impl Outlining<'_> {
                         // Its original is the repeat it is, whatever the
                         // path to it goes through (a case, #3811).
                         self.rebuild_repeat_of(t, ne, Some((ft, c)))?;
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
+                    if iterates {
+                        let source = self.source_node(ft, c);
+                        {
+                            let el = &mut self.outlined_mut(t).elems[ne.index()];
+                            el.cloned = false;
+                            el.set_source(source);
+                        }
+                        self.add_iterates_body(t, ne);
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.clones.rebuilt.insert((t, ne), root);
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;

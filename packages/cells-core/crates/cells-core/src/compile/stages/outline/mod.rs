@@ -1599,12 +1599,7 @@ impl<'a> Outlining<'a> {
         let child_scope = e;
         match component_type.structure_kind() {
             _ if machinery == Some(Machinery::FunctionIterates) => {
-                // One hidden tuple per iteration, planned with the element
-                // (`plan_function_iterates`); it is element 0 of the body.
-                let sub = self.push_template(Some((t, e)));
-                let it = self.add_synthetic(sub, Role::Item.ty(), StrId::NONE);
-                self.outlined_mut(sub).children = vec![Child::Elem(it)];
-                self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
+                self.add_iterates_body(t, e);
             }
             Some(StructureKind::Repeat { .. }) => {
                 let sub = self.push_template(Some((t, e)));

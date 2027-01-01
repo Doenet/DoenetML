@@ -66,12 +66,8 @@ impl<'a> Planning<'a> {
     pub(super) fn plan_function_iterates(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         self.plan_table(t, e, None, true)?;
         let d = self.rd.dast;
-        let Elem {
-            node: el,
-            name_scope: scope,
-            component_type: fi_ty,
-            ..
-        } = *self.rd.own_row(t, e);
+        let row = self.rd.own_row(t, e);
+        let (el, scope, fi_ty) = (row.made_from(), row.name_scope, row.component_type);
         let Body::Repeat { template: sub } = self.rd.own_row(t, e).body else {
             unreachable!("a functionIterates has a body template")
         };
@@ -299,6 +295,16 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// Whether reference `p` of template `t` names a `<functionIterates>`
+    /// whole.
+    fn names_iterates_whole(&self, t: TemplateId, p: RefId) -> bool {
+        self.ar.refs[p.index()].entries.is_empty()
+            && (self.rd.static_target(&self.ar, t, p)).is_some_and(|(rt, x)| {
+                self.rd.referent_row(rt, x).component_type.def().machinery
+                    == Some(Machinery::FunctionIterates)
+            })
+    }
+
     /// Whether the function of `<functionIterates>` `e` of template `t`,
     /// of `inputs` inputs and `outputs` outputs, can't be iterated: it must
     /// have as many of each, and an initial value written with as many
@@ -313,7 +319,7 @@ impl<'a> Planning<'a> {
         outputs: usize,
     ) -> Result<bool> {
         let row = self.rd.own_row(t, e);
-        let (el, scope) = (row.node, row.name_scope);
+        let (el, scope) = (row.made_from(), row.name_scope);
         // Only the values say how many of each there are.
         if inputs == 0 {
             return Ok(false);
@@ -618,7 +624,7 @@ impl<'a> Planning<'a> {
     ) -> Result<()> {
         let d = self.rd.dast;
         let row = self.rd.own_row(t, e);
-        let (el, fi_ty, scope) = (row.node, row.component_type, row.name_scope);
+        let (el, fi_ty, scope) = (row.made_from(), row.component_type, row.name_scope);
         let entry = || OpSpec::Sym(SymKind::Entry);
         // The initial value, one math, and its entries' numbers.
         let a = d
@@ -1299,6 +1305,8 @@ impl<'a> Planning<'a> {
         let with_initial = match self.ar.refs[fp.index()].prop {
             Some(p) if p.is("allIteratesWithInitial") => true,
             Some(p) if p.is("iterates") => false,
+            // Named whole, it is its iterates.
+            None if self.names_iterates_whole(t, fp) => false,
             _ => {
                 if let Some(planned) = self.plan_repeat_for_group(t, e, fp) {
                     return planned;

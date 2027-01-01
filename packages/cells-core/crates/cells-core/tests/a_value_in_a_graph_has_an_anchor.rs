@@ -182,7 +182,7 @@ fn a_value_in_a_repeat_of_the_graph_has_one_in_each_iteration() {
         assert_eq!(places(&doc, "g"), moved);
         let copied: Vec<f64> = (101..=109).map(f64::from).collect();
         assert_eq!(places(&doc, "h"), copied);
-        let mut press = |doc: &mut Document, name: &str| {
+        let press = |doc: &mut Document, name: &str| {
             let button = doc.resolve_path(name).unwrap();
             doc.act(button, "updateValue", &[]);
         };
