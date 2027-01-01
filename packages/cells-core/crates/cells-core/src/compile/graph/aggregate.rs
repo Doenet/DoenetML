@@ -133,6 +133,27 @@ impl<'c> Stamp<'c> {
             // Which one a build places: a value of the place's scope.
             let which = self.value(pt, Def::Const(Known::of(0.0)));
             self.g.scope_leaves.insert(which, ScopeLeaf::Varies);
+            // As the grid's formulas read it: computed in the source, where
+            // it is a cell an extend shares (#4026).
+            let seen = self.slot(p, sheet.place_sheet_text);
+            if matches!(
+                self.plan_props(p)
+                    .and_then(|props| props.get(sheet.place_sheet_text)),
+                Some(Source::Flow(Flow::Aggregate(_)))
+            ) {
+                let text = self.slot(p, sheet.place_text);
+                let source = self
+                    .source_box(c, sheet.grid)
+                    .map(|b| self.slot(b, sheet.place_evaluated));
+                let def = match source {
+                    None => Def::Alias(text),
+                    Some(theirs) => Def::op(
+                        GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { n: 2 })),
+                        vec![which, text, theirs],
+                    ),
+                };
+                self.set(seen, def);
+            }
             let mut inputs = vec![self.slot(p, sheet.place_typed)];
             inputs.extend(cells);
             // A choose reads at most so many: chooses of chooses past it.
@@ -465,6 +486,21 @@ impl<'c> Stamp<'c> {
             return None;
         };
         Some(Comp::Elem(cols, ElemId::from_index(0)))
+    }
+
+    /// The place of the grid of the spreadsheet `c` extends, if it extends
+    /// one.
+    fn source_box(&self, c: Comp, grid: ComponentType) -> Option<Comp> {
+        let mut at = c;
+        for _ in 0..64 {
+            let Comp::Elem(t, e) = at else { return None };
+            at = *self.extends.get(&(t, e))?;
+            let found = (self.children(at).into_iter()).find(|&k| self.component_type(k) == grid);
+            if let Some(Comp::Elem(gt, ge)) = found {
+                return self.grid_box(gt, ge);
+            }
+        }
+        None
     }
 
     /// How many repeats' iterations enclose template `t`.

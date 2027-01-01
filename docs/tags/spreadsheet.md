@@ -1539,13 +1539,6 @@ expectedFailures:
             - "after step 1 (typeText): $t.evaluatedCellB1.text is"
             - "after step 1 (typeText): $t.evaluatedCellB2.text is"
             - 'after step 1 (typeText): unexpected error doenet-e0057 at "<spreadsheet name=\"t\" extend=\"$s\">'
-    cells:
-        ref: "#4026"
-        reason: "an extend that writes rows of its own has a grid of its own, so a shared cell's formula computes over the extend's grid, not the source's"
-        fails:
-            - "after the load: renders t: rows[1][2] is"
-            - "after the load: $t.evaluatedCellB1.text is"
-            - "after step 1 (typeText): $t.evaluatedCellB1.text is"
 ```
 
 ```yaml case

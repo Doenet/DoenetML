@@ -783,6 +783,46 @@ fn number_list(text: Option<String>) -> Vec<Value> {
         .collect()
 }
 
+/// The texts of the places of spreadsheet `s`, by row: those of its own
+/// grid, or its referent's for an extend that shares it (ADR 0134). In an
+/// extend that writes rows of its own, a cell it shares shows its formula's
+/// value in the source (spreadsheet.extend, #4026).
+fn sheet_texts(r: &mut Reader<'_>, s: CompIdx, depth: u32) -> Vec<Vec<String>> {
+    let doc = r.doc;
+    let (mut at, mut own) = (s, None);
+    for _ in 0..16 {
+        own = kept_child(doc, at, "_spreadsheetGrid");
+        match doc.referent(at) {
+            Some(of) if own.is_none() => at = of,
+            _ => break,
+        }
+    }
+    let Some(sheet) = own else { return Vec::new() };
+    let mut texts: Vec<Vec<String>> = Vec::new();
+    let mut shared = Vec::new();
+    for (i, row) in (children_of_type(doc, sheet, "_spreadsheetRow").into_iter()).enumerate() {
+        let places = children_of_type(doc, row, "_spreadsheetPlace").into_iter();
+        let row = places.enumerate().map(|(j, p)| {
+            let text: String = r.text(p, "text").trim().into();
+            if doc.components.shared_places.contains(&p) && text.starts_with('=') {
+                shared.push((i, j));
+            }
+            text
+        });
+        texts.push(row.collect());
+    }
+    if let (false, Some(source), true) = (shared.is_empty(), doc.referent(at), depth < 16) {
+        let rows: Vec<String> = (sheet_texts(r, source, depth + 1).iter())
+            .map(|t| t.join("\u{1f}"))
+            .collect();
+        let packed = rows.join("\u{1e}");
+        for (i, j) in shared {
+            texts[i][j] = crate::program::formula::evaluated(&packed, i, j);
+        }
+    }
+    texts
+}
+
 /// What the current core sends a spreadsheet's renderer: its cells' text,
 /// row by row, at least `minNumRows` by `minNumColumns` (4 by 4 unless
 /// written); which cells are in a header row; its headers, hidden rows
@@ -833,31 +873,9 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
     // A fixed spreadsheet fixes every cell, a written one or not.
     let all_fixed = r.bool(s, "fixed");
     let mut fixed = vec![vec![Value::Bool(all_fixed); num_cols]; num_rows];
-    // Its own grid, or its referent's for an extend that shares it (ADR
-    // 0134).
-    let mut at = Some(s);
-    let mut own_grid = None;
-    for _ in 0..16 {
-        let Some(k) = at else { break };
-        own_grid = kept_child(doc, k, "_spreadsheetGrid");
-        if own_grid.is_some() {
-            break;
-        }
-        at = doc.referent(k);
-    }
-    if let Some(sheet) = own_grid {
-        for (i, row) in children_of_type(doc, sheet, "_spreadsheetRow")
-            .into_iter()
-            .take(num_rows)
-            .enumerate()
-        {
-            for (j, place) in children_of_type(doc, row, "_spreadsheetPlace")
-                .into_iter()
-                .take(num_cols)
-                .enumerate()
-            {
-                cells[i][j] = r.text(place, "text").trim().into();
-            }
+    for (to, from) in cells.iter_mut().zip(sheet_texts(r, s, 0)) {
+        for (to, from) in to.iter_mut().zip(from) {
+            *to = from.into();
         }
     }
     for (&(row, col), &cell) in &grid.at {

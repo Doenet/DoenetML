@@ -72,6 +72,9 @@ pub struct ComponentTable {
     /// the number display settings of what it is of and none of its other
     /// attributes (PROPERTIES-1.1).
     pub(crate) of_property: crate::fx::HashSet<CompIdx>,
+    /// The places of a spreadsheet's grid whose cell an extend with rows of
+    /// its own shares with its source (spreadsheet.extend, #4026).
+    pub(crate) shared_places: crate::fx::HashSet<CompIdx>,
     /// Those of `settings_from` that hold an input whole as their content
     /// (`<math>$v</math>`, `$v` an item of a repeat over inputs): they take
     /// the settings it writes, not its type's own defaults (#3630).
@@ -378,6 +381,7 @@ impl ComponentTable {
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
             + self.of_property.capacity() * 4
+            + self.shared_places.capacity() * 4
             + self.holds_input.capacity() * 4
             + self.unscored.capacity() * 4
             + self.hidden_with.capacity() * 12

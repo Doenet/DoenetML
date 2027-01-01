@@ -151,6 +151,10 @@ pub(crate) mod place {
             math: by_planner,
             number: by_planner { derived },
             typed: by_planner { private, text },
+            // Its text as the grid's formulas read it: its text, but a
+            // cell an extend shares with its source is computed there
+            // (spreadsheet.extend, #4026).
+            sheetText: aggregate(PlaceText, PlacedCells) { private, text, derived },
             // What it shows once its formula is computed, and that read
             // as a number (`spreadsheet.evaluated-cells`): planned only
             // where a reference reads an evaluated cell (ADR 0127).
@@ -583,6 +587,8 @@ pub(crate) mod placement {
         pub place: ComponentType,
         pub place_text: usize,
         pub place_typed: usize,
+        pub place_sheet_text: usize,
+        pub place_evaluated: usize,
         pub cell_text: usize,
     }
 
@@ -601,10 +607,15 @@ pub(crate) mod placement {
                 place,
                 place_text: place.aggregate_prop(AggOp::PlaceText, Collection::PlacedCells)?,
                 place_typed: place.prop_index("typed")?,
+                place_sheet_text: place.prop_index(SHEET_TEXT)?,
+                place_evaluated: place.prop_index("evaluated")?,
                 cell_text: ComponentType::Cell.prop_index("text")?,
             })
         }
     }
+
+    /// A place's text as its grid's formulas read it.
+    pub(crate) const SHEET_TEXT: &str = "sheetText";
 
     /// Whether `ty` is a place of a spreadsheet's grid.
     pub(crate) fn is_place(ty: ComponentType) -> bool {

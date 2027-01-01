@@ -1639,7 +1639,11 @@ pub(crate) trait AggregateTree {
         for k in self.children_of(c) {
             deeper |= self.deeper_comp(c, k);
             let ty = self.type_of(k);
-            if let Some(at) = ty.default_prop().and_then(|p| ty.prop_index(p)) {
+            // A spreadsheet's place, as its grid's formulas read it.
+            let at = ty
+                .prop_index(crate::components::containers::spreadsheet::placement::SHEET_TEXT)
+                .or_else(|| ty.default_prop().and_then(|p| ty.prop_index(p)));
+            if let Some(at) = at {
                 texts.push(self.port(k, at));
             }
         }

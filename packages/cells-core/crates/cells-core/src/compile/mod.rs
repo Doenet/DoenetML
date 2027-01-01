@@ -2988,6 +2988,7 @@ fn read_names(
                         "evaluated",
                         "evaluatedNumber",
                         "packedTexts",
+                        "sheetText",
                         "sheetTexts",
                         "sheetRow",
                     ]

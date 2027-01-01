@@ -140,6 +140,9 @@ impl<'c> Builder<'c> {
                 .into_iter()
                 .filter(|&k| self.components.component_type[k.index()] == sheet.grid)
                 .collect();
+            // An extend that writes rows of its own shares the source's cells,
+            // whose formulas the source computes (#4026).
+            let shared = self.source_places(c, &placed, &sheet);
             for grid in grids {
                 for (i, row) in self.child_comps(grid).into_iter().enumerate() {
                     for (j, p) in self.child_comps(row).into_iter().enumerate() {
@@ -160,10 +163,60 @@ impl<'c> Builder<'c> {
                         };
                         let s = self.slot(p, sheet.place_text);
                         self.fill_aggregate(s, AggOp::PlaceText, source);
+                        let seen = match shared.get(&(i as i64, j as i64)) {
+                            Some(&of) => {
+                                self.components.shared_places.insert(p);
+                                self.slot(of, sheet.place_evaluated)
+                            }
+                            None => s,
+                        };
+                        let s = self.slot(p, sheet.place_sheet_text);
+                        if self.is_aggregate(s, AggOp::PlaceText) {
+                            self.fill_aggregate(s, AggOp::PlaceText, BuiltSource::Alias(seen));
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// The places of the grid of the spreadsheet that `c` extends, by row
+    /// and column, where a cell of it that `c` shares is placed in both;
+    /// none for any other spreadsheet.
+    fn source_places(
+        &self,
+        c: CompIdx,
+        placed: &crate::components::containers::spreadsheet::placement::Placed<CompIdx>,
+        sheet: &crate::components::containers::spreadsheet::placement::Sheet,
+    ) -> HashMap<(i64, i64), CompIdx> {
+        let mut out = HashMap::default();
+        let mut of = self.components.referent(c);
+        let found = loop {
+            let Some(source) = of else { return out };
+            let has = self
+                .child_comps(source)
+                .into_iter()
+                .find(|&k| self.components.component_type[k.index()] == sheet.grid);
+            if let Some(grid) = has {
+                break (source, grid);
+            }
+            of = self.components.referent(source);
+        };
+        let theirs = crate::components::containers::spreadsheet::placement::place(self, found.0);
+        for (i, row) in self.child_comps(found.1).into_iter().enumerate() {
+            for (j, p) in self.child_comps(row).into_iter().enumerate() {
+                let at = (i as i64, j as i64);
+                let (Some(&mine), Some(&cell)) = (placed.at.get(&at), theirs.at.get(&at)) else {
+                    continue;
+                };
+                // A copy's cell holds a text of its own.
+                let text = |c| self.source_past_aliases(self.slot(c, sheet.cell_text)).0;
+                if text(mine) == text(cell) {
+                    out.insert(at, p);
+                }
+            }
+        }
+        out
     }
 
     /// Whether cell `c` extends a place through an index a value gives
@@ -1224,15 +1277,10 @@ impl<'c> Builder<'c> {
         self.set_children(copy, &entries);
     }
 
-    /// Wire `s`, a slot its plan aggregates by `op`, once the tree is built.
-    /// Only such a slot, and only once.
-    fn fill_aggregate(&mut self, s: SlotId, op: AggOp, source: BuiltSource) {
-        // An elided port is never computed (ADR 0123).
-        if Some(s) == self.elided {
-            return;
-        }
+    /// Whether the plan of slot `s` aggregates it by `op`.
+    fn is_aggregate(&self, s: SlotId, op: AggOp) -> bool {
         let comp = self.slot_comp[s.index()];
-        let aggregate = comp != CompIdx::NONE && {
+        comp != CompIdx::NONE && {
             let i = self.comp_instance[comp.index()];
             !i.is_none() && {
                 let inst = self.instances[i.index()];
@@ -1244,7 +1292,17 @@ impl<'c> Builder<'c> {
                     Some(Source::Flow(Flow::Aggregate(a))) if a.op == op
                 )
             }
-        };
+        }
+    }
+
+    /// Wire `s`, a slot its plan aggregates by `op`, once the tree is built.
+    /// Only such a slot, and only once.
+    fn fill_aggregate(&mut self, s: SlotId, op: AggOp, source: BuiltSource) {
+        // An elided port is never computed (ADR 0123).
+        if Some(s) == self.elided {
+            return;
+        }
+        let aggregate = self.is_aggregate(s, op);
         assert!(
             aggregate && matches!(self.sources[s.index()], BuiltSource::Unset),
             "{} is not a slot left to wire as {op:?}",
