@@ -28,4 +28,4 @@ a function's curve between reversed bounds has its range in order: cells 442 · 
 a parMin or a parMax that is no number is read as not written: cells 850 · essential 4 · constant 34 · instrs 14 · components 5
 a pointNumber that is no positive whole number names no point: cells 1808 · essential 71 · constant 52 · instrs 69 · components 16
 a pointNumber a reader decides is followed: cells 974 · essential 55 · constant 26 · instrs 85 · components 8
-a spline's form and tension follow the values they are read from: cells 1467 · essential 47 · constant 44 · instrs 125 · components 12
+a spline's form and tension follow the values they are read from: cells 1461 · essential 47 · constant 44 · instrs 119 · components 12

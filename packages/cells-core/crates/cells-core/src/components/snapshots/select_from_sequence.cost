@@ -32,7 +32,7 @@ a sequence from an index to itself is never empty: cells 18 · essential 0 · co
 a computed numToSelect of one read whole in math is its one value: cells 117 · essential 0 · constant 117 · instrs 0 · components 38
 a computed numToSelect of two read whole in math is a list of two: cells 113 · essential 0 · constant 113 · instrs 0 · components 37
 a selection of letters read whole in a comparison is its letter: cells 14 · essential 0 · constant 14 · instrs 0 · components 4
-ten values each left out at its own place are all different, none in its place: cells 67 · essential 0 · constant 67 · instrs 0 · components 14
+ten values each left out at its own place are all different, none in its place: cells 57 · essential 0 · constant 57 · instrs 0 · components 14
 a length read from another selection: cells 24 · essential 0 · constant 24 · instrs 0 · components 8
 a from read from another selection, with a length and a step: cells 27 · essential 0 · constant 27 · instrs 0 · components 9
 a length and a numToSelect that read an input are an error each: cells 34 · essential 14 · constant 12 · instrs 8 · components 6

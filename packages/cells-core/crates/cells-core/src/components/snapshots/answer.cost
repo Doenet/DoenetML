@@ -2,12 +2,12 @@ a designated value is the singular response, a function by its formula: cells 84
 response names the input; a submit checks it: cells 40 · essential 12 · constant 15 · instrs 12 · components 3
 nothing entered earns no credit (ANSWERS-1.9): cells 127 · essential 45 · constant 28 · instrs 52 · components 16
 matchBlanks (ANSWERS-1.9): cells 110 · essential 40 · constant 24 · instrs 44 · components 18
-an outside input is no response of an answer with an input: cells 214 · essential 78 · constant 45 · instrs 89 · components 30
+an outside input is no response of an answer with an input: cells 209 · essential 78 · constant 45 · instrs 84 · components 30
 a response no award reads leaves justSubmitted true: cells 108 · essential 42 · constant 24 · instrs 40 · components 13
 a container's disableAfterCorrect passes to the answers in it: cells 197 · essential 61 · constant 43 · instrs 86 · components 19
 a container's disableAfterCorrect written with a reference is an error at it: cells 51 · essential 16 · constant 19 · instrs 14 · components 5
 a response a branch not picked reads leaves justSubmitted true: cells 70 · essential 25 · constant 18 · instrs 26 · components 15
-a response in an undecided part of a condition clears justSubmitted: cells 80 · essential 26 · constant 17 · instrs 36 · components 9
+a response in an undecided part of a condition clears justSubmitted: cells 74 · essential 26 · constant 17 · instrs 30 · components 9
 an outside text input is credited at the submission: cells 59 · essential 21 · constant 19 · instrs 18 · components 6
 a bare answer makes the math input it reads: cells 41 · essential 12 · constant 16 · instrs 12 · components 3
 an input child is the response, and credit waits for the next submit: cells 41 · essential 12 · constant 16 · instrs 12 · components 3
@@ -19,7 +19,7 @@ a when over two inputs submits both: cells 63 · essential 23 · constant 16 · 
 a when may name the input child: cells 49 · essential 15 · constant 17 · instrs 16 · components 6
 an award may hold its expression in a math: cells 49 · essential 15 · constant 18 · instrs 15 · components 6
 answers with awards count in the credit around them: cells 101 · essential 28 · constant 27 · instrs 41 · components 9
-creditAchieved is the current core's name for credit: cells 54 · essential 15 · constant 18 · instrs 20 · components 6
+creditAchieved is the current core's name for credit: cells 52 · essential 15 · constant 18 · instrs 18 · components 6
 a bare reference to an answer is its submitted response: cells 42 · essential 12 · constant 16 · instrs 13 · components 4
 credits are held from 0 to 1: cells 99 · essential 28 · constant 33 · instrs 36 · components 9
 numbers match within the allowed error: cells 81 · essential 25 · constant 23 · instrs 31 · components 8
@@ -60,7 +60,7 @@ a videoWatched answer has the fraction of the video watched for credit: cells 91
 content of another type than the input gets one warning: cells 53 · essential 19 · constant 16 · instrs 16 · components 10
 a response of an input in a case is read through the conditional: cells 89 · essential 25 · constant 22 · instrs 41 · components 13
 a credit that names a written blank is a warning at it: cells 73 · essential 18 · constant 32 · instrs 21 · components 10
-a text response compares as a text: cells 54 · essential 14 · constant 19 · instrs 20 · components 8
+a text response compares as a text: cells 52 · essential 14 · constant 19 · instrs 18 · components 8
 a reading setting by a reference is an error, and the answer is made without it: cells 114 · essential 45 · constant 25 · instrs 42 · components 10
 a type that names no type is a warning, and the content decides (ANSWERS-1.3): cells 41 · essential 12 · constant 16 · instrs 12 · components 3
 numAwardsCredited given by a reference, read at the submission: cells 78 · essential 26 · constant 20 · instrs 31 · components 9
@@ -87,19 +87,19 @@ a hand-graded answer is complete once any response holds an entry: cells 233 · 
 refused: a text answer with nothing to check: cells 8 · essential 0 · constant 8 · instrs 0 · components 2
 refused: handGraded given by a reference to what can change: cells 11 · essential 3 · constant 8 · instrs 0 · components 4
 a text answer compares with a text child that extends: cells 39 · essential 11 · constant 16 · instrs 11 · components 5
-inputs naming the answer by forAnswer are its responses: cells 185 · essential 73 · constant 30 · instrs 80 · components 22
-inputs of several types, each read by a when, grade: cells 135 · essential 47 · constant 28 · instrs 58 · components 19
-an answer's responses are a record reached by name: cells 110 · essential 38 · constant 23 · instrs 47 · components 15
-refused: the singular response of an answer with several: cells 68 · essential 23 · constant 16 · instrs 28 · components 9
-refused: a field of the responses naming no input: cells 69 · essential 23 · constant 17 · instrs 28 · components 10
-refused: an index after the responses: cells 71 · essential 23 · constant 18 · instrs 29 · components 9
+inputs naming the answer by forAnswer are its responses: cells 180 · essential 73 · constant 30 · instrs 75 · components 22
+inputs of several types, each read by a when, grade: cells 131 · essential 47 · constant 28 · instrs 54 · components 19
+an answer's responses are a record reached by name: cells 108 · essential 38 · constant 23 · instrs 45 · components 15
+refused: the singular response of an answer with several: cells 66 · essential 23 · constant 16 · instrs 26 · components 9
+refused: a field of the responses naming no input: cells 67 · essential 23 · constant 17 · instrs 26 · components 10
+refused: an index after the responses: cells 69 · essential 23 · constant 18 · instrs 27 · components 9
 every input written in the answer is a response: cells 65 · essential 23 · constant 17 · instrs 24 · components 9
 a field may pass through a named element outside the answer: cells 56 · essential 16 · constant 22 · instrs 17 · components 8
-inputs inside composites in an answer are its responses: cells 145 · essential 55 · constant 31 · instrs 57 · components 24
+inputs inside composites in an answer are its responses: cells 143 · essential 55 · constant 31 · instrs 55 · components 24
 simplifyOnCompare simplifies each side to its level: cells 89 · essential 25 · constant 27 · instrs 35 · components 13
 refused: a simplifyOnCompare the current core does not name: cells 23 · essential 7 · constant 12 · instrs 4 · components 3
 splitSymbols false reads its content and its input with symbols whole: cells 70 · essential 24 · constant 19 · instrs 25 · components 5
-the values a when reads are responses where nothing else is: cells 59 · essential 16 · constant 24 · instrs 18 · components 8
+the values a when reads are responses where nothing else is: cells 57 · essential 16 · constant 24 · instrs 16 · components 8
 points named as responses are recorded as tuples: cells 65 · essential 22 · constant 24 · instrs 18 · components 11
 considerAsResponses records a point, and the when reads live values: cells 59 · essential 16 · constant 25 · instrs 17 · components 10
 considerAsResponses names inputs: cells 70 · essential 23 · constant 16 · instrs 30 · components 9
@@ -126,7 +126,7 @@ the one input written in it takes its label: cells 49 · essential 15 · constan
 matchPartial on a when: cells 84 · essential 30 · constant 21 · instrs 31 · components 11
 a partly satisfied when: cells 54 · essential 15 · constant 21 · instrs 17 · components 9
 a when's conditionSatisfied is its value: cells 54 · essential 15 · constant 21 · instrs 17 · components 8
-nothing entered in the inputs of a repeat earns no credit: cells 183 · essential 81 · constant 31 · instrs 69 · components 34
+nothing entered in the inputs of a repeat earns no credit: cells 181 · essential 81 · constant 31 · instrs 67 · components 34
 matchBlanks on an award is that award's: cells 116 · essential 34 · constant 27 · instrs 53 · components 17
 a boolean response compared with a condition (VALUES-1.3, #2992): cells 95 · essential 36 · constant 30 · instrs 27 · components 18
 an award holding an empty text or math matches a blank with matchBlanks (#4488): cells 107 · essential 43 · constant 25 · instrs 37 · components 13
@@ -139,7 +139,7 @@ a when evaluates a function: cells 105 · essential 31 · constant 30 · instrs 
 a text never equals a math: cells 48 · essential 15 · constant 20 · instrs 12 · components 7
 an answer that can't be built earns nothing, so its document has not full credit: cells 84 · essential 21 · constant 26 · instrs 32 · components 7
 an award a repeat holds is the answer's, with its value in it: cells 149 · essential 46 · constant 38 · instrs 63 · components 24
-an award a case holds is the answer's while the case is shown, as of a submission: cells 109 · essential 27 · constant 25 · instrs 56 · components 8
+an award a case holds is the answer's while the case is shown, as of a submission: cells 105 · essential 27 · constant 25 · instrs 52 · components 8
 an award in the option picked is the answer's, and an extend's: cells 81 · essential 21 · constant 24 · instrs 34 · components 19
 an award whose place is not known at load is refused, not left unread: cells 23 · essential 7 · constant 12 · instrs 4 · components 3
 a text and a math with nothing that compares them are false, and no warning: cells 64 · essential 22 · constant 22 · instrs 19 · components 10
