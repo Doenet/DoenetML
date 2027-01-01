@@ -2197,6 +2197,12 @@ impl ComponentType {
         self.def().default_prop
     }
 
+    /// The prop a container of this type draws in place of the one text
+    /// written in it ([`Flags::text_drawn`]).
+    pub(crate) fn drawn_text_prop(self) -> &'static str {
+        self.prop_index("text").map_or("value", |_| "text")
+    }
+
     /// The prop of this type that prop `name` of `as_type`, the type a
     /// bare reference to it reads as, aliases (ADR 0025): this type's
     /// default prop for `as_type`'s (a choice input's `selectedValue` for

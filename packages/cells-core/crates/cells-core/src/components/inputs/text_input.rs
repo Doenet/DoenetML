@@ -619,6 +619,11 @@ fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
     let Some(ty) = ctx.reference_type(p).ok().flatten() else {
         return Ok(p);
     };
+    // A `<latex>` is its LaTeX, a text, though math reads its math
+    // (latex.change, #5506).
+    if let Some(q) = crate::components::containers::layout::text_of_latex(ctx, p) {
+        return Ok(q);
+    }
     if ty.default_prop().is_some() {
         return Ok(p);
     }

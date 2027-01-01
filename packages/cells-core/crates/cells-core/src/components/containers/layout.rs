@@ -410,14 +410,15 @@ mod latex {
         /// A snippet of LaTeX: its text as written, and the LaTeX of the
         /// values inside it.
         tags: ["latex"],
-        flags: [container],
+        flags: [container, text_drawn],
         default_prop: math,
         props {
             // Its LaTeX, read back (`$l.value`, `$l.text`, `$l.latex`):
             // its children's, a text as written and a value's LaTeX, as
             // an `<m>`'s; made only where it or what is made of it is read
-            // (ADR 0127, the planner's).
-            value: by_planner { text },
+            // (ADR 0127, the planner's). Drawn, where a change may be made
+            // to it (#5506).
+            value: by_planner { text, rendered },
             // That LaTeX read as math, and its number, as a `<text
             // isLatex>`'s; how many characters, words and list items it has.
             math: by_planner { derived, expr_of: math },
@@ -460,13 +461,36 @@ mod latex {
         "numListItems",
     ];
 
+    /// The one part `latex` joins, where it joins one: the value it holds,
+    /// which a change is passed on to (INTERACTION-2.2).
+    fn alone(latex: Source) -> Source {
+        match latex {
+            Source::Flow(Flow::Op(spec, args))
+                if args.len() == 1 && matches!(*spec, OpSpec::Sym(SymKind::JoinWith { .. })) =>
+            {
+                Source::Flow(Flow::Alias(args[0]))
+            }
+            latex => latex,
+        }
+    }
+
     /// Its LaTeX, where a reference reads it or what is made of it.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
         let value = if OF_VALUE.iter().any(|n| ctx.reads_prop(n)) {
-            match ctx.notation_latex(&mut wiring, None)? {
-                Some((latex, _)) => latex.into(),
-                None => Wire::absent(),
+            // Text alone, or nothing, is its own, which a change is made
+            // to, as a `<text>`'s is (latex.change, INTERACTION-1.2).
+            let content = ctx.content_nodes_of(None);
+            let own = match content.is_empty() && !ctx.extends() && !ctx.is_copy() {
+                true => Some(ctx.intern("")),
+                false => ctx.sole_literal_trimmed(),
+            };
+            match own {
+                Some(text) => Wire::given_text(GivenId::Children(0), text),
+                None => match ctx.notation_latex(&mut wiring, None)? {
+                    Some((latex, _)) => alone(latex).into(),
+                    None => Wire::absent(),
+                },
             }
         } else {
             Wire::absent()
@@ -638,6 +662,18 @@ pub(crate) fn places_in_a_sheet(component_type: ComponentType, attr: &str) -> bo
 }
 /// `<latex>`.
 pub(crate) const LATEX: ComponentDef = latex::DEFINITION;
+
+/// The LaTeX, a text, of the `<latex>` reference `p` names whole; None for
+/// anything else.
+pub(crate) fn text_of_latex(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    p: crate::compile::api::RefId,
+) -> Option<crate::compile::api::RefId> {
+    (ctx.ref_elem_type(p) == Some(ComponentType::Latex))
+        .then(|| ctx.with_prop(p, "value").ok())
+        .flatten()
+}
+
 /// `<xLabel>` and `<yLabel>`.
 pub(crate) const AXIS_LABEL: ComponentDef = axis_label::DEFINITION;
 

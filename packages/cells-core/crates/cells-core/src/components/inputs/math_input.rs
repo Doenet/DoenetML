@@ -369,6 +369,12 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value) {
         ctx.read_as_its_equation(*p);
     }
+    // A `<latex>` takes an entry as a text does (latex.change, #5506).
+    if let Some(p) = &mut attrs.bindValueTo
+        && let Some(q) = crate::components::containers::layout::text_of_latex(ctx, *p)
+    {
+        *p = q;
+    }
     let unbound = unbind(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);

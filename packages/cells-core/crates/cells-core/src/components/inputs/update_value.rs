@@ -211,6 +211,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         *p = q;
     }
+    // A `<latex>` takes a text (latex.change, #5506).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
+        && let Some(q) = crate::components::containers::layout::text_of_latex(ctx, *p)
+    {
+        *p = q;
+    }
     // Its `hidden` is set through its own `hide`, as the current core
     // sets it (INTERACTION-1.2, #4771): what an ancestor hides stays
     // hidden.

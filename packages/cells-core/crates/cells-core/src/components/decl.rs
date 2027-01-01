@@ -1700,9 +1700,10 @@ pub struct Flags {
     /// Its planner reads a `prefill` written as a condition (`not $b`),
     /// followed until an entry (INTERACTION-1.2, #3649).
     pub prefill_condition: bool,
-    /// A container that holds one text and nothing else draws its `text`
-    /// where that is state, so a change written to it shows (a `<cell>`,
-    /// PROPERTIES-1.2, #4026).
+    /// A container that holds one text and nothing else draws its `text`,
+    /// or its `value` where that is its text, where that is state, so a
+    /// change written to it shows (a `<cell>`, PROPERTIES-1.2, #4026; a
+    /// `<latex>`, #5506).
     pub text_drawn: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,

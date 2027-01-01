@@ -154,6 +154,9 @@ fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) 
 /// spaces. A text inside shows its text.
 fn latex_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
+    if let Some(text) = super::values::changed_latex(r, c) {
+        return text;
+    }
     let pieces: Vec<String> = doc
         .children(c)
         .map(|child| match child {
