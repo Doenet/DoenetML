@@ -297,21 +297,35 @@ impl SourceReader<'_> {
         // A group written in the math is its content there; a setup
         // holds what other elements read, nothing shown (PLACEMENT-1.1).
         let nodes = &spliced(d, nodes)[..];
+        let mut read_to = 0;
         for (i, &n) in nodes.iter().enumerate() {
             match d.kind(n) {
+                NodeKind::Text if i < read_to => {}
                 NodeKind::Text => {
+                    // Text that a case or a group wrote beside other text is
+                    // one text with it: `4` and `2` are `42`.
+                    let run = (nodes[i..].iter())
+                        .take_while(|&&k| matches!(d.kind(k), NodeKind::Text | NodeKind::Other))
+                        .count();
+                    read_to = i + run;
+                    let texts = (nodes[i..read_to].iter().copied())
+                        .filter(|&k| d.kind(k) == NodeKind::Text);
+                    let text: std::borrow::Cow<str> = match texts.clone().count() {
+                        1 => d.str(n).into(),
+                        _ => texts.map(|k| d.str(k)).collect::<String>().into(),
+                    };
                     // A word spelled as a reference's leaf is refused even
                     // in text only the engine reads (`Token::Opaque`).
-                    if let Some(word) = crate::sym::engine::reserved_leaf(d.str(n)) {
+                    if let Some(word) = crate::sym::engine::reserved_leaf(&text) {
                         return Err(Error::BadMath {
-                            text: spell_math(d, &nodes[..=i]),
+                            text: spell_math(d, &nodes[..read_to]),
                             reason: crate::sym::engine::reserved_leaf_reason(word),
                         });
                     }
                     // After what is before it: the `!` of `$n!` is a
                     // factorial.
                     let before = toks.len();
-                    match expr::tokenize_with(d.str(n), &mut toks, scientific) {
+                    match expr::tokenize_with(&text, &mut toks, scientific) {
                         Ok(()) => {}
                         Err(reason) if lenient => {
                             toks.truncate(before);
@@ -320,7 +334,7 @@ impl SourceReader<'_> {
                         Err(reason) => {
                             return Err(Error::BadMath {
                                 // The text up to where tokenizing failed.
-                                text: spell_math(d, &nodes[..=i]),
+                                text: spell_math(d, &nodes[..read_to]),
                                 reason,
                             });
                         }
