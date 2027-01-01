@@ -6186,20 +6186,21 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|row| row.node != NodeId::NONE && row.extend.is_none())
     }
 
-    /// How many outputs the `<function>` reference `p` names has, where its
-    /// formula is text alone, which nothing can change: the entries of the
-    /// tuple it writes, else one. None for any other.
-    pub(crate) fn ref_formula_outputs(&self, p: RefId) -> Option<usize> {
+    /// What the `<math>` reference `p` names holds, where it is written in
+    /// this element's content with no attribute and holds an element or a
+    /// reference; None for any other.
+    pub(crate) fn ref_plain_math(&self, p: RefId) -> Option<Vec<NodeId>> {
         let row = self.ref_written_row(p)?;
         let d = self.p.rd.dast;
-        if !self.ref_written_alone(p)
-            || d.str(row.node) != "function"
-            || d.attr_peek(row.node, "numOutputs").is_some()
-        {
-            return None;
-        }
-        let text = self.literal_text(d.children(row.node))?;
-        (!text.trim().is_empty()).then(|| crate::compile::tuple_dims(&text).unwrap_or(1))
+        let n = row.node;
+        let plain = n != NodeId::NONE
+            && row.extend.is_none()
+            && d.kind(n) == NodeKind::Element
+            && d.str(n) == "math"
+            && d.attrs(n).next().is_none()
+            && d.children(self.node()).contains(&n)
+            && d.children(n).iter().any(|&c| d.kind(c) != NodeKind::Text);
+        plain.then(|| d.children(n).to_vec())
     }
 
     /// A warning at the element where the DoenetML gives it less than it

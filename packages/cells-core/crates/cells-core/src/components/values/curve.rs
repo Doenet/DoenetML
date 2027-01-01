@@ -1459,6 +1459,14 @@ struct Outputs {
 /// reference that may bring entries, its value's count at each moment, the
 /// one written being what it is planned with.
 fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, toks: &[Token]) -> Result<Outputs> {
+    // A formula in parentheses, as an evaluation inlined is, is that formula
+    // (#5834).
+    let mut toks = toks;
+    while let Some(inner) = crate::compile::ir::expr::unwrap_parens(toks)
+        && vector_entries(toks).is_some_and(|entries| entries.len() == 1)
+    {
+        toks = inner;
+    }
     let written = match attrs.numOutputs.clone()? {
         m if m.is_nan() => None,
         m => Some(m),
@@ -1470,7 +1478,11 @@ fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, toks: &[Token]) -> Resu
             [Token::Cell(p)] => p == RefId::NONE || ctx.is_a_list_given(p),
             _ => false,
         }),
-        None => !(toks.iter()).any(|t| matches!(t, Token::Cell(_) | Token::Opaque(_))),
+        // A tuple may be inside it, in a sum, or as the formula of a
+        // function it evaluates (#5834).
+        None => {
+            !(toks.iter()).any(|t| matches!(t, Token::Cell(_) | Token::Opaque(_) | Token::Comma))
+        }
     };
     let own = entries.map_or(1, |entries| entries.len().max(1));
     if known {
@@ -1694,8 +1706,30 @@ fn unapplied() -> Wire {
 
 /// Have each evaluation in the formula `toks` read as it applies its
 /// function ([`formula_math`]); whether there is one.
-pub(crate) fn read_as_applied(ctx: &mut PlanCtx<'_, '_>, toks: &mut [Token]) -> Result<bool> {
+///
+/// One in a `<math>` the formula holds (`<math>$$f(x)+1</math>`), which sets
+/// nothing of its own, is too, the math's own text in its place, in
+/// parentheses (function.domain, #4843).
+pub(crate) fn read_as_applied(ctx: &mut PlanCtx<'_, '_>, toks: &mut Vec<Token>) -> Result<bool> {
     let mut any = false;
+    let mut i = 0;
+    while i < toks.len() {
+        if let Token::Cell(p) = toks[i]
+            && let Some(nodes) = ctx.ref_plain_math(p)
+        {
+            let (mut own, _) = ctx.math_tokens(&nodes)?;
+            if read_as_applied(ctx, &mut own)? {
+                own.insert(0, Token::LParen);
+                own.push(Token::RParen);
+                let n = own.len();
+                toks.splice(i..=i, own);
+                any = true;
+                i += n;
+                continue;
+            }
+        }
+        i += 1;
+    }
     for tok in toks {
         if let Token::Cell(p) = tok
             && ctx.ref_prop_name(*p).is_none()
@@ -2278,6 +2312,11 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     }
     if let Some(applying) = applying {
         ev.eval_expr = applying.into();
+        // One evaluated numerically may be a tuple, as what it applies may
+        // give one: its value is math, a number or not (#5834).
+        if !attrs.symbolic {
+            ev.symbolic_expr = Wire::own(at.expr);
+        }
     }
     let mut spline = [Wire::absent(), Wire::absent()];
     if let Some((_, parts, of)) = of_pieces {

@@ -565,7 +565,7 @@ const ATTRIBUTE_NAMES: &str =
 
 /// The attributes the language gives tag `tag`; None for a tag it doesn't
 /// list.
-pub(in crate::compile) fn language_attributes(tag: &str) -> Option<&'static [String]> {
+pub(crate) fn language_attributes(tag: &str) -> Option<&'static [String]> {
     use std::sync::OnceLock;
     static TABLE: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
     let table = TABLE.get_or_init(|| {

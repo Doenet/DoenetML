@@ -3229,6 +3229,8 @@ impl Engine {
             Some(e) => self.push(e),
             None => h,
         };
+        // Arithmetic on tuples is the tuple it gives (#5834).
+        let h = self.as_tuple(h);
         let at = |e: &Expr| {
             if has_blank(e) {
                 // Computed from a blank, a blank (VALUES-2.3).

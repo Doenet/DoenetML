@@ -106,6 +106,6 @@ fn an_extend_takes_no_pieces_of_its_own() {
     ] {
         let doc = doc(same);
         assert!(doc.diagnostics().is_empty(), "{same}");
-        assert_eq!(text(&doc, "p"), "1 NaN", "{same}");
+        assert_eq!(text(&doc, "p"), "1 ＿", "{same}");
     }
 }

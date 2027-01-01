@@ -4300,8 +4300,8 @@ mod tests {
         // curve (#5666).
         // `shows_a_property_directly`: a graph keeps where its values are
         // drawn only when a reference makes one in it (#2934).
-        // `warn_content_needed` and `ref_formula_outputs`: a tag given less
-        // than it needs, and a field's function by reference (#5461, #5466).
+        // `warn_content_needed`: a tag given less than it needs (#5461).
+        // `ref_plain_math`: a `<math>` in a function's formula (#4843).
         // `called_by_an_action`: a component an action calls can change though
         // no graph draws it (#5341).
         // `half_expression`: an operand that is half an expression keeps its

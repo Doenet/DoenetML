@@ -1369,7 +1369,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .map_or(MISSING, Handle::to_value);
         }
         SymKind::CoordCount => {
+            // What a function applied in it gives has that one's outputs.
             out[0] = handle(v(0))
+                .map(|h| crate::sym::applied::written_out(engine, h))
                 .map(|h| engine.as_tuple(h))
                 .filter(|&h| engine.is_coordinates(h))
                 .map_or(1.0, |h| engine.count(h) as f64)
@@ -2106,6 +2108,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 (Some(h), None) => h.to_value(),
                 (None, None) => f64::NAN,
             };
+        }
+        SymKind::Within { .. } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = handle(vals[0]).map_or(vals[0], |h| {
+                crate::sym::applied::within(engine, h, vals[1], &vals[2..]).to_value()
+            });
         }
         SymKind::Unapplied => {
             out[0] =

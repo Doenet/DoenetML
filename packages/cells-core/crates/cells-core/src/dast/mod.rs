@@ -688,7 +688,10 @@ impl Dast {
             self.named_among(names, name)
         };
         match at {
-            Some(at) => Some(AttrId::from_index(start as usize + at)),
+            Some(at) => {
+                let at = self.in_its_own_case(n, names, at);
+                Some(AttrId::from_index(start as usize + at))
+            }
             None if name == "name" || is_extend_attr(name) => None,
             None => self.attr_peek(self.attrs_of.get(n)?, name),
         }
@@ -709,6 +712,30 @@ impl Dast {
         let of = self.attrs_of.get(n);
         (of.into_iter().flat_map(|of| self.attrs(of)))
             .filter(move |&a| self.attr_peek(n, self.attr_name(a)) == Some(a))
+    }
+
+    /// Of the attributes of `n`, its `names`, that are `names[at]` but for
+    /// case, the one written as the language spells it, which the element
+    /// takes wherever it is written (DIAGNOSTICS-2.8); `at`, the first,
+    /// where none is.
+    fn in_its_own_case(&self, n: NodeId, names: &[StrId], at: usize) -> usize {
+        let name = self.strings.get(names[at]);
+        let again = |&i: &usize| self.is_named(names[i], name);
+        if !(at + 1..names.len()).any(|i| again(&i)) {
+            return at;
+        }
+        (at..names.len())
+            .filter(again)
+            .find(|&i| self.is_as_spelled(n, self.strings.get(names[i])))
+            .unwrap_or(at)
+    }
+
+    /// Whether `written` is an attribute of element `n` in the language's
+    /// own case.
+    fn is_as_spelled(&self, n: NodeId, written: &str) -> bool {
+        EXTEND_ATTRS.contains(&written)
+            || crate::compile::language_attributes(self.str(n))
+                .is_some_and(|known| known.iter().any(|k| k == written))
     }
 
     /// Where among `names` the first is `name`, ignoring case.
@@ -747,9 +774,16 @@ impl Dast {
 
     /// How many of the spellings of `extend` element `n` writes: more than
     /// one is an error.
+    ///
+    /// One in another case beside the same in its own (`copy="$m"
+    /// Copy="$n"`) is no attribute of the element (DIAGNOSTICS-2.8).
     pub fn extend_attr_count(&self, n: NodeId) -> usize {
-        self.attrs(n)
-            .filter(|&a| is_extend_attr(self.attr_name(a)))
+        EXTEND_ATTRS
+            .iter()
+            .filter(|x| {
+                self.attrs(n)
+                    .any(|a| self.attr_name(a).eq_ignore_ascii_case(x))
+            })
             .count()
     }
 
