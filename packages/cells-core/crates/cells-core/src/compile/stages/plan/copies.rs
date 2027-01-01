@@ -196,7 +196,7 @@ impl<'a> Planning<'a> {
             });
             if names_answer
                 || !matches!(ty.tag(), "number" | "integer" | "math")
-                || !self.rd.reads_an_input(t, scope, d.attr_children(a))
+                || !self.rd.names_what_is_entered(t, scope, d.attr_children(a))
             {
                 continue;
             }

@@ -3901,7 +3901,7 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         nodes: &[NodeId],
     ) -> bool {
-        self.reads_an_input_past(t, scope, nodes, false)
+        self.reads_an_input_past(t, scope, nodes, InputWalk::Any)
     }
 
     /// [`Self::reads_an_input`], but a value a repeat or a sequence gives
@@ -3914,7 +3914,19 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         nodes: &[NodeId],
     ) -> bool {
-        self.reads_an_input_past(t, scope, nodes, true)
+        self.reads_an_input_past(t, scope, nodes, InputWalk::Values)
+    }
+
+    /// [`Self::reads_an_input`], but a value an input is bound to
+    /// (`$x` beside `<mathInput bindValueTo="$x"/>`) is the value it is
+    /// written as, not the input (#5761).
+    pub(in crate::compile) fn names_what_is_entered(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> bool {
+        self.reads_an_input_past(t, scope, nodes, InputWalk::Entered)
     }
 
     /// Whether one of `nodes`, in the scope of element `scope` of template
@@ -3947,9 +3959,10 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         scope: ElemId,
         nodes: &[NodeId],
-        values_only: bool,
+        walk: InputWalk,
     ) -> bool {
         let d = self.dast;
+        let values_only = walk == InputWalk::Values;
         let memo = &self.settled.input_reads;
         let mut seen: Vec<(TemplateId, ElemId)> = Vec::new();
         let mut cut_short = false;
@@ -4029,13 +4042,16 @@ impl<'a> SourceReader<'a> {
                     }
                     // A value an input's `bindValueTo` names whole is what a
                     // reader sets through the input (ATTRIBUTES, DIAGNOSTICS-2.9).
-                    if !values_only && d.macro_path(n).len() == 1 && self.bound_by_input(el) {
+                    if walk == InputWalk::Any
+                        && d.macro_path(n).len() == 1
+                        && self.bound_by_input(el)
+                    {
                         return true;
                     }
                     if el.node == NodeId::NONE || seen.contains(&at) {
                         continue;
                     }
-                    match memo.borrow().get(&(at.0, at.1, values_only)) {
+                    match memo.borrow().get(&(at.0, at.1, walk)) {
                         Some(true) => return true,
                         Some(false) => continue,
                         None => {}
@@ -4055,7 +4071,7 @@ impl<'a> SourceReader<'a> {
         if !cut_short {
             let mut memo = memo.borrow_mut();
             for (t, e) in seen {
-                memo.insert((t, e, values_only), false);
+                memo.insert((t, e, walk), false);
             }
         }
         false

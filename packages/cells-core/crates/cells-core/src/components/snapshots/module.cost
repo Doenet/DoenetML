@@ -9,6 +9,7 @@ an extend of a module copy, and copies of it: cells 18 · essential 0 · constan
 a copy of a copy keeps what the copy was given: cells 103 · essential 0 · constant 103 · instrs 0 · components 50
 the module's own attribute is the content too: cells 13 · essential 0 · constant 13 · instrs 0 · components 13
 a math, from a value its copy names: cells 47 · essential 18 · constant 23 · instrs 6 · components 14
+a number, from a math an input is bound to: cells 26 · essential 7 · constant 14 · instrs 5 · components 11
 an extend of a module can't set its attribute: cells 10 · essential 0 · constant 10 · instrs 0 · components 6
 an attribute its moduleAttributes does not declare is an error: cells 11 · essential 0 · constant 11 · instrs 0 · components 9
 a supplied point replaces the default's coordinates: cells 20 · essential 8 · constant 12 · instrs 0 · components 9
