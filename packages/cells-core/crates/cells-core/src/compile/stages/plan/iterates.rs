@@ -1765,7 +1765,17 @@ impl<'a> Planning<'a> {
                 .iter()
                 .position(|d| d.from == PropFrom::ListLen)
                 .or_else(|| ty.live_len())
-                .or(table.map(|_| 0))
+                // A circle's count; of a curve or a parabola, as many as it
+                // was given.
+                .or_else(|| {
+                    let count = ty.prop_index("numThroughPoints")?;
+                    (!ty.prop_defs()[count].derived).then_some(count)
+                })
+                .map(Ok)
+                .or_else(|| {
+                    let given = table.map(|points| points.len());
+                    given.or_else(|| self.static_points(t, fp)).map(Err)
+                })
         {
             let sel = match table {
                 None => PropSel::At(PropAt::List),
@@ -1779,9 +1789,9 @@ impl<'a> Planning<'a> {
             };
             let index = self.iteration_index(body)?;
             crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
-            let count = match table {
-                Some(points) => Source::constant(points.len() as f64),
-                None => {
+            let count = match len {
+                Err(n) => Source::constant(n as f64),
+                Ok(len) => {
                     let mut counted = base.clone();
                     counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
                     Source::reference(self.ar.push_ref(counted))
