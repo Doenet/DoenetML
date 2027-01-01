@@ -790,6 +790,20 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether property `name` is the count of a `<select>` of one, `e` of
+    /// template `t`: that of the list it shows, as it has none itself
+    /// (CHOICES-1.8, #5613).
+    pub(in crate::compile) fn counts_what_it_shows(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        name: &str,
+    ) -> bool {
+        name.trim() == "numItems"
+            && matches!(self.outlined(t).elems[e.index()].body, Body::Choice(_))
+            && self.selects_one(t, e)
+    }
+
     /// What element `e` of template `t`, a selection, picks where it picks
     /// one: Some of its entries' kind, read from its source through
     /// extends; Some(None) where it picks several, or its kind can't be
@@ -7555,10 +7569,12 @@ impl<'a> SourceReader<'a> {
                     At::Elem(e) if !after_iface => {
                         match self.outlined(cur_t).elems[e.index()].body {
                             Body::Choice(cid)
-                                if self.outlined(cur_t).elems[e.index()]
+                                if (self.outlined(cur_t).elems[e.index()]
                                     .component_type
                                     .prop_index(name)
                                     .is_none()
+                                    || self.counts_what_it_shows(cur_t, e, name)
+                                        && self.iface_step(cid, name, display).is_ok())
                                     && !crate::components::derived::of_every_type(name) =>
                             {
                                 Some(cid)

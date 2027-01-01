@@ -8908,19 +8908,6 @@ variants: [1, 2]
 expect: { showsOf: [{ name: p, shows: "2 2 2 3" }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2 2 2 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5613"
-        reason: "an error at each"
-        fails:
-            - 'after the load (variant 1): p shows'
-            - 'unexpected error doenet-e0106 at "$s.numItems"'
-            - 'unexpected error doenet-e0106 at "$e.numItems"'
-            - 'unexpected error doenet-e0106 at "$c.numItems"'
-            - 'unexpected error doenet-e0106 at "$k.numItems"'
-            - 'after step 1 (reload) (variant 1): p shows'
-            - 'after the load (variant 2): p shows'
-            - 'after step 1 (reload) (variant 2): p shows'
 ```
 
 ```yaml case
@@ -8936,15 +8923,6 @@ expect: { showsOf: [{ name: p, shows: "3 5" }, { name: q, shows: "1" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "2 2" }, { name: q, shows: "4" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2 2" }, { name: q, shows: "4" }] } }
-expectedFailures:
-    cells:
-        ref: "#5613"
-        reason: "an error where a case holds a reference to a list"
-        fails:
-            - 'after the load: q shows'
-            - 'unexpected error doenet-w0104 at "$ee.numItems"'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 2 (reload): q shows'
 ```
 
 ```yaml case
@@ -8982,14 +8960,6 @@ expectedFailures:
         reason: "no warning in the variant that picks the list"
         fails:
             - 'no warning at "$s.numItems"'
-    cells:
-        ref: "#5613"
-        reason: "an error, whichever is picked"
-        fails:
-            - 'after the load: p shows'
-            - 'no warning at "$s.numItems"'
-            - 'unexpected error doenet-e0106 at "$s.numItems"'
-            - 'after step 1 (load): p shows'
 ```
 
 ---

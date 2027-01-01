@@ -120,7 +120,8 @@ impl Outlining<'_> {
         );
         if branches.is_empty()
             || self.tables[at.0.index()].is_box(at.1)
-            || el.component_type.prop_index(name).is_some()
+            || (el.component_type.prop_index(name).is_some()
+                && !self.rd().counts_what_it_shows(at.0, at.1, name))
             || crate::components::derived::of_every_type(name)
             || !matches!(
                 self.rd().iface_step(cid, name, name),

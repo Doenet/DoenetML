@@ -270,13 +270,24 @@ impl Outlining<'_> {
     /// The names an index follows in the DoenetML (`$s[2]`, `$cc.s[2]`),
     /// and those the elements of these names stand for by a reference
     /// alone (`s` of `<group name="g">$s</group>` where `$g[2]` is
-    /// written).
+    /// written). With them, those whose `numItems` is read and which name a
+    /// conditional or a select of one: what the case shown names is counted
+    /// (LISTS-2.4, #5613).
     fn names_indexed(&self) -> HashSet<String> {
         let d = self.dast;
         let mut names: HashSet<String> = HashSet::default();
         for i in 0..d.len() {
             let n = NodeId::from_index(i);
-            if d.kind(n) != NodeKind::Macro || !d.macro_has_index(n) {
+            if d.kind(n) != NodeKind::Macro {
+                continue;
+            }
+            if let [.., of, count] = *d.macro_path(n)
+                && d.strings.get(count).trim() == "numItems"
+                && self.names_one_shown(of)
+            {
+                names.insert(d.strings.get(of).trim().to_string());
+            }
+            if !d.macro_has_index(n) {
                 continue;
             }
             for (part, &name) in d.macro_parts(n).zip(d.macro_path(n)) {
@@ -339,6 +350,14 @@ impl Outlining<'_> {
             names.extend(more);
         }
         names
+    }
+
+    /// Whether an element named `name` shows one of its cases or options.
+    fn names_one_shown(&self, name: StrId) -> bool {
+        self.settled.choices.iter().any(|def| {
+            let el = &self.outlined(def.at.0).elems[def.at.1.index()];
+            el.name == name && (def.reactive || def.num_to_select == Some(1))
+        })
     }
 
     /// Whether element `e` of template `t` is written directly in a
