@@ -4220,7 +4220,10 @@ impl Outlining<'_> {
             && let Typed::Is(crate::components::PropType::Is(rt)) =
                 self.rd().ref_type(&self.ar, t, p)
             && let referent = self.dast.macro_written(self.ar.refs[p.index()].node)
-            && !referent.ends_with(".label")
+            // A label a component has of its own, with no `<label>` written
+            // (`labelIsName`), is a prop: its text (INHERITANCE-1.9).
+            && let own_label = referent.ends_with(".label")
+            && (!own_label || self.ar.refs[p.index()].prop.is_some())
             && let of = self.rd().ref_target(&self.ar, t, p)
             // Named whole, it is what it names, not what that reads as.
             && (self.ar.refs[p.index()].prop.is_some()
@@ -4228,8 +4231,10 @@ impl Outlining<'_> {
                 || matches!(of, Ok((Some(of), _)) if of == rt))
         {
             if rt.plays(Role::TextValue)
-                && matches!(of, Ok((Some(of), _)) if of == component_type)
-                && referent.ends_with(".value")
+                && (own_label
+                    || referent.ends_with(".label.value")
+                    || matches!(of, Ok((Some(of), _)) if of == component_type)
+                        && referent.ends_with(".value"))
             {
                 self.expanded.insert((t, e));
                 self.copy_value_named_in_cases(t, e, p, Role::TextValue.ty(), StrId::NONE)?;

@@ -171,3 +171,56 @@ fn a_repeat_from_a_property_of_a_pick_is_one_error_at_the_tag() {
     assert_eq!(codes(&of("hidden")), ["doenet-e0071"]);
     assert_eq!(codes(&of("nope")), ["doenet-w0104"]);
 }
+
+/// The label a point has from its name is a label, with no `<label>` written
+/// to copy: one made from it shows its text and follows it (INHERITANCE-1.9).
+#[test]
+fn a_label_is_made_from_the_one_a_name_gives() {
+    let src = r#"<graph><point name="A" labelIsName/><point name="B" extend="$A"/></graph>
+        <textInput name="t">$A.label</textInput><textInput name="u">$B.label</textInput><p name="q"><label extend="$B.label"/></p>
+        <p name="p"><label name="l" extend="$A.label"/>|<label copy="$A.label"/>|<label extend="$l"/>|<label extend="$A.label.value"/></p>"#;
+    let mut doc = load(src).unwrap();
+    assert!(codes(src).is_empty());
+    assert_eq!(text(&doc, "p"), "A|A|A|A");
+    type_text(&mut doc, "t", "R");
+    assert_eq!(text(&doc, "p"), "R|A|R|R");
+    assert_eq!(text(&doc, "q"), "R");
+    type_text(&mut doc, "u", "S");
+    assert_eq!(text(&doc, "p"), "S|A|S|S");
+    assert_eq!(text(&doc, "q"), "S");
+}
+
+fn type_text(doc: &mut cells_core::Document, name: &str, s: &str) {
+    let input = doc.resolve_path(name).unwrap();
+    let id = doc.typed_text(s);
+    doc.act(input, "updateImmediateValue", &[id]);
+    doc.act(input, "updateValue", &[]);
+}
+
+/// So is that of every other object with a label, and a `<text>` is made
+/// from it too.
+#[test]
+fn a_label_or_a_text_is_made_from_the_name_any_object_shows() {
+    for (tag, attrs) in [
+        ("point", ""),
+        ("line", r#"through="(0,0) (1,1)""#),
+        ("lineSegment", ""),
+        ("ray", ""),
+        ("vector", ""),
+        ("circle", ""),
+        ("polygon", r#"vertices="(0,0) (1,1) (2,0)""#),
+        ("polyline", r#"vertices="(0,0) (1,1) (2,0)""#),
+        ("triangle", ""),
+        ("rectangle", ""),
+        ("parabola", ""),
+        ("curve", r#"through="(0,0) (1,1)""#),
+        ("angle", r#"through="(0,1) (0,0) (1,0)""#),
+    ] {
+        let src = format!(
+            r#"<graph><{tag} name="A" labelIsName {attrs}/></graph>
+            <p name="p"><label extend="$A.label"/>|<text extend="$A.label"/></p>"#
+        );
+        assert!(codes(&src).is_empty(), "{tag}: {:?}", codes(&src));
+        assert_eq!(text(&load(&src).unwrap(), "p"), "A|A", "{tag}");
+    }
+}
