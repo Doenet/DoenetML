@@ -1627,3 +1627,24 @@ fn a_name_through_a_group_of_a_list_made_from_another() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(common::text(&doc, "p"), "(1, 2) (1, 2) 1 2 2");
 }
+
+/// A list made from a name in a choice's branches that is a sequence there,
+/// of a count the DoenetML fixes, holds its entries (REFERENCES-2.2), as
+/// `<list>$cc.z</list>` does: before its own, and cut by its `maxNumber`.
+#[test]
+fn a_list_made_from_a_sequence_named_in_a_choices_branch_holds_its_entries() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><sequence name="z" length="3"/></case><else><sequence name="z" from="4" to="6"/></else></conditionalContent>
+<select name="s"><option><sequence name="z" type="letters" length="3"/></option></select>
+<p name="p"><list name="w" extend="$cc.z"/>|$w[2]|$w.numItems</p>
+<p name="q"><list name="v" extend="$cc.z">7</list>|$v.numItems|<list extend="$cc.z" maxNumber="2"/></p>
+<p name="r"><list name="u" extend="$s.z"/>|$u[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "4, 5, 6|5|3");
+    assert_eq!(text(&doc, "q"), "4, 5, 6, 7|4|4, 5");
+    assert_eq!(text(&doc, "r"), "a, b, c|b");
+    set_unchecked(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1, 2, 3|2|3");
+    assert_eq!(text(&doc, "q"), "1, 2, 3, 7|4|1, 2");
+}

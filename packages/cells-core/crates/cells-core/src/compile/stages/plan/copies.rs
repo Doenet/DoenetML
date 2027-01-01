@@ -1806,6 +1806,19 @@ impl<'a> Planning<'a> {
             let node = self.ar.refs[p.index()].node;
             let record = match kind {
                 ChildrenKind::List if adds => {
+                    // Named in a choice's branch, its entries are those a
+                    // reference to it whole gives (`$s.z`).
+                    let mut whole = self.ar.refs[p.index()].clone();
+                    let p = match whole.prop {
+                        Some(rp)
+                            if matches!(whole.steps.last(), Some(Step::Iface(..)))
+                                && rp.of.default_sel() == Some(rp.sel) =>
+                        {
+                            whole.prop = None;
+                            self.ar.push_ref(whole)
+                        }
+                        _ => p,
+                    };
                     record.with_entries_first(vec![record::ListPiece::Reference(p)])
                 }
                 _ => record
