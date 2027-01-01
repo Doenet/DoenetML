@@ -1537,6 +1537,16 @@ impl Outlining<'_> {
                 items.push(x);
                 continue;
             }
+            // A repeat whose iterations each hold several: each is one item,
+            // content (LISTS-2.11, #3732).
+            if let Some((rt, x)) = (self.ar.refs[p.index()].prop.is_none())
+                .then(|| rd.static_target(&self.ar, t, p))
+                .flatten()
+                && self.repeats_several(rt, x)
+            {
+                items.push(rd.outlined(rt).elems[x.index()].component_type);
+                continue;
+            }
             // The items a component makes, by their name on it (a
             // `<regularPolygon>`'s `$rp.vertices`, CORE-REQUESTS row 230).
             if let Some(x) = rd.names_all_items(&self.ar, t, p) {
@@ -2496,13 +2506,25 @@ impl Outlining<'_> {
         let &Body::Repeat { template } = &row.body else {
             return false;
         };
-        if row.component_type.is_input() {
+        if row.component_type.is_input() || self.repeats_several(t, k) {
             return false;
         }
         let elems = &self.outlined(template).elems;
         (elems.iter()).any(|el| matches!(el.body, Body::Repeat { .. } | Body::Collect { .. }))
             || matches!(self.only_child(template), Some(Child::Elem(x))
                 if self.is_a_collection(&elems[x.index()]))
+    }
+
+    /// Whether element `k` of template `t` is a repeat whose iterations each
+    /// hold several components: one item each, whatever they are.
+    fn repeats_several(&self, t: TemplateId, k: ElemId) -> bool {
+        let row = &self.outlined(t).elems[k.index()];
+        let &Body::Repeat { template } = &row.body else {
+            return false;
+        };
+        let held = |c: &&Child| matches!(c, Child::Elem(_)) && !self.rd().uncounted(template, c);
+        !row.component_type.is_input()
+            && self.outlined(template).children.iter().filter(held).count() > 1
     }
 
     /// The one child of template `t`, spaces aside.

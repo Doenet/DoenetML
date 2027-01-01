@@ -6019,13 +6019,6 @@ expectedFailures:
         reason: "no comma between the two items"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#3732"
-        reason: "the reference is refused as a list of lists"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-list-of-lists at "$r"'
 ```
 
 ```yaml case
