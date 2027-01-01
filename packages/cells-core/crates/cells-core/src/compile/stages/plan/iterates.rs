@@ -1241,18 +1241,11 @@ impl<'a> Planning<'a> {
             }
             return self.plan_object_refs(t, e, sub, body[0].component_type, refs);
         }
-        // One number, text or boolean: one item, as a literal list's
-        // reference is (REPEATS-2.1).
+        // One math, a tuple too, number, text or boolean: one item, as a
+        // literal list's reference is (REPEATS-2.1). A list input's maths
+        // are an item each.
         // So is each response of an answer's record of several (#3706).
-        let one_value = self.ar.refs[fp.index()].prop.is_none()
-            && self.ar.refs[fp.index()].entries.is_empty()
-            && self
-                .rd
-                .static_target(&self.ar, t, fp)
-                .is_some_and(|(rt, re)| {
-                    let ty = self.rd.referent_row(rt, re).component_type;
-                    super::repeat_literal::one_value_kind(ty).is_some()
-                });
+        let one_value = self.rd.names_one_value(&self.ar, t, fp);
         // So is each entry of one list by an index (`$r[2]`).
         let indexed_list = self
             .names_indexed_list(t, fp)
@@ -1602,22 +1595,24 @@ impl<'a> Planning<'a> {
         let (rt, re) = target
             .or_else(|| self.lists_by_index(t, fp).first().copied())
             .or_else(|| self.points_by_index(t, fp))
-            .or_else(|| self.lists_declared(fp)?.first().copied())?;
+            .or_else(|| self.lists_declared(fp)?.first().copied())
+            .or_else(|| {
+                (self.rd.target_in_iteration(&self.ar, t, fp))
+                    .filter(|&(rt, re)| self.rd.input_holds_a_list(&self.ar, rt, re) == Some(true))
+            })?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let base = self.ar.refs[fp.index()].clone();
         let (_, body) = self.rd.body_rows(t, e)?;
         let item = self.has_item(t, e).then(|| body[0].component_type);
         let spelled = display_of(self.rd.dast, &base);
-        // The value a math or a math input holds (ADR 0041, decision 2):
-        // as many iterations as it has entries, a count that follows the
-        // value, and the item's value entry `i` inside its handle.
+        // The maths a list input holds: as many iterations as there are, a
+        // count that follows its value, and the item's value entry `i`
+        // inside its handle.
         if let Some(sel) = ty
             .handle_sel()
             .filter(|&sel| base.entries.is_empty() && base.prop.is_none_or(|p| p.sel == sel))
         {
-            // A list input's value: its items, one tuple one of them.
-            let list = self.rd.input_holds_a_list(&self.ar, rt, re) == Some(true);
-            let count = ty.prop_index(if list { "numItems" } else { "numDimensions" })?;
+            let count = ty.prop_index("numItems")?;
             let mut counted = base.clone();
             counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
             let count = Source::reference(self.ar.push_ref(counted));
@@ -1632,11 +1627,7 @@ impl<'a> Planning<'a> {
                     index: IndexPlan {
                         terms: vec![IndexTerm::Cell(index, false)],
                     },
-                    width: if list {
-                        EntryIndex::ITEM
-                    } else {
-                        EntryIndex::IN_HANDLE
-                    },
+                    width: EntryIndex::ITEM,
                 });
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 plan.node = NodeId::NONE;

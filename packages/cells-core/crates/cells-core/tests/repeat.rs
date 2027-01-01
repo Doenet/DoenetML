@@ -819,12 +819,12 @@ fn a_written_type_types_every_item_of_a_repeat_converting_as_a_list_does() {
     // repeat.type, REPEATS-2.1, LISTS-2.8 (#3826): over a literal list
     // with references and over a list of values, a `type` reads each
     // item as its type, with no error; a boolean beside another type, and
-    // a math's entry as a text, are refused at the repeat, never read as
+    // are refused at the repeat, never read as
     // another value.
     let doc = load(
         r#"<setup><text name="t">5</text><number name="n">3</number>
         <list name="ml" type="math">1/4 3</list><list name="tl" type="text">a b</list>
-        <math name="m">(1/2, 3)</math></setup>
+        <mathInput name="m" list prefill="1/2, 3"/></setup>
         <p name="a"><repeat type="number" for="1 $t" valueName="v"><number>$v+1</number></repeat></p>
         <p name="b"><repeat for="2 $n" type="text" valueName="v">[$v]</repeat></p>
         <p name="c"><repeat for="$ml" type="number" valueName="v">$v</repeat></p>
@@ -854,9 +854,9 @@ fn a_written_type_types_every_item_of_a_repeat_converting_as_a_list_does() {
             .iter()
             .any(|d| d.code == "cells-unsupported" && d.message.contains("type=\"boolean\""))
     );
-    // Each entry of a math as the text it shows (#3826).
+    // Each entry of a list input as the text it shows (#3826).
     let doc = load(
-        r#"<setup><math name="m">(1/2, x)</math></setup><p name="p"><repeat for="$m" type="text" valueName="v">[$v]</repeat></p>"#,
+        r#"<setup><mathInput name="m" list prefill="1/2, x"/></setup><p name="p"><repeat for="$m" type="text" valueName="v">[$v]</repeat></p>"#,
     )
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());

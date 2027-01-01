@@ -312,6 +312,24 @@ impl Outlining<'_> {
                 continue;
             }
             let Some((rt, re)) = rd.static_target(&self.ar, t, p) else {
+                let list = (rd.target_in_iteration(&self.ar, t, p))
+                    .is_some_and(|(rt, re)| rd.input_holds_a_list(&self.ar, rt, re) == Some(true));
+                // One value an iteration holds (`$r[1].m`): one item.
+                if rd.names_one_value(&self.ar, t, p)
+                    && let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m])
+                {
+                    let item = crate::compile::stages::plan::item_type(kind);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                } else if list {
+                    // A list input there: a math for each it holds.
+                    let item = Role::MathValue.ty();
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                    self.index_beside_item(sub);
+                }
                 continue;
             };
             // A list holding a sort or a shuffle alone: each of its items.
@@ -387,7 +405,8 @@ impl Outlining<'_> {
             }
             // One number, text or boolean: one item, of its kind
             // (REPEATS-2.1).
-            if self.ar.refs[p.index()].prop.is_none()
+            let prop = self.ar.refs[p.index()].prop;
+            if prop.is_none_or(|rp| rp.of == ty && Some(rp.sel) == ty.default_sel())
                 && self.ar.refs[p.index()].entries.is_empty()
                 && crate::compile::stages::plan::one_value_kind(ty).is_some()
             {
@@ -545,8 +564,11 @@ impl Outlining<'_> {
             };
             let names_list = match self.ar.refs[p.index()].prop {
                 None => true,
+                // Or by the name of the value a math holds (`$m.value`).
                 Some(rp) => {
-                    rp.of == ty && matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
+                    rp.of == ty
+                        && (matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
+                            || ty.handle_sel() == Some(rp.sel))
                 }
             };
             // Over a shape's points, a point each (#2989).

@@ -690,6 +690,36 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The element reference `p` of template `t` names, or the one of an
+    /// iteration's template it names there (`$r[1].m`).
+    pub(in crate::compile) fn target_in_iteration(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        self.static_target(ar, t, p).or_else(|| {
+            let (ty, at) = self.ref_target(ar, t, p).ok()?;
+            at.filter(|&(rt, re)| ty == Some(self.elem(rt, re).component_type))
+        })
+    }
+
+    /// Whether reference `p` of template `t` names one value whole, a math,
+    /// a number, a text or a boolean, or that value by name (`$m.value`): one
+    /// item of a repeat's `for` (REPEATS-2.1). A list input's maths are an
+    /// item each.
+    pub(in crate::compile) fn names_one_value(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        let Some((rt, re)) = self.target_in_iteration(ar, t, p) else {
+            return false;
+        };
+        let ty = self.elem(rt, re).component_type;
+        plan.entries.is_empty()
+            && (plan.prop).is_none_or(|rp| rp.of == ty && Some(rp.sel) == ty.default_sel())
+            && (crate::compile::stages::plan::one_value_kind(ty).is_some()
+                || ty.handle_sel().is_some() && self.input_holds_a_list(ar, rt, re) != Some(true))
+    }
+
     /// The entries a value counts that reference `p` of template `t` names
     /// whole, by a property (`$t.words`, a choice input's
     /// `$ci.selectedValues`), as a repeat goes over them: the property of
