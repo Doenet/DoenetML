@@ -3407,6 +3407,37 @@ fn check_select(
     if !def.weights_at.is_empty() {
         k.weights.push((cid, weights.clone()));
     }
+    // Options that name variants are all picked in the variants they name,
+    // so the count has to be how many name each, whatever it is drawn as
+    // (CHOICES-2.5, #5394). A literal one is checked with the variants.
+    for variant in def.for_variants.iter().flatten() {
+        let options = (def.for_variants.iter()).filter(|names| names.contains(variant));
+        let options = options.count();
+        let exact = match r.as_point() {
+            Some(_) => r,
+            None => k.range_over_combinations(port).unwrap_or(r),
+        };
+        match exact.as_point() {
+            Some(v) if v == options as f64 => {}
+            Some(_) => {
+                return Err(Error::SelectVariantOptionCount {
+                    variant: variant.clone(),
+                    options,
+                    num_to_select: num,
+                });
+            }
+            None => {
+                return Err(domain(
+                    format!(
+                        "it has {options} options for the variant `{variant}`, and its numToSelect (\"{}\") is {}",
+                        attr_text(c, node, "numToSelect"),
+                        show(exact)
+                    ),
+                    None,
+                ));
+            }
+        }
+    }
     // Whether the select can draw its picks is a fact about the source,
     // checked here and not when drawing, which a select in a repeat does
     // for every iteration a student adds (ADR 0014).

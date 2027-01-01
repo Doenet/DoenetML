@@ -57,6 +57,14 @@ spec! {
         diagnostics["doenet-e0070"]
     }
 
+    // CHOICES-2.5: with options that name variants, the count is how many
+    // name each, at every value it can take (#5394).
+    case "a numToSelect that varies beside options that name variants is refused" {
+        doenet r#"<variantControl numVariants="2" variantNames="a b"/><selectFromSequence name="n" from="1" to="2"/>
+                  <p><select numToSelect="$n"><option selectForVariants="a b">u</option><option selectForVariants="a b">v</option></select></p>"#;
+        diagnostics["doenet-e0073"]
+    }
+
     // One that differs and that its options cover picks as many (ADR 0129).
     case "a numToSelect that some iteration can't draw is refused" {
         doenet r#"<repeatForSequence length="4" indexName="i">
