@@ -4109,11 +4109,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<repeat extend=\"$outer[$k].inner\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<repeat extend=\"$outer[$k].inner\"/>"'
 ```
 
 ```yaml case

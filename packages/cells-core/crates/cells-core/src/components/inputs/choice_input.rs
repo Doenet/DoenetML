@@ -657,15 +657,11 @@ fn inline_shows(ctx: &PlanCtx<'_, '_>) -> Result<()> {
 /// `bindValueTo`, its `preselectChoice` and every `preSelect`, as the
 /// binding decides; else a `preselectChoice` a `preSelect` wins over, and
 /// in an input that chooses one in written order, each `preSelect` after
-/// the first. A `preselectChoice` the DoenetML fixes at a place naming no
+/// the first, in a shuffled one too: which one the variant's order leaves
+/// chosen differs, and a diagnostic is the same in every variant
+/// (DIAGNOSTICS-1.1). A `preselectChoice` the DoenetML fixes at a place naming no
 /// choice does nothing, a warning too.
-fn preselect_warnings(
-    ctx: &mut PlanCtx<'_, '_>,
-    attrs: &Attrs,
-    choices: &[Inner],
-    multiple: bool,
-    shuffled: bool,
-) {
+fn preselect_warnings(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, choices: &[Inner], multiple: bool) {
     let pre: Vec<usize> = attrs
         .choices
         .iter()
@@ -676,7 +672,7 @@ fn preselect_warnings(
     let written = attrs.preselectChoice.is_some();
     let ignored_pre: &[usize] = match () {
         _ if attrs.bindValueTo.is_some() => &pre,
-        _ if multiple || shuffled || pre.is_empty() => &[],
+        _ if multiple || pre.is_empty() => &[],
         _ => &pre[1..],
     };
     for &j in ignored_pre {
@@ -1411,7 +1407,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .iter()
         .position(|m| super::choice::Attrs::of(&m.record).preSelect)
         .filter(|_| !permuted);
-    preselect_warnings(ctx, &attrs, &choices, multiple, permuted);
+    preselect_warnings(ctx, &attrs, &choices, multiple);
     // In a shuffled or sorted input, the first `preSelect` choice shown
     // (choiceInput.preselect): at each place, the place where the choice
     // shown there is written so, else past every place; the least, past

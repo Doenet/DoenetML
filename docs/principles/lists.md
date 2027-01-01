@@ -14412,15 +14412,6 @@ expectedFailures:
             - 'after step 2 (click): no info at "$l[3]"'
             - 'after step 3 (drag): no info at "$l[3]"'
             - 'after step 4 (click): no info at "$l[3]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "$l[3]"'
-            - 'after step 1 (click): no info at "$l[3]"'
-            - 'after step 2 (click): no info at "$l[3]"'
-            - 'after step 3 (drag): no info at "$l[3]"'
-            - 'after step 4 (click): no info at "$l[3]"'
 ```
 
 ```yaml case

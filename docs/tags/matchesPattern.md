@@ -236,26 +236,6 @@ expectedFailures:
         reason: "read with no warning"
         fails:
             - 'no warning at "$a.patternMatch3"'
-    cells:
-        ref: "#5180"
-        reason: "an info at an entry read only where the pattern matches"
-        fails:
-            - 'after the load: unexpected info doenet-i0054 at "$a.patternMatches[1]"'
-            - 'after the load: unexpected info doenet-i0054 at "$a.patternMatches[2]"'
-            - 'after the load: unexpected info doenet-i0054 at "$b.patternMatches[1]"'
-            - 'after the load: unexpected info doenet-i0054 at "$b.patternMatches[2]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[1]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[2]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[1]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[2]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[1]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[2]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[1]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[2]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[1]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[2]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[1]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[2]"'
 ```
 
 ### matchesPattern.parameters: `parameters` names the placeholders, each matching the same math wherever it stands

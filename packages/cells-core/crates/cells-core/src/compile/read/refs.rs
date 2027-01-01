@@ -3176,10 +3176,9 @@ impl<'a> SourceReader<'a> {
                         written()
                     ),
                     // Past what one of the cases holds there.
-                    _ if self.some_case_is_shorter(t, scope, m) => format!(
-                        "'${}' names nothing while the case shown holds fewer: it shows a blank then",
-                        written()
-                    ),
+                    _ if let Some(when) = self.some_case_is_shorter(t, scope, m) => {
+                        format!("'${}' names nothing {when}", written())
+                    }
                     // A math that is one number, whatever number a reader
                     // or the variant makes it.
                     (None, [Step::Elem(x)], false) if self.one_number_given(rt, *x) => format!(
@@ -3315,7 +3314,8 @@ impl<'a> SourceReader<'a> {
                                 .prop
                                 .as_ref()
                                 .is_some_and(|p| p.name() == "patternMatches")
-                            && self.matches_from_input(rt, *x) =>
+                            && self.matches_from_input(rt, *x)
+                            && !self.shown_while_it_holds(t, scope, rt, *x, m) =>
                     {
                         format!(
                             "'${}' names nothing while there are fewer matches, and what is matched is what a reader enters: it shows a blank then",
@@ -3399,6 +3399,36 @@ impl<'a> SourceReader<'a> {
         [d.children(node), attr("pattern"), attr("parameters")]
             .iter()
             .any(|nodes| self.reads_an_input(t, scope, nodes))
+    }
+
+    /// Whether reference `m`, in the scope of element `scope` of template
+    /// `t`, is in the content of a `<case>` shown only while
+    /// `<matchesPattern>` `x` of `rt` matches (`<case condition="$a">`): a
+    /// reader never sees what it is otherwise (DIAGNOSTICS-2.9, #5180).
+    fn shown_while_it_holds(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        rt: TemplateId,
+        x: ElemId,
+        m: NodeId,
+    ) -> bool {
+        let d = self.dast;
+        fn holds(d: &crate::dast::Dast, n: NodeId, m: NodeId, depth: u32) -> bool {
+            n == m || depth < 64 && d.children(n).iter().any(|&k| holds(d, k, m, depth + 1))
+        }
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.str(n) == "case"
+                && d.attr(n, "condition")
+                    .and_then(|a| self.single_macro(a))
+                    .is_some_and(|c| {
+                        matches!(d.macro_path(c), &[name]
+                            if matches!(self.lookup_in_doc(t, scope, name, 0, c), Ok(Some((hops, e)))
+                                if self.template_up(t, hops) == rt && e == x))
+                    })
+                && holds(d, n, m, 0)
+        })
     }
 
     /// How many entries list `x` of template `t` has whatever a reader
@@ -3936,7 +3966,10 @@ impl<'a> SourceReader<'a> {
             NodeKind::Element => {
                 matches!(d.str(n), "math" | "number")
                     && d.copy_kind(n).is_none()
-                    && self.names_a_value_an_input_sets(t, scope, d.children(n))
+                    && (self.names_a_value_an_input_sets(t, scope, d.children(n))
+                        // Or one an input is bound to itself.
+                        || (self.outlined(t).elems.iter())
+                            .any(|el| el.node == n && self.bound_by_input(el)))
             }
             _ => false,
         })
@@ -4360,12 +4393,19 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// Whether reference `m` is in an attribute an action reads as it is done;
+    /// what an action waits for (`triggerWhenObjectsClicked="$l[3]"`) isn't.
     fn in_action_attr(&self, m: NodeId) -> bool {
         let d = self.dast;
         NodeId::below(d.len()).any(|n| {
             d.kind(n) == NodeKind::Element
                 && matches!(d.str(n), "updateValue" | "callAction" | "triggerSet")
-                && d.attrs(n).any(|a| d.attr_children(a).contains(&m))
+                && d.attrs(n).any(|a| {
+                    d.attr_children(a).contains(&m)
+                        && !["triggerWhenObjectsClicked", "triggerWhenObjectsFocused"]
+                            .iter()
+                            .any(|w| d.attr_name(a).eq_ignore_ascii_case(w))
+                })
         })
     }
 

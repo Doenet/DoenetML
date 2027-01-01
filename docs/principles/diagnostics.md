@@ -2611,11 +2611,6 @@ expectedFailures:
             - 'after the load (variant 1): no info at "$s.g[2]"'
             - 'unexpected warning doenet-w0100 at "$e[2]"'
             - 'unexpected warning doenet-w0100 at "$d[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info where a pick decides it"
-        fails:
-            - 'no info at "$s.g[2]"'
 ```
 
 ```yaml case
@@ -2844,11 +2839,6 @@ expectedFailures:
             - 'after the load: no error at "$f[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: no error at "<updateValue target=\"$P\" newValue=\"(3,4)\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info where a reader could leave the point with no position"
-        fails:
-            - 'after the load: no info at "<point fixLocation>(<math name=\"c\">5</math>,1)</point>"'
 ```
 
 ```yaml case

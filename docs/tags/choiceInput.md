@@ -719,11 +719,6 @@ expectedFailures:
             - 'after the load (variant 1): no warning at "preSelect"'
             - 'after the load (variant 2): no warning at "preSelect"'
             - 'after the load (variant 3): no warning at "preSelect"'
-    cells:
-        ref: "#5180"
-        reason: "which preSelect is ignored follows the order drawn at the load, and there is no warning (the choice made is right)"
-        fails:
-            - 'no warning at "preSelect"'
 ```
 
 ```yaml case
