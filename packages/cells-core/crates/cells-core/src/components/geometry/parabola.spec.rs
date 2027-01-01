@@ -36,7 +36,8 @@ spec! {
                   <text name="a">$pa.a, $pa.b, $pa.c|$pa.vertex|$pa.equation</text>
                   <text name="b">$pb.a|$pb.vertex</text>
                   <text name="c">$pc.a|$pc.equation</text>"#;
-        diagnostics["cells-parabola-above", "cells-parabola-above"]
+        // The last is an info: a reader can drag its points apart.
+        diagnostics["cells-parabola-above", "cells-parabola-above", "cells-parabola-may-be-above"]
         expect {
             "a.value" = "＿, ＿, ＿|(＿, ＿)|＿",
             "b.value" = "＿|(＿, ＿)",

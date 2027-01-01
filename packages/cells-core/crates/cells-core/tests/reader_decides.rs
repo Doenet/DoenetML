@@ -62,8 +62,9 @@ fn an_attribute_from_an_input_is_an_info_at_load() {
 
 /// A segment's `midpointOffset` a reader can make no number, and a
 /// parabola's points a reader can stand above one another, are infos at
-/// load; points only free drags move, and a slider of numbers, give none
-/// (lineSegment.md, parabola.no-parabola, DIAGNOSTICS-2.9, #5180).
+/// load, as are dragged points that stand so at the load; a slider of
+/// numbers gives none (lineSegment.md, parabola.no-parabola,
+/// DIAGNOSTICS-2.9, #5180).
 #[test]
 fn a_shape_a_reader_can_leave_blank_is_an_info_at_load() {
     let cases: [(&str, &[&str]); 4] = [
@@ -84,7 +85,8 @@ fn a_shape_a_reader_can_leave_blank_is_an_info_at_load() {
         ),
         (
             r#"<graph><point name="A">(1,2)</point><point name="B">(1,3)</point><parabola through="$A $B"/></graph>"#,
-            &[],
+            // Above one another at the load (#3949).
+            &["through"],
         ),
     ];
     for (src, want) in cases {
