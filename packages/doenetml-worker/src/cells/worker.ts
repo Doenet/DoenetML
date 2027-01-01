@@ -22,7 +22,14 @@ import type {
     DoenetCoreWorker,
     LoadedVariant,
 } from "../coreWorkerInterface";
-import { CellsSession, provideCellsWasmModule, theCore } from "./session";
+import { DocumentClock } from "./documentClock";
+import {
+    actionResponse,
+    type CellsActionResponse,
+    CellsSession,
+    provideCellsWasmModule,
+    theCore,
+} from "./session";
 import {
     type DisplayFlags,
     type ForceFlags,
@@ -395,6 +402,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             this._cancelThrottle();
             const args = { variantIndex };
             const root = await this._cells.load(args?.variantIndex);
+            this._documentClock.start(this._cells.loadResult?.nextWakeAt);
             if (this._cells.unrestorable !== null) {
                 this._restore = "unrestorable";
             } else if (this._restore === "unrestorable") {
@@ -479,6 +487,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const matchesBefore =
                 this._cells.bridge && matchesOf(this._cells.bridge, action);
             const { response, result } = this._cells.dispatch(action, current);
+            if (result) {
+                this._documentClock.next(result.nextWakeAt);
+                response.wakeIn = this._documentClock.wakeIn();
+            }
             if (entry && current() && this._cells.bridge) {
                 const event = inputEvent(this._cells.bridge, action, before, {
                     value: value(),
@@ -966,6 +978,32 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     // --- The clock (`setTime` at `nextWakeAt`, ADR 0116) -------------------
+
+    _documentClock = new DocumentClock();
+
+    /**
+     * Tell the document the time, if it needs it now: each running animation
+     * steps, whether or not it is drawn. Answered with what changed and with
+     * how long until the next call (`wakeIn`), which the viewer makes, as
+     * each action is; the first once the document is loaded.
+     */
+    advanceClock(): Promise<CellsActionResponse> {
+        return this._run(() => {
+            const time = this._documentClock.due();
+            let response: CellsActionResponse = { payload: {} };
+            if (time !== null) {
+                const result = this._cells.call("tell the time", (doc) =>
+                    doc.setTime(time),
+                );
+                this._documentClock.next(result.nextWakeAt);
+                const submitted = this._recordSubmissions(result);
+                if (result.snapshotChanged) this._afterTick(submitted);
+                response = actionResponse(result);
+            }
+            response.wakeIn = this._documentClock.wakeIn();
+            return response;
+        });
+    }
 
     /** Whether this worker keeps the document's time: for a document
      * loaded with `loadDocument`. */

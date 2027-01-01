@@ -2,6 +2,7 @@ import * as Comlink from "comlink";
 import { type RefusalNote, refusalNotes } from "../../refusal-notes";
 import { cidFromText } from "@doenet/utils";
 import { createLoggingAsyncThunk } from "../../hooks";
+import type { ActionResponse } from "@doenet/doenetml-worker-rust";
 import type {
     CoreAction,
     DoenetCoreWorker,
@@ -188,6 +189,79 @@ function savedStateOutcome(
             older: OLDER_WORK.has(restore),
         }),
     );
+}
+
+/** The cells worker's response to a call (`CellsActionResponse`), not in the
+ * shared worker interface. */
+type Updates = ActionResponse & {
+    refusedRequests?: RefusalNote[];
+    wakeIn?: number | null;
+};
+
+/** Put what a call changed in the store. */
+function takeUpdates(
+    dispatch: (action: any) => unknown,
+    instance: DoenetInstance,
+    updates: Updates,
+) {
+    // An action that changed nothing on screen (an Enter that committed
+    // what the core already had) is no store update: every rendered
+    // element's selector would run for nothing.
+    if (Object.keys(updates.payload).length > 0) {
+        dispatch(_dastReducerActions.processElementUpdates(updates.payload));
+    }
+    // What it refused, told at the element for a moment, and kept nowhere
+    // (ADR 0120 step D).
+    const refused = updates.refusedRequests;
+    if (refused?.length) refusalNotes(instance).show(refused);
+    keepClock(dispatch, instance, updates);
+}
+
+/** How long a document that waits for the saved work is left before it is
+ * asked again whether it may run, in ms. */
+const CLOCK_HELD_MS = 100;
+
+/**
+ * Tell the document the time once `wakeIn` ms have passed, and go on as each
+ * answer says, so that its animations run whether or not they are drawn
+ * (ADR 0116): one may be hidden, in a closed hint or on another page. The
+ * core says with each answer when it next needs the time (`wakeIn`), null
+ * for not at all; an answer without it says nothing of the time. The next
+ * step waits for the answer to the last, so steps never queue up. None while
+ * the document waits for the saved work.
+ */
+function keepClock(
+    dispatch: (action: any) => unknown,
+    instance: DoenetInstance,
+    { wakeIn }: { wakeIn?: number | null },
+) {
+    if (wakeIn === undefined) return;
+    instance.cancelClock?.();
+    if (wakeIn === null) return;
+    const generation = instance.loadGeneration;
+    const timer = setTimeout(async () => {
+        instance.cancelClock = undefined;
+        const worker = instance.worker as unknown as
+            { advanceClock?: () => Promise<Updates> } | undefined;
+        if (!worker?.advanceClock || isStaleLoad(instance, generation)) return;
+        if (!takesAction(instance, "advanceAnimation")) {
+            keepClock(dispatch, instance, { wakeIn: CLOCK_HELD_MS });
+            return;
+        }
+        try {
+            const updates = await worker.advanceClock();
+            if (isStaleLoad(instance, generation)) return;
+            takeUpdates(dispatch, instance, updates);
+        } catch (e) {
+            if (isStaleLoad(instance, generation)) return;
+            enterErrorState(dispatch, instance);
+            console.warn("Error while telling the document the time", e);
+        }
+    }, wakeIn);
+    instance.cancelClock = () => {
+        clearTimeout(timer);
+        instance.cancelClock = undefined;
+    };
 }
 
 export const coreThunks = {
@@ -386,6 +460,7 @@ export const coreThunks = {
             // Restored, or none to restore (#5943).
             endLoadingHold(instance);
             dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
+            keepClock(dispatch, instance, { wakeIn: 0 });
             await dispatch(
                 coreThunks._reportLoad({
                     diagnostics: flatDast.diagnostics ?? [],
@@ -493,21 +568,7 @@ export const coreThunks = {
                 ) {
                     return;
                 }
-                // An action that changed nothing on screen (an Enter that
-                // committed what the core already had) is no store update:
-                // every rendered element's selector would run for nothing.
-                if (Object.keys(updates.payload).length > 0) {
-                    dispatch(
-                        _dastReducerActions.processElementUpdates(
-                            updates.payload,
-                        ),
-                    );
-                }
-                // What it refused, told at the element for a moment, and
-                // kept nowhere (the cells worker's response; ADR 0120 step D).
-                const refused = (updates as { refusedRequests?: RefusalNote[] })
-                    .refusedRequests;
-                if (refused?.length) refusalNotes(instance).show(refused);
+                takeUpdates(dispatch, instance, updates);
             } catch (e) {
                 enterErrorState(dispatch, instance);
                 console.warn("Error while dispatching action", e);
@@ -615,6 +676,7 @@ export const coreThunks = {
                         ),
                     );
                 }
+                keepClock(dispatch, instance, updates as Updates);
             } catch (e) {
                 enterErrorState(dispatch, instance);
                 console.warn("Error while submitting all answers", e);

@@ -137,9 +137,12 @@ export type RefusalNote = {
 };
 
 /** A renderer action's response from the cells worker: the worker
- * interface's, with what the call refused. */
+ * interface's, with what the call refused, and how long until the document
+ * next needs the time (`DocumentClock`), in ms, null for not at all: the
+ * viewer calls `advanceClock` then. */
 export type CellsActionResponse = ActionResponse & {
     refusedRequests?: RefusalNote[];
+    wakeIn?: number | null;
 };
 
 /** A call's changes to the tree as a renderer action's updates, in the

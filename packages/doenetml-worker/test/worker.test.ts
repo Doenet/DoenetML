@@ -2141,6 +2141,82 @@ describe("the core API's calls", () => {
     });
 });
 
+/** The clock a viewer's timer keeps (`advanceClock`, ADR 0116). */
+describe("the clock of a viewer that sends renderer actions", () => {
+    const SOURCE = `<number name="n">1</number>
+<section hide><animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="100"/></section>
+<callAction name="go" target="$a" actionName="startAnimation"/>`;
+    let now = 0;
+    beforeEach(() => {
+        now = 5000;
+        vi.spyOn(performance, "now").mockImplementation(() => now);
+    });
+    afterEach(() => void vi.restoreAllMocks());
+
+    /** Press the button, and read each answer's number. */
+    async function running(initialState?: any) {
+        const worker = await start(SOURCE);
+        // So that ending it doesn't close the test's own scope.
+        worker._isHostedCore = true;
+        const reports: any[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({ flags: FLAGS, initialState });
+        const root: any = await worker.returnDast();
+        const id = (name: string) =>
+            root.elements.findIndex((e: any) => e?.name === name);
+        let n = root.elements[id("number")].data.props.text;
+        const step = async () => {
+            const answer: any = await worker.advanceClock();
+            n = answer.payload[id("number")]?.changedState?.text ?? n;
+            return [n, answer.wakeIn];
+        };
+        const go = () =>
+            worker.dispatchAction({
+                component: "callAction",
+                componentIdx: id("callAction"),
+                actionName: "callAction",
+                args: {},
+            }) as Promise<any>;
+        return { worker, step, go, reports };
+    }
+
+    it("steps an animation that is not drawn, each step an interval after the last, however late", async () => {
+        const { worker, step, go } = await running();
+        expect(await step()).toEqual(["1", null]);
+        now = 9000;
+        expect((await go()).wakeIn).toBe(0);
+        expect(await step()).toEqual(["1", 100]);
+        now += 60;
+        expect(await step()).toEqual(["1", 40]);
+        now += 40;
+        expect(await step()).toEqual(["2", 100]);
+        // A step far too late is one step, the next an interval later.
+        now += 5000;
+        expect(await step()).toEqual(["3", 100]);
+        now += 100;
+        expect(await step()).toEqual(["4", 100]);
+        await worker.terminate();
+    });
+
+    it("goes on with one that was running when its state was saved, on a page whose clock is earlier", async () => {
+        const first = await running();
+        await first.go();
+        await first.step();
+        now += 100;
+        expect(await first.step()).toEqual(["2", 100]);
+        await first.worker.saveImmediately();
+        const saved = first.reports.at(-1).state;
+        await first.worker.terminate();
+
+        now = 10;
+        const second = await running(saved);
+        expect(await second.step()).toEqual(["3", 100]);
+        now += 100;
+        expect(await second.step()).toEqual(["4", 100]);
+        await second.worker.terminate();
+    });
+});
+
 /**
  * A student's work round-trips (criterion 4): what each input kind holds
  * after an edit and a submission is reported, and a new viewer loaded

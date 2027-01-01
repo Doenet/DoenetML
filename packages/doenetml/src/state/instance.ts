@@ -73,6 +73,9 @@ export type DoenetInstance = {
     /** Called once when the load running now is overtaken
      * (`startNewLoad`): what is waiting on its worker gives up. */
     onLoadOvertaken?: Set<() => void>;
+    /** Cancels the timer that next tells the document the time
+     * (`keepClock`). */
+    cancelClock?: () => void;
     /** The source the latest load started with (`setSourceAndStartWorker`),
      * which a failed load's empty diagnostics are of (`failLoad`). */
     loadSource?: string;
@@ -108,6 +111,7 @@ export function createDoenetInstance(
 export function startNewLoad(instance: DoenetInstance): number {
     const waiting = instance.onLoadOvertaken;
     instance.onLoadOvertaken = undefined;
+    instance.cancelClock?.();
     instance.loadGeneration++;
     waiting?.forEach((giveUp) => giveUp());
     return instance.loadGeneration;
