@@ -9444,12 +9444,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y","<textList>"]'
             - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
-    cells:
-        ref: "#4653"
-        reason: "the info at a retired `<textList>` names it `<list>`, the tag the parser reads it as"
-        fails:
-            - 'after the load: no info at "<textList><text>x,y</text> z</textList>"'
-            - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
 ```
 
 ```yaml case

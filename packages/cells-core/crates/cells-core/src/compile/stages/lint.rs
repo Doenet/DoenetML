@@ -734,8 +734,18 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             })
         })
     }
-    /// An info at `at` for each of `found`, once: `tag` the list's, as the
-    /// parser left it (a retired `<textList>` is a `<list>`), or none.
+    /// The tag list `n` was written with, where the host has its source: the
+    /// parser makes a retired `<textList>` a `<list>`.
+    fn tag_written(d: &Dast, n: NodeId) -> String {
+        (d.written(n).as_deref())
+            .and_then(|source| source.strip_prefix('<'))
+            .and_then(|rest| rest.split(|c: char| !c.is_alphanumeric()).next())
+            .filter(|tag| crate::components::values::list::retired(tag).is_some())
+            .unwrap_or_else(|| d.str(n))
+            .to_string()
+    }
+    /// An info at `at` for each of `found`, once: `tag` the list's, as it
+    /// was written, or none.
     fn tell(at: NodeId, tag: Option<&str>, found: Vec<String>, out: &mut Vec<Diagnostic>) {
         let mut seen = crate::fx::HashSet::default();
         for entry in found {
@@ -777,7 +787,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     if !without_commas(d, c) {
                         let mut found = Vec::new();
                         entries(d, c, texts, 0, &mut found);
-                        tell(c, Some(tag), found, out);
+                        tell(c, Some(&tag_written(d, c)), found, out);
                     }
                 }
                 None => walk(d, c, shown, out),
