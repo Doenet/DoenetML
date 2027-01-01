@@ -121,13 +121,13 @@ fn a_polygons_similarity_and_dilation_read_back() {
         <p name="p">$a.preserveSimilarity $a.allowDilation, $b.preserveSimilarity $b.allowDilation, $c.preserveSimilarity $c.allowDilation, $d.preserveSimilarity $d.allowDilation</p>"#,
     )
     .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .all(|d| !d.code.starts_with("cells-")),
-        "{:?}",
-        doc.diagnostics()
-    );
+    // `allowDilation` beside `rigid` is ignored, a warning at it
+    // (polygon.rigid, #5843).
+    let said: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.code.starts_with("cells-"))
+        .map(|d| (d.code, d.attribute.as_deref()))
+        .collect();
+    assert_eq!(said, [("cells-attribute-ignored", Some("allowDilation"))]);
     assert_eq!(
         text(&doc, "p"),
         "false true, true false, true false, true true"
