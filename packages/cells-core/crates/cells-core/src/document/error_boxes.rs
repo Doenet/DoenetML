@@ -155,9 +155,9 @@ impl Document {
             let inside = if *cause == Cause::MadeChild { 1 } else { 0 };
             if let Some(&boxed) = chain.iter().skip(inside).find(|&&a| shown_box(a)) {
                 // One error is one box (DIAGNOSTICS-1.2): a tag not made
-                // for two errors shows two, the others after its own. An
-                // extend that would change what it makes is one box
-                // however much of it is in error (REFERENCES-1.9).
+                // for two errors shows two, the others after its own, an
+                // extend that would change what it makes among them
+                // (REFERENCES-1.9, #5968).
                 let stands = *stands.entry(boxed).or_insert(*i);
                 // One in a math or a number that is an entry of a list of
                 // values: after the list, which draws its entries
@@ -177,9 +177,7 @@ impl Document {
                         }
                     }
                 }
-                let changes_what_it_makes = (self.loaded.diagnostics.get(stands))
-                    .is_some_and(|d| ["doenet-e0056", "doenet-e0057"].contains(&d.code));
-                if stands != *i && !changes_what_it_makes {
+                if stands != *i {
                     for &c in by_node.get(&boxed).into_iter().flatten() {
                         if rendered[c.index()] && self.component_type(c).plays(Role::Refused) {
                             let (at, place) = self.move_out(c, BoxPlace::After, &rendered);

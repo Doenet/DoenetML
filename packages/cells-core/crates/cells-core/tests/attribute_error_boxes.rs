@@ -91,17 +91,34 @@ fn a_tag_not_made_for_two_errors_has_two_boxes() {
     }
 }
 
-/// An extend that would change what it makes is one box, however many of
-/// its attributes are in error (REFERENCES-1.9).
+/// Each thing written in an extend that would change what it makes is an
+/// error of its own, with its box (REFERENCES-1.9, #5968).
 #[test]
-fn an_extend_that_changes_what_it_makes_has_one_box() {
-    let doc = load(
-        r#"<p><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat> <repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat></p>"#,
-    )
-    .unwrap();
-    let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let boxes = (view.tree(&doc).elements.into_values())
-        .filter(|e| matches!(e, Element::Error { .. }))
-        .count();
-    assert_eq!(boxes, 1, "{:?}", doc.diagnostics());
+fn an_extend_that_changes_what_it_makes_has_a_box_for_each_error() {
+    for (extend, n) in [
+        (r#"<repeat extend="$r" for="3"/>"#, 1),
+        (r#"<repeat extend="$r" for="3" valueName="w"/>"#, 2),
+        (
+            r#"<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>"#,
+            3,
+        ),
+        (
+            r#"<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>"#,
+            4,
+        ),
+        (
+            r#"<sampleRandomNumbers extend="$s" numSamples="3" from="5"/>"#,
+            2,
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<sampleRandomNumbers name="s" numSamples="2"/><p><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat> {extend}</p>"#
+        ))
+        .unwrap();
+        let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+        let boxes = (view.tree(&doc).elements.into_values())
+            .filter(|e| matches!(e, Element::Error { .. }))
+            .count();
+        assert_eq!(boxes, n, "{extend}: {:?}", doc.diagnostics());
+    }
 }
