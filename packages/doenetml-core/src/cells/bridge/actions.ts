@@ -234,9 +234,7 @@ const moveLine: Resolver = draggable((t, c, { point1coords, point2coords }) => {
  * switchPoint and switchLine. */
 function switchFlag(prop: string): Resolver {
     return (t, c) => {
-        const switchable = t.attrThrough(c, "switchable");
-        if (switchable === null || switchable.trim().toLowerCase() === "false")
-            return { kind: "none" };
+        if (!isTrue(t, c, "switchable")) return { kind: "none" };
         const cell = cellOf(t, c, prop);
         return {
             kind: "request",
