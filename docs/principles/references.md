@@ -496,9 +496,11 @@ expectedFailures:
         ref: "#4993, #3949"
         reason: "no info at load, and the extend stays empty once the index is back in range"
         fails:
-            - 'no info at "<sequence extend=\"$rs[$n]\"/>"'
-            - 'no info at "$rs[$n]"'
+            - 'after the load: no info at "<sequence extend=\"$rs[$n]\"/>"'
+            - 'after the load: no info at "$rs[$n]"'
             - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): no info at "<sequence extend=\"$rs[$n]\"/>"'
+            - 'after step 2 (typeMath): no info at "$rs[$n]"'
     cells:
         ref: "#3811, #3794"
         reason: "an iteration picked by a value is refused"

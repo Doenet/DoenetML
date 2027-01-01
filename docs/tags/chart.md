@@ -503,7 +503,7 @@ expectedFailures:
         ref: "#2857"
         reason: "an error at the attribute and another at the name"
         fails:
-            - "after the load: unexpected error"
+            - 'after the load: unexpected error doenet-e0104 at "$nope"'
 ```
 
 ## The drawing

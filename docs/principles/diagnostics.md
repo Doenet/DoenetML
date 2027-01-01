@@ -8049,11 +8049,12 @@ steps:
 expectedFailures:
     js:
         ref: "#4674"
-        reason: "infos missing at load, and a warning about a missing component once no case is shown"
+        reason: "no info at $cc.x or $s[2]; once no case is shown, none at $s[3] either, and a warning about a missing component at each index"
         fails:
             - 'no info at "$cc.x"'
             - 'no info at "$s[2]"'
-            - 'no info at "$s[3]"'
+            - 'after step 1 (typeMath): no info at "$s[3]"'
+            - 'after step 2 (typeMath): no info at "$s[3]"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0180 at "$s[2]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0180 at "$s[2]"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0180 at "$s[3]"'
