@@ -4220,6 +4220,12 @@ doenetML: |
     <piecewiseFunction name="pf"><function domain="(-10,0)">-x</function></piecewiseFunction><piecewiseFunction name="pfc" copy="$pf"><function domain="[0,10)">x</function></piecewiseFunction></setup>
     <p name="p">$fr.formula|$gr.formula|$fh.formula|$fl.formula $fl.label|$mp $mc|$$pf(-2) $$pfc(-2) $$pfc(2)</p>
 expect: { showsOf: [{ name: p, shows: "x^{3}|x^{3}|x^{2}|x^{2} L|true false|2 NaN 2" }] }
+expectedFailures:
+    cells:
+        ref: "#5268"
+        reason: "a piecewise function at a number no piece holds is a blank, as piecewiseFunction.pieces says"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case

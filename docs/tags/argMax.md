@@ -107,13 +107,6 @@ expectedFailures:
             - 'after the load: no info at "<argMax>$a</argMax>"'
             - 'after step 1 (typeMath): p shows'
             - 'after step 1 (typeMath): no info at "<argMax>$a</argMax>"'
-    cells:
-        ref: "#2768"
-        reason: "0, with no info"
-        fails:
-            - 'after the load: no info at "<argMax>$a</argMax>"'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): no info at "<argMax>$a</argMax>"'
 ```
 
 ```yaml case

@@ -265,13 +265,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5344, #5094"
-        reason: "the value in another case is read where it comes first, the error is at the one that is read and names the other, and a copy written twice is an error at the whole tag"
+        reason: "the error at the attribute in another case shows its box after the tag, as DIAGNOSTICS-1.2 says"
         fails:
             - "after the load: p shows"
-            - 'after the load: no error at "xmin=\"-3\""'
-            - 'after the load: no error at "Copy=\"$g.xMin\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "xMin=\"1\""'
-            - 'after the load: unexpected error cells-banned at "<math copy=\"$m\" Copy=\"$g.xMin\"/>"'
 ```
 
 ```yaml case
@@ -348,14 +344,6 @@ expect:
         - { level: warning, marks: 'xmin="-3"', quotes: ["`xMin`"] }
         - { level: warning, marks: 'XMAX="7"', quotes: ["`xMax`"] }
         - { level: warning, marks: 'xlabel="t"', quotes: ["`xLabel`"] }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "the bounds and the label are applied with no warning"
-        fails:
-            - 'after the load: no warning at "xmin=\"-3\""'
-            - 'after the load: no warning at "XMAX=\"7\""'
-            - 'after the load: no warning at "xlabel=\"t\""'
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase
@@ -457,25 +445,6 @@ expect:
         - { level: error, marks: $o.righthandside, quotes: ["`$o.rightHandSide`"] }
         - { level: error, marks: $o.righthandside1, quotes: ["`$o.rightHandSides[1]`"] }
         - { level: error, marks: $o.RHS1, quotes: ["`$o.rhss[1]`"] }
-expectedFailures:
-    cells:
-        ref: "#5343, #5344"
-        reason: "five of the errors suggest no name, and three of the spellings are read"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$rp.circumradius"'
-            - 'after the load: no error at "$rp.inradius"'
-            - 'after the load: no error at "$s.valigns"'
-            - 'after the load: no error at "$s.valign2"'
-            - 'after the load: no error at "$f.xscale"'
-            - 'after the load: no error at "$l.coeffvar1"'
-            - 'after the load: no error at "$o.righthandside1"'
-            - 'after the load: no error at "$o.RHS1"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.valigns"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.valign2"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.xscale"'
-            - 'after the load: unexpected error doenet-e0106 at "$o.righthandside1"'
-            - 'after the load: unexpected error doenet-e0106 at "$o.RHS1"'
 ```
 
 ---

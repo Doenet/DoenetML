@@ -84,13 +84,6 @@ expectedFailures:
         reason: "the document doesn't load"
         fails:
             - "does not load: Error: Invalid array length"
-    cells:
-        ref: "#5448"
-        reason: "a polygon with no vertices, and no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "numVertices=\"x\""'
-            - 'after the load: no error at "numSides=\"-3\""'
 ```
 
 ```yaml case
@@ -131,11 +124,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "numSides=\"$n\""'
             - 'after step 2 (typeMath): no info at "numSides=\"$n\""'
             - 'after step 3 (typeMath): Error: The core refused the action "updateValue": Invalid array length'
-    cells:
-        ref: "#5448"
-        reason: "a count that is no number is NaN"
-        fails:
-            - "after step 3 (typeMath): p shows"
 ```
 
 ### regularPolygon.placement: it is placed by its center and its first vertices, and sized by one measure
@@ -189,26 +177,6 @@ expect:
         - { level: warning, marks: 'circumRadius="$r"' }
 expectedFailures:
     js:
-        ref: "#5485"
-        reason: "the polygon is turned half a turn, or not drawn for a negative area, with no diagnostic"
-        fails:
-            - "after the load: renders a: vertices"
-            - "after the load: renders b: vertices"
-            - "after the load: renders c: vertices"
-            - "after the load: renders d: vertices"
-            - "after the load: renders e: vertices"
-            - "after the load: renders f: vertices"
-            - "after the load: renders g: vertices"
-            - "after the load: renders h: vertices"
-            - 'after the load: no error at "circumRadius=\"-2\""'
-            - 'after the load: no error at "radius=\"-2.5\""'
-            - 'after the load: no error at "inRadius=\"-4\""'
-            - 'after the load: no error at "apothem=\"-5\""'
-            - 'after the load: no error at "sideLength=\"-6\""'
-            - 'after the load: no error at "perimeter=\"-7\""'
-            - 'after the load: no error at "area=\"-8\""'
-            - 'after the load: no warning at "circumRadius=\"$r\""'
-    cells:
         ref: "#5485"
         reason: "the polygon is turned half a turn, or not drawn for a negative area, with no diagnostic"
         fails:
@@ -658,18 +626,6 @@ expectedFailures:
             - "after step 4 (typeMath): p shows"
             - "after step 5 (typeMath): p shows"
             - "after step 5 (typeMath): ar shows"
-    cells:
-        ref: "#5485"
-        reason: "a negative measure is its size, turned"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): renders a: vertices'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 3 (typeMath): cr shows'
-            - 'after step 3 (typeMath): renders b: vertices'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 5 (typeMath): p shows'
-            - 'after step 5 (typeMath): ar shows'
 ```
 
 ```yaml case

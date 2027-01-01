@@ -380,12 +380,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-    cells:
-        ref: "#5838"
-        reason: "NaN"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ## Dragging

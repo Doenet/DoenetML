@@ -815,12 +815,6 @@ expectedFailures:
         reason: "a sum has 1 output"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5834"
-        reason: "each has 1 output, and the numerical one is NaN"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ### function.formula-follows: a formula written from a value follows it, and a reload keeps it
@@ -1019,12 +1013,6 @@ doenetML: |
     <p name="p"><number>$$f(0)</number> <number>$$g(1)</number> <number>$$h(2)</number> <number>$$k(2)</number></p><p name="q">$$k(51)</p>
     <p name="r">$f.maxima $f.numMinima|$g.maxima $g.numMinima|$k.maxima $k.numMinima</p>
 expect: { showsOf: [{ name: p, shows: "0.399 1.4 0.054 0.054" }, { name: q, shows: "＿" }, { name: r, shows: "(0, 0.399) 0|(1, 1.4) 0|(0, 0.399) 0" }] }
-expectedFailures:
-    cells:
-        ref: "#4843"
-        reason: "the domain isn't applied"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -1217,12 +1205,6 @@ expectedFailures:
         fails:
             - "after the load: p4 shows"
             - "after the load: p5 shows"
-    cells:
-        ref: "#4843"
-        reason: "the domain is ignored in a formula"
-        fails:
-            - "after the load: p4 shows"
-            - "after the load: p5 shows"
 ```
 
 ```yaml case
@@ -1249,10 +1231,8 @@ expectedFailures:
             - "after the load: r shows"
     cells:
         ref: "#5268"
-        reason: "NaN, not a blank"
+        reason: "the blank is put before the other term of the sum"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
             - "after the load: r shows"
 ```
 
@@ -2119,12 +2099,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "xScale=\"$mi\""'
-            - "after step 2 (typeMath): p shows"
-    cells:
-        ref: "#5837"
-        reason: "a blank"
-        fails:
-            - "after the load: p shows"
             - "after step 2 (typeMath): p shows"
 ```
 
