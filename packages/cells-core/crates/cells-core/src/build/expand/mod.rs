@@ -1543,6 +1543,11 @@ impl<'c> Builder<'c> {
                 Some(p) if el.node == NodeId::NONE => {
                     Some(self.compiled.plans.refs[p.index()].node).filter(|&n| n != NodeId::NONE)
                 }
+                // A conditional in a copied container: the one it is made
+                // again from, a `<feedback>` or not.
+                None if el.node == NodeId::NONE && matches!(el.body, Body::Choice(_)) => {
+                    Some(el.source()).filter(|&n| n != NodeId::NONE)
+                }
                 _ => None,
             };
             let comp =

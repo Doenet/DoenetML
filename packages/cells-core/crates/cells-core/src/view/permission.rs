@@ -82,9 +82,7 @@ impl View {
             return self.flags.solution_display_mode == SolutionDisplayMode::None;
         }
         match doc.component_type(c).tag() {
-            "conditionalContent" => {
-                !self.flags.show_feedback && doc.written_tag(c) == Some("feedback")
-            }
+            "conditionalContent" => !self.flags.show_feedback && doc.is_feedback(c),
             "hint" => !self.flags.show_hints,
             _ => false,
         }

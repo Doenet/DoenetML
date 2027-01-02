@@ -1182,11 +1182,6 @@ const KNOWN: &[(&str, &[&str])] = &[
     // The annotation is drawn, though said to name nothing. Not so there.
     ("annotations/annotation", &["reference"]),
     ("graph/annotations", &["reference"]),
-    // The feedback shows with no heading. Not so there.
-    (
-        "problem/feedback",
-        &["reference", "copied group", "copied module"],
-    ),
     // The button is drawn in the input. Not so there.
     ("problem/answer credit", &["reference"]),
     // A load alone does not settle a style in a case: a session does.

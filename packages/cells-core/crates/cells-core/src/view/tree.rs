@@ -6,7 +6,7 @@ use crate::DiagnosticKind;
 use crate::api::{Child as ApiChild, Element, Severity};
 use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
 
-use super::elements::{Props, check_work_props, contract, is_feedback};
+use super::elements::{Props, check_work_props, contract};
 use super::kinds::{
     BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, UNLISTED, WRAPPED, is,
     shows_items,
@@ -154,7 +154,7 @@ impl View {
             // it would splice in: its items, comma-separated where it is
             // a list.
             let wrapped =
-                is(ty, WRAPPED) && !in_graph && !is_feedback(doc, c) && author_named(doc, c);
+                is(ty, WRAPPED) && !in_graph && !doc.is_feedback(c) && author_named(doc, c);
             // A text that copies a `<label>` holding markup.
             let label_copied = (tag == "text" && !in_graph)
                 .then(|| doc.referent(c))
@@ -589,7 +589,7 @@ impl View {
         }
         // A feedback is drawn while its condition holds, and is then a
         // box of its own; otherwise nothing.
-        let feedback = is_feedback(doc, k);
+        let feedback = doc.is_feedback(k);
         if feedback && r.num(k, "choice") == 0.0 {
             return;
         }
@@ -962,13 +962,13 @@ impl View {
             ApiChild::Element(id) => self.component_of(*id).is_some_and(|c| {
                 let ty = doc.component_type(c);
                 // A composite in a span of its own holds what it shows.
-                if is(ty, WRAPPED) && !crate::view::elements::is_feedback(doc, c) {
+                if is(ty, WRAPPED) && !doc.is_feedback(c) {
                     return self.shows_block(r, c);
                 }
                 // Shapes, drawn only in a graph, show nothing in text to
                 // put a comma between.
                 is(ty, BLOCK | UNLISTED)
-                    || crate::view::elements::is_feedback(doc, c)
+                    || doc.is_feedback(c)
                     || (shapes && ty.is_graphical() && doc.rendered_text(c).trim().is_empty())
             }),
             ApiChild::Text(_) => false,

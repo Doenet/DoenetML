@@ -157,9 +157,9 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
         (
             "conditionalContent",
             Contract {
-                name_of: Some(|doc, c, _| is_feedback(doc, c).then_some("feedback")),
+                name_of: Some(|doc, c, _| doc.is_feedback(c).then_some("feedback")),
                 props: Some(|r, c| {
-                    if is_feedback(r.doc, c) {
+                    if r.doc.is_feedback(c) {
                         props([("heading", r.word("feedback", "Feedback").into())])
                     } else {
                         Props::default()
@@ -644,12 +644,6 @@ const SECTION_KINDS: &[(&str, &str)] = &[
     ("problems", "Problems"),
     ("exercises", "Exercises"),
 ];
-
-/// Whether `c` was written as a `<feedback>`: a conditional content
-/// drawn as a box of its own.
-pub(crate) fn is_feedback(doc: &Document, c: CompIdx) -> bool {
-    doc.written_tag(c) == Some("feedback")
-}
 
 /// The `<title>` child it uses: of several, the last one written
 /// (REFERENCES-1.7), so one added inside an extend replaces the referent's.

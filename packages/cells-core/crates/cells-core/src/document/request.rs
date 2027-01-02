@@ -755,12 +755,33 @@ impl Document {
     /// `<feedback>`'s, which is a `<conditionalContent>`, say. None for a
     /// component made from no element (a copy).
     pub fn written_tag(&self, comp: crate::document::CompIdx) -> Option<&str> {
-        let node = *self.components.dast_node.get(comp.index())?;
+        self.tag_at(*self.components.dast_node.get(comp.index())?)
+    }
+
+    /// The tag `node` was written with, the empty text for no element.
+    fn tag_at(&self, node: crate::dast::NodeId) -> Option<&str> {
         if node == crate::dast::NodeId::NONE {
             return None;
         }
         let id = *self.loaded.written.get(node.index())?;
         Some(self.strings.get(id))
+    }
+
+    /// Whether `comp` is a `<feedback>`, drawn as a box of its own, or a copy
+    /// of one by a reference, to it or to what holds it.
+    pub(crate) fn is_feedback(&self, comp: crate::document::CompIdx) -> bool {
+        let mut at = Some(comp);
+        while let Some(c) = at {
+            let made_from = || self.tag_at(*self.components.ref_node.get(&c)?);
+            let written = |tag: &&str| !tag.is_empty();
+            if let Some(tag) =
+                (self.written_tag(c).filter(written)).or_else(|| made_from().filter(written))
+            {
+                return tag == "feedback";
+            }
+            at = self.components.referent(c);
+        }
+        false
     }
 
     /// The text of a literal attribute of the element a component was made

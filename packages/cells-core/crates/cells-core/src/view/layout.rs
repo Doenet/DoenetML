@@ -105,7 +105,7 @@ fn num_panels(r: &mut Reader<'_>, c: CompIdx) -> usize {
     let doc = r.doc;
     (doc.children(c))
         .map(|child| match child {
-            Child::Component(k) if doc.written_tag(k) == Some("feedback") => 1,
+            Child::Component(k) if doc.is_feedback(k) => 1,
             Child::Component(k) if is_tag(doc, k, "case") && r.num(k, "active") != 1.0 => 0,
             Child::Component(k) if is(doc.component_type(k), TRANSPARENT) => num_panels(r, k),
             // A `<setup>` or a `<moduleAttributes>` has no view: no panel
