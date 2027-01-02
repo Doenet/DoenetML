@@ -7,9 +7,8 @@
 use std::borrow::Cow;
 
 use math_expressions as me;
-use me::{Expr, MathConst};
+use me::Expr;
 
-use crate::compile::ir::expr::{Func, named_constant};
 use crate::limits::MAX_MATH_NESTING;
 
 // --- Reading: `^` (requests 2 and 3). ---
@@ -347,52 +346,6 @@ pub(crate) fn longest_chain(text: &str) -> usize {
         i += 1;
     }
     open.into_iter().fold(longest, usize::max)
-}
-
-// --- Evaluating: no value at an infinity or a pole (request 1). ---
-
-/// `e` evaluated as `f64` arithmetic, with `var` bound: the value where
-/// the engine has none, at an infinity or a pole (`exp(-infinity)` is 0,
-/// `min(-infinity, 5)` is -infinity). The functions
-/// are the numeric lowering's ([`Func`]), so the value is the one a
-/// `<number>` gets for the same text. NaN for anything else: a free symbol,
-/// a function the lowering does not know, a value with entries.
-pub(crate) fn evaluate_f64(e: &Expr, var: Option<(&str, f64)>) -> f64 {
-    let go = |e: &Expr| evaluate_f64(e, var);
-    match e {
-        Expr::Num(n) => n.to_f64(),
-        Expr::Const(c) => match c {
-            MathConst::Pi => std::f64::consts::PI,
-            MathConst::E => std::f64::consts::E,
-            MathConst::Inf => f64::INFINITY,
-            MathConst::NegInf => f64::NEG_INFINITY,
-            _ => f64::NAN,
-        },
-        Expr::Sym(s) => {
-            let name = s.name();
-            match var {
-                Some((v, x)) if v == name => x,
-                _ => named_constant(&name).unwrap_or(f64::NAN),
-            }
-        }
-        Expr::Add(xs) => xs.iter().map(go).sum(),
-        Expr::Mul(xs) => xs.iter().map(go).product(),
-        Expr::Div(a, b) => go(a) / go(b),
-        Expr::Neg(a) => -go(a),
-        Expr::Pow(a, b) => crate::program::math_pow(go(a), go(b)),
-        Expr::Apply(head, args) => match &**head {
-            Expr::Sym(f) => match Func::named(&f.name()) {
-                Some(f) if f.takes(args.len()) => f.eval(&args.iter().map(go).collect::<Vec<_>>()),
-                _ => f64::NAN,
-            },
-            _ => f64::NAN,
-        },
-        // The engine evaluates `nCr`, but not the `binom` it stands for.
-        Expr::OtherOp(name, args) if name.name() == "binom" && args.len() == 2 => {
-            Func::NCr.eval(&[go(&args[0]), go(&args[1])])
-        }
-        _ => f64::NAN,
-    }
 }
 
 #[cfg(test)]

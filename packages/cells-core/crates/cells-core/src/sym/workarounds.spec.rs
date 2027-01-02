@@ -1,5 +1,5 @@
 //! The workarounds give the values DoenetML wants, against fixed answers
-//! rather than the lowering (which shares `Func` with `evaluate_f64`).
+//! rather than the lowering.
 
 use super::*;
 use crate::fmath;

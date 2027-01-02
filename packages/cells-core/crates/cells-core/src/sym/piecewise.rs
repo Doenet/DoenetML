@@ -320,7 +320,7 @@ fn holds(e: &Expr, var: Option<(&str, f64)>) -> Option<bool> {
         }
         Expr::Relation { operands, ops } => {
             if let ([v, Expr::Sym(set)], [RelOp::In]) = (&operands[..], &ops[..]) {
-                let x = super::workarounds::evaluate_f64(v, var);
+                let x = super::formula::value(v, var);
                 return match set.name().as_str() {
                     _ if x.is_nan() => None,
                     "R" => Some(true),
@@ -330,7 +330,7 @@ fn holds(e: &Expr, var: Option<(&str, f64)>) -> Option<bool> {
             }
             let xs: Vec<f64> = operands
                 .iter()
-                .map(|x| super::workarounds::evaluate_f64(x, var))
+                .map(|x| super::formula::value(x, var))
                 .collect();
             if xs.iter().any(|x| x.is_nan()) {
                 return None;
