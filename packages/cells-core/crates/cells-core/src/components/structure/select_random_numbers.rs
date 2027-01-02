@@ -1111,6 +1111,18 @@ pub(crate) fn spliced_numbers(
     Ok(out)
 }
 
+/// Number `k` that attribute `at` is given, among [`spliced_numbers`]: a
+/// list's entry is math, read as its number.
+pub(crate) fn spliced_number(wiring: &mut ElemWiring, at: Attr, k: u32, s: Source) -> Wire {
+    match s {
+        Source::Flow(Flow::Alias(_)) => {
+            let held = wiring.hidden(s);
+            Source::value_of(held, held).into()
+        }
+        s => Wire::scalar(s, GivenId::Attr(at, k)),
+    }
+}
+
 /// The mean, variance and standard deviation of the distribution a
 /// sampler draws from (`VecOp::Moments`), over the ports [`plan_draws`]
 /// gave: hidden ports, which the sampler's props alias.

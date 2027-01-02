@@ -2479,7 +2479,8 @@ impl Reader<'_> {
 
     /// `value` of an attribute that is `unwritten` when it isn't written
     /// ([`ComponentType::unwritten`]): that while the conditional it names
-    /// shows nothing (VALUES-1.7, #5822).
+    /// shows nothing (VALUES-1.7, #5822). What a case holds, by its name
+    /// (`$cc.P`), is a blank then (VALUES-1.2).
     fn or_unwritten(
         &self,
         ar: &mut Arenas,
@@ -2487,6 +2488,15 @@ impl Reader<'_> {
         unwritten: Option<&[f64]>,
         value: AttrValue,
     ) -> AttrValue {
+        let (AttrValue::Scalar(Source::Flow(Flow::Alias(Arg::Ref(named, _))))
+        | AttrValue::Point(PointAttr::Point(GivenPoint::Ref(named)))) = value
+        else {
+            return value;
+        };
+        let in_a_case = |s: &Step| matches!(s, Step::Iface(_, path) if !path.is_empty());
+        if ar.refs[named.index()].steps.iter().any(in_a_case) {
+            return value;
+        }
         match (value, unwritten) {
             (AttrValue::Scalar(source), Some(&[v])) => {
                 AttrValue::Scalar(self.or_default(ar, t, source, Arg::Const(v)))

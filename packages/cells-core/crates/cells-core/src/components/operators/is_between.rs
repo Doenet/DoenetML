@@ -55,12 +55,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut limits = limits.into_iter().map(Some).chain(std::iter::repeat(None));
     let mut limit = |k: u32| {
         let wire = match limits.next().flatten() {
-            // A list's entry is math, read as its number.
-            Some(s @ Source::Flow(Flow::Alias(_))) => {
-                let held = wiring.hidden(s);
-                Source::value_of(held, held).into()
-            }
-            Some(s) => Wire::scalar(s, GivenId::Attr(attr::limits, k)),
+            Some(s) => crate::components::structure::select_random_numbers::spliced_number(
+                &mut wiring,
+                attr::limits,
+                k,
+                s,
+            ),
             None => Wire::absent(),
         };
         wiring.hidden_wire(wire)

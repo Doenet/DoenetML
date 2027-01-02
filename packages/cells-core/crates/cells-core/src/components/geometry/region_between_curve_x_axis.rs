@@ -76,7 +76,7 @@ fn constrain_target(
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::RegionBetweenCurveXAxis);
-    let [b1, b2] = boundary_values(ctx, attrs.boundaryValues, attr::boundaryValues)?;
+    let [b1, b2] = boundary_values(ctx, &mut wiring, attrs.boundaryValues, attr::boundaryValues)?;
     let has_function = attrs.function.is_some();
     // None written: an attribute it can't work without, an error at it,
     // boxing it (DIAGNOSTICS-2.1, #5235).

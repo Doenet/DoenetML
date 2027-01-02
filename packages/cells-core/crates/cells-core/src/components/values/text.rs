@@ -297,6 +297,10 @@ pub(crate) fn number_computed(
     nodes: &[crate::dast::NodeId],
 ) -> Result<Option<Source>> {
     use crate::compile::ir::expr::Token;
+    // A reference alone is what it names, whose text the size is.
+    if nodes.len() < 2 {
+        return Ok(None);
+    }
     let Ok((toks, _)) = ctx.math_tokens(nodes) else {
         return Ok(None);
     };

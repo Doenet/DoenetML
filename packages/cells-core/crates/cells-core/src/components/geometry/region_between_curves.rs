@@ -15,6 +15,7 @@
 
 use crate::compile::api::*;
 use crate::components::define::*;
+use crate::components::structure::select_random_numbers::{spliced_number, spliced_numbers};
 use crate::components::{ComponentType, ConstrainTarget, FUNCTION_PROPS};
 use crate::error::{Error, Result};
 use crate::program::{SymKind, VecOp};
@@ -118,7 +119,7 @@ pub(crate) fn constrain_target(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::RegionBetweenCurves);
-    let [b1, b2] = boundary_values(ctx, attrs.boundaryValues, attr::boundaryValues)?;
+    let [b1, b2] = boundary_values(ctx, &mut wiring, attrs.boundaryValues, attr::boundaryValues)?;
     let nodes = attrs.children.clone().unwrap_or_default();
     let (toks, _) = ctx.math_tokens(&nodes)?;
     let refs: Vec<RefId> = toks
@@ -255,6 +256,7 @@ pub(crate) fn sample_function(
 /// A region's interval from its `boundaryValues`, `[0, 1]` when not given.
 pub(crate) fn boundary_values(
     ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
     given: Vec<Source>,
     at: Attr,
 ) -> Result<[Wire; 2]> {
@@ -278,11 +280,22 @@ pub(crate) fn boundary_values(
             &[],
         );
     }
+    // A list whole is its entries.
+    // While a conditional it names shows none, it is as not written
+    // (VALUES-1.7).
+    let at_times = matches!(given[..], [Source::Flow(Flow::Alias(Arg::Ref(p, _)))]
+        if ctx.shows_nothing_at_times(p));
+    let given = spliced_numbers(ctx, given)?;
+    let mut boundary = |k: u32, s: Source| {
+        let wire = spliced_number(wiring, at, k, s);
+        if !at_times {
+            return wire;
+        }
+        let shown = wiring.hidden_wire(wire);
+        Source::computed_k(OpSpec::NanTo, shown, f64::from(k)).into()
+    };
     match <[Source; 2]>::try_from(given) {
-        Ok([a, b]) => Ok([
-            Wire::scalar(a, GivenId::Attr(at, 0)),
-            Wire::scalar(b, GivenId::Attr(at, 1)),
-        ]),
+        Ok([a, b]) => Ok([boundary(0, a), boundary(1, b)]),
         Err(v) if v.is_empty() => Ok([Wire::constant(0.0), Wire::constant(1.0)]),
         // Another count can't be used: an error at it, and the region is
         // from 0 to 1, as if it weren't written (DIAGNOSTICS-2.8, #5234).
