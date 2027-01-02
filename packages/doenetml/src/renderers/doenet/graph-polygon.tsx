@@ -16,7 +16,7 @@ import {
 import { onDrag, type Position } from "./jsxgraph/drag-object";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
-import { isHeld, type StyleProps } from "./jsxgraph/style";
+import { isHeld, showHandlesOver, type StyleProps } from "./jsxgraph/style";
 import { useCoreAction } from "./_core-action";
 
 type PolygonData = {
@@ -121,6 +121,7 @@ function Shape({
             borders.forEach((border, i) =>
                 onDrag(border, vertices, resync, moveAll, i),
             );
+            showHandlesOver(polygon, vertices, resync);
             const addClicked = sendClicked(
                 [polygon],
                 send,
