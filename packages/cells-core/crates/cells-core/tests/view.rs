@@ -1037,8 +1037,8 @@ fn a_sliders_label_is_not_among_its_children() {
     assert_eq!(shown(&root), ["document", "p", "slider"]);
 }
 
-/// A title written in a group or a module is the title of the section the
-/// group is in (PLACEMENT-1.1), drawn in its heading and read by its
+/// A title written in a group, a module or a case always shown is the title
+/// of the section it is in (PLACEMENT-1.1), drawn in its heading and read by its
 /// `title`; at the top of a document it shows where it is written.
 #[test]
 fn a_title_in_a_group_is_the_title_of_what_the_group_is_in() {
@@ -1047,6 +1047,7 @@ fn a_title_in_a_group_is_the_title_of_what_the_group_is_in() {
         r#"<group name="g"><title>T</title></group>"#,
         r#"<module name="m"><group><title>T</title></group></module>"#,
         "<title>Old</title><module><title>T</title></module>",
+        r#"<conditionalContent condition="true"><title>T</title></conditionalContent>"#,
     ] {
         let doc = load(&format!(
             r#"<section name="s">{inside}<p>a</p></section><text name="t">$s.title</text>"#
@@ -1060,11 +1061,6 @@ fn a_title_in_a_group_is_the_title_of_what_the_group_is_in() {
     let doc = load("<module><title>T</title><p>a</p></module>").unwrap();
     let (_, root) = view(&doc, DisplayFlags::default());
     assert_eq!(shown(&root), ["document", "title", "p"]);
-    let doc = load(
-        r#"<section name="s"><conditionalContent condition="true"><title>T</title></conditionalContent></section><p>$s.title</p>"#,
-    )
-    .unwrap();
-    assert!(!doc.diagnostics().is_empty());
 }
 
 #[test]
