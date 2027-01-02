@@ -765,6 +765,8 @@ pub fn sequence_parameters(
         (Some(from), None) => (from, step.unwrap_or(1.0), length.unwrap_or(10.0)),
         (Some(from), Some(to)) => match (step, length) {
             (None, None) => (from, 1.0, count(from, to, 1.0)),
+            // One value is the first: no step between two (#5989).
+            (None, Some(length)) if length == 1.0 => (from, 1.0, length),
             (None, Some(length)) => (from, (to - from) / (length - 1.0), length),
             (Some(step), None) => (from, step, count(from, to, step)),
             (Some(_), Some(_)) => return None,

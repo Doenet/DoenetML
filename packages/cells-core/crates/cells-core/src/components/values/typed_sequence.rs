@@ -341,6 +341,8 @@ pub(crate) fn letter_run_of_any(p: &TypedParams) -> Result<LetterRun> {
         (Some(from), None) => (from, step.unwrap_or(1.0), p.length.unwrap_or(10.0)),
         (Some(from), Some(to)) => match (step, p.length) {
             (None, None) => (from, 1.0, count(from, to, 1.0)),
+            // One letter is the first: no step between two (#5989).
+            (None, Some(length)) if length == 1.0 => (from, 1.0, length),
             // A whole step, rounded toward 0 so the values never pass
             // `to`; one of 0 between two letters cannot honor the length,
             // which is then not written (#3862).
