@@ -490,12 +490,6 @@ expect:
         - { level: error, marks: '<polygon name="a"/>' }
         - { level: error, marks: 'vertices=""' }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "<polygon name=\"a\"/>"'
-            - 'after the load: no error at "vertices=\"\""'
     js:
         ref: "#6018"
         reason: "no diagnostic"

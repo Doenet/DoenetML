@@ -4897,29 +4897,6 @@ steps:
     - { do: typeMath, name: e, value: "xy", expect: { showsOf: [{ name: q, shows: "x y" }], diagnostics: *d } }
     - { do: typeMath, name: b, value: "xy", expect: { showsOf: [{ name: q, shows: '\operatorname{xy}' }], diagnostics: *d } }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "the extend reads its entries with it"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "splitSymbols=\"false\""'
-            - 'after the load: no error at "functionSymbols=\"h\""'
-            - 'after the load: no error at "parseScientificNotation"'
-            - 'after the load: no error at "unionFromU"'
-            - 'after the load: no error at "removeStrings=\"%\""'
-            - 'after the load: no error at "list"'
-            - 'after step 1 (typeMath): no error at "splitSymbols=\"false\""'
-            - 'after step 1 (typeMath): no error at "functionSymbols=\"h\""'
-            - 'after step 1 (typeMath): no error at "parseScientificNotation"'
-            - 'after step 1 (typeMath): no error at "unionFromU"'
-            - 'after step 1 (typeMath): no error at "removeStrings=\"%\""'
-            - 'after step 1 (typeMath): no error at "list"'
-            - 'after step 2 (typeMath): no error at "splitSymbols=\"false\""'
-            - 'after step 2 (typeMath): no error at "functionSymbols=\"h\""'
-            - 'after step 2 (typeMath): no error at "parseScientificNotation"'
-            - 'after step 2 (typeMath): no error at "unionFromU"'
-            - 'after step 2 (typeMath): no error at "removeStrings=\"%\""'
-            - 'after step 2 (typeMath): no error at "list"'
     js:
         ref: "#6018"
         reason: "nothing is said of it, but of list"

@@ -318,12 +318,6 @@ expect:
         - { level: error, marks: '<polyline name="a"/>' }
         - { level: error, marks: 'vertices=""' }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "<polyline name=\"a\"/>"'
-            - 'after the load: no error at "vertices=\"\""'
     js:
         ref: "#6018"
         reason: "no diagnostic"

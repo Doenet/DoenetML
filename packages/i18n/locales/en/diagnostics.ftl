@@ -1358,9 +1358,11 @@ content-unused-attributes-give-value = { $reason ->
 # matrix uses one `<math>` child, the last one written. $reason is `several`
 # when more than one `<math>` is written, so the earlier ones are ignored, and
 # `rows` when a `<math>` is written beside `<row>` or `<column>` children,
-# which give the matrix its entries instead. Tag names stay in English.
+# which give the matrix its entries instead. It is `columns` for a `<column>`
+# written beside `<row>` children. Tag names stay in English.
 matrix-math-child-ignored = { $reason ->
         [rows] A `<math>` written beside the `<row>` or `<column>` children of a `<matrix>` is ignored: the rows or columns give the matrix its entries.
+        [columns] A `<column>` written beside the `<row>` children of a `<matrix>` is ignored: the rows give the matrix its entries.
        *[several] A `<matrix>` uses one `<math>` child, the last one written, so the others are ignored. To make one expression from several, write it in one `<math>`.
     }
 
@@ -4515,13 +4517,14 @@ is-response-outside-award =
 feedback-codes-undefined =
     No feedback is defined for { $codes }. Write a `<feedbackDefinition>` for each code that is not built in.
 
-# $reason is `noCount` or `noFunction` when that attribute isn't written, and
+# $reason is `noCount`, `noFunction` or `noInitialValue` when that attribute isn't written, and
 # `initialValue` when the initial value's $found entries aren't as many as the
 # function's $expected inputs.
 function-iterates-none =
     { $reason ->
         [noCount] This `<functionIterates>` makes no iterates: it needs `numIterates`, how many to make.
         [noFunction] This `<functionIterates>` makes no iterates: it needs `function`, the function to iterate.
+        [noInitialValue] This `<functionIterates>` makes no iterates: it needs `initialValue`, the value its function is first applied to.
         [readerSizes] The function or the initial value is read from what a reader enters. While the function's inputs, its outputs and the initial value's entries don't agree in number, the iterates are blank.
        *[initialValue] The iterates are blank: the function takes { $expected ->
             [one] { $expected } input

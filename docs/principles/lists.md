@@ -2731,6 +2731,12 @@ expect:
         - { level: error, marks: $cs.forceNumeric, code: doenet-w0200 }
         - { level: error, marks: $si.sortVectorsBy, code: doenet-w0200 }
 expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "`$fi.numIterates` is how many iterates there are (functionIterates.function), no error"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "$fi.numIterates"'
     js:
         ref: "#2674"
         reason: "a warning, with no box"

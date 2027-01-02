@@ -1135,19 +1135,6 @@ steps:
     - { do: typeMath, name: d, value: "[2,6]", expect: { showsOf: [{ name: q, shows: "＿|25" }] } }
     - { do: typeMath, name: d, value: "7", expect: { showsOf: [{ name: q, shows: "1|25" }] } }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "a math isn't read as an interval"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
-            - 'after the load: unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
-            - 'after step 2 (typeMath): unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
-            - 'after step 2 (typeMath): unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
     js:
         ref: "#6018"
         reason: "a math isn't read as an interval"
@@ -2472,13 +2459,6 @@ expect:
         - { level: error, marks: 'through="(0,3) (2,) (5,8)"' }
         - { level: error, marks: 'through="(0,3) (,7) (5,8)"' }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "the coordinate left out is a number, silently"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "through=\"(0,3) (2,) (5,8)\""'
-            - 'after the load: no error at "through=\"(0,3) (,7) (5,8)\""'
     js:
         ref: "#6018"
         reason: "a warning at the function, not an error at through"

@@ -2012,8 +2012,10 @@ impl<'a> Planning<'a> {
 
     /// How a math's text is read decides what it holds, so an extend can't
     /// say it, whatever its value: an error at each such attribute
-    /// (REFERENCES-1.9). One of a text is the first to read it as math, and
-    /// an input reads what is entered so.
+    /// (REFERENCES-1.9), and what decides how a math input's entry is read,
+    /// which an extend of it, the same input, reads too
+    /// (mathInput.reading-settings, #6018). One of a text is the first to
+    /// read it as math.
     fn refuse_reading_attributes(&self, t: TemplateId, e: ElemId) -> Result<()> {
         let d = self.rd.dast;
         let row = self.rd.own_row(t, e);
@@ -2021,12 +2023,23 @@ impl<'a> Planning<'a> {
             || row.node.is_none()
             || d.kind(row.node) != crate::dast::NodeKind::Element
             || d.copy_kind(row.node) != Some(CopyKind::Extend)
-            || ComponentType::from_tag(d.str(row.node)).is_none_or(|ty| {
-                ty.is_input() || ty.def().machinery == Some(crate::components::Machinery::Answer)
-            })
         {
             return Ok(());
         }
+        const ENTRY_READS: &[&str] = &["unionFromU", "removeStrings", "list"];
+        let reads: &[&[&str]] = match ComponentType::from_tag(d.str(row.node)) {
+            // A math input, which alone takes strings out of an entry.
+            Some(ty) if (ty.def().attributes.iter()).any(|a| a.name == "removeStrings") => {
+                &[&crate::dast::MATH_READS, ENTRY_READS]
+            }
+            Some(ty)
+                if !ty.is_input()
+                    && ty.def().machinery != Some(crate::components::Machinery::Answer) =>
+            {
+                &[&crate::dast::MATH_READS]
+            }
+            _ => return Ok(()),
+        };
         let (Some(p), Some(m)) = (
             row.extend,
             (d.attr_peek(row.node, "extend")).and_then(|a| self.rd.single_macro(a)),
@@ -2041,7 +2054,7 @@ impl<'a> Planning<'a> {
         let mut errors: Vec<Error> = (d.attrs(row.node))
             .map(|a| d.attr_name(a))
             .filter(|n| {
-                (crate::dast::MATH_READS.iter()).any(|read| crate::dast::same_attr(read, n))
+                (reads.iter().copied().flatten()).any(|read| crate::dast::same_attr(read, n))
             })
             .map(|n| Error::AtAttr {
                 attr: n.to_string(),

@@ -941,6 +941,18 @@ fn interval_wires(
     [lo, hi, flag(iv.lo_closed), flag(iv.hi_closed)]
 }
 
+/// Whether `p`, a `domain`, names a math or a math input whose value may be
+/// an interval (ATTRIBUTES-1.2, #6018): not one written as something else
+/// that nothing a reader enters changes.
+fn names_a_math_interval(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    ctx.ref_kind(p) == Some(ValueKind::Math)
+        && (ctx.attr_reads_an_input("domain")
+            || ctx.starts_as(p).is_none_or(|text| {
+                let text = text.trim();
+                text.contains(',') && text.starts_with(['(', '[']) && text.ends_with([')', ']'])
+            }))
+}
+
 /// The domains of a function of `n` variables whose `domain` names an
 /// interval (`$i`), a list of them or another function's `domain`, alone or
 /// among others and intervals written (`$i (0, 1]`): read as the document
@@ -960,7 +972,7 @@ fn referenced_domains(
     for tok in toks {
         match tok {
             Token::Cell(p) if depth == 0 => {
-                if !ctx.names_intervals(p) {
+                if !ctx.names_intervals(p) && !names_a_math_interval(ctx, p) {
                     return Ok(None);
                 }
                 named = true;
@@ -999,7 +1011,9 @@ fn referenced_domains(
             let ListEntry::Ref(q) = entry else {
                 return Ok(None);
             };
-            let math = ctx.sym_tokens(&[Token::Cell(q)])?;
+            // A pair in a math is an interval here (function.domain).
+            let pairs = Post::None.with_shapes(false, !ctx.names_intervals(p));
+            let math = Source::sym_expr(ctx.sym_tokens_id(&[Token::Cell(q)])?, pairs);
             maths.push(wiring.hidden(math));
         }
     }
@@ -2688,6 +2702,8 @@ struct Room {
     tuples: usize,
     /// How many references outside a tuple are still to be read.
     refs: usize,
+    /// Whether a point may give one coordinate alone, as an extremum may.
+    halves: bool,
 }
 
 /// A point an attribute gives, or a place in a list of a live length.
@@ -2751,7 +2767,9 @@ fn given_points(
                 let group = &toks[start..i];
                 let inner = &group[1..group.len().saturating_sub(1)];
                 let entries = tuple_entries(group).unwrap_or_else(|| vec![inner.to_vec()]);
-                let given = entries.iter().any(|e| !e.is_empty());
+                // A point to go through has both (function.points-not-numbers).
+                let given = entries.iter().any(|e| !e.is_empty())
+                    && (room.halves || entries.len() == 1 || entries.iter().all(|e| !e.is_empty()));
                 let numbers = given && !entries.iter().any(|e| holds_a_symbol(e));
                 others |= !numbers || entries.len() > 3;
                 spatial |= numbers && entries.len() == 3;
@@ -2979,6 +2997,7 @@ pub(crate) fn plan_spline(
         points: most,
         tuples: 0,
         refs: 0,
+        halves: false,
     };
     let mut given = Vec::new();
     for (nodes, kind) in given_kinds(attrs) {
@@ -3023,6 +3042,7 @@ pub(crate) fn plan_spline(
         given.push((toks, kind, name));
     }
     for (toks, kind, name) in given {
+        room.halves = kind != Kind::Point;
         let GivenPoints {
             points,
             others,

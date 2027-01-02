@@ -36,13 +36,6 @@ doenetML: |
     <p name="p">$a.numIterates $a.initialValue|$b.iterates</p>
 expect: { showsOf: [{ name: p, shows: "2 5|2, 4, 8" }] }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "there is no numIterates, and a formula is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"b\" function=\"2x\" initialValue=\"1\" numIterates=\"3\"/>"'
-            - 'after the load: unexpected error doenet-w0200 at "$a.numIterates"'
     js:
         ref: "#6018"
         reason: "neither property is there"
@@ -775,12 +768,6 @@ expect:
         - { level: error, marks: '<functionIterates name="c" function="" initialValue="1" numIterates="2"/>' }
         - { level: warning, marks: 'function=""' }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "a reference to one in error is an error box, and nothing is said of an empty function"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "function=\"\""'
     js:
         ref: "#6018"
         reason: "blanks or zeros, with no diagnostic"
