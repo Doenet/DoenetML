@@ -41,6 +41,7 @@ import {
     type EventBody,
     eventPayload,
     actionEvent,
+    beforeAction,
     matchEvent,
     matchesOf,
     experiencedEvent,
@@ -486,6 +487,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const before = entry ? value() : undefined;
             const matchesBefore =
                 this._cells.bridge && matchesOf(this._cells.bridge, action);
+            const props = (): Record<string, any> | undefined => {
+                const sent =
+                    this._cells.doc?.getTree().elements[action.componentIdx];
+                return sent?.kind === "component" ? sent.properties : undefined;
+            };
+            const propsBefore =
+                this._cells.bridge && this._eventsWanted()
+                    ? beforeAction(this._cells.bridge, action, props)
+                    : undefined;
             const { response, result } = this._cells.dispatch(action, current);
             if (result) {
                 this._documentClock.next(result.nextWakeAt);
@@ -516,11 +526,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const midDrag = isMidDrag(action);
             if (!midDrag || submitted) this._afterTick(submitted);
             if (current() && !midDrag) {
-                const event =
-                    actionEvent(action) ??
-                    (this._cells.bridge
-                        ? matchEvent(this._cells.bridge, action, matchesBefore)
-                        : null);
+                const { bridge } = this._cells;
+                const event = bridge
+                    ? (actionEvent(bridge, action, props, propsBefore) ??
+                      matchEvent(bridge, action, matchesBefore))
+                    : null;
                 if (event) this._recordEvent(event);
             }
             return response;
@@ -530,7 +540,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /**
      * Send every event the document records to `send`, as the viewer's
      * `sendEvent` (a `Comlink.proxy` from the main thread): an
-     * `interacted` for each move of a point, a video's `played`, `watched`,
+     * `interacted` for each move of a graph object, change of a graph's
+     * view, edit of a spreadsheet and the like, a `selected` for a button
+     * pressed or a page turned, a `viewed` and a `closed` for what a reader
+     * opens and closes (`interactedEvent`), a video's `played`, `watched`,
      * `paused`, `skipped` and `completed`, a `submitted` for each answer
      * submitted (by its button, a check work, `autoSubmit` or
      * `submitAllAnswers`), a `viewed` for a solution opened, in the

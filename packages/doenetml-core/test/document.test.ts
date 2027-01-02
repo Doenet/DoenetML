@@ -349,6 +349,27 @@ describe("a panic", () => {
         expect(doc.load({ source: `<p name="p">again</p>` }).ok).toBe(true);
         doc.dispose();
     });
+
+    it("is what the stack running out in the core is too (#3939)", async () => {
+        const doc = core.createDocument();
+        doc.load({ source: `<p name="p">hi</p>` });
+        const generation = (doc as any)._core.generation();
+        const result = (doc as any)._run(() => {
+            throw new RangeError("Maximum call stack size exceeded");
+        });
+        expect(result.failure.code).toBe("cells-fatal");
+        expect((doc as any)._core.generation()).toBeGreaterThan(generation);
+        doc.dispose();
+        await new Promise((r) => setTimeout(r, 0));
+        const next = core.createDocument();
+        expect(next.load({ source: `<p name="p">again</p>` }).ok).toBe(true);
+        // Any other range error is the call's own, and stops nothing.
+        const refused = (next as any)._run(() => {
+            throw new RangeError("Invalid array length");
+        });
+        expect(refused.failure.code).not.toBe("cells-fatal");
+        next.dispose();
+    });
 });
 
 describe("property requests", () => {

@@ -44,3 +44,25 @@ export async function cellsCoreHandle(
         reset: resetCellsCore,
     };
 }
+
+/**
+ * Whether `err`, thrown by a call into the core, stopped the core for good:
+ * a panic (a trap reaching here as a `RuntimeError`, or one whose message
+ * the core's hook recorded), or the stack running out inside it, which the
+ * browser throws as an error of its own kind (`RangeError: Maximum call
+ * stack size exceeded`, Firefox's `InternalError: too much recursion`).
+ * What the core was writing is left as it was, so its instance can't be
+ * used again: the next document would fail too (#3939).
+ */
+export function coreStopped(
+    err: unknown,
+    panicMessage: string | undefined,
+): boolean {
+    return (
+        panicMessage !== undefined ||
+        err instanceof WebAssembly.RuntimeError ||
+        (err instanceof Error &&
+            /call stack|too much recursion/i.test(err.message) &&
+            (err instanceof RangeError || err.name === "InternalError"))
+    );
+}

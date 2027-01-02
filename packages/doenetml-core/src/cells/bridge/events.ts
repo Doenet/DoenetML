@@ -9,7 +9,13 @@ import type { DastRoot } from "@doenet/parser";
 import type { CellsBridge } from "./bridge";
 import { dastNodes } from "./diagnostics";
 import { readProperty } from "./properties";
-import { matchingOrders, writtenPlace } from "./actions";
+import {
+    ANCHOR_MOVES,
+    matchingOrders,
+    resolveRendererAction,
+    writtenPlace,
+} from "./actions";
+import { parsonsAuthoredPlace } from "./items";
 import { SCORED_BLOCKS } from "./bridge";
 
 /** `SCORED_BLOCKS` as the source writes them, in lower case. */
@@ -64,23 +70,350 @@ export function eventPayload(
     };
 }
 
-/** A renderer action that moves something, and the `interacted` event the
- * current core records for it: a point's `move`, its new coordinates. */
-export function interactedEvent(action: {
+type HostAction = {
     component: string;
     actionName: string;
     componentIdx: number;
     args?: Record<string, any>;
-}): EventBody | null {
-    if (action.component !== "point" || action.actionName !== "move") {
-        return null;
+};
+
+/** What a drag, or a graph control, asked for, as the current core records
+ * it in the move's `interacted` event, by the action's name. */
+const MOVE_RESULTS: Record<
+    string,
+    (args: Record<string, any>) => Record<string, unknown>
+> = {
+    move: pointMoved,
+    movePoint: pointMoved,
+    moveLine: ({ point1coords, point2coords }) => ({
+        point1: point1coords,
+        point2: point2coords,
+    }),
+    moveLineSegment: ({ point1coords, point2coords }) => ({
+        ...(point1coords ? { point1: point1coords } : {}),
+        ...(point2coords ? { point2: point2coords } : {}),
+    }),
+    moveLineSegmentSinglePoint: ({ x, y, pointRole }) => ({
+        [pointRole === "endpoint2" ? "point2" : "point1"]: [x, y],
+    }),
+    moveRay: ({ throughcoords, endpointcoords }) => ({
+        ...(throughcoords ? { through: throughcoords } : {}),
+        ...(endpointcoords ? { endpoint: endpointcoords } : {}),
+    }),
+    moveVector: ({ headcoords, tailcoords }) => ({
+        ...(headcoords ? { head: headcoords } : {}),
+        ...(tailcoords ? { tail: tailcoords } : {}),
+    }),
+    moveVectorSinglePoint: ({ x, y, pointRole }) => ({
+        [pointRole === "tail" || pointRole === "displacement"
+            ? pointRole
+            : "head"]: [x, y],
+    }),
+    moveCircle: ({ center }) => ({ center }),
+    movePolygonCenter: ({ center }) => ({ center }),
+    moveTriangleCenter: ({ center }) => ({ center }),
+    moveRectangleCenter: ({ center }) => ({ center }),
+    changeRadius: ({ radius }) => ({ radius }),
+    changeWidth: ({ width }) => ({ width }),
+    changeHeight: ({ height }) => ({ height }),
+    movePolygon: verticesMoved,
+    movePolyline: verticesMoved,
+    moveThroughPoint: ({ throughPoint, throughPointInd }) => ({
+        [`throughPoint${throughPointInd}`]: throughPoint,
+    }),
+    moveControlVector: ({ controlVector, controlVectorInds }) => ({
+        [`controlVector${controlVectorInds.join("_")}`]: controlVector,
+    }),
+};
+for (const name of ANCHOR_MOVES) MOVE_RESULTS[name] = pointMoved;
+
+/** A shape's drag: its whole's is every vertex, in turn; a vertex's alone
+ * names which. */
+function verticesMoved({ pointCoords }: Record<string, any>) {
+    const moved = Object.values(pointCoords ?? {});
+    return { pointCoordinates: moved.length > 1 ? moved : pointCoords };
+}
+
+function pointMoved({ x, y, z }: Record<string, any>) {
+    return z === undefined ? { x, y } : { x, y, z };
+}
+
+/** What a number line's action names, as the current core records it: the
+ * point or interval acted on, of the line before the action. */
+const NUMBER_LINE_ACTIONS: Record<
+    string,
+    (args: Record<string, any>, before: Record<string, any>) => unknown
+> = {
+    addPoint: ({ value }) => value,
+    deletePoint: ({ pointInd }, b) => b.pointsDisplayed?.[pointInd]?.value,
+    movePoint: ({ value }) => value,
+    togglePoint: ({ pointInd }, b) => b.pointsDisplayed?.[pointInd]?.value,
+    toggleInterval: ({ intervalInd }, b) => {
+        const i = b.intervalsDisplayed?.[intervalInd];
+        return i && [i.left, i.right];
+    },
+    clear: () => true,
+    setToR: () => true,
+};
+const NUMBER_LINE_NAMES: Record<string, string> = {
+    addPoint: "addedPoint",
+    deletePoint: "deletedPoint",
+    movePoint: "movedPoint",
+    togglePoint: "toggledPoint",
+    toggleInterval: "toggledInterval",
+    clear: "cleared",
+    setToR: "setToR",
+};
+
+/**
+ * What an event of `action` needs from before it is done, which the action
+ * changes: a number line's points, or the value a button sets. `props` are
+ * the component's as sent to its renderer.
+ */
+export function beforeAction(
+    bridge: CellsBridge,
+    action: HostAction,
+    props: () => Record<string, any> | undefined,
+): Record<string, any> | undefined {
+    const type = actionComponentType(bridge, action);
+    if (
+        type === "subsetOfRealsInput" &&
+        action.actionName in NUMBER_LINE_ACTIONS
+    ) {
+        return props();
     }
-    const { x, y, z } = action.args ?? {};
-    return {
-        verb: "interacted",
-        object: { componentIdx: action.componentIdx, componentType: "point" },
-        result: z === undefined ? { x, y } : { x, y, z },
+    if (type === "updateValue" && action.actionName === "updateValue") {
+        return newValueOf(bridge, action.componentIdx);
+    }
+    return undefined;
+}
+
+/** The value an `<updateValue>` sets and its text: a number, a text or a
+ * math's tree, or a list of them where it gives several. */
+function newValueOf(
+    bridge: CellsBridge,
+    componentIdx: number,
+): { value: unknown; text: string } | undefined {
+    const c = bridge._componentById.get(componentIdx);
+    if (c === undefined || c === null) return undefined;
+    const { table, core } = bridge;
+    table.sync();
+    const own = table.cell(c, "newValue");
+    const cells =
+        own !== undefined ? [own] : Array.from(core.prop_cells(c, "newValue"));
+    const given = cells.map((cell): { value: unknown; text: string } => {
+        const v = table.value(cell);
+        switch (core.cell_holds(cell)) {
+            case "math": {
+                const ast = core.expr_ast(cell);
+                return {
+                    value: ast === "" ? "＿" : JSON.parse(ast),
+                    text: core.expr_text(cell),
+                };
+            }
+            case "text": {
+                const text = Number.isNaN(v) ? "" : table.string(v);
+                return { value: text, text };
+            }
+            default:
+                return { value: v, text: String(v) };
+        }
+    });
+    if (given.length === 0) return undefined;
+    return given.length === 1
+        ? given[0]
+        : {
+              value: given.map((g) => g.value),
+              text: given.map((g) => g.text).join(", "),
+          };
+}
+
+/**
+ * The event the current core records for an action of a reader's on a graph
+ * object, a graph, a spreadsheet, an input without an entry of its own, a
+ * button, a paginator or something that opens (#2941): `interacted`,
+ * `selected`, `viewed` or `closed`, with what was asked for. None for an
+ * action that is refused: a drag its `draggable` forbids, or any action of a
+ * disabled component. `props` are the component's after the action, as sent
+ * to its renderer, and `before` is `beforeAction`'s.
+ */
+export function interactedEvent(
+    bridge: CellsBridge,
+    action: HostAction,
+    props: () => Record<string, any> | undefined,
+    before: Record<string, any> | undefined,
+): EventBody | null {
+    const c = bridge._componentById.get(action.componentIdx);
+    if (c === undefined || c === null) return null;
+    const { table, core } = bridge;
+    table.sync();
+    const type = table.componentType(c);
+    const name = action.actionName;
+    const args = action.args ?? {};
+    const event = (
+        verb: string,
+        result: Record<string, unknown> = {},
+    ): EventBody | null =>
+        core.comp_disabled(c)
+            ? null
+            : {
+                  verb,
+                  object: {
+                      componentIdx: action.componentIdx,
+                      componentType: type,
+                  },
+                  result,
+              };
+    const flag = (prop: string) => {
+        const cell = table.cell(c, prop);
+        return cell !== undefined && table.value(cell) > 0;
     };
+
+    if (type === "subsetOfRealsInput" && name in NUMBER_LINE_ACTIONS) {
+        const line = props()?.line;
+        return event("interacted", {
+            [NUMBER_LINE_NAMES[name]]: NUMBER_LINE_ACTIONS[name](
+                args,
+                before ?? {},
+            ),
+            intervalsFromSubset: line?.intervals,
+            pointsFromSubset: line?.points,
+            additionalPoints: line?.additionalPoints,
+        });
+    }
+    if (type === "orbitalDiagramInput") {
+        return name === "selectRow"
+            ? event("interacted", { selectedRowIndex: args.index })
+            : name === "selectBox"
+              ? event("interacted", { selectedBoxIndex: args.index })
+              : event("interacted", { rows: props()?.rows });
+    }
+    if (name in MOVE_RESULTS) {
+        if (ANCHOR_MOVES.has(name) && !core.movable(c)) return null;
+        // What the move would change now: nothing where the object's
+        // `draggable` or `verticesDraggable` forbids it.
+        const effect = resolveRendererAction(table, c, name, args);
+        return !effect || effect.kind === "none"
+            ? null
+            : event("interacted", MOVE_RESULTS[name](args));
+    }
+    switch (name) {
+        case "changeBoundingBox": {
+            const { xMin, xMax, yMin, yMax } = args;
+            return event("interacted", { xMin, xMax, yMin, yMax });
+        }
+        case "switchPoint":
+        case "switchLine":
+        case "switchCurve": {
+            const prop = type === "endpoint" ? "open" : "stable";
+            return flag("switchable")
+                ? event("interacted", { [prop]: flag(prop) })
+                : null;
+        }
+        case "onChange":
+            return Array.isArray(args.changes) && args.changes.length > 0
+                ? event(
+                      "interacted",
+                      Object.fromEntries(
+                          args.changes.map(([row, col, , value]: any[]) => [
+                              `${row},${col}`,
+                              value ?? "",
+                          ]),
+                      ),
+                  )
+                : null;
+        case "updateArrangement":
+            return arrangementEvent(bridge, c, args, event);
+        case "setPage": {
+            const page = table.cell(c, "currentPage");
+            if (page === undefined) return null;
+            const response = table.value(page);
+            const selected = event("selected", {
+                response,
+                responseText: String(response),
+            });
+            // Its controls turn a paginator's pages: the event is the
+            // paginator's, whose page they show.
+            if (selected && type === "paginatorControls") {
+                for (const [other, id] of bridge._idByComponent) {
+                    if (
+                        table.componentType(other) === "paginator" &&
+                        table.cell(other, "currentPage") === page
+                    ) {
+                        selected.object = {
+                            componentIdx: id,
+                            componentType: "paginator",
+                        };
+                    }
+                }
+            }
+            return selected;
+        }
+        case "callAction":
+            return event("selected");
+        case "updateValue": {
+            if (type !== "updateValue") return null;
+            return event("selected", {
+                response: before?.value,
+                responseText: before?.text ?? "",
+            });
+        }
+        case "toggle":
+            return event(args.open ? "viewed" : "closed");
+        case "revealHint":
+        case "revealSection":
+            return event("viewed");
+        case "closeHint":
+        case "closeSection":
+        case "closeSolution":
+            return event("closed");
+    }
+    return null;
+}
+
+/** A Parsons problem's arrangement, as the current core records it: each
+ * row's block by its place written (0 for an empty row), to the last row
+ * filled, and its indent, held to `maxIndent`. */
+function arrangementEvent(
+    bridge: CellsBridge,
+    c: number,
+    { order, indents }: Record<string, any>,
+    event: (verb: string, result: Record<string, unknown>) => EventBody | null,
+): EventBody | null {
+    if (!Array.isArray(order) || !Array.isArray(indents)) return null;
+    const { table } = bridge;
+    const authored = parsonsAuthoredPlace(table, c);
+    const places = order.map((p) => authored(Number(p)));
+    let rows = places.length;
+    while (rows > 0 && places[rows - 1] === 0) rows--;
+    const maxCell = table.cell(c, "maxIndent");
+    const max = maxCell === undefined ? Infinity : table.value(maxCell);
+    const arranged = event("interacted", {
+        order: places.slice(0, rows),
+        indents: indents
+            .slice(0, rows)
+            .map((x, i) =>
+                places[i] === 0
+                    ? 0
+                    : Math.min(Math.max(Math.round(Number(x)), 0), max),
+            ),
+    });
+    const answer = answerOf(bridge, c);
+    if (arranged && answer !== undefined) {
+        arranged.context = { answerAncestor: answer };
+    }
+    return arranged;
+}
+
+/** The element of the answer component `c` is in, if any. */
+function answerOf(bridge: CellsBridge, c: number): number | undefined {
+    const { table } = bridge;
+    for (let at = table.parent(c); at !== null; at = table.parent(at)) {
+        if (table.componentType(at) === "answer") {
+            return bridge._idByComponent.get(at);
+        }
+    }
+    return undefined;
 }
 
 /** A matching's matches, each premise's responses in the order written
@@ -419,18 +752,8 @@ export function inputEvent(
     // The answer it is in, as the current core names it (its element);
     // it names none for a matrix's or a fraction input's box.
     if (entry.box) return event;
-    const { table } = bridge;
-    let at = bridge._componentById.get(action.componentIdx);
-    while (at !== undefined && at !== null) {
-        const parent = table.parent(at);
-        if (parent === null) break;
-        if (table.componentType(parent) === "answer") {
-            const id = bridge._idByComponent.get(parent);
-            if (id !== undefined) event.context = { answerAncestor: id };
-            break;
-        }
-        at = parent;
-    }
+    const answer = c == null ? undefined : answerOf(bridge, c);
+    if (answer !== undefined) event.context = { answerAncestor: answer };
     return event;
 }
 
@@ -446,16 +769,16 @@ export function experiencedEvent(bridge: CellsBridge): EventBody | null {
     };
 }
 
-/** The event the current core records for a renderer action, if any: a
- * point's `interacted`, a video's played, watched, paused, skipped or
+/** The event the current core records for a renderer action, if any: what
+ * `interactedEvent` gives, or a video's played, watched, paused, skipped or
  * completed. */
-export function actionEvent(action: {
-    component: string;
-    actionName: string;
-    componentIdx: number;
-    args?: Record<string, any>;
-}): EventBody | null {
-    return interactedEvent(action) ?? videoEvent(action);
+export function actionEvent(
+    bridge: CellsBridge,
+    action: HostAction,
+    props: () => Record<string, any> | undefined,
+    before: Record<string, any> | undefined,
+): EventBody | null {
+    return videoEvent(action) ?? interactedEvent(bridge, action, props, before);
 }
 
 /**

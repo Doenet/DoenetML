@@ -83,7 +83,7 @@ import type {
     Snapshot,
     Variant,
 } from "../index";
-import type { CellsCoreHandle } from "./handle";
+import { type CellsCoreHandle, coreStopped } from "./handle";
 
 /** The flags a document loads with when its input sets none: the viewer's
  * defaults (`defaultFlags` of `@doenet/utils`), so every consumer loads
@@ -251,14 +251,6 @@ function failed(
         questions: [],
         refusedRequests: [],
     };
-}
-
-/** Whether `err` is a panic in the cells core: a trap reaching here as a
- * `RuntimeError`, or one whose message the core's hook recorded. */
-function isPanic(err: unknown, panicMessage: string | undefined): boolean {
-    return (
-        panicMessage !== undefined || err instanceof WebAssembly.RuntimeError
-    );
 }
 
 export class CellsDocument implements DoenetDocument {
@@ -2119,7 +2111,7 @@ export class CellsDocument implements DoenetDocument {
             if (
                 state === undefined ||
                 refuseUnrestorable ||
-                err instanceof WebAssembly.RuntimeError
+                coreStopped(err, undefined)
             ) {
                 throw err;
             }
@@ -2280,7 +2272,7 @@ export class CellsDocument implements DoenetDocument {
             const panic = this._core.takePanicMessage();
             const message =
                 panic ?? (err instanceof Error ? err.message : String(err));
-            if (isPanic(err, panic)) {
+            if (coreStopped(err, panic)) {
                 // The instance is poisoned: its core is dropped without
                 // `free`, and every call returns this until a reload.
                 this._bridge = undefined;

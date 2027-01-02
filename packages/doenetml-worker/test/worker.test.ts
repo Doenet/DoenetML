@@ -1574,6 +1574,236 @@ describe("events for a host", () => {
         ]);
     });
 
+    // What the JavaScript core records for each, read in a browser from the
+    // viewer that runs it (#2941); a line's and a curve's there name only
+    // the component.
+    const G = (inside: string) => `<graph>${inside}</graph>`;
+    const INTERACTIONS: [
+        string,
+        string,
+        [string, object][],
+        [string, object][],
+        string?,
+    ][] = [
+        [
+            "lineSegment",
+            G(`<lineSegment endpoints="(1,1) (5,5)"/>`),
+            [
+                [
+                    "moveLineSegment",
+                    { point1coords: [2, 2], point2coords: [6, 6] },
+                ],
+                ["moveLineSegment", { point2coords: [7, 7] }],
+            ],
+            [
+                ["interacted", { point1: [2, 2], point2: [6, 6] }],
+                ["interacted", { point2: [7, 7] }],
+            ],
+        ],
+        [
+            "line",
+            G(`<line through="(1,1) (5,5)"/>`),
+            [["moveLine", { point1coords: [2, 2], point2coords: [6, 6] }]],
+            [["interacted", { point1: [2, 2], point2: [6, 6] }]],
+        ],
+        [
+            "ray",
+            G(`<ray endpoint="(1,1)" through="(5,5)"/>`),
+            [["moveRay", { endpointcoords: [2, 2], throughcoords: [6, 6] }]],
+            [["interacted", { endpoint: [2, 2], through: [6, 6] }]],
+        ],
+        [
+            "polygon",
+            G(`<polygon vertices="(0,0) (6,0) (0,6)"/>`),
+            [
+                [
+                    "movePolygon",
+                    { pointCoords: { 0: [1, 1], 1: [7, 1], 2: [1, 7] } },
+                ],
+            ],
+            [
+                [
+                    "interacted",
+                    {
+                        pointCoordinates: [
+                            [1, 1],
+                            [7, 1],
+                            [1, 7],
+                        ],
+                    },
+                ],
+            ],
+        ],
+        [
+            "updateValue",
+            `<text name="t">a</text><updateValue target="$t" newValue="b" type="text"/>`,
+            [["updateValue", {}]],
+            [["selected", { response: "b", responseText: "b" }]],
+        ],
+        [
+            "updateValue",
+            `<math name="m">x</math><updateValue target="$m" newValue="x+1"/>`,
+            [["updateValue", {}]],
+            [["selected", { response: ["+", "x", 1], responseText: "x + 1" }]],
+        ],
+        [
+            "vector",
+            G(`<vector tail="(1,1)" head="(5,5)"/>`),
+            [["moveVector", { headcoords: [6, 6] }]],
+            [["interacted", { head: [6, 6] }]],
+        ],
+        [
+            "circle",
+            G(`<circle center="(1,1)" radius="4"/>`),
+            [["moveCircle", { center: [2, 2] }]],
+            [["interacted", { center: [2, 2] }]],
+        ],
+        [
+            "polygon",
+            G(`<polygon vertices="(0,0) (6,0) (0,6)"/>`),
+            [["movePolygon", { pointCoords: { 1: [7, 1] } }]],
+            [["interacted", { pointCoordinates: { 1: [7, 1] } }]],
+        ],
+        [
+            "curve",
+            G(`<curve through="(0,0) (3,3) (6,0)"/>`),
+            [
+                [
+                    "moveThroughPoint",
+                    { throughPointInd: 1, throughPoint: [4, 4] },
+                ],
+            ],
+            [["interacted", { throughPoint1: [4, 4] }]],
+        ],
+        [
+            "math",
+            G(`<math anchor="(3,3)">x</math>`),
+            [["moveMath", { x: 4, y: 5 }]],
+            [["interacted", { x: 4, y: 5 }]],
+        ],
+        [
+            "graph",
+            G(""),
+            [["changeBoundingBox", { xMin: -5, xMax: 5, yMin: -4, yMax: 4 }]],
+            [["interacted", { xMin: -5, xMax: 5, yMin: -4, yMax: 4 }]],
+        ],
+        [
+            "spreadsheet",
+            `<spreadsheet minNumRows="2" minNumColumns="2"/>`,
+            [["onChange", { changes: [[0, 1, "", "5"]], source: "edit" }]],
+            [["interacted", { "0,1": "5" }]],
+        ],
+        [
+            "hint",
+            `<hint><p>x</p></hint>`,
+            [
+                ["toggle", { open: true }],
+                ["toggle", { open: false }],
+            ],
+            [
+                ["viewed", {}],
+                ["closed", {}],
+            ],
+        ],
+        [
+            "solution",
+            `<solution><p>x</p></solution>`,
+            [
+                ["revealSolution", {}],
+                ["closeSolution", {}],
+            ],
+            [
+                ["viewed", {}],
+                ["closed", {}],
+            ],
+        ],
+        [
+            "subsetOfRealsInput",
+            `<subsetOfRealsInput/>`,
+            [["clear", {}]],
+            [
+                [
+                    "interacted",
+                    {
+                        cleared: true,
+                        intervalsFromSubset: [],
+                        pointsFromSubset: [],
+                        additionalPoints: [],
+                    },
+                ],
+            ],
+        ],
+        [
+            "orbitalDiagramInput",
+            `<orbitalDiagramInput/>`,
+            [["addRow", {}]],
+            [
+                [
+                    "interacted",
+                    {
+                        rows: [
+                            { orbitalText: "", boxes: [] },
+                            { orbitalText: "", boxes: [] },
+                        ],
+                    },
+                ],
+            ],
+        ],
+        [
+            "updateValue",
+            `<number name="n">1</number><updateValue target="$n" newValue="$n+1"/>`,
+            [["updateValue", {}]],
+            [["selected", { response: 2, responseText: "2" }]],
+        ],
+        [
+            "paginatorControls",
+            `<paginatorControls paginator="$pg"/><paginator name="pg"><p>a</p><p>b</p></paginator>`,
+            [["setPage", { number: 2 }]],
+            [["selected", { response: 2, responseText: "2" }]],
+            "paginator",
+        ],
+        // What a drag's own attribute forbids is no interaction.
+        [
+            "circle",
+            G(`<circle center="(1,1)" draggable="false"/>`),
+            [["moveCircle", { center: [2, 2] }]],
+            [],
+        ],
+    ];
+    it.each(INTERACTIONS)(
+        "records a reader's actions on a <%s> as the JavaScript core does: %s",
+        async (name, source, actions, expected, recordedAs = name) => {
+            const { worker, id: drawn, parsed } = await recording(source);
+            // A curve is drawn by the polyline's renderer.
+            const id = (type: string) =>
+                drawn(type === "curve" ? "polyline" : type);
+            for (const [actionName, args] of actions) {
+                await worker.dispatchAction({
+                    component: name,
+                    actionName,
+                    componentIdx: id(name),
+                    args: args as Record<string, any>,
+                });
+            }
+            expect(
+                parsed().map(({ verb, object, result }) => ({
+                    verb,
+                    object,
+                    result,
+                })),
+            ).toEqual(
+                expected.map(([verb, result]) => ({
+                    verb,
+                    object: {
+                        componentIdx: id(recordedAs),
+                        componentType: recordedAs,
+                    },
+                    result,
+                })),
+            );
+        },
+    );
+
     it("records one event for a drag its moves name, at its end (ADR 0120 A20)", async () => {
         const { worker, id, parsed } = await recording(
             `<graph><point name="P">(1,2)</point></graph><p name="p">$P</p>`,
