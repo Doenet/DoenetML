@@ -1088,6 +1088,14 @@ impl<'c> Stamp<'c> {
                 return "<select>".to_string();
             }
         }
+        // What stands for the cases of a conditional is the first's, to an
+        // author.
+        if let Comp::Made(w) = c
+            && let MadeKind::StandIn { members } = &self.g.made[w as usize].kind
+            && let Some(&first) = members.first()
+        {
+            return self.comp_label(first);
+        }
         format!(
             "<{}>#{}",
             self.component_type(c).tag(),
@@ -1835,7 +1843,7 @@ impl<'c> Stamp<'c> {
             return None;
         };
         let def = &self.c.plans.choices[cid.index()];
-        if !def.reactive {
+        if !def.reactive || def.branches.iter().any(|&b| self.c.text_beside_shown(b)) {
             return None;
         }
         if let Some(&w) = self.case_stand_ins.get(&cid) {
@@ -3071,8 +3079,9 @@ impl<'c> Stamp<'c> {
             )
         };
         match row.body {
-            Body::Choice(cid) => (plans.choices[cid.index()].branches.iter())
-                .any(|b| text(&plans.templates[b.index()].children)),
+            Body::Choice(cid) => {
+                (plans.choices[cid.index()].branches.iter()).any(|&b| self.c.text_beside_shown(b))
+            }
             _ => text(&row.children),
         }
     }

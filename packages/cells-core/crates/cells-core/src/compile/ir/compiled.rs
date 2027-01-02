@@ -321,6 +321,31 @@ impl<'a> CompiledRef<'a> {
         }
     }
 
+    /// Whether branch `b` of a choice holds text, by itself or in a group
+    /// that is all it holds, which the value of its one component
+    /// ([`Plans::shown_in_branch`]) would leave out (`3+<number>4</number>`).
+    /// The template graph and the build ask the same.
+    pub(crate) fn text_beside_shown(self, b: TemplateId) -> bool {
+        let tpl = &self.plans.templates[b.index()];
+        let mut held = &tpl.children;
+        loop {
+            let text = |k: &Child| matches!(k, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty());
+            if held.iter().any(text) {
+                return true;
+            }
+            let group = held.iter().find_map(|k| match k {
+                Child::Elem(x)
+                    if (tpl.row(*x).component_type).plays(crate::components::Role::Group) =>
+                {
+                    Some(&tpl.row(*x).children)
+                }
+                _ => None,
+            });
+            let Some(inner) = group else { return false };
+            held = inner;
+        }
+    }
+
     /// How `plan` is shown in an error.
     pub(crate) fn display_of(self, plan: &RefPlan) -> String {
         display_of(self.dast, plan)

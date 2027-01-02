@@ -205,9 +205,12 @@ impl<'c> Builder<'c> {
         let inst = self.choice_insts[i].clone();
         let c = self.compiled.plans;
         let def = &c.choices[inst.cid.index()];
-        // One with no else shows nothing at times, which no value stands
-        // for.
-        if !def.reactive {
+        if !def.reactive
+            || def
+                .branches
+                .iter()
+                .any(|&b| self.compiled.text_beside_shown(b))
+        {
             return None;
         }
         if let Some(&w) = self.shown_stand_ins.get(&m) {
