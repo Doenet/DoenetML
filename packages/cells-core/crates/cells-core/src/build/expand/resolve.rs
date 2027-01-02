@@ -1647,6 +1647,17 @@ impl<'c> Builder<'c> {
         }])
     }
 
+    /// Whether `plan` names a copy with a list whose source is missing here,
+    /// which holds the missing value.
+    fn copies_nothing(&mut self, plan: RefId, scope: ScopeId) -> Result<bool> {
+        let (Resolved::Comp(c), None) = self.resolve(plan, scope)? else {
+            return Ok(false);
+        };
+        let copies = |p: &crate::compile::ir::ElemPlan| p.list == ListLen::AsReferent;
+        Ok(self.components.referent[c.index()] == CompIdx::NONE
+            && self.plan_of(c).is_some_and(copies))
+    }
+
     /// The one slot a reference names, and the label of a reader's edge to
     /// it. Errors with a placeholder `ArityMismatch` (callers fill in type
     /// and prop) when the reference names several cells.
@@ -1659,6 +1670,9 @@ impl<'c> Builder<'c> {
             [] if !self.compiled.plans.refs[plan.index()].entries.is_empty() => {
                 Ok(self.missing_slot())
             }
+            // A copy that stands for one value, its source not built yet (in
+            // an iteration a build before the last has none of).
+            [] if self.copies_nothing(plan, scope)? => Ok(self.missing_slot()),
             _ => Err(Error::ArityMismatch {
                 component_type: String::new(),
                 prop: String::new(),
