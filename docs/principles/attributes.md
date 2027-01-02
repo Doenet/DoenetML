@@ -2239,6 +2239,97 @@ steps:
 
 ---
 
+### ATTRIBUTES-2.5: a tag that makes a function takes a function's attributes
+
+**Rule.** A tag built on `<function>` (LISTS-2.5: `<piecewiseFunction>`, `<derivative>`, `<clampFunction>`,
+`<wrapFunctionPeriodic>`) takes the attributes a `<function>` takes, and each does what it does there: its `domain`,
+its `variable`, whether it is `symbolic`, its `simplify` and `expand`, its display settings, and how its curve is drawn.
+
+**Examples.**
+
+| Written | Result |
+|---|---|
+| `<derivative name="d" domain="[0,1]">x^2</derivative><p>$$d(1) $$d(3)</p>` | shows `2 x 2 ＿` |
+| `<graph><clampFunction lineWidth="7"><function>x</function></clampFunction></graph>` | its curve is 7 wide |
+
+**Exceptions.** These attributes say what a function is, and such a tag's content says it instead, so one written there is an
+error at it (DIAGNOSTICS-2.8), and the function is made without it:
+- `through`, `throughSlopes`, `minima`, `maxima` and `extrema`, which make a function from points: write them on a
+  `<function>` in the tag;
+- `numInputs` and `numOutputs` on a `<piecewiseFunction>`, which has one input and one output.
+
+**Why.** An author who knows `<function>` knows the others, and nothing has to be learned tag by tag.
+
+**Related.** LISTS-2.5, DIAGNOSTICS-2.8.
+
+**Status.** What `numInputs` and `numOutputs` do on a `<derivative>`, a `<clampFunction>` or a `<wrapFunctionPeriodic>`, whose
+content has a number of inputs already, is not stated.
+
+**Cases.**
+
+```yaml case
+name: each takes a domain, a variable, a style and a width, and has its values and its curve by them
+doenetML: |
+    <graph><derivative name="d" domain="[0,2]" variable="t" styleNumber="2" lineWidth="7">t^2</derivative><clampFunction name="c" upperValue="9" domain="[0,2]" styleNumber="2" lineWidth="7"><function>x</function></clampFunction><wrapFunctionPeriodic name="w" upperValue="9" domain="[0,2]" styleNumber="2" lineWidth="7"><function>x</function></wrapFunctionPeriodic><piecewiseFunction name="p" domain="[0,2]" styleNumber="2" lineWidth="7"><function>x</function></piecewiseFunction></graph>
+    <p name="q">$$d(1) $$d(3)|$$c(1) $$c(3)|$$w(1) $$w(3)|$$p(1)</p>
+expect:
+    showsOf: [{ name: q, shows: "2 ＿|1 ＿|1 ＿|1" }]
+    renders:
+        d: { extent: [0, 2], style: { lineWidth: 7 } }
+        c: { extent: [0, 2], style: { lineWidth: 7 } }
+        w: { extent: [0, 2], style: { lineWidth: 7 } }
+        p: { extent: [0, 2], style: { lineWidth: 7 } }
+expectedFailures:
+    js:
+        ref: "#6002"
+        reason: "a clamped and a wrapped function have a value outside their domain"
+        fails:
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: each of the three that can be symbolic is numerical with symbolic="false"
+doenetML: |
+    <setup><derivative name="d" symbolic="false">x^2/3</derivative><clampFunction name="c" symbolic="false"><function>x/3</function></clampFunction><wrapFunctionPeriodic name="w" symbolic="false"><function>x/3</function></wrapFunctionPeriodic></setup>
+    <p name="p">$$d(1)|$$c(1)|$$w(1)</p>
+expect: { showsOf: [{ name: p, shows: "0.667|0.333|0.333" }] }
+expectedFailures:
+    cells:
+        ref: "#6002"
+        reason: "symbolic is refused on a clamped and a wrapped function"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "symbolic=\"false\""'
+```
+
+```yaml case
+name: an attribute that makes a function from points is an error on each
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><derivative name="d" through="(0,0) (1,2)">x^2</derivative><clampFunction name="c" minima="(0,0)"><function>x</function></clampFunction><wrapFunctionPeriodic name="w" maxima="(0,1)"><function>x</function></wrapFunctionPeriodic><piecewiseFunction name="p" extrema="(0,1)"><function>x</function></piecewiseFunction></setup>
+    <p name="q">$$d(1)|$$c(0.5)|$$w(0.5)|$$p(1)</p>
+expect:
+    showsOf: [{ name: q, shows: "2|0.5|0.5|1" }]
+    diagnostics:
+        - { level: error, marks: 'through="(0,0) (1,2)"' }
+        - { level: error, marks: 'minima="(0,0)"' }
+        - { level: error, marks: 'maxima="(0,1)"' }
+        - { level: error, marks: 'extrema="(0,1)"' }
+expectedFailures:
+    cells:
+        ref: "#6002"
+        reason: "nothing is said of it on a derivative"
+        fails:
+            - 'after the load: no error at "through=\"(0,0) (1,2)\""'
+    js:
+        ref: "#6002"
+        reason: "nothing is said of it, but on a piecewise function"
+        fails:
+            - 'after the load: no error at "through=\"(0,0) (1,2)\""'
+            - 'after the load: no error at "minima=\"(0,0)\""'
+            - 'after the load: no error at "maxima=\"(0,1)\""'
+```
+
 ## Tier 3
 
 - **Which properties take a change at all is the tag's.** A curve's `parMin` and `parMax` and a
