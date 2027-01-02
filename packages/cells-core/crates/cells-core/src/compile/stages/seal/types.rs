@@ -2087,6 +2087,9 @@ impl<'s, 'a> Types<'s, 'a> {
                         *varies |= in_repeat;
                         continue;
                     }
+                    if row.component_type.owns_its_vertices() {
+                        continue;
+                    }
                     if row.component_type.gathered_by(component_type) {
                         // A number a collect of maths gathers, or a value a
                         // tag computes: a `<math>` the build makes.

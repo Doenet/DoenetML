@@ -6354,19 +6354,6 @@ expect:
             kind: prefigure
             draws: [{ kind: vectorField, marks: [[0, 1, [12, 0]], [-1, 0, [0, 48]], [0, 0, null]] }]
     diagnostics: [{ level: info, marks: normalize }]
-expectedFailures:
-    cells:
-        ref: "#5999"
-        reason: "a warning, not an info"
-        fails:
-            - 'after the load: no info at "normalize"'
-            - 'after the load: unexpected warning doenet-w0174 at "normalize"'
-    js:
-        ref: "#5999"
-        reason: "a warning, not an info"
-        fails:
-            - 'after the load: no info at "normalize"'
-            - 'after the load: unexpected warning doenet-w0174 at "normalize"'
 ```
 
 ```yaml case

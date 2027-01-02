@@ -2744,10 +2744,17 @@ impl ComponentType {
 
     /// Whether a `<collect>` gathers from inside an element of this type:
     /// not from a `<setup>`, whose content is defined, not shown (#3873),
-    /// nor the vertices of a shape over a repeat's or a collect's points,
-    /// which are the shape's own (#3847).
+    /// nor the vertices of a shape, which are its own (#3847, #5999).
     pub fn collected_through(self) -> bool {
-        !self.is_defined_not_shown() && self.def().machinery != Some(Machinery::OverIterations)
+        !self.is_defined_not_shown()
+            && self.def().machinery != Some(Machinery::OverIterations)
+            && !self.owns_its_vertices()
+    }
+
+    /// Whether its iterations' points are a shape's vertices (a
+    /// `<regularPolygon>`'s), not entries of a list.
+    pub(crate) fn owns_its_vertices(self) -> bool {
+        self.def().items_named.is_some() && self.is_graphical()
     }
 
     /// Whether a `<collect>` gathers from it, in a setup, in place of the

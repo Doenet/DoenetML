@@ -336,13 +336,6 @@ steps:
     - { do: click, name: e, expect: { references: [{ ref: $n, value: 0 }] } }
     - { do: click, name: h.t, expect: { references: [{ ref: $n, value: 0 }] } }
     - { do: click, name: t, expect: { references: [{ ref: $n, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5999"
-        reason: "a click on the point in the extend of its graph fires the action"
-        fails:
-            - 'after step 2 (click): $n is [1], expected 0'
-            - 'after step 3 (click): $n is [2], expected 1'
 ```
 
 ```yaml case

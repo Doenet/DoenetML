@@ -379,14 +379,16 @@ function jsButton(props: Record<string, any>): CheckWork {
 
 /** The button the cells core's answer or container draws from `props`:
  * submitted when it has a submission and was just submitted. A container's
- * button is disabled only with no attempts left (`SubmitAllButton` passes
+ * needs no submission of its own: its answers all just submitted are enough,
+ * as where its check work is turned on after them (`SubmitAllButton`'s
+ * `validationState`). It is disabled only with no attempts left (`SubmitAllButton` passes
  * its `numAttemptsLeft`, and no `disabled`). */
 function cellsButton(
     props: Record<string, any>,
     { container }: { container: boolean },
 ): CheckWork {
     const submitted = container
-        ? props.justSubmitted === true && (props.numSubmissions ?? 0) > 0
+        ? props.justSubmitted === true
         : props.numSubmissions > 0 && props.justSubmitted !== false;
     const showCorrectness = props.showCorrectness !== false;
     return {

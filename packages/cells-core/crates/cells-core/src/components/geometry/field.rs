@@ -568,8 +568,9 @@ mod spec;
 /// written: a function given by points or in pieces, which it can't
 /// evaluate (`doenet-w0171`), and else a slope field's literal
 /// `markLength` but the default, which it sizes itself (`doenet-w0173`),
-/// a warning at it, as a vector field's `normalize` is where a pixel is
-/// another length across than up (`doenet-w0174`).
+/// a warning at it; and a vector field's `normalize` where a pixel is
+/// another length across than up, an info, as nothing in the document is
+/// wrong (`doenet-w0174`, graph.prefigure-fields).
 fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, functions: &[Member], mark_length: bool) {
     let drawn = ctx
         .enclosing_attr(|t| t.tag() == "graph", "renderer")
@@ -633,8 +634,8 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, functions: &[Member], mark_leng
             .is_some_and(|t| matches!(t.trim().to_ascii_lowercase().as_str(), "" | "true"))
         && unequal_scales(ctx)
     {
-        ctx.warn_at_attribute(
-            "normalize",
+        ctx.info_at_attribute(
+            Some("normalize"),
             "doenet-w0174",
             &format!(
                 "{subject}: the graph's axes are scaled unequally, so PreFigure draws `normalize`d arrows at lengths that vary with their direction."

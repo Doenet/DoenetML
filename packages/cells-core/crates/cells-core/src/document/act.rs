@@ -1738,10 +1738,9 @@ impl Document {
     /// a reference written as a macro (`$t`), which a click on stands for
     /// a click on what it shows. An element of its own, an extend
     /// (`<point extend="$P"/>`), is a component a click on is its own
-    /// (REFERENCES-2.3), and the chain stops there. So is one inside a
-    /// copied container (`<group copy="$g"/>`), which is apart from its
-    /// original (COPIES-1.1), while one inside an extended container
-    /// stands for its original.
+    /// (REFERENCES-2.3), and the chain stops there. So is one that an
+    /// extend or a copy of a container made (`$h.t` of `<graph name="h"
+    /// extend="$g"/>`, ACTIONS-1.1, COPIES-1.1).
     fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
         let mut at = Some(c);
         std::iter::from_fn(move || {
@@ -1750,7 +1749,7 @@ impl Document {
                 return None;
             }
             let next = self.referent(cur)?;
-            if self.in_unlinked_copy(cur) {
+            if self.made_by_a_copy(cur) {
                 return None;
             }
             at = Some(next);
@@ -1759,17 +1758,28 @@ impl Document {
         .take(64)
     }
 
-    /// Whether `c`, made for no element of its own, was made for a copied
-    /// container (`copy`, `copyWithState`): the nearest around it that an
-    /// element made is one.
-    fn in_unlinked_copy(&self, c: CompIdx) -> bool {
-        let copies = &self.loaded.unlinked;
+    /// Whether `c`, made for no element of its own, was made for an extend
+    /// or a copy of a container: the nearest around it that an element made
+    /// is one, and `c` is not in what a reference written there shows.
+    fn made_by_a_copy(&self, c: CompIdx) -> bool {
+        let made_from = &self.loaded.made_from;
+        if made_from.is_empty() {
+            return false;
+        }
         let node = |c: CompIdx| self.components.dast_node[c.index()];
-        !copies.is_empty()
-            && std::iter::successors(Some(c), |&c| self.parent(c))
-                .map(node)
-                .find(|&n| n != crate::dast::NodeId::NONE)
-                .is_some_and(|n| copies.binary_search(&n).is_ok())
+        let none = crate::dast::NodeId::NONE;
+        let mut written = none;
+        for at in std::iter::successors(Some(c), |&c| self.parent(c)) {
+            let n = node(at);
+            if n != none {
+                let is = |k| made_from.binary_search(&(n, k)).is_ok();
+                return is(none) && (written == none || !is(written));
+            }
+            if let Some(&r) = self.components.ref_node.get(&at) {
+                written = r;
+            }
+        }
+        false
     }
 }
 

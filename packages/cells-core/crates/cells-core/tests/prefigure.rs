@@ -288,11 +288,11 @@ fn a_field_prefigure_cannot_follow_is_a_warning_at_it() {
 }
 
 /// A field's opacity, its own or a style definition's, and a vector
-/// field's `normalize` where the axes' scales differ: a warning at each
-/// attribute, or at the field for a definition's (#5699). None for the
+/// field's `normalize` where the axes' scales differ: a warning, and an
+/// info for `normalize` (#5999), at the attribute, or at the field for a definition's (#5699). None for the
 /// opacity of a style no one writes, or for scales a reference decides.
 #[test]
-fn a_fields_opacity_and_normalize_are_warnings_at_them() {
+fn a_fields_opacity_and_normalize_are_told_at_them() {
     let at = |graph: &str, field: &str| -> Vec<(String, Option<String>)> {
         coded(&format!(
             r#"<setup><styleDefinition styleNumber="7" lineOpacity="0.3"/></setup><number name="n">3</number><graph renderer="prefigure" decorative {graph}>{field}</graph>"#

@@ -4525,6 +4525,66 @@ fn a_graph_says_if_it_is_decorative_and_a_description_is_trimmed() {
     );
 }
 
+/// What an extend or a copy of a graph makes is its own, and a reference
+/// written in either is what it names (ACTIONS-1.1, #5999).
+#[test]
+fn a_click_in_an_extend_of_a_graph_is_its_own() {
+    for (graphs, clicked) in [
+        (
+            r#"<graph name="g"><point name="t">(1,2)</point></graph><graph name="h" extend="$g"/>"#,
+            "t",
+        ),
+        (
+            r#"<graph name="g"><point name="t">(1,2)</point></graph><graph name="h" copy="$g"/>"#,
+            "t",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g"/><graph name="h" extend="$g">$t</graph>"#,
+            "t ref",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g"/><graph name="h" copy="$g">$t</graph>"#,
+            "t ref",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g">$t</graph><graph name="h" extend="$g"/>"#,
+            "t ref",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g">$t</graph><graph name="h" extend="$g">$t</graph>"#,
+            "t ref ref",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g"/><graph name="h" extend="$g">$t</graph><graph extend="$h"/>"#,
+            "t ref",
+        ),
+        (
+            r#"<graph name="g"><point name="t">(1,2)</point></graph><group name="k">$g</group>"#,
+            "t ref",
+        ),
+        (
+            r#"<group name="g"><graph><point name="t">(1,2)</point></graph></group><group extend="$g"/>"#,
+            "t",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="h"><repeat for="1 2">$t</repeat></graph>"#,
+            "t ref ref",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{graphs}<number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/>"#
+        ))
+        .unwrap();
+        let t = doc.resolve_path("t").unwrap();
+        let got: Vec<&str> = (0..doc.n_components())
+            .map(cells_core::CompIdx::from_index)
+            .filter(|&c| doc.component_type(c).tag() == "point" && doc.click_target(c))
+            .map(|c| if c == t { "t" } else { "ref" })
+            .collect();
+        assert_eq!(got.join(" "), clicked, "{graphs}");
+    }
+}
+
 /// An extend is a component of its own: a click on it is no click on its
 /// source (REFERENCES-2.3), and it is no click target for an action that
 /// waits on its source.

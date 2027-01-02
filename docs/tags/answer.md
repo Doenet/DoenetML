@@ -9392,14 +9392,6 @@ steps:
     - { do: typeMath, name: y, value: y, expect: {} }
     - { do: submit, name: y, expect: {} }
     - { do: setBoolean, name: b, value: true, expect: { renders: { s: { checkWork: { state: correct } } } } }
-expectedFailures:
-    cells:
-        ref: "#5999"
-        reason: "the button asks for the work to be checked"
-        fails:
-            - 'after step 7 (setBoolean): renders s: checkWork.state is "unsubmitted"'
-            - 'after step 7 (setBoolean): renders s: checkWork.percent'
-            - 'after step 11 (setBoolean): renders s: checkWork.state is "unsubmitted"'
 ```
 
 ```yaml case

@@ -241,6 +241,11 @@ pub struct Loaded {
     /// The elements that are copies cut from their referents (`copy`,
     /// `copyWithState`), in node order.
     pub(crate) unlinked: Arc<[NodeId]>,
+    /// Every element made from a referent, an extend or a copy, with each
+    /// reference written right inside it (`$t` in `<graph extend="$g">$t
+    /// </graph>`), in node order; the element alone is there too, with
+    /// [`NodeId::NONE`].
+    pub(crate) made_from: Arc<[(NodeId, NodeId)]>,
     /// The sliders with a `bindValueTo` that names a component, and that
     /// component ([`Dast::bound_sliders`](crate::dast::Dast)).
     pub(crate) bound_sliders: Arc<[(NodeId, NodeId)]>,
@@ -422,6 +427,20 @@ impl Loaded {
                     compiled.dast.kind(n) == crate::dast::NodeKind::Element
                         && (compiled.dast.copy_kind(n)).is_some_and(|kind| kind.unlinked())
                 })
+                .collect(),
+            made_from: (NodeId::below(compiled.dast.len()))
+                .filter(|&n| {
+                    compiled.dast.kind(n) == crate::dast::NodeKind::Element
+                        && compiled.dast.copy_kind(n).is_some()
+                })
+                .flat_map(|n| {
+                    (compiled.dast.children(n).iter().copied())
+                        .filter(|&k| compiled.dast.kind(k) == crate::dast::NodeKind::Macro)
+                        .chain([NodeId::NONE])
+                        .map(move |k| (n, k))
+                })
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
                 .collect(),
             bound_sliders: compiled.dast.bound_sliders(),
             written: Arc::new(

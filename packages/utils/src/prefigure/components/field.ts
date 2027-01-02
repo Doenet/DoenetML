@@ -9,6 +9,7 @@ import {
     asFiniteNumber,
     emptyGroup,
     escapeXml,
+    pushInfo,
     pushWarning,
     pythonFloat,
 } from "../common";
@@ -875,7 +876,7 @@ export function convertVectorFieldToPrefigure({
         const equalScales =
             Math.abs(unitX - unitY) <= 1e-6 * Math.max(unitX, unitY);
         if (!equalScales) {
-            pushWarning({
+            pushInfo({
                 diagnostics,
                 code: "doenet-w0174",
                 args: { subject: warningPrefix },
