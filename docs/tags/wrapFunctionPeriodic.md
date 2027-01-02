@@ -111,4 +111,4 @@ expectedFailures:
 ## Open items
 
 - **`$w.formula`, and a wrapFunctionPeriodic written outside a graph**: not stated.
-- **`numInputs` written on a wrapFunctionPeriodic**: not stated.
+

@@ -20,15 +20,37 @@ document without changing it. The cases check what the iterates show in a paragr
 **Statement.** A `<functionIterates>` applies the function `function` names (`function="$f"`) to
 `initialValue`, x₀, again and again: its `iterates` are f(x₀), f(f(x₀)), …, `numIterates` of them,
 and the initial value is not one of them. `finalIterate` is the last, or the initial value when
-there are none; `allIteratesWithInitial` is the initial value followed by the iterates. A
-`<functionIterates>` with no `numIterates` is an error (functionIterates.num-iterates), as one with
-no `function` is (functionIterates.function). An iterate at which the function
+there are none; `allIteratesWithInitial` is the initial value followed by the iterates. A `<functionIterates>` with no `numIterates` is an error (functionIterates.num-iterates), as one with no `function` or no `initialValue` is (functionIterates.function). `$fi.numIterates` is how many there are and `$fi.initialValue` is x₀ (PROPERTIES-1.1). An iterate at which the function
 isn't defined (outside its `domain`, function.domain) is a blank (VALUES-1.2), and the iterates
 after it are the function applied to that blank, which VALUES-2.3 decides: a function's formula
 holds the blank as a part (`2 ＿` for `2x`), and a numerical function (`symbolic="false"`) gives a
 blank. Read as numbers, in a number list or a `<number>`, each of them is a blank (VALUES-2.3). From an
 initial value with a symbol in it, a numerical function's iterate, or each entry of one that is a tuple, is `NaN`
 where the symbol is left in it (evaluate.symbolic).
+
+```yaml case
+name: the count and the initial value are read back, and a formula written as the function is that function
+principle: [functionIterates.function, PROPERTIES-1.1]
+doenetML: |
+    <setup><function name="f">2x</function><functionIterates name="a" function="$f" initialValue="5" numIterates="2"/><functionIterates name="b" function="2x" initialValue="1" numIterates="3"/></setup>
+    <p name="p">$a.numIterates $a.initialValue|$b.iterates</p>
+expect: { showsOf: [{ name: p, shows: "2 5|2, 4, 8" }] }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "there is no numIterates, and a formula is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"b\" function=\"2x\" initialValue=\"1\" numIterates=\"3\"/>"'
+            - 'after the load: unexpected error doenet-w0200 at "$a.numIterates"'
+    js:
+        ref: "#6018"
+        reason: "neither property is there"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected warning doenet-w0200 at "$a.numIterates"'
+            - 'after the load: unexpected warning doenet-w0200 at "$a.initialValue"'
+```
 
 ```yaml case
 name: the iterates, the final iterate, and with the initial value
@@ -747,11 +769,46 @@ expectedFailures:
             - 'no info at "numIterates=\"$n\""'
 ```
 
-### functionIterates.function: with no `function` there are no iterates, and an error
+### functionIterates.function: with no `function` or no `initialValue` there are no iterates, and an error
 
-**Statement.** A `<functionIterates>` with no `function` written is an error at the tag, and it has
+**Statement.** A `<functionIterates>` with no `function`, or no `initialValue`, written is an error at the tag, and it has
 no iterates (DIAGNOSTICS-2.1, DIAGNOSTICS-1.1), as one with no `numIterates` is
-(functionIterates.num-iterates); the rest of the document is shown (DIAGNOSTICS-2.5).
+(functionIterates.num-iterates); the rest of the document is shown (DIAGNOSTICS-2.5). Either one written empty is
+read as not written, with a warning at it (DIAGNOSTICS-2.8), so it is that error too. A formula written as `function`
+(`function="2x"`) is the function with that formula (evaluate.value).
+
+```yaml case
+name: with no initialValue, or an empty one or an empty function, an error and no iterates
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><function name="f">2x</function><functionIterates name="a" function="$f" numIterates="2"/><functionIterates name="b" function="$f" initialValue="" numIterates="2"/><functionIterates name="c" function="" initialValue="1" numIterates="2"/></setup>
+    <p name="p">[$a.iterates] $a.numItems|[$b.iterates] $b.numItems|[$c.iterates] $c.numItems</p>
+expect:
+    showsOf: [{ name: p, shows: "[] 0|[] 0|[] 0" }]
+    diagnostics:
+        - { level: error, marks: '<functionIterates name="a" function="$f" numIterates="2"/>' }
+        - { level: error, marks: '<functionIterates name="b" function="$f" initialValue="" numIterates="2"/>' }
+        - { level: warning, marks: 'initialValue=""' }
+        - { level: error, marks: '<functionIterates name="c" function="" initialValue="1" numIterates="2"/>' }
+        - { level: warning, marks: 'function=""' }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "a reference to one in error is an error box, and nothing is said of an empty function"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "function=\"\""'
+    js:
+        ref: "#6018"
+        reason: "blanks or zeros, with no diagnostic"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<functionIterates name=\"a\" function=\"$f\" numIterates=\"2\"/>"'
+            - 'after the load: no error at "<functionIterates name=\"b\" function=\"$f\" initialValue=\"\" numIterates=\"2\"/>"'
+            - 'after the load: no warning at "initialValue=\"\""'
+            - 'after the load: no error at "<functionIterates name=\"c\" function=\"\" initialValue=\"1\" numIterates=\"2\"/>"'
+            - 'after the load: no warning at "function=\"\""'
+```
 
 ```yaml case
 name: with no function, an error and no iterates
@@ -917,10 +974,5 @@ expectedFailures:
 ## Open items
 
 - **A cap on `numIterates`**: whether there is one, and where, is not stated (#3576).
-- **`initialValue` not written, and `function` naming a math or written as a formula**: not stated
-  (open: needs a decision).
-- **`$fi.numIterates` and `$fi.initialValue`** as properties: not stated (open: needs a decision).
-- **`function=""`**: whether an empty `function` is read as not written, the error for no
-  `function`, as `numIterates=""` is, is not stated (open: needs a decision).
 - **How iterates are rounded for display** without a list or a number around them
   (`displayDecimals` on the tag): not stated yet (#3983).
