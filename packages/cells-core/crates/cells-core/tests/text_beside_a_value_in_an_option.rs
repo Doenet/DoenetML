@@ -184,3 +184,21 @@ fn a_case_of_text_alone_shows_what_is_written() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "3+4|3 + 4");
 }
+
+/// One named through a group, or after the iteration it is in, is read whole.
+#[test]
+fn one_named_through_what_holds_it_is_read_whole() {
+    for d in both("3+<number>4</number>") {
+        let doc = load(&format!(
+            r#"{d}<setup><group name="g">$d</group></setup><p name="p"><math>$g</math>|<number>$g</number></p>"#
+        ))
+        .unwrap();
+        assert_eq!(doc.diagnostics(), [], "{d}");
+        assert_eq!(text(&doc, "p"), "3 + 4|7", "{d}");
+    }
+    let doc = load(
+        r#"<setup><repeat name="r" for="1 2 3" valueName="v"><conditionalContent name="c" condition="$v>1">3+<number>$v</number></conditionalContent></repeat></setup><p name="p"><math>$r[2].c</math>|<number>$r[2].c</number>|<math>1+$r[3].c</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "3 + 2|5|1 + 3 + 3");
+}

@@ -18,10 +18,11 @@ enum ReadAs {
 }
 
 /// A choice with a name that holds such an option, or a select whose options
-/// are all text alone.
+/// are all text alone; or a group a choice may be named in.
 struct Mixed<'a> {
     name: &'a str,
-    choice: NodeId,
+    at: NodeId,
+    /// What its options or cases hold; of a group, none.
     bodies: Vec<NodeId>,
     /// What reads it, if anything does, and as what.
     read: Option<(ReadAs, NodeId)>,
@@ -53,7 +54,7 @@ impl Dast {
                 let name = self.written_name(n)?;
                 Some(Mixed {
                     name,
-                    choice: n,
+                    at: n,
                     bodies,
                     read: None,
                     texts: Vec::new(),
@@ -65,9 +66,28 @@ impl Dast {
         if found.is_empty() {
             return Vec::new();
         }
+        let groups = self.elements().filter(|&n| self.str(n) == "group");
+        found.extend(groups.filter_map(|n| {
+            Some(Mixed {
+                name: self.written_name(n)?,
+                at: n,
+                bodies: Vec::new(),
+                read: None,
+                texts: Vec::new(),
+                text_alone: false,
+                shown: false,
+            })
+        }));
+        // Each reference in a place that reads a value, and as what.
+        let mut reads = Vec::new();
         for n in self.elements() {
             let attrs = (self.attrs(n)).map(|a| (Some(a), self.attr_children(a)));
             for (a, kids) in attrs.chain([(None, self.children(n))]) {
+                if kids.iter().any(|&m| self.kind(m) == NodeKind::Macro)
+                    && let Some(as_) = self.reads_as_value(n, a, kids)
+                {
+                    reads.extend(kids.iter().map(|&m| (m, (as_, n))));
+                }
                 for &m in kids {
                     let &[name] = self.macro_path(m) else {
                         continue;
@@ -93,32 +113,34 @@ impl Dast {
                 }
             }
         }
-        // One named in an option or a case of another is read as that is.
-        loop {
-            let mut inner = Vec::new();
-            for f in found.iter().filter(|f| !f.text_alone) {
-                let Some(read) = f.read else { continue };
-                for &m in f.bodies.iter().flat_map(|&b| self.children(b)) {
-                    if let &[name] = self.macro_path(m) {
-                        inner.push((self.strings.get(name).trim(), read));
-                    }
-                }
-            }
-            let mut changed = false;
-            for (name, (as_, n)) in inner {
-                for f in (found.iter_mut()).filter(|f| f.name == name && !f.text_alone) {
-                    if f.read.is_none_or(|(first, _)| as_ < first) {
-                        f.read = Some((as_, n));
-                        changed = true;
-                    }
-                }
-            }
-            if !changed {
-                break;
-            }
+        // One named after the iteration it is in, in an option or a case of
+        // another, or in a group, is read as that is.
+        let held = |f: &Mixed<'_>| -> Vec<NodeId> {
+            let at = match f.bodies.is_empty() {
+                true => std::slice::from_ref(&f.at),
+                false => &f.bodies[..],
+            };
+            at.iter().flat_map(|&b| self.children(b)).copied().collect()
+        };
+        for f in found.iter().filter(|f| !f.text_alone) {
+            let Some(read) = f.read else { continue };
+            reads.extend(held(f).into_iter().map(|m| (m, read)));
         }
         let parents = self.parents();
+        while !reads.is_empty() {
+            let mut inner = Vec::new();
+            for (m, (as_, n)) in reads {
+                for f in found.iter_mut().filter(|f| !f.text_alone) {
+                    if f.read.is_none_or(|(first, _)| as_ < first) && self.names(m, f, &parents) {
+                        f.read = Some((as_, n));
+                        inner.extend(held(f).into_iter().map(|m| (m, (as_, n))));
+                    }
+                }
+            }
+            reads = inner;
+        }
         (found.into_iter())
+            .filter(|f| !f.bodies.is_empty())
             .filter_map(|f| {
                 let (as_, reader) = f.read?;
                 if f.text_alone {
@@ -155,7 +177,7 @@ impl Dast {
                     .any(|n| (self.reads_as_value(n, None, self.children(n))).is_some());
                 // A text reads the text of each, unless its value is that.
                 // Of several picks, all at once.
-                let several = (self.attrs(f.choice))
+                let several = (self.attrs(f.at))
                     .any(|a| self.attr_name(a).eq_ignore_ascii_case("numToSelect"));
                 let texts = match tag {
                     Some("text") => Vec::new(),
@@ -165,7 +187,7 @@ impl Dast {
                 (!(in_a_value && f.text_alone)).then_some(())?;
                 let cases = match (in_a_value, tag) {
                     (false, tag) => MathCases::Kept(Kept {
-                        choice: f.choice,
+                        choice: f.at,
                         bodies: if texts.is_empty() { bodies } else { all },
                         tag,
                         texts,
@@ -176,6 +198,32 @@ impl Dast {
                 Some((reader, cases))
             })
             .collect()
+    }
+
+    /// Whether reference `m` names `f`: by its name alone, or after those of
+    /// what it is in (`$r[2].c`).
+    fn names(&self, m: NodeId, f: &Mixed<'_>, parents: &[NodeId]) -> bool {
+        let [before @ .., last] = self.macro_path(m) else {
+            return false;
+        };
+        if self.strings.get(*last).trim() != f.name {
+            return false;
+        }
+        let mut at = f.at;
+        before.is_empty()
+            || !self.macro_ends_in_index(m)
+                && before.iter().rev().all(|&name| {
+                    let name = self.strings.get(name).trim();
+                    loop {
+                        at = parents[at.index()];
+                        if at == NodeId::NONE {
+                            return false;
+                        }
+                        if self.written_name(at) == Some(name) {
+                            return true;
+                        }
+                    }
+                })
     }
 
     /// What holds the content of each option of select `n`; None where it
