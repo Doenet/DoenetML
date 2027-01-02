@@ -185,8 +185,7 @@ pub(crate) mod response {
 
     component! {
         /// A response of a `<matching>`: content; `hide` takes it out of
-        /// the problem. Written `<response>` in a `<matching>` or a
-        /// `<match>`, whose `child_types` say so.
+        /// the problem. Written `<response>` ([`ComponentType::from_tag`]).
         tags: ["matchResponse"],
         flags: [container, internal],
         props {

@@ -96,7 +96,7 @@ pub(crate) const VALUES: [&str; 4] = ["math", "text", "number", "boolean"];
 pub(crate) fn looks_for(tag: &str) -> &'static [&'static str] {
     match tag {
         "triggerSet" => &["updateValue", "callAction"],
-        "answer" | "award" | "mathInput" | "textInput" => &VALUES,
+        "answer" | "award" | "when" | "mathInput" | "textInput" => &VALUES,
         "function"
         | "derivative"
         | "extractMathOperator"

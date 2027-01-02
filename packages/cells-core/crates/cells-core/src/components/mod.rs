@@ -855,6 +855,9 @@ impl ComponentType {
                 .iter()
                 .filter(|k| !k.def().flags.internal)
                 .flat_map(|&k| k.def().tags.iter().map(move |&t| (t, k)))
+                // A matching's, by the name it is written with wherever it
+                // is: in a setup or a group, for a matching to copy.
+                .chain([("response", ComponentType::MatchResponse)])
                 .collect()
         });
         by_tag.get(tag).copied()

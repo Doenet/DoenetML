@@ -1359,10 +1359,11 @@ impl<'a> PlanCtx<'_, 'a> {
                 return Ok(self.child_prop(k, name).map(Source::reference));
             }
             None if def.default_prop.is_none() => {
-                // A `<group>` written with its content shows that content
-                // (PLACEMENT-1.1), so its text is its children's; one with
-                // `asList` puts commas between its items (LISTS-1.1).
-                let group = ty.plays(crate::components::Role::Group)
+                // A `<group>` or a `<module>` written with its content shows
+                // that content (PLACEMENT-1.1), so its text is its
+                // children's; one with `asList` puts commas between its
+                // items (LISTS-1.1).
+                let group = (ty.plays(Role::Group) || ty.plays(Role::Module))
                     && matches!(row.body, Body::Plain)
                     && !row.children.is_empty();
                 if group {

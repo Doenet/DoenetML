@@ -176,11 +176,12 @@ impl Dast {
                 .settled_branch(k)
                 .is_some_and(|k| self.all_parts(k, n, more, again, named, out)),
             "repeat" | "repeatForSequence" if !again => {
-                // An award compares with a list of what a repeat of values
-                // gives; an answer's awards in one are written out after.
+                // An award, or its condition, compares with a list of what a
+                // repeat of values gives; an answer's awards in one are
+                // written out after.
                 let items: Vec<&str> = match self.str(n) {
                     "answer" => TEXTS.to_vec(),
-                    "award" => PARTS.to_vec(),
+                    "award" | "when" => PARTS.to_vec(),
                     _ => PARTS.iter().chain(more).copied().collect(),
                 };
                 match self.unrolled(k, &items) {

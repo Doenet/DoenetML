@@ -313,3 +313,68 @@ fn a_value_by_reference_follows_the_one_it_names() {
         assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{held}");
     }
 }
+
+/// No error, and the same as where it is written in the wrapper's place: a
+/// matching's responses, of which a `<setup>` may hold some, the value a
+/// condition compares with, and what a module holds in a text.
+#[test]
+fn a_wrapped_part_is_no_error() {
+    let matching = r#"<matching name="m"><match><premise>a</premise>%</match></matching><p name="z">$m.numPremises</p>"#;
+    let when = r#"<answer name="x"><mathInput name="i"/><award><when>$i=%</when></award></answer><p name="z">$x.creditAchieved</p>"#;
+    for (doc, part) in [
+        (matching, "<response>b</response>"),
+        (when, "<math>3</math>"),
+    ] {
+        for (way, before, wrapped) in wrappers(part) {
+            no_error(&format!("{before}{}", doc.replace('%', &wrapped)), way);
+        }
+    }
+    for of in ["reference", "copy"] {
+        let given = match of {
+            "reference" => "$r",
+            _ => r#"<response copy="$r"/>"#,
+        };
+        let doc = matching.replace('%', given);
+        no_error(
+            &format!(r#"<setup><response name="r">b</response></setup>{doc}"#),
+            of,
+        );
+    }
+    for (source, shown) in [
+        (r#"<text name="z">a<module>b</module></text>"#, "ab"),
+        (
+            r#"<text name="z"><module><text>b</text></module></text>"#,
+            "b",
+        ),
+        (
+            r#"<text name="z">a<module><text>b</text><math>x+1</math> c</module></text>"#,
+            "abx + 1 c",
+        ),
+        (
+            r#"<setup><module name="g"><text>b</text></module></setup><text name="z">a<module copy="$g"/></text>"#,
+            "ab",
+        ),
+        (
+            r#"<text name="z">a<module><moduleAttributes><text name="item">who</text></moduleAttributes>$item</module></text>"#,
+            "awho",
+        ),
+    ] {
+        no_error(source, "module");
+        let doc = load(source).unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("z").unwrap()),
+            shown,
+            "{source}"
+        );
+    }
+}
+
+#[track_caller]
+fn no_error(source: &str, way: &str) {
+    let doc = load(source).unwrap_or_else(|e| panic!("{way}: {source}: {e}"));
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| &d.message)
+        .collect();
+    assert!(errors.is_empty(), "{way}: {source}: {errors:?}");
+}
