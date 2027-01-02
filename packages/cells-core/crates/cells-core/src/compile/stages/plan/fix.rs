@@ -638,8 +638,10 @@ impl<'a> Planning<'a> {
             // only by its graph gives a copy that drags.
             // A copy of a prop is a new value, with no flag from its holder:
             // only where it sits fixes it (#4994).
-            Some(p) if unlinked && self.names_a_prop(p) => None,
-            Some(p) if unlinked => match self.written_flag(t, p, name)? {
+            Some(p) if unlinked && self.names_a_prop(p) && !(cloned && self.holds_an_extend()) => {
+                None
+            }
+            Some(p) if unlinked && !self.names_a_prop(p) => match self.written_flag(t, p, name)? {
                 // One whose original is an extend is fixed by where its
                 // source sits too (INHERITANCE-1.6).
                 Some(None) if cloned => self.extended_source_flag(t, e, referent, name)?,
@@ -660,7 +662,9 @@ impl<'a> Planning<'a> {
         // starts at the source's.
         let of_referent = match (of_referent, referent) {
             (Some(Source::Flow(Flow::Alias(arg))), Some(p))
-                if copy.unlinked() && !self.copied_source_writes(t, p, name) =>
+                if copy.unlinked()
+                    && !(cloned && self.holds_an_extend())
+                    && !self.copied_source_writes(t, p, name) =>
             {
                 Some(match copy {
                     CopyKind::CopyWithState => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg))),
@@ -1751,6 +1755,21 @@ impl<'a> Planning<'a> {
         false
     }
 
+    /// Whether the clone whose flags are planned has an extend, as written,
+    /// for its original.
+    fn holds_an_extend(&self) -> bool {
+        let Some((ot, oe)) = self.holding_of else {
+            return false;
+        };
+        let original = self.rd.own_row(ot, oe);
+        let written = self.rd.dast.attr_peek(original.node, "extend");
+        original.extend.is_some()
+            && !original.cloned
+            && written.is_some_and(|a| {
+                CopyKind::of_attr(self.rd.dast.attr_name(a)) == Some(CopyKind::Extend)
+            })
+    }
+
     /// The flag `name` of the source of clone `e` of a copied container
     /// whose original is an extend (`<math extend="$mf"/>` in a section a
     /// copy writes again): the clone is a reference too, so it is fixed
@@ -1763,16 +1782,7 @@ impl<'a> Planning<'a> {
         referent: Option<RefId>,
         name: &'static str,
     ) -> Result<Option<Source>> {
-        let Some((ot, oe)) = self.holding_of else {
-            return Ok(None);
-        };
-        let original = self.rd.own_row(ot, oe);
-        let written = self.rd.dast.attr_peek(original.node, "extend");
-        let extends = original.extend.is_some()
-            && !original.cloned
-            && written.is_some_and(|a| {
-                CopyKind::of_attr(self.rd.dast.attr_name(a)) == Some(CopyKind::Extend)
-            });
+        let extends = self.holds_an_extend();
         let Some(p) = referent.filter(|_| extends) else {
             return Ok(None);
         };
@@ -1912,6 +1922,18 @@ impl<'a> Planning<'a> {
             return true;
         };
         let row = self.rd.referent_row(rt, re);
+        // A clone writes what its original does (COPIES-1.1).
+        if row.node == NodeId::NONE
+            && row.cloned
+            && depth < 16
+            && let Some(q) = row.extend.filter(|&q| self.copies_whole(q))
+        {
+            return self.referent_writes_at(rt, q, name, depth + 1);
+        }
+        // Nor does what its owner made, a pretzel's box, write any.
+        if row.node == NodeId::NONE && depth > 0 && row.planned_as.def().flags.owned {
+            return false;
+        }
         if row.node == NodeId::NONE || self.rd.dast.attr(row.node, name).is_some() {
             return true;
         }

@@ -405,3 +405,21 @@ fn an_extend_in_it_of_what_its_graph_fixes_is_fixed() {
     .unwrap();
     assert_eq!(shown(&doc, "h.p"), "true true");
 }
+
+/// A copy with state starts with its source's `fixed` and keeps its own
+/// from then on (COPIES-1.3).
+#[test]
+fn a_copy_with_state_in_it_keeps_its_own_flag() {
+    let mut doc = load(
+        r#"<module name="g"><math name="m">1</math><booleanInput name="f" bindValueTo="$m.fixed"/><booleanInput name="b"/>
+        <conditionalContent name="c" condition="$b"><math name="k" copyWithState="$m"/><p name="p">$m.fixed $k.fixed</p></conditionalContent></module>
+        <module copy="$g" name="h"/>"#,
+    )
+    .unwrap();
+    for g in ["g", "h"] {
+        for (input, on) in [("f", 1.0), ("b", 1.0), ("f", 0.0)] {
+            common::set(&mut doc, &format!("{g}.{input}"), "value", on);
+        }
+        assert_eq!(shown(&doc, &format!("{g}.c.p")), "false true", "{g}");
+    }
+}
