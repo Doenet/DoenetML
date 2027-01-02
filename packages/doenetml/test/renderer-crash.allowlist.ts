@@ -53,6 +53,14 @@ export const CRASH_KNOWN: Record<string, Known> = {
                 "docs/principles/lists.md: a list written in a sort of objects by a property, or in a list the sort reads, is its items, sorted with those beside it",
             ],
         },
+    "core: Error: The cells core stopped: panicked at crates/cells-core/src/build/expand/aggregate.rs:N:N:":
+        {
+            seen: "always",
+            reason: "#5987: a polygon with a label, its vertices a repeat of two points",
+            only: [
+                "docs/tags/polygon.md: a polygon with a label whose vertices are two points from each iteration of a repeat",
+            ],
+        },
     "core: Error: The cells core stopped: panicked at crates/cells-core/src/compile/stages/plan/copies.rs:N:N:":
         {
             seen: "always",

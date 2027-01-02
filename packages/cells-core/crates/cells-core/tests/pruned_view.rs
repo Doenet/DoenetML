@@ -139,7 +139,13 @@ const KNOWN_PANICS: &[&str] = &[];
 /// Spec cases whose load is known to panic, by file and the case's `name:` (not
 /// its line, which moves), until the core is fixed. One that no longer does, or
 /// is no longer there, is to be taken out.
-const KNOWN_CASE_PANICS: &[(&str, &str)] = &[];
+const KNOWN_CASE_PANICS: &[(&str, &str)] = &[
+    // A polygon with a label, its vertices a repeat of two points (#5987).
+    (
+        "docs/tags/polygon.md",
+        "a polygon with a label whose vertices are two points from each iteration of a repeat",
+    ),
+];
 
 /// Spec cases whose two views are known to differ, by file and the case's
 /// `name:` (not its line, which moves), until the core is fixed. One that no
