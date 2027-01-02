@@ -20,15 +20,15 @@ fn holds_text(doc: &Document, c: CompIdx, name: &str) -> bool {
         .is_some_and(|cell| doc.value_types.get(cell.index()) == Some(&ValueType::Text))
 }
 
-/// A number's `value` as text, rounded and written by its number-display
-/// settings, as the current core writes a number's `text` (ADR 0071); the
+/// Number `c`'s `value` as text, rounded and written by the number-display
+/// settings of `shown_by`, as the current core writes a `text` (ADR 0071); the
 /// blank when it is missing (the bridge's `numberText`).
-fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
+fn number_text(r: &mut Reader<'_>, c: CompIdx, shown_by: CompIdx) -> String {
     if r.missing(c, "value") {
         return BLANK.into();
     }
     let value = r.num(c, "value");
-    let display = r.display(c);
+    let display = r.display(shown_by);
     let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.doc.shown_value_of(c, cell));
     match r.doc.number_shown_math(c, shown) {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
@@ -367,16 +367,17 @@ fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
     false
 }
 
-/// A number, as its text, or typeset where it is a coordinate.
-fn number_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let mut out = if is_coordinate(r.doc, c) {
+/// Number `c`, as its text, or typeset where it is a coordinate; or what a
+/// collect gathered from number `of`, by the settings `c` has.
+fn number_props(r: &mut Reader<'_>, c: CompIdx, of: Option<CompIdx>) -> Props {
+    let mut out = if of.is_none() && is_coordinate(r.doc, c) {
         props([
             ("latex", r.value_latex(c).into()),
             ("renderMode", render_mode(r, c).into()),
         ])
     } else {
         props([
-            ("text", number_text(r, c).into()),
+            ("text", number_text(r, of.unwrap_or(c), c).into()),
             ("clickTarget", r.click_target(c).into()),
         ])
     };
@@ -438,7 +439,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
         (
             "number",
             Contract {
-                props: Some(number_props),
+                props: Some(|r, c| number_props(r, c, None)),
                 name_of: Some(|doc, c, _| is_coordinate(doc, c).then_some("math")),
                 ..Contract::PLAIN
             },
@@ -451,14 +452,11 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
             "math",
             Contract {
                 props: Some(|r, c| {
-                    let mut out = match number_gathered(r.doc, c) {
-                        Some(n) => {
-                            let mut out = number_props(r, n);
-                            out.insert("clickTarget".into(), r.click_target(c).into());
-                            out
-                        }
-                        None => math_props(r, c),
-                    };
+                    let of = number_gathered(r.doc, c);
+                    if of.is_some() {
+                        return number_props(r, c, of);
+                    }
+                    let mut out = math_props(r, c);
                     insert_text_style(r, c, &mut out);
                     out
                 }),
@@ -607,7 +605,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
         (
             "integer",
             with(|r, c| {
-                let mut out = props([("text", number_text(r, c).into())]);
+                let mut out = props([("text", number_text(r, c, c).into())]);
                 insert_text_style(r, c, &mut out);
                 out
             }),

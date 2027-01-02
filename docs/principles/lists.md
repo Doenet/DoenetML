@@ -15145,11 +15145,6 @@ doenetML: |
 expect:
     shows: "3.1 2.72 1.2 3.1, 2.72, 1.2 3.1, 2.72, 1.2 3.1416, 2.7183, 1.2345"
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"

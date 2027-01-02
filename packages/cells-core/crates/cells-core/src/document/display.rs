@@ -779,18 +779,20 @@ impl Document {
                 == Some(v)
     }
 
-    /// Whether `cell`, prop `pi` of `k`, is its referent's, where `k` is
-    /// what a collect gathered or is made from it: its source gives that
+    /// Whether `cell`, prop `name` of `k`, is its referent's, where `k` is
+    /// what a collect gathered, as it is or as a math of a number
+    /// (VALUES-1.8), or is made from it: its source gives that
     /// setting, after the collect does (LISTS-1.5, #3851), not `k`.
     /// What stands for whichever an index chooses gives none of its own.
-    fn shares_gathered(&self, k: CompIdx, pi: usize, cell: CellIdx) -> bool {
+    fn shares_gathered(&self, k: CompIdx, name: &str, cell: CellIdx) -> bool {
         if self.components.chosen.contains_key(&k) {
             return true;
         }
         let bits = |c: CellIdx| self.cells[c.index()].to_bits();
         let same = self.referent(k).is_some_and(|of| {
-            self.component_type(of) == self.component_type(k)
-                && self.comp_cells(of).get(pi).is_some_and(|&theirs| {
+            let pi = self.component_type(of).prop_index(name);
+            pi.and_then(|pi| self.comp_cells(of).get(pi))
+                .is_some_and(|&theirs| {
                     // A constant may have a cell each.
                     let constant = theirs.index().max(cell.index()) < self.n_const;
                     theirs == cell || constant && bits(theirs) == bits(cell)
@@ -826,7 +828,7 @@ impl Document {
         {
             reads.push(cell);
             let v = self.cells[cell.index()];
-            if !v.is_nan() && !self.shares_gathered(k, pi, cell) {
+            if !v.is_nan() && !self.shares_gathered(k, name, cell) {
                 return Some(v);
             }
         } else if let Some(cell) = self.echo_cell(k, name) {

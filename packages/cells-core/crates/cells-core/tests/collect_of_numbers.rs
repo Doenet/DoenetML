@@ -208,3 +208,30 @@ fn a_sort_of_a_collect_of_numbers() {
         shows(&[(&src, &all.join(", "))]);
     }
 }
+
+/// A number gathered as a math shows as its source does, and what the
+/// collect writes wins (LISTS-1.5).
+#[test]
+fn the_digits_a_collect_writes_win_for_a_number_among_maths() {
+    let held = r#"<section name="s"><math displayDigits="2">3.14159265</math> <number displayDecimals="1">1.2345</number></section>"#;
+    for (ty, settings, shown) in [
+        ("math", "", "3.1, 1.2"),
+        ("number", "", "3.1, 1.2"),
+        ("math", r#"displayDigits="5""#, "3.1416, 1.2345"),
+        ("number", r#"displayDecimals="2""#, "3.14, 1.23"),
+    ] {
+        let doc = load(&format!(
+            r#"{held}<p name="p"><collect componentType="{ty}" from="$s" {settings}/></p>"#
+        ));
+        let doc = doc.unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{ty} {settings}");
+        // As it is drawn too.
+        let tree = View::new(&doc, DisplayFlags::default(), HashMap::new()).tree(&doc);
+        let last = tree.elements.iter().max_by_key(|(id, _)| **id).unwrap().1;
+        let Element::Component { properties, .. } = last else {
+            panic!("{ty}: an error");
+        };
+        let drawn = shown.split(", ").last().unwrap();
+        assert_eq!(properties["text"], drawn, "{ty} {settings}");
+    }
+}
