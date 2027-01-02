@@ -2996,14 +2996,6 @@ expectedFailures:
             - 'after step 2 (typeMath): v shows'
             - 'after step 3 (typeMath): v shows'
             - 'no info at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-    cells:
-        ref: "#3212"
-        reason: "disabled on a list or a point is refused, an accepted divergence (#3212), so it is false on a list made from one"
-        fails:
-            - 'after the load: v shows'
-            - 'after step 1 (setBoolean): v shows'
-            - 'after step 2 (typeMath): v shows'
-            - 'after step 3 (typeMath): v shows'
 ```
 
 ```yaml case

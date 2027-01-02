@@ -1908,20 +1908,12 @@ expectedFailures:
             - 'no info at "$m2"'
     cells:
         ref: "#4273, #5180"
-        reason: "$m2 in a case not shown is a blank, as CHOICES-1.5 has it; and a list written in a conditional in a list takes no other count"
+        reason: "a list written in a conditional in a list takes no other count"
         fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
             - "after step 9 (typeMath): shows"
             - "after step 10 (typeMath): shows"
             - "after step 11 (reload): shows"
             - "after step 12 (typeMath): shows"
-            - "after step 13 (typeMath): shows"
-            - "after step 14 (typeMath): shows"
 ```
 
 ```yaml case
