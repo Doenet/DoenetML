@@ -863,10 +863,13 @@ steps:
 3. **Where a value is read, a wrapper of one stands for its component and an input for its
    value:** in a value tag's content, a list, a sort, an operator or an attribute, `$g` of a group
    holding one `<mathInput>` is the input's value. A wrapper of several, or a container (`$p`), is
-   content there: a type mismatch, an error (VALUES-1.4), except that a `<group>` of several in the
-   content of a `<math>`, a `<number>`, an `<integer>`, a `<text>` or a `<boolean>` is read as its
-   content, and that a wrapper of several as an item of a list, a sort or a shuffle is decided by the
-   exception below. So no linked input lands where a value is read.
+   content there: a type mismatch, an error at the reference that says to name a component
+   (VALUES-1.4), with a blank in its place. A `<group>` of several is no exception, in a `<math>`, a
+   `<number>`, an `<integer>` or a `<boolean>` as in an attribute, and by an extend as by a
+   reference: `$g` holds its components apart, each reached by its name, and isn't their product. To
+   use an expression again, name a `<math>`. Only a `<text>` reads a wrapper of several, as the text it
+   shows. A wrapper of several as an item of a list, a sort or a shuffle is decided by the exception
+   below. So no linked input lands where a value is read.
 
 **Examples.**
 | Written | Result |
@@ -879,16 +882,17 @@ steps:
 | `<group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>` | shows `[7] 7` |
 | `<answer name="a"><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><p>$aw</p>` | shows `[answer] false`. Type `x` in `mi`, submit `a`: `[answer] true` |
 | `<list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>` | shows `1 x` and an error box; an error at the `<sum>`, which can't add a group of several (LISTS-2.5) |
-| `<group name="g"><math>x</math><math>y</math></group><p><math>2$g^2</math></p>` | shows `x y 2 x y^2` |
+| `<group name="g"><math name="a">x</math><math name="b">y</math></group><p><math>2$g^2</math></p>` | shows `x y`, then `2 ＿^2` and an error box; an error at `$g`, which says to name a component, such as `$g.a` |
+| `<p><math>2<group><math>x</math><math>y</math></group>^2</math></p>` | shows `2 x y^2`: a group written in the math is its content |
+| `<group name="g"><text>ab</text><text>cd</text></group><p><text>$g</text></p>` | shows `abcd abcd` |
 
 **Exceptions.**
-- A `<group>` in the content of a `<math>`, a `<number>`, an `<integer>`, a `<text>` or a
-  `<boolean>` is read as its content, as if the group weren't there, by a reference, by an extend or
-  written there (PLACEMENT-1.1): with `<number>3</number>` and `<number>4</number>` in `n`,
-  `<number>2$n</number>` is 24, as `<number>2 3 4</number>` is. It is still a mismatch in an
-  attribute that takes one value (`x="$g"`), given to a function (`$$f($g)`, LISTS-1.7), and as an
-  item of a list read in a math (`<math>($l)</math>`).
-- What a bare `$a` gives for an answer with several responses: ANSWERS-1.2, open (#3192).
+- A `<group>` *written* in the content of a `<math>`, a `<number>`, an `<integer>`, a `<text>` or a
+  `<boolean>` is read as its content, as if the group weren't there (PLACEMENT-1.1):
+  `<number>2<group><number>3</number><number>4</number></group></number>` is 24, as
+  `<number>2 3 4</number>` is. So an attribute can be given to a part of an expression, as in
+  `<math>3<group fixed>$a + $b</group></math>`.
+- An answer with several responses, `$a`, is a group of them (ANSWERS-1.2).
 - Where an input may be written at all: REFERENCES-1.11.
 - A hidden input's value is shown: INHERITANCE-2.4.
 - A group of several as an item of a list whose `type` converts its entries, and a group holding a
@@ -902,8 +906,7 @@ steps:
 **Related.** REFERENCES-1.2, REFERENCES-1.11, LISTS-2.4, LISTS-2.5, LISTS-2.11, LISTS-2.9,
 LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 
-**Status.** Open: #3192. Known violations: #3311 (both cores: a type mismatch is a warning, with no
-error box),
+**Status.** Known violations: #6042 (both cores: a reference to or an extend of a group of several is read as its content in a math, a number or a boolean), #3311 (both cores: a type mismatch is a warning, with no error box),
 #2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the linked input
 for `$g` where it should read its value; a wrapper of one isn't typed at load as its input's value;
 a wrapper of several is read, not a mismatch, in an attribute that takes one value, and also as an
@@ -1059,23 +1062,74 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a group of several in a number or an integer is read as its content, by a reference, by an extend and written there
+name: a group of several is an error in a number or an integer by a reference and by an extend, with a blank there, and its content where it is written there
 principle: PLACEMENT-1.1
 doenetML: |
-    <setup><group name="n"><number>3</number><number>4</number></group><group name="s"><number>3</number> + <number>4</number></group></setup>
-    <p><number>$n</number>|<number>2$s</number>|<number>$n+1</number>|<integer>$n+0.6</integer></p><p><number><group extend="$n"/></number>|<number>2<group extend="$n"/></number>|<integer><group extend="$n"/></integer></p>
-    <p><number>2<group><number>3</number><number>4</number></group></number>|<integer><group><number>3</number><number>4</number></group></integer></p>
-expect: { shows: "12|10|13|13 12|24|12 24|12" }
+    <setup><group name="n"><number>3</number><number>4</number></group></setup>
+    <p><number>$n</number>|<number>2$n</number>|<integer>$n+0.6</integer></p><p><number><group extend="$n"/></number></p>
+    <p><number>2<group><number>3</number><number>4</number></group></number>|<integer><group><number>3</number><number>4</number></group></integer>|<number>2<group><number>3</number> + <number>4</number></group></number></p>
+expect:
+    shows: "＿ ⟦⟧|＿ ⟦⟧|＿ ⟦⟧ ＿ ⟦⟧ 24|12|10"
+    diagnostics:
+        - { level: error, marks: $n }
+        - { level: error, marks: $n }
+        - { level: error, marks: $n }
+        - { level: error, marks: '<group extend="$n"/>' }
+expectedFailures:
+    cells:
+        ref: "#6042"
+        reason: "the group is read as its content, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$n"'
+            - 'after the load: no error at "<group extend=\"$n\"/>"'
+    js:
+        ref: "#6042"
+        reason: "the group is read as its content, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$n"'
+            - 'after the load: no error at "<group extend=\"$n\"/>"'
 ```
 
 ```yaml case
-name: a group of several in a text or a boolean is read as its content, by a reference, by an extend and written there
+name: a group of several is an error in a boolean by a reference and by an extend, and its content where it is written there
 principle: PLACEMENT-1.1
 doenetML: |
-    <setup><group name="n"><number>3</number><number>4</number></group><group name="t"><text>ab</text> <text>cd</text></group><group name="g"><math>x</math><math>y</math></group><group name="b"><boolean>true</boolean> and <boolean>false</boolean></group></setup>
+    <setup><group name="n"><number>3</number><number>4</number></group><group name="b"><boolean>true</boolean> and <boolean>false</boolean></group></setup>
+    <p><boolean>$n = 12</boolean>|<boolean>$b</boolean>|<boolean><group extend="$n"/> = 12</boolean>|<boolean><group><number>3</number><number>4</number></group> = 12</boolean>|<boolean><group><boolean>true</boolean> and <boolean>false</boolean></group></boolean></p>
+expect:
+    shows: "false ⟦⟧|false ⟦⟧|false ⟦⟧|true|false"
+    diagnostics:
+        - { level: error, marks: $n }
+        - { level: error, marks: $b }
+        - { level: error, marks: '<group extend="$n"/>' }
+expectedFailures:
+    cells:
+        ref: "#6042"
+        reason: "the group is read as its content, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$n"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "<group extend=\"$n\"/>"'
+    js:
+        ref: "#6042"
+        reason: "the group is read as its content, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$n"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "<group extend=\"$n\"/>"'
+```
+
+```yaml case
+name: a group of several in a text is the text it shows, by a reference, by an extend and written there
+principle: PLACEMENT-1.1
+doenetML: |
+    <setup><group name="t"><text>ab</text> <text>cd</text></group><group name="g"><math>x</math><math>y</math></group></setup>
     <p><text>a $t b</text>|<text>$g</text>|<text>a <group extend="$t"/> b</text>|<text>a <group><text>ab</text> <text>cd</text></group> b</text></p>
-    <p><boolean>$n = 12</boolean>|<boolean>$g = xy</boolean>|<boolean>$b</boolean>|<boolean>not ($b)</boolean>|<boolean><group extend="$n"/> = 12</boolean>|<boolean><group><number>3</number><number>4</number></group> = 12</boolean></p>
-expect: { shows: "a ab cd b|xy|a ab cd b|a ab cd b true|true|false|true|true|true" }
+expect: { shows: "a ab cd b|xy|a ab cd b|a ab cd b" }
 ```
 
 ```yaml case
@@ -1281,14 +1335,14 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a group of several, one an input, is read in a text and a math as its content, the input as its value
+name: a group of several, one an input, is read in a text as its content, the input as its value
 principle: LISTS-2.4
 doenetML: |
-    <booleanInput name="b"/><setup><group name="g"><mathInput name="mi" prefill="7"/> <math>2</math></group><group name="g3"><group><mathInput prefill="7"/></group> <math>2</math></group><group name="h"><mathInput prefill="8"/> <conditionalContent condition="$b"><math>3</math></conditionalContent></group></setup><p name="p"><text>$g</text>|<math>$g</math>|<text>$g3</text></p><p name="q"><text>$h</text></p>
-expect: { showsOf: [{ name: p, shows: "7 2|7 2|7 2" }, { name: q, shows: "8" }] }
+    <booleanInput name="b"/><setup><group name="g"><mathInput name="mi" prefill="7"/> <math>2</math></group><group name="g3"><group><mathInput prefill="7"/></group> <math>2</math></group><group name="h"><mathInput prefill="8"/> <conditionalContent condition="$b"><math>3</math></conditionalContent></group></setup><p name="p"><text>$g</text>|<math>$g.mi</math>|<text>$g3</text></p><p name="q"><text>$h</text></p>
+expect: { showsOf: [{ name: p, shows: "7 2|7|7 2" }, { name: q, shows: "8" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "8 3" }] } }
-    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "5 2|5 2|7 2" }] } }
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "5 2|5|7 2" }] } }
 expectedFailures:
     js:
         ref: "#5377"
