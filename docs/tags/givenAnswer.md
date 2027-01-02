@@ -70,6 +70,44 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] q A S" } }
 ```
 
+### givenAnswer.title: a `<title>` in it is its heading
+
+**Statement.** A `<title>` in a `<givenAnswer>` is its heading, in place of "Answer", shown while it is closed as a `<hint>`'s is
+(hint.open), and isn't drawn again in its content. `$s.title` is that title, or "Answer" when it has none.
+
+```yaml case
+name: a givenAnswer is headed by its title, else Answer
+doenetML: <givenAnswer name="s"><title>Why</title><p>x</p></givenAnswer><givenAnswer name="k"><p>y</p></givenAnswer><p name="p">$s.title|$k.title</p>
+expect:
+    showsOf: [{ name: p, shows: Why|Answer }]
+    renders: { s: { heading: Why, open: false }, k: { heading: Answer, open: false } }
+steps:
+    - { do: open, name: s, expect: { shows: "x Why|Answer", renders: { s: { heading: Why, open: true } } } }
+expectedFailures:
+    cells:
+        ref: "#5995"
+        reason: "a title is drawn in the content, and there is none when it isn't written"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders s: heading'
+            - 'after the load: unexpected error doenet-e0106 at "$k.title"'
+            - 'after step 1 (open): shows'
+            - 'after step 1 (open): renders s: heading'
+            - 'after step 1 (open): unexpected error doenet-e0106 at "$k.title"'
+    js:
+        ref: "#5995"
+        reason: "a title is drawn in the content"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders s: heading'
+            - 'after the load: unexpected error doenet-e0106 at "$s.title"'
+            - 'after the load: unexpected error doenet-e0106 at "$k.title"'
+            - 'after step 1 (open): shows'
+            - 'after step 1 (open): renders s: heading'
+            - 'after step 1 (open): unexpected error doenet-e0106 at "$s.title"'
+            - 'after step 1 (open): unexpected error doenet-e0106 at "$k.title"'
+```
+
 ### givenAnswer.display-mode: the host's display mode of solutions is a given answer's too
 
 **Statement.** The host's `solutionDisplayMode` says how a reader opens a given answer as it does a solution
