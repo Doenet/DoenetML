@@ -4492,8 +4492,9 @@ steps:
 
 **Rule.** A bare reference to an action, `$uv`, shows the same button: clicking it is clicking
 `uv`. An `extend` or `copy` of it is a new button that does what `uv` does when clicked, but has
-none of its triggers, and what is chained to `uv` doesn't follow it. One click on objects that
-overlap runs an action once.
+none of its triggers, and what is chained to `uv` doesn't follow it. In an extend or a copy of a
+container, `triggerWith="$b"` written inside names that container's own `b`, so a click runs what is
+chained inside once, in the container clicked. One click on objects that overlap runs an action once.
 
 **Examples.**
 | Written | Result |
@@ -4501,12 +4502,52 @@ overlap runs an action once.
 | `<booleanInput name="b"/><number name="n">1</number><updateValue name="uv" triggerWhen="$b" target="$n" newValue="$n+1"/><updateValue name="uv2" extend="$uv"/>` | check `b`: `2`; click `uv2`: `3` |
 | `<number name="n">1</number><number name="m">0</number><updateValue name="a" target="$n" newValue="$n+1"/><updateValue name="a2" extend="$a"/><updateValue triggerWith="$a" target="$m" newValue="$m+1"/>` | click `a2`: `2 0`; click `a`: `3 1` |
 | the same, with `copy="$a"` in place of `extend="$a"` | click `a2`: `2 0` |
+| `<number name="t">0</number><number name="u">0</number><div name="s"><updateValue name="b" target="$t" newValue="$t+1"/><updateValue triggerWith="$b" target="$u" newValue="$u+10"/></div><div name="e" extend="$s"/>` | click `s.b`: `1 10`; click `e.b`: `2 20` |
 
 **Related.** ACTIONS-1.1, REFERENCES-1.2, REFERENCES-2.3.
 
-**Status.** Holds.
+**Status.** Known violation: #6027 (the cells core: an action outside a section, chained to its
+button, also follows the button of an extend of the section; the JavaScript core: an action chained
+inside the section runs twice, and never in the extend).
 
 **Cases.**
+
+```yaml case
+name: in an extend of a section, an action chained inside follows its own section's button, and one outside the button it names
+doenetML: |
+    <setup><number name="t">0</number><number name="u">0</number><number name="w">0</number></setup>
+    <section name="s"><title>S</title><updateValue name="b" target="$t" newValue="$t+1"/><updateValue triggerWith="$b" target="$u" newValue="$u+10"/></section>
+    <section name="e" extend="$s"/><updateValue triggerWith="$s.b" target="$w" newValue="$w+100"/>
+    <p name="p">$t $u $w</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }] }
+steps:
+    - { do: click, name: s.b, expect: { showsOf: [{ name: p, shows: "1 10 100" }] } }
+    - { do: click, name: e.b, expect: { showsOf: [{ name: p, shows: "2 20 100" }] } }
+expectedFailures:
+    cells:
+        ref: "#6027"
+        reason: "a click in the extend also runs the action outside, chained to the original's button"
+        fails:
+            - 'after step 2 (click): p shows'
+    js:
+        ref: "#6027"
+        reason: "an action chained inside runs twice, and never in the extend"
+        fails:
+            - 'after step 1 (click): p shows'
+```
+
+```yaml case
+name: in a copy of a section too, an action chained inside follows its own section's button, and one outside the button it names
+doenetML: |
+    <setup><number name="t">0</number><number name="u">0</number><number name="w">0</number></setup>
+    <section name="s"><title>S</title><updateValue name="b" target="$t" newValue="$t+1"/><updateValue triggerWith="$b" target="$u" newValue="$u+10"/></section>
+    <section name="e" copy="$s"/><updateValue triggerWith="$s.b" target="$w" newValue="$w+100"/>
+    <p name="p">$t $u $w</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }] }
+steps:
+    - { do: click, name: s.b, expect: { showsOf: [{ name: p, shows: "1 10 100" }] } }
+    - { do: click, name: e.b, expect: { showsOf: [{ name: p, shows: "2 20 100" }] } }
+```
 
 ```yaml case
 name: an extend of an action is a new button with no triggers

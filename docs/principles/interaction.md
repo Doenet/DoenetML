@@ -1879,24 +1879,32 @@ doenetML: |
 expect: { shows: "[1]1, 2[3, 4, 5]1, 2 1, 2 1, 2[1, 2] 6, 7[6, 7] 1, 21, 2[1, 2] 1, 2|1, 2|3, 4, 5|6, 7|1, 2", diagnostics: [{ level: info, marks: '$m2' }] }
 steps:
     - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "[1]5, 6, 7[3, 4, 5]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 6, 7[6, 7] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|3, 4, 5|6, 7|1, 2" } }
-    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]5, 6, 7[3, 4, 5]1, 2 3, 4, 5 3, 4, 5[3, 4, 5] [] 1, 21, 2[1, 2] 3, 4, 5|5, 6, 7|3, 4, 5||1, 2" } }
-    - { do: typeMath, name: iw, value: "8", expect: { shows: "[2]5, 6, 7[8]1, 2 8 8[8] [] 1, 21, 2[1, 2] 8|5, 6, 7|8||1, 2" } }
-    - { do: typeMath, name: n, value: "3", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8||1, 2" } }
-    - { do: typeMath, name: iw, value: "9, 9, 9", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8||1, 2" } }
-    - { do: typeMath, name: n, value: "4", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8||1, 2" } }
-    - { do: typeMath, name: iw, value: "1", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8||1, 2" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]5, 6, 7[3, 4, 5]1, 2 3, 4, 5 3, 4, 5[3, 4, 5] [] 1, 21, 2[1, 2] 3, 4, 5|5, 6, 7|3, 4, 5|＿|1, 2" } }
+    - { do: typeMath, name: iw, value: "8", expect: { shows: "[2]5, 6, 7[8]1, 2 8 8[8] [] 1, 21, 2[1, 2] 8|5, 6, 7|8|＿|1, 2" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8|＿|1, 2" } }
+    - { do: typeMath, name: iw, value: "9, 9, 9", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8|＿|1, 2" } }
+    - { do: typeMath, name: n, value: "4", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8|＿|1, 2" } }
+    - { do: typeMath, name: iw, value: "1", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8|＿|1, 2" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 6, 7[6, 7] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|8|6, 7|1, 2" } }
     - { do: typeMath, name: iww, value: "1, 2, 3", expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 1, 2, 3[1, 2, 3] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|8|1, 2, 3|1, 2" } }
     - { do: typeMath, name: isel, value: "4", expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 1, 2, 3[1, 2, 3] 44[4] 5, 6, 7|5, 6, 7|8|1, 2, 3|4" } }
     - { do: reload, expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 1, 2, 3[1, 2, 3] 44[4] 5, 6, 7|5, 6, 7|8|1, 2, 3|4" } }
     - { do: typeMath, name: iw, value: "2", expect: { shows: "[1]2[8]1, 2 2 2[2] 1, 2, 3[1, 2, 3] 44[4] 2|2|8|1, 2, 3|4" } }
-    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]2[8]1, 2 8 8[8] [] 44[4] 8|2|8||4" } }
-    - { do: typeMath, name: iw, value: "6, 6", expect: { shows: "[2]2[6, 6]1, 2 6, 6 6, 6[6, 6] [] 44[4] 6, 6|2|6, 6||4" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]2[8]1, 2 8 8[8] [] 44[4] 8|2|8|＿|4" } }
+    - { do: typeMath, name: iw, value: "6, 6", expect: { shows: "[2]2[6, 6]1, 2 6, 6 6, 6[6, 6] [] 44[4] 6, 6|2|6, 6|＿|4" } }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#3949, #5200"
+        reason: "no info: a reader could leave something missing, and nothing says so at load; a list named in a case that has been shown and is hidden again shows nothing, not a blank"
         fails:
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 13 (typeMath): shows"
+            - "after step 14 (typeMath): shows"
             - 'no info at "$m2"'
     cells:
         ref: "#4273, #5180"
@@ -7940,8 +7948,8 @@ directly.
 **Related.** INTERACTION-2.4, INTERACTION-1.5, INHERITANCE-1.3.
 
 **Status.** Known violations: #2832 (writes that disagree within one point), #4775 (the JavaScript
-core: a drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886
-(the cells core refuses a drag of a shape with a coordinate that can't move), #5407 (the JavaScript
+core: a drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #6025
+(the cells viewer refuses most drags of a shape with a coordinate that can't move), #5407 (the JavaScript
 core: a vector whose third coordinate is a symbol stays where it was when it is dragged whole),
 #5415 (the cells core: so does one that extends an entry of a list), #5438 (the cells core: a ray from
 a point that can't move turns when it is dragged whole), #5774 (the cells core: a circle whose through
