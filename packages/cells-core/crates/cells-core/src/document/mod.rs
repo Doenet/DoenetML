@@ -32,6 +32,7 @@ mod interactive;
 mod just_submitted;
 mod list_items;
 mod load;
+mod older_log;
 mod outputs;
 mod paths;
 mod recompile;

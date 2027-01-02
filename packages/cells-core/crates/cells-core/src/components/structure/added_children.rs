@@ -52,7 +52,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let (logged, num_added) = match ctx.added_part() {
         // `Children` is said of an iteration, never of an element.
         None | Some(AddedPart::Children { .. }) => (false, Wire::param(param::ADDED, 0.0)),
-        Some(AddedPart::Outer { gated }) => (gated, Wire::param(param::ADDED, 0.0)),
+        Some(AddedPart::Outer { gated, .. }) => (gated, Wire::param(param::ADDED, 0.0)),
         Some(AddedPart::Gate { digit, log }) => {
             let log = wiring.hidden(Source::reference(log));
             let at = wiring.hidden(Source::Leaf(Leaf::Scope(ScopeConst::IterIndex)));

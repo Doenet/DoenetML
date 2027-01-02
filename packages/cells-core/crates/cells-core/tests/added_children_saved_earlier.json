@@ -1,0 +1,1576 @@
+[
+    {
+        "source": "<number name=\"n\">1</number><section name=\"t\"><p>a</p></section><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/>",
+        "shows": "t=ax1x2",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "10fa09f8534d44e8",
+            "made": [
+                [[["t+1", 1]], "t+1[*].number#1"],
+                [[["t+1", 2]], "t+1[*].number#1"]
+            ],
+            "state": [
+                [[], "n", "value", "n", 3],
+                [[], "t+1", "numAdded", "n", 2],
+                [[["t+1", 1]], "t+1[*].number#1", "value", "n", 1],
+                [[["t+1", 2]], "t+1[*].number#1", "value", "n", 2]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><section name=\"t\"><p>a</p></section><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/><callAction name=\"two\" target=\"$t\" actionName=\"addChildren\"><p>y<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$two\"/>",
+        "shows": "t=ax1y2y3x4",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "d975d1643c45ae55",
+            "made": [
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 4],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "n", "value", "n", 5],
+                [[], "t+1", "numAdded", "n", 4],
+                [[], "t+1", "addedLog", "n", 6],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    3
+                ],
+                [
+                    [
+                        ["t+1", 4],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    4
+                ]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><section name=\"t\"><p>a</p></section><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/><callAction name=\"two\" target=\"$t\" actionName=\"addChildren\"><p>y<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$two\"/><callAction name=\"three\" target=\"$t\" actionName=\"addChildren\"><p>z<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$three\"/>",
+        "shows": "t=az1x2y3y4z5",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "781b284853197e8c",
+            "made": [
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+3", 1]
+                    ],
+                    "t+1[*]+3[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 4],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 5],
+                        ["t+1[*]+3", 1]
+                    ],
+                    "t+1[*]+3[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "n", "value", "n", 6],
+                [[], "t+1", "numAdded", "n", 5],
+                [[], "t+1", "addedLog", "n", 200],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+3", 1]
+                    ],
+                    "t+1[*]+3[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    3
+                ],
+                [
+                    [
+                        ["t+1", 4],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    4
+                ],
+                [
+                    [
+                        ["t+1", 5],
+                        ["t+1[*]+3", 1]
+                    ],
+                    "t+1[*]+3[*].number#1",
+                    "value",
+                    "n",
+                    5
+                ]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><section name=\"u\"><p>b</p></section><callAction name=\"zero\" target=\"$u\" actionName=\"addChildren\"><p>w<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$zero\"/><section name=\"t\"><p>a</p></section><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/><callAction name=\"two\" target=\"$t\" actionName=\"addChildren\"><p>y<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$two\"/>",
+        "shows": "t=ay2x3y5 u=bw1w4",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "ccd32485bb74a5ef",
+            "made": [
+                [[["u+1", 1]], "u+1[*].number#1"],
+                [[["u+1", 2]], "u+1[*].number#1"],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "n", "value", "n", 6],
+                [[], "u+1", "numAdded", "n", 2],
+                [[], "t+1", "numAdded", "n", 3],
+                [[], "t+1", "addedLog", "n", 5],
+                [[["u+1", 1]], "u+1[*].number#1", "value", "n", 1],
+                [[["u+1", 2]], "u+1[*].number#1", "value", "n", 4],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    3
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    5
+                ]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<section name=\"s\"><number name=\"n\">1</number><section name=\"t\"><p>a</p></section><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/><callAction name=\"two\" target=\"$t\" actionName=\"addChildren\"><p>y<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$two\"/></section><section name=\"c\" copy=\"$s\"/>",
+        "shows": "t=ay1 s.t=ay1 c.t=ay1x2y3",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "919fa30c693f4d70",
+            "made": [
+                [
+                    [
+                        ["s.t+1", 1],
+                        ["s.t+1[*]+2", 1]
+                    ],
+                    "s.t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["c+4", 1],
+                        ["c+4[*]+2", 1]
+                    ],
+                    "c+4[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["c+4", 2],
+                        ["c+4[*]+1", 1]
+                    ],
+                    "c+4[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["c+4", 3],
+                        ["c+4[*]+2", 1]
+                    ],
+                    "c+4[*]+2[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "s.n", "value", "n", 2],
+                [[], "s.t+1", "numAdded", "n", 1],
+                [[], "s.t+1", "addedLog", "n", 1],
+                [[], "c+1", "value", "n", 4],
+                [[], "c+4", "numAdded", "n", 3],
+                [[], "c+4", "addedLog", "n", 5],
+                [
+                    [
+                        ["s.t+1", 1],
+                        ["s.t+1[*]+2", 1]
+                    ],
+                    "s.t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["c+4", 1],
+                        ["c+4[*]+2", 1]
+                    ],
+                    "c+4[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["c+4", 2],
+                        ["c+4[*]+1", 1]
+                    ],
+                    "c+4[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["c+4", 3],
+                        ["c+4[*]+2", 1]
+                    ],
+                    "c+4[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    3
+                ]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><section name=\"t\"><p>a</p></section><section name=\"s\"><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/></section><section name=\"c\" copy=\"$s\"/>",
+        "shows": "t=ax1x2",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "f888d5a612b9fb34",
+            "made": [
+                [[["t+1", 1]], "t+1[*].number#1"],
+                [[["t+1", 2]], "t+1[*].number#1"]
+            ],
+            "state": [
+                [[], "n", "value", "n", 3],
+                [[], "t+1", "numAdded", "n", 2],
+                [[["t+1", 1]], "t+1[*].number#1", "value", "n", 1],
+                [[["t+1", 2]], "t+1[*].number#1", "value", "n", 2]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><section name=\"t\"><p>a</p></section><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/><callAction name=\"two\" target=\"$t\" actionName=\"addChildren\"><p>y<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$two\"/><section name=\"e\" extend=\"$t\"/>",
+        "shows": "t=ax1y2y3 e=ax1y2y3",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "276cd1ca990c0fc2",
+            "made": [
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["e+2", 1],
+                        ["e+2[*]+1", 1]
+                    ],
+                    "e+2[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["e+2", 2],
+                        ["e+2[*]+2", 1]
+                    ],
+                    "e+2[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["e+2", 3],
+                        ["e+2[*]+2", 1]
+                    ],
+                    "e+2[*]+2[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "n", "value", "n", 4],
+                [[], "t+1", "numAdded", "n", 3],
+                [[], "t+1", "addedLog", "n", 6],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    3
+                ],
+                [
+                    [
+                        ["e+2", 1],
+                        ["e+2[*]+1", 1]
+                    ],
+                    "e+2[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["e+2", 2],
+                        ["e+2[*]+2", 1]
+                    ],
+                    "e+2[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["e+2", 3],
+                        ["e+2[*]+2", 1]
+                    ],
+                    "e+2[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    3
+                ]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><section name=\"t\"><p>a</p></section><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/><callAction name=\"two\" target=\"$t\" actionName=\"addChildren\"><p>y<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$two\"/>",
+        "shows": "t=ax1y2y3x4y5y6x7y8y9x10y11y12x13y14y15x16y17y18x19y20y21x22y23y24x25y26y27x28y29y30x31y32y33x34y35y36x37y38y39x40",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "d975d1643c45ae55",
+            "made": [
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 4],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 5],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 6],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 7],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 8],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 9],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 10],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 11],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 12],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 13],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 14],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 15],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 16],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 17],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 18],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 19],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 20],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 21],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 22],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 23],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 24],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 25],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 26],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 27],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 28],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 29],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 30],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 31],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 32],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 33],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 34],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 35],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 36],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 37],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 38],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 39],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 40],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "n", "value", "n", 41],
+                [[], "t+1", "numAdded", "n", 40],
+                [[], "t+1", "addedLog", "n", 471219269046],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    3
+                ],
+                [
+                    [
+                        ["t+1", 4],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    4
+                ],
+                [
+                    [
+                        ["t+1", 5],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    5
+                ],
+                [
+                    [
+                        ["t+1", 6],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    6
+                ],
+                [
+                    [
+                        ["t+1", 7],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    7
+                ],
+                [
+                    [
+                        ["t+1", 8],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    8
+                ],
+                [
+                    [
+                        ["t+1", 9],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    9
+                ],
+                [
+                    [
+                        ["t+1", 10],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    10
+                ],
+                [
+                    [
+                        ["t+1", 11],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    11
+                ],
+                [
+                    [
+                        ["t+1", 12],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    12
+                ],
+                [
+                    [
+                        ["t+1", 13],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    13
+                ],
+                [
+                    [
+                        ["t+1", 14],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    14
+                ],
+                [
+                    [
+                        ["t+1", 15],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    15
+                ],
+                [
+                    [
+                        ["t+1", 16],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    16
+                ],
+                [
+                    [
+                        ["t+1", 17],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    17
+                ],
+                [
+                    [
+                        ["t+1", 18],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    18
+                ],
+                [
+                    [
+                        ["t+1", 19],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    19
+                ],
+                [
+                    [
+                        ["t+1", 20],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    20
+                ],
+                [
+                    [
+                        ["t+1", 21],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    21
+                ],
+                [
+                    [
+                        ["t+1", 22],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    22
+                ],
+                [
+                    [
+                        ["t+1", 23],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    23
+                ],
+                [
+                    [
+                        ["t+1", 24],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    24
+                ],
+                [
+                    [
+                        ["t+1", 25],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    25
+                ],
+                [
+                    [
+                        ["t+1", 26],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    26
+                ],
+                [
+                    [
+                        ["t+1", 27],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    27
+                ],
+                [
+                    [
+                        ["t+1", 28],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    28
+                ],
+                [
+                    [
+                        ["t+1", 29],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    29
+                ],
+                [
+                    [
+                        ["t+1", 30],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    30
+                ],
+                [
+                    [
+                        ["t+1", 31],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    31
+                ],
+                [
+                    [
+                        ["t+1", 32],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    32
+                ],
+                [
+                    [
+                        ["t+1", 33],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    33
+                ],
+                [
+                    [
+                        ["t+1", 34],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    34
+                ],
+                [
+                    [
+                        ["t+1", 35],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    35
+                ],
+                [
+                    [
+                        ["t+1", 36],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    36
+                ],
+                [
+                    [
+                        ["t+1", 37],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    37
+                ],
+                [
+                    [
+                        ["t+1", 38],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    38
+                ],
+                [
+                    [
+                        ["t+1", 39],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    39
+                ],
+                [
+                    [
+                        ["t+1", 40],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    40
+                ]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><section name=\"t\"><p>a</p></section><section name=\"s\"><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/></section><section name=\"c\" copy=\"$s\"/><callAction name=\"two\" target=\"$t\" actionName=\"addChildren\"><p>y<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$two\"/>",
+        "shows": "t=ax1y2y3x4",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "47898d81cc233077",
+            "made": [
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 4],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "n", "value", "n", 5],
+                [[], "t+1", "numAdded", "n", 4],
+                [[], "t+1", "addedLog", "n", 6],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["t+1", 3],
+                        ["t+1[*]+2", 1]
+                    ],
+                    "t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    3
+                ],
+                [
+                    [
+                        ["t+1", 4],
+                        ["t+1[*]+1", 1]
+                    ],
+                    "t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    4
+                ]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><repeatForSequence name=\"r\" length=\"2\"><section name=\"t\"><p>a</p></section><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/><callAction name=\"two\" target=\"$t\" actionName=\"addChildren\"><p>y<number copyWithState=\"$n\"/></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$two\"/></repeatForSequence>",
+        "shows": "t=ay1x4 r=ay1x4ax2y3",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "9d39bcfcb8e7f7a1",
+            "made": [
+                [
+                    [
+                        ["r", 1],
+                        ["r[*].t+1", 1],
+                        ["r[*].t+1[*]+2", 1]
+                    ],
+                    "r[*].t+1[*]+2[*].number#1"
+                ],
+                [
+                    [
+                        ["r", 1],
+                        ["r[*].t+1", 2],
+                        ["r[*].t+1[*]+1", 1]
+                    ],
+                    "r[*].t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["r", 2],
+                        ["r[*].t+1", 1],
+                        ["r[*].t+1[*]+1", 1]
+                    ],
+                    "r[*].t+1[*]+1[*].number#1"
+                ],
+                [
+                    [
+                        ["r", 2],
+                        ["r[*].t+1", 2],
+                        ["r[*].t+1[*]+2", 1]
+                    ],
+                    "r[*].t+1[*]+2[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "n", "value", "n", 5],
+                [[["r", 1]], "r[*].t+1", "numAdded", "n", 2],
+                [[["r", 1]], "r[*].t+1", "addedLog", "n", 1],
+                [
+                    [
+                        ["r", 1],
+                        ["r[*].t+1", 1],
+                        ["r[*].t+1[*]+2", 1]
+                    ],
+                    "r[*].t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["r", 1],
+                        ["r[*].t+1", 2],
+                        ["r[*].t+1[*]+1", 1]
+                    ],
+                    "r[*].t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    4
+                ],
+                [[["r", 2]], "r[*].t+1", "numAdded", "n", 2],
+                [[["r", 2]], "r[*].t+1", "addedLog", "n", 2],
+                [
+                    [
+                        ["r", 2],
+                        ["r[*].t+1", 1],
+                        ["r[*].t+1[*]+1", 1]
+                    ],
+                    "r[*].t+1[*]+1[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["r", 2],
+                        ["r[*].t+1", 2],
+                        ["r[*].t+1[*]+2", 1]
+                    ],
+                    "r[*].t+1[*]+2[*].number#1",
+                    "value",
+                    "n",
+                    3
+                ]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><section name=\"t\"><p>a</p></section><section name=\"s\"><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<mathInput prefill=\"z\"/><conditionalContent condition=\"true\"><number copyWithState=\"$n\"/></conditionalContent><repeatForSequence length=\"2\"><number copyWithState=\"$n\"/></repeatForSequence></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/></section><section name=\"c\" copy=\"$s\"/>",
+        "shows": "t=ax111x222",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "0b9e1759b2d9bcd7",
+            "made": [
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*].conditionalContent#1", "case#1"]
+                    ],
+                    "t+1[*].conditionalContent#1[case#1].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*].repeatForSequence#1", 1]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*].repeatForSequence#1", 2]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*].conditionalContent#1", "case#1"]
+                    ],
+                    "t+1[*].conditionalContent#1[case#1].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*].repeatForSequence#1", 1]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*].repeatForSequence#1", 2]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "n", "value", "n", 3],
+                [[], "t+1", "numAdded", "n", 2],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*].conditionalContent#1", "case#1"]
+                    ],
+                    "t+1[*].conditionalContent#1[case#1].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*].repeatForSequence#1", 1]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 1],
+                        ["t+1[*].repeatForSequence#1", 2]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*].conditionalContent#1", "case#1"]
+                    ],
+                    "t+1[*].conditionalContent#1[case#1].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*].repeatForSequence#1", 1]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["t+1[*].repeatForSequence#1", 2]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ]
+            ],
+            "v": 3
+        }
+    },
+    {
+        "source": "<number name=\"n\">1</number><section name=\"t\"><p>a</p></section><section name=\"s\"><callAction name=\"one\" target=\"$t\" actionName=\"addChildren\"><p>x<repeatForSequence length=\"2\"><number copyWithState=\"$n\"/></repeatForSequence></p></callAction><updateValue target=\"$n\" newValue=\"$n+1\" triggerWith=\"$one\"/></section><section name=\"c\" copy=\"$s\"/><section name=\"e\" extend=\"$t\"/>",
+        "shows": "t=ax11x22 e=ax11x22",
+        "saved": {
+            "core": "0.8.0-alpha.0+number-log",
+            "doc": "c4f7ac29e0295631",
+            "made": [
+                [
+                    [
+                        ["t+1", 1],
+                        ["e+2[*].repeatForSequence#1", 1]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 1],
+                        ["e+2[*].repeatForSequence#1", 2]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["e+2[*].repeatForSequence#1", 1]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1"
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["e+2[*].repeatForSequence#1", 2]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1"
+                ]
+            ],
+            "state": [
+                [[], "n", "value", "n", 3],
+                [[], "t+1", "numAdded", "n", 2],
+                [
+                    [
+                        ["t+1", 1],
+                        ["e+2[*].repeatForSequence#1", 1]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 1],
+                        ["e+2[*].repeatForSequence#1", 2]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1",
+                    "value",
+                    "n",
+                    1
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["e+2[*].repeatForSequence#1", 1]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ],
+                [
+                    [
+                        ["t+1", 2],
+                        ["e+2[*].repeatForSequence#1", 2]
+                    ],
+                    "t+1[*].repeatForSequence#1[*].number#1",
+                    "value",
+                    "n",
+                    2
+                ]
+            ],
+            "v": 3
+        }
+    }
+]

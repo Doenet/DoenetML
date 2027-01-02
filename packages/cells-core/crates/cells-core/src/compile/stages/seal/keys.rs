@@ -31,9 +31,17 @@ pub(crate) struct Keys {
     /// The elements that own templates (repeats, choices), by node: their
     /// key, and a choice's branches.
     owners: HashMap<NodeId, (ElemKey, Option<Branches>)>,
+    /// The other keys of an owner whose node several elements are written
+    /// at (what is added, in each of its gates and extends), by which a
+    /// scope may have been saved when it was the last of them.
+    owned_too: HashMap<ElemKey, NodeId>,
     /// A hidden port's name, by (element, port), when it holds shared
     /// state; one without is not saved.
     hidden: HashMap<(ElemKey, u32), Box<str>>,
+    /// The digits of the first gates of each `_addedChildren` that has
+    /// gates, by its key: those of the adders an earlier alpha knew, which
+    /// its saved state names by their places (ADR 0138).
+    gates: HashMap<String, Box<[u32]>>,
 }
 
 /// A choice's branches, as a scope level names them.
@@ -187,6 +195,9 @@ impl Seal<'_> {
                         }
                     }
                 };
+                if let Some(digits) = self.first_gates(t, ElemId::from_index(e)) {
+                    keys.gates.insert(text.clone(), digits);
+                }
                 let n_public = n_public(el, tpl.plan(ElemId::from_index(e)));
                 let id = keys.push(&text, el.component_type, n_public);
                 // A repeat or choice no DoenetML node is written for (a
@@ -197,14 +208,14 @@ impl Seal<'_> {
                 {
                     match el.body {
                         Body::Repeat { .. } => {
-                            keys.owners.insert(owner, (id, None));
+                            keys.own(owner, (id, None));
                         }
                         Body::Choice(ci) => {
                             let branches = Branches {
                                 reactive: self.choices[ci.index()].reactive,
                                 keys: self.choices[ci.index()].branch_keys.clone(),
                             };
-                            keys.owners.insert(owner, (id, Some(branches)));
+                            keys.own(owner, (id, Some(branches)));
                         }
                         _ => {}
                     }
@@ -268,9 +279,40 @@ impl Seal<'_> {
         self.keys = keys;
         elem_keys
     }
+
+    /// The digits of the gates of `_addedChildren` `e` of template `t` whose
+    /// adders are written beside its target ([`Keys::gates`]).
+    fn first_gates(&self, t: TemplateId, e: ElemId) -> Option<Box<[u32]>> {
+        let part = |at| self.settled.added_parts.get(&at);
+        let Some(&AddedPart::Outer {
+            gated: true,
+            beside,
+        }) = part((t, e))
+        else {
+            return None;
+        };
+        let Body::Repeat { template } = self.templates[t.index()].elems[e.index()].body else {
+            return None;
+        };
+        let digits: Box<[u32]> = ElemId::below(self.templates[template.index()].elems.len())
+            .filter_map(|y| match part((template, y)) {
+                Some(&AddedPart::Gate { digit, .. }) => Some(digit),
+                _ => None,
+            })
+            .take(beside as usize)
+            .collect();
+        (!digits.is_empty()).then_some(digits)
+    }
 }
 
 impl Keys {
+    /// The element of `owner` owns the scopes of `node`.
+    fn own(&mut self, node: NodeId, owner: (ElemKey, Option<Branches>)) {
+        if let Some((before, _)) = self.owners.insert(node, owner) {
+            self.owned_too.insert(before, node);
+        }
+    }
+
     fn push(&mut self, text: &str, component_type: ComponentType, n_public: u32) -> ElemKey {
         self.text.push_str(text);
         self.ends.push(self.text.len() as u32);
@@ -404,7 +446,12 @@ impl Keys {
         let (&node, (_, branches)) = self
             .owners
             .iter()
-            .find(|(_, (key, _))| self.text_of(*key) == text)?;
+            .find(|(_, (key, _))| self.text_of(*key) == text)
+            .or_else(|| {
+                let (_, node) =
+                    (self.owned_too.iter()).find(|(key, _)| self.text_of(**key) == text)?;
+                self.owners.get_key_value(node)
+            })?;
         let branch = |name: &Value, b: &Branches| {
             let name = name.as_str()?;
             b.keys.iter().position(|k| &**k == name)
@@ -420,6 +467,23 @@ impl Keys {
         Some((node, k))
     }
 
+    /// The keys of those that had one adder in an earlier alpha, and so no
+    /// gate, and have gates now: each after what it is in.
+    pub(crate) fn gated_since(&self) -> Vec<&str> {
+        let mut out: Vec<&str> = (self.gates.iter())
+            .filter(|(_, digits)| digits.len() == 1)
+            .map(|(key, _)| &**key)
+            .collect();
+        out.order_by_key(|key| (key.len(), *key));
+        out
+    }
+
+    /// The digits of the adders the `_addedChildren` of key `text` had in
+    /// an earlier alpha, where it has gates now.
+    pub(crate) fn earlier_adders(&self, text: &str) -> Option<&[u32]> {
+        self.gates.get(text).map(|digits| &**digits)
+    }
+
     /// Heap bytes, for the memory estimate.
     pub(crate) fn heap_bytes(&self) -> usize {
         self.text.capacity()
@@ -428,6 +492,8 @@ impl Keys {
             + self.n_public.capacity() * 4
             + self.owners.capacity() * 48
             + self.hidden.capacity() * 32
+            + self.owned_too.capacity() * 16
+            + self.gates.capacity() * 64
     }
 }
 

@@ -70,6 +70,11 @@ Each runs as an action does, so `triggerWith`, `triggerWhen` and a
   one: from about 2^40 an entry read as another's, so what the first adder
   had added was gone or lost its values. A text has no such length, and no
   addition is refused for it.
+  What an earlier alpha saved is translated as it is restored
+  (`document/older_log.rs`, ADR 0148): the number to the text, and for a
+  target that had one adder and has more now, a log of that one and the
+  keys of what it added, now in a gate. The adders an earlier alpha knew
+  come first among the gates, so their keys stay.
 - In an extend or a copy of the target, or of what holds it (amended
   2026-12-25), the `_addedChildren` is cloned with a body outlined again
   from the adder's children (`Outlining::clone_added_body`). An extend's

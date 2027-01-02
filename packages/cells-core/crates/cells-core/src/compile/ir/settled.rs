@@ -669,8 +669,10 @@ pub(in crate::compile) type InputKey = (u32, ElemId);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AddedPart {
     /// Its target's: a repeat over the additions, as many as its count;
-    /// with gates, each by the adder its log names.
-    Outer { gated: bool },
+    /// with gates, each by the adder its log names. The first `beside` of
+    /// its adders name it from its own template, and come first: an earlier
+    /// alpha knew no others (`document/older_log.rs`).
+    Outer { gated: bool, beside: u32 },
     /// In an iteration of the target's, the children of the adder of
     /// `digit`: once where the log of the target's
     /// `_addedChildren` (`log`, a reference to it) names that one at the

@@ -325,6 +325,8 @@ impl Document {
                 core: crate::RELEASE.to_string(),
             });
         }
+        let older = super::older_log::with_logs(&self.loaded.keys, saved);
+        let saved = older.as_ref().unwrap_or(saved);
         // The samplers' seed the state was saved with: drawn again from it
         // before anything else is restored.
         if let Some(seed) = saved

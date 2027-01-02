@@ -16,6 +16,8 @@ pub(super) struct Adder {
     at: (TemplateId, ElemId),
     /// Its place among the document's adders, which the log says.
     digit: u32,
+    /// Whether it names its target by names, in the target's own template.
+    beside: bool,
 }
 
 /// Each clone of an `_addedChildren` that shows its additions again, and
@@ -76,17 +78,20 @@ impl Outlining<'_> {
             {
                 continue;
             }
+            let plan = &self.ar.refs[p.index()];
+            let by_names = plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+            let beside = by_names && plan.hops == 0;
             let adder = Adder {
                 node,
                 at: (t, e),
                 digit: self.next_digit(),
+                beside,
             };
             // The adder's reference to the count, which its planner needs
             // where a path of names reaches it: its target's path, then the
             // `_addedChildren`, its `numAdded`. Any other is found by the
             // target as the button is pressed.
             let plan = &self.ar.refs[p.index()];
-            let by_names = plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
             let counted = by_names.then(|| plan.clone());
             self.settled.added.insert((t, e), Some((None, adder.digit)));
             for at in of_adder {
@@ -115,14 +120,18 @@ impl Outlining<'_> {
             }
         }
         let referenced = self.names_referenced();
-        for ((t, x), members) in targets {
+        for ((t, x), mut members) in targets {
+            // The gates an earlier alpha made keep their places, by which
+            // saved state names them (ADR 0148).
+            members.order_by_key(|a| !a.beside);
+            let beside = members.iter().filter(|a| a.beside).count() as u32;
             self.work.to_plan.push((t, x));
             // An adder in a container that is copied without its target has
             // copies, each an adder of its own (`clone_adder`).
             let gated = members.len() > 1 || self.copied_apart(members[0].at, (t, x), &referenced);
             self.settled
                 .added_parts
-                .insert((t, x), AddedPart::Outer { gated });
+                .insert((t, x), AddedPart::Outer { gated, beside });
             self.adders.insert((t, x), members);
             self.add_added_bodies(t, x);
             let target = self.target_of((t, x)).1;
@@ -239,7 +248,7 @@ impl Outlining<'_> {
     /// as amended for #5416 and #6016).
     fn add_added_bodies(&mut self, t: TemplateId, x: ElemId) {
         let adders = self.adders[&(t, x)].clone();
-        if let Some(AddedPart::Outer { gated: false }) = self.settled.added_parts.get(&(t, x)) {
+        if let Some(AddedPart::Outer { gated: false, .. }) = self.settled.added_parts.get(&(t, x)) {
             self.add_added_body(t, x, adders[0]);
             return;
         }
@@ -417,7 +426,7 @@ impl Outlining<'_> {
         let gated = |x| {
             matches!(
                 self.settled.added_parts.get(x),
-                Some(AddedPart::Outer { gated: true })
+                Some(AddedPart::Outer { gated: true, .. })
             )
         };
         if others
@@ -428,6 +437,7 @@ impl Outlining<'_> {
                 node,
                 at: (t, ne),
                 digit: self.next_digit(),
+                beside: false,
             };
             for x in others {
                 self.add_adder(x, adder);
