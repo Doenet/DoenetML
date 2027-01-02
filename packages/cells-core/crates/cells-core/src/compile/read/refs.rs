@@ -3364,7 +3364,7 @@ impl<'a> SourceReader<'a> {
         // reader makes it missing (COPIES-1.5, #3949).
         if let Some(c) = from_input
             && self.copied_point_there(ar, t, plan, c)
-            && self.in_copy_attr(m)
+            && self.dast.in_copy_attribute(m)
         {
             return;
         }
@@ -3508,7 +3508,7 @@ impl<'a> SourceReader<'a> {
                     (Some(_), ..) if self.in_action_attr(m) => return,
                     // One a `copy` reads: the copy holds the value it was
                     // made with, which no reader makes missing (#3798).
-                    (Some(_), ..) if self.in_copy_attr(m) => return,
+                    (Some(_), ..) if self.dast.in_copy_attribute(m) => return,
                     // One of a choice there only while its list has it.
                     _ if self.dast.live_choice_macro(m).is_some() => return,
                     (Some(length), ..) => format!(
@@ -3712,7 +3712,7 @@ impl<'a> SourceReader<'a> {
                     // A matrix input has a first row and column always.
                     (None, [Step::Elem(x)], false)
                         if self.dast.macro_has_index(m)
-                            && !self.copies_whole(m)
+                            && !self.dast.in_copy_attribute(m)
                             && self.shape_typed(ar, rt, *x, 0)
                             && (self.elem(rt, *x).component_type.tag() != "matrixInput"
                                 || plan
@@ -4786,18 +4786,6 @@ impl<'a> SourceReader<'a> {
         }
     }
 
-    /// Whether reference `m` is written in an attribute of an action
-    /// (`target`, `triggerWith`).
-    /// Whether macro `m` is written in an element's `copy` attribute.
-    pub(super) fn in_copy_attr(&self, m: NodeId) -> bool {
-        let d = self.dast;
-        NodeId::below(d.len()).any(|n| {
-            d.kind(n) == NodeKind::Element
-                && d.attr_peek(n, "copy")
-                    .is_some_and(|a| d.attr_children(a).contains(&m))
-        })
-    }
-
     /// Whether reference `m` is in an attribute an action reads as it is done;
     /// what an action waits for (`triggerWhenObjectsClicked="$l[3]"`) isn't.
     fn in_action_attr(&self, m: NodeId) -> bool {
@@ -4931,12 +4919,6 @@ impl<'a> SourceReader<'a> {
             }
         }
         None
-    }
-
-    /// Whether reference `m` is what a `copy` attribute copies: a copy keeps
-    /// the value it took once its source has none (SAVING-2.1).
-    fn copies_whole(&self, m: NodeId) -> bool {
-        self.dast.in_copy_attribute(m)
     }
 
     /// Whether node `m` is inside a `<when>`, where a blank is an operand.

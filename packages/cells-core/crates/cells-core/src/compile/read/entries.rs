@@ -255,7 +255,7 @@ impl SourceReader<'_> {
     /// copy keeps (DIAGNOSTICS-2.6).
     pub(super) fn copied_entry_missing(&self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
         let d = self.dast;
-        if d.macro_path(m).len() != 1 || !d.macro_has_index(m) || !self.in_copy_attr(m) {
+        if d.macro_path(m).len() != 1 || !d.macro_has_index(m) || !d.in_copy_attribute(m) {
             return false;
         }
         let Some((_, at)) = self.source_named(t, scope, m) else {
