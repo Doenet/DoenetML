@@ -14,12 +14,17 @@ no error (LISTS-2.5, LISTS-2.8). Its result is a list, which an index reads and 
 
 ### binCounts.counts: one count for each two cut points in a row, of the items between them
 
-**Statement.** `bins` is a list of cut points, each no smaller than the one before it, and the k-th count is
-how many items are from the k-th cut point to the next: `bins="0 1 2"` has two bins. An item on a cut
-point is in the bin that starts there, or in the last bin when none does; with `closed="right"` it is in
-the bin that ends there, or in the first. So a bin between two equal cut points holds nothing, unless it is
-the last one, or with `closed="right"` the first. An item outside the cut points isn't counted. A
-bin with no items counts `0`, so no items gives a `0` for each bin.
+**Statement.** `bins` is a list of cut points, each no smaller than the one before it, and the k-th
+count is how many items are from the k-th cut point to the next: `bins="0 1 2"` has two bins. An
+item on a cut point is in the bin that starts there, or in the last bin when none does; with
+`closed="right"` it is in the bin that ends there, or in the first. So a bin between two equal cut
+points holds nothing, unless it is the last one, or with `closed="right"` the first. A cut point may
+be infinite: `bins="-infinity 0 infinity"` has every number in a bin. An item outside the cut points
+isn't counted, an info at it, or one at the binCounts for plain text, as in a histogram
+(chart.bins); where a reader could take an item past a cut point there is one at load, the same as
+where it could be no number (binCounts.not-a-number), and where the cut points can change there is
+one at `bins`, and none at the items. A bin with no items counts `0`, so no items gives a `0` for
+each bin.
 
 ```yaml case
 name: how many items are in each bin, the last one with its end
@@ -44,11 +49,26 @@ expect: { shows: "3, 1, 2, 2|2, 2, 2, 2" }
 ```
 
 ```yaml case
-# Pinning: that nothing is said of it: both cores have no diagnostic. A histogram has an info at such a value
-# (chart.bins). And that a cut point may be infinite, which no statement says: both cores take one.
-name: an item outside the cut points isn't counted
-doenetML: <p><binCounts bins="0 10">-5 0 5 10 15</binCounts>|<binCounts bins="-infinity 0 infinity">-3 2 5</binCounts></p>
-expect: { shows: "3|1, 2" }
+name: an item outside the cut points isn't counted, an info at it, or at the binCounts for text, and a cut point may be infinite
+doenetML: <p><binCounts bins="0 10">-5 0 5 10 15</binCounts>|<binCounts bins="0 10">5 <number>25</number></binCounts>|<binCounts bins="-infinity 0 infinity">-3 2 5</binCounts></p>
+expect:
+    shows: "3|1|1, 2"
+    diagnostics:
+        - { level: info, marks: '<binCounts bins="0 10">-5 0 5 10 15</binCounts>' }
+        - { level: info, marks: <number>25</number> }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<binCounts bins=\"0 10\">-5 0 5 10 15</binCounts>"'
+            - 'after the load: no info at "<number>25</number>"'
+    js:
+        ref: "#5981"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<binCounts bins=\"0 10\">-5 0 5 10 15</binCounts>"'
+            - 'after the load: no info at "<number>25</number>"'
 ```
 
 ```yaml case

@@ -1394,7 +1394,7 @@ What the author wrote decides the level:
 | ----------------------------------------------------------------------------------------------- | ---------------------------------- |
 | A tag, a name or an attribute that doesn't exist, or an attribute value the attribute can't use | error                              |
 | A tag without an attribute it can't work without                                                | error, at the tag                  |
-| What can never work, whatever the values, as VALUES-1.4 lists: a value of one type where another is read, a component with no value read as one, a word read as a boolean, a text ordered against a number, one value compared with a list of several, award content of another type than its input | error |
+| What can never work, whatever the values, as VALUES-1.4 lists: a value of one type where another is read, a component with no value read as one, a word read as a boolean, a text ordered against a number, one value compared with a list of several, a function given more or fewer arguments than it takes, award content of another type than its input | error |
 | Content inside a tag that can't be read, such as `<math>@</math>`                               | warning, with a blank there        |
 | A tag without content it needs                                                                  | warning, at the tag                |
 | Something valid that is ignored or does nothing, such as a fourth vertex of a triangle          | warning, at what is ignored        |
@@ -1407,13 +1407,13 @@ as if it worked, so without an error box it is easy to miss. So `<point>[5,6]</p
 and `vertices="(1,2) [5,6] (7,8)"` on a `<polygon>` an error. What can never work is an error in
 both (VALUES-1.4), and so is a word in a `<boolean>`: it shows `false`, as if it worked.
 
-What can never work is judged by what the DoenetML fixes whatever the values are: types, and what is
-written as text. Where another value in the same place would work, it is a warning, or an info when the
-value can change (DIAGNOSTICS-2.2): an index that a `<number>` puts past the end, two points at one
-place. What a tag ignores, working as it would without it, is a warning too, and so is a binding that
-can never write (INTERACTION-1.1): the input still shows the value. Open: some conditions that no
-value changes are still warnings, as a function given too many arguments written out (LISTS-1.7) is
-(#3250).
+What can never work is judged by what the DoenetML fixes whatever the values are: types, what is
+written as text, and the number of arguments a function is given (`$$f(1, 2)` of a function of one
+input, LISTS-1.7) where no value decides it. Where another value in the same place would work, it is
+a warning, or an info when the value can change (DIAGNOSTICS-2.2): an index that a `<number>` puts
+past the end, two points at one place. What a tag ignores, working as it would without it, is a
+warning too, and so is a binding that can never write (INTERACTION-1.1): the input still shows the
+value.
 
 A value of the right type that is out of the attribute's range is one it can't use, an error too:
 `width="150%"`, `numVariants="2000"`. So is a value that the DoenetML shows to be missing, such as
@@ -1611,6 +1611,34 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<constrainToGrid/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<section><group><constrainToGrid/></group></section>"'
+```
+
+```yaml case
+name: a tag a table or a repeat's parent doesn't use is one warning at it, which names that parent
+doenetML: |
+    <spreadsheet><constrainToGrid/></spreadsheet><tabular><row><cell>a</cell></row><constrainToGrid/></tabular>
+    <section><repeat for="1"><constrainToGrid/></repeat></section><p name="p">a</p>
+expect:
+    showsOf: [{ name: p, shows: a }]
+    diagnostics:
+        - { level: warning, marks: <constrainToGrid/>, quotes: ["<spreadsheet>"] }
+        - { level: warning, marks: <constrainToGrid/>, quotes: ["<tabular>"] }
+        - { level: warning, marks: <constrainToGrid/>, quotes: ["<section>"] }
+expectedFailures:
+    cells:
+        ref: "#5991"
+        reason: "two warnings in a spreadsheet and in a tabular, and the repeat's names the tag itself"
+        fails:
+            - 'after the load: no warning at "<constrainToGrid/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<constrainToGrid/>"'
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<constrainToGrid/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<spreadsheet><constrainToGrid/></spreadsheet>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<tabular><row><cell>a</cell></row><constrainToGrid/></tabular>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<section><repeat for=\"1\"><constrainToGrid/></repeat></section>"'
 ```
 
 ```yaml case
@@ -6147,13 +6175,14 @@ expectedFailures:
   tag doesn't have: the tag is made as if it weren't written, and an error box follows it. One bad
   entry of a list attribute is an error at the attribute too; what the tag makes of the list is
   stated with the tag (ATTRIBUTES-1.1).
-- **An attribute that takes one value, written empty**, is read as not written, with a warning at
-  it (#3250). One that reads a number is written empty when it holds only spaces, as spaces around a
-  number don't count (ATTRIBUTES-1.1); so is a boolean one, such as `isResponse=" "` (decided on
-  #3250). So is one whose whole value is a reference to what holds nothing, such as an empty `<group>`
-  (VALUES-1.7). One written with no value isn't empty: it is the boolean `true`, an error where the attribute
-  gives `true` no meaning (ATTRIBUTES-1.1). An empty `name`, and an empty `for` on a repeat, are
-  errors: a component's name and a repeat's items can't be nothing.
+- **An attribute that takes one value, written empty**, is read as not written, with a warning at it
+  (#3250), but for a `credit` and a `condition` (below). One that reads a number is written empty
+  when it holds only spaces, as spaces around a number don't count (ATTRIBUTES-1.1); so is a boolean
+  one, such as `isResponse=" "` (decided on #3250). So is one whose whole value is a reference to
+  what holds nothing, such as an empty `<group>` (VALUES-1.7). One written with no value isn't
+  empty: it is the boolean `true`, an error where the attribute gives `true` no meaning
+  (ATTRIBUTES-1.1). An empty `name`, and an empty `for` on a repeat, are errors: a component's name
+  and a repeat's items can't be nothing.
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`). On a tag that doesn't exist,
   only the unknown tag is an error.
@@ -6190,10 +6219,11 @@ error. One of the wrong type (`hide="$n"` of a number) is an error at the refere
 value (VALUES-1.4). A selection's parameter that reads a number, and is given none, is an error, and
 nothing is selected (CHOICES-2.5). A `credit` and a `condition` that can't be used are errors, but
 aren't read as not written, which would give full credit, or show the case: `credit="abc"` is 0,
-`credit="2"` is 1 (`answer.credit-formula`), and the case with `condition="1"` isn't shown. A
-`<slider>` whose `step` is 0 or less because of a value stays at its `from` instead
-(`slider.impossible`). A threshold of attraction that is blank because of a value attracts nothing
-(INTERACTION-2.5).
+`credit="2"` is 1 (`answer.credit-formula`), and the case with `condition="1"` isn't shown. Written
+empty, they have the warning of any attribute written empty, but for the same reason `credit=""` is
+0, and what has `condition=""` isn't shown. A `<slider>` whose `step` is 0 or less because of a
+value stays at its `from` instead (`slider.impossible`). A threshold of attraction that is blank
+because of a value attracts nothing (INTERACTION-2.5).
 
 **Why.** An attribute the tag doesn't have, or a value it can't read, can do nothing reasonable,
 so it is an error: a misspelled keyword is the same mistake as a misspelled attribute, and as easy

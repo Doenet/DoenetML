@@ -365,12 +365,12 @@ steps:
 
 ### intersection.items: it holds two objects
 
-**Statement.** An intersection holds two objects. With none or one it is nothing, since it lacks content
-it needs (DIAGNOSTICS-2.1), and with more than two it is nothing too: a warning at the tag, or an info
-there, at load, where the number can change (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). The
-objects may come from a `<group>`, a `<repeat>` or a `<collect>`, or from content shown by a
-condition: only those there now count. Another tag in it does nothing, with a warning at that tag, or at
-the reference to it.
+**Statement.** An intersection holds two objects. With none or one it is nothing, since it lacks
+content it needs (DIAGNOSTICS-2.1), and with more than two it is nothing too: a warning at the tag,
+or an info there, at load, where the number can change (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). The
+objects may come from a `<group>`, a `<list>`, a `<repeat>` or a `<collect>`, or from content shown
+by a condition: only those there now count. Another tag in it does nothing, with a warning at that
+tag, or at the reference to it.
 
 ```yaml case
 name: with no object, or one, it is nothing, with a warning at it
@@ -450,6 +450,29 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "[(1,1)] [(-1,0)] [(1,1)] []" }]
     diagnostics: [{ level: warning, marks: "<intersection>$s</intersection>" }]
+```
+
+```yaml case
+name: the object of each of two groups or of two lists, and the two of a list
+doenetML: |
+    <graph>
+      <group name="g"><line through="(0,0) (1,1)"/></group><group name="h"><line through="(0,2) (2,0)"/></group>
+      <list name="l"><line through="(0,0) (1,1)"/></list><list name="m"><line through="(0,2) (2,0)"/></list>
+      <list name="b"><line through="(0,0) (1,1)"/><line through="(0,2) (2,0)"/></list>
+    </graph>
+    <p name="p">[<intersection>$g$h</intersection>] [<intersection>$l$m</intersection>] [<intersection>$b</intersection>]</p>
+expect: { showsOf: [{ name: p, shows: "[(1,1)] [(1,1)] [(1,1)]" }] }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "a second group, or a list, is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected warning doenet-w0107 at "$g"'
+            - 'after the load: unexpected warning doenet-w0107 at "$h"'
+            - 'after the load: unexpected warning doenet-w0107 at "$l"'
+            - 'after the load: unexpected warning doenet-w0107 at "$m"'
+            - 'after the load: unexpected warning doenet-w0107 at "$b"'
 ```
 
 ```yaml case

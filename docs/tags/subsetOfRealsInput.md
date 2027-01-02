@@ -163,12 +163,46 @@ is a property, and so are `variable`, `format`, `prefill`, and the `points`, `po
 of the set it holds (subsetOfReals.properties). An end that is no number, or a `format` other than `text` and `latex`, is an
 error at the attribute, read as not written, and an empty end is read as not written with a warning (DIAGNOSTICS-2.8).
 
+Ends are as a graph's bounds are (graph.crossed-bounds). Reversed, with an `xMin` greater than `xMax`, they are kept as
+written and the line is drawn from the larger number to the smaller, with an info at the input. Equal, they are an error at
+the input, with an error box in its place. Where a reader could make them so, there is an info at the input, at load.
+
 ```yaml case
 name: the ends and the label of the line
 doenetML: |
     <subsetOfRealsInput name="S"/><subsetOfRealsInput name="T" xMin="0" xMax="4" xLabel="t"/>
     <p name="p">$S.xMin $S.xMax|$T.xMin $T.xMax $T.xLabel</p>
 expect: { showsOf: [{ name: p, shows: "-10 10|0 4 t" }] }
+```
+
+```yaml case
+name: reversed ends are kept as written, with an info at the input, and equal ones are an error at it
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.2]
+doenetML: |
+    <subsetOfRealsInput name="S" xMin="5" xMax="-5"/><subsetOfRealsInput name="T" xMin="20"/>
+    <p name="p">$S.xMin $S.xMax|$T.xMin $T.xMax</p>
+    <subsetOfRealsInput xMin="3" xMax="3"/>
+expect:
+    showsOf: [{ name: p, shows: "5 -5|20 10" }]
+    diagnostics:
+        - { level: info, marks: '<subsetOfRealsInput name="S" xMin="5" xMax="-5"/>' }
+        - { level: info, marks: '<subsetOfRealsInput name="T" xMin="20"/>' }
+        - { level: error, marks: '<subsetOfRealsInput xMin="3" xMax="3"/>' }
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no info at "<subsetOfRealsInput name=\"S\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no info at "<subsetOfRealsInput name=\"T\" xMin=\"20\"/>"'
+            - 'after the load: no error at "<subsetOfRealsInput xMin=\"3\" xMax=\"3\"/>"'
+    js:
+        ref: "#5984"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no info at "<subsetOfRealsInput name=\"S\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no info at "<subsetOfRealsInput name=\"T\" xMin=\"20\"/>"'
+            - 'after the load: no error at "<subsetOfRealsInput xMin=\"3\" xMax=\"3\"/>"'
 ```
 
 ```yaml case
@@ -398,11 +432,12 @@ expect:
 
 ## Open items
 
-- **What the line looks like**: no case reads it. The viewer draws every line from -10 to 10 and at one size, whatever
-  `xMin`, `xMax`, `xLabel`, `width` and `height` say, and those attributes are left out of the reference page until it does (#391).
-- **An `xMin` that is more than `xMax`**: what it means isn't stated. Both cores keep the two as written, with no diagnostic.
+- **What the line looks like**: no case reads it. The viewer of 0.7 draws every line from -10 to 10 and at one size, whatever
+  `xMin`, `xMax`, `xLabel`, `width` and `height` say, and those attributes are left out of the reference page (#391). The new
+  viewer draws it from `xMin` to `xMax`, but reversed ends as `xMin` to 20 past it.
 - **One written in an `<answer>`**: ANSWERS-1.2 makes the inputs written in an answer its responses. The JavaScript core doesn't
   take this one: it warns that an `<award>` can't hold it, and the answer has no response. The cells core refuses the answer. Neither
-  has `forAnswer` on it. Whether it is to be a response isn't decided.
+  has `forAnswer` on it. It isn't decided, and has no hurry: the maintainer
+  doesn't expect it to be used so.
 - **What a reader does on the line**: which click adds, moves or removes a point or an interval, how it is rounded, and the buttons
   that clear the line or fill it aren't stated yet, and no step does them.

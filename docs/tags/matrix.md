@@ -57,6 +57,21 @@ expect: { shows: "\\begin{bmatrix} a & b & c \\ d & e & f \\end{bmatrix}|\\begin
 ```
 
 ```yaml case
+name: a row's entries may come from a sequence whose length is a value, beside others
+principle: LISTS-2.2
+doenetML: |
+    <setup><number name="n">2</number></setup>
+    <p><matrix><row><sequence length="$n"/></row></matrix>|<matrix><row><sequence length="$n"/> 5</row></matrix></p>
+expect: { shows: '\begin{bmatrix} 1 & 2 \end{bmatrix}|\begin{bmatrix} 1 & 2 & 5 \end{bmatrix}' }
+expectedFailures:
+    cells:
+        ref: "#5988"
+        reason: "the sequence's entries are one, NaN"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
 name: a shorter row or column is filled out with 0, or the defaultEntry
 doenetML: |
     <p><matrix><row>a b</row><row>c</row></matrix>|<matrix defaultEntry="z"><row>a</row><row>c d</row></matrix>|<matrix><column>a b</column><column>c</column></matrix></p>

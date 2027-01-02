@@ -327,14 +327,16 @@ the gap between the panels (`gapWidth`), or with one panel to its trailing margi
 and the margins add up to the width or more, a panel with no width gets none, and the rest are
 scaled down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or
 `bottom`; a panel `vAligns` leaves out is at the top. `width` gives every panel the same width, as
-`widths` would with that width once per panel. `margins="auto"` is as if no margins were written. A
-`width`, `margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`, or a
-length such as `width="50px"`, as a side by side's widths are percentages), or a `widths`, `margins`
-or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read as not written,
-whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error at the attribute
-and a box after the side by side; from a value that can change, such as an input's, an info at load. As its
-widths are never lengths, `$sbs.absoluteMeasurements` is always `false`, as it is for an
-`<sbsGroup>`.
+`widths` would with that width once per panel. `margins="auto"` is as if no margins were written, so
+in an `<sbsGroup>` the group's margins are used. Where one tag has both forms, `width` and `widths`
+or `vAlign` and `vAligns`, the one per panel is used, with a warning at the other, which does
+nothing (DIAGNOSTICS-2.8). A `width`, `margins` or `vAlign` whose value can't be read
+(`width="banana"`, `vAlign="up"`, or a length such as `width="50px"`, as a side by side's widths are
+percentages), or a `widths`, `margins` or `vAligns` with one entry that can't be read (`widths="30%
+abc 40%"`), is read as not written, whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the
+DoenetML, an error at the attribute and a box after the side by side; from a value that can change,
+such as an input's, an info at load. As its widths are never lengths, `$sbs.absoluteMeasurements` is
+always `false`, as it is for an `<sbsGroup>`.
 
 ```yaml case
 name: two panels share the width equally, with no margins, at the top
@@ -437,6 +439,37 @@ expect:
         s: { widths: [60], margins: [20, 20], gapWidth: 0 }
         t: { widths: [20, 80], margins: [0, 0], gapWidth: 0 }
         u: { widths: [30, 50], margins: [5, 5], gapWidth: 0 }
+```
+
+```yaml case
+name: a width or an alignment beside widths or vAligns does nothing, with a warning at it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <sideBySide name="s" width="20%" widths="30% 40%" vAlign="top" vAligns="bottom middle"><p>a</p><p>b</p></sideBySide>
+    <sbsGroup width="25%" widths="35% 45%"><sideBySide name="t"><p>c</p><p>d</p></sideBySide></sbsGroup>
+expect:
+    renders:
+        s: { widths: [30, 40], valigns: [bottom, middle] }
+        t: { widths: [35, 45] }
+    diagnostics:
+        - { level: warning, marks: width="20%" }
+        - { level: warning, marks: vAlign="top" }
+        - { level: warning, marks: width="25%" }
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "width=\"20%\""'
+            - 'after the load: no warning at "vAlign=\"top\""'
+            - 'after the load: no warning at "width=\"25%\""'
+    js:
+        ref: "#5984"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "width=\"20%\""'
+            - 'after the load: no warning at "vAlign=\"top\""'
+            - 'after the load: no warning at "width=\"25%\""'
 ```
 
 ```yaml case

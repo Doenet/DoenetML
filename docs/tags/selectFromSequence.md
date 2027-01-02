@@ -107,6 +107,19 @@ expect: { shows: "«s» «f» «t» 4 4" }
 ```
 
 ```yaml case
+name: a sequence of length 1 between two values is the first, and so is what is drawn
+doenetML: <p><sequence from="1" to="9" length="1"/>|<selectFromSequence from="1" to="9" length="1"/></p>
+expect: { shows: "1|1" }
+expectedFailures:
+    cells:
+        ref: "#5989"
+        reason: "an error at to"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"9\""'
+```
+
+```yaml case
 principle: CHOICES-2.5
 name: a selection's sequence whose count is not near a whole number is rounded down
 doenetML: |

@@ -135,6 +135,38 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$q1\">Carbon</label>"'
 ```
 
+### orbitalDiagramInput.bound: bound to a diagram, it holds that diagram
+
+**Statement.** With `bindValueTo` an `<orbitalDiagram>` or another `<orbitalDiagramInput>`, the input holds its diagram, and what
+changes either changes both (INTERACTION-1.1). A reference to one written as its child binds it the same way. `prefill` is then
+not used.
+
+```yaml case
+name: bound to a diagram or to another input, by bindValueTo or by its child, it holds the diagram, and its prefill isn't used
+principle: INTERACTION-1.1
+doenetML: |
+    <setup><orbitalDiagram name="d">(ud) (u)</orbitalDiagram></setup><orbitalDiagramInput name="s" prefill="(ud) (u) (d)"/>
+    <orbitalDiagramInput name="o" bindValueTo="$d" prefill="(u)"/><orbitalDiagramInput name="q">$d</orbitalDiagramInput><orbitalDiagramInput name="r" bindValueTo="$s"/>
+    <p name="p">$o.numRows $q.numRows $r.numRows <boolean>$o = $d</boolean> <boolean>$q = $d</boolean> <boolean>$r = $s</boolean></p>
+expect: { showsOf: [{ name: p, shows: "2 2 3 true true true" }] }
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "it has no bindValueTo, and its child is ignored"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0004 at "bindValueTo=\"$d\""'
+            - 'after the load: unexpected error doenet-e0004 at "bindValueTo=\"$s\""'
+    js:
+        ref: "#5984"
+        reason: "it has no bindValueTo, and its child is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0004 at "bindValueTo=\"$d\""'
+            - 'after the load: unexpected error doenet-e0004 at "bindValueTo=\"$s\""'
+            - 'after the load: unexpected warning doenet-w0107 at "<orbitalDiagramInput name=\"q\">$d</orbitalDiagramInput>"'
+```
+
 ### orbitalDiagramInput.properties: its diagram, its rows in reverse, and what is selected
 
 **Statement.** `value` is the diagram the input holds, as a reference to the input is, and `rows` is the same diagram with
@@ -240,11 +272,10 @@ expect:
 
 ## Open items
 
-- **Binding one to a diagram**: INTERACTION-1.1 has every input take a reference as its child or `bindValueTo`, and an
-  `<orbitalDiagramInput>` has no `bindValueTo` on either core.
 - **A `prefillLabel` with no `prefill`**: whether it labels the one row isn't stated. Both cores leave that row with no label, and
   give no diagnostic. With `prefill=""`, which is read as not written, the JavaScript core labels it and the cells core doesn't.
 - **One written in an `<answer>`**: ANSWERS-1.2 makes the inputs written in an answer its responses. The JavaScript core doesn't
   take this one: it warns that an `<award>` can't hold it, and the answer has no response. The cells core refuses the answer. Neither
-  has `forAnswer` on it. Whether it is to be a response isn't decided.
+  has `forAnswer` on it. It isn't decided, and has no hurry: the maintainer
+  doesn't expect it to be used so.
 - **What a reader does with the buttons**: how they add and remove rows, boxes and arrows isn't stated yet, and no step does them.

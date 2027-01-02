@@ -142,8 +142,10 @@ expectedFailures:
 
 ### argMin.blank: a blank is no smallest item, and still counts in the position
 
-**Statement.** An argMin skips a blank, though the position counts it (LISTS-2.5). When every item is a blank there is no
-position, and it is a blank too (`＿`), with an info at it when a value that can change could make it so, at load
+**Statement.** An argMin skips a blank, though the position counts it (LISTS-2.5). A value with a
+blank in it, such as `2+＿`, is skipped too. When every item is a blank there is no position, and it
+is a blank too (`＿`), with a warning at it when every item is written as a blank, as with no items
+(argMin.nothing-to-search), and an info at load when a value that can change could make it so
 (DIAGNOSTICS-2.9).
 
 ```yaml case
@@ -151,6 +153,25 @@ name: a blank is skipped, and counts in the position
 principle: LISTS-2.5
 doenetML: <p><argMin><math/> <number>3</number> <number>2</number></argMin>|<argMin><number>3</number> <math/></argMin></p>
 expect: { shows: "3|1" }
+```
+
+```yaml case
+name: a value with a blank in it is skipped as a blank is, and items all written as blanks give a blank, with a warning
+principle: [LISTS-2.5, DIAGNOSTICS-2.1]
+doenetML: <p><argMin><math>2+()</math> <number>5</number> <number>1</number></argMin>|<argMin><math/></argMin></p>
+expect: { shows: "3|＿", diagnostics: [{ level: warning, marks: <argMin><math/></argMin> }] }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "items all written as blanks have no warning"
+        fails:
+            - 'after the load: no warning at "<argMin><math/></argMin>"'
+    js:
+        ref: "#5981"
+        reason: "items all written as blanks give 1, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<argMin><math/></argMin>"'
 ```
 
 ```yaml case
