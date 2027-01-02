@@ -266,6 +266,15 @@ Two things worth knowing before touching anything here: a backport PR is based o
 
 The repo uses Changesets for version management. Configuration is in `.changeset/config.json`. **When creating or editing a file under `.changeset/`, invoke the [`changesets`](.claude/skills/changesets/SKILL.md) skill** — it documents which `@doenet/*` packages a changeset must list, which must never appear, how version propagation works (one-directional, forward to consumers only), the private-flag trap, and the changeset file format. Don't pattern-match the package list from a sibling `.changeset/*.md` without consulting the skill — recurring mistakes have crept in that way, always the same shape: listing an internal package (`@doenet/utils`, `@doenet/lsp-tools`, `@doenet/static-assets`, …) instead of the published packages that carry the change to users. Only six packages are ever published from `main`; the other `@doenet/*` packages are internal, and most are bundled into `@doenet/doenetml` (and the core, into `@doenet/doenetml-headless` too).
 
+### Changes that make a 0.7 document behave differently
+
+A converter from 0.7 to 0.8 is being built from the list in [#2457](https://github.com/Doenet/DoenetML/issues/2457). A change that makes a document written for 0.7 give an error, show something else or grade differently also does one of these, in the same pull request or right after it:
+
+- adds or edits a rule in `packages/v07-to-v08`, once that package is on the branch you work on;
+- otherwise adds a line to #2457, as a comment: what the document writes, what it gave in 0.7, what it gives now, and whether a rewrite keeps the old behavior.
+
+This holds for a decision written into `docs/` too. A fix of a plain bug that no document could rely on needs neither.
+
 ## Key State & Data Flow
 
 ### Redux Store Structure
