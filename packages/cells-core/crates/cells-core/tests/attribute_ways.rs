@@ -1261,7 +1261,6 @@ const NOTHING: &[(&str, &[&str])] = &[
     ("generateParagraphs", &["lorem"]),
     ("generateSentences", &["lorem"]),
     ("generateWords", &["lorem"]),
-    ("head", &["vector"]),
     ("indent", &["block"]),
     ("initialValue", &["functionIterates"]),
     ("labelPosition", &["endpoint", "equilibriumPoint", "point"]),

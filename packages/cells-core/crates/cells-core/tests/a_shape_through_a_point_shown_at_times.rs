@@ -5,7 +5,7 @@
 mod common;
 
 use cells_core::testing::test_utils::load;
-use common::{move_point, set, text};
+use common::{move_point, move_points, set, text};
 
 fn doc(shape: &str, read: &str) -> cells_core::Document {
     load(&format!(
@@ -60,17 +60,18 @@ fn it_is_a_point_of_the_shape_only_while_shown() {
             "y = x²",
             "y = 3 x² - 10 x + 12",
         ),
-        // A shape's one point is a blank one then, and was the hidden point.
+        // A shape's one point is as not written then (VALUES-1.7), and was
+        // the hidden point.
         (
             r#"<circle name="s" center="$k"/>"#,
             "$s.center",
-            "(＿, ＿)",
+            "(0, 0)",
             "(1, 5)",
         ),
         (
             r#"<vector name="s" head="$k"/>"#,
             "$s.head",
-            "(＿, ＿)",
+            "(1, 0)",
             "(1, 5)",
         ),
     ] {
@@ -79,6 +80,35 @@ fn it_is_a_point_of_the_shape_only_while_shown() {
             set(&mut doc, "b", "value", b);
             assert_eq!(text(&doc, "p"), as_read, "{shape} {b}");
         }
+    }
+}
+
+/// A vector's head and displacement too, from its tail; and a drag of the
+/// head moves the point that gives it.
+#[test]
+fn a_vector_is_as_without_it_while_it_is_not_shown() {
+    for (attributes, read, hidden, shown) in [
+        (r#"tail="(2,2)" head="$k""#, "$s.head", "(3, 2)", "(1, 5)"),
+        (
+            r#"tail="(2,2)" displacement="$k""#,
+            "$s.head",
+            "(3, 2)",
+            "(3, 7)",
+        ),
+    ] {
+        let mut doc = doc(&format!(r#"<vector name="s" {attributes}/>"#), read);
+        for (b, as_read) in [(0.0, hidden), (1.0, shown), (0.0, hidden), (1.0, shown)] {
+            set(&mut doc, "b", "value", b);
+            assert_eq!(text(&doc, "p"), as_read, "{attributes} {b}");
+        }
+        move_points(&mut doc, "s", &[("headX", "headY")], &[(4.0, 6.0)]);
+        assert_eq!(text(&doc, "p"), "(4, 6)", "{attributes}");
+        let x = if attributes.contains("head") {
+            "4"
+        } else {
+            "2"
+        };
+        assert_eq!(text(&doc, "k2"), x, "{attributes}");
     }
 }
 

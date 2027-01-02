@@ -4117,6 +4117,14 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.shows_nothing_at_times(&self.p.ar, self.t, p)
     }
 
+    /// Whether what reference `p` is written for is as not written at times
+    /// (VALUES-1.7): a conditional that may show no case, itself, not what a
+    /// case of it holds by name, which is a blank then (VALUES-1.2).
+    pub(crate) fn gives_nothing_at_times(&self, p: RefId) -> bool {
+        let in_a_case = |s: &Step| matches!(s, Step::Iface(_, path) if !path.is_empty());
+        self.shows_nothing_at_times(p) && !self.p.ar.refs[p.index()].steps.iter().any(in_a_case)
+    }
+
     /// Where reference `p` names the list each case of a conditional with no
     /// else holds, whether that is nothing while no case is shown, as the
     /// conditional whole is, or one blank, as a name in its cases is
