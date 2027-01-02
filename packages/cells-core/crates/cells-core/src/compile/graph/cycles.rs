@@ -486,6 +486,21 @@ pub(super) fn components<R: std::ops::Deref<Target = [GraphNode]>>(
     roots: impl Iterator<Item = GraphNode>,
     reads: impl Fn(GraphNode) -> R,
 ) -> (Vec<GraphNode>, Vec<usize>) {
+    let (mut members, mut ends) = (Vec::new(), Vec::new());
+    each_component(n, roots, reads, |found| {
+        members.extend_from_slice(found);
+        ends.push(members.len());
+    });
+    (members, ends)
+}
+
+/// Gives `each` the members of each of the [`components`], as it is found.
+fn each_component<R: std::ops::Deref<Target = [GraphNode]>>(
+    n: usize,
+    roots: impl Iterator<Item = GraphNode>,
+    reads: impl Fn(GraphNode) -> R,
+    mut each: impl FnMut(&[GraphNode]),
+) {
     // Tarjan, iterative.
     let none = u32::MAX;
     let mut index = vec![none; n];
@@ -494,7 +509,8 @@ pub(super) fn components<R: std::ops::Deref<Target = [GraphNode]>>(
     let mut stack: Vec<GraphNode> = Vec::new();
     let mut call: Vec<(GraphNode, R, usize)> = Vec::new();
     let mut next = 0u32;
-    let (mut members, mut ends) = (Vec::new(), Vec::new());
+    // One buffer for every component's members: most are single nodes.
+    let mut members: Vec<GraphNode> = Vec::new();
     for root in roots {
         let mut enter = (index[root.index()] == none).then_some(root);
         loop {
@@ -524,6 +540,7 @@ pub(super) fn components<R: std::ops::Deref<Target = [GraphNode]>>(
                 low[u.index()] = low[u.index()].min(low[v.index()]);
             }
             if low[v.index()] == index[v.index()] {
+                members.clear();
                 loop {
                     let w = stack.pop().expect("tarjan stack");
                     on_stack[w.index()] = false;
@@ -532,11 +549,10 @@ pub(super) fn components<R: std::ops::Deref<Target = [GraphNode]>>(
                         break;
                     }
                 }
-                ends.push(members.len());
+                each(&members);
             }
         }
     }
-    (members, ends)
 }
 
 /// Strongly connected components of the template graph, each tested for
@@ -549,27 +565,26 @@ fn check_loops(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(),
         .map(|node| g.depth[node.template.index()])
         .collect();
     let none = u32::MAX;
-    let (members, ends) = components(n, GraphNode::below(n), |v| g.reads(v));
     let mut scc_of = vec![none; n];
-    let mut from = 0;
-    for (k, &end) in (0u32..).zip(&ends) {
-        for m in &members[from..end] {
-            scc_of[m.index()] = k;
-        }
-        from = end;
-    }
     let mut local = vec![none; n];
+    let mut n_sccs = 0u32;
     // Each loop's failure.
     let mut found: Vec<Failure> = Vec::new();
-    let mut from = 0;
-    for end in ends {
-        let members = &members[from..end];
-        from = end;
-        let looped = members.len() > 1 || g.reads(members[0]).contains(&members[0]);
-        if looped && let Err(f) = check_scc(g, c, members, &scc_of, &depth, &mut local) {
-            found.push(f);
-        }
-    }
+    each_component(
+        n,
+        GraphNode::below(n),
+        |v| g.reads(v),
+        |members| {
+            for m in members {
+                scc_of[m.index()] = n_sccs;
+            }
+            n_sccs += 1;
+            let looped = members.len() > 1 || g.reads(members[0]).contains(&members[0]);
+            if looped && let Err(f) = check_scc(g, c, members, &scc_of, &depth, &mut local) {
+                found.push(f);
+            }
+        },
+    );
     match found_first(c, found) {
         Some(f) => Err(f),
         None => Ok(()),
