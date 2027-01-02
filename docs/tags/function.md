@@ -2321,22 +2321,6 @@ steps:
     - { do: typeMath, name: m, value: "a", expect: { showsOf: [{ name: p, shows: "0 0|0 0|0 0" }] } }
     - { do: typeMath, name: m, value: "", expect: { showsOf: [{ name: p, shows: "＿ ＿|＿ ＿|＿ ＿" }] } }
 expectedFailures:
-    cells:
-        ref: "#6023"
-        reason: "no info at the attribute"
-        fails:
-            - 'after the load: no info at "maxima=\"(1,$m)\""'
-            - 'after the load: no info at "minima=\"(1,$m)\""'
-            - 'after the load: no info at "extrema=\"(1,$m)\""'
-            - 'after step 1 (typeMath): no info at "maxima=\"(1,$m)\""'
-            - 'after step 1 (typeMath): no info at "minima=\"(1,$m)\""'
-            - 'after step 1 (typeMath): no info at "extrema=\"(1,$m)\""'
-            - 'after step 2 (typeMath): no info at "maxima=\"(1,$m)\""'
-            - 'after step 2 (typeMath): no info at "minima=\"(1,$m)\""'
-            - 'after step 2 (typeMath): no info at "extrema=\"(1,$m)\""'
-            - 'after step 3 (typeMath): no info at "maxima=\"(1,$m)\""'
-            - 'after step 3 (typeMath): no info at "minima=\"(1,$m)\""'
-            - 'after step 3 (typeMath): no info at "extrema=\"(1,$m)\""'
     js:
         ref: "#5200"
         reason: "a blank leaves the extremum out, and the info is at the function"
