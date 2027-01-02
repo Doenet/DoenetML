@@ -362,6 +362,21 @@ impl Document {
                 .is_ok()
     }
 
+    /// Whether `c` is an `<answer>`, or made from one, left with nothing to
+    /// check by an error of the author's (an unknown tag for its award), so
+    /// that it can never be graded: it has no button to submit it with, and
+    /// shows what it holds (#5979).
+    pub(crate) fn checks_nothing(&self, c: CompIdx) -> bool {
+        !self.loaded.unscored.is_empty()
+            && self.component_type(c).tag() == "answer"
+            && std::iter::successors(Some(c), |&k| self.referent(k))
+                .take(64)
+                .any(|k| {
+                    let node = self.components.dast_node[k.index()];
+                    !node.is_none() && self.loaded.unscored.binary_search(&node).is_ok()
+                })
+    }
+
     /// Whether each component is shown now: rendered or drawn as its value,
     /// not hidden, and not in a case not chosen.
     fn shown_components(&self) -> Vec<bool> {

@@ -340,7 +340,7 @@ impl Planning<'_> {
                 let inner = self.ar.push_ref(inner);
                 return self.live_span(t, inner);
             }
-            if let Body::Collect { component_type } = row.body {
+            if let Body::Collect { component_type, .. } = row.body {
                 return at(p, LiveItems::Gathered(ty, component_type));
             }
             if let Some((bt, x)) = self.rd.one_per_iteration(rt, re) {

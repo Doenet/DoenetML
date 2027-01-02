@@ -458,18 +458,23 @@ impl RefPlan {
     /// reference to one, and one of numbers or of points doesn't, as the
     /// current core does (#5039).
     pub(crate) fn names_a_math(&self, dast: &crate::dast::Dast) -> bool {
-        let coords = || {
-            dast.macro_path(self.node).last().is_some_and(|&name| {
+        match (self.prop, self.then) {
+            _ if self.names_coords(dast) => true,
+            (Some(rp), None) => rp.of.math_held_as_number(rp.sel, !self.entries.is_empty()),
+            _ => false,
+        }
+    }
+
+    /// Whether it names the math of a point's or a vector's coordinates
+    /// (`$P.coords`), held as a point.
+    pub(crate) fn names_coords(&self, dast: &crate::dast::Dast) -> bool {
+        self.prop.is_some()
+            && self.then.is_none()
+            && dast.macro_path(self.node).last().is_some_and(|&name| {
                 let name = dast.strings.get(name).trim();
                 (crate::components::types::COORDS_AS_MATH.iter())
                     .any(|n| n.eq_ignore_ascii_case(name))
             })
-        };
-        match (self.prop, self.then) {
-            (Some(_), None) if coords() => true,
-            (Some(rp), None) => rp.of.math_held_as_number(rp.sel, !self.entries.is_empty()),
-            _ => false,
-        }
     }
 
     /// A plan the compile makes itself, from no macro: `steps` from `hops`

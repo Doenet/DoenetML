@@ -1360,6 +1360,65 @@ pub(crate) fn written_maths(
     written
 }
 
+/// Each `<collect>` of numbers among whose maths is one a reader can make a
+/// number, or no number any more, so that it gathers others: an info at its
+/// `componentType`, at load (VALUES-1.8, DIAGNOSTICS-2.9). A math made of
+/// numbers alone, whatever they are, is none of these.
+pub(in crate::compile) fn numbers_a_reader_makes(
+    g: &TemplateGraph,
+    d: &Defined,
+    c: CompiledRef<'_>,
+) -> Vec<Diagnostic> {
+    // A given value that holds a math, which something a reader does sets.
+    let entered = |n: GraphNode| {
+        let node = &g.nodes[n.index()];
+        let NodeKind::Port { elem, port } = node.kind else {
+            return false;
+        };
+        let tpl = &c.plans.templates[node.template.index()];
+        let reserved =
+            (tpl.plan(elem).props.len()).max(tpl.row(elem).component_type.prop_defs().len());
+        d.essential[n.index()]
+            && (port as usize) < reserved
+            && c.plans.port_type(
+                node.template.index(),
+                tpl.sealed.elems[elem.index()]
+                    .slot_off
+                    .offset(port as usize),
+            ) == PortType::Math
+    };
+    let mut told = crate::fx::HashSet::default();
+    let mut found = Vec::new();
+    for &(collect, value) in &g.maybe_numbers {
+        if collect.is_none()
+            || told.contains(&collect)
+            || c.dast.attr_peek(collect, "componentType").is_none()
+        {
+            continue;
+        }
+        let (mut seen, mut stack) = (crate::fx::HashSet::default(), vec![value]);
+        while let Some(n) = stack.pop() {
+            if !seen.insert(n) {
+                continue;
+            }
+            if entered(n) {
+                told.insert(collect);
+                found.push(Diagnostic {
+                    attribute: Some("componentType".to_string()),
+                    ..Diagnostic::info(
+                        "cells-collect-numbers-may-change",
+                        Some(collect),
+                        "A reader can change whether a math here is a number. This `<collect>` gathers it only while it is one.".into(),
+                    )
+                });
+                break;
+            }
+            stack.extend(g.reads(n));
+        }
+    }
+    found
+}
+
 /// What attribute `name.attr` of the element named `name` is written as
 /// (`$p.hide` of `<p name="p" hide="$a or $b">`: `$a or $b`), for a warning
 /// that quotes why the value can't change (DIAGNOSTICS-2.3, #3178). None

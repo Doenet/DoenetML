@@ -63,8 +63,10 @@ impl CompiledRef<'_> {
 /// ([`Plans::collect_flags`]).
 #[derive(Debug, Clone)]
 pub(crate) struct CollectFlag {
-    /// The entry's port for it.
+    /// The port for it of the copy the collect makes.
     pub(crate) port: usize,
+    /// The source's.
+    pub(crate) own: usize,
     /// The collect's port for it; none when it is always set.
     pub(crate) of: Option<usize>,
     /// The entry's ports it does not hold; none when it holds nothing.
@@ -497,7 +499,7 @@ impl Plans {
     }
 
     /// The flags (`fixed`, `fixLocation`) a collect's copy of element
-    /// `source` takes from the collect: those its source does not write
+    /// `source`, a `copy`, takes from the collect: those its source does not write
     /// (INHERITANCE-1.5), unless the collect's is never set. A reference
     /// also takes what its source inherits, so each is set while either is
     /// (INHERITANCE-1.6). The template graph and the build ask the same.
@@ -506,6 +508,7 @@ impl Plans {
         dast: &Dast,
         (st, se): (TemplateId, ElemId),
         (ct, ce): (TemplateId, ElemId),
+        copy: ComponentType,
     ) -> Vec<CollectFlag> {
         let (Some(from), Some(collect)) = (
             self.templates.get(st.index()),
@@ -516,7 +519,8 @@ impl Plans {
         let row = from.row(se);
         (0..crate::components::DISABLED)
             .filter_map(|k| {
-                let port = row.component_type.hold_prop(k)?;
+                let own = row.component_type.hold_prop(k)?;
+                let port = copy.hold_prop(k)?;
                 let of = collect.row(ce).component_type.hold_prop(k)?;
                 let node = row.attr_node(dast, crate::components::HOLD_PROPS[k]);
                 if node != crate::dast::NodeId::NONE
@@ -533,8 +537,9 @@ impl Plans {
                 };
                 Some(CollectFlag {
                     port,
+                    own,
                     of: (!always).then_some(of),
-                    spares: crate::compile::stages::plan::fix::entry_spares(row.component_type, k),
+                    spares: crate::compile::stages::plan::fix::entry_spares(copy, k),
                 })
             })
             .collect()
@@ -627,7 +632,7 @@ impl Plans {
     /// Whether any template is a repeat body, or a collect may gather from
     /// a case (#3848), has a `maxNumber` that can change (#3832) or may
     /// gather what an index from a value names, or a list as long as a
-    /// value says (#5039): without any the structure never changes, the
+    /// value says (#5039), or maths while they are numbers (VALUES-1.8): without any the structure never changes, the
     /// schedule's own check is complete, and no later build stamps the
     /// compile.
     pub(crate) fn has_repeats(&self) -> bool {
@@ -636,12 +641,20 @@ impl Plans {
                 .iter()
                 .any(|t| t.elems.iter().any(|e| is(&e.body)))
         };
-        any(|b| matches!(b, Body::Repeat { .. }))
+        any(|b| matches!(b, Body::Repeat { .. } | Body::Collect { numbers: true, .. }))
             || any(|b| matches!(b, Body::Collect { .. }))
                 && (self.choices.iter().any(|c| c.reactive)
                     || self.refs.iter().any(RefPlan::indexed_by_a_value)
                     || self.has_live_lengths())
             || self.collects_by_live_max()
+    }
+
+    /// Whether a collect may make a math of a number it gathers, which an
+    /// exact number entered through it sets (VALUES-1.8).
+    pub(crate) fn makes_maths_of_numbers(&self) -> bool {
+        (self.templates.iter().flat_map(|t| &t.elems)).any(|e| {
+            matches!(e.body, Body::Collect { component_type, .. } if component_type.math_ports().is_some())
+        })
     }
 
     /// Whether a value gives how many entries some list has.

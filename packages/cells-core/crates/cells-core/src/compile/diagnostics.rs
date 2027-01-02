@@ -1007,10 +1007,15 @@ impl Error {
                 ("expected", expected.to_string()),
                 ("got", got.to_string()),
             ]),
-            Error::BadCollectType(tag) => Vec::from([
-                ("component", tag.clone()),
-                ("hasSuggestion", "false".to_string()),
-            ]),
+            Error::BadCollectType(tag) => {
+                let meant = crate::error::collect_type_meant(tag);
+                let mut args = Vec::from([
+                    ("component", tag.clone()),
+                    ("hasSuggestion", meant.is_some().to_string()),
+                ]);
+                args.extend(meant.map(|meant| ("suggestion", meant.to_string())));
+                args
+            }
             Error::TypeChainSeveral { types, .. } => Vec::from([("types", types.clone())]),
             Error::ListOfLists => Vec::from([("reason", "group".to_string())]),
             Error::CaseOfSeveral => Vec::from([("reason", "case".to_string())]),

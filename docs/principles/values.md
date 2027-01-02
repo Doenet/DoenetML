@@ -201,11 +201,6 @@ name: numbers written inside a math or a number are part of its value; a collect
 doenetML: <section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="number"/></p>
 expect: { shows: "3 + 1 4 + 1 7 3 + 1, 4, 7" }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#3219, #5975"
         reason: "the collect walks into the <math> and finds 3 4 7; a collect goes by the tag, a math or a number"
@@ -218,11 +213,6 @@ name: a collect of maths finds the outer math, not one inside a number
 doenetML: <section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="math"/></p>
 expect: { shows: "3 + 1 4 + 1 7 3 + 1, 4, 7" }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#3219, #5975"
         reason: "the collect also finds a math inside the <number>, 6 + 1; a collect goes by the tag, a math or a number"
@@ -238,11 +228,6 @@ doenetML: |
     <p><collect from="$s" componentType="number"/>|<collect from="$s" componentType="math"/></p>
 expect: { shows: "5 5 5 + x 5 true 5|5, 5 + x" }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"
@@ -301,11 +286,6 @@ doenetML: |
 expect:
     shows: "3, 1, 2 3, 4, 6 9 2, 3, 1 10, 30 5 A 3, 4, 6, 9|B 3, 4, 6, 9|C 2, 3, 1|D 2, 3, 1|E 10, 30|F 5 G 3, 4, 6|H 3, 4, 6|I 2, 3, 1|J 10, 30 K |L |M |N"
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"
@@ -403,11 +383,10 @@ expect:
     showsOf: [{ name: p, shows: "1, \\pi, 5|1, \\pi, 5|\\pi" }, { name: q, shows: "x, 2, 3, 4, 3 + 1|2, 3, 4, 3 + 1" }]
 expectedFailures:
     cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
+        ref: "#4066"
+        reason: "a circle's area is the number 3.14, not \\pi"
         fails:
             - 'after the load: p shows'
-            - 'after the load: q shows'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"
@@ -423,11 +402,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2, NaN" }]
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"
@@ -448,12 +422,6 @@ steps:
     - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "1, 5 + 1, 3|3|5 + 1" }] } }
     - { do: typeMath, name: mi, value: "y", expect: { showsOf: [{ name: p, shows: "1, 3|2|3" }] } }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number, and has no info"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'no info at "componentType=\"number\""'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number, and has no info"

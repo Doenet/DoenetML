@@ -2588,14 +2588,6 @@ doenetML: |
 expect:
     shows: "[graph: math] [graph: math]"
     renders: { g: { kind: prefigure, draws: [{ kind: text, at: [0, 0] }] } }
-expectedFailures:
-    cells:
-        ref: "#5979"
-        reason: "another point is drawn"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: renders g: draws[1].kind is'
-            - 'after the load: renders g: draws[1].at is'
 ```
 
 ```yaml case

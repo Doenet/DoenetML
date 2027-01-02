@@ -111,13 +111,17 @@ fn a_collect_follows_the_length_of_a_list() {
     let all = |doc: &Document| ["p", "q", "r"].map(|n| shown(doc, n));
     assert_eq!(
         all(&doc),
-        ["1, 3, x|3|x|1 + 3 + x", "1, 2, 9|3|9|12", "1, 2"]
+        [
+            "1, 2, 1, 3, x|5|1|1 + 2 + 1 + 3 + x",
+            "1, 2, 9|3|9|12",
+            "1, 2"
+        ]
     );
     common::set(&mut doc, "n", "value", 4.0);
     assert_eq!(
         all(&doc),
         [
-            "1, 3, 6, 10, x|5|6|1 + 3 + 6 + 10 + x",
+            "1, 2, 3, 4, 1, 3, 6, 10, x|9|3|1 + 2 + 3 + 4 + 1 + 3 + 6 + 10 + x",
             "1, 2, 3, 4, 9|5|3|19",
             "1, 2"
         ]
@@ -161,9 +165,9 @@ fn a_gathered_list_has_rows() {
             .collect()
     };
     assert_eq!((rows(&doc, "c"), rows(&doc, "d")), (vec![2], vec![3]));
-    assert_eq!(shown(&doc, "p"), "|1, 2, 3|1, 2, 3");
+    assert_eq!(shown(&doc, "p"), "|1, 2, 3|1, 3, 1, 2, 3");
     common::set(&mut doc, "b", "value", 1.0);
-    assert_eq!(shown(&doc, "p"), "1, 3|1, 2, 3|1, 2, 3");
+    assert_eq!(shown(&doc, "p"), "1, 3|1, 2, 3|1, 3, 1, 2, 3");
     assert_eq!(shown(&doc, "q"), "1, 3|1, 2, 3");
 }
 

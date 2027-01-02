@@ -438,6 +438,7 @@ impl<'a> Outlining<'a> {
         self.outlined_mut(TemplateId::new(0)).children = children;
         // The children each adder adds to its target, once names resolve.
         self.add_added_children();
+        self.collect_numbers();
         self.add_sites();
         self.add_index_exprs();
         // What a reference reads of a child (`$s.title`) skips the ones
@@ -686,7 +687,7 @@ impl<'a> Outlining<'a> {
         for t in 0..self.settled.templates.len() {
             let t = TemplateId::from_index(t);
             for e in ElemId::below(self.outlined(t).elems.len()) {
-                let Body::Collect { component_type } = self.outlined(t).elems[e.index()].body
+                let Body::Collect { component_type, .. } = self.outlined(t).elems[e.index()].body
                 else {
                     continue;
                 };
@@ -2058,7 +2059,7 @@ impl<'a> Outlining<'a> {
     /// tokenized text; what a `<collect>` (its `componentType`) collects.
     fn settle_outline(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<()> {
         let d = self.dast;
-        let component_type = match self.outlined(t).elems[e.index()]
+        let wanted = match self.outlined(t).elems[e.index()]
             .component_type
             .def()
             .settle
@@ -2128,8 +2129,9 @@ impl<'a> Outlining<'a> {
                     return Err(Error::Unsupported(what).at_attr(&written));
                 }
                 // At the attribute (DIAGNOSTICS-2.4).
-                let component_type = found
+                let wanted = found
                     .filter(|k| k.copyable() || k.def().flags.gathered_whole)
+                    .and_then(|k| k.wanted_by_collect())
                     .ok_or_else(|| Error::BadCollectType(tag.into()).at_attr(&written))?;
                 if let Some(suggestion) = other_case {
                     let collect = d.str(el).to_string();
@@ -2150,7 +2152,7 @@ impl<'a> Outlining<'a> {
                     ]);
                     self.ar.warnings.push(warning);
                 }
-                component_type
+                wanted
             }
             Some(Settle::ListByEntry(settle)) => {
                 self.lists.push((t, e, settle));
@@ -2166,7 +2168,10 @@ impl<'a> Outlining<'a> {
             }
             None => return Ok(()),
         };
-        self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
+        self.outlined_mut(t).elems[e.index()].body = Body::Collect {
+            component_type: wanted.ty,
+            numbers: wanted.numbers,
+        };
         Ok(())
     }
 

@@ -948,6 +948,7 @@ export type MessageKey =
     | "list-compared-part-of-the-credit"
     | "list-of-lists-unsupported"
     | "collect-gathers-nothing"
+    | "collect-numbers-may-change"
     | "constraint-has-no-object"
     | "attribute-does-nothing"
     | "attribute-value-not-taken"
@@ -1007,6 +1008,7 @@ export type MessageKey =
     | "change-reaches-source-twice"
     | "matrix-default-entry-from-input"
     | "best-fit-line-data-point-left-out"
+    | "matrix-input-size-controls-not-drawn"
     | "matrix-input-size-from-input"
     | "coordinate-third-dropped"
     | "coordinate-third-zero"
@@ -2069,6 +2071,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "list-compared-part-of-the-credit",
     "list-of-lists-unsupported",
     "collect-gathers-nothing",
+    "collect-numbers-may-change",
     "constraint-has-no-object",
     "attribute-does-nothing",
     "attribute-value-not-taken",
@@ -2128,6 +2131,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "change-reaches-source-twice",
     "matrix-default-entry-from-input",
     "best-fit-line-data-point-left-out",
+    "matrix-input-size-controls-not-drawn",
     "matrix-input-size-from-input",
     "coordinate-third-dropped",
     "coordinate-third-zero",

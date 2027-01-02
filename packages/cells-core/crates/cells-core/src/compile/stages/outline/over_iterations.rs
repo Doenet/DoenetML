@@ -161,7 +161,7 @@ impl Outlining<'_> {
             // action decides (#3847): a point per component gathered. One
             // counted by its source leaves the static shape, which reads
             // each (`SourceReader::collect_points`).
-            if let Body::Collect { component_type } = self.outlined(st).elems[se.index()].body {
+            if let Body::Collect { component_type, .. } = self.outlined(st).elems[se.index()].body {
                 let rd = Reader::new(self.dast, &self.settled);
                 return (component_type == item
                     && rd.gathered_count(&mut self.ar, st, se).is_none())

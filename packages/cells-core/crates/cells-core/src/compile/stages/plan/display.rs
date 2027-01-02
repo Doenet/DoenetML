@@ -1773,6 +1773,11 @@ impl Planning<'_> {
         let (Some(p), Some(pi)) = (row.extend.or(list), component_type.prop_index("hide")) else {
             return;
         };
+        // One made as another type reads a value of what it names, and is
+        // hidden as that is (INHERITANCE-1.5): it has no referent the view
+        // could read it from.
+        let whole = self.component_extended(t, p);
+        let (as_another, p) = (whole != p && !copy.unlinked(), whole);
         let plan = &self.ar.refs[p.index()];
         // An index into a list, a sort or a collect; one that reaches what
         // a repeat's iteration or a select's pick holds names a component.
@@ -1784,7 +1789,12 @@ impl Planning<'_> {
             };
         // An extend is hidden as its referent is: the view reads it there,
         // and `$x.hide` and `$x.hidden` here.
-        if !copy.unlinked() && !self.hide_named && !self.hidden_named && list.is_none() {
+        if !copy.unlinked()
+            && !self.hide_named
+            && !self.hidden_named
+            && list.is_none()
+            && !as_another
+        {
             return;
         }
         // A type that plans its own `hide` (a point's) takes what its source

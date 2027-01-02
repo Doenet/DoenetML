@@ -41,9 +41,12 @@ pub(crate) enum Body {
     Repeat {
         template: TemplateId,
     },
-    /// A `<collect>`, of the type it collects.
+    /// A `<collect>`, of the type its items are; with `numbers`, a collect
+    /// of numbers, whose items are maths: each number, and each math while
+    /// its value is a number (VALUES-1.8).
     Collect {
         component_type: ComponentType,
+        numbers: bool,
     },
     /// A `<conditionalContent>` or `<select>`.
     Choice(ChoiceId),

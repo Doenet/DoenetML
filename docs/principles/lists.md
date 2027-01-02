@@ -998,13 +998,6 @@ steps:
               - { level: error, marks: $cm }
               - { level: info, marks: 'componentType="number"' }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number, and has no info"
-        fails:
-            - 'after the load: shows'
-            - 'no info at "componentType=\"number\""'
-            - 'after step 1 (typeMath): shows'
     js:
         ref: "#3311, #5975"
         reason: "a warning, with no error box; a collect goes by the tag, a math or a number, and has no info"
@@ -1071,18 +1064,6 @@ steps:
           diagnostics: *d
           shows: "y 5 kiwi false z y, 5, z [y] [z] [5] [kiwi] [false]"
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number, and has no info"
-        fails:
-            - 'no warning at "<mathInput name=\"miFixed\" bindValueTo=\"$cm[3]\" />"'
-            - 'after the load: shows'
-            - 'no info at "componentType=\"number\""'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (typeText): shows'
-            - 'after step 5 (setBoolean): shows'
     js:
         ref: "#3178, #5975"
         reason: "no warning at the input bound to the fixed entry; a collect goes by the tag, a math or a number, and has no info"
@@ -7197,11 +7178,6 @@ doenetML: |
 expect:
     shows: "2, 3|1, 2|1, 2, 3|hello world, goodbye|a, b, c|f(a, b), g|true, false 2 2 3 2 hello world|3 2 f(a, b)|2"
 expectedFailures:
-    cells:
-        ref: "#5979"
-        reason: "an info for an entry whose commas are inside brackets"
-        fails:
-            - 'after the load: unexpected info doenet-i0065'
     js:
         ref: "#5979"
         reason: "an info for an entry whose commas are inside brackets"
@@ -7708,11 +7684,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2 (5, 6) | 2 \\langle 5, 6 \\rangle | 2 ⟨a,b⟩" }]
 expectedFailures:
-    cells:
-        ref: "#5979"
-        reason: "an info for an entry whose commas are inside brackets"
-        fails:
-            - 'after the load: unexpected info doenet-i0065'
     js:
         ref: "#5979"
         reason: "an info for an entry whose commas are inside brackets"
@@ -11517,11 +11488,6 @@ expect:
         - { name: cr, shows: "a, b, 3, 4, 5, 6, true, (3, 4), (7, 8), 7, [[1, 2]], L, 9, 10, 11, 12, false, ＿" }
         - { name: wr, shows: "a, b, 3, 4, 5, 6, true, (3, 4), (7, 8), 7, [[1, 2]], L, 9, 10, 11, 12, false, ＿" }
 expectedFailures:
-    cells:
-        ref: "#5979"
-        reason: "an info for an entry whose commas are inside brackets"
-        fails:
-            - 'after the load: unexpected info doenet-i0065'
     js:
         ref: "#5979"
         reason: "an info for an entry whose commas are inside brackets"
@@ -11570,11 +11536,6 @@ expect:
         - { name: cr, shows: "a, b, (5, 6)" }
         - { name: wr, shows: "a, b, (5, 6)" }
 expectedFailures:
-    cells:
-        ref: "#5979"
-        reason: "an info for an entry whose commas are inside brackets"
-        fails:
-            - 'after the load: unexpected info doenet-i0065'
     js:
         ref: "#3254, #4977"
         reason: "an angle written there is an error at the list, and a point or a vector is an empty entry with a warning"
@@ -15792,13 +15753,6 @@ expect:
         g: { values: [{ textColor: green }, { textColor: black }, { textColor: black }, { textColor: green }, { as: display, textColor: green }] }
         h: { values: [{ textColor: green }, { textColor: black }, { as: display, textColor: green }] }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: renders d: values'
-            - 'after the load: renders g: values'
-            - 'after the load: renders h: values'
     js:
         ref: "#5783, #5813, #5975"
         reason: "a reference to an entry takes the color of the paragraph its list is in, and one to a displayed entry is in the line; a collect goes by the tag, a math or a number"
@@ -15889,12 +15843,6 @@ steps:
       value: true
       expect: { renders: { b: { values: [{ textColor: green }, { textColor: green }, { as: display, textColor: black }] }, d: { values: [{ textColor: green }] }, e: { values: [{ textColor: green }] } } }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: renders b: values'
-            - 'after step 1 (setBoolean): renders b: values'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"

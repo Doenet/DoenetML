@@ -7,6 +7,7 @@ use super::chunk_vec::ChunkVec;
 use super::*;
 use crate::build::structure::SiteComp;
 use crate::compile::variants::Desired;
+use crate::components::types::Wanted;
 use crate::components::{Collection, PropAt, PropSel};
 use crate::order::InOrder as _;
 
@@ -638,7 +639,10 @@ impl<'c> Builder<'c> {
             ),
             _ => false,
         };
-        let written = !self.exact_texts.is_empty() || self.sources.iter().any(entered);
+        // The same in every build, whatever this one gathers.
+        let written = !self.exact_texts.is_empty()
+            || self.compiled.plans.makes_maths_of_numbers()
+            || self.sources.iter().any(entered);
         if !written && !self.sources.iter().any(of_math) {
             return;
         }
@@ -1020,6 +1024,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                made_as_another: Default::default(),
                 of_property: Default::default(),
                 shared_places: Default::default(),
                 holds_input: Default::default(),
@@ -2527,11 +2532,15 @@ impl<'c> Builder<'c> {
             target => target,
         };
         // A prop that is the referent's own value, several cells (a
-        // point's `coords`), shows as the referent (ADR 0024).
-        if prop.is_some_and(|rp| !entries && rp.is_own_parts()) {
+        // point's `coords`), shows as the referent (ADR 0024), but in a
+        // graph, which would draw another point (graph.children).
+        let in_graph = self.compiled.plans.value_places.contains_key(&plan)
+            && self.compiled.plans.refs[plan.index()].names_coords(self.compiled.dast);
+        let whole = |rp: &RefProp| !entries && !in_graph && rp.is_own_parts();
+        if prop.as_ref().is_some_and(whole) {
             self.components.shown_as_value.insert(idx);
         }
-        let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        let prop = prop.filter(|rp| !whole(rp));
         // A choice input that selects several is the list of the values
         // chosen (#3691).
         let bare_list = match &target {
@@ -2643,6 +2652,34 @@ impl<'c> Builder<'c> {
                 if let &[x, y] = &targets[..] {
                     self.count_coords(idx, [x, y], prop.of, chosen, scope);
                 }
+            }
+            // A point's coordinates in a graph are a math at the anchor the
+            // graph keeps, not another point (graph.children, #5979).
+            (target, Some(prop)) if in_graph && prop.is_coords() => {
+                let owner = self.component_named(&target);
+                let (kind, inputs) = match self.made_coords(&target, prop, plan, scope)? {
+                    Some(made) => made,
+                    None => {
+                        let parts = self.port_targets(target, Some(prop), plan, None, scope)?;
+                        let mut inputs = vec![self.const_slot(parts.len() as f64)];
+                        inputs.extend(&parts);
+                        (SymKind::live_coords(parts.len(), false), inputs)
+                    }
+                };
+                let ty = Role::MathValue.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                let made = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
+                let s = self.slot(idx, ty.scalar_prop().expect("a value"));
+                self.set_source(s, BuiltSource::Alias(made));
+                for s in [made, s] {
+                    self.derived.insert(s, ValueType::Math);
+                    self.typed_slots.push((s, ValueType::Math));
+                }
+                if let Some(owner) = owner {
+                    self.owner_settings(idx, owner);
+                }
+                self.place_in_graph(idx, plan, scope);
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
@@ -2884,19 +2921,7 @@ impl<'c> Builder<'c> {
                     // Its owner's display settings, as the view reads them
                     // through it, so a copy of it holds them
                     // (PROPERTIES-1.1, #4418), as the compile graph has it.
-                    let owner_ty = self.components.component_type[owner.index()];
-                    for name in crate::document::DISPLAY_SETTINGS {
-                        let (Some(pi), Some(oi)) =
-                            (component_type.prop_index(name), owner_ty.prop_index(name))
-                        else {
-                            continue;
-                        };
-                        if pi >= self.slots().n_public(idx) || oi >= self.slots().n_public(owner) {
-                            continue;
-                        }
-                        let (s, from) = (self.slot(idx, pi), self.slot(owner, oi));
-                        self.set_source(s, BuiltSource::Alias(from));
-                    }
+                    self.owner_settings(idx, owner);
                 }
                 self.place_in_graph(idx, plan, scope);
             }
@@ -3259,6 +3284,24 @@ impl<'c> Builder<'c> {
             at = self.components.parent[at.index()];
         }
         None
+    }
+
+    /// Give value `idx` the display settings of `owner`, whose property it
+    /// is, as the compile graph has it (PROPERTIES-1.1).
+    fn owner_settings(&mut self, idx: CompIdx, owner: CompIdx) {
+        let component_type = self.components.component_type[idx.index()];
+        let owner_ty = self.components.component_type[owner.index()];
+        for name in crate::document::DISPLAY_SETTINGS {
+            let (Some(pi), Some(oi)) = (component_type.prop_index(name), owner_ty.prop_index(name))
+            else {
+                continue;
+            };
+            if pi >= self.slots().n_public(idx) || oi >= self.slots().n_public(owner) {
+                continue;
+            }
+            let (s, from) = (self.slot(idx, pi), self.slot(owner, oi));
+            self.set_source(s, BuiltSource::Alias(from));
+        }
     }
 
     /// Where value `idx`, which reference `plan` makes in `scope`, is drawn
@@ -3657,22 +3700,76 @@ impl<'c> Builder<'c> {
         ty
     }
 
+    /// Whether a collect of numbers gathers `c`, a value taken for a `ty`: a
+    /// number, or a math while its value is one (VALUES-1.8), which is kept in
+    /// `present` under what names `c` in every build.
+    fn gathers_as_number(&mut self, c: CompIdx, ty: ComponentType) -> bool {
+        if ty.is_always_number() {
+            return true;
+        }
+        let own = self.components.component_type[c.index()];
+        let scope = self.components.scope[c.index()];
+        // Coordinates are no number.
+        if own.coords_positions().is_some() {
+            return false;
+        }
+        let (held, none) = (self.value_slot(c), self.missing_slot());
+        let inputs = match self.value_type(held) {
+            ValueType::Math => [held, none, none],
+            _ => [none, held, none],
+        };
+        let key = (scope, self.gathered_node(c));
+        let open = self.counts.get(key.0, key.1) != 0;
+        if !self.present.iter().any(|p| p.1 == key) {
+            let is = self.op_slot(
+                OpSpec::Sym(SymKind::MathIs { numeric: true }),
+                &inputs,
+                scope,
+            );
+            self.present.push((is, key, open));
+        }
+        open
+    }
+
+    /// A node, past every one a document has, that names `c` in every build,
+    /// with its scope: from where it stands, and the node above it that is
+    /// written.
+    fn gathered_node(&self, mut c: CompIdx) -> NodeId {
+        use std::hash::Hasher;
+        let mut hash = crate::fx::Fx::default();
+        while c != CompIdx::NONE {
+            let parent = self.components.parent[c.index()];
+            let node = self.components.dast_node[c.index()];
+            if node != NodeId::NONE || parent == CompIdx::NONE {
+                hash.write_u32(node.get());
+                break;
+            }
+            let at = (self.child_comps(parent).iter()).position(|&x| x == c);
+            hash.write_usize(at.unwrap_or(usize::MAX));
+            c = parent;
+        }
+        let bits = hash.finish();
+        NodeId::new(0x4000_0000 | ((bits ^ (bits >> 32)) as u32 & 0x3fff_ffff))
+    }
+
     /// `e` where it is of `component_type`, else its descendants that are
     /// ([`Self::collect_descendants`]). An indexed reference (`$l[$i]`) is
     /// placed first, and gathered while what it names exists (#5039).
     pub(in crate::build) fn descend(
         &mut self,
         e: CompIdx,
-        component_type: ComponentType,
+        wanted: Wanted,
         out: &mut Vec<CompIdx>,
     ) -> Result<()> {
         let indexed = self.place_indexed(e)?;
         let before = out.len();
         let ty = self.collected_as(e);
-        if ty.gathered_by(component_type) {
-            out.push(e);
+        if ty.gathered_by(wanted.ty) {
+            if !wanted.numbers || self.gathers_as_number(e, ty) {
+                out.push(e);
+            }
         } else if ty.collected_through() {
-            self.collect_descendants(e, component_type, out)?;
+            self.collect_descendants(e, wanted, out)?;
             if out.len() > before {
                 self.gather_in_case(e, before, out);
             }
@@ -3706,12 +3803,12 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn collect_descendants(
         &mut self,
         c: CompIdx,
-        component_type: ComponentType,
+        wanted: Wanted,
         out: &mut Vec<CompIdx>,
     ) -> Result<()> {
         let first = out.len();
         let live = self.live_length_key(c);
-        let paragraphs = self.writes_paragraphs(c, component_type);
+        let paragraphs = self.writes_paragraphs(c, wanted.ty);
         for e in self.child_comps(c) {
             // What `$v` shows of a repeat's item is gathered, not the item,
             // which is never drawn (ADR 0144).
@@ -3722,7 +3819,7 @@ impl<'c> Builder<'c> {
                 out.push(e);
                 continue;
             }
-            self.descend(e, component_type, out)?;
+            self.descend(e, wanted, out)?;
         }
         // Its rows are its entries, a place for each it might have.
         if let Some(key) = live
@@ -4081,6 +4178,21 @@ impl<'c> Builder<'c> {
         })
     }
 
+    /// Whether an extend planned as `p` reads a value of component `of` it
+    /// names whole (`<number extend="$m"/>`): not one naming a property,
+    /// which has no style of its own (PROPERTIES-1.1), nor an input.
+    fn extends_as_another(&self, p: RefId, of: CompIdx) -> bool {
+        let (d, ty) = (
+            self.compiled.dast,
+            self.components.component_type[of.index()],
+        );
+        let plan = &self.compiled.plans.refs[p.index()];
+        let path = d.macro_path(plan.node);
+        let named = path.len() > 1
+            && (path.last()).is_some_and(|&l| ty.resolve_prop(d.strings.get(l)).is_some());
+        plan.prop.is_some() && plan.entries.is_empty() && !named && !ty.is_input()
+    }
+
     /// Sources for every prop of one instantiated element.
     pub(in crate::build) fn instance_sources(&mut self, inst: Instance) -> Result<()> {
         let comp = inst.comp;
@@ -4181,6 +4293,12 @@ impl<'c> Builder<'c> {
             };
             let owner = row.unwrap_or(owner);
             self.components.settings_from.insert(comp, owner);
+            let extends = self.compiled.plans.templates[inst.template.index()]
+                .row(inst.elem)
+                .extend;
+            if extends.is_some_and(|p| self.extends_as_another(p, owner)) {
+                self.components.made_as_another.insert(comp, owner);
+            }
             if prop.is_none()
                 && crate::components::has_own_display_defaults(
                     self.components.component_type[owner.index()],
@@ -4762,6 +4880,14 @@ impl Builder<'_> {
     }
 }
 
+/// A number from 1 for each pair of numbers from 1, another for each, those
+/// of small ones small (Cantor's); none past what a place can be.
+fn paired(a: u32, b: u32) -> Option<u32> {
+    let before = (a - 1).checked_add(b - 1)?;
+    let triangle = before.checked_mul(before.checked_add(1)?)? / 2;
+    triangle.checked_add(b)
+}
+
 #[cfg(test)]
 mod tests {
     use crate::Document;
@@ -4865,12 +4991,4 @@ mod tests {
         assert!(request(&mut doc, "w.value", 9.0).dropped.is_empty());
         assert_eq!(value(&doc, "v.value"), 9.0);
     }
-}
-
-/// A number from 1 for each pair of numbers from 1, another for each, those
-/// of small ones small (Cantor's); none past what a place can be.
-fn paired(a: u32, b: u32) -> Option<u32> {
-    let before = (a - 1).checked_add(b - 1)?;
-    let triangle = before.checked_mul(before.checked_add(1)?)? / 2;
-    triangle.checked_add(b)
 }

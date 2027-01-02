@@ -1163,7 +1163,8 @@ impl<'a> SourceReader<'a> {
                     let Some(c) = cur else {
                         return Ok((None, last));
                     };
-                    let Body::Collect { component_type } = self.outlined(t).elems[c.index()].body
+                    let Body::Collect { component_type, .. } =
+                        self.outlined(t).elems[c.index()].body
                     else {
                         return Ok((None, last));
                     };
@@ -9026,8 +9027,9 @@ impl<'a> SourceReader<'a> {
                                     steps.last(),
                                     Some(Step::Item(Collection::Gathered, _))
                                 )
-                                && let Body::Collect { component_type: ck } =
-                                    self.outlined(cur_t).elems[e.index()].body
+                                && let Body::Collect {
+                                    component_type: ck, ..
+                                } = self.outlined(cur_t).elems[e.index()].body
                                 && ck.def().flags.gathered_whole
                                 && ar.prop_sel(self.dast, ck, names[i]).is_none() =>
                         {
@@ -11196,6 +11198,12 @@ impl<'a> SourceReader<'a> {
                         cur_t = template;
                         at = At::Iteration;
                     }
+                    // An item of a collect is no collect (`$c[1][1]`).
+                    Body::Collect { .. }
+                        if matches!(steps.last(), Some(Step::Item(Collection::Gathered, _))) =>
+                    {
+                        return Err(Error::NotIndexable(display.to_string()));
+                    }
                     // A collect's item: still that component.
                     Body::Collect { .. } => {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
@@ -12411,7 +12419,7 @@ impl<'a> SourceReader<'a> {
             return Some(item.ty());
         }
         match self.outlined(t).elems[e.index()].body {
-            Body::Collect { component_type } => Some(component_type),
+            Body::Collect { component_type, .. } => Some(component_type),
             // A repeat whose iteration is one element: its type.
             Body::Repeat { template } => {
                 let mut top = (self.outlined(template).elems.iter())

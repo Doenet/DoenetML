@@ -460,7 +460,7 @@ impl SourceReader<'_> {
                     }
                 }
                 Step::Item(Collection::Gathered, _) => {
-                    let Some(Body::Collect { component_type }) =
+                    let Some(Body::Collect { component_type, .. }) =
                         cur.map(|c| &self.outlined(t).elems[c.index()].body)
                     else {
                         return Typed::Unknown;

@@ -200,6 +200,9 @@ pub struct Loaded {
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
+    /// The answers left with nothing to check by an error of the author's
+    /// ([`Plans::unscored`](crate::compile::ir::Plans)), sorted.
+    pub(crate) unscored: Arc<[crate::dast::NodeId]>,
     /// Each input written elsewhere with `forAnswer` and the answer it
     /// names (answer.for-answer), by node.
     pub(crate) for_answers: Arc<[(crate::dast::NodeId, crate::dast::NodeId)]>,
@@ -392,6 +395,11 @@ impl Loaded {
             given_settings: compiled.plans.given_settings.clone(),
             container_settings: compiled.plans.container_settings.clone(),
             list_answers: compiled.plans.list_answers.clone(),
+            unscored: {
+                let mut unscored: Vec<_> = compiled.plans.unscored.iter().copied().collect();
+                crate::order::InOrder::order(&mut unscored[..]);
+                unscored.into()
+            },
             for_answers: compiled.plans.for_answers.clone(),
             keys: compiled.plans.keys.clone(),
             structural_depth: compiled.plans.structural_depth,

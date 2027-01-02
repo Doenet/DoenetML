@@ -75,6 +75,9 @@ pub struct ComponentTable {
     /// The places of a spreadsheet's grid whose cell an extend with rows of
     /// its own shares with its source (spreadsheet.extend, #4026).
     pub(crate) shared_places: crate::fx::HashSet<CompIdx>,
+    /// The component a tag is made from as another type, whose style it has
+    /// (`<number extend="$m"/>`, INHERITANCE-1.5).
+    pub made_as_another: crate::fx::HashMap<CompIdx, CompIdx>,
     /// Those of `settings_from` that hold an input whole as their content
     /// (`<math>$v</math>`, `$v` an item of a repeat over inputs): they take
     /// the settings it writes, not its type's own defaults (#3630).
@@ -386,6 +389,7 @@ impl ComponentTable {
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
+            + self.made_as_another.capacity() * 8
             + self.of_property.capacity() * 4
             + self.shared_places.capacity() * 4
             + self.holds_input.capacity() * 4

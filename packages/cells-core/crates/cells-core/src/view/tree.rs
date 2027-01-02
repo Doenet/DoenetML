@@ -338,7 +338,7 @@ impl View {
                 && match child {
                     Child::Component(k) => {
                         is_tag(doc, k, "slider")
-                            || crate::components::has_no_place_in_a_graph(doc.component_type(k))
+                            || crate::components::not_drawn_in_a_graph(doc.component_type(k))
                     }
                     Child::Text(text) => !text.trim().is_empty(),
                 }
@@ -606,7 +606,9 @@ impl View {
             out.push(element_ref(id));
             return;
         }
-        if is(ty, TRANSPARENT)
+        let transparent =
+            is(ty, TRANSPARENT) || doc.checks_nothing(k) && r.num(k, "handGraded") == 0.0;
+        if transparent
             && !feedback
             && !(tag == "label" && (graph_label || labels_nothing(doc, owner)))
         {

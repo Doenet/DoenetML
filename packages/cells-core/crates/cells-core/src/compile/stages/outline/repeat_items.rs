@@ -538,7 +538,7 @@ impl Outlining<'_> {
             // of any type: a copy that takes its referent's list (a
             // circle's points) is placed once the collects have gathered
             // (`Plans::copies_gathered`, CORE-REQUESTS row 193).
-            if let Body::Collect { component_type } = self.outlined(rt).elems[re.index()].body {
+            if let Body::Collect { component_type, .. } = self.outlined(rt).elems[re.index()].body {
                 let plan = &self.ar.refs[p.index()];
                 if plan.prop.is_none()
                     && plan.entries.is_empty()
@@ -1730,7 +1730,7 @@ impl Outlining<'_> {
     /// The type of the items of element `x` of template `t` when it is a
     /// repeat whose iterations each hold one component, or a collect.
     fn collected_type(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
-        if let Body::Collect { component_type } = self.outlined(t).elems[x.index()].body {
+        if let Body::Collect { component_type, .. } = self.outlined(t).elems[x.index()].body {
             return Some(component_type);
         }
         let rd = Reader::new(self.dast, &self.settled);

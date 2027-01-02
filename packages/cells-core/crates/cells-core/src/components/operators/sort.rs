@@ -1636,6 +1636,17 @@ pub(crate) fn operands_of(
             blank,
         });
     }
+    // More maths than an operator compares, each a number a collect of
+    // numbers gathers (VALUES-1.8): the numbers they are, as many as those.
+    let number = |o: &Operand| match &o.entry {
+        ListEntry::Ref(p) if o.kind == ValueKind::Math => ctx.names_gathered_number(*p),
+        _ => o.kind == ValueKind::Number,
+    };
+    if ops.len() >= crate::limits::MAX_VEC_IN && ops.iter().all(number) {
+        for o in &mut ops {
+            o.kind = ValueKind::Number;
+        }
+    }
     Ok(ops)
 }
 

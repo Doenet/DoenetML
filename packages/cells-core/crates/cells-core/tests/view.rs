@@ -6878,7 +6878,8 @@ fn a_reference_to_an_iteration_of_several_shows_its_components() {
 fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
     // #4653: one `doenet-i0065` at the outermost list for each entry it
     // fixes that holds a comma; none in a setup, in a list written
-    // `asList="false"`, or for text a list of maths converts.
+    // `asList="false"`, for text a list of maths converts, or for a comma
+    // in brackets, which keep the entry together (LISTS-1.8, #5979).
     let doc = load(
         r#"<p><list type="text">f(a, b) g hello</list></p>
         <p><list type="text"><text>red, green</text> blue <text>red, green</text></list></p>
@@ -6896,7 +6897,7 @@ fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
         .map(|d| d.message.split('`').nth(1).unwrap_or("").to_string())
         .collect();
     found.sort();
-    assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
+    assert_eq!(found, ["b, c", "e, f", "red, green"]);
 }
 
 /// So it is at a reference that shows a list of a `<setup>` or a choice

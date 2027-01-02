@@ -372,6 +372,7 @@ impl Outlining<'_> {
     /// whose lists all have live lengths: the collect gathers lists of the
     /// capped type then.
     pub(super) fn cap_lists_of_positions(&mut self) {
+        self.collect_numbers();
         let mut left = std::mem::take(&mut self.uncapped_lists);
         loop {
             let mut changed = self.collect_live_lists();
@@ -398,6 +399,30 @@ impl Outlining<'_> {
         }
     }
 
+    /// Have each collect of numbers that surely gathers nothing but numbers
+    /// gather them as they are; one that may gather a math makes each a math,
+    /// which shows as it is written (VALUES-1.8).
+    pub(super) fn collect_numbers(&mut self) {
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let body = &self.outlined(t).elems[e.index()].body;
+                if matches!(body, Body::Collect { numbers: true, .. })
+                    && Reader::new(self.dast, &self.settled).gathers_only_numbers(
+                        &mut self.ar,
+                        t,
+                        e,
+                    )
+                {
+                    self.outlined_mut(t).elems[e.index()].body = Body::Collect {
+                        component_type: ComponentType::NUMBER_GATHERED,
+                        numbers: false,
+                    };
+                }
+            }
+        }
+    }
+
     /// Have each collect of lists that all have live lengths gather their
     /// capped type; whether one changed.
     fn collect_live_lists(&mut self) -> bool {
@@ -405,7 +430,7 @@ impl Outlining<'_> {
         for t in 0..self.settled.templates.len() {
             let t = TemplateId::from_index(t);
             for e in ElemId::below(self.outlined(t).elems.len()) {
-                let Body::Collect { component_type } = self.outlined(t).elems[e.index()].body
+                let Body::Collect { component_type, .. } = self.outlined(t).elems[e.index()].body
                 else {
                     continue;
                 };
@@ -416,6 +441,7 @@ impl Outlining<'_> {
                 if let Some(capped) = rd.gathers_live_lists(&mut self.ar, t, e) {
                     self.outlined_mut(t).elems[e.index()].body = Body::Collect {
                         component_type: capped,
+                        numbers: false,
                     };
                     changed = true;
                 }
@@ -2139,7 +2165,7 @@ impl Outlining<'_> {
             return Some(crate::compile::stages::plan::item_type(kind));
         }
         let ty = match el.body {
-            Body::Collect { component_type } => component_type,
+            Body::Collect { component_type, .. } => component_type,
             Body::Repeat { template } => {
                 let rd = self.rd();
                 let x = rd.one_elem(template)?;
@@ -2288,7 +2314,7 @@ impl Outlining<'_> {
         }
         let (rt, x) = self.rd().static_target(&self.ar, t, p)?;
         match self.outlined(rt).elems[x.index()].body {
-            Body::Collect { component_type } => Some(component_type),
+            Body::Collect { component_type, .. } => Some(component_type),
             Body::Repeat { .. } | Body::Choice(_) => self.rd().collection_item(rt, x),
             _ => None,
         }
@@ -2326,7 +2352,7 @@ impl Outlining<'_> {
         for k in kids {
             let row = &self.outlined(t).elems[k.index()];
             // A collect of lists likewise (LISTS-2.11).
-            if let Body::Collect { component_type } = row.body
+            if let Body::Collect { component_type, .. } = row.body
                 && row.node != NodeId::NONE
                 && component_type.def().children.kind == crate::components::ChildrenKind::List
                 && crate::components::values::list::is_settled_list(component_type)

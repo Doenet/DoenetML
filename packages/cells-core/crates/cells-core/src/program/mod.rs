@@ -1505,7 +1505,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 Some(h) if numeric => engine.evaluate(h, None).is_finite(),
                 Some(h) => engine.is_number(h),
                 // A value lowered to a number (no math of its own) is one.
-                None => v(1).is_finite(),
+                // A symbolic one is its math's.
+                None => match scalar::symbolic_handle(v(1)) {
+                    Some(h) => engine
+                        .evaluate(crate::sym::Handle::new(h), None)
+                        .is_finite(),
+                    None => v(1).is_finite(),
+                },
             };
             out[0] = if yes { 1.0 } else { 0.0 };
         }

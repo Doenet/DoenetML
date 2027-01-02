@@ -535,11 +535,10 @@ fn blank_coordinates(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagno
 }
 
 /// An info at each list of texts the DoenetML writes, for each entry it
-/// fixes that holds a comma (`doenet-i0065`, DIAGNOSTICS-2.3, #4653): a
+/// fixes that holds a comma outside brackets (`doenet-i0065`, DIAGNOSTICS-2.3, #4653): a
 /// list shows its entries separated by commas, so such an entry reads as
-/// several where the list is shown. A literal piece of a `<textList>` or
-/// a `<list type="text">` (`f(a, b)`), and a `<text>` of literal text in a
-/// list of texts or one typed by what is written in it (a `<list>`, a
+/// several where the list is shown. A literal piece never holds one: it is
+/// split there. A `<text>` of literal text in a list of texts or one typed by what is written in it (a `<list>`, a
 /// `<sort>`, a `<shuffle>`): one info each, at the outermost list, which a
 /// list written in another shows as its entries. A list made from another
 /// (`extend`) has that one's. One in a `<setup>`, not shown there, has its
@@ -548,14 +547,8 @@ fn blank_coordinates(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagno
 /// text only the run knows (a reference) has none here: diagnostics are
 /// the compile stage's.
 fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
-    /// How a list holds texts: literal pieces too, or only `<text>`s.
-    #[derive(Clone, Copy, PartialEq)]
-    enum Texts {
-        Pieces,
-        Elements,
-        None,
-    }
-    fn texts_of(d: &Dast, n: NodeId) -> Option<Texts> {
+    /// Whether list `n` holds texts; None where `n` is no list.
+    fn texts_of(d: &Dast, n: NodeId) -> Option<bool> {
         let typed = |name: &str| {
             d.attr_peek(n, "type").map(|a| {
                 d.attr_children(a)
@@ -568,21 +561,20 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             })
         };
         match d.str(n) {
-            "textList" => Some(Texts::Pieces),
+            "textList" => Some(true),
             // An extend with a type of its own is an error, and makes none.
             "list"
                 if d.copy_kind(n) == Some(crate::dast::CopyKind::Extend)
                     && d.attr_peek(n, "type").is_some() =>
             {
-                Some(Texts::None)
+                Some(false)
             }
             "list" => match d.attr_peek(n, "type") {
-                None => Some(Texts::Elements),
-                Some(_) if typed("text") == Some(true) => Some(Texts::Pieces),
-                Some(_) => Some(Texts::None),
+                None => Some(true),
+                Some(_) => typed("text"),
             },
-            "sort" | "shuffle" => Some(Texts::Elements),
-            t if t.ends_with("List") => Some(Texts::None),
+            "sort" | "shuffle" => Some(true),
+            t if t.ends_with("List") => Some(false),
             _ => None,
         }
     }
@@ -593,28 +585,10 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             .then(|| kids.iter().map(|&c| d.str(c)).collect::<String>())
             .map(|s| s.trim().to_string())
     }
-    /// The text of `n`, a point, a vector or an interval of literal text
-    /// or a matrix of literal rows, which always holds a comma: what it is
-    /// in a list of texts (`(3, 4)`, `[[1, 2]]`).
-    fn coordinates_text(d: &Dast, n: NodeId) -> Option<String> {
-        let spaced = |parts: Vec<&str>| parts.join(", ");
-        let text = match d.str(n) {
-            "point" | "vector" | "interval" => {
-                spaced(literal_text(d, n)?.split(',').map(str::trim).collect())
-            }
-            "matrix" => {
-                let rows = (d.children(n).iter())
-                    .filter(|&&r| d.kind(r) == NodeKind::Element)
-                    .map(|&r| {
-                        let text = (d.str(r) == "row").then(|| literal_text(d, r))??;
-                        Some(format!("[{}]", spaced(text.split_whitespace().collect())))
-                    });
-                let rows: Vec<String> = rows.collect::<Option<_>>()?;
-                format!("[{}]", rows.join(", "))
-            }
-            _ => return None,
-        };
-        text.contains(',').then_some(text)
+    /// Whether `text`, an entry, holds a comma outside brackets: one whose
+    /// commas are all inside them reads as one (`(1, 2)`, `f(a, b)`).
+    fn reads_as_several(text: &str) -> bool {
+        text.contains(',') && crate::components::values::list::split_entries(text).len() > 1
     }
     /// The one element the reference `m`, a name alone, names.
     fn named(d: &Dast, m: NodeId) -> Option<NodeId> {
@@ -636,59 +610,26 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             .then(|| kids.iter().map(|&c| d.str(c)).collect::<String>())
             .map(|s| s.trim().to_string())
     }
-    /// Whether `n` joins another list's entries: made as a `copy`, or with
-    /// a reference among its items. In a list with neither, the spec has no
-    /// info at a point written there ("a point written in a list of texts
-    /// is its coordinates", lists.md).
-    fn joins_others(d: &Dast, n: NodeId) -> bool {
-        d.attr_peek(n, "copy").is_some()
-            || (d.children(n).iter()).any(|&c| d.kind(c) == NodeKind::Macro)
-    }
-    fn entries(d: &Dast, n: NodeId, texts: Texts, deep: u8, out: &mut Vec<String>) {
-        let coordinates = texts == Texts::Pieces && joins_others(d, n);
+    fn entries(d: &Dast, n: NodeId, texts: bool, deep: u8, out: &mut Vec<String>) {
         for &c in d.children(n) {
             match d.kind(c) {
                 // What a text input starts with (`$ti`), which a reader may
                 // change to another text with a comma.
-                NodeKind::Macro
-                    if texts != Texts::None && prefilled(d, c).is_some_and(|t| t.contains(',')) =>
-                {
+                NodeKind::Macro if texts && prefilled(d, c).is_some_and(|t| t.contains(',')) => {
                     out.extend(prefilled(d, c));
                 }
                 // The pieces of a text, or a choice input's choices, in a
                 // `<list>`.
                 NodeKind::Macro
-                    if texts != Texts::None
+                    if texts
                         && matches!(d.str(n), "list" | "textList")
                         && d.macro_path(c).len() == 2 =>
                 {
                     named_entries(d, c, false, deep + 1, out);
                 }
-                // A reference to one alone (`$P`).
-                NodeKind::Macro
-                    if coordinates && d.macro_path(c).len() == 1 && !d.macro_has_index(c) =>
-                {
-                    let name = d.strings.get(d.macro_path(c)[0]).trim();
-                    let mut named = NodeId::below(d.len()).filter(|&x| {
-                        d.kind(x) == NodeKind::Element && d.written_name(x) == Some(name)
-                    });
-                    if let (Some(x), None) = (named.next(), named.next()) {
-                        out.extend(coordinates_text(d, x));
-                    }
-                }
-                NodeKind::Element if coordinates && coordinates_text(d, c).is_some() => {
-                    out.extend(coordinates_text(d, c));
-                }
-                NodeKind::Text if texts == Texts::Pieces => {
-                    for piece in crate::components::values::list::split_pieces(d.str(c)) {
-                        if piece.contains(',') {
-                            out.push(piece);
-                        }
-                    }
-                }
-                NodeKind::Element if d.str(c) == "text" && texts != Texts::None => {
+                NodeKind::Element if d.str(c) == "text" && texts => {
                     if let Some(text) = literal_text(d, c)
-                        && text.contains(',')
+                        && reads_as_several(&text)
                     {
                         out.push(text);
                     }
@@ -705,7 +646,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         }
         if let Some(a) = d.attr_peek(n, "extend")
             && let &[m] = d.attr_children(a)
-            && texts != Texts::None
+            && texts
         {
             named_entries(d, m, false, deep + 1, out);
         }
@@ -770,7 +711,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     choices
                         .filter(|&c| d.kind(c) == NodeKind::Element && d.str(c) == "choice")
                         .filter_map(|c| literal_text(d, c))
-                        .filter(|text| text.contains(',')),
+                        .filter(|text| reads_as_several(text)),
                 );
             }
             Some(pieces @ ("words" | "characters")) if d.macro_path(m).len() == 2 => {
@@ -778,7 +719,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                 match pieces {
                     "words" => out.extend(
                         (text.split_whitespace())
-                            .filter(|word| word.contains(','))
+                            .filter(|word| reads_as_several(word))
                             .map(String::from),
                     ),
                     _ if text.contains(',') => out.push(",".to_string()),
@@ -854,7 +795,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
     // Cheap first: no list of texts and no text's pieces, nothing to walk.
     if !NodeId::below(d.len()).any(|n| {
         d.kind(n) == NodeKind::Element
-            && (matches!(texts_of(d, n), Some(t) if t != Texts::None) || d.str(n) == "choiceInput")
+            && (texts_of(d, n) == Some(true) || d.str(n) == "choiceInput")
             || d.kind(n) == NodeKind::Macro
                 && (d.macro_path(n).get(1)).is_some_and(|&piece| {
                     matches!(d.strings.get(piece).trim(), "words" | "characters")
@@ -2805,14 +2746,18 @@ fn collects_of_nothing(
     const PLAIN: &[&str] = &[
         "p", "div", "graph", "math", "number", "text", "boolean", "point",
     ];
+    /// Maths and numbers, of which a collect of either may gather both
+    /// (VALUES-1.8).
+    const NUMBERS: &[&str] = &["math", "number"];
     /// Whether `n`'s content holds no `tag`, and only tags of `PLAIN` and
     /// text.
     fn holds_no(d: &Dast, n: NodeId, tag: &str) -> bool {
+        let is_one = |of: &str| of == tag || NUMBERS.contains(&of) && NUMBERS.contains(&tag);
         d.children(n).iter().all(|&c| match d.kind(c) {
             NodeKind::Text => true,
             NodeKind::Element => {
                 PLAIN.contains(&d.str(c))
-                    && d.str(c) != tag
+                    && !is_one(d.str(c))
                     && d.copy_kind(c).is_none()
                     && holds_no(d, c, tag)
             }
@@ -3922,7 +3867,7 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     text(c)
                         || el(c)
                             .and_then(ComponentType::from_tag)
-                            .is_some_and(crate::components::has_no_place_in_a_graph)
+                            .is_some_and(crate::components::not_drawn_in_a_graph)
                 };
                 // Each refused tag marked itself, the loose text at what
                 // holds it (#5232).

@@ -772,7 +772,7 @@ pub enum Error {
         error: Box<Error>,
     },
     /// A `<collect>`'s `componentType` is not a known tag.
-    #[error("<collect> componentType '{0}' is not a known tag")]
+    #[error("{}", collect_type_unknown(.0))]
     BadCollectType(String),
     /// A `<collect>` lacks its `from` reference or its `componentType`.
     #[error("A `<collect>` needs a `from` reference and a `componentType`.")]
@@ -1550,6 +1550,21 @@ fn names_nothing(name: &str, prop: &str) -> String {
         format!(", so `${name}.{prop}` names nothing")
     } else {
         String::new()
+    }
+}
+
+/// The tag meant by `written`, no type a collect gathers.
+pub(crate) fn collect_type_meant(written: &str) -> Option<&'static str> {
+    written.eq_ignore_ascii_case("integer").then_some("number")
+}
+
+/// The message of [`Error::BadCollectType`] for `written`.
+fn collect_type_unknown(written: &str) -> String {
+    match collect_type_meant(written) {
+        Some(meant) => format!(
+            "A `<collect>` gathers no `{written}`s: write `componentType=\"{meant}\"`. Integers, numbers and maths are one type."
+        ),
+        None => format!("<collect> componentType '{written}' is not a known tag"),
     }
 }
 

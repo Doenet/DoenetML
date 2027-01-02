@@ -4,6 +4,7 @@
 
 use super::Numbers;
 use crate::compile::*;
+use crate::components::types::Wanted;
 
 /// What a point list keeps of a point written with three coordinates.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1053,7 +1054,7 @@ impl<'a> SourceReader<'a> {
         let Some((ct, ce)) = self.static_target(ar, t, p) else {
             return CollectPoints::Not;
         };
-        let Body::Collect { component_type } = self.outlined(ct).elems[ce.index()].body else {
+        let Body::Collect { component_type, .. } = self.outlined(ct).elems[ce.index()].body else {
             return CollectPoints::Not;
         };
         if component_type != crate::components::Role::ListPoint.ty() {
@@ -1128,7 +1129,11 @@ impl<'a> SourceReader<'a> {
     ) -> Option<Vec<(TemplateId, ElemId)>> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
-        let Body::Collect { component_type } = el.body else {
+        let Body::Collect {
+            component_type,
+            numbers,
+        } = el.body
+        else {
             return None;
         };
         let Some(Settle::CollectsByAttr(_, attr)) = el.component_type.def().settle else {
@@ -1160,7 +1165,7 @@ impl<'a> SourceReader<'a> {
             }
             let (ft, fe) = self.static_target(ar, t, from)?;
             let mut found = Vec::new();
-            self.found_under(ar, ft, fe, component_type, &mut found)?;
+            self.found_under(ar, ft, fe, (component_type, numbers), &mut found)?;
             // A list of values written as words (`<list type="number">7 2
             // 9</list>`) makes its entries of that type, none of them an
             // element here: what it gathers the load can't name (#5884).
@@ -1182,7 +1187,10 @@ impl<'a> SourceReader<'a> {
             && d.kind(el.node) == NodeKind::Element
             && d.str(el.node) == "list"
             && match d.attr_peek(el.node, "type").and_then(|a| self.attr_text(a)) {
-                Some(ty) => ty.trim().eq_ignore_ascii_case(component_type.tag()),
+                // Numbers are maths (VALUES-1.8).
+                Some(ty) => component_type
+                    .list_types_gathered()
+                    .any(|tag| ty.trim().eq_ignore_ascii_case(tag)),
                 None => component_type.tag() == "math",
             }
             && d.children(el.node)
@@ -1201,10 +1209,47 @@ impl<'a> SourceReader<'a> {
         e: ElemId,
     ) -> Option<ComponentType> {
         let el = &self.outlined(t).elems[e.index()];
-        let Body::Collect { component_type } = el.body else {
+        let Body::Collect { component_type, .. } = el.body else {
             return None;
         };
         let capped = crate::components::values::list::capped_of(component_type)?;
+        let of = |ty| (ty == component_type || ty == capped).then_some(ty == capped);
+        self.gathers_all(ar, t, e, &of).then_some(capped)
+    }
+
+    /// Whether collect `e` of template `t`, one of numbers, surely gathers
+    /// components that are numbers whatever their values, no math that is
+    /// one only while its value is (VALUES-1.8).
+    pub(in crate::compile) fn gathers_only_numbers(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> bool {
+        self.gathers_all(ar, t, e, &ComponentType::gathered_surely_a_number)
+    }
+
+    /// Whether what collect `e` of template `t` gathers, under each `from`'s
+    /// repeats and choices too, is all what `of` says true of, and something
+    /// is ([`Self::all_under`]).
+    fn gathers_all(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        of: &dyn Fn(ComponentType) -> Option<bool>,
+    ) -> bool {
+        self.gathers_all_from(ar, t, e, of).unwrap_or(false)
+    }
+
+    fn gathers_all_from(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        of: &dyn Fn(ComponentType) -> Option<bool>,
+    ) -> Option<bool> {
+        let el = &self.outlined(t).elems[e.index()];
         let Some(Settle::CollectsByAttr(_, attr)) = el.component_type.def().settle else {
             return None;
         };
@@ -1216,29 +1261,27 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         let m = self.single_macro(self.dast.attr_peek(node, attr)?)?;
-        let all = self.speculatively(ar, |ar| {
+        self.speculatively(ar, |ar| {
             let from = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
             if ar.refs[from.index()].prop.is_some() {
                 return None;
             }
             let (ft, fe) = self.static_target(ar, t, from)?;
             let mut any = false;
-            let all = self.lists_under_live(ar, ft, fe, (component_type, capped), &mut any);
+            let all = self.all_under(ar, ft, fe, of, &mut any);
             Some(all && any)
-        })?;
-        all.then_some(capped)
+        })
     }
 
-    /// Whether each list under element `e` of template `t` of the first of
-    /// `types` or the second, its capped one, is of the second; `any` set
-    /// where there is one. A reference there that names what may hold one
-    /// is not followed: false.
-    fn lists_under_live(
+    /// Whether each component under element `e` of template `t` whose type
+    /// `of` tells of is one it says true of; `any` set where there is one.
+    /// A reference there that names what may hold one is not followed: false.
+    fn all_under(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         e: ElemId,
-        types: (ComponentType, ComponentType),
+        of: &dyn Fn(ComponentType) -> Option<bool>,
         any: &mut bool,
     ) -> bool {
         let el = &self.outlined(t).elems[e.index()];
@@ -1248,6 +1291,10 @@ impl<'a> SourceReader<'a> {
             Body::Choice(cid) => self.choice(cid).branches.clone(),
             _ => return false,
         };
+        // What an extend takes from its source may not be here yet.
+        if el.extend.is_some() && matches!(el.body, Body::Plain) {
+            return false;
+        }
         let mut children: Vec<(TemplateId, ElemId, &Child)> =
             el.children.iter().map(|ch| (t, e, ch)).collect();
         for b in held {
@@ -1260,14 +1307,17 @@ impl<'a> SourceReader<'a> {
         }
         children.into_iter().all(|(t, scope, ch)| match *ch {
             Child::Elem(x) => {
-                let ty = self.outlined(t).elems[x.index()].component_type;
-                if ty == types.0 || ty == types.1 {
-                    *any = true;
-                    return ty == types.1;
+                let row = &self.outlined(t).elems[x.index()];
+                // What a repeat makes for itself is never gathered.
+                if row.is_value() {
+                    return true;
                 }
-                !ty.collected_through()
-                    || ty.lists_entries()
-                    || self.lists_under_live(ar, t, x, types, any)
+                let ty = row.component_type;
+                if let Some(is) = of(ty) {
+                    *any = true;
+                    return is;
+                }
+                !ty.collected_through() || ty.lists_entries() || self.all_under(ar, t, x, of, any)
             }
             Child::Macro(id) => {
                 let m = self.outlined(t).ref_children[id.index()].node;
@@ -1288,9 +1338,9 @@ impl<'a> SourceReader<'a> {
                 };
                 let named = &self.outlined(rt).elems[re.index()];
                 let ty = named.component_type;
-                if ty == types.0 || ty == types.1 {
+                if let Some(is) = of(ty) {
                     *any = true;
-                    return ty == types.1;
+                    return is;
                 }
                 matches!(named.body, Body::Plain) && named.children.is_empty()
             }
@@ -1306,7 +1356,8 @@ impl<'a> SourceReader<'a> {
         out
     }
 
-    /// Adds to `found` the components of type `ty` under element `e` of
+    /// Adds to `found` the components of type `wanted.0` (of numbers alone,
+    /// with `wanted.1`) under element `e` of
     /// template `t`, not entering one, as a collect gathers them; None where
     /// what a build makes decides it.
     fn found_under(
@@ -1314,9 +1365,11 @@ impl<'a> SourceReader<'a> {
         ar: &mut Arenas,
         t: TemplateId,
         e: ElemId,
-        ty: ComponentType,
+        wanted: (ComponentType, bool),
         found: &mut Vec<(TemplateId, ElemId)>,
     ) -> Option<()> {
+        let (ty, numbers) = wanted;
+        let is_one = |row: ComponentType| row.surely_gathered_by(Wanted { ty, numbers });
         let el = &self.outlined(t).elems[e.index()];
         if !matches!(el.body, Body::Plain) || el.component_type.holds_list_points() {
             return None;
@@ -1328,7 +1381,7 @@ impl<'a> SourceReader<'a> {
                     if row.is_value() {
                         continue;
                     }
-                    if row.component_type == ty || row.component_type.built_on(ty) {
+                    if is_one(row.component_type) {
                         found.push((t, x));
                     } else if ty != crate::components::Role::ListPoint.ty()
                         && !ty.container()
@@ -1339,7 +1392,7 @@ impl<'a> SourceReader<'a> {
                         // the collect's, are items it doesn't gather yet.
                         return None;
                     } else if row.component_type.collected_through() {
-                        self.found_under(ar, t, x, ty, found)?;
+                        self.found_under(ar, t, x, wanted, found)?;
                     }
                 }
                 // A copy of what it names: one of the type is one.
@@ -1371,7 +1424,7 @@ impl<'a> SourceReader<'a> {
                     if value_of_type {
                         return None;
                     }
-                    if named.component_type == ty {
+                    if is_one(named.component_type) {
                         found.push((rt, re));
                     } else if !matches!(named.body, Body::Plain)
                         || !named.children.is_empty()
@@ -1503,7 +1556,7 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<(TemplateId, Vec<Step>)>> {
         let k = std::mem::take(left);
         let el = &self.outlined(t).elems[e.index()];
-        let Body::Collect { component_type } = el.body else {
+        let Body::Collect { component_type, .. } = el.body else {
             return Ok(None);
         };
         if !component_type.container()

@@ -186,11 +186,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "3, 5, 9, 2|3, 5, 9, 2 x, 2|false" }]
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "the numbers written in a sum and the like are gathered, and no value computed"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#5975"
         reason: "what is written in a sum is gathered, not its value"
@@ -207,12 +202,6 @@ expect:
     showsOf: [{ name: p, shows: "a⟦⟧b" }]
     diagnostics: [{ level: error, marks: componentType="integer" }]
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "no error: it gathers each `<integer>`"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "componentType=\"integer\""'
     js:
         ref: "#5975"
         reason: "no error: it gathers each `<integer>`"
@@ -554,12 +543,6 @@ steps:
     expect:
       shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3, 1, 3 1, 5, 3, 7, 1, 2, 3, 1, 3, x 9"
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
     js:
         ref: "#3949, #5975"
         reason: "no info: a reader could leave something missing, and nothing says so at load; a collect goes by the tag, a math or a number"

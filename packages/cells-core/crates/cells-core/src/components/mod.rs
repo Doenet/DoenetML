@@ -3299,10 +3299,15 @@ pub(crate) fn attr_is_read(tag: &str, attr: &str) -> bool {
 }
 
 /// Whether a component of type `ty` is one a graph has no place for, a
-/// paragraph or a division: it isn't drawn there, with a warning at the
-/// graph (graph.children, #4061).
+/// paragraph or a division (graph.children, #4061).
 pub(crate) fn has_no_place_in_a_graph(ty: ComponentType) -> bool {
     matches!(ty.tag(), "p" | "div") || ty.def().list_item == Some(ListItemRole::Section)
+}
+
+/// Whether a graph doesn't draw a component of type `ty` written in it: a
+/// paragraph, a division, or DoenetML shown as text (graph.children).
+pub(crate) fn not_drawn_in_a_graph(ty: ComponentType) -> bool {
+    has_no_place_in_a_graph(ty) || ty.def().flags.shows_source
 }
 
 /// Whether attribute `attr` of a `<tag>` is a boolean one read by its

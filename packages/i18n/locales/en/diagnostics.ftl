@@ -4149,6 +4149,9 @@ collect-gathers-nothing =
        *[holdsNone] This `<collect>` gathers nothing: `{ $reference }` holds no `<{ $componentType }>`.
     }
 
+collect-numbers-may-change =
+    A reader can change whether a math here is a number. This `<collect>` gathers it only while it is one.
+
 # $componentType is `constrainTo` or another tag that holds an object a point
 # is kept on; `$line` is an example name.
 constraint-has-no-object =

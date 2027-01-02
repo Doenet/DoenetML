@@ -5329,12 +5329,6 @@ expect:
         - { level: error, marks: <Award name="aw2" copy="$aw"/>, code: doenet-e0002 }
         - { level: error, marks: <Award name="aw3" extend="$aw"/>, code: doenet-e0002 }
         - { level: error, marks: <Award name="aw4" copyWithState="$aw"/>, code: doenet-e0002 }
-expectedFailures:
-    cells:
-        ref: "#5979"
-        reason: "an answer whose awards are all unknown tags has a button, which can't do anything"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

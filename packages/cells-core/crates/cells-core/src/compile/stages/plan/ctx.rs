@@ -8824,6 +8824,25 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.names_points_as_math(&self.p.ar, self.t, p)
     }
 
+    /// Whether `p` names, by a path of names alone, an item of a collect of
+    /// numbers that is a math, one that is a number (VALUES-1.8).
+    pub(crate) fn names_gathered_number(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        let Some((Step::Item(Collection::Gathered, _), to)) = r.steps.split_last() else {
+            return false;
+        };
+        let Some(&Step::Elem(x)) = to.last() else {
+            return false;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        r.prop.is_none()
+            && to.iter().all(|s| matches!(s, Step::Elem(_)))
+            && matches!(
+                self.p.rd.referent_row(rt, x).body,
+                Body::Collect { numbers: true, .. }
+            )
+    }
+
     /// Whether `p` names whole, by a path of names alone, a collect of
     /// points (#3847), whose value is the list of them.
     pub(crate) fn names_points_collect(&self, p: RefId) -> bool {
@@ -8834,7 +8853,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let rt = self.p.rd.template_up(self.t, r.hops);
         matches!(
             self.p.rd.referent_row(rt, x).body,
-            Body::Collect { component_type }
+            Body::Collect { component_type, .. }
                 if component_type == crate::components::Role::ListPoint.ty()
         )
     }
@@ -8865,7 +8884,7 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
         let component_type = match self.p.rd.referent_row(rt, x).body {
-            Body::Collect { component_type } => component_type,
+            Body::Collect { component_type, .. } => component_type,
             Body::Repeat { .. } => return self.repeat_value_items(p, cap),
             _ => return None,
         };

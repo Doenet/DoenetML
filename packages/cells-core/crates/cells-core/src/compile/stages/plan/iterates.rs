@@ -1725,7 +1725,7 @@ impl<'a> Planning<'a> {
         }
         // Over a `<collect>`, the item is the `i`-th component it gathers,
         // a bare copy of it (REPEATS-2.1).
-        if let Body::Collect { component_type } = self.rd.referent_row(rt, re).body
+        if let Body::Collect { component_type, .. } = self.rd.referent_row(rt, re).body
             && base.prop.is_none()
             && base.entries.is_empty()
         {

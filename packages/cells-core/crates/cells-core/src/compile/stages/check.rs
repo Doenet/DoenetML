@@ -86,6 +86,7 @@ pub(in crate::compile) fn check(
             warnings.push(warning);
         }
     }
+    warnings.extend(graph::numbers_a_reader_makes(&g, &defined, compiled));
     let written_maths = graph::written_maths(&g, &defined, compiled);
     Ok(Checks {
         structural_depth: cycles.structural_depth,

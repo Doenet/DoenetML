@@ -4093,15 +4093,10 @@ impl Outlining<'_> {
             })
     }
 
-    /// The type of what the collect `p` names gathers: its own, or, of one
+    /// What the collect `p` names gathers: its own, or, of one
     /// itself made from a collect, that one's, whichever is written first.
     /// None when it names no collect that gathers.
-    fn type_collected(
-        &mut self,
-        t: TemplateId,
-        p: RefId,
-        depth: usize,
-    ) -> Result<Option<ComponentType>> {
+    fn type_collected(&mut self, t: TemplateId, p: RefId, depth: usize) -> Result<Option<Body>> {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() || depth > 16 {
             return Ok(None);
@@ -4110,8 +4105,8 @@ impl Outlining<'_> {
             return Ok(None);
         };
         let row = &self.outlined(rt).elems[x.index()];
-        if let Body::Collect { component_type } = row.body {
-            return Ok(Some(component_type));
+        if matches!(row.body, Body::Collect { .. }) {
+            return Ok(Some(row.body.clone()));
         }
         let (node, scope) = (row.node, row.name_scope);
         if row.component_type.def().machinery != Some(Machinery::Collect) || node == NodeId::NONE {
@@ -4258,7 +4253,7 @@ impl Outlining<'_> {
         {
             let of = self.type_collected(t, p, 0)?;
             let plan = &self.ar.refs[p.index()];
-            let Some(component_type) = of else {
+            let Some(body) = of else {
                 // Made from a collect in error (one copied from a boolean):
                 // a blank, that error reported once, at it (DIAGNOSTICS-2.4,
                 // #5012).
@@ -4300,7 +4295,7 @@ impl Outlining<'_> {
                 }
                 return Err(Error::BadCollect);
             };
-            self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
+            self.outlined_mut(t).elems[e.index()].body = body;
             self.settled.collect_copies.insert((t, e), p);
             return Ok(None);
         }

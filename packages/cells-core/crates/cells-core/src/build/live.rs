@@ -24,15 +24,21 @@ impl SlotCells {
 
     /// Per slot, whether the ports' attributes make its cell live: a cell
     /// with a template slot whose port is live. A cell with no template
-    /// slot is live when a root or a live cell needs it. A cell with a
-    /// template slot whose port is not live stays dead whatever needs it.
+    /// slot, or that no template slot defines, is live when a root or a live
+    /// cell needs it. A cell a template slot defines, whose ports are not
+    /// live, stays dead whatever needs it.
     pub(in crate::build) fn live_by_attributes(&self, x: &Expanded<'_>) -> Vec<bool> {
         let n = x.sources.len();
         let (mut live, mut named) = (vec![false; n], vec![false; n]);
         for s in SlotId::below(n) {
             if let Some((t, ts)) = x.slots().template_slot(s) {
                 let cell = self.cell_of(s);
-                named[cell.index()] = true;
+                // What a component the build makes holds (a collect's math of a
+                // number, VALUES-1.8) is live where a live cell needs it: the
+                // template graph has it so, whatever else aliases it.
+                if x.slots().template_slot(self.def(cell)).is_some() {
+                    named[cell.index()] = true;
+                }
                 if x.compiled.plans.port_attrs(t, ts).has(PortAttrs::LIVE) {
                     live[cell.index()] = true;
                 }

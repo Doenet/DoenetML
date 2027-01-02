@@ -2059,7 +2059,7 @@ impl<'a> Planning<'a> {
         let row = self.rd.own_row(rt, x);
         // A collect of values whose source alone says what it gathers:
         // one entry each, as many as it gathers.
-        if let Body::Collect { component_type } = row.body
+        if let Body::Collect { component_type, .. } = row.body
             && !row.cloned
             && row.extend.is_none()
             && !component_type.lists_entries()
@@ -2628,7 +2628,7 @@ impl<'a> Planning<'a> {
                         && plan.entries.is_empty()
                         && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
                         && let Some(&Step::Elem(x)) = plan.steps.last()
-                        && let Body::Collect { component_type } = self
+                        && let Body::Collect { component_type, .. } = self
                             .rd
                             .referent_row(self.rd.template_up(t, plan.hops), x)
                             .body
@@ -3393,7 +3393,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
-        let Body::Collect { component_type } = self.rd.referent_row(rt, x).body else {
+        let Body::Collect { component_type, .. } = self.rd.referent_row(rt, x).body else {
             return None;
         };
         (is_value_list(component_type, false) || is_value_list(component_type, true))

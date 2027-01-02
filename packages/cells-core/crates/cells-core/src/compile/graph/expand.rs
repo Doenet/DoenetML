@@ -8,6 +8,7 @@
 
 use super::walk::{At, Present};
 use super::*;
+use crate::components::types::Wanted;
 use crate::components::{ArgFrom, MADE_POINT, PropFrom};
 use crate::error::Error;
 
@@ -347,8 +348,11 @@ impl<'c> Stamp<'c> {
             .is_some_and(|x| x.width == 2)
             && self.c.plans.refs[p.index()].then.is_none();
         // A prop that is the referent's own value, several cells (a
-        // point's `coords`), shows as the referent (ADR 0024).
-        let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // point's `coords`), shows as the referent (ADR 0024), but in a
+        // graph, as the build places it.
+        let in_graph = self.c.plans.value_places.contains_key(&p)
+            && self.c.plans.refs[p.index()].names_coords(self.c.dast);
+        let prop = prop.filter(|rp| entries || in_graph || !rp.is_own_parts());
         // A choice input that selects several is the list of the values
         // chosen (#3691), as the build places it.
         let bare_list = match &at {
@@ -547,6 +551,36 @@ impl<'c> Stamp<'c> {
                 self.place_value(m, Role::ListPoint.ty());
                 self.made_point(m, &targets, &label);
                 self.count_coords(m, prop.of, t);
+            }
+            // A point's coordinates in a graph are a math at the anchor the
+            // graph keeps, as the build makes them (graph.children, #5979).
+            (at, Some(prop)) if in_graph && prop.is_coords() => {
+                let owner = self.component_named(&at);
+                let (kind, inputs, label) = self
+                    .made_coords(p, &at, prop, label.clone(), t)
+                    .unwrap_or_else(|| {
+                        let (parts, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                        let count = self.constant(parts.len() as f64);
+                        let kind = SymKind::live_coords(parts.len(), false);
+                        (
+                            kind,
+                            std::iter::once(Some(count)).chain(parts).collect(),
+                            label,
+                        )
+                    });
+                let ty = Role::MathValue.ty();
+                self.place_value(m, ty);
+                let s = self.slot(Comp::Made(m), ty.scalar_prop().expect("a value"));
+                let inputs: Vec<GraphNode> =
+                    inputs.into_iter().map(|n| self.or_missing(n)).collect();
+                for &n in &inputs {
+                    self.label(s, n, &label);
+                }
+                self.set(s, Def::op(GraphOp::Spec(OpSpec::Sym(kind)), inputs));
+                if let Some(owner) = owner {
+                    self.owner_settings(Comp::Made(m), ty, owner);
+                }
+                self.place_in_graph(m, t, p);
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (at, Some(prop)) if !entries && prop.is_pair() => {
@@ -1055,11 +1089,26 @@ impl<'c> Stamp<'c> {
         (!literal).then_some(at)
     }
 
-    /// What a collect of maths gathers for `row`, an entry of a list of
-    /// maths (`collect.list-entries`, #3849): a `<math>` (`ty`) of the
-    /// entry's value, hidden as the entry is, as the build makes it.
-    fn math_of_row(&mut self, row: Comp, t: TemplateId, ty: ComponentType) -> Comp {
-        let (expr, value) = ty.math_ports().expect("a math's expression");
+    /// The node of the value `k` holds, as the build's
+    /// (`Builder::value_slot`).
+    fn value_node(&mut self, k: Comp) -> GraphNode {
+        let ty = self.component_type(k);
+        let Some((expr, value)) = ty.math_ports() else {
+            return self.slot(k, ty.scalar_prop().expect("a value"));
+        };
+        let expr = self.slot(k, expr);
+        match self.value_type(expr) {
+            PortType::Math => expr,
+            _ => self.slot(k, value),
+        }
+    }
+
+    /// What a collect of values gathers for `row`, a value held otherwise, a
+    /// `ty` of its value, as the build makes it (`Builder::value_of_row`).
+    fn value_of_row(&mut self, row: Comp, t: TemplateId, ty: ComponentType) -> Comp {
+        let math = ty.math_ports();
+        let (expr, value) =
+            math.unwrap_or_else(|| (usize::MAX, ty.scalar_prop().expect("a value")));
         let held = match self.component_type(row).coords_positions() {
             // A point's coordinates (`$P.coords`): the tuple of them.
             Some((count, parts)) => {
@@ -1068,15 +1117,10 @@ impl<'c> Stamp<'c> {
                 let inputs = inputs.map(|pi| self.slot(row, pi)).collect();
                 self.op(t, OpSpec::Sym(kind), inputs)
             }
-            None => {
-                let scalar = self.component_type(row).scalar_prop().expect("a value");
-                self.slot(row, scalar)
-            }
+            None => self.value_node(row),
         };
         let m = Comp::Made(self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias));
-        let own_expr = self.slot(m, expr);
-        // A coordinate that is no number is its math.
-        let symbolic = matches!(row, Comp::Made(of) if self.math_refs.contains(&of));
+        let own_expr = math.map(|(expr, _)| self.slot(m, expr));
         let missing = self.missing();
         let hide = self.row_of.get(&row).copied().and_then(|(list, k)| {
             let at = self.shape(list).row_own_hide_slot(self.n_public(list), k)?;
@@ -1101,14 +1145,17 @@ impl<'c> Stamp<'c> {
                     PortType::Math => Def::Alias(held),
                     _ => of(
                         SymKind::NumberAsMath {
-                            writes: false,
-                            symbolic,
+                            writes: true,
+                            symbolic: true,
                         },
                         held,
                     ),
                 }
             } else if pi == value {
-                of(SymKind::Evaluate, own_expr)
+                match own_expr {
+                    Some(own) => of(SymKind::Evaluate, own),
+                    None => Def::Alias(held),
+                }
             } else if let PropFrom::Computed { op, args } = ty.prop_defs()[pi].from {
                 let inputs = args
                     .iter()
@@ -1129,6 +1176,10 @@ impl<'c> Stamp<'c> {
                     Some(at) => Def::Alias(at[k]),
                     None => Def::Const(Known::of(0.0)),
                 }
+            } else if let Some(at) = (row_type.prop_index(ty.prop_defs()[pi].name))
+                .filter(|&at| row_type != Role::MathValue.ty() && self.has_port(row, at))
+            {
+                Def::Alias(self.slot(row, at))
             } else {
                 Def::Alias(missing)
             };
@@ -1219,8 +1270,16 @@ impl<'c> Stamp<'c> {
     pub(super) fn expand_collect(&mut self, t: TemplateId, e: ElemId) {
         let c = self.c;
         let tpl = c.plans.templates[t.index()].view();
-        let Body::Collect { component_type } = tpl.row(e).body else {
+        let Body::Collect {
+            component_type,
+            numbers,
+        } = tpl.row(e).body
+        else {
             unreachable!("a collect")
+        };
+        let wanted = Wanted {
+            ty: component_type,
+            numbers,
         };
         let Some(from) = tpl.plan(e).from else {
             return;
@@ -1234,7 +1293,7 @@ impl<'c> Stamp<'c> {
             let (at, _, _) = self.resolve(from, t);
             match at {
                 At::Comp(root) => {
-                    self.descendants(root, component_type, &mut all);
+                    self.descendants(root, wanted, &mut all);
                     // A container named in a case (`$cc.g`) is gathered from
                     // while the case is shown.
                     if all.found.len() > first
@@ -1250,9 +1309,9 @@ impl<'c> Stamp<'c> {
                         }
                         let indexed = matches!(root, Comp::Made(m) if self.is_indexed(m));
                         if indexed || self.collected_as(root).gathered_by(component_type) {
-                            self.descend(root, component_type, &mut all);
+                            self.descend(root, wanted, &mut all);
                         } else {
-                            self.descendants(root, component_type, &mut all);
+                            self.descendants(root, wanted, &mut all);
                         }
                     }
                 }
@@ -1301,7 +1360,7 @@ impl<'c> Stamp<'c> {
                     false if component_type.wraps_gathered_text() => {
                         self.paragraph_of(f, t, component_type)
                     }
-                    false => self.math_of_row(f, t, component_type),
+                    false => self.value_of_row(f, t, component_type),
                 }
             })
             .collect();
@@ -1312,13 +1371,16 @@ impl<'c> Stamp<'c> {
             let Comp::Elem(ft, fe) = f else {
                 continue;
             };
-            for flag in c.plans.collect_flags(c.dast, (ft, fe), (t, e)) {
+            for flag in c
+                .plans
+                .collect_flags(c.dast, (ft, fe), (t, e), self.component_type(copy))
+            {
                 let s = self.slot(copy, flag.port);
                 let def = match flag.of {
                     None => Def::Const(Known::of(1.0)),
                     Some(of) => Def::op(
                         GraphOp::Spec(OpSpec::Max),
-                        vec![self.slot(f, flag.port), self.g.port(t, e, of)],
+                        vec![self.slot(f, flag.own), self.g.port(t, e, of)],
                     ),
                 };
                 self.set(s, def);
@@ -1450,20 +1512,49 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// Whether `k`, a math a collect of numbers might gather, is a number:
+    /// None for coordinates, never one.
+    fn is_number(&mut self, k: Comp) -> Option<GraphNode> {
+        let ty = self.component_type(k);
+        if ty.coords_positions().is_some() {
+            return None;
+        }
+        let (held, none) = (self.value_node(k), self.missing());
+        let inputs = match self.value_type(held) {
+            PortType::Math => {
+                self.g.maybe_numbers.push((self.context, held));
+                vec![held, none, none]
+            }
+            _ => vec![none, held, none],
+        };
+        Some(self.op(
+            self.template_of(k),
+            OpSpec::Sym(SymKind::MathIs { numeric: true }),
+            inputs,
+        ))
+    }
+
     /// `k` where it is of `component_type`, else its descendants that are
     /// ([`Self::descendants`]). An indexed reference (`$l[$i]`) is placed
     /// first, and gathered while what it names exists (#5039).
-    fn descend(&mut self, k: Comp, component_type: ComponentType, all: &mut Gathering) {
+    fn descend(&mut self, k: Comp, wanted: Wanted, all: &mut Gathering) {
         let indexed = match k {
             Comp::Made(m) => self.place_indexed(m),
             Comp::Elem(..) => None,
         };
         let (before, sure) = (all.found.len(), all.sure);
         let ty = self.collected_as(k);
-        if ty.gathered_by(component_type) {
-            all.take(k);
+        if ty.gathered_by(wanted.ty) {
+            if !wanted.numbers || ty.is_always_number() {
+                all.take(k);
+            } else if let Some(is) = self.is_number(k) {
+                // A math, while its value is a number (VALUES-1.8).
+                all.take(k);
+                all.gate(is);
+                all.sure = sure;
+            }
         } else if ty.collected_through() {
-            self.descendants(k, component_type, all);
+            self.descendants(k, wanted, all);
             if all.found.len() > before
                 && let Some(active) = ty.gate_prop()
             {
@@ -1498,9 +1589,9 @@ impl<'c> Stamp<'c> {
     /// entering a match; and the cases one of them sits in, by the port that
     /// says whether each is shown, and the lists whose length a value gives,
     /// by that length.
-    fn descendants(&mut self, c: Comp, component_type: ComponentType, all: &mut Gathering) {
+    fn descendants(&mut self, c: Comp, wanted: Wanted, all: &mut Gathering) {
         let (first, sure) = (all.found.len(), all.sure);
-        let paragraphs = self.writes_paragraphs(c, component_type);
+        let paragraphs = self.writes_paragraphs(c, wanted.ty);
         // The least a case or an option of `c` holds, one of them shown.
         let mut least: Option<usize> = None;
         let held = self.held_as(c);
@@ -1517,7 +1608,7 @@ impl<'c> Stamp<'c> {
                 all.take(k);
                 continue;
             }
-            self.descend(k, component_type, all);
+            self.descend(k, wanted, all);
             if matches!(held, Held::Cases { .. } | Held::Picks) {
                 let holds = all.sure - sure;
                 least = Some(least.map_or(holds, |l| l.min(holds)));

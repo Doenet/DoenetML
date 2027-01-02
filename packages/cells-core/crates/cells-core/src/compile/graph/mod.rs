@@ -51,6 +51,7 @@ mod walk;
 pub(crate) use cycles::{CycleFindings, check_component_orders, check_cycles};
 pub(crate) use define::define;
 pub(crate) use eval::{Constants, check_choices, check_sizes};
+pub(in crate::compile) use refuse::numbers_a_reader_makes;
 pub(in crate::compile) use refuse::refuse_warnings;
 pub(crate) use refuse::written_maths;
 pub(crate) use signature::sign;
@@ -503,6 +504,9 @@ pub(crate) struct TemplateGraph {
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
     pub(crate) displaced_cells: Vec<NodeId>,
+    /// Each math a collect of numbers gathers while its value is one
+    /// (VALUES-1.8): the collect's tag, and the node of that value.
+    pub(crate) maybe_numbers: Vec<(NodeId, GraphNode)>,
     /// The nodes whose plan gives a document constant if they are one.
     pub(crate) document: Vec<GraphNode>,
     /// The symbolic templates, by [`GraphOp::Template`].
