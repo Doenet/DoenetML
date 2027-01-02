@@ -239,3 +239,28 @@ fn an_entry_of_a_choice_inputs_record_is_a_choice() {
     doc.act(ci, "updateSelectedIndices", &[2.0]);
     assert_eq!(doc.rendered_text(p), "y | x, y | z | x, y, z");
 }
+
+/// A math takes what an action computes as it is written, of numbers too
+/// (updateValue.simplify); a number takes its value.
+#[test]
+fn a_math_takes_a_new_value_unsimplified() {
+    for (new, once, twice) in [
+        ("$k/2", "1/2 0.5", "1/2/2 0.25"),
+        ("$k+1", "1 + 1 2", "1 + 1 + 1 3"),
+        ("sqrt($n)", "sqrt(2) 1.41", "sqrt(2) 1.41"),
+        ("$n", "2 2", "2 2"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<math name="k">1</math><number name="n">2</number><p name="p">$k <number>$k</number></p><updateValue name="u" target="$k" newValue="{new}"/>"#
+        ))
+        .unwrap();
+        let (u, p) = (
+            doc.resolve_path("u").unwrap(),
+            doc.resolve_path("p").unwrap(),
+        );
+        for shown in [once, twice] {
+            doc.act(u, "updateValue", &[]);
+            assert_eq!(doc.rendered_text(p), shown, "{new}");
+        }
+    }
+}

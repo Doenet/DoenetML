@@ -1588,6 +1588,11 @@ fn new_value(
                 };
                 simplified(ctx, wiring, id, post)?
             }
+            // A math takes what is computed as it is written, of numbers too
+            // (`$k/2` is `1/2`, `$k+1` is `1 + 1`; updateValue.simplify).
+            Source::Flow(Flow::Math(id)) if math && matches!(post, Some((Post::None, None))) => {
+                Source::sym_expr(id, Post::None).into()
+            }
             // Math text: the expression when the type pass reads it as one
             // (ADR 0043), `post` applied, else its number.
             Source::Flow(Flow::Math(id)) if let Some(post) = post => {
