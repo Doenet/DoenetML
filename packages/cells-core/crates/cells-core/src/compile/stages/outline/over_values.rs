@@ -1096,13 +1096,18 @@ impl Outlining<'_> {
             }
         }
         if self.write_whole_in_cases(at, &branches, &lists, given.len()) {
-            let over = (lists.first())
-                .and_then(|&(t, x)| (self.outlined(t).elems[x.index()].component_type).over_value())
-                .unwrap_or(ComponentType::OverValueMathList);
+            let over_of = |this: &Self, t, x: ElemId| {
+                this.outlined(t).elems[x.index()]
+                    .component_type
+                    .over_value()
+            };
+            let over = lists.first().and_then(|&(t, x)| over_of(self, t, x));
             for (t, x) in given {
                 self.uncap(t, x);
                 let ty = self.outlined(t).elems[x.index()].component_type;
-                if !crate::components::values::over_value::is_over_value(ty) {
+                if !crate::components::values::over_value::is_over_value(ty)
+                    && let Some(over) = over.or_else(|| over_of(self, t, x))
+                {
                     self.make_over_value(t, x, over);
                 }
             }

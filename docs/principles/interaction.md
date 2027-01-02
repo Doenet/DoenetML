@@ -1900,16 +1900,14 @@ expectedFailures:
             - 'no info at "$m2"'
     cells:
         ref: "#4273, #5180"
-        reason: "an input bound to a list of a conditional, named or written there, doesn't write to the list its case shows; $m2 in a case not shown is two blanks; and a list in a conditional in a list takes no other count; no info at load where a reader could cause it"
+        reason: "$m2 in a case not shown is a blank, as CHOICES-1.5 has it; and a list written in a conditional in a list takes no other count"
         fails:
-            - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): shows"
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeMath): shows"
             - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
             - "after step 9 (typeMath): shows"
             - "after step 10 (typeMath): shows"
             - "after step 11 (reload): shows"
