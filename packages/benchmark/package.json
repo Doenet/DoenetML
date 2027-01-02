@@ -17,7 +17,8 @@
         "render": "node scripts/render.mjs",
         "viewer-check": "node scripts/viewer-check.mjs",
         "perf-diff": "scripts/perf-diff.sh",
-        "build:legacy-viewer": "vite build -c browser/legacy-viewer/vite.config.ts"
+        "build:legacy-viewer": "vite build -c browser/legacy-viewer/vite.config.ts",
+        "build:iframe-embed": "vite build -c browser/iframe-embed/vite.config.ts"
     },
     "devDependencies": {
         "@playwright/test": "^1.61.1"

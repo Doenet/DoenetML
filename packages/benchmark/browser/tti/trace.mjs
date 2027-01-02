@@ -11,6 +11,7 @@ import {
     newContext,
     outDir,
 } from "./common.mjs";
+import { throttleCpu } from "./cpu-throttle.mjs";
 const DOCS = (process.env.DOCS ?? Object.keys(DOCMETA).join(",")).split(",");
 const CPU = Number(process.env.CPU ?? 1);
 mkdirSync(outDir, { recursive: true });
@@ -114,10 +115,7 @@ const out = {};
 for (const doc of DOCS) {
     const context = await newContext(browser);
     const page = await context.newPage();
-    if (CPU > 1) {
-        const c = await context.newCDPSession(page);
-        await c.send("Emulation.setCPUThrottlingRate", { rate: CPU });
-    }
+    const stopThrottle = await throttleCpu(browser, CPU);
     await page.addInitScript(
         ({ doc, arm }) => {
             performance.mark("tti:anchor");
@@ -198,6 +196,7 @@ for (const doc of DOCS) {
         .slice(0, 30);
     out[doc] = res;
     console.log(doc, JSON.stringify(res, null, 1));
+    await stopThrottle();
     await context.close();
 }
 writeFileSync(
