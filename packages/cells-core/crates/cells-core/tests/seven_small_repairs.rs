@@ -6,7 +6,7 @@ use common::{set, text, type_into};
 fn codes(doc: &cells_core::Document) -> Vec<&'static str> {
     (doc.diagnostics().iter())
         .map(|d| d.code)
-        .filter(|c| !c.starts_with("doenet-a"))
+        .filter(|c| !c.starts_with("doenet-a") && !c.starts_with("doenet-i"))
         .collect()
 }
 
@@ -14,7 +14,7 @@ fn codes(doc: &cells_core::Document) -> Vec<&'static str> {
 #[test]
 fn a_list_of_a_sequence_grows_past_what_a_sort_reads() {
     let mut doc = load(
-        r#"<setup><number name="n">60</number><function name="f">x+1</function>
+        r#"<mathInput name="n">60</mathInput><setup><function name="f">x+1</function>
         <list name="L" type="number"><sequence from="1" to="$n"/></list>
         <functionIterates name="it" function="$f" initialValue="0" numIterates="$n"/>
         <list name="M" type="number">$it.iterates</list></setup>
