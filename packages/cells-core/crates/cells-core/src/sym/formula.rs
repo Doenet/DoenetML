@@ -21,6 +21,18 @@ pub(crate) fn compile(e: &Expr, names: &[&str]) -> Result<Formula, NotAFormula> 
     Formula::compile(e, names, RULES)
 }
 
+/// What `e` is worth, its variable at a value: the missing value of a formula
+/// with a blank in it, which a number cannot hold (VALUES-2.3, ADR 0046), and
+/// `NaN` where it has no value.
+pub(crate) fn value(e: &Expr, var: Option<(&str, f64)>) -> f64 {
+    let (name, at) = var.unzip();
+    match compile(e, name.as_slice()) {
+        Ok(f) => f.eval(at.as_slice(), &mut Scratch::default()).val,
+        Err(NotAFormula::Blank) => crate::program::MISSING,
+        Err(_) => f64::NAN,
+    }
+}
+
 /// A curve: a formula of one variable and of cells that hold numbers,
 /// compiled when the document is built and evaluated at many points.
 #[derive(Debug, Clone)]

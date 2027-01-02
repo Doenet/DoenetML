@@ -268,7 +268,10 @@ pub(crate) fn modulo(a: f64, b: f64) -> f64 {
     }
     let q = a / b;
     let r = a - b * snap_to_integer(q, f64::floor);
-    if r != 0.0 && r.is_sign_negative() != b.is_sign_negative() {
+    if r.is_nan() {
+        // An infinity leaves no remainder, not 0.
+        r
+    } else if r != 0.0 && r.is_sign_negative() != b.is_sign_negative() {
         0.0
     } else {
         r
