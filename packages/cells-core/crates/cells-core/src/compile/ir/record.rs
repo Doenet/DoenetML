@@ -882,7 +882,9 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut dyn Rewriter) {
             rw.reference(p);
             rw.reference(q);
         }
-        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, _)))) => rw.reference(p),
+        Source::Leaf(Leaf::Scope(
+            ScopeConst::SeedOf(Arg::Ref(p, _)) | ScopeConst::SeedOr(Arg::Ref(p, _), _),
+        )) => rw.reference(p),
         _ => {}
     }
 }

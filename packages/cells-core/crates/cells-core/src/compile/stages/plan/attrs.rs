@@ -1224,7 +1224,9 @@ pub(super) fn is_seeded_leaf(source: &Source) -> bool {
                 Leaf::Given(_, _)
                     | Leaf::GivenText(_)
                     | Leaf::GivenMath(_)
-                    | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
+                    | Leaf::Scope(
+                        ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_) | ScopeConst::SeedOr(..)
+                    )
             )
         )
 }

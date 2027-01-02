@@ -1514,9 +1514,7 @@ impl<'a> SourceReader<'a> {
             };
             // Out of what an adder adds to its target: on from where the
             // adder stands (#6016).
-            if let Some(&(at, adder)) = self.settled.added_by.get(&t)
-                && self.hops_to(start.0, at).is_some()
-            {
+            if let Some((at, adder)) = self.added_by(t) {
                 (t, from) = (at, self.outlined(at).elems[adder.index()].name_scope);
                 moved = true;
                 continue 'up;
@@ -9016,30 +9014,52 @@ impl<'a> SourceReader<'a> {
         self.settled.added_parts.get(&(t, e)).copied()
     }
 
-    /// The adders container copies cloned that are their target's own, each
-    /// with what [`Self::added_count_ref`] gives it, in order.
-    pub(in crate::compile) fn cloned_adders(&self) -> Vec<(TemplateId, ElemId, (RefId, u32))> {
+    /// The adders container copies cloned that are their target's own, or
+    /// add nothing, each with its `Settled::added`, in order.
+    pub(in crate::compile) fn cloned_adders(&self) -> Vec<(TemplateId, ElemId, Option<Adds>)> {
         let mut out: Vec<_> = (self.settled.added.iter())
-            .filter(|&(&(t, e), _)| self.outlined(t).elems[e.index()].cloned)
+            .filter(|&(&(t, e), added)| added.is_none() || self.outlined(t).elems[e.index()].cloned)
             .map(|(&(t, e), &added)| (t, e, added))
             .collect();
         out.order_by_key(|&(t, e, _)| (t.index(), e.index()));
         out
     }
 
+    /// The adder whose children template `t` is an iteration of.
+    pub(in crate::compile) fn added_by(&self, t: TemplateId) -> Option<(TemplateId, ElemId)> {
+        match self.settled.added_parts.get(&(t, ROOT_SCOPE)) {
+            Some(&AddedPart::Children { by }) => Some(by),
+            _ => None,
+        }
+    }
+
+    /// Whether template `t` is in what an adder adds.
+    pub(in crate::compile) fn is_added(&self, mut t: TemplateId) -> bool {
+        loop {
+            if self.added_by(t).is_some() {
+                return true;
+            }
+            match self.outlined(t).parent {
+                Some((up, _)) => t = up,
+                None => return false,
+            }
+        }
+    }
+
     /// The reference adder `e` of template `t` has to the count of the
-    /// children it adds, and its place among its target's adders, when its
-    /// target is static (ADR 0138): its source's for a copy or an extend of its template that writes no target and no
-    /// children, which adds the same.
+    /// children it adds, where a path of names reaches it, and its digit,
+    /// when its target is known (ADR 0138): its source's for a copy or an
+    /// extend of its template that writes no target and no children, which
+    /// adds the same.
     pub(in crate::compile) fn added_count_ref(
         &self,
         ar: &Arenas,
         t: TemplateId,
         mut e: ElemId,
-    ) -> Option<(RefId, u32)> {
+    ) -> Option<(Option<RefId>, u32)> {
         for _ in 0..32 {
             if let Some(&p) = self.settled.added.get(&(t, e)) {
-                return Some(p);
+                return p;
             }
             let el = &self.outlined(t).elems[e.index()];
             let d = self.dast;

@@ -1282,7 +1282,7 @@ fn rarely_seen_messages_send_their_values() {
     }
     assert_eq!(
         args(
-            r#"<section name="s"/><repeat for="1 2" valueName="v"><callAction target="$s" actionName="addChildren"><p>b</p></callAction></repeat>"#,
+            r#"<section name="s"/><repeat for="1 2" valueName="v"><callAction target="$s" actionName="addChildren"><p>$v</p></callAction></repeat>"#,
             "cells-action-unsupported"
         ),
         pairs(&[("action", "addChildren")])

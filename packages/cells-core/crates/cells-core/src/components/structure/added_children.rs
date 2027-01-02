@@ -37,8 +37,7 @@ component! {
     planner: Plan(plan),
 }
 
-/// What the log writes for an addition of the adder of place `digit`
-/// among its target's: a character that is no white space.
+/// What the log writes for an addition of the adder of `digit`: a character that is no white space.
 pub(crate) fn log_char(digit: u32) -> char {
     let at = if digit < 75 { 0x30 } else { 0x4E00 };
     char::from_u32(at + digit).unwrap_or('0')
@@ -51,7 +50,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ComponentType::AddedChildren);
     let empty = ctx.intern("");
     let (logged, num_added) = match ctx.added_part() {
-        None => (false, Wire::param(param::ADDED, 0.0)),
+        // `Children` is said of an iteration, never of an element.
+        None | Some(AddedPart::Children { .. }) => (false, Wire::param(param::ADDED, 0.0)),
         Some(AddedPart::Outer { gated }) => (gated, Wire::param(param::ADDED, 0.0)),
         Some(AddedPart::Gate { digit, log }) => {
             let log = wiring.hidden(Source::reference(log));

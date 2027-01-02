@@ -150,6 +150,10 @@ pub(crate) enum ScopeConst {
     /// a copy with state's state, where an extend would alias the port
     /// (ADR 0056). A seed, not a binding.
     SeedOf(Arg),
+    /// [`Self::SeedOf`] the argument, or the value of the own port where
+    /// that names nothing: what is added to a copy with state after it was
+    /// made has no counterpart in its source.
+    SeedOr(Arg, Port),
 }
 
 /// A dataflow expression over ports: an alias, an operator, a lowered math

@@ -581,8 +581,20 @@ impl Document {
     /// The component `comp`'s `target` names ([`ActionView::target`]).
     fn target_of(&self, comp: CompIdx) -> Option<CompIdx> {
         let shown = std::iter::successors(Some(comp), |&c| self.referent(c));
-        let named = (shown.take(64)).find(|&c| self.components.targets(c).next().is_some())?;
-        (self.components.targets(named)).find(|&t| self.shown_to_copy(t))
+        // One an index from cells chooses (`$r[$i].t`), as it is now.
+        let chosen = |c: CompIdx| {
+            (self.components.chosen_links.iter())
+                .filter(move |&&(of, attr, _)| {
+                    let attributes = self.component_type(of).def().attributes;
+                    of == c && attributes[attr as usize].kind == AttrKind::Component
+                })
+                .map(|(.., chosen)| chosen)
+        };
+        let named = (shown.take(64))
+            .find(|&c| self.components.targets(c).next().is_some() || chosen(c).next().is_some())?;
+        (self.components.targets(named))
+            .chain(chosen(named).filter_map(|chosen| self.chosen_now(chosen)))
+            .find(|&t| self.shown_to_copy(t))
     }
 
     /// The action of `comp`'s type called `name`, matched without regard

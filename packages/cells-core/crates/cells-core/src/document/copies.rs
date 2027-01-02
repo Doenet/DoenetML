@@ -47,6 +47,16 @@ impl Built {
                 }
             }
         }
+        // One seeded from another of its own (`ScopeConst::SeedOr`) takes
+        // what that one takes.
+        for copy in &mut out {
+            for k in 0..copy.seeds.len() {
+                let own = (copy.seeds.iter()).find(|&&(cell, _)| cell == copy.seeds[k].1);
+                if let Some(&(_, source)) = own {
+                    copy.seeds[k].1 = source;
+                }
+            }
+        }
         out
     }
 

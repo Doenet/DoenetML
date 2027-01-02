@@ -36,6 +36,7 @@ pub(in crate::compile) use answer::with_choices_by_reference;
 pub(crate) use condition::constant_condition;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::math_latex;
+pub(in crate::compile) use ctx::nodes_under;
 pub(crate) use ctx::reads_as_condition;
 pub(crate) use ctx::{ColumnSetting, LayoutGiven, LayoutSetting};
 pub(crate) use ctx::{HeldFunction, LIVE_PIECES, MOST_PANELS, Reached, Written};
@@ -372,16 +373,31 @@ impl<'a> Planning<'a> {
     }
 
     /// An adder a container copy cloned without its target, planned as its
-    /// original, adds as the copy's own (`clone_adder`, #6016).
+    /// original, adds as the copy's own (`clone_adder`, #6016), or nothing,
+    /// with a warning.
     fn place_cloned_adders(&mut self) {
         let ty = ComponentType::adder();
         let at = |name| ty.prop_index(name).expect("an adder's prop");
         let (count, place) = (at("added"), at("addedDigit"));
-        for (t, e, (q, digit)) in self.rd.cloned_adders() {
+        for (t, e, added) in self.rd.cloned_adders() {
             let props = &mut self.tables[t.index()].plans[e.index()].props;
-            if props.len() > count.max(place) {
-                props[count] = Source::reference(q);
-                props[place] = Source::constant(f64::from(digit));
+            if props.len() <= count.max(place) {
+                continue;
+            }
+            (props[count], props[place]) = match added {
+                Some((q, digit)) => (
+                    q.map_or_else(Source::absent, Source::reference),
+                    Source::constant(f64::from(digit)),
+                ),
+                None => (Source::absent(), Source::absent()),
+            };
+            if added.is_none() {
+                let node = self.rd.source_node(&self.clones, t, e);
+                let _ = self.ar.warn(
+                    node,
+                    "cells-action-unsupported",
+                    "a copy of this <callAction actionName=\"addChildren\"> adds components that name others copied with it, in a repeat or a case, which is not supported here, so the copy's button does nothing",
+                );
             }
         }
     }

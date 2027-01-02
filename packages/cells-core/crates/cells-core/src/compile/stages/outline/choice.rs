@@ -1953,6 +1953,12 @@ impl Outlining<'_> {
             {
                 self.settled.choices[mine.index()].follows = Some(p);
             }
+            if r.is_ok()
+                && let Some(cid) = cid
+            {
+                let source = self.settled.choices[cid.index()].at;
+                self.add_additions_again((t, e), source);
+            }
             // Shown again, not made anew: each branch's components are
             // their counterparts in the source's branch of the same
             // position (ADR 0140 decision 3, #3868).
@@ -2152,6 +2158,7 @@ impl Outlining<'_> {
             self.choice_made = Some(made);
         }
         self.add_choice(t, e, source)?;
+        self.add_additions_again((t, e), of);
         self.read_from_iteration(t, e, named);
         // As many picks as its original's, which a copy of a copy takes
         // from its own source.
@@ -2412,12 +2419,14 @@ impl Outlining<'_> {
             }
             // What several adders add has no node, and the same place in each
             // (`add_added_bodies`).
+            let again = self.added_again.get(&(ys, y)).map(|&(_, x)| x);
             let gate = self.settled.added_parts.contains_key(&(ys, y))
                 && self.settled.added_parts.contains_key(&(xs, y));
             let Some(x) = by_node
                 .get(&row.node)
                 .copied()
                 .or_else(|| gate.then_some(y))
+                .or(again)
             else {
                 continue;
             };
@@ -2427,6 +2436,20 @@ impl Outlining<'_> {
             match (&row.body, &self.outlined(xs).elems[x.index()].body) {
                 (Body::Plain, Body::Plain) => {}
                 (&Body::Repeat { template: yb }, &Body::Repeat { template: xb }) => {
+                    // What is added to it is counted where it is added.
+                    if again.is_some() {
+                        let link = self.ar.push_ref(plan.clone());
+                        let row = &mut self.outlined_mut(ys).elems[y.index()];
+                        if seed {
+                            row.copy = CopyKind::CopyWithState;
+                            self.work.clones.seeded.insert((ys, y), link);
+                        } else {
+                            row.extend = Some(link);
+                            row.cloned = true;
+                            row.copy = CopyKind::Extend;
+                        }
+                        crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
+                    }
                     let mut inner = self.ar.one_down(&plan);
                     inner.steps.push(Step::Iter(IndexPlan {
                         terms: vec![IndexTerm::Iter(0)],

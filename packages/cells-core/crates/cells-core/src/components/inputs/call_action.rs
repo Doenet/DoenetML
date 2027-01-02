@@ -30,8 +30,7 @@ component! {
         // target's `_addedChildren`'s (ADR 0138): what its `addChildren`
         // writes.
         added: by_planner { private, written_by_action },
-        // Its place among its target's adders, which the log of the additions
-        // names it by (#5416).
+        // Its digit, which the log of the additions names it by (#5416).
         addedDigit: by_planner { private, read_by_action },
         // Attributes read back as the current core shows them (ADR 0124).
         actionName: echo(""),
@@ -108,6 +107,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     if let Some(target) = attrs.target {
         ctx.called_by_an_action(target);
+        // One that adds nothing (ADR 0138): a gap, whatever its target is
+        // now.
+        if let Some(name) = attrs.actionName.as_deref().map(str::trim)
+            && name.eq_ignore_ascii_case("addChildren")
+            && ctx.added_count_ref().is_none()
+            // A reference that names nothing has its own error.
+            && (ctx.reference_type(target)?.is_some() || !ctx.ref_named_tags(target).is_empty())
+        {
+            let _ = ctx.warn_with(
+                UNSUPPORTED_ACTION,
+                &format!(
+                    "<callAction actionName=\"{name}\">: adding or removing components is not supported here, so the button does nothing"
+                ),
+                &[("action", name.to_string())],
+            );
+        }
     }
     if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
         // An entry of a list of maths is the `<math>` there (LISTS-2.6,
@@ -150,28 +165,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 &[("target", shown.clone()), ("attribute", allows.to_string())],
             );
         }
-        // An adder with a static target, and a deleter of a target the
-        // DoenetML names, act (ADR 0138); any other is a gap.
-        let acts = if name.eq_ignore_ascii_case("addChildren") {
-            ctx.added_count_ref().is_some()
-        } else {
-            name.eq_ignore_ascii_case("deleteChildren")
-        };
         if CHANGES_COMPONENTS
             .iter()
             .any(|a| a.eq_ignore_ascii_case(name))
         {
-            if acts {
-                // Planned below.
-            } else {
-                let _ = ctx.warn_with(
-                    UNSUPPORTED_ACTION,
-                    &format!(
-                        "<callAction actionName=\"{name}\">: adding or removing components is not supported here, so the button does nothing"
-                    ),
-                    &[("action", name.to_string())],
-                );
-            }
+            // Planned below.
         } else if !ty
             .def()
             .actions
@@ -264,7 +262,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         number: Wire::attr(attr::number, attrs.number).unwrap_or(Wire::absent()),
         added: ctx
             .added_count_ref()
-            .map_or_else(Wire::absent, |(p, _)| Wire::from(Source::reference(p))),
+            .and_then(|(p, _)| p)
+            .map_or_else(Wire::absent, |p| Wire::from(Source::reference(p))),
         addedDigit: ctx
             .added_count_ref()
             .map_or_else(Wire::absent, |(_, d)| Wire::constant(f64::from(d))),
@@ -283,13 +282,24 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     // One more of its children after its target's, its own character put at
     // the end of the log (ADR 0138, #5416).
     if name.eq_ignore_ascii_case("addChildren") {
-        let Some(k) = view.owner_of(Props::AT.added, ComponentType::AddedChildren, 0) else {
+        let digit = view.value(Props::AT.addedDigit);
+        if digit.is_nan() {
+            return Vec::new();
+        }
+        // Of a target in an iteration or a case, as it is now.
+        let in_target = || {
+            view.children_of(view.target()?)
+                .find(|&k| view.type_of(k) == ComponentType::AddedChildren)
+        };
+        let Some(k) =
+            (view.owner_of(Props::AT.added, ComponentType::AddedChildren, 0)).or_else(in_target)
+        else {
             return Vec::new();
         };
         let n = finite_or_zero(view.value_of(k, 0));
         if view.value_of(k, AddedProps::AT.logged) == 1.0 {
             let mut log = view.text_of_value(view.value_of(k, AddedProps::AT.addedLog));
-            log.push(log_char(view.value(Props::AT.addedDigit) as u32));
+            log.push(log_char(digit as u32));
             view.request_text_of(k, AddedProps::AT.addedLog, log);
         }
         return vec![view.request_of(k, 0, n + 1.0)];

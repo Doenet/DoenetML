@@ -195,7 +195,9 @@ impl Seal<'_> {
                         let now = match &self.view(t).plan(e).props[pi] {
                             Source::Leaf(Leaf::Const(_)) => true,
                             Source::Flow(Flow::Alias(Arg::Ref(..) | Arg::Elem(..)))
-                            | Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(_))) => {
+                            | Source::Leaf(Leaf::Scope(
+                                ScopeConst::SeedOf(_) | ScopeConst::SeedOr(..),
+                            )) => {
                                 let r = &reads[t.index()][slot];
                                 // One that lands on no typed port (an item of
                                 // an empty list, a whole pick) reads none.
@@ -543,7 +545,9 @@ impl<'s, 'a> Types<'s, 'a> {
                     PortType::Math
                 }
                 // Of the type of the port it seeds from (ADR 0056).
-                Leaf::Scope(ScopeConst::SeedOf(arg)) => self.arg_type(t, e, pi, *arg, check)?,
+                Leaf::Scope(ScopeConst::SeedOf(arg) | ScopeConst::SeedOr(arg, _)) => {
+                    self.arg_type(t, e, pi, *arg, check)?
+                }
             },
             Source::Flow(flow) => match flow {
                 // Credit, a number, a count; an operator's value, numeric

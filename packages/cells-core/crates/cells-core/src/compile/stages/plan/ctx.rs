@@ -74,7 +74,11 @@ struct Base {
 }
 
 /// `node`, and every node under it, its attributes' too, added to `out`.
-pub(super) fn nodes_under(d: &crate::dast::Dast, node: NodeId, out: &mut HashSet<NodeId>) {
+pub(in crate::compile) fn nodes_under(
+    d: &crate::dast::Dast,
+    node: NodeId,
+    out: &mut HashSet<NodeId>,
+) {
     let mut stack = vec![node];
     while let Some(n) = stack.pop() {
         if !out.insert(n) {
@@ -4293,9 +4297,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The element's reference to the count of the children it adds to
-    /// its target, an adder with a static target's, and its place among its
-    /// target's adders (ADR 0138).
-    pub(crate) fn added_count_ref(&self) -> Option<(RefId, u32)> {
+    /// its target, where a path of names reaches that, and its digit, for an
+    /// adder whose target is known (ADR 0138).
+    pub(crate) fn added_count_ref(&self) -> Option<(Option<RefId>, u32)> {
         self.p.rd.added_count_ref(&self.p.ar, self.t, self.e)
     }
 

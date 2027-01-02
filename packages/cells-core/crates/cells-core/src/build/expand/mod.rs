@@ -4486,8 +4486,13 @@ impl<'c> Builder<'c> {
                     }
                 }
                 // A copy with state's seed (ADR 0056).
-                Leaf::Scope(ScopeConst::SeedOf(arg)) => {
-                    let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
+                Leaf::Scope(ScopeConst::SeedOf(arg) | ScopeConst::SeedOr(arg, _)) => {
+                    let mut from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
+                    if let Leaf::Scope(ScopeConst::SeedOr(_, own)) = leaf
+                        && Some(from) == self.missing
+                    {
+                        from = self.slot(comp, own.index());
+                    }
                     self.seeds.push((s, from));
                     // A copy with state is made again when it is first
                     // shown (ADR 0056, decision 5).

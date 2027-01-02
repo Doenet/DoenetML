@@ -400,7 +400,9 @@ fn elem_reads(source: &Source) -> Vec<ElemId> {
         _ => None,
     };
     match source {
-        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(a))) => elem(a).into_iter().collect(),
+        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(a) | ScopeConst::SeedOr(a, _))) => {
+            elem(a).into_iter().collect()
+        }
         Source::Leaf(_) => Vec::new(),
         Source::Flow(Flow::Alias(a)) => elem(a).into_iter().collect(),
         Source::Flow(Flow::Op(_, args)) => args.iter().filter_map(elem).collect(),

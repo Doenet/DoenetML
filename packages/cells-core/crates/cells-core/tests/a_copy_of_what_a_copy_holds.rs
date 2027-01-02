@@ -46,7 +46,7 @@ fn a_copy_is_as_its_source_is_written_whenever_it_is_made() {
         for name in ["u", "more"] {
             let button = doc.resolve_path(name).unwrap();
             doc.act(button, "trigger", &[]);
-            assert_eq!(reference::check(&mut doc), None);
+            assert_eq!(reference::check(&doc), None);
         }
         let shows = format!("{0}|[{0}], [{0}]", row(2));
         assert_eq!(common::text(&doc, "p"), shows, "{of}");

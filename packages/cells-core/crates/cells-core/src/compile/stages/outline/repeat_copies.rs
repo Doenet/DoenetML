@@ -990,6 +990,7 @@ impl Outlining<'_> {
             self.outlined_mut(sub).children = kids;
         }
         self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
+        self.add_additions_again((t, e), (rt, re));
         self.link_rebuilt_iterations(t, e, p, sub, rt, re);
         Ok(())
     }

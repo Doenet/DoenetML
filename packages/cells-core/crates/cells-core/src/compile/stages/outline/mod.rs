@@ -161,9 +161,14 @@ struct Outlining<'a> {
     /// the container copy that made it, so a copy of that copy makes its
     /// clone's clone visible up to the copy's clone, not further.
     clone_stops: HashMap<(TemplateId, ElemId), ElemId>,
-    /// The adders of each `_addedChildren`, in the places its log names
-    /// them by (ADR 0138).
+    /// The adders of each `_addedChildren`, in the order of its gates
+    /// (ADR 0138).
     adders: HashMap<(TemplateId, ElemId), Vec<added::Adder>>,
+    /// Each `_addedChildren` in what was outlined again, and the one it was
+    /// outlined from.
+    added_again: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
+    /// How many adders have a digit.
+    adders_made: u32,
     /// The clones of each `_addedChildren` in an extend, which show what it
     /// holds, each with the reference to it.
     added_shown: HashMap<(TemplateId, ElemId), added::Shown>,
@@ -388,6 +393,8 @@ impl<'a> Outlining<'a> {
             over_iterations: Vec::new(),
             clone_stops: HashMap::default(),
             adders: HashMap::default(),
+            added_again: HashMap::default(),
+            adders_made: 0,
             added_shown: HashMap::default(),
             ref_copies: HashSet::default(),
             parse_holders: blank_text::parse_holders(dast),

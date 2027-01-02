@@ -261,18 +261,17 @@ pub(in crate::compile) struct Settled {
     /// children type the answer as the written-out award's would (#3705).
     pub(in crate::compile) award_sources: HashMap<(TemplateId, ElemId), ElemId>,
     /// By (template, adder), the reference an adder (a `<callAction
-    /// actionName="addChildren">` with a static target) has to the count
+    /// actionName="addChildren">` whose target is known) has to the count
     /// of the children its target's `_addedChildren` holds (ADR 0138),
-    /// and its place among the target's adders, from 0, which that one's
-    /// log names it by.
-    pub(in crate::compile) added: HashMap<(TemplateId, ElemId), (RefId, u32)>,
+    /// where a path of names reaches it, and its digit, which the log
+    /// names it by. None for a copy of one without its target, whose
+    /// children name what is copied with them and can't be read from
+    /// there: it does nothing.
+    pub(in crate::compile) added: HashMap<(TemplateId, ElemId), Option<Adds>>,
     /// By (template, element), what an `_addedChildren` is (ADR 0138, as
-    /// amended): a target's, or one gate of its iteration.
+    /// amended): a target's, or one gate of its iteration; and by
+    /// (template, `ROOT_SCOPE`), what an iteration of one holds.
     pub(in crate::compile) added_parts: HashMap<(TemplateId, ElemId), AddedPart>,
-    /// By the template of an iteration holding an adder's children, that
-    /// adder: a name they write names what it does there, not where its
-    /// target stands (COPIES-1.4, #6016).
-    pub(in crate::compile) added_by: HashMap<TemplateId, (TemplateId, ElemId)>,
     /// By (template, list), the node of the list of its own pieces a bare
     /// `copy` copies, which outlining settled as a list of its own of those
     /// pieces, its `extend` dropped (#4106).
@@ -672,12 +671,20 @@ pub(crate) enum AddedPart {
     /// Its target's: a repeat over the additions, as many as its count;
     /// with gates, each by the adder its log names.
     Outer { gated: bool },
-    /// In an iteration of the target's, the children of the adder of place
-    /// `digit` among its adders: once where the log of the target's
+    /// In an iteration of the target's, the children of the adder of
+    /// `digit`: once where the log of the target's
     /// `_addedChildren` (`log`, a reference to it) names that one at the
     /// iteration's place, else none.
     Gate { digit: u32, log: RefId },
+    /// An iteration that holds an adder's children: a name they write
+    /// names what it does where that adder stands, not where its target
+    /// does (COPIES-1.4, #6016).
+    Children { by: (TemplateId, ElemId) },
 }
+
+/// The reference an adder has to the count of what it adds, where a path
+/// of names reaches it, and its digit (`Settled::added`).
+pub(in crate::compile) type Adds = (Option<RefId>, u32);
 
 impl Settled {
     /// Add to `given`, in order, the settings that what holds a case or an

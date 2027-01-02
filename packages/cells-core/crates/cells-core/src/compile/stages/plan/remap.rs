@@ -419,7 +419,9 @@ impl<'a> Remap<'a> {
                     *p = self.reference(ar, *p);
                     *q = self.reference(ar, *q);
                 }
-                Leaf::Scope(ScopeConst::SeedOf(a)) => self.arg(ar, a),
+                Leaf::Scope(ScopeConst::SeedOf(a) | ScopeConst::SeedOr(a, _)) => {
+                    self.arg(ar, a);
+                }
                 _ => {}
             },
             Source::Flow(flow) => match flow {
@@ -597,14 +599,30 @@ impl Planning<'_> {
             let ty = self.rd.own_row(t, e).component_type;
             let mut plan = std::mem::take(&mut self.tables[t.index()].plans[e.index()]);
             let texts = self.text_ports(ty, &plan);
+            // What an adder adds after the copy was made starts as written.
+            let added = self.rd.is_added(t);
+            let mut written = Vec::new();
+            let ports = plan.props.len();
             for (k, source) in plan.props.iter_mut().enumerate() {
                 let arg = Arg::Ref(p, Sel::Port(k as u16));
                 if super::attrs::is_seeded_leaf(source) || texts.contains(&k) {
-                    *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+                    let own = Port::table(ports + written.len());
+                    let seed = match added {
+                        true => ScopeConst::SeedOr(arg, own),
+                        false => ScopeConst::SeedOf(arg),
+                    };
+                    let start = std::mem::replace(source, Source::Leaf(Leaf::Scope(seed)));
+                    if added {
+                        written.push(match start {
+                            Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
+                            start => start,
+                        });
+                    }
                 } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
                     *source = Source::alias(arg);
                 }
             }
+            plan.props.extend(written);
             self.tables[t.index()].plans[e.index()] = plan;
         }
     }

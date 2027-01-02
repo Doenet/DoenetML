@@ -81,8 +81,20 @@ Each runs as an action does, so `triggerWith`, `triggerWhen` and a
   of that target, with a gate of its own, since what it adds reads what the
   copy holds (COPIES-1.4). An extend of the button shares its source's. The
   names written in what is added are looked up from the button, not from
-  the target. A copy in another template than its target's (in a case or an
-  iteration, with the target outside) is not one yet: it adds as its
-  source does.
-- `addChildren` with a `value` (#2690) and a target named through
-  another template are not done; they keep the warning.
+  the target.
+- (Amended 2027-01-02.) The target may be in an iteration (`$r[2].t`,
+  `$r[$k].t`) or be the element of its name in each case of a conditional:
+  each such element has an `_addedChildren`, and so a count and a log, of
+  its own, and the button finds the one of its target as it is pressed, as
+  `deleteChildren` does. Each adder has one digit in the whole document, the
+  same in every log. The button may be in an iteration or a case with its
+  target outside, where everything its children name can be read from the
+  target. Where they name a component of the button's own iteration, case or
+  copy, which has no path from the target, the button does nothing, with a
+  warning, and never adds another's values. What is outlined again (a
+  repeat or a conditional in a copied container) has the additions of its
+  source's elements outlined again too (`Outlining::add_additions_again`).
+- (Amended 2027-01-02.) In a copy with state, an addition its source has
+  too starts from the source's state (COPIES-1.3); one made after the copy
+  has no counterpart, and starts as written (`ScopeConst::SeedOr`).
+- `addChildren` with a `value` (#2690) is not done; it keeps the warning.

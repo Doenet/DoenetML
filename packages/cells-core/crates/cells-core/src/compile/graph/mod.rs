@@ -2334,9 +2334,13 @@ impl<'c> Stamp<'c> {
                 }
                 // A copy with state's seed (ADR 0056): read when built,
                 // never by a tick.
-                Leaf::Scope(ScopeConst::SeedOf(arg)) => {
+                Leaf::Scope(ScopeConst::SeedOf(arg) | ScopeConst::SeedOr(arg, _)) => {
                     let (target, _) = self.arg_node(t, e, pi, *arg);
                     self.g.seeds.push((from, target));
+                    if let Leaf::Scope(ScopeConst::SeedOr(_, own)) = leaf {
+                        let (own, _) = self.arg_node(t, e, pi, Arg::Own(*own));
+                        self.g.seeds.push((from, own));
+                    }
                     self.g.copied_seeds.insert(from);
                     Def::Given(Known::of(f64::NAN))
                 }
