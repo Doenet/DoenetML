@@ -551,6 +551,27 @@ impl<'a> SourceReader<'a> {
         self.settled.entry_responses.get(&(t, r)).map(Vec::as_slice)
     }
 
+    /// How many choices choice input `x` of template `t`, one selecting
+    /// several, has, where the document reads what an answer records
+    /// by name: its response keeps the text of each chosen as an entry of
+    /// its own (`$a.submittedResponses.ci[2]`, #3706).
+    pub(in crate::compile) fn recorded_choices(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        x: ElemId,
+    ) -> Option<usize> {
+        let read = ["submittedResponses", "currentResponses"];
+        if !read.iter().any(|name| self.dast.mentions_part(name)) || !self.chooses_several(ar, t, x)
+        {
+            return None;
+        }
+        let choice =
+            |&k: &ElemId| (self.outlined(t).elems[k.index()].component_type).plays(Role::Choice);
+        let n = self.elem_children(t, x).into_iter().filter(choice).count();
+        (1..=crate::limits::MAX_VEC_IN).contains(&n).then_some(n)
+    }
+
     /// The references to a spreadsheet's places read as points that list
     /// `e` of template `t` holds, an entry each, where it extends them
     /// (`Settled::grid_point_lists`, #5253).

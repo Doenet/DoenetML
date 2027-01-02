@@ -11425,17 +11425,16 @@ impl<'a> SourceReader<'a> {
                         "responseTexts"
                     })
                 } else {
-                    self.settled
-                        .entry_responses
-                        .contains_key(&(cur_t, r))
-                        .then(|| {
-                            ty.shape().sequence_position(if submitted {
-                                "submittedEntries"
-                            } else {
-                                "responseEntries"
-                            })
+                    (self.settled.entry_responses.contains_key(&(cur_t, r))
+                        || choice && self.recorded_choices(ar, cur_t, x).is_some())
+                    .then(|| {
+                        ty.shape().sequence_position(if submitted {
+                            "submittedEntries"
+                        } else {
+                            "responseEntries"
                         })
-                        .flatten()
+                    })
+                    .flatten()
                 };
                 if choice && entry_seq.is_none() {
                     return Err(Error::NotIndexable(display.to_string()));

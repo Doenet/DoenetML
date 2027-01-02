@@ -5712,6 +5712,25 @@ impl<'a> Planning<'a> {
         // A `<mathInput list>` holding nothing: a list of none, not the
         // blank, once submitted (ANSWERS-1.2, #3706).
         let holds_list = math && self.names_list_input(t, p);
+        let chosen = self
+            .rd
+            .static_target(&self.ar, t, p)
+            .and_then(|(rt, x)| self.rd.recorded_choices(&self.ar, rt, x))
+            .zip(input_type.resolve_prop("selectedValues"));
+        let chosen: Vec<Wire> = match chosen {
+            Some((n, values)) => (1..=n)
+                .map(|k| {
+                    let mut one = live.clone();
+                    one.prop = Some(RefProp::of(input_type, values));
+                    one.entries = vec![EntryIndex {
+                        index: IndexPlan::constant(k as i64),
+                        width: 1,
+                    }];
+                    Source::reference(self.ar.push_ref(one)).into()
+                })
+                .collect(),
+            None => Vec::new(),
+        };
         let q = self.ar.push_ref(live);
         let live = if holds_list {
             self.list_responses.insert((t, r));
@@ -5744,8 +5763,7 @@ impl<'a> Planning<'a> {
         } else {
             (Source::given(0.0), Source::own(submitted_port))
         };
-        let plan = &mut self.tables[t.index()].plans[r.index()];
-        plan.props = response::Props {
+        let props = response::Props {
             response: live,
             submitted,
             value,
@@ -5755,8 +5773,22 @@ impl<'a> Planning<'a> {
                 Some(told) => Source::Leaf(Leaf::GivenText(Some(told))),
                 None => Source::absent(),
             },
+        };
+        let plan = &mut self.tables[t.index()].plans[r.index()];
+        if chosen.is_empty() {
+            plan.props = props.into_vec();
+        } else {
+            let n = chosen.len();
+            let mut w = ElemWiring::with_list(Role::Response.ty(), n);
+            w.set_sequence("responseEntries", chosen);
+            let of = |blank: Source| (0..n).map(|_| blank.clone().into()).collect();
+            w.set_sequence("submittedEntries", of(Source::Leaf(Leaf::missing_text())));
+            for name in ["responseFlags", "submittedFlags"] {
+                w.set_sequence(name, of(Source::given(crate::program::MISSING)));
+            }
+            w.set_public_sources(props);
+            (plan.props, plan.list) = w.finish();
         }
-        .into_vec();
         // A boolean input's response is a boolean where it is named
         // (`$a.currentResponses.bi`, #3688), as a boolean answer is.
         if matches!(response, ResponseKind::Boolean(_)) {

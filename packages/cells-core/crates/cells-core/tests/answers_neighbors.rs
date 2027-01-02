@@ -217,3 +217,25 @@ fn a_name_in_a_copy_is_its_own_not_an_inner_copys() {
         }
     }
 }
+
+/// An entry of what a choice input selecting several records is the text of
+/// that choice, live and as submitted, beside awards too (#3706).
+#[test]
+fn an_entry_of_a_choice_inputs_record_is_a_choice() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><choiceInput name="ci" selectMultiple><choice>x, y</choice><choice>y</choice><choice>z</choice></choiceInput><award><when>true</when></award></answer><p name="p">$a.currentResponses.ci[1] | $a.submittedResponses.ci[1] | $a.submittedResponses.ci[2] | $a.submittedResponses.ci</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿ | ＿ | ＿ | ＿");
+    let (a, ci) = (
+        doc.resolve_path("a").unwrap(),
+        doc.resolve_path("ci").unwrap(),
+    );
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    assert_eq!(doc.rendered_text(p), "x, y | ＿ | ＿ | ＿");
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "x, y | x, y | z | x, y, z");
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    assert_eq!(doc.rendered_text(p), "y | x, y | z | x, y, z");
+}
