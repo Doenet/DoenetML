@@ -1,6 +1,6 @@
 //! A math extending a text is the first to read it as math, so what it
 //! writes of how says so (REFERENCES-1.9, #5970); on an extend of a math
-//! each such attribute is an error.
+//! or of a math input each such attribute is an error.
 
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
@@ -51,6 +51,10 @@ fn an_extend_of_a_math_says_nothing_of_how_it_is_read() {
             assert_eq!(text(&doc, "p"), "|", "{source}");
         }
     }
-    let fine = r#"<mathInput name="i"/><mathInput extend="$i" splitSymbols="false"/><math name="m">xy</math><math copy="$m" splitSymbols="false"/>"#;
+    // Nor does an extend of a math input, the same input again; one bound
+    // to it, and a copy, do.
+    let of_an_input = r#"<mathInput name="i"/><mathInput extend="$i" splitSymbols="false"/>"#;
+    assert_eq!(codes(&load(of_an_input).unwrap()), ["doenet-e0056"]);
+    let fine = r#"<mathInput name="i"/><mathInput bindValueTo="$i" splitSymbols="false"/><mathInput copy="$i" splitSymbols="false"/><math name="m">xy</math><math copy="$m" splitSymbols="false"/>"#;
     assert!(codes(&load(fine).unwrap()).is_empty());
 }
