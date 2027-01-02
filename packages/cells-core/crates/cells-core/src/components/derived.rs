@@ -2324,8 +2324,12 @@ pub(crate) fn matrix_line(op: u8) -> Option<bool> {
 
 /// The prop that counts the maths prop `rp` holds as one value, a list of
 /// them: an eigenDecomposition's eigenvectors, a matrix's rows or columns, a
-/// function's extrema, their locations and their values.
+/// function's extrema, their locations and their values, a derivative's
+/// variables of differentiation (#5184).
 pub(crate) fn maths_count(rp: &crate::compile::api::RefProp) -> Option<&'static str> {
+    if rp.of == ComponentType::Derivative && rp.name() == "derivVariables" {
+        return Some("numDerivatives");
+    }
     if EXTREMA_FUNCTIONS.contains(&rp.of) {
         return match &*rp.name() {
             "minima" | "minimumLocations" | "minimumValues" => Some("numMinima"),

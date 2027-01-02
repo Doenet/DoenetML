@@ -2345,8 +2345,8 @@ impl Outlining<'_> {
     }
 
     /// What `$ref` child `id` of template `t` names when that is a joined
-    /// list, or one with a `hide`, whole, or a vertex's coordinates, with
-    /// the list's type.
+    /// list, or one with a `hide`, whole, a vertex's coordinates or a
+    /// derivative's variables of differentiation, with the list's type.
     fn joined_list_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(RefId, ComponentType)> {
         let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
         if self.boxes.prior.contains(&m) {
@@ -2368,6 +2368,15 @@ impl Outlining<'_> {
                         Reader::new(self.dast, &self.settled).is_in_space(&mut self.ar, t, p);
                     let ty = whole_type(Role::MathValues.ty())?;
                     return (!space).then_some((p, ty));
+                }
+                // A derivative's variables of differentiation (#5184).
+                let plan = &self.ar.refs[p.index()];
+                if plan.entries.is_empty()
+                    && plan.prop.is_some_and(|rp| {
+                        rp.sel.derived().is_some() && &*rp.name() == "derivVariables"
+                    })
+                {
+                    return Some((p, whole_type(Role::MathValues.ty())?));
                 }
                 let x = self.names_whole(p)?;
                 let up = self.rd().template_up(t, self.ar.refs[p.index()].hops);
@@ -2463,7 +2472,7 @@ impl Outlining<'_> {
             let el = &self.outlined(t).elems[e.index()];
             if matches!(
                 el.component_type.tag(),
-                "document" | "p" | "div" | "li" | "section"
+                "document" | "p" | "span" | "div" | "li" | "section"
             ) {
                 return true;
             }
@@ -2594,7 +2603,10 @@ impl Outlining<'_> {
             // A math's `list`, its entries as a list, and its `matrixSize`
             // (#2996, #2987): a list over one reads its items.
             Some(rp) if rp.sel.derived().is_some() => {
-                matches!(&*rp.of.sel_name(rp.sel), "list" | "matrixSize")
+                matches!(
+                    &*rp.of.sel_name(rp.sel),
+                    "list" | "matrixSize" | "derivVariables"
+                )
             }
             Some(rp) => match rp.sel {
                 // A declared prop that holds an expression, also of a type
