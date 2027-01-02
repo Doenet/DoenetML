@@ -141,6 +141,6 @@ an answer that can't be built earns nothing, so its document has not full credit
 an award a repeat holds is the answer's, with its value in it: cells 149 · essential 46 · constant 38 · instrs 63 · components 24
 an award a case holds is the answer's while the case is shown, as of a submission: cells 105 · essential 27 · constant 25 · instrs 52 · components 8
 an award in the option picked is the answer's, and an extend's: cells 81 · essential 21 · constant 24 · instrs 34 · components 19
-an award whose place is not known at load is refused, not left unread: cells 23 · essential 7 · constant 12 · instrs 4 · components 3
+awards of a repeat whose count an input gives are as many as it says: cells 847 · essential 202 · constant 141 · instrs 501 · components 69
 a text and a math with nothing that compares them are false, and no warning: cells 64 · essential 22 · constant 22 · instrs 19 · components 10
 an award with an empty credit gives none, with a warning at it: cells 84 · essential 30 · constant 21 · instrs 31 · components 11

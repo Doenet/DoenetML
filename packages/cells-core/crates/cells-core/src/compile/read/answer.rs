@@ -272,6 +272,7 @@ impl SourceReader<'_> {
                     || self.answer_value_kind(t, e, el) == Some(ValueKind::Text)
                     || self.awards_typed_text(t, e, el)
                     || self.settled.answer_ref_kind.get(&(t, e)) == Some(&ValueKind::Text)
+                    || self.dast.cases_are_texts(el)
             }
         };
         Ok(text)

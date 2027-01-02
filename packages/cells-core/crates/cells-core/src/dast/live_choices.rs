@@ -268,7 +268,7 @@ impl Copier<'_> {
             let kids = [self.b.dast.children(p.holder), &[made]].concat();
             self.b.set_children(p.holder, &kids);
             let name = self.b.intern(&name);
-            let several = self.d.attr_peek(p.select, "numToSelect").is_some();
+            let several = self.d.takes_several(p.select);
             let mut places = Vec::new();
             for place in 1..=p.count {
                 let cases: Vec<NodeId> = (p.options.iter().enumerate())

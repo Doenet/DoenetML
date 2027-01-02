@@ -4671,6 +4671,7 @@ impl<'a> Planning<'a> {
         {
             Some(when) => {
                 let when = self.rd.dast.attr_children(when);
+                self.caps_live_items((t, form.e, form.e), when, &mut wiring)?;
                 let there = self.plan_condition(t, form.e, &mut wiring, when)?;
                 wiring.hidden(Source::computed(OpSpec::Mul, vec![there, holds]))
             }
@@ -4719,7 +4720,10 @@ impl<'a> Planning<'a> {
             splitSymbols: Source::absent(),
             parseScientificNotation: Source::absent(),
         });
-        self.tables[t.index()].plans[form.e.index()].props = wiring.finish().0;
+        let capped = wiring.capped().to_vec();
+        let plan = &mut self.tables[t.index()].plans[form.e.index()];
+        plan.set_capped(capped);
+        plan.props = wiring.finish().0;
         Ok(reads)
     }
 

@@ -6,7 +6,7 @@
 //! which the award's `_shownWhen` says: a condition planning reads.
 
 use super::choice_repeats::{Copier, Iteration, Unrolled};
-use super::{Dast, NodeId, NodeKind};
+use super::{Dast, NodeId, NodeKind, StrId};
 
 /// The attribute that says when an award written for one held in a case
 /// or an option is there.
@@ -241,6 +241,11 @@ impl Dast {
         (options.iter().any(|(_, items)| !items.is_empty())).then_some((count, options))
     }
 
+    /// Whether select `n` of [`Self::options_of`] takes more than one.
+    pub(super) fn takes_several(&self, n: NodeId) -> bool {
+        self.word(n, "numToSelect").is_some_and(|c| c != "1")
+    }
+
     /// Whether child `k` of an answer is a composite with an award in it,
     /// one not written as the answer's.
     pub(crate) fn unread_award_in(&self, k: NodeId) -> bool {
@@ -340,13 +345,16 @@ impl Copier<'_> {
                 self.shell(o, &[place])
             })
             .collect();
-        let select = self.shell(of, &options);
-        let (named, name) = (self.b.intern("name"), self.text(name, of));
-        // A select of several is a list of them.
-        let several = self.d.attr_peek(of, "numToSelect").is_some();
-        let holder = self.b.intern(if several { "numberList" } else { "number" });
-        let picked = self.b.element(holder, vec![(named, vec![name])], &[select]);
-        let picked = self.wrote(picked, of);
+        let named = self.b.intern("name");
+        let name = self.text(name, of);
+        // A select of several is the list of them.
+        let picked = if self.d.takes_several(of) {
+            self.shell_with(of, &options, Some((named, vec![name])))
+        } else {
+            let select = self.shell(of, &options);
+            let picked = (self.b).element(number, vec![(named, vec![name])], &[select]);
+            self.wrote(picked, of)
+        };
         let setup = self.b.intern("setup");
         let setup = self.b.element(setup, Vec::new(), &[picked]);
         self.wrote(setup, of)
@@ -354,14 +362,28 @@ impl Copier<'_> {
 
     /// Element `n` again, with its attributes and children `kids`.
     fn shell(&mut self, n: NodeId, kids: &[NodeId]) -> NodeId {
+        self.shell_with(n, kids, None)
+    }
+
+    /// [`Self::shell`], with `name` for its own.
+    fn shell_with(
+        &mut self,
+        n: NodeId,
+        kids: &[NodeId],
+        name: Option<(StrId, Vec<NodeId>)>,
+    ) -> NodeId {
         let d = self.d;
         let attrs = (d.attrs(n))
+            .filter(|&a| name.is_none() || !d.attr_name(a).eq_ignore_ascii_case("name"))
+            .collect::<Vec<_>>()
+            .into_iter()
             .map(|a| {
                 let written = (d.attr_children(a).iter())
                     .map(|&k| self.node(k, &Iteration::NONE, true))
                     .collect();
                 (d.attr_name_id(a), written)
             })
+            .chain(name)
             .collect();
         let written = self.b.element(d.str_id(n), attrs, kids);
         self.wrote(written, n)

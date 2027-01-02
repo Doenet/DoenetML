@@ -3,7 +3,8 @@ a text written to its value chooses the choice it names: cells 54 · essential 1
 none chosen at first; a request naming a choice lands: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
 a sort and a shuffle among the choices order them: cells 66 · essential 13 · constant 38 · instrs 15 · components 12
 a group's choices are the input's, in its place: cells 44 · essential 7 · constant 29 · instrs 8 · components 8
-a group with an attribute, one in a shuffle and a module among the choices are refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 4
+a group with an attribute among the choices is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+a group in a shuffle and a module among the choices give theirs: cells 49 · essential 10 · constant 27 · instrs 12 · components 9
 a bare reference to a choice among the choices adds none, with a warning: cells 36 · essential 7 · constant 23 · instrs 6 · components 8
 a request naming no choice is refused: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
 an infinite request is dropped: cells 33 · essential 6 · constant 20 · instrs 7 · components 6

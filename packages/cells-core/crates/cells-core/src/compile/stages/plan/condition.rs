@@ -346,6 +346,28 @@ struct ChosenTexts {
 /// Planning, conditions: comparisons and boolean operators over math, as hidden
 /// ports of the element. Never reads another element's plan (ADR 0029).
 impl<'a> Planning<'a> {
+    /// Where `nodes` is the condition of the first iteration written of a
+    /// repeat of choices or awards whose count changes (#3694), that count is
+    /// one of a collection as many as the iterations written are read of.
+    pub(super) fn caps_live_items(
+        &mut self,
+        (t, e, scope): (TemplateId, ElemId, ElemId),
+        nodes: &[NodeId],
+        wiring: &mut ElemWiring,
+    ) -> Result<()> {
+        if let &[count, place] = nodes
+            && let Some(most) = self.rd.dast.live_choice_macro(count)
+            && self.rd.dast.str(place).trim() == ">= 1"
+        {
+            let value = (self.rd).value_children(&mut self.ar, t, scope, vec![count])?;
+            let text = super::attrs::TextRead::default();
+            let count = self.plan_value_children(t, e, scope, &value, text)?;
+            let count = wiring.hidden(count);
+            wiring.caps(count, most, most);
+        }
+        Ok(())
+    }
+
     /// A condition as hidden ports of element `e`; returns the port holding
     /// 1 or 0. Comparisons (`< <= > >= = !=`), `and`/`&&`, `or`/`||`,
     /// `not`/`!`, parentheses, `true`, `false`, and math operands; a bare

@@ -5787,8 +5787,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
-        self.caps_live_choices(nodes, wiring)?;
         let scope = self.scope_for(nodes);
+        self.p
+            .caps_live_items((self.t, self.e, scope), nodes, wiring)?;
         let mut compare = self
             .p
             .compare_attrs(self.t, scope, &self.extend_chain_nodes())?;
@@ -5801,24 +5802,6 @@ impl<'a> PlanCtx<'_, 'a> {
             self.warn_of_blank(&text);
         }
         Ok(planned)
-    }
-
-    /// Where `nodes` is the condition of the first iteration written of a
-    /// repeat of choices whose count changes (#3694), that count is one of a
-    /// collection as many as the iterations written are read of.
-    fn caps_live_choices(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<()> {
-        let d = self.p.rd.dast;
-        if let &[count, place] = nodes
-            && let Some(most) = d.live_choice_macro(count)
-            && d.str(place).trim() == ">= 1"
-        {
-            let scope = self.scope_for(nodes);
-            let value = (self.p.rd).value_children(&mut self.p.ar, self.t, scope, vec![count])?;
-            let count = self.value_of(&value)?;
-            let count = wiring.hidden(count);
-            wiring.caps(count, most, most);
-        }
-        Ok(())
     }
 
     /// The element's node, then, along its chain of extends, each

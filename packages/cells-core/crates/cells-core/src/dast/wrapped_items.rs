@@ -60,19 +60,25 @@ const TEXTS: [&str; 6] = [
     "yLabel",
 ];
 
-/// What else an element of `tag` looks for among its children.
+/// The values one of which an element may look for.
+const VALUES: [&str; 4] = ["math", "text", "number", "boolean"];
+
+/// What else an element of `tag` looks for among its children. What reads
+/// its content as it is written there (a `<text>`, a `<list>`, a `<math>`)
+/// looks for nothing.
 fn looks_for(tag: &str) -> &'static [&'static str] {
     match tag {
         "triggerSet" => &["updateValue", "callAction"],
-        "answer" | "award" | "mathInput" | "textInput" | "slider" | "text" | "choice" | "list"
-        | "boolean" | "when" => &["math", "text", "number", "boolean"],
+        "answer" | "award" | "mathInput" | "textInput" => &VALUES,
         "function"
         | "derivative"
         | "extractMathOperator"
         | "substitute"
         | "solveEquations"
-        | "subsetOfReals" => &["math", "number", "function"],
-        "slopeField" | "vectorField" | "piecewiseFunction" | "regionBetweenCurves" => &["function"],
+        | "subsetOfReals"
+        | "slopeField"
+        | "vectorField" => &["math", "number", "function"],
+        "piecewiseFunction" | "regionBetweenCurves" => &["function"],
         "intersection" | "constrainTo" | "attractTo" => &[
             "line",
             "ray",
@@ -120,7 +126,9 @@ impl Dast {
             for &k in self.children(n) {
                 let from = kids.len();
                 let more = looks_for(self.str(n));
-                if self.parts_of(k, n, more, false, &mut named, &mut kids) && kids.len() > from {
+                if self.parts_of(k, n, more, false, &mut named, &mut kids)
+                    && self.stand_alone(&kids[from..])
+                {
                     found = true;
                     continue;
                 }
@@ -140,6 +148,19 @@ impl Dast {
         out
     }
 
+    /// Whether `parts`, what one wrapper gives, may stand in its place: of
+    /// values, one alone, as a group of several is one item (LISTS-2.5).
+    fn stand_alone(&self, parts: &[Part]) -> bool {
+        match parts {
+            [] => false,
+            [_] => true,
+            _ => parts.iter().all(|p| match p {
+                Part::Same(k) | Part::Again(k) => !VALUES.contains(&self.str(*k)),
+                _ => true,
+            }),
+        }
+    }
+
     /// Adds the parts wrapper `k` in `n` gives to `out`, `again` where a
     /// reference gives them. Whether it is a settled one that holds parts
     /// alone.
@@ -153,6 +174,9 @@ impl Dast {
         out: &mut Vec<Part>,
     ) -> bool {
         if self.kind(k) == NodeKind::Macro {
+            if self.reads_references(n) {
+                return false;
+            }
             return self.named_by(k, n, named).is_some_and(|of| {
                 if TEXTS.contains(&self.str(of)) {
                     let linked = self.str(of) != "title";
@@ -160,9 +184,7 @@ impl Dast {
                         true => Part::Linked(k, of),
                         false => Part::Again(of),
                     });
-                    return self.takes(n, self.str(of))
-                        && !self.is_value(n)
-                        && (linked || self.is_written_again(of));
+                    return self.takes(n, self.str(of)) && (linked || self.is_written_again(of));
                 }
                 matches!(self.str(of), "group" | "module")
                     && self.attrs(of).all(|a| self.is_attr(a, "name"))
@@ -190,7 +212,10 @@ impl Dast {
             // As its parent has it, where planning does not copy it there.
             let here = PARTS.contains(&tag) && !self.is_copied_when_planned(tag);
             let cell = tag == "cell" && self.is_attr(a, "copy") && !self.is_table_row(n);
-            if (here || cell) && self.is_written_again(of) {
+            if (here || cell)
+                && self.is_written_again(of)
+                && self.children(k).iter().all(|&c| self.is_layout(c))
+            {
                 out.push(Part::Copy(k, of));
                 return true;
             }
@@ -204,11 +229,9 @@ impl Dast {
                 .settled_branch(k)
                 .is_some_and(|k| self.all_parts(k, n, more, again, named, out)),
             "repeat" | "repeatForSequence" if !again && self.str(n) != "answer" => {
-                // What reads a list takes a repeat's values as its own.
-                let more = match self.str(n) {
-                    "award" | "text" | "choice" | "list" | "boolean" | "when" => &[],
-                    _ => more,
-                };
+                // An award compares with a list of what a repeat of values
+                // gives.
+                let more = if self.str(n) == "award" { &[] } else { more };
                 let items: Vec<&str> = PARTS.iter().chain(more).copied().collect();
                 match self.unrolled(k, &items) {
                     Some(r) if !r.is_empty() => {
@@ -237,8 +260,8 @@ impl Dast {
                 return true;
             }
             let tag = self.str(c);
-            let part =
-                self.kind(c) == NodeKind::Element && (PARTS.contains(&tag) || more.contains(&tag));
+            let part = self.kind(c) == NodeKind::Element
+                && (PARTS.contains(&tag) && self.takes(n, tag) || more.contains(&tag));
             match (part, again) {
                 (true, false) => out.push(Part::Same(c)),
                 (true, true) if self.is_written_again(c) => out.push(Part::Again(c)),
@@ -261,10 +284,10 @@ impl Dast {
             return None;
         }
         let tag = TEXTS.iter().find(|&&t| t == self.str(labels[0]))?;
-        // With no title an element has one of its own.
-        let whole = *tag != "title" || self.str(k) == "select" || self.always(k);
+        // A title is found in a case, and a short description in an option.
+        let found = *tag == "title" || *tag == "shortDescription" && self.str(k) == "select";
         let same = labels.iter().all(|&l| self.str(l) == *tag);
-        (whole && same && self.takes(n, tag)).then_some(*tag)
+        (!found && same && self.takes(n, tag)).then_some(*tag)
     }
 
     /// Whether each branch of wrapper `k` holds one [`TEXTS`] part with no
@@ -296,7 +319,11 @@ impl Dast {
         if !TEXTS.contains(&tag) {
             return true;
         }
-        let owner = matches!(
+        // One written in `n` itself is found before one in a wrapper.
+        if tag == "title" && self.children(n).iter().any(|&k| self.is_tag(k, tag)) {
+            return false;
+        }
+        if matches!(
             self.str(n),
             "graph"
                 | "matching"
@@ -312,18 +339,21 @@ impl Dast {
                 | "legend"
                 | "answer"
                 | "triggerSet"
-        );
-        owner
-            || ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
-                ty.is_graphical() || TEXTS.iter().any(|t| ty.prop_index(t).is_some())
-            })
+        ) {
+            return true;
+        }
+        let Some(ty) = ComponentType::from_tag(self.str(n)) else {
+            return false;
+        };
+        let has = |p: &str| ty.prop_index(p).is_some();
+        (ty.is_graphical() || TEXTS.iter().any(|t| has(t))) && (ty.is_input() || !has("value"))
     }
 
-    /// Whether `n` is a value, which shows what a reference in it names.
-    fn is_value(&self, n: NodeId) -> bool {
+    /// Whether `n` reads what a reference in it names as its content.
+    fn reads_references(&self, n: NodeId) -> bool {
         matches!(
             self.str(n),
-            "text" | "math" | "number" | "boolean" | "m" | "label"
+            "point" | "curve" | "vector" | "function" | "label" | "line" | "angle"
         )
     }
 
@@ -422,7 +452,7 @@ impl Dast {
         };
         if self.str(k) == "select" {
             let [option] = held[..] else { return None };
-            return (unnamed(k, "name") && self.str(option) == "option" && unnamed(option, "name"))
+            return (unnamed(k, "") && self.str(option) == "option" && unnamed(option, ""))
                 .then_some(option);
         }
         let holds = |n: NodeId| match self.word(n, "condition")? {
@@ -430,7 +460,7 @@ impl Dast {
             x if x.eq_ignore_ascii_case("false") => Some(false),
             _ => None,
         };
-        if !unnamed(k, "name") {
+        if !unnamed(k, "") {
             return None;
         }
         // The parser writes an `<else>` as a case of no condition.
