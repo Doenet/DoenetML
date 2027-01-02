@@ -4280,12 +4280,44 @@ fn described_by_answer(d: &Dast, names: &Names) -> crate::fx::HashSet<NodeId> {
 /// one a reference names: gathered once for a document, when first asked,
 /// so a lookup scans no elements.
 #[derive(Default)]
-pub(crate) struct Names(std::cell::OnceCell<Vec<NodeId>>);
+pub(crate) struct Names {
+    named: std::cell::OnceCell<Vec<NodeId>>,
+    parents: std::cell::OnceCell<Vec<NodeId>>,
+}
 
 impl Names {
     /// The one element named `name`; None where none or several are.
     pub(crate) fn only(&self, d: &Dast, name: &str) -> Option<NodeId> {
-        let named = self.0.get_or_init(|| {
+        match self.all(d, name) {
+            &[n] => Some(n),
+            _ => None,
+        }
+    }
+
+    /// The element a `$name` written at `from` names (REFERENCES-1.5): of
+    /// those of the name, the one in the nearest element around `from` that
+    /// holds any. None where none is, or that one holds several.
+    fn seen_from(&self, d: &Dast, name: &str, from: NodeId) -> Option<NodeId> {
+        let all = self.all(d, name);
+        if all.len() < 2 {
+            return all.first().copied();
+        }
+        let parents = self.parents.get_or_init(|| parents(d));
+        let up = |n: NodeId| {
+            std::iter::successors(Some(n), |&n| {
+                Some(parents[n.index()]).filter(|&p| p != NodeId::NONE)
+            })
+        };
+        up(from).find_map(|around| {
+            let mut held = all.iter().filter(|&&n| up(n).any(|p| p == around));
+            let first = held.next()?;
+            Some(held.next().is_none().then_some(*first))
+        })?
+    }
+
+    /// The elements named `name`.
+    fn all(&self, d: &Dast, name: &str) -> &[NodeId] {
+        let named = self.named.get_or_init(|| {
             let mut all: Vec<NodeId> = NodeId::below(d.len())
                 .filter(|&n| written_name(d, n).is_some())
                 .collect();
@@ -4293,13 +4325,8 @@ impl Names {
             all
         });
         let from = named.partition_point(|&n| written_name(d, n) < Some(name));
-        let is = |k: usize| {
-            named
-                .get(k)
-                .copied()
-                .filter(|&n| written_name(d, n) == Some(name))
-        };
-        is(from).filter(|_| is(from + 1).is_none())
+        let to = named.partition_point(|&n| written_name(d, n) <= Some(name));
+        &named[from..to]
     }
 }
 
@@ -4362,7 +4389,11 @@ fn written_or_made_from<T>(
         if d.macro_has_index(m) {
             return None;
         }
-        at = names.only(d, d.strings.get(*d.macro_path(m).last()?))?;
+        // A name reached through others is the document's one of it.
+        at = match d.macro_path(m) {
+            &[name] => names.seen_from(d, d.strings.get(name), at),
+            path => names.only(d, d.strings.get(*path.last()?)),
+        }?;
     }
     None
 }
@@ -4488,7 +4519,7 @@ fn names_a(d: &Dast, names: &Names, n: NodeId, tag: &str) -> bool {
     d.kind(n) == NodeKind::Macro
         && !d.macro_has_index(n)
         && matches!(d.macro_path(n), &[name] if names
-            .only(d, d.strings.get(name))
+            .seen_from(d, d.strings.get(name), n)
             .is_some_and(|k| d.str(k) == tag))
 }
 
@@ -4499,7 +4530,7 @@ fn describes_nothing(d: &Dast, names: &Names, n: NodeId) -> bool {
         NodeKind::Macro => d
             .macro_path(n)
             .last()
-            .and_then(|&name| names.only(d, d.strings.get(name))),
+            .and_then(|&name| names.seen_from(d, d.strings.get(name), n)),
         _ => Some(n),
     };
     let written = written
@@ -4612,7 +4643,7 @@ fn blank_at_load(d: &Dast, names: &Names, m: NodeId) -> bool {
     if d.macro_has_index(m) {
         return false;
     }
-    let Some(k) = names.only(d, d.strings.get(name)) else {
+    let Some(k) = names.seen_from(d, d.strings.get(name), m) else {
         return false;
     };
     matches!(d.str(k), "textInput" | "mathInput")

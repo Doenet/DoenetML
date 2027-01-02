@@ -384,12 +384,6 @@ doenetML: |
     <section><graph name="g"><shortDescription>A</shortDescription></graph></section>
     <section><graph name="g"><shortDescription>B</shortDescription></graph><graph name="h" extend="$g"/></section>
 expect: { renders: { h: { shortDescription: B } }, accessibility: [] }
-expectedFailures:
-    cells:
-        ref: "#6017"
-        reason: "the extend is reported as having no short description"
-        fails:
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph": For accessibility, `<graph>` must either have a short description or be specified as decorative.'
 ```
 
 ```yaml case
