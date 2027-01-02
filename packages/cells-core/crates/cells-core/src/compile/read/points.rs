@@ -2046,8 +2046,34 @@ impl<'a> SourceReader<'a> {
                 None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
                     self.input_holds_a_list(ar, rt, x) == Some(true)
                         || self.list_of_a_list_input(ar, rt, x)
+                        || self.list_of_pairs_written_whole(rt, x)
                 }),
             }
+    }
+
+    /// Whether element `x` of template `t` is a list of maths an action or an
+    /// input writes as a whole (ACTIONS-1.4), so that its count follows, and
+    /// each of the maths it writes as text is a pair: a point for each.
+    fn list_of_pairs_written_whole(&self, t: TemplateId, x: ElemId) -> bool {
+        let d = self.dast;
+        let el = self.elem(t, x);
+        if !crate::components::values::over_value::is_over_value_of_values(el.component_type)
+            || el.node == NodeId::NONE
+        {
+            return false;
+        }
+        const HELD: &str = "\u{ff3f}";
+        let text: String = (d.children(el.node).iter())
+            .map(|&n| match d.kind(n) {
+                NodeKind::Text => d.str(n),
+                _ if self.is_not_content(n) => "",
+                _ => HELD,
+            })
+            .collect();
+        let pieces = crate::components::values::list::split_pieces(&text);
+        let held = |p: &str| p.trim() == HELD;
+        pieces.iter().any(|p| !held(p))
+            && (pieces.iter()).all(|p| held(p) || crate::compile::tuple_dims(p) == Some(2))
     }
 
     /// The first `n` entries of the list input, or of the list holding one,
