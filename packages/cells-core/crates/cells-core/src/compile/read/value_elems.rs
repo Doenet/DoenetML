@@ -695,7 +695,8 @@ impl SourceReader<'_> {
         let &Step::Elem(x) = plan.steps.last()? else {
             return None;
         };
-        if plan.prop.is_some() || !plan.entries.is_empty() {
+        // Most documents have no choice to look for.
+        if plan.prop.is_some() || !plan.entries.is_empty() || self.settled.choices.is_empty() {
             return None;
         }
         let (rt, _) = self.read_target(ar, t, p)?;

@@ -1349,15 +1349,23 @@ impl<'s, 'a> Types<'s, 'a> {
         let cands: Vec<(TemplateId, ElemId)> = match at {
             // A conditional read as a value is each component its cases
             // show, as the template graph has it (CHOICES-1.8).
-            Walk::Elems(cands) if plan.prop.is_none() && plan.entries.is_empty() => cands
-                .into_iter()
-                .flat_map(
-                    |(ct, ce)| match self.row(ct, ce).component_type.default_sel() {
-                        None => self.seal.shown_members(ct, ce),
-                        Some(_) => vec![(ct, ce)],
-                    },
-                )
-                .collect(),
+            Walk::Elems(cands)
+                if plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && (cands.iter()).any(|&(ct, ce)| {
+                        self.row(ct, ce).component_type.default_sel().is_none()
+                    }) =>
+            {
+                cands
+                    .into_iter()
+                    .flat_map(
+                        |(ct, ce)| match self.row(ct, ce).component_type.default_sel() {
+                            None => self.seal.shown_members(ct, ce),
+                            Some(_) => vec![(ct, ce)],
+                        },
+                    )
+                    .collect()
+            }
             Walk::Elems(cands) => cands,
             Walk::Scope(templates) => {
                 let singles = self.single_components(&templates);
@@ -1708,6 +1716,9 @@ impl<'s, 'a> Types<'s, 'a> {
             let first = types.next();
             types.all(|ty| Some(ty) == first)
         };
+        if !(out.iter()).any(|&(t, e)| self.row(t, e).component_type.stands_for_its_one()) {
+            return out;
+        }
         let mut held = out.clone();
         for m in &mut held {
             while self.row(m.0, m.1).component_type.stands_for_its_one() {
