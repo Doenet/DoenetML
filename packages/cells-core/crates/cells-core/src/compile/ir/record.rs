@@ -1824,12 +1824,12 @@ impl Reader<'_> {
             ChildrenKind::Value => {
                 let spaced = self.with_inner_blanks(kids, &content);
                 // A `<number>`'s one reference to a select of several names
-                // it whole, a list where one value is read (LISTS-1.7).
-                let number = matches!(
-                    ComponentType::from_tag(tag).and_then(ComponentType::text_kind),
-                    Some(crate::components::TextKind::Number(_))
-                );
-                let several = number
+                // it whole, a list where one value is read (LISTS-1.7), and
+                // a `<text>`'s is its picks (LISTS-1.1).
+                let kind = ComponentType::from_tag(tag).and_then(ComponentType::text_kind);
+                let number = matches!(kind, Some(crate::components::TextKind::Number(_)));
+                let text = matches!(kind, Some(crate::components::TextKind::Text(_)));
+                let several = (number || text && spaced.len() == 1)
                     && spaced
                         .iter()
                         .any(|&n| self.several_picks(ar, t, scope, n).is_some());

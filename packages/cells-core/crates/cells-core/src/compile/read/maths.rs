@@ -950,9 +950,8 @@ impl SourceReader<'_> {
     }
 
     /// The group reference `p`, planned from `t`, names, when it is a
-    /// group of several, one element with text beside it included, written
-    /// with text and elements alone, whose content is read where it is read
-    /// (PLACEMENT-1.1).
+    /// group of several, one component or reference with text beside it
+    /// included, whose content is read where it is read (PLACEMENT-1.1).
     pub(in crate::compile) fn group_of_several(
         &self,
         ar: &Arenas,
@@ -974,9 +973,11 @@ impl SourceReader<'_> {
             match c {
                 // A setup is no component of it (LISTS-2.4).
                 c if self.uncounted(gt, c) => aside = true,
-                Child::Elem(_) => elems += 1,
+                // In a copy of one, a name may be known only where the
+                // original is (`$v` of a repeat).
+                Child::Macro(_) if el.extend.is_some() && !el.cloned => return None,
+                Child::Elem(_) | Child::Macro(_) => elems += 1,
                 Child::Text(s) => text |= !self.dast.strings.get(*s).trim().is_empty(),
-                Child::Macro(_) => return None,
             }
         }
         (elems >= 2 || (elems == 1 || aside) && text).then_some((gt, ge))
@@ -1045,11 +1046,10 @@ impl SourceReader<'_> {
     }
 
     /// What reference `p`, planned from `t`, names, when it is a group of
-    /// several written with text and elements alone, as math tokens: its
-    /// text tokenized, each element a cell read through the group, and the
-    /// plans of those cells in order (PLACEMENT-1.1). None for anything
-    /// else: a group of one stands in as its component, and one holding a
-    /// reference is not read so yet.
+    /// several, as math tokens: its text tokenized, each element and each
+    /// reference to one value a cell read through the group, and the plans
+    /// of those cells in order (PLACEMENT-1.1). None for anything else: a
+    /// group of one stands in as its component.
     fn group_content_tokens(
         &self,
         ar: &mut Arenas,
@@ -1059,7 +1059,6 @@ impl SourceReader<'_> {
         let (gt, ge) = self
             .group_of_several(ar, t, p)
             .or_else(|| self.group_of_text(ar, t, p))?;
-        let plan = ar.refs[p.index()].clone();
         let el = self.outlined(gt).elems[ge.index()].clone();
         let mut toks = Vec::new();
         let mut read = Vec::new();
@@ -1068,14 +1067,25 @@ impl SourceReader<'_> {
                 Child::Text(s) => {
                     crate::compile::ir::expr::tokenize(self.dast.strings.get(s), &mut toks).ok()?;
                 }
-                Child::Elem(x) => {
-                    let row = &self.outlined(gt).elems[x.index()];
-                    if row.component_type.plays(Role::Group) || !matches!(row.body, Body::Plain) {
-                        return None;
+                Child::Elem(_) | Child::Macro(_) => {
+                    if let Child::Elem(x) = *c {
+                        let row = &self.outlined(gt).elems[x.index()];
+                        if row.component_type.plays(Role::Group) || !matches!(row.body, Body::Plain)
+                        {
+                            return None;
+                        }
                     }
-                    let mut through = plan.clone();
-                    through.steps.push(Step::Elem(x));
-                    let mut q = ar.push_ref(through);
+                    let mut q = self.part_of_group(ar, p, (gt, ge), c)?;
+                    // A reference to one value, as what is written is.
+                    if matches!(c, Child::Macro(_)) {
+                        q = self.through_groups_of_one(ar, t, q).ok()?;
+                        let kind = self.ref_value_kind(ar, t, q)?;
+                        if matches!(kind, ValueKind::List | ValueKind::Point)
+                            || self.names_a_list_value(ar, t, q)
+                        {
+                            return None;
+                        }
+                    }
                     // A boolean in it is no number (VALUES-1.4, #2854).
                     if !ar.booleans_in_math
                         && self.ref_value_kind(ar, t, q) == Some(ValueKind::Boolean)
@@ -1089,7 +1099,6 @@ impl SourceReader<'_> {
                     read.push(q);
                     toks.push(Token::Cell(q));
                 }
-                Child::Macro(_) => return None,
             }
         }
         Some((toks, read))
@@ -2465,7 +2474,7 @@ impl SourceReader<'_> {
         scope: ElemId,
         m: NodeId,
     ) -> Option<RefId> {
-        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_has_index(m) {
+        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_ends_in_index(m) {
             return None;
         }
         let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
@@ -2518,15 +2527,15 @@ impl SourceReader<'_> {
         scope: ElemId,
         m: NodeId,
     ) -> Option<Vec<RefId>> {
-        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_has_index(m) {
+        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_ends_in_index(m) {
             return None;
         }
         let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
         self.picks_of(ar, t, p, cid)
     }
 
-    /// The picks of the select that reference `p` of template `t` names, one
-    /// written where `p` is planned ([`Self::select_picks`]).
+    /// The picks of the select that reference `p` of template `t` names
+    /// whole ([`Self::select_picks`]).
     pub(in crate::compile) fn picks_written(
         &self,
         ar: &mut Arenas,
@@ -2534,13 +2543,14 @@ impl SourceReader<'_> {
         p: RefId,
     ) -> Option<Vec<RefId>> {
         let plan = &ar.refs[p.index()];
-        let &[Step::Elem(x)] = &plan.steps[..] else {
-            return None;
-        };
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let Body::Choice(cid) = self.elem(self.template_up(t, plan.hops), x).body else {
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let (rt, _) = self.read_target(ar, t, p).filter(|&(_, e)| e == x)?;
+        let Body::Choice(cid) = self.elem(rt, x).body else {
             return None;
         };
         if self.choice(cid).reactive || self.options_hold_text(cid) {
@@ -2591,7 +2601,7 @@ impl SourceReader<'_> {
             let &Step::Elem(x) = plan.steps.last()? else {
                 return None;
             };
-            let at = (self.template_up(t, plan.hops), x);
+            let at = self.read_target(ar, t, p).filter(|at| at.1 == x)?;
             let r = *self.settled.pick_repeats.get(&at)?;
             let mut q = plan.clone();
             *q.steps.last_mut()? = Step::Elem(r);
@@ -2704,26 +2714,60 @@ impl SourceReader<'_> {
             let Some(id) = self.lone_ref(rt, &el.children) else {
                 break;
             };
-            let node = self.outlined(rt).ref_children[id.index()].node;
-            p = match self.plan_ref(ar, rt, x, node) {
-                Ok(q) if !by_names => {
-                    let from = &ar.refs[p.index()];
-                    match read_from_the_end(from, &ar.refs[q.index()]) {
-                        Some(plan) => ar.push_ref(plan),
-                        None => break,
-                    }
-                }
-                Ok(q) if hops == 0 => q,
-                Ok(q) => {
-                    let mut plan = ar.refs[q.index()].clone();
-                    plan.hops += hops;
-                    ar.push_ref(plan)
-                }
+            p = match self.ref_in_group(ar, p, (rt, x), id) {
+                Ok(Some(q)) => q,
                 Err(error @ Error::NoResponse(_)) => return Err(error),
-                Err(_) => break,
+                Ok(None) | Err(_) => break,
             };
         }
         Ok(p)
+    }
+
+    /// Reference `id` written in group `x` of template `rt`, which `p`
+    /// names, as read from where `p` is. None where it can't be read from
+    /// there.
+    fn ref_in_group(
+        &self,
+        ar: &mut Arenas,
+        p: RefId,
+        (rt, x): (TemplateId, ElemId),
+        id: RefChildId,
+    ) -> Result<Option<RefId>> {
+        let node = self.outlined(rt).ref_children[id.index()].node;
+        let q = self.plan_ref(ar, rt, x, node)?;
+        let from = &ar.refs[p.index()];
+        let hops = from.hops;
+        if !from.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            let plan = read_from_the_end(from, &ar.refs[q.index()]);
+            return Ok(plan.map(|plan| ar.push_ref(plan)));
+        }
+        if hops == 0 {
+            return Ok(Some(q));
+        }
+        let mut plan = ar.refs[q.index()].clone();
+        plan.hops += hops;
+        Ok(Some(ar.push_ref(plan)))
+    }
+
+    /// Child `c` of the group of several that `p` names
+    /// ([`Self::group_of_several`]), a component or a reference, as read
+    /// from where `p` is.
+    pub(in crate::compile) fn part_of_group(
+        &self,
+        ar: &mut Arenas,
+        p: RefId,
+        at: (TemplateId, ElemId),
+        c: &Child,
+    ) -> Option<RefId> {
+        match *c {
+            Child::Elem(x) => {
+                let mut through = ar.refs[p.index()].clone();
+                through.steps.push(Step::Elem(x));
+                Some(ar.push_ref(through))
+            }
+            Child::Macro(id) => self.ref_in_group(ar, p, at, id).ok()?,
+            Child::Text(_) => None,
+        }
     }
 
     /// Reference `p` of template `t`, or, where it ends at the pick of a

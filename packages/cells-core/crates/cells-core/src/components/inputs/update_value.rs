@@ -667,6 +667,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.entry_kind(&ListEntry::Ref(*p)),
         _ => None,
     };
+    // An answer whose response's kind isn't known here, one of a select: a
+    // number written where a math is held would be no expression.
+    if kind.is_none()
+        && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some(ty) = ctx.chosen_type(*p)
+        && ty.def().machinery == Some(crate::components::Machinery::Answer)
+    {
+        return Err(crate::error::Error::Unsupported(format!(
+            "an <updateValue> of `{}`, an answer named by the select it is in: name the answer, or an input in it",
+            ctx.ref_written(*p)
+        )));
+    }
     // The coordinates as a list (`$P.xs`) take a list (ACTIONS-1.4,
     // #5419): its numbers apart by spaces (`3 4`) or commas (`3, 4`). One
     // tuple is one entry, no list of them: an error at load.

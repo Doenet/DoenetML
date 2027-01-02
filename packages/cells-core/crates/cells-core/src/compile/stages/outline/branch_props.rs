@@ -183,9 +183,8 @@ impl Outlining<'_> {
             }
             for &c in d.children(n) {
                 if d.kind(c) == NodeKind::Macro
-                    && let [name] = d.macro_path(c)
-                    && !d.macro_has_index(c)
-                    && !d.macro_written(c).contains(['.', '[', '('])
+                    && let [.., name] = d.macro_path(c)
+                    && !d.macro_ends_in_index(c)
                 {
                     let name = d.strings.get(*name).trim();
                     if !bare.iter().any(|(b, _)| **b == *name) {
@@ -539,7 +538,7 @@ impl Outlining<'_> {
         let d = self.dast;
         let names = |&m: &NodeId| {
             d.kind(m) == NodeKind::Macro
-                && !d.macro_has_index(m)
+                && !d.macro_ends_in_index(m)
                 && matches!(d.macro_path(m), [.., part] if d.strings.get(*part).trim() == name)
         };
         (0..d.len()).map(NodeId::from_index).find_map(|n| {
