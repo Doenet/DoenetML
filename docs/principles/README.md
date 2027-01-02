@@ -711,9 +711,9 @@ An `expect` has any of:
       its own `kind`, drawn by the polygon's renderer): `vertices`, `filled`, and
       `verticesMovable`, one entry per vertex, whether a reader can drag that vertex alone (it is
       drawn with a handle): none when `verticesDraggable="false"`, `fixLocation` or `fixed` holds
-      it. Which vertices of a regular polygon offer a handle is an open question
-      (#3804): each core sends the first alone (`vertexIndicesDraggable`), and no case checks
-      it. No `labelPosition`.
+      it. Only the first vertex of a regular polygon offers one, and of a polygon with
+      `rigid` or `preserveSimilarity` (polygon.rigid): each core sends it alone
+      (`vertexIndicesDraggable`). No `labelPosition`.
     - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
       fill and no `labelPosition`.
     - An `<angle>`'s, `kind: angle`, which has no `movable`, as a reader never drags one: `vertex`;
@@ -929,8 +929,8 @@ An `expect` has any of:
       text (its title, with its name and number where they are drawn; a list item's marker, `1.`,
       then its title); `depth`, its heading's level; `boxed` (a collapsible division is drawn in a
       box too); `collapsible`; and `open` (a division that isn't collapsible is always open). A
-      `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (a solution's
-      "Solution", a hint's title, else "Hint") and `open`. A `<givenAnswer>` is a solution headed "Answer".
+      `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (its title,
+      else "Solution" or "Hint") and `open`. A `<givenAnswer>` is a solution, headed "Answer" with no title.
 
   Outside a graph, `renders` also describes the rows an `<orbitalDiagram>` draws
   (`orbitalDiagrams.ts`, beside `graphics.ts`), `kind: orbitalDiagram`: `orbitals`, its rows whole,

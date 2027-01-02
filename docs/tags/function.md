@@ -2721,9 +2721,12 @@ expect: { showsOf: [{ name: p, shows: "(500, 0), (500, 0), (500, 0), (500, 0)" }
 
 **Statement.** On a domain with two ends, `$f.globalMaximum` is the point `(x, y)` where the
 function's value is greatest, and `$f.globalMinimum` where it is least, an end the domain includes
-among the points. When there is none, it is a blank (VALUES-2.3), whatever the reason: the value
+among the points. Where several places share that value, as the maxima of a `cos(x)` or every place
+of a constant do, it is at one of them, whichever a core finds, and a case checks only the value.
+When there is none, it is a blank (VALUES-2.3), whatever the reason: the value
 nears a bound only at an end the domain leaves out, or as `x` grows, or it has no bound, as `x^2`
-has no greatest value. All four are a blank for a function with no value on its domain.
+has no greatest value. All four are a blank for a function with no value on its domain, and for a
+function of two or more variables, for which they aren't worked out.
 `$f.globalSupremum` and `$f.globalInfimum` are the bounds themselves: the greatest and least values
 where there are such, and otherwise that end and the value neared there.
 `$f.globalMaximum[1]` is its `x` and `$f.globalMaximum[2]` its `y`. A function through points,
@@ -2767,6 +2770,29 @@ expectedFailures:
         fails:
             - "after the load: s shows"
             - "after the load: u shows"
+```
+
+```yaml case
+name: where several places share the greatest value, it is given, at one of them
+doenetML: |
+    <setup><function name="f" domain="[0,20]">cos(x)</function><function name="k">3</function></setup>
+    <p name="p">$f.globalMaximumValue $f.globalMinimumValue|$k.globalMaximumValue $k.globalMinimumValue</p>
+expect: { showsOf: [{ name: p, shows: "1 -1|3 3" }] }
+```
+
+```yaml case
+principle: VALUES-2.3
+name: of a function of two variables, a blank
+doenetML: |
+    <setup><function name="f" variables="x y">x^2+y^2</function><function name="e" variables="x y" domain="[0,1] [0,1]">x+y</function></setup>
+    <p name="p">$f.globalMinimum|$f.globalMaximum|$e.globalMinimum|$e.globalSupremum|$e.globalInfimumValue</p>
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }] }
+expectedFailures:
+    js:
+        ref: "#5999"
+        reason: "nothing is shown, not a blank"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ```yaml case

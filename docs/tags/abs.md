@@ -6,8 +6,7 @@ check it, run on the JavaScript core and the cells core.
 
 What it shares with the other operators on one value is the principles': given a list, it applies
 to each entry (LISTS-1.9); a blank is kept as a part of a math (VALUES-2.3); an input bound to it
-writes back the value it shows (INTERACTION-2.3). What it writes back when asked for an
-expression with no numerical value is not stated yet, nor what it is of `-Infinity` (#3501).
+writes back the value it shows (INTERACTION-2.3). What it is of `-Infinity` is not stated yet (#3501).
 
 ## The value
 
@@ -49,7 +48,9 @@ expect: { shows: "[|＿|]" }
 
 **Statement.** A change that asks an abs for a negative value writes `0`, the nearest value an abs
 can give. Asked for a value of 0 or more, it writes that value, the sign of its content not kept
-(INTERACTION-2.3).
+(INTERACTION-2.3). Asked for an expression with no numerical value, it writes that expression, so that it shows it with the
+bars: asked for `x` it shows `|x|`, and asked for `|y|`, `|y|`. It is the same whether its content is a number or an
+expression when it is asked, and whether that is written in it or comes from a reference.
 
 ```yaml case
 principle: INTERACTION-2.3
@@ -81,4 +82,33 @@ steps:
       name: P
       to: [5, 2]
       expect: { shows: "5[graph: point]5 ( 5, 2 )" }
+```
+
+```yaml case
+principle: INTERACTION-2.3
+name: an input bound to an abs takes an expression, shown with the bars, whatever the abs held
+doenetML: |
+    <setup><math name="m">-3</math><math name="k">x</math><abs name="a">$m</abs><abs name="b">$k</abs><abs name="c">x</abs></setup>
+    <mathInput name="i">$a</mathInput><mathInput name="j">$b</mathInput><mathInput name="h">$c</mathInput><p name="p">$a, $m; $b, $k; $c</p>
+expect: { showsOf: [{ name: p, shows: "3, -3; |x|, x; |x|" }] }
+steps:
+    - { do: typeMath, name: i, value: x, expect: { showsOf: [{ name: p, shows: "|x|, x; |x|, x; |x|" }] } }
+    - { do: typeMath, name: i, value: "-1", expect: { showsOf: [{ name: p, shows: "0, 0; |x|, x; |x|" }] } }
+    - { do: typeMath, name: i, value: "-y", expect: { showsOf: [{ name: p, shows: "|-y|, -y; |x|, x; |x|" }] } }
+    - { do: typeMath, name: j, value: "|y|", expect: { showsOf: [{ name: p, shows: "|-y|, -y; |y|, y; |x|" }] } }
+    - { do: typeMath, name: j, value: "5", expect: { showsOf: [{ name: p, shows: "|-y|, -y; 5, 5; |x|" }] } }
+    - { do: typeMath, name: h, value: "-1", expect: { showsOf: [{ name: p, shows: "|-y|, -y; 5, 5; 0" }] } }
+    - { do: typeMath, name: h, value: "z", expect: { showsOf: [{ name: p, shows: "|-y|, -y; 5, 5; |z|" }] } }
+expectedFailures:
+    cells:
+        ref: "#5995, #5994"
+        reason: "an expression is refused, or replaces the abs"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 4 (typeMath): p shows'
+            - 'after step 5 (typeMath): p shows'
+            - 'after step 6 (typeMath): p shows'
+            - 'after step 7 (typeMath): p shows'
+            - 'unexpected warning cells-request-lands-nowhere'
 ```

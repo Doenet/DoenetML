@@ -142,6 +142,27 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "0.125, 0.0313, 0.00195|NaN, NaN, NaN|NaN" }] }
 ```
 
+### functionIterates.symbolic: as the function's `symbolic` says, or `forceSymbolic` and `forceNumeric`
+
+**Statement.** The iterates are symbolic or numerical as an `<evaluate>` of the function is (evaluate.symbolic): as
+the function's `symbolic` says, whatever it says with `forceSymbolic` or `forceNumeric` written. So `x/3` from 1
+gives `1/3, 1/9`, and with `forceNumeric` decimals.
+
+```yaml case
+name: of a symbolic and a numerical function, forced either way
+doenetML: |
+    <setup><function name="f">x/3</function><function name="g" symbolic="false">x/3</function></setup>
+    <p name="p"><functionIterates function="$f" initialValue="1" numIterates="2"/>|<functionIterates function="$g" initialValue="1" numIterates="2"/></p>
+    <p name="q"><functionIterates function="$f" forceNumeric initialValue="1" numIterates="2"/>|<functionIterates function="$g" forceSymbolic initialValue="1" numIterates="2"/></p>
+expect: { showsOf: [{ name: p, shows: '\frac{1}{3}, \frac{1}{9}|0.333, 0.111' }, { name: q, shows: '0.333, 0.111|\frac{1}{3}, \frac{1}{9}' }] }
+expectedFailures:
+    cells:
+        ref: "#6002"
+        reason: "neither does anything"
+        fails:
+            - 'after the load: q shows'
+```
+
 ### functionIterates.collection: it is the list of its iterates
 
 **Statement.** A `<functionIterates>` is many things, its iterates (LISTS-1.3): written in text,

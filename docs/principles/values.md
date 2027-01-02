@@ -354,7 +354,8 @@ math are one (LISTS-2.5).
 | the same, `<collect componentType="number" from="$s"/>` | shows `1/3, 3` |
 | `<mathInput name="mi"/><p name="s"><math>$mi</math></p>`, `<collect componentType="number" from="$s"/>` | shows nothing, and `5` once the reader enters 5; an info at `componentType="number"` |
 
-**Exceptions.** None. Whether infinity and a complex number are numbers is open (#3501).
+**Exceptions.** None. Whether infinity is a number is open (#3501); until what a number is has been
+decided, a complex value isn't one (number.complex).
 
 Left to the core: a math inside what a collect of numbers gathers from that reads that collect's count,
 such as `<math>$c.numItems+1</math>`. Whether it is a number doesn't depend on the count, so it isn't
@@ -861,7 +862,8 @@ a reference that names nothing now, a math that doesn't parse, an empty math inp
 yet given. A reference to what holds nothing (an empty
 list, a `<group>` or a case with nothing in it, a repeat with no iterations, a
 `<conditionalContent>` with no case shown) shows nothing instead, as where it is written
-(VALUES-1.7). It is the same in a repeat or a group as anywhere else.
+(VALUES-1.7), with no diagnostic where it is read among text, as showing nothing is often what
+the author wants. It is the same in a repeat or a group as anywhere else.
 
 **Examples.**
 | Written | Result |

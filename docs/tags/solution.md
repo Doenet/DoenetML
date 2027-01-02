@@ -67,6 +67,44 @@ doenetML: <solution name="sol"><p>s</p></solution>
 expect: { renders: { sol: { heading: Solución } } }
 ```
 
+### solution.title: a `<title>` in it is its heading
+
+**Statement.** A `<title>` in a `<solution>` is its heading, in place of "Solution", shown while it is closed as a `<hint>`'s is
+(hint.open), and isn't drawn again in its content. `$s.title` is that title, or "Solution" when it has none.
+
+```yaml case
+name: a solution is headed by its title, else Solution
+doenetML: <solution name="s"><title>Why</title><p>x</p></solution><solution name="k"><p>y</p></solution><p name="p">$s.title|$k.title</p>
+expect:
+    showsOf: [{ name: p, shows: Why|Solution }]
+    renders: { s: { heading: Why, open: false }, k: { heading: Solution, open: false } }
+steps:
+    - { do: open, name: s, expect: { shows: "x Why|Solution", renders: { s: { heading: Why, open: true } } } }
+expectedFailures:
+    cells:
+        ref: "#5995"
+        reason: "a title is drawn in the content, and there is none when it isn't written"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders s: heading'
+            - 'after the load: unexpected error doenet-e0106 at "$k.title"'
+            - 'after step 1 (open): shows'
+            - 'after step 1 (open): renders s: heading'
+            - 'after step 1 (open): unexpected error doenet-e0106 at "$k.title"'
+    js:
+        ref: "#5995"
+        reason: "a title is drawn in the content"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders s: heading'
+            - 'after the load: unexpected error doenet-e0106 at "$s.title"'
+            - 'after the load: unexpected error doenet-e0106 at "$k.title"'
+            - 'after step 1 (open): shows'
+            - 'after step 1 (open): renders s: heading'
+            - 'after step 1 (open): unexpected error doenet-e0106 at "$s.title"'
+            - 'after step 1 (open): unexpected error doenet-e0106 at "$k.title"'
+```
+
 ### solution.display-mode: the host's display mode opens every solution, or draws none
 
 **Statement.** How a host lets a reader open a solution is the host's `solutionDisplayMode`

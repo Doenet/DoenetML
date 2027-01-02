@@ -4984,8 +4984,8 @@ steps:
 **Statement.** `addControls` draws, beside the graph, inputs, sliders or both that move the objects in it, for a
 reader who can't drag. Without it a graph has none (ATTRIBUTES-1.1 states its values). Each point, vector,
 segment, circle or polygon a reader can move has one, in the order they are drawn, for the parts its own
-`addControls` names that the reader can move; `addControls="none"` leaves an object out, and so does one that
-can't be moved. An object's `controlOrder`, 1 or more, asks for that place among the controls; those with none
+`addControls` names that the reader can move; `addControls="none"` leaves an object out, and one that
+can't be moved or is hidden has none. An object's `controlOrder`, 1 or more, asks for that place among the controls; those with none
 fill the places left.
 
 ```yaml case
@@ -5001,6 +5001,28 @@ name: an object has controls for the parts it names that a reader can move
 doenetML: |
     <graph name="g" addControls><triangle vertices="(0,0) (3,0) (0,3)" addControls="center"/><polygon vertices="(5,0) (6,0) (6,1)" addControls="center"/><rectangle vertices="(0,0) (4,2)" addControls="centerWidthAndHeight" draggable="false" verticesDraggable="true"/><vector tail="(0,0)" addControls="headAndTail" tailDraggable="false">(2,3)</vector></graph>
 expect: { renders: { g: { controls: [triangle center, polygon center, rectangle widthandheight, vector headonly] } } }
+```
+
+```yaml case
+name: a hidden object has no control, and has one once it is shown
+doenetML: |
+    <booleanInput name="b" prefill="true"/><graph name="g" addControls><point hide="$b">(1,2)</point><vector tail="(0,0)" addControls="displacement">(3,4)</vector><circle hide addControls="center"/></graph>
+expect: { renders: { g: { controls: [vector displacement] } } }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { renders: { g: { controls: [point both, vector displacement] } } } }
+expectedFailures:
+    cells:
+        ref: "#5995"
+        reason: "a hidden object has a control"
+        fails:
+            - 'after the load: renders g: controls'
+            - 'after step 1 (setBoolean): renders g: controls'
+    js:
+        ref: "#5995"
+        reason: "a hidden object has a control"
+        fails:
+            - 'after the load: renders g: controls'
+            - 'after step 1 (setBoolean): renders g: controls'
 ```
 
 ```yaml case
@@ -5023,17 +5045,16 @@ expect: { renders: { g: { controls: [point both, point both, point both, vector 
 draws the graph (decided on #3250):
 - Text is painted over everything else, whatever the `layer` of either: a text, a math, a number, a label, and
   the label of an object.
-- Among texts placed at an anchor, and among the rest, a larger `layer` (0 unless written) is painted over a
-  smaller.
+- Among texts, an object's label with its object's `layer`, and among the rest, a larger `layer` (0 unless written) is
+  painted over a smaller. A `layer` may be below 0: -2 is under -1, and both are under 0.
 - In one layer, points are painted over lines, curves and shapes, whose fills are painted with them.
 - Otherwise a later one is painted over an earlier, in the order written. A function's curve, and what a repeat
   makes, come where the function or the repeat is written.
 
 Not stated yet:
-- where an object's label comes among other text;
+- where an object's label comes among other text of its layer;
 - where an image, a pegboard, a legend and the axes come among what isn't text;
-- where a button, an input, and the handles a reader drags a shape by come;
-- what a `layer` below 0 does.
+- where a button, an input, and the handles a reader drags a shape by come.
 
 The cases are under graph.prefigure-order, as a check reads the order of a picture only. None covers an
 object's label: a check doesn't say what that is painted over.
@@ -5532,6 +5553,17 @@ doenetML: <graph name="g" renderer="prefigure"><text layer="1">t</text><math>x</
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: text, text: '\(x\)' }, { kind: text, text: t }] }
+```
+
+```yaml case
+name: layers below 0 are painted under 0, a smaller one first, each in the order of any layer
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <line/><point layer="-1">(1,0)</point><circle layer="-1" filled/><polygon layer="-2" filled vertices="(-1,-1) (2,0) (1,3)"/><text>t</text><math layer="-1">x</math>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: polygon }, { kind: circle }, { kind: point }, { kind: line }, { kind: text, text: '\(x\)' }, { kind: text, text: t }] }
 ```
 
 ```yaml case
@@ -6145,8 +6177,8 @@ PreFigure has a length of its own for a slope field's marks, from how far apart 
 field's marks as solid lines that nothing shows through. So a slope field's `markLength`, a dashed or
 dotted `lineStyle` and a style definition's `lineOpacity` do nothing here, with a warning: at the attribute when
 the field has it (DIAGNOSTICS-2.1), or at the field when a style definition does. Where a unit across isn't as long as a unit
-up, `normalize` doesn't make a field's arrows as long as each other, but as long in the graph's units, with a
-warning at `normalize`.
+up, `normalize` doesn't make a field's arrows as long as each other, but as long in the graph's units, with an
+info at `normalize`: nothing in the document is wrong, and there is nothing to change in it.
 
 A field whose function isn't a formula, as one through points or a piecewise one, isn't drawn, with a
 warning at it, though a curve of such a function is (graph.prefigure-curves). Nor is a field, as a curve isn't,
@@ -6314,14 +6346,27 @@ expect:
 ```yaml case
 # Pinning: how long: the 24 pixels of markLength are an arrow's whose units across and up are as long as the
 # two scales' geometric mean, so here one across is half as long and one up twice as long.
-name: with normalize, arrows on axes of different scales are as long in the graph's units, with a warning at normalize
+name: with normalize, arrows on axes of different scales are as long in the graph's units, with an info at normalize
 doenetML: <graph name="g" renderer="prefigure" xMin="-20" xMax="20" yMin="-5" yMax="5"><vectorField normalize>(y, -x)</vectorField></graph>
 expect:
     renders:
         g:
             kind: prefigure
             draws: [{ kind: vectorField, marks: [[0, 1, [12, 0]], [-1, 0, [0, 48]], [0, 0, null]] }]
-    diagnostics: [{ level: warning, marks: normalize }]
+    diagnostics: [{ level: info, marks: normalize }]
+expectedFailures:
+    cells:
+        ref: "#5999"
+        reason: "a warning, not an info"
+        fails:
+            - 'after the load: no info at "normalize"'
+            - 'after the load: unexpected warning doenet-w0174 at "normalize"'
+    js:
+        ref: "#5999"
+        reason: "a warning, not an info"
+        fails:
+            - 'after the load: no info at "normalize"'
+            - 'after the load: unexpected warning doenet-w0174 at "normalize"'
 ```
 
 ```yaml case

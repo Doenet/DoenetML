@@ -88,7 +88,9 @@ expectedFailures:
 
 **Statement.** `$$c.f(3)` is the value at 3 of the function of the curve `c`, and the function can
 be drawn or evaluated wherever a function is. `$c.fs[1]` and `$c.fs[2]` are a parametrized curve's,
-for the horizontal and the vertical coordinate.
+for the horizontal and the vertical coordinate. Each has its own `domain` where the function has one written. With none it
+has the curve's `parMin` and `parMax` where they are written, and no domain otherwise: the range a graph shows, or the
+one a curve is drawn over unless told, is never a function's domain.
 
 ```yaml case
 name: a curve's functions evaluated, and drawn in another graph
@@ -102,6 +104,33 @@ expect:
         g: { kind: curve, passesThrough: [[-1, 1], [2, 4]] }
         h: { kind: curve, passesThrough: [[-1, 1], [2, 4]] }
     showsOf: [{ name: p, shows: "9, 4, 9, 9" }]
+```
+
+```yaml case
+name: a curve's function has its own domain, else the parMin and parMax written, else none
+doenetML: |
+    <graph>
+      <curve name="a"><function>x^2</function></curve><curve name="b" parMin="-1" parMax="1"><function>x^2</function></curve><curve name="c"><function domain="[0,3]">x^2</function></curve>
+      <curve name="d" parMin="0" parMax="2"><function domain="[0,1]">t</function><function>t^2</function></curve><curve name="k" variable="t">(t,t^2)</curve>
+    </graph>
+    <p name="p">$a.f.domain|$b.f.domain|$c.f.domain</p><p name="q">$d.fs[1].domain|$d.fs[2].domain|$k.fs[1].domain</p>
+expect:
+    showsOf:
+        - { name: p, shows: '( -\infty, \infty )|[ -1, 1 ]|[ 0, 3 ]' }
+        - { name: q, shows: '[ 0, 1 ]|[ 0, 2 ]|( -\infty, \infty )' }
+expectedFailures:
+    cells:
+        ref: "#2999"
+        reason: "the parMin and parMax written aren't its domain"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+    js:
+        ref: "#2081"
+        reason: "the domain is the range the curve is drawn over"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
 ```
 
 ### curve.function-range: `parMin` and `parMax` of a function's curve are the range it covers in its graph

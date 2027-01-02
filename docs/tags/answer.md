@@ -9340,8 +9340,9 @@ by its own answer's credit.
 
 While a container's check work is on, a check work nested in it draws no button either: the outer one takes
 its place. Where a value turns check work on or off, the buttons follow it, and no answer's credit or
-submission changes: turned off, each answer has its own button again, with its own result. What the
-container's button says when it is turned on after every answer in it was submitted is open (#3973).
+submission changes: turned off, each answer has its own button again, with its own result; turned on
+when every answer in it was submitted and hasn't been changed since, the container's button says at once what they came to (correct,
+incorrect, or partial with its percent), and otherwise that the work is to be checked.
 
 ```yaml case
 name: a paragraph's check work submits the answers in it, and only those
@@ -9378,6 +9379,32 @@ steps:
           shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
           references:
               - { ref: $d.creditAchieved, value: 1 }
+```
+
+```yaml case
+name: check work turned on once every answer in the section is submitted says what they came to
+doenetML: <booleanInput name="b"/><section name="s" sectionWideCheckWork="$b"><answer name="x">x</answer><answer name="y">y</answer></section>
+expect: {}
+steps:
+    - { do: typeMath, name: x, value: x, expect: {} }
+    - { do: submit, name: x, expect: {} }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { s: { checkWork: { state: unsubmitted } } } } }
+    - { do: setBoolean, name: b, value: false, expect: { renders: { x: { checkWork: { state: correct } } } } }
+    - { do: typeMath, name: y, value: z, expect: {} }
+    - { do: submit, name: y, expect: {} }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { s: { checkWork: { state: partial, percent: 50 } } } } }
+    - { do: setBoolean, name: b, value: false, expect: {} }
+    - { do: typeMath, name: y, value: y, expect: {} }
+    - { do: submit, name: y, expect: {} }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { s: { checkWork: { state: correct } } } } }
+expectedFailures:
+    cells:
+        ref: "#5999"
+        reason: "the button asks for the work to be checked"
+        fails:
+            - 'after step 7 (setBoolean): renders s: checkWork.state is "unsubmitted"'
+            - 'after step 7 (setBoolean): renders s: checkWork.percent'
+            - 'after step 11 (setBoolean): renders s: checkWork.state is "unsubmitted"'
 ```
 
 ```yaml case

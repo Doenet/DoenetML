@@ -25,7 +25,11 @@ or when one of their triggers fires:
   nothing (#3619). An entry the input refuses (INTERACTION-1.1) fires it too, since the reader
   entered something, and the action reads the value the input still has;
 - `triggerWhenObjectsClicked` and `triggerWhenObjectsFocused` fire when a reader clicks or focuses
-  one of the objects named.
+  one of the objects named. An `extend` of an object named is another object, alone or in an extend of its graph, so a click or a focus
+  of it fires nothing. A list or a `<sequence>` named is its entries: a click on any of them fires the action.
+  A property that is a number, a text or a boolean (`$P.x`) is a value, not an object a
+  reader could click or focus, so naming it there is an error at the reference, at load (DIAGNOSTICS-2.1), and the
+  other objects named still fire the action.
 
 A `triggerWhen` overrides a `triggerWith`, `triggerWhenObjectsClicked` or
 `triggerWhenObjectsFocused` written beside it: the
@@ -320,6 +324,74 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'no warning at "<label name=\"lab\">a label</label>"'
+```
+
+```yaml case
+name: an object named to be clicked isn't an extend of it, alone or in an extend of its graph
+doenetML: |
+    <graph name="g"><point name="t">(1,2)</point></graph><graph name="h" extend="$g"/><graph><point name="e" extend="$t"/></graph>
+    <number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/>
+expect: { references: [{ ref: $n, value: 0 }] }
+steps:
+    - { do: click, name: e, expect: { references: [{ ref: $n, value: 0 }] } }
+    - { do: click, name: h.t, expect: { references: [{ ref: $n, value: 0 }] } }
+    - { do: click, name: t, expect: { references: [{ ref: $n, value: 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5999"
+        reason: "a click on the point in the extend of its graph fires the action"
+        fails:
+            - 'after step 2 (click): $n is [1], expected 0'
+            - 'after step 3 (click): $n is [2], expected 1'
+```
+
+```yaml case
+name: a list named to be clicked fires at a click on any of its entries
+doenetML: |
+    <graph><list name="l"><point name="A">(1,2)</point><point name="B">(3,4)</point></list><point name="C">(5,6)</point></graph>
+    <number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$l"/>
+expect: { references: [{ ref: $n, value: 0 }] }
+steps:
+    - { do: click, name: B, expect: { references: [{ ref: $n, value: 1 }] } }
+    - { do: click, name: A, expect: { references: [{ ref: $n, value: 2 }] } }
+    - { do: click, name: C, expect: { references: [{ ref: $n, value: 2 }] } }
+expectedFailures:
+    js:
+        ref: "#5999"
+        reason: "a click on an entry fires nothing"
+        fails:
+            - 'after step 1 (click): $n is [0], expected 1'
+            - 'after step 2 (click): $n is [0], expected 2'
+            - 'after step 3 (click): $n is [0], expected 2'
+```
+
+```yaml case
+name: a coordinate named as an object to click is an error at it, and a click on its point sets nothing off
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <graph><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>
+    <number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$Q $P.x"/>
+expect: { references: [{ ref: $n, value: 0 }], diagnostics: &e [{ level: error, marks: $P.x }] }
+steps:
+    - { do: click, name: P, expect: { references: [{ ref: $n, value: 0 }], diagnostics: *e } }
+    - { do: click, name: Q, expect: { references: [{ ref: $n, value: 1 }], diagnostics: *e } }
+expectedFailures:
+    cells:
+        ref: "#5995"
+        reason: "no error, and a click on the point fires the action"
+        fails:
+            - 'after the load: no error at "$P.x"'
+            - 'after step 1 (click): $n is'
+            - 'after step 1 (click): no error at "$P.x"'
+            - 'after step 2 (click): $n is'
+            - 'after step 2 (click): no error at "$P.x"'
+    js:
+        ref: "#5995"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "$P.x"'
+            - 'after step 1 (click): no error at "$P.x"'
+            - 'after step 2 (click): no error at "$P.x"'
 ```
 
 ```yaml case

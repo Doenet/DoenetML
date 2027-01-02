@@ -5908,8 +5908,8 @@ was dropped, and one with `preserveSimilarity` is scaled about its center, or ab
 the point `rotateAround` names (`rotationVertex`, `rotationCenter`), and only down to where the
 dragged corner is `minShrink` from that center (INTERACTION-1.4). Dropped off the line that corner
 can move along, the corner goes to the place on it nearest to the drop. A drag that no such move can end,
-as when a corner is written from a point held in place, leaves it where it was. Which corners offer a handle is
-open (#3804), so the cases drag only the first corner and check no `verticesMovable`.
+as when a corner is written from a point held in place, leaves it where it was. Only the
+first corner of such a rectangle has a handle (polygon.rigid).
 
 ```yaml case
 name: by its first corner, a rigid rectangle is translated and one with preserveSimilarity scaled
@@ -5938,6 +5938,16 @@ steps:
       expect:
           renders:
               s: { vertices: [[-2, -2], [2, -2], [2, 2], [-2, 2]] }
+```
+
+```yaml case
+name: only the first corner of a rigid rectangle, or of one with preserveSimilarity, has a handle
+doenetML: <graph><rectangle name="a" rigid/><rectangle name="b" preserveSimilarity/><rectangle name="c"/></graph>
+expect:
+    renders:
+        a: { verticesMovable: [true, false, false, false] }
+        b: { verticesMovable: [true, false, false, false] }
+        c: { verticesMovable: [true, true, true, true] }
 ```
 
 ```yaml case

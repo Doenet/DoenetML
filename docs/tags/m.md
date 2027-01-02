@@ -21,8 +21,7 @@ viewer draws an embedded input is its renderer's, which no case reads.
 **Statement.** An `<m>` draws the LaTeX written in it as written: its commands (`\times`,
 `\cdot`, `\frac`, `\%`, `\approx`, `\mathrm`, `\left(` `\right)`, `\text{}`, `\{ \}`), and
 its commas, which in an `<m>` are LaTeX, not lists (`<intComma>` included). `$m.latex` is the LaTeX
-it draws, and `$m.text` its text, for LaTeX that reads as a math. What `$m.text` is for LaTeX that
-doesn't read as a math is open. `$m.latex` can be set, by an action or an input bound to it, where the `<m>`
+it draws, and `$m.text` its text, for LaTeX that reads as a math. For LaTeX that doesn't, `$m.text` is the LaTeX. `$m.latex` can be set, by an action or an input bound to it, where the `<m>`
 holds only LaTeX written in it, or nothing; where it holds a reference or an input beside LaTeX, it can't.
 Whether that of an `<m>` holding one reference alone, or of an `<me>`, can be set isn't stated.
 
@@ -36,6 +35,12 @@ expect: { shows: "3 4 5 \\div 2, \\frac{1}{2} \\approx 0.5, 50\\% \\mathrm{kg}, 
 name: latex is the LaTeX drawn, and text its text
 doenetML: <m name="a">\frac{1}{2} \cdot 50\%</m><m name="b">x^2+y</m><p>{$a.latex} {$b.latex} {$b.text}</p>
 expect: { shows: "\\frac{1}{2} 50\\% x^2+y {\\frac{1}{2} \\cdot 50\\%} {x^2+y} {x² + y}" }
+```
+
+```yaml case
+name: the text of LaTeX that doesn't read as a math is the LaTeX
+doenetML: <m name="a">a \approx b</m> <m name="b">\frac{a</m>|$a.text|$b.text
+expect: { shows: 'a \approx b \frac{a|a \approx b|\frac{a' }
 ```
 
 ```yaml case
@@ -257,7 +262,8 @@ expect: { shows: "a true hi \\beta" }
 **Statement.** A `<mathInput>` or a `<textInput>` written in an `<m>` is drawn in the math (how a
 `<choiceInput>` is drawn is open): while it is empty, the LaTeX has a blank in its place, and once
 it is filled, its value; cleared, it is a blank again. An inline `<choiceInput>` puts a blank in the LaTeX
-until a choice is chosen, and then that choice. `$m.latex` holds the value of each input and
+until a choice is chosen, and then that choice. One that isn't `inline` isn't drawn and puts nothing in the LaTeX, with a
+warning at it that says to add `inline` (DIAGNOSTICS-2.1). `$m.latex` holds the value of each input and
 reference in it. An `<m>` is a value (VALUES-1.5), so a hidden input or math written in it still
 takes part in it (INHERITANCE-1.12): a filled hidden input's value goes in, and an empty one leaves
 a blank, with no box drawn for it. A `<shortDescription>` in the input changes nothing drawn.
@@ -346,6 +352,20 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a choice input that isn't inline isn't drawn in an m, with a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: <m>x = <choiceInput preselectChoice="1"><choice>a</choice><choice>b</choice></choiceInput> + y</m>
+expect: { shows: "x = + y", diagnostics: [{ level: warning, marks: '<choiceInput preselectChoice="1"><choice>a</choice><choice>b</choice></choiceInput>', quotes: [inline] }] }
+expectedFailures:
+    cells:
+        ref: "#5995"
+        reason: "the choice is in the LaTeX, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<choiceInput preselectChoice=\"1\"><choice>a</choice><choice>b</choice></choiceInput>"'
+```
+
 ## As a value
 
 ### m.as-value: an `<m>` read as a math or a text is its math, and an input bound to it writes back
@@ -386,6 +406,3 @@ expect: { shows: "x^2+y\\frac{1}{2}x^2x² + y; 1/2; x²; a x² + y b" }
 These are not decided, so no case pins them:
 - **`$m.text` for LaTeX that doesn't read as a math** (`\approx`, a chain of `\div`): `text` is
   pinned only for LaTeX that reads as a math.
-- **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math, and what one that isn't `inline`
-  gives. On the JavaScript core that one isn't shown, with a warning at it (`doenet-w0125`); on the
-  cells core it is a blank, with no diagnostic.

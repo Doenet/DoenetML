@@ -30,9 +30,9 @@ names the principle:
   an `<updateValue>` (ACTIONS-1.3);
 - a number in a graph is placed at its anchor as a math is (math.anchor).
 
-What a number is beyond the clear cases (complex values, infinities, exact rationals, and which
+What a number is beyond the clear cases (infinities, exact rationals, and which
 tests such as `isNumber` a number has) is open (#3501): no statement here says what
-`<number>sqrt(-4)</number>`, `<number>1/0</number>` or `<number>re(2-4i)</number>` is.
+`<number>1/0</number>` is. That a complex value is `NaN` (number.complex) holds until that is decided.
 
 A result reads as the principle cases do: `shows` is what the document shows, and a reference
 check is a reference's exact `value`, a number at full precision. What the display settings do is
@@ -219,8 +219,7 @@ expect:
 
 **Statement.** A negative number raised to a fraction whose denominator is odd is the real root:
 `(-8)^(1/3)` is -2, `(-27)^(-2/3)` is 1/9 and `(-32)^(3/5)` is -8, as it is for a positive base
-(`8^(1/3)` is 2). What an even root of a negative number is, a complex number or `NaN`, is open
-(#3501).
+(`8^(1/3)` is 2). An even root of a negative number is complex, so it is `NaN` (number.complex).
 
 ```yaml case
 name: an odd root of a negative number is real
@@ -235,6 +234,35 @@ expect:
         - { ref: $d, value: 2 }
         - { ref: $e, value: 0.1111111111111111 }
         - { ref: $f, value: 8 }
+```
+
+### number.complex: a value that is complex is `NaN`, with a warning
+
+**Statement.** A number doesn't hold a complex value: `<number>2+3i</number>` and `<number>sqrt(-4)</number>` are
+`NaN`, and so is one that reads a math holding one, with a warning that a `<math>` can hold it, at what the
+DoenetML writes so (DIAGNOSTICS-2.2). A value that comes out real is that number, as `i^2` is -1, `abs(3+4i)` is 5
+and `re(2-4i)` is 2. This is the rule until what a number is has been decided (#3501).
+
+```yaml case
+name: a complex value is NaN with a warning, and one that comes out real is a number
+doenetML: |
+    <p name="p"><number name="a">2+3i</number>|<number name="b">sqrt(-4)</number>|<math name="m">2+3i</math>|<number name="c">$m</number></p>
+    <p name="q"><number>i^2</number>|<number>abs(3+4i)</number>|<number>re(2-4i)</number>|<number>(2+3i)-3i</number></p>
+expect:
+    showsOf: [{ name: p, shows: "NaN|NaN|2 + 3 i|NaN" }, { name: q, shows: "-1|5|2|2" }]
+    diagnostics:
+        - { level: warning, marks: '<number name="a">2+3i</number>' }
+        - { level: warning, marks: '<number name="b">sqrt(-4)</number>' }
+        - { level: warning, marks: $m }
+expectedFailures:
+    js:
+        ref: "#6002"
+        reason: "the number holds the complex value, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "<number name=\"a\">2+3i</number>"'
+            - 'after the load: no warning at "<number name=\"b\">sqrt(-4)</number>"'
+            - 'after the load: no warning at "$m"'
 ```
 
 ## How it is shown

@@ -2865,7 +2865,8 @@ expectedFailures:
 **Rule.** A diagnostic quotes a reference whole, as written, and names the author's tags and
 attributes, never internal ones. An error or a warning says why, and what to write instead or to take
 out: a warning always has such a fix (DIAGNOSTICS-2.1). Its message is how an author learns the rule,
-so it is part of the rule.
+so it is part of the rule. What a core puts in a diagnostic beside that (its code, and the names it fills the message in from) is the
+core's: the specs state its level, what it marks and, where it matters, what its message must quote.
 
 **Examples.**
 

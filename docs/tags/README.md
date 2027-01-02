@@ -235,8 +235,8 @@ content (`src/test/principles/divisions.ts`). A division's (a `<section>`, a `<p
 `<part>`, …) are `division`, its kind, the tag written (`section`, `subsection`, `problem`, `part`,
 …); `heading`, the words of
 its heading, read as `shows` reads text; `depth`, its heading's level; and `boxed`, `collapsible`
-and `open`. A solution's and a hint's are `heading` (a solution's "Solution", a hint's title, else
-"Hint") and `open`; a `<givenAnswer>` is a solution headed "Answer". A step `open` or `close` is a reader's click on the heading of a solution, a hint
+and `open`. A solution's and a hint's are `heading` (its title, else "Solution" or
+"Hint") and `open`; a `<givenAnswer>` is a solution, headed "Answer" with no title. A step `open` or `close` is a reader's click on the heading of a solution, a hint
 or a collapsible division, which opens it or closes it:
 
 ```yaml
