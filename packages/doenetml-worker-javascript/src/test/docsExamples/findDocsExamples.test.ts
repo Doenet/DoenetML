@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+    checkErrors,
     checkExpectation,
     docsFiles,
     exampleKey,
@@ -14,8 +15,10 @@ import {
     loadDocsExampleOnCells,
     readAllProperties,
 } from "./docsExamples";
+import type { ErrorRecord } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { EXPECTATION_KNOWN_FAILURES } from "./knownFailures/expectations";
+import { CORE_FAULT } from "../principles/referenceChecks";
 import { runCase } from "../principles/runCase";
 import { drawnTexts } from "../principles/spreadsheets";
 
@@ -483,6 +486,27 @@ describe("Finding the docs examples @docsExamples", () => {
             ).rejects.toThrow("marked `expect-error` but has no error");
         },
     );
+
+    it("an error that is the core's own fault fails an example, marked or not", () => {
+        const error = (code: string) =>
+            ({ type: "error", code, message: "stopped" }) as ErrorRecord;
+        for (const meta of [["expect-error"], []]) {
+            const example = {
+                file: "f.mdx",
+                line: 1,
+                lang: "doenet-example",
+                meta,
+                source: "<foo />",
+            };
+            for (const atLoad of [true, false]) {
+                expect(() =>
+                    checkErrors(example, [error("other"), error(CORE_FAULT)], {
+                        atLoad,
+                    }),
+                ).toThrow("makes the core fail");
+            }
+        }
+    });
 
     for (const core of ["js", "cells"] as CoreName[]) {
         it.skipIf(core === "cells" && process.env.DOENET_TEST_CORE === "rust")(

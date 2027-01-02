@@ -73,6 +73,7 @@ import {
 } from "./graphics";
 import {
     accessibilityInSource,
+    CORE_FAULT,
     diagnosticsInSource,
     type InjectedSource,
     type ReferenceSite,
@@ -1357,6 +1358,7 @@ async function check(
         // A diagnostic's `code` is a note of today's code: not compared.
         const i = unmatched.findIndex(
             (got) =>
+                got.code !== CORE_FAULT &&
                 got.level === want.level &&
                 got.marks === want.marks &&
                 (want.quotes ?? []).every((q) => got.message.includes(q)),
