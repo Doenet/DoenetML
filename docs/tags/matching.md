@@ -49,6 +49,20 @@ graded. `$m.numPremises` and
 hidden entry (LISTS-1.5).
 
 ```yaml case
+name: a hidden match hides its premise and its response
+principle: INHERITANCE-1.12
+doenetML: |
+    <matching name="m" shuffleOrder="false"><match hide><premise>pa</premise><response>ra</response></match><match><premise>pb</premise><response>rb</response></match></matching>
+expect: { shows: "pbrb" }
+expectedFailures:
+    cells:
+        ref: "#6023"
+        reason: "hide on a match does nothing"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
 name: the premises and responses of matches and loose ones are counted
 doenetML: |
     <matching name="m" shuffleOrder="false">
@@ -344,9 +358,6 @@ expect: { diagnostics: [] }
 
 ## Open items
 
-- **Every premise hidden**: not stated. The JavaScript core warns (`w0241`), the cells core doesn't.
-  A diagnostic that depends on a value (`hide` may be one) would be an info at load
-  (DIAGNOSTICS-2.9).
 - **What `shows` reads of the matching itself**: not stated. The JavaScript core reads its label and
   its items in the order written, the cells core its premises in the order shown, then its
   responses, without the label.
