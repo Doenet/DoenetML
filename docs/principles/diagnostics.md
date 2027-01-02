@@ -1627,9 +1627,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#5991"
-        reason: "two warnings in a spreadsheet and in a tabular, and the repeat's names the tag itself"
+        reason: "two warnings in a spreadsheet and in a tabular"
         fails:
-            - 'after the load: no warning at "<constrainToGrid/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<constrainToGrid/>"'
     js:
         ref: "#5232"
