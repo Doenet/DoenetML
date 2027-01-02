@@ -533,8 +533,11 @@ fn size_of_reference(
     // So is one that is a size but can't be used there, a share of more
     // than all the space or of nothing fixed, which `size` reports written.
     if let Some(fixed) = ctx.attr_fixed_text(name) {
-        // Arithmetic is the number it computes.
-        let computed = crate::compile::constant_math(fixed.trim()).map(|v| v.to_string());
+        // Arithmetic is the number it computes; a `%` is a unit.
+        let computed = (!fixed.contains('%'))
+            .then(|| crate::compile::constant_math(fixed.trim()))
+            .flatten()
+            .map(|v| v.to_string());
         let fixed = computed.as_deref().unwrap_or(fixed.trim());
         let warning = match read_size(fixed) {
             None => Some((
