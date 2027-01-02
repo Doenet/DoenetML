@@ -771,7 +771,14 @@ impl Built {
             if made(x) && !one && self.components.referent(x).is_none() {
                 return true;
             }
-            if below.is_some_and(made) && self.is_copy(x) {
+            // A clone of a `copy`, whose referent is that copy's own, holds
+            // clones of what the copy holds (#4558).
+            let of_a_copy = |b: CompIdx| {
+                let from = self.components.referent(b).and_then(|r| self.parent(r));
+                let to = self.components.referent(x);
+                to.is_some() && from.is_some_and(|f| self.components.referent(f) == to)
+            };
+            if below.is_some_and(|b| made(b) && (self.is_copy(x) || of_a_copy(b))) {
                 return true;
             }
             below = Some(x);

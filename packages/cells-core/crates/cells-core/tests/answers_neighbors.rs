@@ -203,3 +203,17 @@ fn a_hidden_pile_hides_its_cards() {
     cells_core::testing::request_prop(&mut doc, "b.value", 1.0);
     assert_eq!(doc.value("c", "activeCards"), Some(3.0));
 }
+
+/// A name finds the nearest in a copy that holds a copy of its own (#4558).
+#[test]
+fn a_name_in_a_copy_is_its_own_not_an_inner_copys() {
+    for tag in ["group", "module"] {
+        let doc = load(&format!(
+            r#"<{tag} name="m"><graph><point name="p" x="3" y="5"/></graph></{tag}><{tag} name="n"><graph><point name="p" x="1" y="2"/></graph><{tag} copy="$m" name="m2"/></{tag}><{tag} copy="$n" name="n2"/>"#
+        ))
+        .unwrap();
+        for (path, x) in [("n.p", 1.0), ("n2.p", 1.0), ("n2.m2.p", 3.0)] {
+            assert_eq!(doc.value(path, "x"), Some(x), "{tag} {path}");
+        }
+    }
+}
