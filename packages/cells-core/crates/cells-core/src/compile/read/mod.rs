@@ -48,7 +48,9 @@ pub(in crate::compile) use refs::{
 };
 pub(in crate::compile) mod same_as;
 mod source;
-pub(in crate::compile) use source::{is_drawn_with_a_tail, read_as_entries, written_number};
+pub(in crate::compile) use source::{
+    PanelsIn, is_drawn_with_a_tail, read_as_entries, written_number,
+};
 mod types;
 mod value_elems;
 pub(in crate::compile) mod values;

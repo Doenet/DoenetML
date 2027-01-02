@@ -2930,7 +2930,10 @@ fn run_text(
             out[1] = absolute;
         }
         SymKind::PanelLayout { n } => {
-            let n = n as usize;
+            let most = n as usize;
+            // As a cast: none of a missing count.
+            let n = (v(10) as usize).min(most);
+            out[..2 * most + 3].fill(MISSING);
             let t = texts.as_deref();
             let text = |k: usize| {
                 let x = v(k);
@@ -2947,10 +2950,10 @@ fn run_text(
                     [text(5), text(6), text(7), text(8), text(9)],
                 );
             out[..n].copy_from_slice(&widths);
-            out[n] = margins[0];
-            out[n + 1] = margins[1];
-            out[n + 2] = gap;
-            for (o, a) in out[n + 3..2 * n + 3].iter_mut().zip(valigns) {
+            out[most] = margins[0];
+            out[most + 1] = margins[1];
+            out[most + 2] = gap;
+            for (o, a) in out[most + 3..].iter_mut().zip(valigns) {
                 *o = crate::components::containers::table_layout::VALIGNS
                     .iter()
                     .position(|&v| v == a)

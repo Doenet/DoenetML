@@ -242,7 +242,7 @@ mod sbs_group {
         if (own.iter()).any(|given| matches!(given, Some(LayoutGiven::Read(_)))) {
             let own = side_by_side::own_texts(ctx, own);
             let none = own.each_ref().map(|_| Source::absent());
-            let edges = side_by_side::live_layout(ctx, &mut wiring, n, own, none)?;
+            let edges = side_by_side::live_layout(ctx, &mut wiring, n, None, own, none)?;
             wiring.set_planned(planned(reads, edges));
             return Ok(wiring);
         }

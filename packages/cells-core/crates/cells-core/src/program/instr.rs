@@ -712,14 +712,15 @@ pub enum SymKind {
     /// A side-by-side's layout for `n` panels (ATTRIBUTES-1.3, #3010):
     /// inputs 0 to 4 the texts it writes for `widths`, `width`,
     /// `margins`, `vAligns` and `vAlign`, 5 to 9 its `<sbsGroup>`'s, each
-    /// a string id, or the missing value where not written. Writes each
+    /// a string id, or the missing value where not written, and 10 how many
+    /// of the panels there are now (#5554), each past it missing. Writes each
     /// panel's width, the two margins and the gap, in percent of the row,
     /// then each panel's alignment as its place, from 1, among `middle`,
     /// `top` and `bottom` (`table_layout::panel_layout`), as the view
     /// resolves a layout written as literal text. Reads the strings and
     /// makes none.
     PanelLayout {
-        /// How many panels.
+        /// How many panels, at most.
         n: u8,
     },
     /// A tabular's layout setting where one is written with a reference
@@ -2815,7 +2816,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::TableSetting(read)) => read.n_in(),
-            OpSpec::Sym(SymKind::PanelLayout { .. }) => 10,
+            OpSpec::Sym(SymKind::PanelLayout { .. }) => 11,
             OpSpec::Sym(SymKind::ParseLength) => 1,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,

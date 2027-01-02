@@ -15,7 +15,8 @@ pub(crate) use super::read::{ValueKind, repeat_beside_points};
 pub(crate) use super::stages::plan::math_latex;
 pub(crate) use super::stages::plan::{
     ColumnSetting, Follow, HeldFunction, Inner, ItemCtx, LIVE_PIECES, LayoutGiven, LayoutSetting,
-    LineEquation, Numbers, PlanCtx, Planner, Reached, Setting, ShownBy, Together, Written,
+    LineEquation, MOST_PANELS, Numbers, PlanCtx, Planner, Reached, Setting, ShownBy, Together,
+    Written,
 };
 pub(crate) use super::stages::plan::{ListEntry, LiveCount, WrittenText};
 pub(crate) use super::stages::plan::{constant_math, is_setting_word, text_not_a_word};

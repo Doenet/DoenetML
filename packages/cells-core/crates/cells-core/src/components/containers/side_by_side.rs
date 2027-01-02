@@ -17,13 +17,16 @@ component! {
     tags: ["sideBySide"],
     flags: [container, gathered_whole],
     list_item: Panels,
-    sequence: [widths, vAligns],
+    sequence: [widths, vAligns] live [widths: panelsNow, vAligns: panelsNow],
     props {
         // Each margin, left and right, and the gap between panels, in
         // percent of the row.
         margin1: by_planner { rendered },
         margin2: by_planner { rendered },
         gapWidth: by_planner { rendered },
+        // How many panels it has now, where the cases shown or a repeat in it
+        // decide (#5554): the length of its `widths` and its `vAligns`.
+        panelsNow: by_planner { private },
         // Sizes are percents here, as the current core's always are.
         absoluteMeasurements: echo("false"),
         // The text each reads where it is written with a reference (#4032),
@@ -66,10 +69,17 @@ pub(crate) fn refuse_unreadable(ctx: &mut PlanCtx<'_, '_>) {
 
 /// Its layout from its attributes as written, else its `<sbsGroup>`'s, as
 /// the view resolves it (`view/layout.rs`): one width and alignment per
-/// panel, the margins and the gap. Panels it can't count here (a repeat
-/// with no written count, a case among its children) leave each absent.
+/// panel, the margins and the gap. Panels only a value counts, and not the
+/// way [`PlanCtx::live_panels`] does, leave each absent.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // As many as it has, or may have where the cases shown and the repeats in
+    // it decide (#5554).
     let count = ctx.panel_count();
+    let live = match count {
+        None => ctx.live_panels(),
+        Some(_) => None,
+    };
+    let count = count.or(live.as_ref().map(|live| live.most));
     refuse_unreadable(ctx);
     let mut wiring = ElemWiring::with_list(ComponentType::SideBySide, count.unwrap_or(0));
     // What it doesn't write, what it is made from writes (REFERENCES-1.5),
@@ -80,16 +90,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let own = own_layout(ctx, &mut wiring)?;
     let reads = read_props(&own);
     let Some(n) = count else {
-        wiring.set_planned(planned(reads, [(); 3].map(|()| Wire::absent())));
+        wiring.set_planned(planned(
+            reads,
+            Wire::absent(),
+            [(); 3].map(|()| Wire::absent()),
+        ));
         return Ok(wiring);
     };
     let group = LAYOUT.map(|name| ctx.group_layout(name));
     // The layout follows a reference as the document runs.
-    if (own.iter().chain(&group)).any(|given| matches!(given, Some(LayoutGiven::Read(_)))) {
+    if live.is_some()
+        || (own.iter().chain(&group)).any(|given| matches!(given, Some(LayoutGiven::Read(_))))
+    {
         let own = own_texts(ctx, own);
         let group = group.map(|given| given_source(ctx, given));
-        let edges = live_layout(ctx, &mut wiring, n, own, group)?;
-        wiring.set_planned(planned(reads, edges));
+        let now = live.map(|live| ctx.panels_now(live, &mut wiring));
+        let panels = now.map_or_else(|| Wire::constant(n as f64), Wire::own);
+        let edges = live_layout(ctx, &mut wiring, n, now, own, group)?;
+        wiring.set_planned(planned(reads, panels, edges));
         return Ok(wiring);
     }
     let [widths, width, margins, valigns, valign] = own.map(|g| g.and_then(LayoutGiven::text));
@@ -124,13 +142,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .collect();
     wiring.set_sequence("vAligns", valigns);
     let edges = [margins[0], margins[1], gap].map(Wire::constant);
-    wiring.set_planned(planned(reads, edges));
+    wiring.set_planned(planned(reads, Wire::constant(n as f64), edges));
     Ok(wiring)
 }
 
 /// Its planned props: the texts of its attributes written with a reference
-/// ([`LAYOUT`]'s order), its two margins and its gap.
-fn planned(reads: [Wire; 5], edges: [Wire; 3]) -> Planned {
+/// ([`LAYOUT`]'s order), how many `panels` it has now, its two margins and
+/// its gap.
+fn planned(reads: [Wire; 5], panels: Wire, edges: [Wire; 3]) -> Planned {
     let [widths, width, margins, valigns, valign] = reads;
     let [margin1, margin2, gap] = edges;
     Planned {
@@ -139,6 +158,7 @@ fn planned(reads: [Wire; 5], edges: [Wire; 3]) -> Planned {
         marginsRead: margins,
         vAlignsRead: valigns,
         vAlignRead: valign,
+        panelsNow: panels,
         margin1,
         margin2,
         gapWidth: gap,
@@ -193,26 +213,29 @@ fn given_source(ctx: &mut PlanCtx<'_, '_>, given: Option<LayoutGiven>) -> Source
     }
 }
 
-/// The layout of `n` panels, read as the document runs from the texts
-/// `own` and `group` give for [`LAYOUT`] (`SymKind::PanelLayout`): the
-/// `widths` and the `vAligns` of `wiring`, and the two margins and the gap.
+/// The layout of `n` panels, or of as many of them as `live` counts, read as
+/// the document runs from the texts `own` and `group` give for [`LAYOUT`]
+/// (`SymKind::PanelLayout`): the `widths` and the `vAligns` of `wiring`, and
+/// the two margins and the gap.
 pub(super) fn live_layout(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     n: usize,
+    live: Option<Port>,
     own: impl IntoIterator<Item = Source>,
     group: impl IntoIterator<Item = Source>,
 ) -> Result<[Wire; 3]> {
     // Its outputs, two a panel and three, are counted in a byte.
-    let Some(n8) = u8::try_from(n).ok().filter(|&n| n <= 126) else {
+    let Some(n8) = u8::try_from(n).ok().filter(|_| n <= MOST_PANELS) else {
         return Err(crate::error::Error::Unsupported(format!(
             "a <{}> of {n} panels whose layout is written with a reference",
             ctx.component_type().tag()
         )));
     };
-    let args: Vec<Port> = (own.into_iter().chain(group))
+    let mut args: Vec<Port> = (own.into_iter().chain(group))
         .map(|text| wiring.hidden(text))
         .collect();
+    args.push(live.unwrap_or_else(|| wiring.hidden(Source::constant(n as f64))));
     let head = wiring.hidden(Source::computed(
         OpSpec::Sym(crate::program::SymKind::PanelLayout { n: n8 }),
         args,

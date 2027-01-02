@@ -1946,9 +1946,23 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Source {
         let empty = self.p.ar.intern_literal(self.p.rd.dast, "");
         // A constant: a change while it shows none lands nowhere.
-        let empty = wiring.hidden(Source::constant(empty.to_value()));
-        // The case shown, 1-based, 0 for none: one more, to pick past the
-        // empty text.
+        let empty = Source::constant(empty.to_value());
+        self.one_of_the_case(whole, (at, k), texts, empty, wiring)
+    }
+
+    /// The one of `values`, as [`Self::text_of_the_case`]'s texts; `none`
+    /// while it shows no case.
+    fn one_of_the_case(
+        &mut self,
+        whole: &RefPlan,
+        (at, k): (TemplateId, ElemId),
+        values: Vec<Port>,
+        none: Source,
+        wiring: &mut ElemWiring,
+    ) -> Source {
+        let none = wiring.hidden(none);
+        // The case shown, 1-based, 0 for none: one more, to pick past
+        // `none`.
         let ty = self.p.rd.own_row(at, k).component_type;
         let mut choice = whole.clone();
         choice.prop = RefProp::named(ty, "choice");
@@ -1957,9 +1971,9 @@ impl<'a> PlanCtx<'_, 'a> {
             OpSpec::Add,
             vec![Arg::Ref(choice, Sel::Whole), Arg::Const(1.0)],
         ));
-        let n = texts.len() + 1;
-        let mut args = vec![pick, empty];
-        args.extend(texts);
+        let n = values.len() + 1;
+        let mut args = vec![pick, none];
+        args.extend(values);
         Source::vector(
             crate::program::VecOp::Choose {
                 n: crate::limits::byte(n),
@@ -12148,6 +12162,61 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.panels_of(self.t, self.e)
     }
 
+    /// The panels a `<sideBySide>` may have where the cases shown and the
+    /// repeats in it decide how many it has (#5554, #5540): how many at
+    /// most, and how [`Self::panels_now`] counts them. None where a case or
+    /// an iteration holds a number the compile doesn't know.
+    pub(crate) fn live_panels(&self) -> Option<LivePanels> {
+        /// The iterations read of a repeat where the load finds no more.
+        const LEAST: usize = 8;
+        let (always, held) = self.p.rd.live_panels_of(self.t, self.e)?;
+        let mut live = LivePanels {
+            most: always,
+            always,
+            counted: Vec::with_capacity(held.len()),
+        };
+        for (k, each) in held {
+            let mut caps = None;
+            live.most += match self.p.rd.own_row(self.t, k).body {
+                Body::Repeat { .. } => {
+                    let left = MOST_PANELS.saturating_sub(live.most) / each[0].max(1);
+                    let left = left.max(1);
+                    let read = self.live_cap_up_to(LEAST.min(left), left);
+                    caps = Some((read, left));
+                    read * each[0]
+                }
+                _ => each.iter().copied().max().unwrap_or(0),
+            };
+            live.counted.push(((k, each), caps));
+        }
+        (live.most <= MOST_PANELS).then_some(live)
+    }
+
+    /// How many of its `live` panels a `<sideBySide>` has now.
+    pub(crate) fn panels_now(&mut self, live: LivePanels, wiring: &mut ElemWiring) -> Port {
+        let mut now = wiring.hidden(Source::constant(live.always as f64));
+        for ((k, each), caps) in live.counted {
+            let named = RefDisplay::Spelled("(a child)".into());
+            let whole = RefPlan::made(0, vec![Step::Elem(k)], None, named);
+            let held = if let Some((read, most)) = caps {
+                let whole = self.p.ar.push_ref(whole);
+                let count = self.items_count(whole);
+                let count = count.map_or_else(Source::absent, Source::reference);
+                let count = wiring.hidden(count);
+                wiring.caps(count, read, most);
+                Source::computed_k(OpSpec::Mul, count, each[0] as f64)
+            } else {
+                let held = (each.iter())
+                    .map(|&n| wiring.hidden(Source::constant(n as f64)))
+                    .collect();
+                self.one_of_the_case(&whole, (self.t, k), held, Source::constant(0.0), wiring)
+            };
+            let held = wiring.hidden(held);
+            now = wiring.hidden(Source::computed(OpSpec::Add, vec![now, held]));
+        }
+        now
+    }
+
     /// The most panels a `held_by` among the element's children holds, an
     /// `<sbsGroup>`'s per row ([`Self::panel_count`]); none when one of the
     /// children, or of such a one's, is one it can't count or a reference.
@@ -12486,6 +12555,23 @@ pub(crate) struct HeldFunction {
     /// after it come from, told once.
     pub(crate) counts: Vec<RefId>,
 }
+
+/// The panels of a `<sideBySide>` that values count
+/// ([`PlanCtx::live_panels`]).
+pub(crate) struct LivePanels {
+    /// How many it has at most.
+    pub(crate) most: usize,
+    /// How many it always has.
+    always: usize,
+    /// Each conditional and repeat in it, with the panels of each case or of
+    /// an iteration, and of a repeat the iterations read and the most it
+    /// could be compiled to read.
+    counted: Vec<(crate::compile::read::PanelsIn, Option<(usize, usize)>)>,
+}
+
+/// The most panels a `<sideBySide>` laid out as the document runs has: the
+/// outputs of its layout, two a panel and three, are counted in a byte.
+pub(crate) const MOST_PANELS: usize = 126;
 
 /// How many iterations a piecewise function reads of a repeat whose length a
 /// value gives, where the load finds no more.

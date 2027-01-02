@@ -138,8 +138,8 @@ impl Dast {
     }
 
     /// Whether a case of `bodies` holds a value or another conditional, and
-    /// all of them hold but those, text and references. One that holds a `<text>` alone is a
-    /// text as it is.
+    /// all of them hold but those, text and references. One that holds a
+    /// `<text>` alone is a text as it is.
     fn are_texts_of_values(&self, bodies: &[NodeId]) -> bool {
         let words = |k: NodeId| {
             self.str(k) == "text"

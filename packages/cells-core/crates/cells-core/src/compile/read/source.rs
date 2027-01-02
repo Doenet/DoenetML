@@ -5,6 +5,10 @@ use crate::compile::*;
 
 /// Reading the source: an element's literal attributes, its children and which
 /// of them are content. Read-only; run by every stage.
+/// A conditional or a repeat in a `<sideBySide>`, and how many panels each
+/// of its cases, or an iteration, holds ([`SourceReader::live_panels_of`]).
+pub(in crate::compile) type PanelsIn = (ElemId, Vec<usize>);
+
 impl SourceReader<'_> {
     pub(in crate::compile) fn attr_name_str(&self, el: NodeId, attr: &str) -> Option<StrId> {
         let d = self.dast;
@@ -396,6 +400,58 @@ impl SourceReader<'_> {
     /// know how many one of its children gives.
     pub(in crate::compile) fn panels_of(&self, t: TemplateId, e: ElemId) -> Option<usize> {
         self.panels_among(t, &self.outlined(t).elems[e.index()].children)
+    }
+
+    /// The panels element `e` holds where a value counts some of them
+    /// (#5554, #5540): how many it always has, and, of each conditional and
+    /// each repeat in it, its element with how many each case, or each
+    /// iteration, holds. None where a case or an iteration holds a number
+    /// the compile doesn't know.
+    pub(in crate::compile) fn live_panels_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(usize, Vec<PanelsIn>)> {
+        let (mut always, mut counted) = (0, Vec::new());
+        let mut held = vec![e];
+        while let Some(x) = held.pop() {
+            for c in &self.outlined(t).elems[x.index()].children {
+                let among = self.panels_among(t, std::slice::from_ref(c));
+                let Child::Elem(k) = *c else {
+                    always += among?;
+                    continue;
+                };
+                if let Some(n) = among {
+                    always += n;
+                    continue;
+                }
+                let row = &self.outlined(t).elems[k.index()];
+                let tag = row.component_type.tag();
+                let each = match &row.body {
+                    Body::Plain if matches!(tag, "group" | "module" | "stickyGroup") => {
+                        held.push(k);
+                        continue;
+                    }
+                    Body::Repeat { template } if matches!(tag, "repeat" | "repeatForSequence") => {
+                        vec![self.panels_among(*template, &self.outlined(*template).children)?]
+                    }
+                    Body::Choice(cid)
+                        if let choice = self.choice(*cid)
+                            && choice.reactive
+                            && !choice.by_iteration
+                            && choice.by_index.is_none()
+                            && choice.follows.is_none() =>
+                    {
+                        (self.choice(*cid).branches.iter())
+                            .map(|&b| self.panels_among(b, &self.outlined(b).children))
+                            .collect::<Option<_>>()?
+                    }
+                    _ => return None,
+                };
+                counted.push((k, each));
+            }
+        }
+        Some((always, counted))
     }
 
     fn panels_among(&self, t: TemplateId, children: &[Child]) -> Option<usize> {
