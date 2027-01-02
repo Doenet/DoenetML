@@ -20,7 +20,7 @@ document without changing it. The cases check what the iterates show in a paragr
 **Statement.** A `<functionIterates>` applies the function `function` names (`function="$f"`) to
 `initialValue`, x₀, again and again: its `iterates` are f(x₀), f(f(x₀)), …, `numIterates` of them,
 and the initial value is not one of them. `finalIterate` is the last, or the initial value when
-there are none; `allIteratesWithInitial` is the initial value followed by the iterates. A `<functionIterates>` with no `numIterates` is an error (functionIterates.num-iterates), as one with no `function` or no `initialValue` is (functionIterates.function). `$fi.numIterates` is how many there are and `$fi.initialValue` is x₀ (PROPERTIES-1.1). An iterate at which the function
+there are none; `allIteratesWithInitial` is the initial value followed by the iterates. A `<functionIterates>` with no `numIterates` is an error (functionIterates.num-iterates), as one with no `function` or no `initialValue` is (functionIterates.function). `$fi.numItems` is how many there are and `$fi.initialValue` is x₀ (PROPERTIES-1.1); `$fi.numIterates` is an error that suggests `$fi.numItems` (LISTS-2.3). An iterate at which the function
 isn't defined (outside its `domain`, function.domain) is a blank (VALUES-1.2), and the iterates
 after it are the function applied to that blank, which VALUES-2.3 decides: a function's formula
 holds the blank as a part (`2 ＿` for `2x`), and a numerical function (`symbolic="false"`) gives a
@@ -33,22 +33,20 @@ name: the count and the initial value are read back, and a formula written as th
 principle: [functionIterates.function, PROPERTIES-1.1]
 doenetML: |
     <setup><function name="f">2x</function><functionIterates name="a" function="$f" initialValue="5" numIterates="2"/><functionIterates name="b" function="2x" initialValue="1" numIterates="3"/></setup>
-    <p name="p">$a.numIterates $a.initialValue|$b.iterates</p>
+    <p name="p">$a.numItems $a.initialValue|$b.iterates</p>
 expect: { showsOf: [{ name: p, shows: "2 5|2, 4, 8" }] }
 expectedFailures:
     cells:
         ref: "#6018"
-        reason: "there is no numIterates, and a formula is refused"
+        reason: "a formula is refused"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"b\" function=\"2x\" initialValue=\"1\" numIterates=\"3\"/>"'
-            - 'after the load: unexpected error doenet-w0200 at "$a.numIterates"'
     js:
         ref: "#6018"
-        reason: "neither property is there"
+        reason: "there is no initialValue"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected warning doenet-w0200 at "$a.numIterates"'
             - 'after the load: unexpected warning doenet-w0200 at "$a.initialValue"'
 ```
 

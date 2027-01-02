@@ -10,6 +10,12 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<when>{:dn}` is an [Evaluation](../concepts/essentialConcepts#component-types)
 component that is used for creating boolean conditions within an [`<award>{:dn}`](award.mdx).
 
+A `<when>{:dn}` evaluates its condition exactly as a [`<boolean>{:dn}`](boolean.mdx) with the same
+content and the same comparison attributes does. To check a condition, write it in a
+`<boolean>{:dn}` first and see when it is `true`. In addition, a `<when>{:dn}` takes the comparison
+attributes written on its `<award>{:dn}` or `<answer>{:dn}`, and can give partial credit with
+`matchPartial`.
+
 <AttrPropDisplay name='when'/>
 
 ## Examples

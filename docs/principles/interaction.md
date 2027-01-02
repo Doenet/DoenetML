@@ -121,7 +121,7 @@ theirs by entering a value.
 **Related.** INTERACTION-1.2, INTERACTION-1.6, INTERACTION-1.7, INTERACTION-1.8, ATTRIBUTES-2.3,
 ACTIONS-1.2, REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3, COPIES-1.7.
 
-**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
+**Status.** Known violations: #5997 (the cells core: a number that is infinite or `NaN` takes no change), #3178 (the warning at a binding that can never write isn't given),
 #3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
 #3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around it,
 written to a `<boolean>`); #3633 (the JavaScript core keeps a check in a boolean input bound to a
@@ -134,6 +134,25 @@ one entry of a list of numbers: both cores take a blank, and the JavaScript core
 isn't a number, as `NaN`), #5970 (both cores: an input whose binding holds nothing).
 
 **Cases.**
+
+```yaml case
+name: a written number whose content is infinite or NaN takes a change
+doenetML: |
+    <p name="p"><number name="n">1/0</number> <number name="m">0/0</number></p><mathInput name="i" bindValueTo="$n"/><mathInput name="j" bindValueTo="$m"/>
+expect: { showsOf: [{ name: p, shows: "∞ NaN" }] }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "5 NaN" }] } }
+    - { do: typeMath, name: j, value: "6", expect: { showsOf: [{ name: p, shows: "5 6" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "5 6" }] } }
+expectedFailures:
+    cells:
+        ref: "#5997"
+        reason: "what is typed is refused"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 3 (reload): p shows'
+```
 
 ```yaml case
 name: an input with a reference child shows its value, and typing changes it

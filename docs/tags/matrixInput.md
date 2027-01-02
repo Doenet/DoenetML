@@ -109,8 +109,34 @@ as LaTeX with `format="latex"`. A matrix fills the grid row by row; a tuple or a
 The grid is the prefill's size unless `numRows` or `numColumns` is written: a larger size adds boxes
 holding `defaultEntry`, empty when it isn't written; a smaller one shows the first rows and columns
 of the prefill. A prefill may be a reference to a value, as `prefill="$M"` of a `<matrix>`. One that can't
-be read (`(1,2`) is an error at the attribute, read as not written (DIAGNOSTICS-2.8). A
+be read (`(1,2`) is an error at the attribute, read as not written (DIAGNOSTICS-2.8). A value
+written to it by an `<updateValue>` or an input bound to it fills the boxes as a prefill of its own size does. A
 reload keeps what the boxes hold (SAVING-2.1).
+
+```yaml case
+name: an updateValue fills the boxes as a prefill does, one that is no matrix or tuple in one box
+principle: ACTIONS-1.2
+doenetML: |
+    <matrixInput name="mi" prefill="(1,2)"/><updateValue name="u" target="$mi" newValue="x"/><updateValue name="v" target="$mi" newValue="(5,6)"/><p name="p">$mi</p>
+expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 \\ 2 \\end{bmatrix}" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} x \\end{bmatrix}" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 5 \\ 6 \\end{bmatrix}" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 5 \\ 6 \\end{bmatrix}" }] } }
+expectedFailures:
+    cells:
+        ref: "#6038"
+        reason: "the grid is cut to one box, which keeps its entry"
+        fails:
+            - 'after step 1 (click): p shows'
+    js:
+        ref: "#6038"
+        reason: "the value is refused"
+        fails:
+            - 'after step 1 (click): p shows'
+            - 'after step 2 (click): p shows'
+            - 'after step 3 (reload): p shows'
+```
 
 ```yaml case
 name: a prefill fills the grid, a vector as a column and its transpose as a row, cut or filled out to the size written
