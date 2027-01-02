@@ -904,7 +904,8 @@ a reference that names nothing now, a math that doesn't parse, an empty math inp
 yet given. A reference to what holds nothing (an empty
 list, a `<group>` or a case with nothing in it, a repeat with no iterations, a
 `<conditionalContent>` with no case shown) shows nothing instead, as where it is written
-(VALUES-1.7). It is the same in a repeat or a group as anywhere else.
+(VALUES-1.7), with no diagnostic where it is read among text, as showing nothing is often what
+the author wants. It is the same in a repeat or a group as anywhere else.
 
 **Examples.**
 | Written | Result |

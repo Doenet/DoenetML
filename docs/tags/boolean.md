@@ -1295,7 +1295,9 @@ the one in its place, compared as its type compares (maths as maths, texts as te
 booleans): `<list>1 2</list>` equals `<list>1, 2</list>` and a `<sequence>` from 1 to 2, not
 `<list>2 1</list>`; two empty lists are equal, and an empty list doesn't equal a list of one. A list
 of one entry equals that entry: `<list>1</list> = 1` holds. One of several never equals one value, so
-`<list>1 2</list> = 1` is `false`, with an error at the list (LISTS-1.7).
+`<list>1 2</list> = 1` is `false`, with an error at the list (LISTS-1.7). Values written with commas between them
+aren't a list, as in a `<math>`: `1, 2 = <list>1 2</list>` is an error at the boolean that says to write
+`<list>1, 2</list>`, unless a side is a text or texts (boolean.compare-text).
 Order doesn't count when one of the lists is `unordered`, or the boolean has `unorderedCompare`,
 which also compares a tuple's entries in any order: `(1,2) = (2,1)` holds with it. This is how an
 answer compares a list (ANSWERS-1.8). In a membership or a containment, a list is the set of its
@@ -1311,6 +1313,35 @@ doenetML: |
     <p><boolean><list>1 2</list> = <list>1, 2</list></boolean>|<boolean><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list unordered>1 2</list> = <list>2 1</list></boolean>|<boolean unorderedCompare><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list></list> = <list>1</list></boolean>|<boolean><list>1 2</list> = <sequence from="1" to="2"/></boolean></p>
     <p><boolean><list type="text">a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="text" unordered>a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="boolean">true false</list> = <list type="boolean">true false</list></boolean></p>
 expect: { shows: "true|false|true|true|false|true false|true|true" }
+```
+
+```yaml case
+name: values written with commas on a side of a comparison of maths are an error that says to write a list
+principle: DIAGNOSTICS-2.1
+doenetML: <setup><list name="l">1 2</list></setup><p><boolean>1, 2 = $l</boolean>|<boolean>$l = 1, 2</boolean>|<boolean>1, 2 = 1, 2</boolean>|<boolean><list>1, 2</list> = $l</boolean></p>
+expect:
+    shows: "⟦⟧|⟦⟧|⟦⟧|true"
+    diagnostics:
+        - { level: error, marks: "<boolean>1, 2 = $l</boolean>", quotes: [<list>] }
+        - { level: error, marks: "<boolean>$l = 1, 2</boolean>", quotes: [<list>] }
+        - { level: error, marks: "<boolean>1, 2 = 1, 2</boolean>", quotes: [<list>] }
+expectedFailures:
+    cells:
+        ref: "#5995"
+        reason: "compared as a list, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<boolean>1, 2 = $l</boolean>"'
+            - 'after the load: no error at "<boolean>$l = 1, 2</boolean>"'
+            - 'after the load: no error at "<boolean>1, 2 = 1, 2</boolean>"'
+    js:
+        ref: "#5995"
+        reason: "false, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<boolean>1, 2 = $l</boolean>"'
+            - 'after the load: no error at "<boolean>$l = 1, 2</boolean>"'
+            - 'after the load: no error at "<boolean>1, 2 = 1, 2</boolean>"'
 ```
 
 ```yaml case

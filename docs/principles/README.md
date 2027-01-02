@@ -929,8 +929,8 @@ An `expect` has any of:
       text (its title, with its name and number where they are drawn; a list item's marker, `1.`,
       then its title); `depth`, its heading's level; `boxed` (a collapsible division is drawn in a
       box too); `collapsible`; and `open` (a division that isn't collapsible is always open). A
-      `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (a solution's
-      "Solution", a hint's title, else "Hint") and `open`. A `<givenAnswer>` is a solution headed "Answer".
+      `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (its title,
+      else "Solution" or "Hint") and `open`. A `<givenAnswer>` is a solution, headed "Answer" with no title.
 
   Outside a graph, `renders` also describes the rows an `<orbitalDiagram>` draws
   (`orbitalDiagrams.ts`, beside `graphics.ts`), `kind: orbitalDiagram`: `orbitals`, its rows whole,

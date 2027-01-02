@@ -202,9 +202,10 @@ expectedFailures:
             - 'no info at "through=\"$k[1] $k[2]\""'
     cells:
         ref: "#5779"
-        reason: "the document does not load: the line's coordinates are refused after the load"
+        reason: "no info at the indexes, only at through"
         fails:
-            - 'does not load: Error: a build after the load found an error'
+            - 'no info at "$k[1]"'
+            - 'no info at "$k[2]"'
 ```
 
 ```yaml case
@@ -1915,7 +1916,8 @@ through points, written or not (line.defaults), it moves that point alone, and t
 `parallelTo` or a `perpendicularTo`, its first point moves the line without turning it, and its second turns it about
 the first. What the line is written from takes the change (INTERACTION-1.2): a point or a math in `through`, a `slope`
 (`Infinity` for a vertical line, line.properties), or the line, segment, ray or vector in `parallelTo` or `perpendicularTo`,
-which turns so that it still gives the line's direction. When a change elsewhere turns the line, its second point keeps
+which turns so that it still gives the line's direction, and keeps its length: a vector keeps its tail, a line's two
+points stay as far apart as they were, and a pair of numbers keeps its length as a vector. When a change elsewhere turns the line, its second point keeps
 the distance it has from the first, in the new direction, or, with a `slope`, on the side of the first it was on.
 
 ```yaml case
@@ -2000,6 +2002,33 @@ steps:
     - { do: drag, name: q2, to: [3, 6], expect: { references: [{ ref: $m.slope, value: 2 }, { ref: $c.slope, value: -0.5 }] } }
     - { do: drag, name: r2, to: [1, 2], expect: { references: [{ ref: $n.slope, value: 2 }, { ref: $dl.slope, value: -0.5 }] } }
     - { do: drag, name: t2, to: [2, 2], expect: { references: [{ ref: $o.slope, value: 1 }] } }
+```
+
+```yaml case
+name: what gives a line its direction keeps its length when the line is turned by its second point
+principle: INTERACTION-1.2
+doenetML: |
+    <graph>
+      <vector name="v" tail="(1,1)" head="(4,5)"/><line name="l" through="(0,0)" parallelTo="$v"/><point name="l2" extend="$l.points[2]"/>
+      <vector name="w" tail="(1,1)" head="(4,5)"/><line name="m" through="(0,0)" perpendicularTo="$w"/><point name="m2" extend="$m.points[2]"/>
+      <lineSegment name="s" endpoints="(0,0) (3,4)"/><line name="k" through="(0,0)" parallelTo="$s"/><point name="k2" extend="$k.points[2]"/>
+      <point name="E">(3,4)</point><line name="o" parallelTo="($E.x,$E.y)"/><point name="o2" extend="$o.points[2]"/>
+    </graph>
+steps:
+    - { do: drag, name: l2, to: [7, 0], expect: { references: [{ ref: $v.tail, value: "(1,1)" }, { ref: $v.head, value: "(6,1)" }] } }
+    - { do: drag, name: m2, to: [7, 0], expect: { references: [{ ref: $w.tail, value: "(1,1)" }, { ref: $w.head, value: "(1,6)" }] } }
+    - { do: drag, name: k2, to: [3, 0], expect: { references: [{ ref: "$s.endpoints[2]", value: "(5,0)" }] } }
+    - { do: drag, name: o2, to: [7, 0], expect: { references: [{ ref: $E, value: "(5,0)" }] } }
+expect: { references: [{ ref: $v.head, value: "(4,5)" }] }
+expectedFailures:
+    cells:
+        ref: "#5995"
+        reason: "the length becomes 1"
+        fails:
+            - 'after step 1 (drag): $v.head is'
+            - 'after step 2 (drag): $w.head is'
+            - 'after step 3 (drag): $s.endpoints[2] is'
+            - 'after step 4 (drag): $E is'
 ```
 
 ```yaml case
