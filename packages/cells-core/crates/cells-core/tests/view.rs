@@ -494,6 +494,20 @@ fn check_work_turned_off_takes_the_sections_button_away() {
     assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
 }
 
+/// A document that submits by itself (`autoSubmit`) shows no check-work
+/// button, a container's no more than an answer's.
+#[test]
+fn a_container_has_no_button_where_answers_submit_themselves() {
+    let source = r#"<section name="s" sectionWideCheckWork><answer>x</answer></section>"#;
+    for (auto_submit, expected) in [(false, true), (true, false)] {
+        let mut doc = load(source).unwrap();
+        doc.set_auto_submit(auto_submit);
+        let (v, root) = view(&doc, DisplayFlags::default());
+        let sent = props(element(&root, &v, &doc, "s"));
+        assert_eq!(sent["createSubmitAllButton"], Value::Bool(expected));
+    }
+}
+
 /// Each container with a check-work button is sent whether it is disabled,
 /// by its own attribute or a container's, as the answers in it are
 /// (INHERITANCE-1.4): a press would be refused.

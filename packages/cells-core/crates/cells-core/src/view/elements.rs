@@ -1427,8 +1427,10 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
     let num = |r: &mut Reader<'_>, name| Value::from(r.num(c, name));
     let entries = [
         (
+            // None where the document submits by itself (`autoSubmit`), as
+            // an answer's own isn't shown there (`showCheckWork`).
             "createSubmitAllButton",
-            Value::from(r.bool(c, "createSubmitAllButton")),
+            Value::from(r.bool(c, "createSubmitAllButton") && !r.doc.auto_submit()),
         ),
         ("suppressAnswerSubmitButtons", Value::from(true)),
         ("justSubmitted", Value::from(r.bool(c, "justSubmitted"))),
