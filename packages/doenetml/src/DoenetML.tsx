@@ -6,6 +6,7 @@ import {
 } from "./source-navigation";
 import { useSpliceSavedState } from "./splice-get-state";
 import { StateLoadNoticeContext } from "./viewer/state-load-notice";
+import { WaitingForSavedWorkContext } from "./viewer/waiting-for-saved-work";
 import { useVariantIndex } from "./use-variant-index";
 import React from "react";
 // `@doenet/utils`'s context, as `DoenetViewer`'s, so a viewer inside the
@@ -401,6 +402,21 @@ export function DoenetMLWithStore({
         }),
         [spliceSaved.notice, spliceSaved.held, spliceSaved.replace],
     );
+    const savesWork = flags.allowSaveState;
+    const waitingForSavedWork = React.useMemo(
+        () => ({
+            waiting: spliceSaved.waiting,
+            message: spliceSaved.waitMessage,
+            saves: savesWork,
+            onStart: spliceSaved.start,
+        }),
+        [
+            spliceSaved.waiting,
+            spliceSaved.waitMessage,
+            savesWork,
+            spliceSaved.start,
+        ],
+    );
     // `DoenetViewer`'s pick when the host requests no variant: one at
     // random, kept until the document or the reader changes (#3996). A
     // restored state loads at its own saved variant whatever is picked.
@@ -462,62 +478,66 @@ export function DoenetMLWithStore({
                                             <StateLoadNoticeContext.Provider
                                                 value={stateLoadNotice}
                                             >
-                                                <PageViewer
-                                                    // A state the host answers
-                                                    // with restarts the document
-                                                    // from it.
-                                                    key={
-                                                        spliceSaved.state
-                                                            ? "restored"
-                                                            : "clean"
-                                                    }
-                                                    source={doenetML}
-                                                    flags={flags}
-                                                    darkMode={
-                                                        darkMode || "system"
-                                                    }
-                                                    styleOverrides={
-                                                        styleOverrides
-                                                    }
-                                                    attempt={{
-                                                        activityId,
-                                                        docId,
-                                                        attemptNumber,
-                                                        initializeCounters,
-                                                        requestedVariantIndex:
-                                                            includeVariantSelector
-                                                                ? variantSelector.index
-                                                                : variantIndex,
-                                                        initialState:
-                                                            initialState ??
-                                                            spliceSaved.state,
-                                                        localeData:
-                                                            localeDataFor(
-                                                                documentLocale,
-                                                                localeResources,
-                                                            ),
-                                                    }}
-                                                    render={render}
-                                                    host={{
-                                                        activityId,
-                                                        docId,
-                                                        attemptNumber,
-                                                        userId,
-                                                        messageParent:
-                                                            flags.messageParent,
-                                                        reportScoreAndStateCallback,
-                                                        setIsInErrorState,
-                                                        generatedVariantCallback:
-                                                            variantSelector.generatedVariantCallback,
-                                                        documentStructureCallback,
-                                                        initializedCallback,
-                                                        setDiagnosticsCallback,
-                                                        coreStartFailedCallback,
-                                                        onInit: onInitWithRoot,
-                                                        fetchExternalDoenetML,
-                                                        doenetImagesUrl,
-                                                    }}
-                                                />
+                                                <WaitingForSavedWorkContext.Provider
+                                                    value={waitingForSavedWork}
+                                                >
+                                                    <PageViewer
+                                                        // A state the host answers
+                                                        // with restarts the document
+                                                        // from it.
+                                                        key={
+                                                            spliceSaved.state
+                                                                ? "restored"
+                                                                : "clean"
+                                                        }
+                                                        source={doenetML}
+                                                        flags={flags}
+                                                        darkMode={
+                                                            darkMode || "system"
+                                                        }
+                                                        styleOverrides={
+                                                            styleOverrides
+                                                        }
+                                                        attempt={{
+                                                            activityId,
+                                                            docId,
+                                                            attemptNumber,
+                                                            initializeCounters,
+                                                            requestedVariantIndex:
+                                                                includeVariantSelector
+                                                                    ? variantSelector.index
+                                                                    : variantIndex,
+                                                            initialState:
+                                                                initialState ??
+                                                                spliceSaved.state,
+                                                            localeData:
+                                                                localeDataFor(
+                                                                    documentLocale,
+                                                                    localeResources,
+                                                                ),
+                                                        }}
+                                                        render={render}
+                                                        host={{
+                                                            activityId,
+                                                            docId,
+                                                            attemptNumber,
+                                                            userId,
+                                                            messageParent:
+                                                                flags.messageParent,
+                                                            reportScoreAndStateCallback,
+                                                            setIsInErrorState,
+                                                            generatedVariantCallback:
+                                                                variantSelector.generatedVariantCallback,
+                                                            documentStructureCallback,
+                                                            initializedCallback,
+                                                            setDiagnosticsCallback,
+                                                            coreStartFailedCallback,
+                                                            onInit: onInitWithRoot,
+                                                            fetchExternalDoenetML,
+                                                            doenetImagesUrl,
+                                                        }}
+                                                    />
+                                                </WaitingForSavedWorkContext.Provider>
                                             </StateLoadNoticeContext.Provider>
                                         </SourceNodesContext.Provider>
                                     </AnswerResponsesContext.Provider>

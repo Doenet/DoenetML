@@ -639,16 +639,12 @@ fn a_repeated_choice_has_its_own_attributes_and_one_diagnostic() {
     assert_eq!(v(&doc, "a", "creditAchieved"), 0.5);
 }
 
-/// A repeat whose values a reference gives, whose choices are read by
-/// name, or whose value is read into is refused, never read as another.
+/// A repeat over what a `<select>` picks, whose choices are read by name, or
+/// whose value is read into is refused, never read as another.
 #[test]
 fn a_repeat_that_cannot_be_written_out_is_refused() {
     for repeat in [
-        r#"<number name="n">2</number><choiceInput><repeat for="$n" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
-        r#"<number name="n">2</number><sequence name="l" to="$n"/><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
         r#"<select name="l"><option><math>x</math><math>y</math></option></select><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
-        r#"<repeat for="1 2" valueName="l"><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput></repeat>"#,
-        r#"<repeat for="1 2"><list name="l">3 4</list></repeat><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
         r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice></repeat></choiceInput>$r[1]"#,
         r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice><choice>k</choice></repeat></choiceInput>$r[1]"#,
         r#"<choiceInput><repeat for="1 2" valueName="v"><choice name="k">$v</choice></repeat></choiceInput>$k"#,
@@ -767,14 +763,23 @@ fn what_reads_a_cases_choices_holds_those_shown() {
 }
 
 /// What a case's choices can't do yet is refused, never read as another.
+///
+/// A name nothing reads is no reason to.
 #[test]
 fn a_cases_choices_the_core_cannot_place_are_refused() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><choiceInput name="c"><choice>one</choice><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput><p name="p">$c.choiceTexts</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "one");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "one, two");
     let case = r#"<conditionalContent condition="$b"><choice>two</choice></conditionalContent>"#;
     for source in [
         format!("<choiceInput><choice preSelect>one</choice>{case}</choiceInput>"),
-        format!(r#"<choiceInput name="c"><choice>one</choice>{case}</choiceInput><choiceInput copy="$c"/>"#),
+        format!(r#"<repeat name="r" for="1 2"><choiceInput name="c"><choice>one</choice>{case}</choiceInput></repeat><choiceInput copy="$r[1].c"/>"#),
         format!(r#"<answer><choice credit="1">one</choice>{case}</answer>"#),
-        r#"<choiceInput><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput>"#.into(),
+        r#"<choiceInput><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput><p>$k</p>"#.into(),
         r#"<choiceInput><conditionalContent name="cc" condition="$b"><choice>two</choice></conditionalContent></choiceInput>"#.into(),
         r#"<choiceInput><conditionalContent condition="$b">two</conditionalContent></choiceInput>"#.into(),
     ] {

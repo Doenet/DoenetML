@@ -10,6 +10,16 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::error::Result;
 
+/// What `p`, the one reference a point or a vector holds, names: where that
+/// is a group of a conditional, the case shown, as the conditional named
+/// itself is (LISTS-2.4, #4896).
+fn case_shown(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> RefId {
+    match ctx.ref_kind(p) {
+        None => ctx.stand_in(p).unwrap_or(p),
+        Some(_) => p,
+    }
+}
+
 /// Whether reference `p` names a `<math>` or a `<coords>` whose content is
 /// one number: as a point, one coordinate (#2989).
 fn names_one_number(ctx: &PlanCtx<'_, '_>, p: RefId) -> bool {
@@ -856,21 +866,6 @@ pub(crate) mod constraint_union {
             ],
         },
         owner: Point,
-    }
-}
-
-impl crate::components::ComponentType {
-    /// Whether it is drawn as text outside a graph (a point's coordinates,
-    /// a vector, a line's or a parabola's equation, an angle, a function's
-    /// formula), in the
-    /// text color around it, so a `styleNumber` written on it there colors
-    /// nothing (INHERITANCE-1.5, `doenet-i0067`).
-    pub(crate) fn drawn_as_text_outside_graph(self) -> bool {
-        use crate::components::ComponentType as T;
-        matches!(
-            self,
-            T::Point | T::Vector | T::Line | T::Angle | T::Function | T::Parabola
-        )
     }
 }
 

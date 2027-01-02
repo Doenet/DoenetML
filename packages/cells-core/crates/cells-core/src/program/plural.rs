@@ -14,6 +14,31 @@ const ENDS: &str = "a an and are as at away by for from had has have if in is le
 /// Words of number and degree, not counted as describing the noun.
 const DEGREE: &str = "different extra more other very";
 
+/// Common words that are no nouns, besides [`ENDS`], each left as it is
+/// where it stands for the noun (`pluralize.noun`, #5248).
+const NOT_NOUNS: &str = "about above across after again against all almost along already also \
+    although always am among another any apart approximately around back bad \
+    be beautiful because been before behind being below beside best better \
+    between beyond big both busy but can careful carefully certain cheap \
+    clean clear closed cold correct could dangerous deep did different \
+    difficult dirty do does done down dry during each early easy empty \
+    enough equal even ever every exactly expensive extra false famous fast \
+    few free friendly full funny good great happy hard having he healthy \
+    heavy her here hers high him his hot how hungry i important impossible \
+    incorrect inside instead into it its just large late later least less \
+    light little long loud low many may maybe me might mine more most much \
+    must my narrow near nearly negative never new nice no none nor not now \
+    odd off often old once only onto open other our ours outside over own \
+    perfect perhaps poor positive possible pretty proud quick quickly quiet \
+    quite rather ready really rich right sad safe same serious several shall \
+    sharp she short should similar simple since slow slowly small smooth so \
+    soft some sometimes soon still strange strong such sure sweet tall their \
+    theirs them then there these they thick thin those though through tired \
+    today together tomorrow too true twice under unless until up us useful \
+    usually very warm we weak well wet what where whether while whom whose \
+    why wide will wonderful worse worst would wrong yes yesterday yet you \
+    young your yours";
+
 /// Nouns whose plural no rule gives, lowercase, each before its plural.
 const IRREGULAR: &str = "alumnus alumni analysis analyses atlas atlases axis axes \
     bacterium bacteria basis bases bias biases cactus cacti \
@@ -45,6 +70,18 @@ fn among(list: &str, word: &str) -> bool {
 pub(crate) fn pluralized(text: &str, form: Option<&str>, given: Option<f64>) -> Option<String> {
     let ranges = word_ranges(text);
     let word = |k: usize| &text[noun_in(text, &ranges[k])];
+    let no_noun = |k: usize| among(NOT_NOUNS, word(k)) || among(ENDS, word(k));
+    // One word that is no noun is as it is (`only`), or the form written
+    // for it (`pluralize.plural-form`).
+    if ranges.len() == 1 && no_noun(0) {
+        return Some(match form.filter(|_| given != Some(1.0)) {
+            Some(form) => {
+                let at = noun_in(text, &ranges[0]);
+                format!("{}{form}{}", &text[..at.start], &text[at.end..])
+            }
+            None => text.to_string(),
+        });
+    }
     // The noun of the phrase from word `from`, and where the phrase ends.
     let phrase = |from: usize| -> (Option<Option<usize>>, usize) {
         let (mut described, mut noun, mut k) = (0, None, from);
@@ -81,6 +118,13 @@ pub(crate) fn pluralized(text: &str, form: Option<&str>, given: Option<f64>) -> 
         numbers = true;
         let (noun, end) = phrase(after);
         match noun? {
+            // The phrase ends in no noun: a number and that word alone are as
+            // they are (`2 only`), and of more the noun can't be told.
+            Some(noun) if no_noun(noun) => {
+                if noun > after {
+                    return None;
+                }
+            }
             Some(noun) => make_plural(noun, given.unwrap_or(n)),
             None if after < ranges.len() && word(after).eq_ignore_ascii_case("of") => return None,
             None => {}
@@ -89,7 +133,7 @@ pub(crate) fn pluralized(text: &str, form: Option<&str>, given: Option<f64>) -> 
     }
     if !numbers && (given.is_some() || ranges.len() == 1) {
         match phrase(0) {
-            (Some(Some(noun)), end) if end == ranges.len() => {
+            (Some(Some(noun)), end) if end == ranges.len() && !no_noun(noun) => {
                 make_plural(noun, given.unwrap_or(2.0))
             }
             _ if ranges.is_empty() => {}

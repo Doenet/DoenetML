@@ -253,7 +253,16 @@ fn its_settings_are_read() {
                 r#"<math name="n">1</math><graph><shortDescription>g</shortDescription>{REPEAT}<polygon name="s" {set} vertices="{over}"/></graph><p name="p">$s.rigid $s.preserveSimilarity $s.allowDilation $s.allowRotation $s.allowTranslation</p>"#
             ))
             .unwrap();
-            assert!(d.diagnostics().is_empty(), "{:?}", d.diagnostics());
+            // `allowDilation` beside `rigid` is ignored, a warning at it
+            // (polygon.rigid, #5843).
+            let said: Vec<_> = (d.diagnostics().iter())
+                .map(|d| (d.code, d.attribute.as_deref()))
+                .collect();
+            let want: &[_] = match set {
+                "rigid allowDilation" => &[("cells-attribute-ignored", Some("allowDilation"))],
+                _ => &[],
+            };
+            assert_eq!(said, want, "{set}");
             common::text(&d, "p")
         };
         assert_eq!(read("$r"), read(WRITTEN), "{set}");

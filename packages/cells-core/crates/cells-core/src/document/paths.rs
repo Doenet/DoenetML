@@ -241,10 +241,10 @@ impl Built {
             for (c, _, step, to) in found {
                 let own = self.named_in_iteration(c, &step, to, look);
                 let ct = self.component_type(c);
-                // An equation has its own name there, so a link to it goes
-                // to `#r:2.eq` (#2934); any other is its iteration, `r:2`.
-                let equation = ct.prop_defs().iter().any(|d| d.name == "equationTag");
-                let name = (own.as_ref().filter(|_| equation)).map_or(&step, |(own, _)| own);
+                // Alone in its iteration it has its own name there, as among
+                // others, so that adding to the repeat breaks no link to it:
+                // `r:2.item` (ref.link, #5970).
+                let name = own.as_ref().map_or(&step, |(own, _)| own);
                 names[c.index()] = Some(name.replace('[', ":").replace(']', ""));
                 // What it holds goes on from the iteration, `r:2.a`; what a
                 // repeat or a selection in it makes, only through that one:
@@ -771,7 +771,14 @@ impl Built {
             if made(x) && !one && self.components.referent(x).is_none() {
                 return true;
             }
-            if below.is_some_and(made) && self.is_copy(x) {
+            // A clone of a `copy`, whose referent is that copy's own, holds
+            // clones of what the copy holds (#4558).
+            let of_a_copy = |b: CompIdx| {
+                let from = self.components.referent(b).and_then(|r| self.parent(r));
+                let to = self.components.referent(x);
+                to.is_some() && from.is_some_and(|f| self.components.referent(f) == to)
+            };
+            if below.is_some_and(|b| made(b) && (self.is_copy(x) || of_a_copy(b))) {
                 return true;
             }
             below = Some(x);

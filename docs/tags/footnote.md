@@ -38,11 +38,6 @@ doenetML: |
     <p name="p">$q.text|$l.text|$e.text</p>
 expect: { showsOf: [{ name: p, shows: "Text.|one|x" }] }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "the footnote's text is counted in a paragraph and a list item, and the emphasis has no text"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#5973"
         reason: "the footnote's text is counted"

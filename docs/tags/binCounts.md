@@ -57,12 +57,6 @@ expect:
         - { level: info, marks: '<binCounts bins="0 10">-5 0 5 10 15</binCounts>' }
         - { level: info, marks: <number>25</number> }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<binCounts bins=\"0 10\">-5 0 5 10 15</binCounts>"'
-            - 'after the load: no info at "<number>25</number>"'
     js:
         ref: "#5981"
         reason: "no info"
@@ -197,13 +191,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "<binCounts>1 2</binCounts>"'
             - 'after the load: unexpected warning doenet-w0138 at "<binCounts>1 2</binCounts>"'
-    cells:
-        ref: "#5235"
-        reason: "no counts, with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<binCounts>1 2</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0138 at "<binCounts>1 2</binCounts>"'
 ```
 
 ```yaml case
@@ -273,15 +260,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "bins=\"0 $n 4\""'
             - 'after step 2 (typeMath): unexpected info doenet-w0141 at "<binCounts bins=\"0 $n 4\">1 3</binCounts>"'
             - 'after step 3 (typeMath): no info at "bins=\"0 $n 4\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it, and the counts are blanks while they are"
-        fails:
-            - 'after the load: no info at "bins=\"0 $n 4\""'
-            - 'after step 1 (typeMath): no info at "bins=\"0 $n 4\""'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): no info at "bins=\"0 $n 4\""'
-            - 'after step 3 (typeMath): no info at "bins=\"0 $n 4\""'
 ```
 
 ### binCounts.bin-edges: `$b.binEdges` is the list of the cut points
@@ -320,14 +298,6 @@ expectedFailures:
             - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): no info at "$mi"'
             - 'after step 3 (typeMath): unexpected info doenet-w0140 at "<binCounts bins=\"0 2 4\">0 $mi 3</binCounts>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "$mi"'
-            - 'after step 1 (typeMath): no info at "$mi"'
-            - 'after step 2 (typeMath): no info at "$mi"'
-            - 'after step 3 (typeMath): no info at "$mi"'
 ```
 
 ```yaml case
@@ -345,19 +315,6 @@ expectedFailures:
             - 'after the load: no info at "length=\"$n\""'
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
-    cells:
-        ref: "#5705"
-        reason: "items whose number a value gives are an error, and there is no info"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no info at "length=\"$n\""'
-            - 'after the load: unexpected error cells-unsupported at "<binCounts bins=\"0 2 4\"><sequence length=\"$n\"/></binCounts>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): no info at "length=\"$n\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<binCounts bins=\"0 2 4\"><sequence length=\"$n\"/></binCounts>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<binCounts bins=\"0 2 4\"><sequence length=\"$n\"/></binCounts>"'
 ```
 
 ```yaml case
@@ -387,23 +344,4 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "bins=\"$e\""'
             - 'after step 4 (typeMath): no info at "to=\"$n\""'
             - 'after step 4 (typeMath): no info at "bins=\"$e\""'
-    cells:
-        ref: "#5705, #5180"
-        reason: "cut points whose number a value gives have no counts, and there is no info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "bins=\"$e\""'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "bins=\"$e\""'
-            - 'after step 2 (typeMath): no info at "bins=\"$e\""'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): no info at "bins=\"$e\""'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): no info at "bins=\"$e\""'
-            - 'after the load: unexpected error doenet-w0139 at "bins=\"$e\""'
-            - 'after step 1 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
-            - 'after step 3 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
-            - 'after step 4 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
 ```

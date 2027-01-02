@@ -60,7 +60,7 @@ component! {
         // A drag keeps its shape, scaled: always (the current core's).
         preserveSimilarity: computed(OpSpec::Copy, [(1.0)]) { boolean },
         allowDilation: echo("true"),
-        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true=centerAndRadius", "false=none"]),
+        addControls: echo_choice(&["centerandradius", "center", "radius", "none", "true=centerandradius", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // Its points' coordinates: two, as its points' are here (#2989).
@@ -219,17 +219,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A count or a measure read from what a reader enters can be no
     // number, which leaves the polygon blank: an info at it, at load
     // (DIAGNOSTICS-2.9, #5180).
-    for name in [
-        "numVertices",
-        "numSides",
-        "circumRadius",
-        "radius",
-        "inRadius",
-        "apothem",
-        "sideLength",
-        "perimeter",
-        "area",
-    ] {
+    // A count that is none is read as not written instead
+    // (regularPolygon.count).
+    for name in ["numVertices", "numSides"] {
+        ctx.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Unwritten,
+            &format!("`{name}` is read from what a reader enters: while that is no number, or is negative, it is read as not written"),
+        );
+    }
+    for name in MEASURES {
         ctx.info_if_reader_decides(
             name,
             crate::diagnostics::Meanwhile::Blank,
@@ -247,7 +246,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, Some(s)) => Wire::scalar(s, GivenId::Attr(attr::numSides, 0)),
         (None, None) => Wire::param(param::NUM_VERTICES, 3.0),
     };
+    // One that is no number, or is negative, is read as not written
+    // (regularPolygon.count, #5448).
+    for (name, source) in [
+        ("numVertices", &attrs.numVertices),
+        ("numSides", &attrs.numSides),
+    ] {
+        if source.is_some() && !super::refuse_untaken(ctx, name, super::Takes::Extended) {
+            super::threshold_checks(ctx, None, name, source.as_ref(), false);
+        }
+    }
     let given = wiring.hidden_wire(given);
+    let given = wiring.hidden(Source::computed_k(OpSpec::NanTo, given, 3.0));
+    let given = wiring.hidden(Source::computed_k(OpSpec::NonNegTo, given, 3.0));
     let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![given]));
     let rounded = match attrs.numVertices.as_ref().or(attrs.numSides.as_ref()) {
         None => rounded,
@@ -286,6 +297,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(blank) => Some(blank),
         None => super::in_plane(ctx, "center", attrs.center)?,
     };
+    // A negative measure is read as not written (regularPolygon.placement,
+    // #5485).
+    for (name, source) in [
+        ("circumRadius", &attrs.circumradius),
+        ("radius", &attrs.radius),
+        ("inRadius", &attrs.inradius),
+        ("apothem", &attrs.apothem),
+        ("sideLength", &attrs.sideLength),
+        ("perimeter", &attrs.perimeter),
+        ("area", &attrs.area),
+    ] {
+        super::threshold_checks(ctx, None, name, source.as_ref(), false);
+    }
     let vertices = attrs.vertices;
     if let (None, [v1, v2, ..]) = (&center, &vertices[..]) {
         super::warn_if_one_place(ctx, "vertices", &[[v1, v2]]);
@@ -297,7 +321,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             (attrs.radius.clone(), attr::radius),
         ] {
             if let Some(s) = size {
-                return wiring.hidden_wire(Wire::scalar(s, GivenId::Attr(a, 0)));
+                let given = wiring.hidden_wire(Wire::scalar(s, GivenId::Attr(a, 0)));
+                return wiring.hidden(Source::computed_k(OpSpec::NonNegTo, given, 1.0));
             }
         }
         let given = [
@@ -310,7 +335,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         for (size, (a, from)) in given.into_iter().zip(SIZES) {
             if let Some(s) = size {
                 let given = wiring.hidden_wire(Wire::scalar(s, GivenId::Attr(a, 0)));
-                return wiring.hidden_vector(VecOp::RegularRadius { from }, vec![given, n])[0];
+                let r = wiring.hidden_vector(VecOp::RegularRadius { from }, vec![given, n])[0];
+                return wiring.hidden(Source::computed_k(OpSpec::NonNegTo, r, 1.0));
             }
         }
         wiring.param(param::CIRCUMRADIUS, 1.0)
@@ -384,18 +410,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         VecOp::RegularSizes,
         vec![at.circumradius, n],
     );
+    // A blank where its points are no numbers, not math of them; a negative
+    // one asked for is refused (regularPolygon.change, #5485).
+    let radius = wiring.hidden(Source::computed_k(
+        OpSpec::NanTo,
+        circle[2],
+        crate::program::MISSING,
+    ));
     wiring.set_planned(Planned {
         numVertices: num_vertices,
         cx,
         cy,
         firstVertexX: first_x,
         firstVertexY: first_y,
-        // A blank where its points are no numbers, not math of them.
-        circumradius: Wire::from(Source::computed_k(
-            OpSpec::NanTo,
-            circle[2],
-            crate::program::MISSING,
-        )),
+        circumradius: Wire::from(Source::computed_k(OpSpec::NonNegTo, radius, 1.0)),
         inradius,
         sideLength: side_length,
         perimeter,

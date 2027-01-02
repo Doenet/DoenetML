@@ -104,20 +104,6 @@ expect:
         g: { kind: curve, passesThrough: [[-1, 1], [2, 4]] }
         h: { kind: curve, passesThrough: [[-1, 1], [2, 4]] }
     showsOf: [{ name: p, shows: "9, 4, 9, 9" }]
-expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "a curve has no `f` or `fs`"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders g: passesThrough"
-            - "after the load: renders h: passesThrough"
-            - 'after the load: unexpected error doenet-e0106 at "$c.f"'
-            - 'after the load: unexpected error doenet-e0106 at "$d.fs[2]"'
-            - 'after the load: unexpected error doenet-e0106 at "$$c.f(3)"'
-            - 'after the load: unexpected error doenet-e0106 at "$$d.fs[1](3)"'
-            - 'after the load: unexpected error doenet-e0106 at "$$d.fs[2](3)"'
-            - 'after the load: unexpected error doenet-e0106 at "$e.f"'
 ```
 
 ```yaml case
@@ -135,16 +121,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2999"
-        reason: "a curve's function has no properties"
+        reason: "the parMin and parMax written aren't its domain"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$a.f.domain"'
-            - 'after the load: unexpected error cells-path-too-deep at "$b.f.domain"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c.f.domain"'
-            - 'after the load: unexpected error doenet-e0106 at "$d.fs[1].domain"'
-            - 'after the load: unexpected error doenet-e0106 at "$d.fs[2].domain"'
-            - 'after the load: unexpected error doenet-e0106 at "$k.fs[1].domain"'
     js:
         ref: "#2081"
         reason: "the domain is the range the curve is drawn over"
@@ -840,22 +820,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#5262"
-        reason: "the curve is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: renders c: it'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): renders c: it'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 2 (typeMath): renders c: it'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 3 (typeMath): renders c: it'
-            - 'after the load: unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -882,14 +846,6 @@ expect:
         - { level: warning, marks: "<bezierControls>(1,1)</bezierControls>" }
 expectedFailures:
     js:
-        ref: "#5305"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "<function>x^2</function>"'
-            - 'no warning at "<curve name=\"b\" through=\"(1,2) (3,4)\">x^2</curve>"'
-            - 'no warning at "$f"'
-            - 'no warning at "<bezierControls>(1,1)</bezierControls>"'
-    cells:
         ref: "#5305"
         reason: "no diagnostic"
         fails:
@@ -1682,15 +1638,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(-0.533, -0.533) (1, 0)" }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "(1, 0) (-0.533, -0.533)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5336"
-        reason: "a pointNumber a reader decides is refused: the curve's controls are placed at load"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"c\" through=\"(1,2) (3,4)\"><bezierControls><controlVectors pointNumber=\"$n\">(1,0)</controlVectors></bezierControls></curve>"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<curve name=\"c\" through=\"(1,2) (3,4)\"><bezierControls><controlVectors pointNumber=\"$n\">(1,0)</controlVectors></bezierControls></curve>"'
 ```
 
 ```yaml case
@@ -2168,30 +2115,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "$c.controlPoints[$m][$n]"'
             - 'after step 2 (typeMath): no info at "$c.controlVectors[$m][$n]"'
             - 'after step 2 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-    cells:
-        ref: "#5265"
-        reason: "a second index that follows a value is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "$c.controlVectors[$m][$n]"'
-            - 'after the load: no info at "$c.controlPoints[$m][$n]"'
-            - 'after the load: unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after the load: unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no info at "$c.controlVectors[$m][$n]"'
-            - 'after step 1 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): no info at "$c.controlVectors[$m][$n]"'
-            - 'after step 2 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
-            - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): no info at "$c.controlVectors[$m][$n]"'
-            - 'after step 3 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-            - 'after step 3 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after step 3 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
 ```
 
 ```yaml case

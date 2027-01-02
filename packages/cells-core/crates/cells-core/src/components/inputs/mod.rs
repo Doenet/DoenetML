@@ -24,20 +24,31 @@ pub(crate) fn boxes_reading(
 }
 
 /// The least width of each box of a fraction or a matrix input
-/// (`minComponentWidth`): a size, in its normal form (`120px`), as a math
-/// input's `minWidth` (mathInput.min-width, #5192). Written as text, one
-/// that can't be read, is negative or is a percentage is an error at the
-/// attribute; written with a reference, it is what that reads where the
-/// document runs, as a text input's `width` (textInput.size). `20px` where
-/// none is written, or none is read.
+/// (`minComponentWidth`, #5192): `20px` where none is written, or none is
+/// read ([`least_width`]).
 pub(crate) fn min_component_width(
     ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
     wiring: &mut crate::compile::api::ElemWiring,
     written: Option<&crate::compile::api::ValueChildren>,
 ) -> crate::error::Result<crate::compile::api::Wire> {
+    least_width(ctx, wiring, "minComponentWidth", written, "20px")
+}
+
+/// The least width attribute `name` gives an input's box, a size in its
+/// normal form (`120px`; mathInput.min-width). Written as text, one
+/// that can't be read, is negative or is a percentage is an error at the
+/// attribute; written with a reference, it is what that reads where the
+/// document runs, as a text input's `width` (textInput.size). `default`
+/// where none is written, or none is read.
+pub(crate) fn least_width(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    wiring: &mut crate::compile::api::ElemWiring,
+    name: &str,
+    written: Option<&crate::compile::api::ValueChildren>,
+    default: &str,
+) -> crate::error::Result<crate::compile::api::Wire> {
     use crate::compile::api::{ChildValue, Leaf, Source};
     use crate::program::OpSpec;
-    const DEFAULT: &str = "20px";
     let literal = match written.map(|w| &w.value) {
         None => Some(None),
         Some(ChildValue::Text { text, .. }) => Some(Some(text.clone())),
@@ -45,13 +56,13 @@ pub(crate) fn min_component_width(
         Some(_) => None,
     };
     if let Some(text) = literal {
-        let size = text_input::length(ctx, "minComponentWidth", text.as_deref(), DEFAULT);
+        let size = text_input::length(ctx, name, text.as_deref(), default);
         return Ok(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&size)))).into());
     }
     let written = written.expect("a reference is written");
     let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
     let text = wiring.hidden_wire(text);
-    let default = ctx.intern(DEFAULT);
+    let default = ctx.intern(default);
     let default = wiring.hidden(Source::constant(default.to_value()));
     Ok(Source::computed(
         OpSpec::Sym(crate::program::SymKind::SizeText { percent: false }),
@@ -396,7 +407,9 @@ pub mod boolean_input {
         ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
     ) -> crate::error::Result<crate::compile::api::ElemWiring> {
         use crate::compile::api::*;
-        let attrs = Attrs::of(ctx.record());
+        let mut attrs = Attrs::of(ctx.record());
+        let at_times = bound_at_times(ctx, &mut attrs.children, &mut attrs.bindValueTo);
+        let at_times = at_times.and_then(|p| Some((p, bound(ctx, p)?)));
         // An element child (a `<description>`) binds nothing, as before.
         let element = attrs.children.element.is_some();
         let mut follows = None;
@@ -493,7 +506,52 @@ pub mod boolean_input {
                 Source::vector(crate::program::VecOp::Follow, vec![entered, prefill, held]),
             );
         }
+        if let Some((p, bound)) = at_times {
+            bind_at_times(ctx, &mut wiring, Props::PORTS.value, p, bound);
+        }
         Ok(wiring)
+    }
+}
+
+pub(crate) use binding::{bind_at_times, bound_at_times};
+
+mod binding {
+    use crate::compile::api::*;
+
+    /// What an input is bound to at times: the conditional with no else that its
+    /// content `children`, or `bind`, its `bindValueTo`, names. Both are then
+    /// read as not written, for what the input holds while no case is shown
+    /// (INTERACTION-1.1, #5970); [`bind_at_times`] binds it.
+    pub(crate) fn bound_at_times(
+        ctx: &PlanCtx<'_, '_>,
+        children: &mut ValueChildren,
+        bind: &mut Option<RefId>,
+    ) -> Option<RefId> {
+        let p = match children.value {
+            ChildValue::Reference(p) => p,
+            ChildValue::Blank => (*bind)?,
+            _ => return None,
+        };
+        if ctx.case_may_be_none(p) != Some(true) {
+            return None;
+        }
+        (children.value, children.references) = (ChildValue::Blank, 0);
+        *bind = None;
+        Some(p)
+    }
+
+    /// `port` of an input planned as bound to nothing: `bound` while the
+    /// conditional `p` names shows a case, and its own while it shows none.
+    pub(crate) fn bind_at_times(
+        ctx: &mut PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        port: Port,
+        p: RefId,
+        bound: Wire,
+    ) {
+        let own = wiring.hide(port);
+        let value = ctx.or_with_no_case(p, bound, Some(own), wiring);
+        wiring.replace(port, value.source);
     }
 }
 
@@ -662,13 +720,16 @@ pub mod choice {
 
     /// `disableIfWrong`, which its answer's submit calls with
     /// `disableWrongChoices`: disables it while it is chosen for less than
-    /// full credit (#3760).
+    /// full credit (#3760). One of an input that selects several never is, as
+    /// in the current core: its `credit` says whether it belongs among those
+    /// chosen, not what a submission of it earned.
     fn disable_if_wrong(
         view: &crate::document::ActionView<'_>,
         _args: &[f64],
     ) -> Vec<crate::tick::Request> {
         let at = Props::AT;
-        if view.value(at.selected) == 1.0 && view.value(at.credit) < 1.0 {
+        let several = view.is_state(at.submittedRank);
+        if !several && view.value(at.selected) == 1.0 && view.value(at.credit) < 1.0 {
             // Its `disabled` its own state, or what it is true with too.
             let prop = if view.is_state(at.disabled) {
                 at.disabled
@@ -832,65 +893,69 @@ pub mod choice {
             None => attrs.credit.unwrap_or(Source::given(0.0)),
         };
         let credit = wiring.held_credit(&written, Props::PORTS.writtenCredit);
-        // Its feedback, read when compiled: literal text (a reference
-        // gives none, with a warning).
-        for (name, given) in [
-            ("feedbackText", &attrs.feedbackText),
-            ("feedbackCodes", &attrs.feedbackCodes),
-        ] {
-            if given.is_none() && ctx.written_attr_nodes(name).is_some() {
-                ctx.warn_with(
-                    "cells-unsupported-attribute",
-                    &format!(
-                        "attribute '{name}' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none"
-                    ),
-                    &crate::diagnostics::given_by_reference(name, "choice"),
-                );
-            }
+        // Its feedback's codes, read when compiled: what the DoenetML fixes
+        // (another reference gives none, with a warning).
+        let codes = match attrs.feedbackCodes {
+            None => ctx.attr_fixed_text("feedbackCodes"),
+            codes => codes,
+        };
+        if codes.is_none() && ctx.written_attr_nodes("feedbackCodes").is_some() {
+            ctx.warn_with(
+                "cells-unsupported-attribute",
+                "attribute 'feedbackCodes' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none",
+                &crate::diagnostics::given_by_reference("feedbackCodes", "choice"),
+            );
         }
-        let texts = ctx.feedback_texts(
-            attrs.feedbackCodes.as_deref(),
-            attrs.feedbackText.as_deref(),
-        );
+        // Its text where a reference gives it: what it is now.
+        let live = match ctx.written_attr_nodes("feedbackText") {
+            Some(nodes) if attrs.feedbackText.is_none() => {
+                Some(ctx.text_of_nodes(&mut wiring, &nodes)?)
+            }
+            _ => None,
+        };
+        let reads_entries = crate::compile::reads_name("feedbacks");
+        let sep = match reads_entries {
+            true => crate::program::texts::Sep::Entries,
+            false => crate::program::texts::Sep::Words,
+        };
+        let written_text = attrs.feedbackText.as_deref();
+        let shown = ctx.feedback_texts(codes.as_deref(), written_text, live, sep, &mut wiring);
         // Not written, a blank (VALUES-2.3, #4555).
         let feedback_text = match &attrs.feedbackText {
+            _ if let Some(live) = live => Source::own(live),
             Some(text) => Source::Leaf(Leaf::GivenText(Some(ctx.intern(text)))),
             None => Source::constant(crate::program::MISSING),
         };
-        let reads_entries = crate::compile::reads_name("feedbacks");
-        let (feedbacks, entries, num_feedbacks) = if texts.is_empty() {
+        let (feedbacks, entries, num_feedbacks) = if let Some((n, given)) = shown {
+            let at = Props::PORTS;
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at.submitted, 1.0));
+            let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+            let given = Wire::from(Source::computed(
+                OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                vec![pick, none, given],
+            ));
+            // Told apart where the document reads them, and joined from
+            // those.
+            let (all, entries) = match reads_entries {
+                true => (
+                    Wire::from(Source::computed(
+                        crate::program::texts::words_joined(1),
+                        vec![at.feedbackEntries],
+                    )),
+                    given,
+                ),
+                false => (given, Wire::absent()),
+            };
+            (
+                all,
+                entries,
+                Wire::from(Source::computed_k(OpSpec::Mul, at.submitted, n as f64)),
+            )
+        } else {
             (
                 Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
                 Wire::absent(),
                 Wire::constant(0.0),
-            )
-        } else {
-            let at = Props::PORTS;
-            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at.submitted, 1.0));
-            let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
-            let all = ctx.intern(&texts.join(" "));
-            let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
-            let entries = if reads_entries {
-                let each = ctx.intern(&texts.join(crate::program::texts::Sep::Entries.as_str()));
-                let each = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(each))));
-                Wire::from(Source::computed(
-                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
-                    vec![pick, none, each],
-                ))
-            } else {
-                Wire::absent()
-            };
-            (
-                Wire::from(Source::computed(
-                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
-                    vec![pick, none, all],
-                )),
-                entries,
-                Wire::from(Source::computed_k(
-                    OpSpec::Mul,
-                    at.submitted,
-                    texts.len() as f64,
-                )),
             )
         };
         let math = match ctx.reads_prop("math") {

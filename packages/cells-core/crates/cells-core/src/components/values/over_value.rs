@@ -197,6 +197,12 @@ fn plan_over(
                 spliced = true;
                 pieces.extend(refs.into_iter().map(ListPiece::Reference));
             }
+            // One cut out of brackets that don't match is a blank
+            // (LISTS-1.6, #4389).
+            piece if piece.cut_out_of_brackets() => {
+                spliced = true;
+                pieces.push(ListPiece::Text("\u{ff3f}".into()));
+            }
             piece => pieces.push(piece.clone()),
         }
     }
@@ -345,7 +351,8 @@ fn plan_over(
             ));
         }
         // One of them a list as long as a value makes it, a sequence of a
-        // live `length` (#5126): the list they join to.
+        // live `length` (#5126) or a list input's points: the list they
+        // join to.
         (_, pieces)
             if pieces.iter().any(|piece| {
                 matches!(piece, ListPiece::Reference(p) | ListPiece::Element(p)
@@ -461,22 +468,56 @@ fn plan_over(
         }
     };
     let list = match whole_list(ctx, wiring, p) {
-        Some(list) => list,
+        // A sequence by an index (`$r[$n].s`), which may name nothing: one
+        // blank entry then, as beside other items (LISTS-2.5). What a write
+        // gives another count to (a list input) is read as it is: a join
+        // takes none.
+        Some(list)
+            if ctx.may_be_missing(p)
+                && !ctx.shows_nothing_at_times(p)
+                && ctx.ref_elem_type(p).is_some_and(|ty| ty.is_sequence()) =>
+        {
+            joined_op(ctx, wiring, vec![Joined::Value(list)], true)?
+        }
+        // By a name in cases, one blank while none is shown, and written
+        // whole.
+        Some(list) if ctx.case_list_is_nothing(p) == Some(false) => {
+            // Not of the list, which a write would then reach twice.
+            let nothing = Joined::Value(Source::constant(crate::program::MISSING));
+            let blank = joined_op(ctx, wiring, vec![nothing], true)?;
+            let list = wiring.hidden(list);
+            let blank = wiring.hidden_wire(blank);
+            let no = wiring.hidden(Source::constant(0.0));
+            Wire::computed(OpSpec::Sym(SymKind::MathOnBlank), vec![list, blank, no])
+        }
+        Some(list) => list.into(),
+        // A sequence, whose items take no write (INTERACTION-1.7).
+        None if ctx.ref_elem_type(p) == Some(ComponentType::Sequence)
+            && let Some(items) = ctx.reference_entries(p) =>
+        {
+            let items = items.into_iter().map(Joined::Entry).collect();
+            joined_op(ctx, wiring, items, false)?
+        }
         None => Source::sym_expr(
             ctx.entry_math(&ListEntry::Ref(p))
                 .expect("a reference is math"),
             Post::None,
-        ),
+        )
+        .into(),
     };
     Ok((
-        capped(wiring, list.into()),
+        capped(wiring, list),
         Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
         Wire::missing(),
     ))
 }
 
-/// Whether `p` names whole a `<sequence>` as long as a value makes it.
+/// Whether `p` names whole a list as long as a value makes it: a
+/// `<sequence>`, or one of points held as one math (a list input's).
 fn live_sequence(ctx: &PlanCtx<'_, '_>, p: RefId) -> bool {
+    if ctx.names_points_as_math(p) {
+        return true;
+    }
     ctx.ref_prop_name(p).is_none()
         && (ctx.ref_elem_type(p))
             .is_some_and(|ty| ty.tag() == "sequence" && ty.def().static_count.is_none())
@@ -568,7 +609,13 @@ fn whole_list(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> O
         return None;
     }
     let id = ctx.entry_math(&ListEntry::Ref(p))?;
-    Some(Source::sym_expr(id, Post::None))
+    let list = Source::sym_expr(id, Post::None);
+    if picked.is_some() && ctx.case_list_is_nothing(p) == Some(true) {
+        let list = wiring.hidden(list);
+        let empty = OpSpec::Sym(SymKind::EmptyIfMissing { text: false });
+        return Some(Source::computed(empty, vec![list]));
+    }
+    Some(list)
 }
 
 /// Whether `ty` is a list over a math value, whose count follows it: one

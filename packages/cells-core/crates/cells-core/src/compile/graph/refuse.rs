@@ -213,7 +213,7 @@ impl Graph for Cells<'_> {
     fn joint(&self, node: GraphNode) -> bool {
         matches!(
             &self.g.defs[node.index()],
-            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. } | crate::program::VecOp::ChosenPlaces { .. }) | OpSpec::Sym(crate::program::SymKind::OnFunction { .. })))
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. } | crate::program::VecOp::ChosenPlaces { .. } | crate::program::VecOp::Choose { .. }) | OpSpec::Sym(crate::program::SymKind::OnFunction { .. })))
         )
     }
 
@@ -243,6 +243,13 @@ impl Graph for Cells<'_> {
                     ))
                 )
             )
+    }
+
+    fn joins(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::ListJoin { writes: true, .. })))
+        )
     }
 
     fn shape_only(&self, node: GraphNode) -> bool {
@@ -470,17 +477,22 @@ pub(in crate::compile) fn refuse_warnings(
                 continue;
             }
             let comp = g.comps[owner[at].0];
-            // Bound by the author: a `bindValueTo`, or a reference as its
-            // content.
-            let bound = comp.elem.is_some_and(|(t, e)| {
-                let n = c.plans.templates[t.index()].row(e).node;
-                !n.is_none()
-                    && (c.dast.attr_peek(n, "bindValueTo").is_some()
-                        || c.dast
-                            .children(n)
-                            .iter()
-                            .any(|&k| c.dast.kind(k) == crate::dast::NodeKind::Macro))
+            let bound = (comp.elem).is_some_and(|(t, e)| {
+                bound_by_author(c.dast, c.plans.templates[t.index()].row(e).node)
             });
+            // A text that is a list takes all of a new value or none
+            // (INTERACTION-1.7): one item held refuses it.
+            let list_held = cells.producer(cell).is_some_and(|p| {
+                matches!(&g.defs[p.index()], Def::Op(op) if matches!(**op,
+                    GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Join { writes: true, .. }))))
+                    && cells
+                        .inputs(p)
+                        .any(|x| refuse::Graph::held_always(&cells, x))
+            });
+            if bound && on_value(comp, owner[at].1) && list_held {
+                merged.push((cell, Finding::Nowhere));
+                continue;
+            }
             if bound
                 && on_value(comp, owner[at].1)
                 && cells.producer(cell).is_none()
@@ -664,7 +676,8 @@ pub(in crate::compile) fn refuse_warnings(
         // An action whose target can never take a write, as the DoenetML
         // alone shows: an error at load, boxing the action (#4120,
         // ACTIONS-1.2), where that is certain: an operator on the way has
-        // no inverse (a comparison), or a constant flag holds everything it
+        // no inverse (a comparison), or it is made of several pieces
+        // (`$w.latex` of `<m>y $k</m>`), or a constant flag holds everything it
         // reaches (`fixed`, a repeat's generated values). A target computed
         // with no inverse this core knows (a line's equation, #4102) is
         // the warning its press gives.
@@ -680,7 +693,11 @@ pub(in crate::compile) fn refuse_warnings(
                 let certain = matches!(
                     finding,
                     Finding::Unwritable { drops: true } | Finding::Nowhere
-                );
+                )
+                    // Made of several pieces, text or values beside each
+                    // other, which no value is split back into.
+                    || (cells.producer(cell))
+                        .is_some_and(|p| from_several(&cells, &g.defs[p.index()]));
                 if certain && node.is_some() {
                     return Err(Failure {
                         error: Error::ActionNeverActs {
@@ -731,16 +748,12 @@ pub(in crate::compile) fn refuse_warnings(
         // such a value is ordinary (a coordinate written as a formula).
         // An input's value an operator computes from several values with
         // no way back to any (the max or min of several, a text of several
-        // pieces), or a value a repeat generates over a sequence, can never
-        // land either: warned the same (INTERACTION-1.1, INTERACTION-2.2,
-        // INHERITANCE-2.3, #3178).
-        let bound = node.is_some_and(|n| {
-            c.dast.attr_peek(n, "bindValueTo").is_some()
-                || c.dast
-                    .children(n)
-                    .iter()
-                    .any(|&k| c.dast.kind(k) == crate::dast::NodeKind::Macro)
-        });
+        // pieces), one an angle's points measure, a formula with nothing in
+        // it that can change, or a value a repeat generates over a sequence,
+        // can never land either: warned the same (INTERACTION-1.1,
+        // INTERACTION-2.2, INHERITANCE-2.3, #3178). A setting read back, or
+        // a list's entry computed for it, is undone with nothing said.
+        let bound = node.is_some_and(|n| bound_by_author(c.dast, n));
         let finding = match finding {
             Finding::Unwritable { drops: false }
                 if (ty.response().is_some() || binds(ty, pi))
@@ -750,7 +763,15 @@ pub(in crate::compile) fn refuse_warnings(
                         let def = &g.defs[p.index()];
                         // The number of a math made of several: a list
                         // input's value over a `<collect>`'s list (#3178).
+                        // The tag a component is written as, and a style's
+                        // words, are no reader's to change (PROPERTIES-2.3).
+                        // Nor a formula with nothing in it that can change
+                        // (one of an empty list).
                         from_several(&cells, def)
+                            || takes_no_change(&cells, cell)
+                            || measured(&cells, cell, 8)
+                            || matches!(def, Def::Op(op) if matches!(**op,
+                                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::StyleText { .. }))))
                             || matches!(def, Def::Op(op) if matches!(**op,
                                 GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Evaluate)))
                                 && op.inputs().len() == 1
@@ -788,6 +809,14 @@ pub(in crate::compile) fn refuse_warnings(
             if !input || own_hold || disabled {
                 continue;
             }
+        }
+        // A line its equation gives is drawn as written, and a drag it
+        // can't take is undone as any a constraint refuses is: nothing the
+        // author wrote is a place the warning could name (#5795).
+        if matches!(finding, Finding::Twice { .. })
+            && node.is_some_and(|n| c.dast.attr_peek(n, "equation").is_some())
+        {
+            continue;
         }
         // One warning an element: its value and its expression reach the
         // same source the same way (INTERACTION-1.1).
@@ -1063,6 +1092,37 @@ fn never_changes(cells: &Cells<'_>, cell: GraphNode) -> bool {
     true
 }
 
+/// Whether `cell` is the measure of an angle its points give, in radians or
+/// degrees, which writes no point.
+fn measured(cells: &Cells<'_>, cell: GraphNode, depth: u32) -> bool {
+    use crate::program::VecOp;
+    let Some(p) = cells.producer(cell).filter(|_| depth > 0) else {
+        return false;
+    };
+    if matches!(&cells.g.defs[p.index()], Def::Op(op) if matches!(**op,
+        GraphOp::Spec(OpSpec::Vec(VecOp::AngleAt { .. }))))
+    {
+        return true;
+    }
+    let mut of = cells.inputs(p).filter(|&c| cells.constant(c).is_none());
+    (of.next()).is_some_and(|c| of.next().is_none() && measured(cells, c, depth - 1))
+}
+
+/// Whether the formula of `cell` is a math with nothing in it a change may
+/// write.
+fn takes_no_change(cells: &Cells<'_>, cell: GraphNode) -> bool {
+    let formula = |c: GraphNode| {
+        let p = cells.producer(c)?;
+        matches!(&cells.g.defs[p.index()], Def::Op(op) if matches!(**op, GraphOp::Template(_)))
+            .then_some(c)
+    };
+    // An input's own value is its expression's number.
+    let of = |c| cells.producer(c).and_then(|p| cells.inputs(p).next());
+    formula(cell)
+        .or_else(|| of(cell).and_then(formula))
+        .is_some_and(|c| never_changes(cells, c))
+}
+
 /// The target of `action` as the author wrote it (`$l`), for its error.
 fn target_written(c: CompiledRef<'_>, action: Option<NodeId>) -> Option<String> {
     let target = c.dast.attr_peek(action?, "target")?;
@@ -1206,9 +1266,24 @@ fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
         }
         // A list of the maths a `<collect>` gathers, which no write
         // reaches as a whole (#3178).
-        GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,
+        GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfShown)) => true,
         _ => false,
     }
+}
+
+/// Whether the author binds input `n` to a value: by `bindValueTo`, or by
+/// its content, a reference or a value's tag (`<mathInput><math>$a +
+/// x</math></mathInput>`).
+fn bound_by_author(d: &crate::dast::Dast, n: NodeId) -> bool {
+    use crate::dast::NodeKind;
+    !n.is_none()
+        && (d.attr_peek(n, "bindValueTo").is_some()
+            || d.children(n).iter().any(|&k| match d.kind(k) {
+                NodeKind::Macro => true,
+                NodeKind::Element => crate::components::ComponentType::from_tag(d.str(k))
+                    .is_some_and(|ty| ty.def().extend_value.is_some()),
+                _ => false,
+            }))
 }
 
 /// The type of the component whose ports hold node `n`, if any.
@@ -1283,6 +1358,65 @@ pub(crate) fn written_maths(
         }
     }
     written
+}
+
+/// Each `<collect>` of numbers among whose maths is one a reader can make a
+/// number, or no number any more, so that it gathers others: an info at its
+/// `componentType`, at load (VALUES-1.8, DIAGNOSTICS-2.9). A math made of
+/// numbers alone, whatever they are, is none of these.
+pub(in crate::compile) fn numbers_a_reader_makes(
+    g: &TemplateGraph,
+    d: &Defined,
+    c: CompiledRef<'_>,
+) -> Vec<Diagnostic> {
+    // A given value that holds a math, which something a reader does sets.
+    let entered = |n: GraphNode| {
+        let node = &g.nodes[n.index()];
+        let NodeKind::Port { elem, port } = node.kind else {
+            return false;
+        };
+        let tpl = &c.plans.templates[node.template.index()];
+        let reserved =
+            (tpl.plan(elem).props.len()).max(tpl.row(elem).component_type.prop_defs().len());
+        d.essential[n.index()]
+            && (port as usize) < reserved
+            && c.plans.port_type(
+                node.template.index(),
+                tpl.sealed.elems[elem.index()]
+                    .slot_off
+                    .offset(port as usize),
+            ) == PortType::Math
+    };
+    let mut told = crate::fx::HashSet::default();
+    let mut found = Vec::new();
+    for &(collect, value) in &g.maybe_numbers {
+        if collect.is_none()
+            || told.contains(&collect)
+            || c.dast.attr_peek(collect, "componentType").is_none()
+        {
+            continue;
+        }
+        let (mut seen, mut stack) = (crate::fx::HashSet::default(), vec![value]);
+        while let Some(n) = stack.pop() {
+            if !seen.insert(n) {
+                continue;
+            }
+            if entered(n) {
+                told.insert(collect);
+                found.push(Diagnostic {
+                    attribute: Some("componentType".to_string()),
+                    ..Diagnostic::info(
+                        "cells-collect-numbers-may-change",
+                        Some(collect),
+                        "A reader can change whether a math here is a number. This `<collect>` gathers it only while it is one.".into(),
+                    )
+                });
+                break;
+            }
+            stack.extend(g.reads(n));
+        }
+    }
+    found
 }
 
 /// What attribute `name.attr` of the element named `name` is written as

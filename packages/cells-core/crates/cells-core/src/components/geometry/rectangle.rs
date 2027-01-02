@@ -46,7 +46,7 @@ component! {
         preserveSimilarity: by_planner { boolean },
         allowDilation: echo("true"),
         allowReflection: echo("true"),
-        addControls: echo_choice(&["centerwidthandheight=centerWidthAndHeight", "center", "widthandheight=widthAndHeight", "none", "true=centerWidthAndHeight", "false=none"]),
+        addControls: echo_choice(&["centerwidthandheight", "center", "widthandheight", "none", "true=centerwidthandheight", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // Its points' coordinates: two, as its points' are here (#2989).
@@ -233,8 +233,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let [px, py, qx, qy] = corners;
     let [cx, cy] = ElemWiring::vector([at.cx, at.cy], VecOp::Centroid { n: 2 }, corners.to_vec());
-    let [width] = ElemWiring::vector([at.width], VecOp::Extent, vec![px, qx]);
-    let [height] = ElemWiring::vector([at.height], VecOp::Extent, vec![py, qy]);
+    // Blanks where a corner's coordinate isn't a number
+    // (rectangle.properties, #5838).
+    let missing = crate::program::MISSING;
+    let mut extent = |p: Port, q: Port| {
+        let size = wiring.hidden_vector(VecOp::Extent, vec![p, q])[0];
+        Wire::from(Source::computed_k(OpSpec::NanTo, size, missing))
+    };
+    let (width, height) = (extent(px, qx), extent(py, qy));
     let own_draggable = ctx.draggable(attrs.draggable.clone())?;
     let [draggable, vertices_draggable] = super::drag::flags(
         ctx,

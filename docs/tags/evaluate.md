@@ -142,28 +142,6 @@ steps:
               - { level: error, marks: 'input="(2, 3)"' }
               - { level: error, marks: "$$f((2, 3))" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no error at "input=\"$t\""'
-            - 'after the load: no error at "$$f($t)"'
-            - 'after the load: no error at "$$f(($a, $b))"'
-            - 'after the load: no error at "$$f((2, 3))"'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"$t\"/>"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($t)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(($a, $b))"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f((2, 3))"'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 1 (typeMath): no error at "input=\"$t\""'
-            - 'after step 1 (typeMath): no error at "$$f($t)"'
-            - 'after step 1 (typeMath): no error at "$$f(($a, $b))"'
-            - 'after step 1 (typeMath): no error at "$$f((2, 3))"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"$t\"/>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0249 at "$$f($t)"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0249 at "$$f(($a, $b))"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0249 at "$$f((2, 3))"'
     js:
         ref: "#5234, #5423, #5981"
         reason: "a warning or an info at the tag, with no error box, and an info at the reference; a wrong number of arguments is a warning, with no error box"
@@ -225,15 +203,6 @@ expect:
         - { level: error, marks: 'input="pi pi/2 3 3"' }
         - { level: error, marks: "$$f(pi, pi/2, 3, 3)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$$f(pi, pi/2)"'
-            - 'after the load: no error at "$$f(pi, pi/2, 3, 3)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(pi, pi/2)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(pi, pi/2, 3, 3)"'
     js:
         ref: "#5234, #5981"
         reason: "a warning at the tag, with no error box; a wrong number of arguments is a warning, with no error box"
@@ -292,25 +261,6 @@ expect:
         ch: { center: [4, 6] }
     references:
         - { ref: $r.center, value: "(4,6)" }
-expectedFailures:
-    cells:
-        ref: "#5958"
-        reason: "the evaluation isn't read as a pair: the circles and the rectangle have no center, and the other four are errors"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: renders P: it is not drawn"
-            - "after the load: renders Q: it is not drawn"
-            - "after the load: renders v: it is not drawn"
-            - "after the load: renders a: it is not drawn"
-            - "after the load: renders cg: center"
-            - "after the load: renders ch: center"
-            - "after the load: $r.center is"
-            - 'unexpected warning doenet-w0033 at "<circle'
-            - 'unexpected error cells-bad-math at "<point name=\"P\">'
-            - 'unexpected error cells-bad-math at "<point name=\"Q\"'
-            - 'unexpected error cells-bad-math at "<vector'
-            - 'unexpected error cells-bad-math at "<rectangle'
-            - 'unexpected error cells-bad-math at "<text'
 ```
 
 ```yaml case
@@ -341,23 +291,6 @@ steps:
               Q: { coords: [2, 2] }
               v: { tail: [0, 0], head: [2, 2] }
               a: { anchor: [2, 2] }
-expectedFailures:
-    cells:
-        ref: "#5958"
-        reason: "the evaluation isn't read as a pair: the circle has no center, and the others are errors"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: renders Q: it is not drawn"
-            - "after the load: renders v: it is not drawn"
-            - "after the load: renders a: it is not drawn"
-            - "after step 1 (drag): renders c: center"
-            - "after step 1 (drag): renders Q: it is not drawn"
-            - "after step 1 (drag): renders v: it is not drawn"
-            - "after step 1 (drag): renders a: it is not drawn"
-            - 'unexpected warning doenet-w0033 at "<circle'
-            - 'unexpected error cells-bad-math at "<point'
-            - 'unexpected error cells-bad-math at "<vector'
-            - 'unexpected error cells-bad-math at "<text'
 ```
 
 ## Symbolic or numerical
@@ -495,12 +428,6 @@ doenetML: |
     <p name="p">$$z(0) $$q(0) $$k(0) $$s(0)</p><p name="r">$$z(2) $$q(2) $$k(2)</p>
 expect:
     showsOf: [{ name: p, shows: "NaN NaN NaN NaN" }, { name: r, shows: "1 2 0" }]
-expectedFailures:
-    cells:
-        ref: "#5288"
-        reason: "1, 0 and 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -512,15 +439,6 @@ expect: { showsOf: [{ name: p, shows: "y^{2} y^{2} NaN" }] }
 steps:
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "NaN y^{2} NaN" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "y^{2} y^{2} NaN" }] } }
-expectedFailures:
-    cells:
-        ref: "#5836"
-        reason: "a reference there is an error"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0090 at "symbolic=\"$b\""'
-            - "after step 1 (setBoolean): p shows"
-            - "after step 2 (setBoolean): p shows"
 ```
 
 ## Display

@@ -72,7 +72,12 @@ fn each_item_takes_its_part_or_none_does() {
         let want: Vec<&str> = steps.iter().map(|s| s.1).collect();
         assert_eq!(
             after(list, &typed),
-            (want.iter().map(|s| s.to_string()).collect(), false),
+            (
+                want.iter().map(|s| s.to_string()).collect(),
+                // A text the DoenetML fixes among its items: no entry can
+                // ever land (INTERACTION-1.1, #3178).
+                list.contains("<text fixed>")
+            ),
             "{list}"
         );
     }

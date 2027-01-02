@@ -50,6 +50,9 @@ pub(in crate::compile) struct Boxes<'a> {
     /// every branch of a choice declares (`Error::BranchListsDiffer`):
     /// each is a capped list now, its length a cell.
     pub(in crate::compile) live_lists: Option<&'a HashSet<NodeId>>,
+    /// What a wrapper holds that isn't counted among its components
+    /// (LISTS-2.4, [`Settled::uncounted`]).
+    pub(in crate::compile) uncounted: Option<&'a crate::compile::uncounted::Uncounted>,
     /// Where a box's error is marked apart from the box, on what it holds
     /// (a conditional in a boxed answer, TYPES-2.3): kept, though under it.
     marked: HashSet<NodeId>,
@@ -73,6 +76,7 @@ impl<'a> Boxes<'a> {
             naming_nothing: None,
             never_given: None,
             live_lists: None,
+            uncounted: None,
             marked: HashSet::default(),
             silent: HashSet::default(),
             of_lists: Vec::new(),
@@ -100,6 +104,16 @@ impl<'a> Boxes<'a> {
         self
     }
 
+    /// The same record, with what isn't counted among a wrapper's
+    /// components ([`Boxes::uncounted`]).
+    pub(in crate::compile) fn uncounted(
+        mut self,
+        nodes: &'a crate::compile::uncounted::Uncounted,
+    ) -> Self {
+        self.uncounted = Some(nodes);
+        self
+    }
+
     /// The same record, reading `prior` again: what a stage returns, its
     /// borrows of that stage's own input ended (planning's of the parse,
     /// which the compile then frees).
@@ -113,6 +127,7 @@ impl<'a> Boxes<'a> {
             naming_nothing: None,
             never_given: None,
             live_lists: None,
+            uncounted: None,
             marked: self.marked,
             silent: self.silent,
             of_lists: self.of_lists,

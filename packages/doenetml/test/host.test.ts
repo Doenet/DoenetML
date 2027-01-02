@@ -632,6 +632,22 @@ describe("the prototype's host API", () => {
             "<p>fails again</p>",
         ]);
         expect(setDiagnosticsCallback).toHaveBeenCalledTimes(3);
+
+        // The worker still holds the first document, whose elements tell it
+        // as they go that they are out of view.
+        const worker = store.instance.worker as any;
+        worker.dispatchAction = vi.fn(async () => ({ payload: {} }));
+        worker.diagnostics = vi.fn(async () => [{ type: "error" }]);
+        await store.dispatch(
+            coreThunks.dispatchAction({
+                component: "p",
+                componentIdx: 1,
+                actionName: "recordVisibilityChange",
+                args: { isVisible: false },
+            } as any),
+        );
+        expect(worker.dispatchAction).not.toHaveBeenCalled();
+        expect(setDiagnosticsCallback).toHaveBeenCalledTimes(3);
     });
 
     it("tells the host when the worker cannot be created", async () => {

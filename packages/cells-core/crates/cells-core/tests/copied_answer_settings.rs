@@ -3,8 +3,11 @@
 //! container it sits in, not its original's (INHERITANCE-1.5,
 //! INHERITANCE-1.7).
 
+mod common;
+
 use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::{CompIdx, Document};
+use common::text;
 
 const ANSWER: &str = r#"<answer name="a"><mathInput/><award>1</award></answer>"#;
 
@@ -154,6 +157,38 @@ fn an_extended_answer_shows_correctness_as_where_it_sits() {
     );
 }
 
+// What an extend or a copy of an answer writes itself comes before its
+// source's (INHERITANCE-1.5, REFERENCES-1.9).
+#[test]
+fn an_extend_or_a_copy_writes_its_own() {
+    let props = |n: &str| {
+        ["showCorrectness", "colorCorrectness", "submitLabel"]
+            .map(|p| format!("${n}.{p}"))
+            .join(" ")
+    };
+    let (b, c, d, e) = (props("b"), props("c"), props("d"), props("e"));
+    for made in ["extend", "copy"] {
+        shows(
+            &format!(
+                r#"{ANSWER}<answer {made}="$a" name="b" showCorrectness="false"/><answer {made}="$a" name="c" colorCorrectness="false"/>
+                   <answer {made}="$a" name="d" submitLabel="Go"/><answer {made}="$b" name="e" showCorrectness/>
+                   <p name="shown">{b} | {c} | {d} | {e}</p>"#
+            ),
+            "false false Submit Response | true false Check Work | true true Go | true true Check Work",
+        );
+    }
+    // One written with a reference follows it, and a hand-graded answer
+    // shows none still.
+    shows(
+        &format!(
+            r#"{ANSWER}<boolean name="t">false</boolean><answer extend="$a" name="b" showCorrectness="$t"/><answer copy="$a" name="c" showCorrectness="$t"/>
+               <answer name="h" handGraded><mathInput/></answer><answer extend="$h" name="k" showCorrectness/>
+               <p name="shown">$b.showCorrectness $c.showCorrectness $k.showCorrectness</p>"#
+        ),
+        "false false false",
+    );
+}
+
 fn told(doc: &mut Document) -> Vec<CompIdx> {
     doc.take_submitters().iter().map(|s| s.comp).collect()
 }
@@ -242,6 +277,78 @@ fn a_check_work_submits_an_answer_and_its_extends_once() {
             doc.act(root, "submitAllAnswers", &[]);
             assert_eq!(doc.take_submitters().len(), 1, "{src}");
             assert_eq!(doc.value("a", "numSubmissions"), Some(count), "{src}");
+        }
+    }
+}
+
+/// An answer made from another in a container that is copied keeps what it
+/// writes: the copy had its source's settings, silently.
+#[test]
+fn one_made_from_another_in_a_copied_section_keeps_what_it_writes() {
+    for made in ["extend", "copy"] {
+        for section in ["copy", "extend"] {
+            let doc = load(&format!(
+                r#"<section name="s"><answer name="A">1</answer><answer name="G" {made}="$A" showCorrectness="false" submitLabel="Go"/></section><section name="w" {section}="$s"/><p name="p">$w.A.showCorrectness $w.A.submitLabel|$w.G.showCorrectness $w.G.colorCorrectness $w.G.submitLabel</p>"#
+            ))
+            .unwrap();
+            assert_eq!(
+                text(&doc, "p"),
+                "true Check Work|false false Go",
+                "{made} {section}"
+            );
+        }
+    }
+}
+
+/// A copy of an answer that extends another is an answer of its own, with
+/// the extend's settings: it was refused.
+#[test]
+fn a_copy_of_an_extended_answer_is_its_own() {
+    let mut doc = load(
+        r#"<answer name="A"><mathInput name="i"/><award><when>$i=1</when></award></answer><answer name="G" extend="$A" submitLabel="Go"/><answer name="K" copy="$G"/><p name="p">$K.creditAchieved $G.creditAchieved $A.creditAchieved $K.submitLabel</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "0 0 0 Go");
+    let v = {
+        let c = doc.resolve_path("K.i").unwrap();
+        doc.parse_math_for(c, "1").unwrap()
+    };
+    common::set_unchecked(&mut doc, "K.i", "expr", v);
+    let k = doc.resolve_path("K").unwrap();
+    doc.submit(k);
+    assert_eq!(text(&doc, "p"), "1 0 0 Go");
+}
+
+/// An extend of a conditional or a select that holds an answer in each case
+/// or option is that answer again, with the settings it writes: it was
+/// refused (REFERENCES-1.9, #5849). In a section extended it is the same
+/// answer still; in one copied, the copy's own.
+#[test]
+fn one_made_from_an_answer_in_each_case_is_it() {
+    let a = r#"<answer name="a"><award><when>$mi=2</when></award></answer>"#;
+    let cases = format!(
+        r#"<conditionalContent name="h"><case condition="$b">{a}</case><else>{a}</else></conditionalContent>"#
+    );
+    let one = format!(r#"<select name="h"><option>{a}</option></select>"#);
+    let two = format!(r#"<select name="h"><option>{a}</option><option>{a}</option></select>"#);
+    let settings = "$S.e.showCorrectness $T.e.showCorrectness $U.e.showCorrectness";
+    let credits = "$S.h.a.creditAchieved $S.e.creditAchieved $T.e.creditAchieved $U.h.a.creditAchieved $U.e.creditAchieved";
+    for holder in [cases, one, two] {
+        let src = format!(
+            r#"<booleanInput name="b"/><mathInput name="mi" prefill="2"/>
+               <section name="S">{holder}<answer name="e" extend="$h" showCorrectness="false"/></section>
+               <section name="T" extend="$S"/><section name="U" copy="$S"/>
+               <p name="p">{settings}</p><p name="q">{credits}</p>"#
+        );
+        for mut doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
+            assert_eq!(text(&doc, "p"), "false false false", "{src}");
+            assert_eq!(text(&doc, "q"), "0 0 0 0 0", "{src}");
+            let own = doc.resolve_path("S.h.a").unwrap();
+            doc.submit(own);
+            assert_eq!(text(&doc, "q"), "1 1 1 0 0", "{src}");
+            let copied = doc.resolve_path("U.h.a").unwrap();
+            doc.submit(copied);
+            assert_eq!(text(&doc, "q"), "1 1 1 1 1", "{src}");
         }
     }
 }

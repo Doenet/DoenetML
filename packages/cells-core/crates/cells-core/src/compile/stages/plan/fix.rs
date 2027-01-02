@@ -11,7 +11,7 @@
 use super::Planning;
 use super::rows::Giver;
 use crate::compile::*;
-use crate::components::{DISABLED, HOLD_PROPS};
+use crate::components::{DISABLED, HOLD_PROPS, PropType};
 
 /// An attribute that holds an element: whether an element without it takes
 /// the nearest container's (an element's own setting always wins), and
@@ -500,6 +500,16 @@ impl<'a> Planning<'a> {
             // An expression is a condition (ATTRIBUTES-1.3, ADR 0113), through
             // hidden ports after the element's.
             if self.is_flag_condition(attr) {
+                // An answer's extend, made whole from its referent, has none:
+                // its source's flag was taken in silence.
+                if row.component_type.prop_index("creditAchieved").is_some()
+                    && self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent
+                {
+                    return Err(Error::Unsupported(format!(
+                        "'{name}' written as an expression on an extend of a <{}>: write a <boolean> of it and refer to that",
+                        row.component_type.tag()
+                    )));
+                }
                 let scope = row.name_scope;
                 let component_type = row.component_type;
                 let n_ports = self.tables[t.index()].plans[e.index()].props.len();
@@ -560,6 +570,19 @@ impl<'a> Planning<'a> {
                 });
             }
             return Ok(own);
+        }
+        // An input in an answer that stops at a limit of its own is not
+        // disabled as its source, in the answer's, is: only while that
+        // answer is (`disabled_closed`, #3221).
+        if k == DISABLED
+            && cloned
+            && let Some(p) = extend
+            && let Some((at, ae)) = self.answer_around(t, e)
+            && self.attempts_elsewhere(at, ae).is_some()
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && self.setting_node(rt, re, name).is_none()
+        {
+            return Ok(Source::constant(0.0));
         }
         let copied = self
             .copy_giving_flag(t, e, name)
@@ -677,6 +700,7 @@ impl<'a> Planning<'a> {
                                 }
                                 _ => as_arg(&c),
                             };
+                            let src = self.op_as_port(t, e, src);
                             match (ca, as_arg(&src)) {
                                 (Some(ca), Some(sa)) => {
                                     Source::Flow(Flow::op(OpSpec::Max, vec![ca, sa]))
@@ -824,9 +848,18 @@ impl<'a> Planning<'a> {
         if !matches!(source, Source::Flow(Flow::Op(..))) {
             return source;
         }
+        // That of the entry an index names now, which no change reaches back
+        // through (#4998).
+        let chosen = matches!(&source, Source::Flow(Flow::Op(op, _))
+            if matches!(**op, OpSpec::Vec(VecOp::Choose { .. })));
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props.push(source);
-        Source::own(Port::table(plan.props.len() - 1))
+        let port = Port::table(plan.props.len() - 1);
+        if chosen {
+            plan.props.push(read_only_if(true, Source::own(port)));
+            return Source::own(Port::table(plan.props.len() - 1));
+        }
+        Source::own(port)
     }
 
     pub(super) fn hidden_given_flag(
@@ -888,7 +921,10 @@ impl<'a> Planning<'a> {
             // (INHERITANCE-1.5), which a copy of it takes as written, not
             // a change to it (COPIES-1.4, #5000).
             let writes = self.rd.dast.attr_peek(row.node, name).is_some();
-            if writes || row.cloned || row.copy.unlinked() || depth >= 16 {
+            // So does a copy of a component, which writes its source again
+            // (INHERITANCE-1.7).
+            let whole = !row.copy.unlinked() || self.copies_whole(q);
+            if writes || row.cloned || !whole || depth >= 16 {
                 return Ok(None);
             }
             return self.written_flag_at(rt, q, name, depth + 1);
@@ -954,6 +990,8 @@ impl<'a> Planning<'a> {
         }
         flag.display = RefDisplay::Prop(Box::new(flag.display), name);
         let holder = self.ar.push_ref(flag);
+        // The flag of what an entry by a literal index is held as, below,
+        // takes no change through the tag made from it (#4998).
         // An entry of a list an author writes, by a literal index, that is
         // a component written in it (`$ml[1]` of `<list><math
         // fixed>a</math>…`): held as that component is, whatever its type
@@ -965,7 +1003,7 @@ impl<'a> Planning<'a> {
             && let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name)
         {
             self.ar.ref_mut(own).prop = Some(named);
-            return Ok(Some(Source::reference(own)));
+            return Ok(Some(read_only_if(true, Source::reference(own))));
         }
         // An entry of a list an author writes, by a literal index, that is
         // a reference written in it (`$l[1]` of `<list>$P.x $seq[1]
@@ -981,7 +1019,7 @@ impl<'a> Planning<'a> {
             let flag = self.referent_flag(t, q, name, graphical);
             self.entry_flag_depth -= 1;
             if let Some(flag) = flag? {
-                return Ok(Some(flag));
+                return Ok(Some(read_only_if(true, flag)));
             }
         }
         // An entry of a sort or a shuffle by a literal index (`$s[1]`):
@@ -1004,7 +1042,8 @@ impl<'a> Planning<'a> {
                 .push(Step::Item(Collection::Items, IndexPlan::constant(k)));
             row.prop = Some(prop);
             row.display = RefDisplay::Prop(Box::new(row.display), name);
-            return Ok(Some(Source::reference(self.ar.push_ref(row))));
+            let row = self.ar.push_ref(row);
+            return Ok(Some(read_only_if(true, Source::reference(row))));
         }
         // An entry of a sort or a shuffle of one list named whole whose
         // entries are no components of their own (`<sort>$nl</sort>` of
@@ -1021,7 +1060,16 @@ impl<'a> Planning<'a> {
             && let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, q, name)
         {
             self.ar.ref_mut(q).prop = Some(named);
-            return Ok(Some(Source::reference(q)));
+            return Ok(Some(read_only_if(true, Source::reference(q))));
+        }
+        // An entry by an index a value gives (`$l[$i]`): held as the one it
+        // names now is (#3844).
+        if !of_prop
+            && self.flag_given(name)
+            && self.entry_flag_depth < 8
+            && let Some(flag) = self.picked_entry_flag(t, p, name, graphical)
+        {
+            return Ok(Some(flag));
         }
         // A collect's entry (`$cv[1]`) is a component of its own, held as
         // its source plans it, not as the collect is, for what a graph
@@ -1316,9 +1364,10 @@ impl<'a> Planning<'a> {
                     };
                     let count = match kind {
                         ValueKind::List => self.static_entries(ht, q)?,
-                        // A property or an entry is one; a whole component
-                        // (`$mi`) may hold several, which only the run tells.
-                        _ if one => 1,
+                        // A property or an entry is one, and so is a whole
+                        // component but an input, whose value (`$mi`) may be
+                        // several, which only the run tells.
+                        _ if one || self.is_no_input(ht, q) => 1,
                         _ => return None,
                     };
                     if before < count {
@@ -1340,10 +1389,35 @@ impl<'a> Planning<'a> {
                     }
                     before -= count;
                 }
+                // A component written in it, one entry.
+                NodeKind::Element => {
+                    let x = (row.children.iter()).find_map(|c| match *c {
+                        Child::Elem(x) if self.rd.own_row(ht, x).node == n => Some(x),
+                        _ => None,
+                    })?;
+                    let ty = self.rd.own_row(ht, x).component_type;
+                    if !is_one_value(ty) {
+                        return None;
+                    }
+                    if before == 0 {
+                        let mut plan = self.ar.refs[holder.index()].clone();
+                        plan.steps.push(Step::Elem(x));
+                        return Some(self.ar.push_ref(plan));
+                    }
+                    before -= 1;
+                }
                 _ => return None,
             }
         }
         None
+    }
+
+    /// Whether `q`, planned from `t`, names whole one component of one
+    /// value that no reader enters.
+    fn is_no_input(&self, t: TemplateId, q: RefId) -> bool {
+        self.rd
+            .static_target(&self.ar, t, q)
+            .is_some_and(|(qt, qe)| is_one_value(self.rd.own_row(qt, qe).component_type))
     }
 
     /// The one reference sort or shuffle `e` of template `lt` orders, read
@@ -1435,6 +1509,56 @@ impl<'a> Planning<'a> {
         list.prop = None;
         list.then = None;
         Some((self.ar.push_ref(list), k))
+    }
+
+    /// Flag `name` of what `p` names, entry `$i` of a list whose count the
+    /// DoenetML fixes: that of the entry the index names, chosen among each
+    /// entry's ([`Self::referent_flag`]). None for any other, or where they
+    /// are all held alike.
+    fn picked_entry_flag(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+        graphical: bool,
+    ) -> Option<Source> {
+        const MOST: usize = 64;
+        let plan = self.ar.refs[p.index()].clone();
+        let [only] = &plan.entries[..] else {
+            return None;
+        };
+        let &[IndexTerm::Cell(index, false)] = &only.index.terms[..] else {
+            return None;
+        };
+        let mut list = plan.clone();
+        list.entries.clear();
+        list.prop = None;
+        let list = self.ar.push_ref(list);
+        if !(self.rd.static_target(&self.ar, t, list))
+            .is_some_and(|(lt, le)| self.is_authored_list(lt, le))
+        {
+            return None;
+        }
+        let n = (self.static_entries(t, list)).filter(|n| (1..=MOST).contains(n))?;
+        let mut args = vec![Arg::Ref(index, Sel::Whole)];
+        self.entry_flag_depth += 1;
+        for k in 1..=n {
+            let mut one = plan.clone();
+            one.entries[0].index = IndexPlan::constant(k as i64);
+            let one = self.ar.push_ref(one);
+            let flag = self.referent_flag(t, one, name, graphical);
+            args.extend(flag.ok().flatten().as_ref().and_then(|f| match f {
+                Source::Flow(Flow::Op(op, of)) if **op == OpSpec::ReadOnly => Some(of[0]),
+                f => as_arg(f),
+            }));
+        }
+        self.entry_flag_depth -= 1;
+        let held = |a: &Arg| matches!(a, Arg::Const(v) if *v != 0.0);
+        let free = |a: &Arg| matches!(a, Arg::Const(v) if *v == 0.0);
+        if args.len() != n + 1 || args[1..].iter().all(held) || args[1..].iter().all(free) {
+            return None;
+        }
+        Some(Source::op(OpSpec::Vec(VecOp::Choose { n: n as u8 }), args))
     }
 
     /// Whether the source writes flag `name` (of [`HOLD_PROPS`]) as an
@@ -1744,7 +1868,9 @@ impl<'a> Planning<'a> {
     }
 
     /// [`Self::referent_writes`], `depth` extends deep: what a linked
-    /// extend writes nothing of is written where it extends (#3844).
+    /// extend writes nothing of is written where it extends (#3844), and
+    /// what a copy of a component writes nothing of, on its source
+    /// (INHERITANCE-1.7).
     fn referent_writes_at(&self, t: TemplateId, p: RefId, name: &str, depth: u32) -> bool {
         let plan = &self.ar.refs[p.index()];
         if !plan.entries.is_empty() || plan.steps.iter().any(|s| matches!(s, Step::Item(..))) {
@@ -1758,11 +1884,23 @@ impl<'a> Planning<'a> {
             return true;
         }
         match row.extend {
-            Some(q) if row.copy == CopyKind::Extend && depth < 16 => {
+            Some(q)
+                if depth < 16
+                    && (row.copy == CopyKind::Extend
+                        || (row.copy.unlinked() && !row.cloned && self.copies_whole(q))) =>
+            {
                 self.referent_writes_at(rt, q, name, depth + 1)
             }
             _ => false,
         }
+    }
+
+    /// Whether `p` names a component whole: no prop, entry, item or pick.
+    fn copies_whole(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.entries.is_empty()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+            && !self.names_a_prop(p)
     }
 
     /// Flag `k` of element `e` of template `t` when the source decides it
@@ -1986,9 +2124,17 @@ impl Planning<'_> {
         component_type: ComponentType,
         flag: Source,
     ) -> Result<Source> {
-        let closed = component_type
-            .prop_index("closed")
-            .map(|pi| Source::own(Port::table(pi)));
+        let closed = component_type.prop_index("closed").map(|pi| {
+            // An extend made whole from its referent has a `disabled` of
+            // its own where one is written on it or around it, from what
+            // is no port of its own (`own_settings`, #5965).
+            let whole = self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent
+                && self.rd.nearest_attr(t, e, "disabled", true).is_some();
+            match whole {
+                true => Source::alias(Arg::Elem(e, Port::table(pi))),
+                false => Source::own(Port::table(pi)),
+            }
+        });
         // What a reader enters into: not a button, an answer, or a
         // container of what it works (a Parsons problem).
         let enters = component_type.reader_works()
@@ -2039,6 +2185,18 @@ impl Planning<'_> {
         Arg::Own(port)
     }
 
+    /// The nearest answer around element `e` of template `t`.
+    fn answer_around(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+        let (mut at, mut ae) = (t, e);
+        loop {
+            let (nt, ne, row) = self.rd.enclosing_row(at, ae)?;
+            (at, ae) = (nt, ne);
+            if row.component_type.takes_submissions() {
+                return Some((at, ae));
+            }
+        }
+    }
+
     /// The `disabled` of the nearest answer around element `e`, as a
     /// reference planned where the answer sits; none outside an answer.
     fn answer_disabled(&mut self, t: TemplateId, e: ElemId) -> Result<Option<Source>> {
@@ -2081,6 +2239,14 @@ fn read_only_if(entry: bool, source: Source) -> Source {
         Source::Flow(Flow::Alias(a)) if entry => Source::op(OpSpec::ReadOnly, vec![a]),
         source => source,
     }
+}
+
+/// Whether a component of type `ty` is one value, which no reader enters.
+fn is_one_value(ty: ComponentType) -> bool {
+    !ty.is_input()
+        && !ty.lists_entries()
+        && ty.structure_kind().is_none()
+        && PropType::Is(ty).value_kind().is_some()
 }
 
 /// `source` as an operator's argument: a constant or an alias.

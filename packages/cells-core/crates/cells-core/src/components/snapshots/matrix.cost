@@ -7,7 +7,6 @@ a copy of its value, by a child or extend, reads its size from the value: cells 
 an entry by row then column: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
 an entry by cells, and an error past the end: cells 25 · essential 0 · constant 24 · instrs 1 · components 12
 an entry by inputs follows them, and an input bound to one writes it: cells 62 · essential 24 · constant 18 · instrs 20 · components 12
-a size that follows a value is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 of several maths, the last is used, with an info: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
 a math beside rows is ignored, with a warning: cells 17 · essential 0 · constant 17 · instrs 0 · components 7
 a row of cells: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
@@ -17,6 +16,8 @@ a matrix times a point: cells 77 · essential 2 · constant 63 · instrs 12 · c
 an entry through .matrix, and in an m: cells 47 · essential 0 · constant 47 · instrs 0 · components 23
 functions in a column: cells 53 · essential 0 · constant 53 · instrs 0 · components 22
 references as function symbols in a line: cells 46 · essential 0 · constant 46 · instrs 0 · components 19
+rows and columns are lists of vectors: cells 35 · essential 0 · constant 35 · instrs 0 · components 13
+a size from a value follows it: cells 62 · essential 7 · constant 47 · instrs 8 · components 18
 a matrix's text, latex and isNumber read back as a math's: cells 24 · essential 0 · constant 24 · instrs 0 · components 9
 its reading settings read its rows' and columns' text: cells 37 · essential 0 · constant 37 · instrs 0 · components 18
 a level of simplify folds only what it says, and expand expands its entries: cells 45 · essential 0 · constant 45 · instrs 0 · components 20

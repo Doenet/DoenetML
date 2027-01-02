@@ -322,6 +322,26 @@ describe("state reports", () => {
         expect(pending).toHaveLength(3);
     });
 
+    it("reports at once a change of the last moment when the page is hidden", async () => {
+        vi.useFakeTimers();
+        const { worker, root, reports, pending } = await loaded();
+        // Nothing changed: nothing to report, hidden or shown.
+        await worker.handleVisibilityChange(false);
+        await worker.handleVisibilityChange(true);
+        expect(reports).toHaveLength(0);
+
+        // The change is still in the queue as the page hides.
+        const checked = check(worker, root, true);
+        await worker.handleVisibilityChange(false);
+        await checked;
+        expect(reports).toHaveLength(1);
+        expect(pending).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(
+            STATE_REPORT_DELAY_MS + STATE_REPORT_THROTTLE_MS,
+        );
+        expect(reports).toHaveLength(1);
+    });
+
     it("reports at once on a submission while the throttle holds reports back", async () => {
         vi.useFakeTimers();
         const { worker, root, reports } = await loaded();
@@ -1574,6 +1594,236 @@ describe("events for a host", () => {
         ]);
     });
 
+    // What the JavaScript core records for each, read in a browser from the
+    // viewer that runs it (#2941); a line's and a curve's there name only
+    // the component.
+    const G = (inside: string) => `<graph>${inside}</graph>`;
+    const INTERACTIONS: [
+        string,
+        string,
+        [string, object][],
+        [string, object][],
+        string?,
+    ][] = [
+        [
+            "lineSegment",
+            G(`<lineSegment endpoints="(1,1) (5,5)"/>`),
+            [
+                [
+                    "moveLineSegment",
+                    { point1coords: [2, 2], point2coords: [6, 6] },
+                ],
+                ["moveLineSegment", { point2coords: [7, 7] }],
+            ],
+            [
+                ["interacted", { point1: [2, 2], point2: [6, 6] }],
+                ["interacted", { point2: [7, 7] }],
+            ],
+        ],
+        [
+            "line",
+            G(`<line through="(1,1) (5,5)"/>`),
+            [["moveLine", { point1coords: [2, 2], point2coords: [6, 6] }]],
+            [["interacted", { point1: [2, 2], point2: [6, 6] }]],
+        ],
+        [
+            "ray",
+            G(`<ray endpoint="(1,1)" through="(5,5)"/>`),
+            [["moveRay", { endpointcoords: [2, 2], throughcoords: [6, 6] }]],
+            [["interacted", { endpoint: [2, 2], through: [6, 6] }]],
+        ],
+        [
+            "polygon",
+            G(`<polygon vertices="(0,0) (6,0) (0,6)"/>`),
+            [
+                [
+                    "movePolygon",
+                    { pointCoords: { 0: [1, 1], 1: [7, 1], 2: [1, 7] } },
+                ],
+            ],
+            [
+                [
+                    "interacted",
+                    {
+                        pointCoordinates: [
+                            [1, 1],
+                            [7, 1],
+                            [1, 7],
+                        ],
+                    },
+                ],
+            ],
+        ],
+        [
+            "updateValue",
+            `<text name="t">a</text><updateValue target="$t" newValue="b" type="text"/>`,
+            [["updateValue", {}]],
+            [["selected", { response: "b", responseText: "b" }]],
+        ],
+        [
+            "updateValue",
+            `<math name="m">x</math><updateValue target="$m" newValue="x+1"/>`,
+            [["updateValue", {}]],
+            [["selected", { response: ["+", "x", 1], responseText: "x + 1" }]],
+        ],
+        [
+            "vector",
+            G(`<vector tail="(1,1)" head="(5,5)"/>`),
+            [["moveVector", { headcoords: [6, 6] }]],
+            [["interacted", { head: [6, 6] }]],
+        ],
+        [
+            "circle",
+            G(`<circle center="(1,1)" radius="4"/>`),
+            [["moveCircle", { center: [2, 2] }]],
+            [["interacted", { center: [2, 2] }]],
+        ],
+        [
+            "polygon",
+            G(`<polygon vertices="(0,0) (6,0) (0,6)"/>`),
+            [["movePolygon", { pointCoords: { 1: [7, 1] } }]],
+            [["interacted", { pointCoordinates: { 1: [7, 1] } }]],
+        ],
+        [
+            "curve",
+            G(`<curve through="(0,0) (3,3) (6,0)"/>`),
+            [
+                [
+                    "moveThroughPoint",
+                    { throughPointInd: 1, throughPoint: [4, 4] },
+                ],
+            ],
+            [["interacted", { throughPoint1: [4, 4] }]],
+        ],
+        [
+            "math",
+            G(`<math anchor="(3,3)">x</math>`),
+            [["moveMath", { x: 4, y: 5 }]],
+            [["interacted", { x: 4, y: 5 }]],
+        ],
+        [
+            "graph",
+            G(""),
+            [["changeBoundingBox", { xMin: -5, xMax: 5, yMin: -4, yMax: 4 }]],
+            [["interacted", { xMin: -5, xMax: 5, yMin: -4, yMax: 4 }]],
+        ],
+        [
+            "spreadsheet",
+            `<spreadsheet minNumRows="2" minNumColumns="2"/>`,
+            [["onChange", { changes: [[0, 1, "", "5"]], source: "edit" }]],
+            [["interacted", { "0,1": "5" }]],
+        ],
+        [
+            "hint",
+            `<hint><p>x</p></hint>`,
+            [
+                ["toggle", { open: true }],
+                ["toggle", { open: false }],
+            ],
+            [
+                ["viewed", {}],
+                ["closed", {}],
+            ],
+        ],
+        [
+            "solution",
+            `<solution><p>x</p></solution>`,
+            [
+                ["revealSolution", {}],
+                ["closeSolution", {}],
+            ],
+            [
+                ["viewed", {}],
+                ["closed", {}],
+            ],
+        ],
+        [
+            "subsetOfRealsInput",
+            `<subsetOfRealsInput/>`,
+            [["clear", {}]],
+            [
+                [
+                    "interacted",
+                    {
+                        cleared: true,
+                        intervalsFromSubset: [],
+                        pointsFromSubset: [],
+                        additionalPoints: [],
+                    },
+                ],
+            ],
+        ],
+        [
+            "orbitalDiagramInput",
+            `<orbitalDiagramInput/>`,
+            [["addRow", {}]],
+            [
+                [
+                    "interacted",
+                    {
+                        rows: [
+                            { orbitalText: "", boxes: [] },
+                            { orbitalText: "", boxes: [] },
+                        ],
+                    },
+                ],
+            ],
+        ],
+        [
+            "updateValue",
+            `<number name="n">1</number><updateValue target="$n" newValue="$n+1"/>`,
+            [["updateValue", {}]],
+            [["selected", { response: 2, responseText: "2" }]],
+        ],
+        [
+            "paginatorControls",
+            `<paginatorControls paginator="$pg"/><paginator name="pg"><p>a</p><p>b</p></paginator>`,
+            [["setPage", { number: 2 }]],
+            [["selected", { response: 2, responseText: "2" }]],
+            "paginator",
+        ],
+        // What a drag's own attribute forbids is no interaction.
+        [
+            "circle",
+            G(`<circle center="(1,1)" draggable="false"/>`),
+            [["moveCircle", { center: [2, 2] }]],
+            [],
+        ],
+    ];
+    it.each(INTERACTIONS)(
+        "records a reader's actions on a <%s> as the JavaScript core does: %s",
+        async (name, source, actions, expected, recordedAs = name) => {
+            const { worker, id: drawn, parsed } = await recording(source);
+            // A curve is drawn by the polyline's renderer.
+            const id = (type: string) =>
+                drawn(type === "curve" ? "polyline" : type);
+            for (const [actionName, args] of actions) {
+                await worker.dispatchAction({
+                    component: name,
+                    actionName,
+                    componentIdx: id(name),
+                    args: args as Record<string, any>,
+                });
+            }
+            expect(
+                parsed().map(({ verb, object, result }) => ({
+                    verb,
+                    object,
+                    result,
+                })),
+            ).toEqual(
+                expected.map(([verb, result]) => ({
+                    verb,
+                    object: {
+                        componentIdx: id(recordedAs),
+                        componentType: recordedAs,
+                    },
+                    result,
+                })),
+            );
+        },
+    );
+
     it("records one event for a drag its moves name, at its end (ADR 0120 A20)", async () => {
         const { worker, id, parsed } = await recording(
             `<graph><point name="P">(1,2)</point></graph><p name="p">$P</p>`,
@@ -2138,6 +2388,82 @@ describe("the core API's calls", () => {
             timeout: 2000,
         });
         await end(worker);
+    });
+});
+
+/** The clock a viewer's timer keeps (`advanceClock`, ADR 0116). */
+describe("the clock of a viewer that sends renderer actions", () => {
+    const SOURCE = `<number name="n">1</number>
+<section hide><animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="100"/></section>
+<callAction name="go" target="$a" actionName="startAnimation"/>`;
+    let now = 0;
+    beforeEach(() => {
+        now = 5000;
+        vi.spyOn(performance, "now").mockImplementation(() => now);
+    });
+    afterEach(() => void vi.restoreAllMocks());
+
+    /** Press the button, and read each answer's number. */
+    async function running(initialState?: any) {
+        const worker = await start(SOURCE);
+        // So that ending it doesn't close the test's own scope.
+        worker._isHostedCore = true;
+        const reports: any[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({ flags: FLAGS, initialState });
+        const root: any = await worker.returnDast();
+        const id = (name: string) =>
+            root.elements.findIndex((e: any) => e?.name === name);
+        let n = root.elements[id("number")].data.props.text;
+        const step = async () => {
+            const answer: any = await worker.advanceClock();
+            n = answer.payload[id("number")]?.changedState?.text ?? n;
+            return [n, answer.wakeIn];
+        };
+        const go = () =>
+            worker.dispatchAction({
+                component: "callAction",
+                componentIdx: id("callAction"),
+                actionName: "callAction",
+                args: {},
+            }) as Promise<any>;
+        return { worker, step, go, reports };
+    }
+
+    it("steps an animation that is not drawn, each step an interval after the last, however late", async () => {
+        const { worker, step, go } = await running();
+        expect(await step()).toEqual(["1", null]);
+        now = 9000;
+        expect((await go()).wakeIn).toBe(0);
+        expect(await step()).toEqual(["1", 100]);
+        now += 60;
+        expect(await step()).toEqual(["1", 40]);
+        now += 40;
+        expect(await step()).toEqual(["2", 100]);
+        // A step far too late is one step, the next an interval later.
+        now += 5000;
+        expect(await step()).toEqual(["3", 100]);
+        now += 100;
+        expect(await step()).toEqual(["4", 100]);
+        await worker.terminate();
+    });
+
+    it("goes on with one that was running when its state was saved, on a page whose clock is earlier", async () => {
+        const first = await running();
+        await first.go();
+        await first.step();
+        now += 100;
+        expect(await first.step()).toEqual(["2", 100]);
+        await first.worker.saveImmediately();
+        const saved = first.reports.at(-1).state;
+        await first.worker.terminate();
+
+        now = 10;
+        const second = await running(saved);
+        expect(await second.step()).toEqual(["3", 100]);
+        now += 100;
+        expect(await second.step()).toEqual(["4", 100]);
+        await second.worker.terminate();
     });
 });
 

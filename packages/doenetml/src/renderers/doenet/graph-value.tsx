@@ -230,7 +230,7 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
         node.data.props.draggable === false ||
         !anchorIsWritable((node.data as { writable?: unknown }).writable);
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ numericalAnchor }) => isPoints([numericalAnchor]),
         create: (board, props, resync) => {
@@ -302,5 +302,5 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
         },
     });
     // Its anchor, as in production: the board draws the rest.
-    return <span id={htmlId} />;
+    return <span id={htmlId} ref={anchor} />;
 };

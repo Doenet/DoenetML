@@ -114,11 +114,13 @@ pub enum SymKind {
         tape: TapeIdx,
     },
     /// Input 0, an expression in `x`, with its values held between inputs 1
-    /// and 2 (`<clampFunction>`): an expression again.
+    /// and 2 (`<clampFunction>`): an expression again. In the variable input
+    /// 3 is, a math cell, where an ODE system's solution is read in it
+    /// (`sym::applied`): the missing value where it is only shown.
     ClampFunction,
     /// Input 0, an expression in `x`, with its values wrapped periodically
     /// into the range from input 1 to input 2 (`<wrapFunctionPeriodic>`): an
-    /// expression again.
+    /// expression again, in input 3 as [`Self::ClampFunction`]'s.
     WrapFunctionPeriodic,
     /// `a x² + b x + c` (inputs 0 to 2) at `SAMPLES` evenly spaced x from
     /// input 3 to input 4: a `<parabola>`'s curve. Numeric, but a run of
@@ -219,13 +221,18 @@ pub enum SymKind {
     // interval's lower and upper endpoints and whether each is closed
     // (1) or open (0); a piece is six, its expression, the variable it is
     // in (a math cell holding a symbol) and its own domain. Its value at
-    // `x` is NaN outside `D`, else the first piece whose domain holds `x`,
-    // evaluated there, else NaN ([`in_domain`]). An endpoint of `D` that
+    // `x` is the first piece whose domain holds `x`, evaluated there, and
+    // a blank outside `D` or where no piece does ([`in_domain`]). An endpoint of `D` that
     // is no number is no bound; a piece with one is left out, as the
     // current core's `<function>` and `<piecewiseFunction>` read them. A
     // `<function>` is one piece on the whole line, its domain `D`.
     /// Input 1.. a function (`D`, then pieces) at input 0.
     EvalFunction,
+    /// [`Self::EvalFunction`] as an iterate, whose input is the iterate
+    /// before: the missing value where the function isn't defined at that
+    /// number, no piece holding it or there being none, and NaN only where
+    /// it is and gives no number, as with a symbol left in it (#5841).
+    EvalIterate,
     /// Inputs 6.. a function (`D`, then pieces): the parameter of its
     /// graph's point nearest (input 0, input 1), distances measured in the
     /// scales of inputs 2 and 3, over the range from input 4 to input 5
@@ -271,6 +278,15 @@ pub enum SymKind {
     /// (`sym::applied`). Input 0, its expression, where it is symbolic
     /// (input 1 is 1) and has one, unless a domain has an end. A math cell.
     Applied,
+    /// An evaluation of a function of several variables as a function's
+    /// formula reads it: input 0, its expression at the `k` math cells
+    /// from input 2 on, the blank where one that is a number is outside
+    /// its domain, and a marker of each that is none yet (`sym::applied`);
+    /// input 1 holds the domains ([`Self::Domains`]). A math cell.
+    Within {
+        /// How many inputs the function takes.
+        k: u8,
+    },
     /// Input 0, a formula that applies functions (`sym::applied`), as it
     /// shows: the blank where one has no formula. A math cell.
     Unapplied,
@@ -407,7 +423,13 @@ pub enum SymKind {
     /// point: [`SymKind::Entry`], but an array, a set or an interval isn't
     /// coordinates (LISTS-2.9), so it gives the missing value and takes no
     /// write (#3371).
-    CoordEntry,
+    CoordEntry {
+        /// Whether it is a shape's point, so that a number is none and gives
+        /// the missing value, as one written is a blank
+        /// (polygon.vertex-not-a-point, #5965): not a `<point>`'s, which has
+        /// one coordinate then.
+        point: bool,
+    },
     /// How many coordinates the value input 0 holds gives a point:
     /// [`SymKind::Count`], but 1, the blank, of a value that isn't
     /// coordinates.
@@ -690,14 +712,15 @@ pub enum SymKind {
     /// A side-by-side's layout for `n` panels (ATTRIBUTES-1.3, #3010):
     /// inputs 0 to 4 the texts it writes for `widths`, `width`,
     /// `margins`, `vAligns` and `vAlign`, 5 to 9 its `<sbsGroup>`'s, each
-    /// a string id, or the missing value where not written. Writes each
+    /// a string id, or the missing value where not written, and 10 how many
+    /// of the panels there are now (#5554), each past it missing. Writes each
     /// panel's width, the two margins and the gap, in percent of the row,
     /// then each panel's alignment as its place, from 1, among `middle`,
     /// `top` and `bottom` (`table_layout::panel_layout`), as the view
     /// resolves a layout written as literal text. Reads the strings and
     /// makes none.
     PanelLayout {
-        /// How many panels.
+        /// How many panels, at most.
         n: u8,
     },
     /// A tabular's layout setting where one is written with a reference
@@ -754,6 +777,11 @@ pub enum SymKind {
         n: u8,
         /// Whether the order shown is given, else as listed.
         ordered: bool,
+        /// Whether input 0 is what another choice input has chosen
+        /// ([`TextsRanked`](Self::TextsRanked)): none of them is written as
+        /// the missing value, which clears that one, where an empty text
+        /// names none of its choices and is refused.
+        chosen: bool,
     },
     /// The texts chosen, joined by `, `: of `n` ranks, then the `n` texts
     /// they rank (then, `ordered`, the place from 1 of the text shown
@@ -763,7 +791,8 @@ pub enum SymKind {
     /// string ids; it makes a string as a join does. The inverse writes
     /// every rank: from 1, in order, to each text an item of the text asked
     /// names, as [`TextItemsNamed`](Self::TextItemsNamed) finds them, in the
-    /// order shown, and 0 to the rest; a text naming none is refused.
+    /// order shown, and 0 to the rest; a text naming none is refused, and the
+    /// missing value writes 0 to all.
     TextsRanked {
         /// How many texts, at most 64.
         n: u8,
@@ -827,10 +856,10 @@ pub enum SymKind {
     /// with the spaces around it left out (#3543), and refuses any other.
     /// Reads and makes strings.
     BooleanWord {
-        /// Whether it is the word of the document's language
-        /// ([`Engine::boolean_words`](crate::sym::Engine), #3537): a
-        /// boolean's `text`.
-        local: bool,
+        /// Where it is the word of the document's language
+        /// ([`Engine::boolean_word`](crate::sym::Engine), #3537), a
+        /// boolean's `text`, which document's ([`Words::at`](crate::Words)).
+        local: Option<u16>,
     },
     /// The word of a curve's control direction, input 0 a code
     /// ([`bezier_controls`](crate::program::bezier_controls)): `none`,
@@ -971,6 +1000,11 @@ pub enum SymKind {
     /// before (#4297). Output 0 is the tuple, output `j` its entry `j`: one
     /// instruction an iterate, where an [`Self::Entry`] for each input and
     /// output and a [`Self::Tuple`] would be `2 * n + 2`.
+    ///
+    /// A tuple, a function's inputs or its outputs of another number make
+    /// no iterate: each output is the missing value (#4299). With `n` 0
+    /// only the values say how many there are (`variables="$vars"`, #4404):
+    /// as many as input 10 has, and output 0 alone.
     IterateFunction {
         /// How many inputs, and outputs.
         n: u8,
@@ -1036,6 +1070,10 @@ pub enum SymKind {
     /// ([`AggOp::Values`](crate::components::AggOp::Values)), which may
     /// hold more than [`SymKind::ListOf`] reads. One-way.
     ListOfMath,
+    /// [`SymKind::ListOfMath`]'s entries, each after whether it is there: a
+    /// number over 0, or it is no entry. The values of a repeat whose
+    /// iterations may show nothing (VALUES-1.7, #5955). One-way.
+    ListOfShown,
     /// [`SymKind::ListOfMath`]'s pairs, each `per` of them one entry,
     /// their product: a repeat's iterations of several read in math
     /// ([`AggOp::Products`](crate::components::AggOp::Products), ADR
@@ -1129,13 +1167,18 @@ pub enum SymKind {
     /// `piecewise((f1, c1), (f2, c2), ..)`, each condition inequalities in
     /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).
     PiecewiseCases,
+    /// The cases [`SymKind::PiecewiseCases`] gives, from its inputs, as they
+    /// are drawn: a piece with no formula to write (one made through
+    /// points) is a blank on its line, the other pieces as they are (#4828).
+    PiecewiseDrawn,
     /// What a `<piecewiseFunction>` evaluates numerically (ADR 0104), from
-    /// the inputs [`SymKind::PiecewiseCases`] reads: a list of a tuple per
+    /// the inputs [`SymKind::PiecewiseCases`] reads, each piece's `xScale`
+    /// after it: a list of a tuple per
     /// piece, its formula in the function's variable (an interpolated
     /// piece's pieces, a list, too) and its domain's endpoints and
     /// closedness, as [`SymKind::EvalFunction`] reads an interpolated
     /// function's pieces as one piece: at `x`, the first piece whose
-    /// domain holds it.
+    /// domain holds it; then its `xScale`, where that is a finite number.
     PiecewisePieces,
     /// A function made from another, in a variable of its own: where input
     /// 0, the other's `evalExpr`, is an interpolated or a piecewise
@@ -1208,6 +1251,9 @@ pub enum SymKind {
     Chem {
         /// What it computes.
         f: crate::sym::chemistry::Chem,
+        /// Which document's language its names are in
+        /// ([`Words::at`](crate::Words)).
+        words: u16,
     },
     // math-operators group
     /// Inputs (equation, variable, `minVar`, `maxVar`,
@@ -1300,12 +1346,14 @@ pub enum SymKind {
     /// (#2996). One-way.
     MatrixSizeList,
     /// Input 0 a math read as [`SymKind::AsMatrix`] reads it: the list of
-    /// its rows, each a matrix of one row, or with `cols` of its columns,
-    /// each a matrix of one column: a matrix's `rows` and `columns`
-    /// (CORE-REQUESTS row 73). One-way.
+    /// its rows, each a vector, or with `cols` of its columns: a matrix's
+    /// `rows` and `columns` (CORE-REQUESTS row 73, #3495). One-way.
     MatrixLines {
         /// Its columns, not its rows.
         cols: bool,
+        /// Each a matrix of one row or column: a row of the matrix itself
+        /// (`$m.matrix[2]`, #2996).
+        matrices: bool,
     },
     /// The matrix of the rows, or columns, that are there (PLACEMENT-1.1,
     /// #5381), or of one math read as a matrix (#5373), cut or filled out
@@ -1314,8 +1362,10 @@ pub enum SymKind {
     /// then how many entries each has and one more, 0 while it isn't there,
     /// then `width` entries of each, those past its own filled in. Of one
     /// math, then that math, then an entry for each place of the size
-    /// written, where it is filled in. Its inverse writes each entry that
-    /// changes.
+    /// written, where it is filled in. With `sized`, then how many rows and
+    /// columns are asked for, in place of `rows` and `cols`: a whole number
+    /// a matrix may have, anything else as if not written (ATTRIBUTES-1.2,
+    /// #2965). Its inverse writes each entry that changes.
     MatrixFit {
         /// What it is of.
         by: MatrixBy,
@@ -1327,6 +1377,8 @@ pub enum SymKind {
         lines: u32,
         /// How many entries of each it reads.
         width: u32,
+        /// Whether its size is two last inputs.
+        sized: bool,
     },
     /// A style's text prop (ADR 0126, decision 2): of
     /// `Program::style_texts[list]`, the words input 0, a `styleNumber`,
@@ -2010,6 +2062,14 @@ pub enum Entries {
 }
 
 impl SymKind {
+    /// Whether it reads a text as LaTeX, as a math.
+    pub fn reads_latex(&self) -> bool {
+        matches!(
+            self,
+            SymKind::LatexAsMath | SymKind::TextAsMathIn(TextRead { latex: true, .. })
+        )
+    }
+
     /// How many cells it writes: [`SAMPLES`] for a sampler, else 1.
     pub fn n_out(self) -> usize {
         match self {
@@ -2089,7 +2149,7 @@ impl SymKind {
                 from: 1,
             },
             SymKind::ListItem => Entries::Takes { item: true },
-            SymKind::Entry | SymKind::EntryInside { .. } | SymKind::CoordEntry => {
+            SymKind::Entry | SymKind::EntryInside { .. } | SymKind::CoordEntry { .. } => {
                 Entries::Takes { item: false }
             }
             SymKind::ListAtMost { .. } | SymKind::PointInSpace => Entries::Keeps,
@@ -2110,7 +2170,7 @@ impl SymKind {
             } => 1,
             SymKind::Entry
             | SymKind::EntryInside { .. }
-            | SymKind::CoordEntry
+            | SymKind::CoordEntry { .. }
             | SymKind::ListItem
             | SymKind::PointInSpace
             | SymKind::ListAtMost { .. } => 1,
@@ -2136,7 +2196,8 @@ impl SymKind {
             SymKind::Substitute { .. }
             | SymKind::SubstituteText
             | SymKind::Normalize { .. }
-            | SymKind::NormalizeBy { .. } => 1,
+            | SymKind::NormalizeBy { .. }
+            | SymKind::SimplifyAssuming { .. } => 1,
             // The value written, to what is shown where it isn't blank
             // (VALUES-2.5, #4492).
             SymKind::MathOnBlank | SymKind::TextOnBlank => 1,
@@ -2257,7 +2318,7 @@ impl SymKind {
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
                 | SymKind::SheetEvaluated
-        ) || matches!(self, SymKind::Chem { f } if f.makes_text())
+        ) || matches!(self, SymKind::Chem { f, .. } if f.makes_text())
             || matches!(self, SymKind::TableSetting(read) if read.makes_text())
     }
 
@@ -2428,11 +2489,12 @@ impl SymKind {
                 | SymKind::WrapFunctionPeriodic
                 | SymKind::DerivativeBy
                 | SymKind::Applied
+                | SymKind::Within { .. }
                 | SymKind::Unapplied
                 | SymKind::Subset { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside { .. }
-                | SymKind::CoordEntry
+                | SymKind::CoordEntry { .. }
                 | SymKind::ListItem
                 | SymKind::PointInSpace
                 | SymKind::ListAtMost { .. }
@@ -2448,6 +2510,7 @@ impl SymKind {
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
+                | SymKind::ListOfShown
                 | SymKind::ChartData { .. }
                 | SymKind::ListOfProducts { .. }
                 | SymKind::ListAmong { .. }
@@ -2473,6 +2536,7 @@ impl SymKind {
                 | SymKind::EntryAsMath { .. }
                 | SymKind::LatexAsMath
                 | SymKind::PiecewiseCases
+                | SymKind::PiecewiseDrawn
                 | SymKind::PiecewisePieces
                 | SymKind::PiecesIn
                 | SymKind::ExtractMath { .. }
@@ -2500,7 +2564,7 @@ impl SymKind {
                 // Its first output, the matches.
                 | SymKind::MatchPattern
                 | SymKind::OdeSolution { .. }
-        ) || matches!(self, SymKind::Chem { f } if f.makes_math())
+        ) || matches!(self, SymKind::Chem { f, .. } if f.makes_math())
     }
 }
 
@@ -2624,6 +2688,18 @@ pub enum ChartDatum {
 }
 
 impl OpSpec {
+    /// This instruction with the words it makes, if any, those at `place`
+    /// of the document's ([`Words::at`](crate::Words)).
+    pub(crate) fn in_language(self, place: u16) -> OpSpec {
+        match self {
+            OpSpec::Sym(SymKind::BooleanWord { local: Some(_) }) => {
+                OpSpec::Sym(SymKind::BooleanWord { local: Some(place) })
+            }
+            OpSpec::Sym(SymKind::Chem { f, .. }) => OpSpec::Sym(SymKind::Chem { f, words: place }),
+            other => other,
+        }
+    }
+
     /// How many inputs the operator reads; `usize::MAX` for one that takes
     /// any number (`accepts`).
     pub const fn arity(&self) -> usize {
@@ -2666,9 +2742,8 @@ impl OpSpec {
                 }
             }
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
-            OpSpec::Sym(
-                SymKind::Sample | SymKind::ClampFunction | SymKind::WrapFunctionPeriodic,
-            ) => 3,
+            OpSpec::Sym(SymKind::Sample) => 3,
+            OpSpec::Sym(SymKind::ClampFunction | SymKind::WrapFunctionPeriodic) => 4,
             OpSpec::Sym(SymKind::SampleQuadratic) => 5,
             OpSpec::Sym(
                 SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },
@@ -2680,6 +2755,7 @@ impl OpSpec {
             }
             OpSpec::Sym(
                 SymKind::EvalFunction
+                | SymKind::EvalIterate
                 | SymKind::Applied
                 | SymKind::NearestAlong { .. }
                 | SymKind::OnFunction { .. }
@@ -2698,12 +2774,14 @@ impl OpSpec {
                 | SymKind::SetRelation { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside { .. }
-                | SymKind::CoordEntry
+                | SymKind::CoordEntry { .. }
                 | SymKind::ListItem
                 | SymKind::PointInSpace,
             ) => 2,
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
-            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => usize::MAX,
+            OpSpec::Sym(
+                SymKind::PiecewiseCases | SymKind::PiecewiseDrawn | SymKind::PiecewisePieces,
+            ) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::ChartData {
                 datum: ChartDatum::Outliers,
@@ -2714,7 +2792,9 @@ impl OpSpec {
                 3 + INTERPOLATE_POINT_CELLS * *n as usize
             }
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
-            OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
+            OpSpec::Sym(
+                SymKind::ListOfMath | SymKind::ListOfShown | SymKind::ListOfProducts { .. },
+            ) => usize::MAX,
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + 2 * *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::FractionOf) => 2,
@@ -2726,7 +2806,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::PlaceText { n } | SymKind::PlaceMath { n }) => 2 + *n as usize,
-            OpSpec::Sym(SymKind::TextItemsNamed { n, ordered }) => {
+            OpSpec::Sym(SymKind::TextItemsNamed { n, ordered, .. }) => {
                 1 + (1 + *ordered as usize) * *n as usize
             }
             OpSpec::Sym(SymKind::TextsRanked { n, ordered }) => {
@@ -2736,7 +2816,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::TableSetting(read)) => read.n_in(),
-            OpSpec::Sym(SymKind::PanelLayout { .. }) => 10,
+            OpSpec::Sym(SymKind::PanelLayout { .. }) => 11,
             OpSpec::Sym(SymKind::ParseLength) => 1,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
@@ -2769,6 +2849,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::PiecesIn) => 4,
             OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
+            OpSpec::Sym(SymKind::Within { k }) => 2 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
             OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
@@ -2788,20 +2869,26 @@ impl OpSpec {
                 cols,
                 lines,
                 width,
-            }) => match by {
-                MatrixBy::Whole => {
-                    let (rows, cols) = (*rows as usize, *cols as usize);
-                    2 + (rows + (rows == 0) as usize) * (cols + (cols == 0) as usize)
-                }
-                MatrixBy::Rows | MatrixBy::Columns => 1 + *lines as usize * (1 + *width as usize),
-            },
+                sized,
+            }) => {
+                let held = match by {
+                    MatrixBy::Whole => {
+                        let (rows, cols) = (*rows as usize, *cols as usize);
+                        2 + (rows + (rows == 0) as usize) * (cols + (cols == 0) as usize)
+                    }
+                    MatrixBy::Rows | MatrixBy::Columns => {
+                        1 + *lines as usize * (1 + *width as usize)
+                    }
+                };
+                held + if *sized { 2 } else { 0 }
+            }
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             OpSpec::Sym(SymKind::FitPoints) => 1,
             OpSpec::Sym(SymKind::SequenceTerm) => 3,
             OpSpec::Sym(SymKind::SequenceTermsLeft { n_exclude, count }) => {
                 3 + *n_exclude as usize + !*count as usize
             }
-            OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
+            OpSpec::Sym(SymKind::Chem { f, .. }) => f.arity(),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
             OpSpec::Sym(SymKind::Substitute { .. }) => 3,
@@ -2865,7 +2952,7 @@ impl OpSpec {
             // A style number, then whether it is filled and its sides.
             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
-            OpSpec::Sym(SymKind::EvalFunction) => {
+            OpSpec::Sym(SymKind::EvalFunction | SymKind::EvalIterate) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
             OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
@@ -2900,10 +2987,16 @@ impl OpSpec {
                 n >= 5 && (n - 5).is_multiple_of(2)
             }
             // Any number of entries, none included.
-            OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
+            OpSpec::Sym(
+                SymKind::ListOfMath | SymKind::ListOfShown | SymKind::ListOfProducts { .. },
+            ) => true,
             // The variable and any number of pieces.
-            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => {
+            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewiseDrawn) => {
                 n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS)
+            }
+            // Each with its `xScale`.
+            OpSpec::Sym(SymKind::PiecewisePieces) => {
+                n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS + 1)
             }
             _ => self.arity() == n,
         }
@@ -3077,6 +3170,7 @@ mod arity {
                 cap: 32,
             }),
             OpSpec::Sym(SymKind::EvalFunction),
+            OpSpec::Sym(SymKind::EvalIterate),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::OnFunction { flipped: false }),
             OpSpec::Sym(SymKind::NearestOnCurve),
@@ -3121,12 +3215,13 @@ mod arity {
                 edges: 3,
                 values: 2,
                 right: true,
+                counted: false,
             }),
             OpSpec::Sym(SymKind::Entry),
             OpSpec::Sym(SymKind::EntryInside { coordinate: false }),
             OpSpec::Sym(SymKind::EntryInside { coordinate: true }),
             OpSpec::Sym(SymKind::Count),
-            OpSpec::Sym(SymKind::CoordEntry),
+            OpSpec::Sym(SymKind::CoordEntry { point: true }),
             OpSpec::Sym(SymKind::CoordCount),
             OpSpec::Sym(SymKind::JoinWith {
                 n: 3,
@@ -3153,6 +3248,7 @@ mod arity {
             OpSpec::Sym(SymKind::Interpolate { n: 2, pieces: 7 }),
             OpSpec::Sym(SymKind::Grid),
             OpSpec::Sym(SymKind::ListOfMath),
+            OpSpec::Sym(SymKind::ListOfShown),
             OpSpec::Sym(SymKind::ListOfProducts { per: 2 }),
             OpSpec::Sym(SymKind::ListJoin {
                 n: 2,
@@ -3209,6 +3305,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextItemsNamed {
                 n: 2,
                 ordered: false,
+                chosen: false,
             }),
             OpSpec::Sym(SymKind::TextsRanked {
                 n: 2,
@@ -3235,7 +3332,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::TextAsMathIn(TextRead::default())),
-            OpSpec::Sym(SymKind::BooleanWord { local: false }),
+            OpSpec::Sym(SymKind::BooleanWord { local: None }),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
             OpSpec::Sym(SymKind::SubstitutePostOf { expand: false }),
@@ -3298,9 +3395,11 @@ mod arity {
             OpSpec::Sym(SymKind::LineCoeffs),
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
+            OpSpec::Sym(SymKind::PiecewiseDrawn),
             OpSpec::Sym(SymKind::PiecewisePieces),
             OpSpec::Sym(SymKind::PiecesIn),
             OpSpec::Sym(SymKind::Applied),
+            OpSpec::Sym(SymKind::Within { k: 2 }),
             OpSpec::Sym(SymKind::Unapplied),
             OpSpec::Sym(SymKind::ExtractMath {
                 what: crate::sym::Extract::Operand,
@@ -3318,6 +3417,7 @@ mod arity {
             // chemistry group
             OpSpec::Sym(SymKind::Chem {
                 f: crate::sym::chemistry::Chem::Ion(crate::sym::chemistry::IonPart::Text),
+                words: 0,
             }),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations),
@@ -3332,13 +3432,17 @@ mod arity {
             OpSpec::Sym(SymKind::EntriesVector),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
-            OpSpec::Sym(SymKind::MatrixLines { cols: false }),
+            OpSpec::Sym(SymKind::MatrixLines {
+                cols: false,
+                matrices: false,
+            }),
             OpSpec::Sym(SymKind::MatrixFit {
                 by: MatrixBy::Rows,
                 rows: 0,
                 cols: 2,
                 lines: 2,
                 width: 2,
+                sized: false,
             }),
             OpSpec::Sym(SymKind::StyleText { list: 0 }),
             OpSpec::Sym(SymKind::Eigen),
@@ -3478,6 +3582,7 @@ mod arity {
                     SymKind::SampleQuadratic => 10,
                     SymKind::InstantiateBlank { .. } => 11,
                     SymKind::EvalFunction => 12,
+                    SymKind::EvalIterate => 184,
                     SymKind::SampleFunction => 13,
                     SymKind::DerivativeBy => 14,
                     SymKind::SampleBezier { .. } => 15,
@@ -3526,6 +3631,7 @@ mod arity {
                     SymKind::ListAtMost { .. } => 59,
                     // 60 and 61 would be vector tags 88 and 89.
                     SymKind::PiecewiseCases => 62,
+                    SymKind::PiecewiseDrawn => 186,
                     SymKind::LettersLowercase => 63,
                     SymKind::ExtractMath { .. } => 64,
                     SymKind::MathOperator => 65,
@@ -3555,6 +3661,7 @@ mod arity {
                     SymKind::OdeLatex { .. } => 87,
                     SymKind::PeriodicSet { .. } => 88,
                     SymKind::ListOfMath => 89,
+                    SymKind::ListOfShown => 187,
                     SymKind::ListJoin { .. } => 90,
                     SymKind::MaskList => 91,
                     SymKind::LatexAsMath => 92,
@@ -3608,6 +3715,7 @@ mod arity {
                     SymKind::PiecewisePieces => 133,
                     SymKind::PiecesIn => 175,
                     SymKind::Applied => 152,
+                    SymKind::Within { .. } => 185,
                     SymKind::Unapplied => 154,
                     SymKind::OnFunction { .. } => 156,
                     SymKind::IntervalEnds { .. } => 157,
@@ -3624,7 +3732,7 @@ mod arity {
                     SymKind::SubstitutePostOf { .. } => 176,
                     SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside { .. } => 144,
-                    SymKind::CoordEntry => 161,
+                    SymKind::CoordEntry { .. } => 161,
                     SymKind::CoordCount => 162,
                     SymKind::NearestAlong { .. } => 150,
                     SymKind::NearestOnCurve => 167,
@@ -3641,7 +3749,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 212;
+    const N_TAGS: usize = 216;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3704,7 +3812,9 @@ mod arity {
         );
         for spec in ops {
             let n = match spec {
-                OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::EvalFunction | SymKind::EvalIterate) => {
+                    1 + DOMAIN_CELLS + PIECE_CELLS
+                }
                 OpSpec::Sym(SymKind::Applied) => 3 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
                     6 + DOMAIN_CELLS + PIECE_CELLS
@@ -3723,7 +3833,8 @@ mod arity {
                     ..
                 }) => 1 + DOMAIN_CELLS + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewiseDrawn) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewisePieces) => 1 + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 // The bounds and the bins, and one series.
                 OpSpec::Sym(SymKind::ChartBound { .. } | SymKind::ChartSeriesSeen { .. }) => 7,

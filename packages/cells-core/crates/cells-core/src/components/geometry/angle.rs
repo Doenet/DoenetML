@@ -37,16 +37,17 @@ component! {
         degrees: by_planner { rendered, expr_of: degreesExpr },
         radiansExpr: by_planner { rendered, expr_of: radiansExpr },
         degreesExpr: by_planner { rendered, expr_of: degreesExpr },
-        x1: by_planner { rendered },
-        y1: by_planner { rendered },
-        x2: by_planner { rendered },
-        y2: by_planner { rendered },
+        // Its three points, which the current core's has no name for.
+        x1: by_planner { rendered, unnamed },
+        y1: by_planner { rendered, unnamed },
+        x2: by_planner { rendered, unnamed },
+        y2: by_planner { rendered, unnamed },
         // The third point: the third `through` point, else the point a
         // unit from the vertex at the measure from the first ray, as the
-        // current core's `points` has it. Drawn through by the PreFigure
+        // current core has it. Drawn through by the PreFigure
         // conversion (CORE-REQUESTS row 220).
-        x3: by_planner { rendered },
-        y3: by_planner { rendered },
+        x3: by_planner { rendered, unnamed },
+        y3: by_planner { rendered, unnamed },
         // The radius of its arc, as given: math, kept as written as a
         // measure is (`radiusExpr` its expression), else 1; and whether a
         // right angle is drawn as a square, 0/1, else 1 (ADR 0107). Each
@@ -65,9 +66,6 @@ component! {
         maskLabel: echo("false"),
         chooseReflexAngle: by_planner,
         inDegrees: echo("false"),
-    }
-    combined_props {
-        points: [x1, y1, x2, y2, x3, y3],
     }
     alternate_names {
         value: radians,
@@ -275,10 +273,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A measure written on a copy replaces its source's, whichever way
     // each is written: radians, degrees or content are one measure
     // (COPIES-1.9, COPIES-2.3, #5636).
+    // Its own content is what gives a measure, not a `<label>`.
+    let content = ctx.content_nodes_of(None);
     let own = [
         ctx.written_attr_nodes("radians").is_some(),
         ctx.written_attr_nodes("degrees").is_some(),
-        !ctx.content_nodes_of(None).is_empty(),
+        (attrs.children.iter().flatten()).any(|n| content.contains(n)),
     ];
     if own.contains(&true) {
         if !own[0] {
@@ -290,6 +290,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if !own[2] {
             attrs.children = None;
         }
+    }
+    // The points of a repeat whose count a value gives: its first three,
+    // each blank while there are fewer, so no angle then (#5456).
+    if let [GivenPoint::Ref(p)] = attrs.through[..]
+        && ctx.ref_kind(p) != Some(ValueKind::Point)
+        && let Some(points) = (1..=3)
+            .map(|k| ctx.item_ref(p, k).map(GivenPoint::Ref))
+            .collect()
+    {
+        if ctx.attr_points_may_be_none("through") {
+            super::info_position_from_input(ctx, Some("through"));
+        }
+        attrs.through = points;
     }
     // Points written on a copy replace its source's lines, as lines do its
     // points, and three points or two lines, which give a measure, its
@@ -564,6 +577,23 @@ fn warn_unused(ctx: &mut PlanCtx<'_, '_>, points: usize, lines: usize, content: 
             &ignored("chooseReflexAngle", "measureWritten"),
         );
     }
+    // Its content is the measure an attribute gives (#5483).
+    if let Some(measure) = measure
+        && !ctx.content_nodes_of(None).is_empty()
+    {
+        ctx.warn_listing(
+            None,
+            crate::diagnostics::UNUSED,
+            &format!(
+                "The content of this `<angle>` isn't used, because `{measure}` gives its measure. Remove the content or `{measure}`."
+            ),
+            &[
+                ("reason", "angleContent".to_string()),
+                ("attribute", measure.to_string()),
+            ],
+            Vec::new(),
+        );
+    }
     if has_radians && written(ctx, "degrees") {
         ctx.warn_at_attribute(
             "degrees",
@@ -670,7 +700,12 @@ fn extending(ctx: &mut PlanCtx<'_, '_>, p: RefId, ty: Option<ComponentType>) -> 
         own_lines,
     };
     if ty == Some(ComponentType::Angle) {
-        let mut prop = |name: &'static str| ctx.with_prop(p, name).ok().map(Source::reference);
+        // Its points are no properties of it (angle.properties, #5471).
+        let mut prop = |name: &'static str| {
+            (ctx.with_prop(p, name).ok())
+                .or_else(|| ctx.with_private_prop(p, ComponentType::Angle, name))
+                .map(Source::reference)
+        };
         if let (Some(r), Some(x1), Some(y1), Some(x2), Some(y2)) = (
             prop("radians"),
             prop("x1"),

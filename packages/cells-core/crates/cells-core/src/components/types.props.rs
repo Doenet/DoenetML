@@ -233,6 +233,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numComponents", Is(C::Integer)),
     ("numVertices", Is(C::Integer)),
     ("numPoints", Is(C::Integer)),
+    ("numThroughPoints", Is(C::Integer)),
     ("numVectors", Is(C::Integer)),
     ("numDimensions", Is(C::Integer)),
     ("numRows", Is(C::Integer)),
@@ -389,6 +390,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("createSubmitAllButton", Is(C::Boolean)),
     ("justSubmitted", Is(C::Boolean)),
     ("disabled", Is(C::Boolean)),
+    ("hidden", Is(C::Boolean)),
     // Whether it takes no more input: an answer out of submissions, a
     // circuit's first box (ADR 0122).
     ("closed", Is(C::Boolean)),
@@ -514,6 +516,7 @@ impl ComponentType {
             P
             | Error
             | Setup
+            | Parts
             | LooseOption
             | StyleDefinition
             | FeedbackDefinition
@@ -1186,7 +1189,6 @@ impl ComponentType {
                 ("degrees", Is(Math)),
                 ("radiansExpr", Is(Math)),
                 ("degreesExpr", Is(Math)),
-                ("points", ListOf(Point)),
                 // Its arc's radius and whether a right angle shows as a
                 // square (ADR 0107).
                 ("radius", Is(Math)),
@@ -1259,7 +1261,6 @@ impl ComponentType {
                 ("circumference", Is(Math)),
                 ("centerX", Is(Number)),
                 ("centerY", Is(Number)),
-                ("numThroughPoints", Is(Integer)),
                 ("numericalCenter", Is(Point)),
                 ("throughPoints", ListOf(Point)),
                 // A curve's parameter range, none of a circle's.
@@ -1365,7 +1366,7 @@ impl ComponentType {
                 ("parMin", Is(Number)),
                 ("parMax", Is(Number)),
             ],
-            Curve | EquilibriumCurve => &[
+            Curve | CurveThroughLive | EquilibriumCurve => &[
                 // `function`, `parameterization` or `bezier`, as the
                 // current core names a curve's kind.
                 ("curveType", Is(Text)),
@@ -1456,7 +1457,6 @@ impl ComponentType {
                 ("updatesWith", Is(Boolean)),
                 ("notChosen", Is(Boolean)),
                 ("hideWritten", Is(Boolean)),
-                ("hidden", Is(Boolean)),
             ],
             Collect => &[("values", Is(Math))],
             RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],

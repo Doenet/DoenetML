@@ -108,6 +108,8 @@ impl<'a> Planning<'a> {
         } else if !self.style_written && self.style_named.is_empty() {
             // Nothing writes one: the default, from the types alone.
             Source::constant(self.style_default(t, e))
+        } else if let Some(p) = self.gathered_as_another(t, e) {
+            Source::reference(p)
         } else {
             let walked = self.style_walk(t, e, false)?;
             let from_around = !matches!(walked, Found::Default(_)) && self.takes_style_around(t, e);
@@ -158,6 +160,31 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// The style number of what a collect gathers that element `e`, made as
+    /// another type and writing none, names by its index, where only the run
+    /// says which that is (a math among the numbers, VALUES-1.8).
+    fn gathered_as_another(&mut self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        let row = self.rd.own_row(t, e);
+        let (p, d) = (row.extend?, self.rd.dast);
+        if row.node == NodeId::NONE || d.attr_peek(row.node, "styleNumber").is_some() {
+            return None;
+        }
+        let whole = self.component_extended(t, p);
+        let gathered = matches!(
+            self.ar.refs[whole.index()].steps.last(),
+            Some(Step::Item(Collection::Gathered, _))
+        );
+        if whole == p || !gathered || self.style_chain(t, e).is_some() {
+            return None;
+        }
+        let named = self
+            .rd
+            .prop_named(&self.ar, t, whole, "styleNumber")
+            .ok()??;
+        self.ar.ref_mut(whole).prop = Some(named);
+        Some(whole)
+    }
+
     /// Whether element `e`, which a reference names the style number of,
     /// takes it from what it sits in: it writes none, and refers to
     /// nothing that could (a copy takes its source's, INHERITANCE-1.7).
@@ -168,6 +195,7 @@ impl<'a> Planning<'a> {
             && (node == NodeId::NONE || self.rd.dast.attr(node, "styleNumber").is_none())
             && row.extend.is_none()
             && self.tables[t.index()].plans[e.index()].extend.is_none()
+            && self.rd.content_extend(t, e).is_none()
             && !row.cloned
             && !row.component_type.gathers_components()
     }
@@ -233,7 +261,7 @@ impl<'a> Planning<'a> {
         &self,
         t: TemplateId,
         e: ElemId,
-        named: &std::collections::HashSet<String>,
+        named: &crate::fx::HashSet<String>,
     ) -> bool {
         let node = self.rd.own_row(t, e).node;
         !named.is_empty()
@@ -534,7 +562,8 @@ impl<'a> Planning<'a> {
             }
             let extend = (self.tables[rt.index()].plans.get(re.index()))
                 .and_then(|plan| plan.extend)
-                .or(self.rd.own_row(rt, re).extend);
+                .or(self.rd.own_row(rt, re).extend)
+                .map(|p| self.component_extended(rt, p));
             match extend.filter(|&p| self.names_an_entry(p)) {
                 Some(p) => {
                     let (list, of) = self.style_entry(rt, p)?;
@@ -697,16 +726,11 @@ impl<'a> Planning<'a> {
                         // Written here as a reference, which may read what
                         // a reader enters (`warn_style_from_input`).
                         // Read where it is written: the walk of an element
-                        // in a template below reads it as lifted there. One
-                        // drawn as text outside a graph has the info that
-                        // its style colors it only in a graph instead
-                        // (`doenet-i0067`, INHERITANCE-1.13).
+                        // in a template below reads it as lifted there.
                         if depth == 0
                             && hops == 0
                             && kt == t
                             && krow.node != NodeId::NONE
-                            && !(krow.component_type.drawn_as_text_outside_graph()
-                                && !self.rd.under_graph(kt, ke))
                             && let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = source
                         {
                             // What a 0 gives way to, where it is a number
@@ -786,6 +810,38 @@ impl<'a> Planning<'a> {
             .map(|found| Some(Box::new(found)))
     }
 
+    /// Reference `p`, an element's `extend` or `copy`, as it names a
+    /// component: what makes a tag of another type reads a value of it
+    /// (`<number extend="$m"/>`), and takes the style it writes all the same
+    /// (INHERITANCE-1.5). `p` where it is written naming a prop, or names an
+    /// input, whose value is a prop.
+    pub(super) fn component_extended(&mut self, t: TemplateId, p: RefId) -> RefId {
+        let plan = &self.ar.refs[p.index()];
+        let Some(prop) = &plan.prop else {
+            return p;
+        };
+        // A property has no style of its own, one of an item neither
+        // (`$c[1].value`, PROPERTIES-1.1).
+        let d = self.rd.dast;
+        let path = d.macro_path(plan.node);
+        let written = path.len() > 1
+            && (path.last()).is_some_and(|&l| prop.of.resolve_prop(d.strings.get(l)).is_some());
+        if !plan.entries.is_empty() || written {
+            return p;
+        }
+        let mut whole = plan.clone();
+        (whole.prop, whole.then) = (None, None);
+        let before = self.ar.refs.len();
+        let whole = self.ar.push_ref(whole);
+        let input = (self.rd.static_target(&self.ar, t, whole))
+            .is_some_and(|(rt, re)| self.rd.own_row(rt, re).component_type.is_input());
+        if input {
+            self.ar.truncate_refs(before);
+            return p;
+        }
+        whole
+    }
+
     /// The element element `e` of template `t` refers to, when the
     /// source says which: its extend's or copy's static target.
     fn style_referent(
@@ -798,7 +854,10 @@ impl<'a> Planning<'a> {
             .plans
             .get(e.index())
             .and_then(|plan| plan.extend)
-            .or(row.extend)?;
+            .or(row.extend)
+            // A list of what its `extend` names (INHERITANCE-2.4).
+            .or_else(|| self.rd.content_extend(t, e))?;
+        let p = self.component_extended(t, p);
         let plan = &self.ar.refs[p.index()];
         if plan.names_nothing() || plan.prop.is_some() {
             return None;
@@ -1118,8 +1177,8 @@ fn name_of(dast: &Dast, n: NodeId) -> Option<String> {
 /// The names, in lower case, of the components whose `prop`
 /// (`styleNumber`, a flag) a reference may name (`$c.styleNumber`), and of
 /// those they extend, whose own theirs is.
-pub(super) fn named_with(dast: &Dast, prop: &str) -> std::collections::HashSet<String> {
-    let mut named = std::collections::HashSet::new();
+pub(super) fn named_with(dast: &Dast, prop: &str) -> crate::fx::HashSet<String> {
+    let mut named = crate::fx::HashSet::default();
     if !dast.mentions_part(prop) {
         return named;
     }

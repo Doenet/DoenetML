@@ -9,11 +9,17 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 
 use super::kinds::{OMITTED, TRANSPARENT, is};
-use super::read::{Reader, children_of_type, flag, is_tag, kept_child, prop_cell};
+use super::read::{Reader, children_of_type, is_tag, kept_child, prop_cell};
 
 /// A size as the renderer reads it.
-fn size_json(s: Size) -> Value {
-    json!({ "size": s.size, "isAbsolute": s.is_absolute })
+/// A size as its renderer draws it (`sizeToCSS`): a number of pixels, a
+/// percentage, or a multiple of the font size, sent with its unit (`em`),
+/// which is no share of the space available.
+pub(super) fn size_json(s: Size) -> Value {
+    match s.em {
+        Some(em) => json!({ "size": em, "isAbsolute": true, "unit": "em" }),
+        None => json!({ "size": s.size, "isAbsolute": s.is_absolute }),
+    }
 }
 
 /// The component children of `c`, looked through those that stand as
@@ -334,10 +340,7 @@ fn column_specs(r: &mut Reader<'_>, t: CompIdx) -> Vec<ColumnSpec> {
 pub(crate) fn tabular_props(r: &mut Reader<'_>, t: CompIdx) -> Vec<(&'static str, Value)> {
     let width = layout_text(r, t, "width")
         .and_then(|w| parse_size(&w))
-        .unwrap_or(Size {
-            size: 100.0,
-            is_absolute: false,
-        });
+        .unwrap_or(Size::percent(100.0));
     let height = layout_text(r, t, "height").and_then(|h| parse_size(&h));
     vec![
         ("width", size_json(width)),
@@ -590,14 +593,9 @@ mod tests {
 
     #[test]
     fn sizes_are_read_as_written() {
-        assert_eq!(
-            parse_size("40%"),
-            Some(Size {
-                size: 40.0,
-                is_absolute: false
-            })
-        );
-        assert_eq!(parse_size(" 2 em").map(|s| s.size), Some(200.0));
+        assert_eq!(parse_size("40%"), Some(Size::percent(40.0)));
+        let em = parse_size(" 2 em").map(|s| (s.size, s.em));
+        assert_eq!(em, Some((32.0, Some(2.0))));
         assert_eq!(
             parse_size("1in").map(|s| (s.size, s.is_absolute)),
             Some((96.0, true))
@@ -783,6 +781,46 @@ fn number_list(text: Option<String>) -> Vec<Value> {
         .collect()
 }
 
+/// The texts of the places of spreadsheet `s`, by row: those of its own
+/// grid, or its referent's for an extend that shares it (ADR 0134). In an
+/// extend that writes rows of its own, a cell it shares shows its formula's
+/// value in the source (spreadsheet.extend, #4026).
+fn sheet_texts(r: &mut Reader<'_>, s: CompIdx, depth: u32) -> Vec<Vec<String>> {
+    let doc = r.doc;
+    let (mut at, mut own) = (s, None);
+    for _ in 0..16 {
+        own = kept_child(doc, at, "_spreadsheetGrid");
+        match doc.referent(at) {
+            Some(of) if own.is_none() => at = of,
+            _ => break,
+        }
+    }
+    let Some(sheet) = own else { return Vec::new() };
+    let mut texts: Vec<Vec<String>> = Vec::new();
+    let mut shared = Vec::new();
+    for (i, row) in (children_of_type(doc, sheet, "_spreadsheetRow").into_iter()).enumerate() {
+        let places = children_of_type(doc, row, "_spreadsheetPlace").into_iter();
+        let row = places.enumerate().map(|(j, p)| {
+            let text: String = r.text(p, "text").trim().into();
+            if doc.components.shared_places.contains(&p) && text.starts_with('=') {
+                shared.push((i, j));
+            }
+            text
+        });
+        texts.push(row.collect());
+    }
+    if let (false, Some(source), true) = (shared.is_empty(), doc.referent(at), depth < 16) {
+        let rows: Vec<String> = (sheet_texts(r, source, depth + 1).iter())
+            .map(|t| t.join("\u{1f}"))
+            .collect();
+        let packed = rows.join("\u{1e}");
+        for (i, j) in shared {
+            texts[i][j] = crate::program::formula::evaluated(&packed, i, j);
+        }
+    }
+    texts
+}
+
 /// What the current core sends a spreadsheet's renderer: its cells' text,
 /// row by row, at least `minNumRows` by `minNumColumns` (4 by 4 unless
 /// written); which cells are in a header row; its headers, hidden rows
@@ -812,7 +850,9 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
             .and_then(|w| parse_size(&w))
             .filter(|w| w.size > 0.0)
         {
-            widths[col] = size_json(size);
+            // Its grid takes a number of pixels, an em's at the font size a
+            // page starts with.
+            widths[col] = size_json(Size { em: None, ..size });
         }
     }
     // Its size and each place's text are the core's (ADR 0134): a place
@@ -831,33 +871,11 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
     let mut cells = vec![vec![Value::from(""); num_cols]; num_rows];
     let mut in_header = vec![vec![Value::Bool(false); num_cols]; num_rows];
     // A fixed spreadsheet fixes every cell, a written one or not.
-    let all_fixed = flag(doc, s, "fixed");
+    let all_fixed = r.bool(s, "fixed");
     let mut fixed = vec![vec![Value::Bool(all_fixed); num_cols]; num_rows];
-    // Its own grid, or its referent's for an extend that shares it (ADR
-    // 0134).
-    let mut at = Some(s);
-    let mut own_grid = None;
-    for _ in 0..16 {
-        let Some(k) = at else { break };
-        own_grid = kept_child(doc, k, "_spreadsheetGrid");
-        if own_grid.is_some() {
-            break;
-        }
-        at = doc.referent(k);
-    }
-    if let Some(sheet) = own_grid {
-        for (i, row) in children_of_type(doc, sheet, "_spreadsheetRow")
-            .into_iter()
-            .take(num_rows)
-            .enumerate()
-        {
-            for (j, place) in children_of_type(doc, row, "_spreadsheetPlace")
-                .into_iter()
-                .take(num_cols)
-                .enumerate()
-            {
-                cells[i][j] = r.text(place, "text").trim().into();
-            }
+    for (to, from) in cells.iter_mut().zip(sheet_texts(r, s, 0)) {
+        for (to, from) in to.iter_mut().zip(from) {
+            *to = from.into();
         }
     }
     for (&(row, col), &cell) in &grid.at {
@@ -892,10 +910,7 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
     let height = doc
         .attr_through(s, "height")
         .and_then(|h| parse_size(&h))
-        .unwrap_or(Size {
-            size: 40.0 + 23.0 * num_rows as f64,
-            is_absolute: true,
-        });
+        .unwrap_or(Size::pixels(40.0 + 23.0 * num_rows as f64));
     vec![
         (
             "cells",
@@ -926,10 +941,7 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
             size_json(
                 doc.attr_through(s, "width")
                     .and_then(|w| parse_size(&w))
-                    .unwrap_or(Size {
-                        size: 100.0,
-                        is_absolute: false,
-                    }),
+                    .unwrap_or(Size::percent(100.0)),
             ),
         ),
         ("height", size_json(height)),

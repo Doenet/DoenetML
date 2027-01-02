@@ -268,15 +268,6 @@ expectedFailures:
         reason: "no error box after the tag"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5344, #5094"
-        reason: "the value in another case is read where it comes first, the error is at the one that is read and names the other, and a copy written twice is an error at the whole tag"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "xmin=\"-3\""'
-            - 'after the load: no error at "Copy=\"$g.xMin\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "xMin=\"1\""'
-            - 'after the load: unexpected error cells-banned at "<math copy=\"$m\" Copy=\"$g.xMin\"/>"'
 ```
 
 ```yaml case
@@ -353,14 +344,6 @@ expect:
         - { level: warning, marks: 'xmin="-3"', quotes: ["`xMin`"] }
         - { level: warning, marks: 'XMAX="7"', quotes: ["`xMax`"] }
         - { level: warning, marks: 'xlabel="t"', quotes: ["`xLabel`"] }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "the bounds and the label are applied with no warning"
-        fails:
-            - 'after the load: no warning at "xmin=\"-3\""'
-            - 'after the load: no warning at "XMAX=\"7\""'
-            - 'after the load: no warning at "xlabel=\"t\""'
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase
@@ -462,25 +445,6 @@ expect:
         - { level: error, marks: $o.righthandside, quotes: ["`$o.rightHandSide`"] }
         - { level: error, marks: $o.righthandside1, quotes: ["`$o.rightHandSides[1]`"] }
         - { level: error, marks: $o.RHS1, quotes: ["`$o.rhss[1]`"] }
-expectedFailures:
-    cells:
-        ref: "#5343, #5344"
-        reason: "five of the errors suggest no name, and three of the spellings are read"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$rp.circumradius"'
-            - 'after the load: no error at "$rp.inradius"'
-            - 'after the load: no error at "$s.valigns"'
-            - 'after the load: no error at "$s.valign2"'
-            - 'after the load: no error at "$f.xscale"'
-            - 'after the load: no error at "$l.coeffvar1"'
-            - 'after the load: no error at "$o.righthandside1"'
-            - 'after the load: no error at "$o.RHS1"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.valigns"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.valign2"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.xscale"'
-            - 'after the load: unexpected error doenet-e0106 at "$o.righthandside1"'
-            - 'after the load: unexpected error doenet-e0106 at "$o.RHS1"'
 ```
 
 ---
@@ -2157,14 +2121,6 @@ expectedFailures:
             - "after the load: a shows"
             - "after the load: b shows"
             - 'after the load: no error at "$$s"'
-    cells:
-        ref: "#5118"
-        reason: "two error boxes in place of one, one of them for an error of another kind at the attribute"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: b shows'
-            - 'after the load: unexpected error cells-bad-attribute-value at "extend=\"$$s\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "copy=\"$$s\""'
 ```
 
 ```yaml case
@@ -3254,6 +3210,12 @@ expectedFailures:
         fails:
             - 'no info at "xmax='
             - 'no info at "xmin='
+    cells:
+        ref: "#5761"
+        reason: "no info at a module's attribute that names a math an input is bound to"
+        fails:
+            - 'no info at "xmax='
+            - 'no info at "xmin='
 ```
 
 ```yaml case
@@ -3503,17 +3465,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<math copy=\"$g\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "each error is at the tag, not at the reference, and the math that reads the copy is a blank with none"
-        fails:
-            - 'after the load: no error at "$z"'
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
-            - 'after the load: no error at "$h"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" copyWithState=\"$z\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\" copyWithState=\"$b\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
 ```
 
 ```yaml case
@@ -3651,11 +3602,6 @@ expect:
 expectedFailures:
     js:
         ref: "#2825"
-        reason: "one error box for the two errors of a tag that isn't made"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3075"
         reason: "one error box for the two errors of a tag that isn't made"
         fails:
             - "after the load: shows"
@@ -5201,54 +5147,6 @@ expect: { showsOf: [{ name: p, shows: "2, 2" }, { name: q, shows: "7, 7" }, { na
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1, 1" }, { name: r, shows: "3, 3" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "2, 2" }, { name: r, shows: "4, 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#5131"
-        reason: "a name read through the conditional or the select reads the other branch's too, a false cycle"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.y"'
-            - 'after the load: unexpected error doenet-e0094 at "$s.z"'
-            - 'after the load: unexpected error doenet-e0094 at "$s.w"'
-            - 'after the load: unexpected error doenet-e0094 at "$dd.u"'
-            - 'after the load: unexpected error doenet-e0094 at "$dd.v"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): r shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.y"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$s.z"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$s.w"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$dd.u"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$dd.v"'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): r shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.y"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$s.z"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$s.w"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$dd.u"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$dd.v"'
-            - 'after the load: unexpected error doenet-e0005 at "$cc.y"'
-            - 'after the load: unexpected error doenet-e0005 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0005 at "$s.w"'
-            - 'after the load: unexpected error doenet-e0005 at "$s.z"'
-            - 'after the load: unexpected error doenet-e0005 at "$dd.v"'
-            - 'after the load: unexpected error doenet-e0005 at "$dd.u"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$cc.y"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$s.w"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$s.z"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$dd.v"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$dd.u"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$cc.y"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$s.w"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$s.z"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$dd.v"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$dd.u"'
 ```
 
 ```yaml case
@@ -5604,19 +5502,6 @@ doenetML: |
     <p name="r"><list name="s" type="text">a <text>$s[$k]</text></list></p>
     <p name="u"><list name="c" type="number">$d[$k] 2</list> <list name="d" type="number"><number>$c[2]</number></list></p>
 expect: { showsOf: [{ name: p, shows: "b, b b" }, { name: q, shows: "true, true true" }, { name: r, shows: "a, a" }, { name: u, shows: "2, 2 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5136"
-        reason: "in all but the last, a false cycle: an error at each reference on it"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: unexpected error doenet-e0005 at "$x"'
-            - 'after the load: unexpected error doenet-e0005 at "$t[$n]"'
-            - 'after the load: unexpected error doenet-e0005 at "$y"'
-            - 'after the load: unexpected error doenet-e0005 at "$b[$n]"'
-            - 'after the load: unexpected error doenet-e0005 at "$s[$k]"'
 ```
 
 ```yaml case
@@ -5966,12 +5851,6 @@ doenetML: <select><option><div name="q">Q<point>(1,2)<label>$w</label></point></
 expect:
     showsOf: [{ name: end, shows: end }]
     diagnostics: [{ level: error, marks: $w }, { level: error, marks: $q }]
-expectedFailures:
-    cells:
-        ref: "#5518"
-        reason: "a reference to a div named in an option is refused"
-        fails:
-            - 'after the load: unexpected error doenet-w0203 at "$w"'
 ```
 
 ```yaml case
@@ -6080,17 +5959,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "<collect name=\"c3\" from=\"$w3\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c4\" from=\"$w4\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c5\" from=\"$w5\" componentType=\"div\"/>"'
-    cells:
-        ref: "#5547, #5512"
-        reason: "a refused index on the way, or a type warning, stops the errors at the other references of that cycle"
-        fails:
-            - 'no error at "$w1"'
-            - 'no error at "$w4"'
-            - 'no error at "$v4"'
-            - 'no error at "$q4"'
-            - 'no error at "$c5"'
-            - 'no error at "$w5"'
-            - 'no error at "$q5"'
 ```
 
 ```yaml case
@@ -6140,14 +6008,6 @@ doenetML: <graph><group name="g"><point name="a">(1,2)<label>$g</label></point><
 expect: { renders: { a: { label: "\\(\\left( 1, 2 \\right)\\)" } } }
 steps:
     - { do: drag, name: a, to: [3, 4], expect: { renders: { a: { label: "\\(\\left( 3, 4 \\right)\\)" } } } }
-expectedFailures:
-    cells:
-        ref: "#5517"
-        reason: "a cycle"
-        fails:
-            - 'after the load: renders a: label'
-            - 'unexpected error doenet-e0005 at "$g"'
-            - 'after step 1 (drag): renders a: label'
 ```
 
 ```yaml case
@@ -6274,17 +6134,6 @@ expect:
         - { level: error, marks: '<module name="n" extend="$m" t="y"/>' }
         - { level: error, marks: '<sort name="s"><div>$r</div><div>b</div></sort>' }
         - { level: error, marks: '<sort name="w"><div>$u</div><div>b</div></sort>' }
-expectedFailures:
-    cells:
-        ref: "#5517, #5512"
-        reason: "a cycle beside the error of the module's extend and of the sort, and a type warning at the collect"
-        fails:
-            - 'unexpected error doenet-e0005 at "$n"'
-            - 'unexpected error doenet-e0005 at "$q"'
-            - 'unexpected error doenet-e0005 at "$s"'
-            - 'unexpected error doenet-e0005 at "$r"'
-            - 'after the load: unexpected error doenet-e0005 at "$m"'
-            - 'after the load: unexpected error doenet-w0203 at "$c"'
 ```
 
 ## Tier 3

@@ -346,6 +346,10 @@ pub enum AttrKind {
     /// A literal on/off attribute that may also take a value: present and
     /// not `false` or `none` (`simplify`, `simplify="full"`).
     On,
+    /// An [`On`](AttrKind::On) of an element whose value is math (`expand`),
+    /// or a boolean: false to its planner, and then done to what it planned
+    /// while the boolean is true.
+    OnOrRef,
     /// Whether the attribute is written at all, whatever it holds: one a
     /// type refuses.
     Written,
@@ -408,6 +412,9 @@ pub(crate) enum WordFlag {
     Word(&'static str),
     /// One reference to a text, read as words as the document runs.
     Text(crate::compile::ir::RefId),
+    /// What a word says, held as a number by the component whose
+    /// attribute it is (the portion of an axis drawn).
+    Held(crate::compile::ir::Source),
     /// A flag: `true` or `false` written, or a boolean.
     Flag(crate::compile::ir::Source),
 }
@@ -440,6 +447,10 @@ pub(crate) enum OrRef<T> {
     Ref(crate::compile::ir::RefId),
 }
 
+/// The font size a page starts with, in pixels: what an `em` is where the
+/// core needs a number of pixels (the preset nearest a graph's width).
+const FONT_SIZE: f64 = 16.0;
+
 /// A length written as the current core's `<componentSize>` reads it
 /// ([`AttrKind::LengthOrRef`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -447,20 +458,20 @@ pub struct Length {
     /// Its size: in pixels when `absolute`, else a percentage.
     pub size: f64,
     /// Whether it is in pixels (`100`, `100px`, `1in`, `12pt`) rather
-    /// than relative (`50%`, an `em` a hundred percent).
+    /// than a percentage (`50%`).
     pub absolute: bool,
 }
 
 impl Length {
     /// The length `text` is, as every size is read
-    /// ([`crate::program::text_ops::read_size`]), an `em` as 100%; none
-    /// for one that can't be, a negative one or one in no known unit
-    /// (#5092).
+    /// ([`crate::program::text_ops::read_size`]), an `em` as the font size
+    /// a page starts with (#4020); none for one that can't be, a negative
+    /// one or one in no known unit (#5092).
     pub fn parse(text: &str) -> Option<Length> {
         let (size, unit) = crate::program::text_ops::read_size(text)?;
         Some(Length {
-            size: if unit == "em" { 100.0 * size } else { size },
-            absolute: unit == "px",
+            size: if unit == "em" { FONT_SIZE * size } else { size },
+            absolute: unit != "%",
         })
     }
 }
@@ -472,6 +483,17 @@ pub struct AttrDecl {
     pub name: &'static str,
     /// How it is parsed.
     pub kind: AttrKind,
+}
+
+impl AttrDecl {
+    /// Whether what it names in the cases of a conditional is each case's,
+    /// of which the one shown acts, not a stand-in for them: what its
+    /// element waits on (`triggerWith="$a"`, #3163) or acts on
+    /// (`target="$a"`, #3840), and where a link leads (`to="$cc.b"`, #5973).
+    pub(crate) fn links_each_case(&self) -> bool {
+        matches!(self.kind, AttrKind::After(_) | AttrKind::Component)
+            || self.kind == AttrKind::Link && self.name == "to"
+    }
 }
 
 /// How a type reads its children: what they are parsed into before the planner
@@ -1693,9 +1715,10 @@ pub struct Flags {
     /// Its planner reads a `prefill` written as a condition (`not $b`),
     /// followed until an entry (INTERACTION-1.2, #3649).
     pub prefill_condition: bool,
-    /// A container that holds one text and nothing else draws its `text`
-    /// where that is state, so a change written to it shows (a `<cell>`,
-    /// PROPERTIES-1.2, #4026).
+    /// A container that holds one text and nothing else draws its `text`,
+    /// or its `value` where that is its text, where that is state, so a
+    /// change written to it shows (a `<cell>`, PROPERTIES-1.2, #4026; a
+    /// `<latex>`, #5506).
     pub text_drawn: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
@@ -1770,6 +1793,10 @@ pub struct Flags {
     /// a text elsewhere: an atom or an ion is its symbol in a math
     /// (REFERENCES-2.2, #4654).
     pub math_in_math: bool,
+    /// Its text is a number grouped for a reader (an `<intComma>`), which
+    /// a math or a number it is written in reads as its `math`, the number
+    /// without the grouping (intComma.value).
+    pub groups_a_number: bool,
     /// It compares nothing by the compare attributes (`symbolicEquality`,
     /// ..., [`super::COMPARE_ATTRS`]), which it takes all the same, as
     /// the current core's boolean operators do (an `<and>`, an

@@ -87,13 +87,7 @@ export const PolylineInGraph: BasicComponent<PolylineData> = ({
             />
         );
     }
-    return (
-        <>
-            <Curve node={node} />
-            {/* Its anchor, as in production: the board draws the rest. */}
-            <span id={htmlId} />
-        </>
-    );
+    return <Curve node={node} htmlId={htmlId} />;
 };
 
 /** A curve through its vertices: a function's samples, a curve through
@@ -107,8 +101,10 @@ export const PolylineInGraph: BasicComponent<PolylineData> = ({
  * in place, it has none. */
 function Curve({
     node,
+    htmlId,
 }: {
     node: React.ComponentProps<BasicComponent<PolylineData>>["node"];
+    htmlId?: string;
 }) {
     const board = React.useContext(GraphContext);
     const send = useCoreAction(node.name, node.data.id);
@@ -153,7 +149,7 @@ function Curve({
         redraw.current();
     };
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ numericalVertices }) => isPoints(numericalVertices),
         // A handle per through point: made anew when their number changes.
@@ -338,5 +334,6 @@ function Curve({
         }),
         label: { of: (made) => made.curve, kind: "curve", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} ref={anchor} />;
 }

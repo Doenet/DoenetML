@@ -219,6 +219,10 @@ impl<'c> Stamp<'c> {
                 };
                 // The entries the index reads, and whether one entry
                 // stands for entries that differ at other counts.
+                // How many there are, for an index a value gives.
+                let mut of = None;
+                // Where each that a collect gathers can come, where that varies.
+                let mut places: Option<Vec<Place>> = None;
                 let (entries, varies): (Vec<At>, bool) = match step {
                     Step::Iter(_) => {
                         let Comp::Elem(rt, re) = c else {
@@ -239,6 +243,7 @@ impl<'c> Stamp<'c> {
                             let ty = self.c.plans.templates[rt.index()].row(re).component_type;
                             let pi = ty.count_prop().expect("a repeat has a count");
                             let count = Count::Node(self.g.port(rt, re, pi));
+                            of = counted(&count);
                             self.needs_index(count, ip, t);
                         }
                         (vec![At::Iter(template)], true)
@@ -272,22 +277,27 @@ impl<'c> Stamp<'c> {
                             Comp::Elem(ct, ce) => self.collected.get(&(ct, ce)).cloned(),
                             Comp::Made(_) => None,
                         };
-                        let Some((items, follows)) = gathered else {
+                        let Some(gathered) = gathered else {
                             self.fail(Error::NotIndexable(self.display()));
                             return At::Missing;
                         };
                         let count = match c {
-                            Comp::Elem(ct, ce) if follows => {
+                            Comp::Elem(ct, ce) if gathered.follows => {
                                 let count = self
                                     .component_type(Comp::Elem(ct, ce))
                                     .aggregate_prop(AggOp::Count, Collection::Gathered)
                                     .expect("a collect counts what it gathers");
                                 Count::Node(self.g.port(ct, ce, count))
                             }
-                            _ => Count::Fixed(items.len() as u32),
+                            _ => Count::Fixed(gathered.copies.len() as u32),
                         };
+                        of = counted(&count);
                         self.needs_index(count, ip, t);
-                        (items.into_iter().map(At::Comp).collect(), follows)
+                        if !gathered.fixed() {
+                            places = Some(gathered.places);
+                        }
+                        let items = gathered.copies.into_iter().map(At::Comp);
+                        (items.collect(), gathered.follows)
                     }
                     Step::Item(Collection::ListPoints | Collection::Items, ip) => {
                         if self.gathering
@@ -327,6 +337,7 @@ impl<'c> Stamp<'c> {
                         };
                         let varies = over.is_some();
                         let count = over.unwrap_or(Count::Fixed(points.len() as u32));
+                        of = counted(&count);
                         self.needs_index(count, ip, t);
                         (points, varies)
                     }
@@ -335,7 +346,11 @@ impl<'c> Stamp<'c> {
                 };
                 if ip.is_dynamic() {
                     // The index cell's own walk, with its own label.
+                    let p = self.walking;
                     let (index, label) = self.dynamic_index(ip, t);
+                    if let (Some(index), Some((n, live))) = (index, of) {
+                        self.g.value_indexes.push((index, n, live, p));
+                    }
                     return At::Chosen {
                         index,
                         label,
@@ -357,6 +372,21 @@ impl<'c> Stamp<'c> {
                     self.items.count = self.items.count.max(entries.len());
                 }
                 let k = self.index_value(ip, t);
+                // What is gathered from cases, or from iterations, may be any
+                // that can come at the index: which, only a build knows. So
+                // it is any of them.
+                if let Some(places) = &places {
+                    let at = ip.constant_value().map(|k| k.max(1) as usize - 1);
+                    let any: Vec<&At> = entries
+                        .iter()
+                        .zip(places)
+                        .filter(|(_, p)| at.is_none_or(|at| p.can_be(at)))
+                        .map(|(entry, _)| entry)
+                        .collect();
+                    self.items.count = self.items.count.max(any.len());
+                    let j = self.items.at.unwrap_or(0).min(any.len().saturating_sub(1));
+                    return any.get(j).copied().cloned().unwrap_or(At::Missing);
+                }
                 let item = match abstract_index(entries.len(), k, varies) {
                     Some(j) => entries[j].clone(),
                     None => At::Missing,
@@ -1042,7 +1072,7 @@ impl<'c> Stamp<'c> {
         ] {
             let setting = shows_by.and_then(|c| {
                 let ty = self.component_type(c);
-                match ty.prop_index(name) {
+                match ty.setting_of(name, prop.map(|rp| rp.sel)) {
                     Some(pi) => (pi < self.n_public(c)).then(|| self.slot(c, pi)),
                     None => {
                         let op = crate::components::derived::display_echo(ty, name)?;
@@ -1286,6 +1316,20 @@ impl<'c> Stamp<'c> {
             let node = self.op(t, spec, inputs);
             return (vec![Some(node)], label);
         }
+        // The tag a component is written as (PROPERTIES-2.3), which reads
+        // nothing (`Builder::written_slot`).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op) == Some(Up::Written)
+        {
+            let At::Comp(_) = at else {
+                return (vec![Some(self.missing())], label);
+            };
+            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let input = self.constant(0.0);
+            let node = self.op(t, spec, vec![input]);
+            return (vec![Some(node)], label);
+        }
         // A derived prop read up the tree: `hidden`, or the `disabled` of
         // a type with no flag (ADR 0133).
         if let Some(RefProp { sel, .. }) = prop
@@ -1450,6 +1494,13 @@ impl<'c> Stamp<'c> {
             }
             _ => None,
         };
+        // By an iteration's position, into a list whose length a value gives:
+        // each iteration its own, any of them.
+        let any = entries.first().is_some_and(|e| {
+            matches!(e.index.terms[..], [IndexTerm::Iter(_)])
+                && prop.is_some_and(|prop| prop.sel == PropSel::At(PropAt::List))
+                && self.live_len_of(&at).is_some()
+        });
         let (mut nodes, mut label) = self.targets_of(at, prop, label, t, None);
         let written_at = self.c.plans.refs[p.index()].node;
         if self.c.plans.past_written.contains(&written_at)
@@ -1457,14 +1508,28 @@ impl<'c> Stamp<'c> {
         {
             self.g.past_written.push((math, p));
         }
+        let end = self.c.plans.written_ends.get(&written_at).copied();
+        let whole = match end {
+            Some((_, true)) => nodes.iter().copied().flatten().collect(),
+            _ => Vec::new(),
+        };
         for (i, entry) in entries.iter().enumerate() {
             self.last_index = None;
-            (nodes, label) = self.entry_of(&nodes, entry, label, t);
+            (nodes, label) = match i == 0 && any {
+                true => self.entry_at_each(&nodes, entry, label, t),
+                false => self.entry_of(&nodes, entry, label, t),
+            };
             if i == 0
                 && let Some(live) = live
                 && let Some((index, n)) = self.last_index.take()
             {
                 self.g.value_indexes.push((index, n, live, p));
+            }
+            if i + 1 == entries.len()
+                && let Some((n, _)) = end
+                && let Some((index, _)) = self.last_index
+            {
+                self.g.written_ends.push((index, n, whole.clone(), p));
             }
             self.walking = p;
         }
@@ -1473,7 +1538,7 @@ impl<'c> Stamp<'c> {
 
     /// The element `e` of template `t` sits in: its parent in the
     /// template, else the repeat or choice the template belongs to.
-    fn enclosing(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+    pub(super) fn enclosing(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
         let template = &self.c.plans.templates[t.index()];
         let scope = template.row(e).name_scope;
         if scope != ROOT_SCOPE && scope != e {
@@ -1533,7 +1598,7 @@ impl<'c> Stamp<'c> {
                         });
                     }
                 }
-                Up::Style(_) => unreachable!("a style prop is no walk up the tree"),
+                Up::Style(_) | Up::Written => unreachable!("no walk up the tree"),
                 Up::Disabled => {
                     if ty.disabled_prop().is_some() {
                         let pi = ty.disabled_prop().expect("a disabled prop");
@@ -1709,6 +1774,40 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The entry of `nodes` at each iteration's position, `entry.index`: a
+    /// choose among them by that position.
+    fn entry_at_each(
+        &mut self,
+        nodes: &[Option<GraphNode>],
+        entry: &EntryIndex,
+        label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        let width = usize::from(entry.width);
+        let &[IndexTerm::Iter(hops)] = &entry.index.terms[..] else {
+            return self.entry_of(nodes, entry, label, t);
+        };
+        if nodes.len() <= width || self.entry_watch.is_some() {
+            return self.entry_of(nodes, entry, label, t);
+        }
+        let mut of = t;
+        for _ in 0..hops {
+            of = self.g.parent[of.index()].expect("an index's hops stay in the document");
+        }
+        let position = Known::of(self.position(of) as f64);
+        let index = self.value(t, Def::Const(position));
+        self.g.scope_leaves.insert(index, ScopeLeaf::IterIndex(of));
+        let out = (0..width)
+            .map(|j| {
+                let column: Vec<GraphNode> = (nodes.iter().skip(j).step_by(width))
+                    .map(|&node| self.or_missing(node))
+                    .collect();
+                Some(self.choose_over(index, &[], &column, &label, j == 1, t))
+            })
+            .collect();
+        (out, Label::new())
+    }
+
     /// Entry `entry.index` inside the value one node holds, as a build
     /// takes it (`entry_in_handle`, ADR 0041): a projection of the
     /// expression it stands for, else the node as a sequence of one.
@@ -1730,7 +1829,9 @@ impl<'c> Stamp<'c> {
         }
         let cell = if entry.index.is_dynamic() {
             let (index, index_label) = self.dynamic_index(&entry.index, t);
-            Some((self.or_missing(index), index_label))
+            let index = self.or_missing(index);
+            self.last_index = Some((index, usize::MAX));
+            Some((index, index_label))
         } else {
             None
         };
@@ -1987,7 +2088,7 @@ impl<'c> Stamp<'c> {
                             }))
                         .then(|| {
                             Error::Unsupported(
-                                "a repeat whose iterations hold a <conditionalContent>, read as a list of values, that may show no case or whose cases are not each one value of one type: give it an <else>, and write each case's value in a <number>, or each in a <math>".into(),
+                                "a repeat whose iterations hold a <conditionalContent>, read as a list of values, whose cases are not each one value of one type: write each case's value in a <number>, or each in a <math>".into(),
                             )
                         })
                     });
@@ -2246,6 +2347,16 @@ impl<'c> Stamp<'c> {
                 ]
             })
             .collect()
+    }
+}
+
+/// `count` as [`TemplateGraph::value_indexes`] holds it: how many, at most
+/// where a node counts them.
+fn counted(count: &Count) -> Option<(usize, Option<GraphNode>)> {
+    match *count {
+        Count::Fixed(n) => Some((n as usize, None)),
+        Count::Node(node) => Some((usize::MAX, Some(node))),
+        _ => None,
     }
 }
 

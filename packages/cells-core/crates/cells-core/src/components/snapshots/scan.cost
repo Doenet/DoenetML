@@ -11,3 +11,4 @@ a math list's entries are the numbers they hold: cells 34 · essential 0 · cons
 over math, each entry the expression over its prefix: cells 71 · essential 0 · constant 71 · instrs 0 · components 24
 over a math list of numbers, the numbers; forced, as forced: cells 51 · essential 0 · constant 51 · instrs 0 · components 17
 an operand that becomes an expression makes its entries expressions: cells 35 · essential 7 · constant 22 · instrs 6 · components 7
+exact values compare by value, and from an item with none on an entry is an expression: cells 65 · essential 7 · constant 50 · instrs 8 · components 18

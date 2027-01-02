@@ -23,6 +23,9 @@
         "./style": {
             "import": "./dist/style.js"
         },
+        "./style/descriptions": {
+            "import": "./dist/styleDescriptions.js"
+        },
         "./components/mathInputFunctionNames": {
             "import": "./dist/mathInputFunctionNames.js"
         },

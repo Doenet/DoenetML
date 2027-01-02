@@ -8,15 +8,13 @@ pub enum SplitBy {
     /// Into its characters (the default).
     #[default]
     Letter,
-    /// At each run of white space (`/\s+/`).
-    Word,
     /// At each comma and the white space around it (`/\s*,\s*/`).
     Comma,
     /// Into the characters a reader sees ([`graphemes`]): a text's
     /// `numCharacters` (#2988). No `splitBy` names it.
     Character,
-    /// A text's `words` (#2988): what the white space separates, no
-    /// empty word; the empty text none.
+    /// By word, and a text's `words` (#2988): what the white space
+    /// separates, no empty word; the empty text none.
     TextWord,
     /// A text's `list` (#2988): what the commas outside balanced brackets
     /// separate, each trimmed ([`list_items`]); the empty text none.
@@ -35,7 +33,6 @@ impl SplitBy {
     pub fn code(self) -> f64 {
         match self {
             SplitBy::Letter => 0.0,
-            SplitBy::Word => 1.0,
             SplitBy::Comma => 2.0,
             SplitBy::Character => 3.0,
             SplitBy::TextWord => 4.0,
@@ -47,9 +44,7 @@ impl SplitBy {
 
     /// The way code `v` names; a letter's for any other.
     pub fn from_code(v: f64) -> SplitBy {
-        if v == 1.0 {
-            SplitBy::Word
-        } else if v == 2.0 {
+        if v == 2.0 {
             SplitBy::Comma
         } else if v == 3.0 {
             SplitBy::Character
@@ -70,7 +65,8 @@ impl SplitBy {
     /// other, as the current core reads an invalid one.
     pub fn of(text: Option<&str>) -> SplitBy {
         match text.map(|t| t.trim().to_lowercase()).as_deref() {
-            Some("word") => SplitBy::Word,
+            // No piece is empty (`split.pieces`, #5248).
+            Some("word") => SplitBy::TextWord,
             Some("comma") => SplitBy::Comma,
             _ => SplitBy::Letter,
         }
@@ -129,29 +125,12 @@ fn js_space(c: char) -> bool {
 
 /// The pieces of `text` split as `by` says, as JavaScript splits a string:
 /// a letter's each character (`[...text]`), the empty text no piece; a
-/// word's and a comma's at each match of their pattern, the empty text
-/// one empty piece, and a separator at an end leaves an empty piece there.
+/// comma's at each match of its pattern, the empty text one empty piece,
+/// and a separator at an end leaves an empty piece there.
 pub fn split(text: &str, by: SplitBy) -> Vec<String> {
     match by {
         SplitBy::Letter => text.chars().map(String::from).collect(),
         SplitBy::Character => graphemes(text),
-        SplitBy::Word => {
-            let mut out = Vec::new();
-            let mut piece = String::new();
-            let mut chars = text.chars().peekable();
-            while let Some(c) = chars.next() {
-                if js_space(c) {
-                    while chars.peek().is_some_and(|&d| js_space(d)) {
-                        chars.next();
-                    }
-                    out.push(std::mem::take(&mut piece));
-                } else {
-                    piece.push(c);
-                }
-            }
-            out.push(piece);
-            out
-        }
         SplitBy::Comma => text
             .split(',')
             .map(|p| p.trim_matches(js_space).to_string())
@@ -502,11 +481,11 @@ mod tests {
     #[test]
     fn splits_as_javascript() {
         assert_eq!(split("abc,def ghi", SplitBy::Letter).len(), 11);
-        assert_eq!(split("abc,def ghi", SplitBy::Word), ["abc,def", "ghi"]);
+        assert_eq!(split("abc,def ghi", SplitBy::TextWord), ["abc,def", "ghi"]);
         assert_eq!(split("abc,def ghi", SplitBy::Comma), ["abc", "def ghi"]);
         assert_eq!(split("a , b,", SplitBy::Comma), ["a", "b", ""]);
-        assert_eq!(split(" a  b", SplitBy::Word), ["", "a", "b"]);
-        assert_eq!(split("", SplitBy::Word), [""]);
+        assert_eq!(split(" a  b ", SplitBy::TextWord), ["a", "b"]);
+        assert!(split("", SplitBy::TextWord).is_empty());
         assert!(split("", SplitBy::Letter).is_empty());
     }
 

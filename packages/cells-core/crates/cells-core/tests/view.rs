@@ -4,6 +4,8 @@
 //! principle cases (`doenetml-worker-javascript/src/test/principles/
 //! viewParity.test.ts`).
 
+mod common;
+
 use std::collections::HashMap;
 
 use cells_core::api::{Child, Element, SolutionDisplayMode, Tree};
@@ -119,6 +121,66 @@ fn a_feedback_is_a_box_with_a_heading_while_its_condition_holds() {
     assert_eq!(shown(&root), ["document", "feedback", "p", "p"]);
     let yes = element(&root, &v, &doc, "yes");
     assert_eq!(props(yes)["heading"], Value::from("Feedback"));
+}
+
+/// A reference to feedbacks is a box for each one given, as a `<feedback>`
+/// is, and none while none is (`docs/tags/feedback.md`,
+/// feedback.answer-feedbacks, #5936). Read as a text it is their text.
+#[test]
+fn a_reference_to_feedbacks_is_a_box_for_each_given() {
+    let mut doc = load(
+        r#"<numberInput name="n"/>
+           <answer name="a" numAwardsCredited="2">
+             <award credit="0.4" feedbackText="A" name="w"><when>$n > 1</when></award>
+             <award credit="0.6" feedbackText="B"><when>$n > 2</when></award>
+           </answer>
+           <p name="all">$a.feedbacks</p><p name="one">$w.feedback</p>
+           <p name="first">$a.feedbacks[1]</p><p name="text"><text>$a.feedbacks</text></p>"#,
+    )
+    .unwrap();
+    let boxes = |root: &Tree, v: &View, doc: &Document, name: &str| -> Vec<String> {
+        let Element::Component { children, .. } = element(root, v, doc, name) else {
+            panic!("a paragraph");
+        };
+        let mut out = Vec::new();
+        for c in children {
+            if let Child::Element(id) = c
+                && let e @ Element::Component {
+                    component_type,
+                    children,
+                    ..
+                } = &root.elements[id]
+                && component_type == "feedback"
+            {
+                assert_eq!(props(e)["heading"], Value::from("Feedback"));
+                let [Child::Text(text)] = &children[..] else {
+                    panic!("a feedback's text");
+                };
+                out.push(text.clone());
+            }
+        }
+        out
+    };
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    for p in ["all", "one", "first", "text"] {
+        assert!(boxes(&root, &v, &doc, p).is_empty(), "{p} at load");
+    }
+    for (value, all, one) in [
+        (3.0, &["A", "B"][..], &["A"][..]),
+        (2.0, &["A"], &["A"]),
+        (0.0, &[], &[]),
+    ] {
+        let tick = common::set(&mut doc, "n", "value", value);
+        v.after_tick(&doc, &tick);
+        let tick = doc.submit(doc.resolve_path("a").unwrap());
+        // What the tick tells the viewer is what a fresh look shows.
+        v.after_tick(&doc, &tick);
+        let root = v.tree(&doc);
+        assert_eq!(boxes(&root, &v, &doc, "all"), all, "{value}");
+        assert_eq!(boxes(&root, &v, &doc, "one"), one, "{value}");
+        assert_eq!(boxes(&root, &v, &doc, "first"), one, "{value}");
+        assert!(boxes(&root, &v, &doc, "text").is_empty());
+    }
 }
 
 #[test]
@@ -479,6 +541,17 @@ fn a_containers_button_is_told_whether_correctness_is_shown() {
         ),
         Value::Bool(false)
     );
+    // So does every answer in it hiding its own (#5964).
+    for (second, expected) in [(r#"showCorrectness="false""#, false), ("", true)] {
+        let source = format!(
+            r#"<section name="s" sectionWideCheckWork><answer showCorrectness="false">x</answer><section><answer {second}>y</answer></section></section>"#
+        );
+        assert_eq!(
+            shown(&source, DisplayFlags::default()),
+            Value::Bool(expected),
+            "{source}"
+        );
+    }
     // The host's flag hides it, whatever is written.
     let hidden = DisplayFlags {
         show_correctness: false,
@@ -2524,6 +2597,62 @@ fn a_ref_to_a_fragment_sends_it_as_its_url() {
         props(element(&root, &v, &doc, "f"))["url"],
         Value::from("#n")
     );
+}
+
+#[test]
+fn a_ref_sends_any_address_but_one_that_runs() {
+    for (to, sent) in [
+        ("https://example.org", true),
+        ("mailto:a@example.org", true),
+        ("tel:123", true),
+        ("page.html", true),
+        ("/page", true),
+        ("javascript:alert(1)", false),
+        (" JavaScript:alert(1)", false),
+        ("data:text/html,x", false),
+        ("", false),
+        ("$nothing", false),
+        ("$p", false),
+        ("doenet:abc", false),
+    ] {
+        let doc = load(&format!(
+            r#"<p name="p">x</p><ref name="f" to="{to}">F</ref>"#
+        ))
+        .unwrap();
+        let (v, root) = view(&doc, DisplayFlags::default());
+        let url = &props(element(&root, &v, &doc, "f"))["url"];
+        assert_eq!(url.is_string(), sent, "{to}: {url}");
+    }
+}
+
+#[test]
+fn a_ref_says_whether_it_is_disabled() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><ref name="f" to="https://example.org" createButton disabled="$b">F</ref>"#,
+    )
+    .unwrap();
+    let disabled = |doc: &Document| {
+        let (v, root) = view(doc, DisplayFlags::default());
+        props(element(&root, &v, doc, "f"))["disabled"].clone()
+    };
+    assert_eq!(disabled(&doc), Value::from(false));
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    assert_eq!(disabled(&doc), Value::from(true));
+    // As written, in a load that leaves out what nothing reads too.
+    for load in [load, load_unpruned] {
+        for (written, is) in [
+            ("disabled", true),
+            (r#"disabled="false""#, false),
+            ("", false),
+        ] {
+            let doc = load(&format!(
+                r##"<ref name="f" to="#n" createButton {written}>F</ref>"##
+            ))
+            .unwrap();
+            assert_eq!(disabled(&doc), Value::from(is), "{written}");
+        }
+    }
 }
 
 #[test]
@@ -4793,6 +4922,45 @@ fn an_angles_rectangle_swatch_is_filled() {
     assert_eq!(swatches, [("rectangle", true), ("rectangle", false)]);
 }
 
+/// A math that a component computes is rounded in a label on a graph as it
+/// is in a paragraph: a circle's radius, in a point's label and a legend's.
+#[test]
+fn a_computed_math_in_a_graphs_label_is_rounded() {
+    let doc = load(
+        r#"<graph><circle name="c" radius="sqrt(2)"/><point name="P"><label>r = $c.radius</label></point>
+             <legend name="lg"><label>r = $c.radius</label></legend></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "P"))["labelForGraph"],
+        "r = \\(1.41\\)"
+    );
+    let legend = props(element(&root, &v, &doc, "lg"));
+    assert_eq!(
+        legend["legendElements"][0]["label"]["value"],
+        "r = \\(1.41\\)"
+    );
+}
+
+/// A Parsons problem sends each block's text, its math written out, as
+/// what a move is announced by.
+#[test]
+fn a_parsons_problem_sends_its_blocks_texts() {
+    let doc =
+        load(r#"<parsons name="p"><block>Let  <m>x^7</m></block><block>two</block></parsons>"#)
+            .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let mut texts: Vec<&str> = props(element(&root, &v, &doc, "p"))["blockTexts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t.as_str().unwrap())
+        .collect();
+    texts.sort_unstable();
+    assert_eq!(texts, ["Let x⁷", "two"]);
+}
+
 /// The LaTeX typed into a math input is saved with its edit: after a
 /// reload its field shows it as typed, not the value's own LaTeX, while
 /// the value is still that edit; once the value changes otherwise, the
@@ -4938,16 +5106,19 @@ fn a_function_curve_is_broken_at_a_pole() {
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let gaps = |name: &str| -> Vec<usize> {
+    // The x before each gap and the one after it: how many points a branch
+    // has is the curve's own matter.
+    let gaps = |name: &str| -> Vec<[f64; 2]> {
         let p = props(element(&root, &v, &doc, name));
         let vs = p["numericalVertices"].as_array().unwrap().clone();
-        vs.iter()
-            .enumerate()
-            .filter(|(_, v)| v[0].is_null())
-            .map(|(i, _)| i)
+        let x = |i: usize| vs[i][0].as_f64().unwrap();
+        (0..vs.len())
+            .filter(|&i| vs[i][0].is_null())
+            .map(|i| [x(i - 1), x(i + 1)])
             .collect()
     };
-    assert_eq!(gaps("f"), vec![100]);
+    let f = gaps("f");
+    assert!(matches!(f[..], [[a, b]] if a < 0.0 && b > 0.0), "{f:?}");
     assert!(gaps("g").is_empty());
 }
 
@@ -6379,7 +6550,7 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
            <graph><slopeField name="a"><function through="(0,0) (1,1) (2,0)"/></slopeField>
            <slopeField name="b">$g</slopeField>
            <slopeField name="c">$h</slopeField>
-           <slopeField name="d"><function numOutputs="1">(x, y)</function></slopeField>
+           <slopeField name="d"><function numOutputs="1">x + y</function></slopeField>
            <vectorField name="e"><function through="(0,0) (1,1) (2,0)"/></vectorField>
            <slopeField name="f">y - x</slopeField>
            <slopeField name="i"><piecewiseFunction><function domain="(-inf, 0]">x</function><function domain="(0, inf)">-x</function></piecewiseFunction></slopeField>
@@ -6420,8 +6591,36 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
     assert_eq!(d["fDefinitions"][0]["numOutputs"], 1.0);
     assert_eq!(
         d["fDefinitions"][0]["formula"],
-        serde_json::json!(["tuple", "x", "y"])
+        serde_json::json!(["+", "x", "y"])
     );
+}
+
+/// Ones that aren't its formula's are an error at them, and read as not
+/// written: the field has a function of two (function.outputs, #5968).
+#[test]
+fn a_fields_function_has_its_formulas_outputs() {
+    for (field, written, formula, have) in [
+        ("slopeField", "1", "(x, y)", false),
+        ("slopeField", "2", "x + y", true),
+        ("vectorField", "1", "(x, y)", true),
+        ("vectorField", "2", "x + y", false),
+    ] {
+        let doc = load(&format!(
+            r#"<graph><{field} name="d"><function numOutputs="{written}">{formula}</function></{field}></graph>"#
+        ))
+        .unwrap();
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let d = props(element(&root, &view, &doc, "d"));
+        assert_eq!(d["haveFunction"], have, "{field} {written}");
+        let codes: Vec<&str> = (doc.diagnostics().iter().map(|d| d.code))
+            .filter(|c| *c != "doenet-a0001")
+            .collect();
+        let mut expected = vec!["cells-bad-attribute-value"];
+        if !have {
+            expected.push("doenet-w0122");
+        }
+        assert_eq!(codes, expected, "{field} {written}");
+    }
 }
 
 /// A region with fewer than two functions has none and draws nothing, a
@@ -6679,7 +6878,8 @@ fn a_reference_to_an_iteration_of_several_shows_its_components() {
 fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
     // #4653: one `doenet-i0065` at the outermost list for each entry it
     // fixes that holds a comma; none in a setup, in a list written
-    // `asList="false"`, or for text a list of maths converts.
+    // `asList="false"`, for text a list of maths converts, or for a comma
+    // in brackets, which keep the entry together (LISTS-1.8, #5979).
     let doc = load(
         r#"<p><list type="text">f(a, b) g hello</list></p>
         <p><list type="text"><text>red, green</text> blue <text>red, green</text></list></p>
@@ -6697,7 +6897,7 @@ fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
         .map(|d| d.message.split('`').nth(1).unwrap_or("").to_string())
         .collect();
     found.sort();
-    assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
+    assert_eq!(found, ["b, c", "e, f", "red, green"]);
 }
 
 /// So it is at a reference that shows a list of a `<setup>` or a choice
@@ -7474,7 +7674,7 @@ fn an_inputs_boxes_have_its_least_width() {
         // No size read: its default (#5192).
         (r#"<fractionInput minComponentWidth="-$m"/>"#, 20.0),
         (
-            r#"<matrixInput bindValueTo="$A" minComponentWidth="$m"/>"#,
+            r#"<matrixInput bindValueTo="$A" showSizeControls="false" minComponentWidth="$m"/>"#,
             30.2,
         ),
     ] {
@@ -8459,4 +8659,33 @@ fn a_label_holding_an_input_shows_its_value() {
             .is_some_and(|c| matches!(&c[..], [Child::Text(t)] if t == "5"))
     }));
     assert_eq!(labels(&v.tree(&doc)), ["1, 2", "5"]);
+}
+
+/// A `<problems>` lists the problems a repeat, a select, a conditional or a
+/// group in it makes (#5633).
+#[test]
+fn problems_made_by_a_composite_are_items_of_the_list() {
+    let doc = load(
+        r#"<problems name="ps"><problem><p>one</p></problem><group><problem><p>two</p></problem>stray</group><repeat for="1 2"><problem><p>three</p></problem></repeat><conditionalContent condition="true"><problem><p>four</p></problem></conditionalContent></problems>"#,
+    )
+    .unwrap();
+    let shown = format!("{:?}", view(&doc, DisplayFlags::default()).0);
+    for p in ["one", "two", "three", "four"] {
+        assert!(shown.contains(p), "{p}: {shown}");
+    }
+    assert!(!shown.contains("stray"), "{shown}");
+}
+
+/// A function in a list or a shuffle in a graph is drawn as its curve, not
+/// as its formula (#5639).
+#[test]
+fn a_function_in_a_list_in_a_graph_is_a_curve() {
+    for tag in ["list", "shuffle"] {
+        let doc = load(&format!(
+            r#"<function name="f">x/10</function><graph name="g"><{tag}>$f</{tag}></graph>"#
+        ))
+        .unwrap();
+        let shown = format!("{:?}", view(&doc, DisplayFlags::default()).0);
+        assert!(shown.contains("\"polyline\""), "{tag}: {shown}");
+    }
 }

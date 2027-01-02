@@ -2037,11 +2037,6 @@ expectedFailures:
         reason: "one error box for the two errors, of the input that isn't made and of the choice in it"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4943, #3075"
-        reason: "only the input is an error where the choice is an extend, with one box"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -3764,14 +3759,6 @@ steps:
     - { do: click, name: u1, expect: { showsOf: [{ name: q, shows: "x^{2} + 3 x + 1" }] } }
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1|full|true" }] } }
     - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1|full|true" }, { name: s, shows: none }] } }
-expectedFailures:
-    cells:
-        ref: "#4554"
-        reason: "a math's expand takes no change"
-        fails:
-            - 'after step 1 (click): q shows'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 3 (click): p shows'
 ```
 
 ```yaml case
@@ -3901,13 +3888,6 @@ expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: &d [{ level: info
 steps:
     - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: *d } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#5858"
-        reason: "the copy follows the index"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (reload): p shows"
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
@@ -3977,11 +3957,6 @@ expect:
     shows: "(1, 2) (5, 2) 2"
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:
@@ -4277,11 +4252,6 @@ expectedFailures:
         reason: "a piecewise function is NaN, not a blank, where no piece holds"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5268"
-        reason: "a piecewise function is NaN, not a blank, where no piece holds"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -4438,12 +4408,6 @@ expectedFailures:
     js:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<point>(1,2)</point>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
-    cells:
-        ref: "#4967"
-        reason: "a name on bezierControls and a math among the controls are refused"
         fails:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
@@ -4730,13 +4694,6 @@ expect:
     showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[a]" }]
     diagnostics:
         - { level: error, marks: <select name="s" numToSelect="3"><option><text>a</text></option></select>, code: doenet-e0035 }
-expectedFailures:
-    cells:
-        ref: "#5079"
-        reason: "the copy is refused too"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-banned at "<select copy=\"$s\" numToSelect=\"1\"/>"'
 ```
 
 ```yaml case
@@ -4969,13 +4926,6 @@ steps:
     - { do: setBoolean, name: bh, value: true, expect: { showsOf: [{ name: u, shows: "true false true false false|false false" }] } }
     - { do: setBoolean, name: bm, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|false false" }] } }
     - { do: setBoolean, name: bl, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|true true" }] } }
-expectedFailures:
-    cells:
-        ref: "#2982, #4597, #4749, #4766"
-        reason: "a list has no hidden or styleNumber property, nor a math hidden; the extend of a copy of a copy of the list shows 0, 1"
-        fails:
-            - 'after the load: v shows'
-            - 'after step 1 (setBoolean): v shows'
 ```
 
 ```yaml case
@@ -5515,14 +5465,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿|after" }]
     diagnostics: [{ level: info, marks: '<sequence extend="$rs[$n]"/>' }]
-expectedFailures:
-    cells:
-        ref: "#3811, #3794"
-        reason: "an iteration picked by a value is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<sequence extend=\"$rs[$n]\"/>"'
-            - "after the load: unexpected error doenet-e0065 at \"<sequence extend=\\\"$rs[$n]\\\"/>\""
 ```
 
 ```yaml case

@@ -33,12 +33,14 @@ spec! {
 
     case "math children by their value, a value that is no finite number passed over" {
         doenet r#"<summaryStatistics name="s"><math>1+1</math><math>x</math><math>3^2</math><math>1/0</math></summaryStatistics>"#;
+        diagnostics["cells-statistics-item-left-out", "cells-statistics-item-left-out"]
         expect { "s.count" = 2, "s.sum" = 11, "s.maximum" = 9 }
     }
 
     case "a text is data when it reads as a number" {
         doenet r#"<summaryStatistics name="a">72 91 65 <text>absent</text></summaryStatistics>
                   <summaryStatistics name="n">72 91 65 <text> 88 </text></summaryStatistics>"#;
+        diagnostics["cells-statistics-item-left-out"]
         expect { "a.count" = 3, "n.count" = 4, "n.sum" = 316 }
     }
 
@@ -50,6 +52,7 @@ spec! {
     case "follows its operands" {
         doenet r#"<mathInput name="mi" prefill="3"><label>a</label></mathInput>
                   <summaryStatistics name="s">1 $mi</summaryStatistics>"#;
+        diagnostics["cells-statistics-item-left-out"]
         expect { "s.sum" = 4, "s.maximum" = 3 }
         request { "mi.value" = 5 }
         expect { "s.sum" = 6, "s.maximum" = 5 }
@@ -85,5 +88,12 @@ spec! {
                   <text name="t">$a.statisticsToDisplay|$b.statisticsToDisplay|$c.statisticsToDisplay</text>"#;
         diagnostics["cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value"]
         expect { "t.value" = "mean|mean, stdev, count, minimum, quartile1, median, quartile3, maximum|mean, stdev, count, minimum, quartile1, median, quartile3, maximum" }
+    }
+
+    // summaryStatistics.missing (#5981)
+    case "the sum and the count of no numbers are 0" {
+        doenet r#"<summaryStatistics name="s">x</summaryStatistics><text name="t">$s.count|$s.sum|$s.mean|$s.range</text>"#;
+        diagnostics["cells-statistics-item-left-out"]
+        expect { "t.value" = "0|0|＿|＿" }
     }
 }

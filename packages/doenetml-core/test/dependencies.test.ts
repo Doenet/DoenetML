@@ -12,6 +12,11 @@
  * does not match the schema's yet (`tests/schema.rs`, `schema-gaps.txt`,
  * #2876); once it does, the table comes from the cells core's build, and
  * this goes.
+ *
+ * And `@doenet/utils`'s `style/descriptions`, which renders a style's
+ * descriptions in the document's language for both cores (INHERITANCE-1.14,
+ * #2983): a second copy of its grammar here would drift from it. Not the whole
+ * of `style`, whose palettes would be a quarter of the worker.
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -23,8 +28,11 @@ const SOURCE = path.join(PACKAGE, "src");
 /** The packages the API may import, by name (a subpath is the package's). */
 const ALLOWED = ["@doenet/cells-core", "@doenet/parser", "@doenet/i18n"];
 
-/** Imports allowed by their whole specifier, until the work above. */
-const ALLOWED_SUBPATHS = ["@doenet/static-assets/component-properties"];
+/** Imports allowed by their whole specifier alone, as said above. */
+const ALLOWED_SUBPATHS = [
+    "@doenet/static-assets/component-properties",
+    "@doenet/utils/style/descriptions",
+];
 
 /** Every source file of the package, tests left out. */
 function sourceFiles(dir: string): string[] {
@@ -62,7 +70,7 @@ describe("the core API's dependencies", () => {
         expect(files.length).toBeGreaterThan(10);
     });
 
-    it("imports only the cells core, the parser, i18n, the properties table and itself", () => {
+    it("imports only the cells core, the parser, i18n, the properties table, the style descriptions and itself", () => {
         const outside: string[] = [];
         for (const file of files) {
             for (const spec of specifiers(file)) {

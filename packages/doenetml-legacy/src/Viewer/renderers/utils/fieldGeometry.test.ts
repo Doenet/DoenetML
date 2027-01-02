@@ -117,6 +117,27 @@ describe("buildSlopeFieldData", () => {
         expect(numMarks).toBe(28); // x = 0..3 only, 4 columns x 7 rows
     });
 
+    it("draws an upright mark where the slope is infinite, of either sign", () => {
+        const { dataX, dataY, numMarks } = buildSlopeFieldData({
+            f: (x, y) => y / x,
+            ...opts,
+        });
+        // Every point but the origin, where 0/0 has no value.
+        expect(numMarks).toBe(48);
+        let upright = 0;
+        for (let i = 0; i < dataX.length; i += 3) {
+            if (dataX[i] === dataX[i + 1]) {
+                expect(dataX[i]).toBe(0);
+                expect(dataY[i + 1] - dataY[i]).toBeCloseTo(
+                    opts.markLength / opts.scale.unitY,
+                    12,
+                );
+                upright++;
+            }
+        }
+        expect(upright).toBe(6);
+    });
+
     it("coarsens the lattice to the tightest stride that meets maxMarks", () => {
         const wide = { xMin: -100, xMax: 100, yMin: -100, yMax: 100 };
         const { numMarks, stride } = buildSlopeFieldData({

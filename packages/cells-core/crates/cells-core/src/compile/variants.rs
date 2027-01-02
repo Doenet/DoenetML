@@ -1577,6 +1577,11 @@ impl<'a> Analysis<'a> {
         Some(match decl {
             V::Select => {
                 let Body::Choice(cid) = el.body else {
+                    // One made from what names nothing is in error: one
+                    // combination (CHOICES-2.10, #5060).
+                    if d.copy_kind(n).is_some() {
+                        return Some(self.none_selected(t, e));
+                    }
                     return Some(self.push(VNode {
                         node: NodeId::NONE,
                         at: (t, e),

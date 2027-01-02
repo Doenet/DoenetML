@@ -134,7 +134,13 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
                     let title = children_of_type(r.doc, c, "title")
                         .pop()
                         .and_then(|t| r.id_of(t));
-                    props([("title", title.map_or(Value::Null, Value::from))])
+                    let mut out = vec![("title", title.map_or(Value::Null, Value::from))];
+                    if r.doc.parent(c).is_some() {
+                        out.push(("nested", true.into()));
+                    }
+                    let lang = r.doc.marked_lang(c);
+                    out.push(("renderedLang", lang.map_or(Value::Null, Value::from)));
+                    props_from(&mut out)
                 }),
                 exclude_child: Some(|doc, k| {
                     is_tag(doc, k, "title")
@@ -939,6 +945,38 @@ fn container_tag(division_type: &str) -> &'static str {
     }
 }
 
+/// Whether `c` has an answer inside it and each hides its correctness: then
+/// `c` hides its own too, which would tell how they did
+/// (answer.show-correctness, #5964).
+fn answers_hide_correctness(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let doc = r.doc;
+    let (mut todo, mut found) = (vec![c], false);
+    while let Some(at) = todo.pop() {
+        for child in doc.children(at) {
+            let crate::Child::Component(k) = child else {
+                continue;
+            };
+            let scored = doc.component_type(k).scored();
+            if matches!(scored, Some(crate::components::Scored::Item { .. }))
+                && prop_cell(doc, k, "showCorrectness").is_some()
+            {
+                // Graded later, none of whose submissions is told right or
+                // wrong.
+                if flag(doc, k, "handGraded") {
+                    continue;
+                }
+                if r.bool(k, "showCorrectness") {
+                    return false;
+                }
+                found = true;
+            } else {
+                todo.push(k);
+            }
+        }
+    }
+    found
+}
+
 /// The color of a boxed or collapsible division's heading (#3350), as
 /// the current core's `titleColor`: its heading color for the state its
 /// credit puts it in, `completed` at full credit, `inProgress` above none,
@@ -946,8 +984,8 @@ fn container_tag(division_type: &str) -> &'static str {
 /// its progress, or its credit with `completedColorRequiresCredit`; none,
 /// whatever is inside it, unless it keeps track of its own: it aggregates
 /// its scores, or is a step of a cascade (`tracksProgress`). Where
-/// correctness is hidden, by it, around it or by the host, it keeps the
-/// color it has before any submission, whatever its credit.
+/// correctness is hidden, by it, around it, by every answer in it or by the
+/// host, it keeps the color it has before any submission, whatever its credit.
 fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let Some(colors) = r
         .doc
@@ -981,7 +1019,8 @@ fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // Full credit with no progress is that of nothing to score, which no
     // submission changes.
     let hidden = !r.shows_correctness
-        || (prop_cell(r.doc, c, "drawsCorrectness").is_some() && !r.bool(c, "drawsCorrectness"));
+        || (prop_cell(r.doc, c, "drawsCorrectness").is_some() && !r.bool(c, "drawsCorrectness"))
+        || (credit > 0.0 && answers_hide_correctness(r, c));
     if hidden && credit > 0.0 && r.num(c, "creditAchievedForProgress") != 0.0 {
         credit = 0.0;
     }
@@ -1419,10 +1458,8 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
     // Whether its button says how the submission did
     // (answer.show-correctness, #5846).
     if prop_cell(r.doc, c, "drawsCorrectness").is_some() {
-        out.insert(
-            "showCorrectness".into(),
-            r.bool(c, "drawsCorrectness").into(),
-        );
+        let shows = r.bool(c, "drawsCorrectness") && !answers_hide_correctness(r, c);
+        out.insert("showCorrectness".into(), shows.into());
     }
 }
 

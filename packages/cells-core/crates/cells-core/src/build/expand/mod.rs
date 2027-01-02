@@ -7,6 +7,7 @@ use super::chunk_vec::ChunkVec;
 use super::*;
 use crate::build::structure::SiteComp;
 use crate::compile::variants::Desired;
+use crate::components::types::Wanted;
 use crate::components::{Collection, PropAt, PropSel};
 use crate::order::InOrder as _;
 
@@ -20,6 +21,16 @@ mod variants;
 // ---------------------------------------------------------------------------
 // Expansion state
 // ---------------------------------------------------------------------------
+
+/// What holds a seeded slot that takes its source's value as it is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(in crate::build) enum CopiedSeed {
+    /// A copy with state: what it captured is what it is written as.
+    WithState,
+    /// A copy of a value.
+    Value,
+    Other,
+}
 
 crate::index::index_type! {
     /// A position in the build's `op_inputs`, where an operator slot's
@@ -365,7 +376,7 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
     /// The seeded slots that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
-    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    pub(in crate::build) copied_seeds: HashMap<SlotId, CopiedSeed>,
     /// Each seeded slot of a copy with state (ADR 0056): its component,
     /// the slot and its source slot.
     pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
@@ -495,6 +506,9 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) weights: Vec<(SlotId, (ScopeId, NodeId), u32)>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
+    /// A slot on a loop of slots that are each the next, or of constants
+    /// computed from each other, by its label: each is missing.
+    pub(in crate::build) cycle: Option<String>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
     pub(in crate::build) consts: HashMap<u64, SlotId>,
@@ -511,7 +525,7 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
     /// The seeded slots that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
-    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    pub(in crate::build) copied_seeds: HashMap<SlotId, CopiedSeed>,
     /// Each seeded slot of a copy with state (ADR 0056): its component,
     /// the slot and its source slot.
     pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
@@ -625,7 +639,10 @@ impl<'c> Builder<'c> {
             ),
             _ => false,
         };
-        let written = !self.exact_texts.is_empty() || self.sources.iter().any(entered);
+        // The same in every build, whatever this one gathers.
+        let written = !self.exact_texts.is_empty()
+            || self.compiled.plans.makes_maths_of_numbers()
+            || self.sources.iter().any(entered);
         if !written && !self.sources.iter().any(of_math) {
             return;
         }
@@ -751,6 +768,7 @@ impl<'c> Builder<'c> {
             weights,
             sites,
             missing,
+            cycle: None,
             consts,
             holds,
             style_texts,
@@ -1006,7 +1024,9 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                made_as_another: Default::default(),
                 of_property: Default::default(),
+                shared_places: Default::default(),
                 holds_input: Default::default(),
                 unscored: Default::default(),
                 hidden_with: Default::default(),
@@ -1090,7 +1110,7 @@ impl<'c> Builder<'c> {
             holds: Vec::new(),
             seeds: Vec::new(),
             seed_entries: HashMap::default(),
-            copied_seeds: HashSet::default(),
+            copied_seeds: HashMap::default(),
             copy_makes: Vec::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
@@ -2047,6 +2067,17 @@ impl<'c> Builder<'c> {
                     Ok((Resolved::Comp(c), prop)) => {
                         match &self.compiled.plans.refs[p.index()].entries[..] {
                             [] => Some(c),
+                            // A row an index from cells chooses, as below.
+                            [only] if only.index.is_dynamic() => {
+                                if let Some(of) = self.entry_rows_of(c, prop)
+                                    && let Some((base, cells)) =
+                                        self.cells_of_index(&only.index, inst.scope)
+                                {
+                                    let link = (inst.comp, attr, base, cells, of);
+                                    self.link_chosen_slots.push(link);
+                                }
+                                None
+                            }
                             [only] => self.entry_row_of(c, prop, &only.index, inst.scope),
                             _ => None,
                         }
@@ -2086,11 +2117,16 @@ impl<'c> Builder<'c> {
                     continue;
                 };
                 // What waits on a name every case declares waits on each
-                // case's, of which the one shown is what acts (#5909).
-                if matches!(
-                    ty.def().attributes[usize::from(attr)].kind,
-                    crate::components::AttrKind::After(_)
-                ) {
+                // case's, of which the one shown is what acts (#5909), and a
+                // link leads to the one shown (#5973). So does what acts on
+                // an action each case declares, which nothing stands in for
+                // (#3840).
+                let decl = &ty.def().attributes[usize::from(attr)];
+                let of = self.components.component_type[target.index()];
+                let stood_in_for = decl.kind == crate::components::AttrKind::Component
+                    && of.copyable()
+                    && !of.def().flags.warns_when_dropped;
+                if decl.links_each_case() && !stood_in_for {
                     let named = self.in_cases(target);
                     (self.components.links).extend(named.into_iter().map(|m| (inst.comp, attr, m)));
                 } else {
@@ -2133,11 +2169,9 @@ impl<'c> Builder<'c> {
             {
                 source = self.components.referent(r);
             }
-            given.extend(
-                source
-                    .and_then(|r| self.components.linked(r, attr).next())
-                    .map(|target| (c, attr, target)),
-            );
+            if let Some(r) = source {
+                given.extend(self.components.linked(r, attr).map(|m| (c, attr, m)));
+            }
         }
         if !given.is_empty() {
             self.components.links.extend(given);
@@ -2394,6 +2428,16 @@ impl<'c> Builder<'c> {
         if dynamic.next().is_some() {
             return None;
         }
+        self.cells_of_index(&index, scope)
+    }
+
+    /// What is added to the cells that give `index`, and the slot of each
+    /// ([`Self::index_cells`]).
+    pub(super) fn cells_of_index(
+        &mut self,
+        index: &IndexPlan,
+        scope: ScopeId,
+    ) -> Option<(i64, Vec<(SlotId, bool)>)> {
         let (mut base, mut cells) = (0, Vec::new());
         for term in &index.terms {
             match term {
@@ -2416,6 +2460,34 @@ impl<'c> Builder<'c> {
             return Some(k);
         }
         None
+    }
+
+    /// Whether `idx`, made by reference `plan`, is a graph's child in the
+    /// place of the graphical component in error the reference names.
+    fn is_missing_in_graph(&self, idx: CompIdx, plan: RefId) -> bool {
+        let tag = |c: CompIdx| self.components.component_type[c.index()].tag();
+        let mut of = self.components.parent[idx.index()];
+        // In the graph itself, or a group in it.
+        while of != CompIdx::NONE && tag(of) == "group" {
+            of = self.components.parent[of.index()];
+        }
+        if of == CompIdx::NONE
+            || tag(of) != "graph"
+            || !self.compiled.plans.refs[plan.index()].entries.is_empty()
+        {
+            return false;
+        }
+        let d = &self.compiled.dast;
+        let node = self.compiled.plans.refs[plan.index()].node;
+        if node == NodeId::NONE || d.kind(node) != crate::dast::NodeKind::Macro {
+            return false;
+        }
+        let [to] = *d.macro_path(node) else {
+            return false;
+        };
+        (crate::compile::Names::default().only(d, d.strings.get(to)))
+            .and_then(|n| crate::components::ComponentType::from_tag(d.str(n)))
+            .is_some_and(crate::components::ComponentType::is_graphical)
     }
 
     /// Give a `$ref` child its type: a copy of a component, a number aliasing
@@ -2460,11 +2532,15 @@ impl<'c> Builder<'c> {
             target => target,
         };
         // A prop that is the referent's own value, several cells (a
-        // point's `coords`), shows as the referent (ADR 0024).
-        if prop.is_some_and(|rp| !entries && rp.is_own_parts()) {
+        // point's `coords`), shows as the referent (ADR 0024), but in a
+        // graph, which would draw another point (graph.children).
+        let in_graph = self.compiled.plans.value_places.contains_key(&plan)
+            && self.compiled.plans.refs[plan.index()].names_coords(self.compiled.dast);
+        let whole = |rp: &RefProp| !entries && !in_graph && rp.is_own_parts();
+        if prop.as_ref().is_some_and(whole) {
             self.components.shown_as_value.insert(idx);
         }
-        let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        let prop = prop.filter(|rp| !whole(rp));
         // A choice input that selects several is the list of the values
         // chosen (#3691).
         let bare_list = match &target {
@@ -2497,8 +2573,21 @@ impl<'c> Builder<'c> {
             if entries {
                 self.note_shown_entry(idx, plan, scope);
             }
+        } else if let Some(rp) = &prop
+            && crate::components::derived::is_feedback_prop(&rp.name())
+        {
+            // A feedback of whichever one an index picks (`$aws[$i].feedback`)
+            // is drawn as a feedback too.
+            self.components.prop_of.insert(idx, rp.name());
         }
         match (target, prop) {
+            // A missing point isn't drawn, nor a number in its place: a
+            // group of nothing (DIAGNOSTICS-2.5, #5833).
+            (Resolved::Missing, None) if self.is_missing_in_graph(idx, plan) => {
+                let ty = Role::Group.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+            }
             (Resolved::Missing, _) => {
                 let ty = Role::Value.ty();
                 self.components.component_type[idx.index()] = ty;
@@ -2563,6 +2652,34 @@ impl<'c> Builder<'c> {
                 if let &[x, y] = &targets[..] {
                     self.count_coords(idx, [x, y], prop.of, chosen, scope);
                 }
+            }
+            // A point's coordinates in a graph are a math at the anchor the
+            // graph keeps, not another point (graph.children, #5979).
+            (target, Some(prop)) if in_graph && prop.is_coords() => {
+                let owner = self.component_named(&target);
+                let (kind, inputs) = match self.made_coords(&target, prop, plan, scope)? {
+                    Some(made) => made,
+                    None => {
+                        let parts = self.port_targets(target, Some(prop), plan, None, scope)?;
+                        let mut inputs = vec![self.const_slot(parts.len() as f64)];
+                        inputs.extend(&parts);
+                        (SymKind::live_coords(parts.len(), false), inputs)
+                    }
+                };
+                let ty = Role::MathValue.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                let made = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
+                let s = self.slot(idx, ty.scalar_prop().expect("a value"));
+                self.set_source(s, BuiltSource::Alias(made));
+                for s in [made, s] {
+                    self.derived.insert(s, ValueType::Math);
+                    self.typed_slots.push((s, ValueType::Math));
+                }
+                if let Some(owner) = owner {
+                    self.owner_settings(idx, owner);
+                }
+                self.place_in_graph(idx, plan, scope);
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
@@ -2804,42 +2921,9 @@ impl<'c> Builder<'c> {
                     // Its owner's display settings, as the view reads them
                     // through it, so a copy of it holds them
                     // (PROPERTIES-1.1, #4418), as the compile graph has it.
-                    let owner_ty = self.components.component_type[owner.index()];
-                    for name in crate::document::DISPLAY_SETTINGS {
-                        let (Some(pi), Some(oi)) =
-                            (component_type.prop_index(name), owner_ty.prop_index(name))
-                        else {
-                            continue;
-                        };
-                        if pi >= self.slots().n_public(idx) || oi >= self.slots().n_public(owner) {
-                            continue;
-                        }
-                        let (s, from) = (self.slot(idx, pi), self.slot(owner, oi));
-                        self.set_source(s, BuiltSource::Alias(from));
-                    }
+                    self.owner_settings(idx, owner);
                 }
-                // Where it is drawn, a value written directly in a graph:
-                // the graph keeps it (graph.anchor, #2934), as the compile
-                // graph has it.
-                let node = self.compiled.plans.refs[plan.index()].node;
-                let parent = self.components.parent[idx.index()];
-                if let (Some(x), Some(y)) = (
-                    component_type.prop_index("anchorX"),
-                    component_type.prop_index("anchorY"),
-                ) && parent != CompIdx::NONE
-                    && !self.comp_instance[parent.index()].is_none()
-                {
-                    let inst = self.instances[self.comp_instance[parent.index()].index()];
-                    let tpl = &self.compiled.plans.templates[inst.template.index()];
-                    if let Some((list, k)) = tpl.value_anchor(inst.elem, node) {
-                        let (list, k) = (self.slot(parent, list), self.const_slot(k as f64));
-                        let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
-                        let sx = self.slot(idx, x);
-                        self.set_source(sx, source);
-                        let sy = self.slot(idx, y);
-                        self.set_source(sy, BuiltSource::VecOut(sx, 1));
-                    }
-                }
+                self.place_in_graph(idx, plan, scope);
             }
             (target, None) => {
                 // What a select picks, shown by a bare reference to the
@@ -2857,7 +2941,14 @@ impl<'c> Builder<'c> {
                     }
                     _ => None,
                 };
-                let referent = self.single_component(target, plan)?;
+                let mut referent = self.single_component(target, plan)?;
+                // A group of one left uncopied is the one it holds
+                // (NAMES-1.3, #5517), as the template graph has it.
+                while self.components.component_type[referent.index()].plays(Role::Group)
+                    && let [one] = self.shown_child_comps(referent)[..]
+                {
+                    referent = one;
+                }
                 let component_type = self.components.component_type[referent.index()];
                 // What a bare reference to it reads as: its type's, else
                 // what planning decided of it (an answer's submitted
@@ -2929,6 +3020,11 @@ impl<'c> Builder<'c> {
                     return Ok(());
                 }
                 self.copy_into(idx, referent);
+                // A copy of an iteration's item, which no source writes, is
+                // the value it holds.
+                if self.is_an_item(referent) {
+                    self.place_in_graph(idx, plan, scope);
+                }
                 self.held_where_placed(idx);
                 if let Some(choice) = picked_from {
                     self.hidden_with_choice(idx, choice, scope);
@@ -2981,9 +3077,8 @@ impl<'c> Builder<'c> {
 
     /// Copy `idx` that a bare reference makes, fixed where its source is
     /// and also where it sits is: held where its nearest container that has
-    /// `fixed` or `fixLocation` holds it by a constant (INHERITANCE-1.6,
-    /// #5802). One that a value sets as the document runs is not followed:
-    /// the copy is its source's then.
+    /// `fixed` or `fixLocation` holds it, always or while a value it is
+    /// read from does (INHERITANCE-1.5, INHERITANCE-1.6, #5802).
     pub(super) fn held_where_placed(&mut self, idx: CompIdx) {
         let ty = self.components.component_type[idx.index()];
         for k in 0..crate::components::DISABLED {
@@ -2995,7 +3090,7 @@ impl<'c> Builder<'c> {
             };
             // The nearest container that has the flag, as planned.
             let mut at = self.components.parent[idx.index()];
-            let mut set = false;
+            let mut source = None;
             while at != CompIdx::NONE {
                 let up = self.components.component_type[at.index()];
                 // One a reference made has no plan: it is held where it sits
@@ -3003,16 +3098,29 @@ impl<'c> Builder<'c> {
                 let planned = up
                     .hold_prop(k)
                     .and_then(|ci| self.plan_of(at)?.props.get(ci));
-                if let Some(source) = planned {
-                    set =
-                        matches!(source, Source::Leaf(Leaf::Const(v)) if *v != 0.0 && !v.is_nan());
+                if let Some(planned) = planned {
+                    source = match planned {
+                        Source::Leaf(Leaf::Const(v)) => {
+                            (*v != 0.0 && !v.is_nan()).then_some(BuiltSource::Const(1.0))
+                        }
+                        _ => {
+                            let ci = up.hold_prop(k).expect("the flag planned");
+                            let (own, around) =
+                                (self.components.referent[idx.index()], self.slot(at, ci));
+                            let scope = self.components.scope[idx.index()];
+                            let own = self.slot(own, pi);
+                            let own = self.op_slot(OpSpec::Truthy, &[own], scope);
+                            let around = self.op_slot(OpSpec::Truthy, &[around], scope);
+                            Some(self.op_source(OpSpec::Max, &[own, around]))
+                        }
+                    };
                     break;
                 }
                 at = self.components.parent[at.index()];
             }
-            if set {
+            if let Some(source) = source {
                 let s = self.slot(idx, pi);
-                self.set_source(s, BuiltSource::Const(1.0));
+                self.set_source(s, source);
             }
         }
     }
@@ -3145,6 +3253,92 @@ impl<'c> Builder<'c> {
             || matches!(target, Resolved::Comp(c) if self.components.shape(*c).lists_points())
     }
 
+    /// The `valueAnchors` of the graph that draws component `idx`, a value
+    /// a reference makes: the one it is in, in groups and conditionals of
+    /// it too; none where it keeps none. And which iteration (from 1) of a
+    /// repeat of the graph it is made in, in `scope`; 1 in none, and one
+    /// number for all in a repeat in a repeat.
+    fn value_anchors_over(&self, idx: CompIdx, scope: ScopeId) -> Option<(SlotId, u32)> {
+        let mut iteration = None;
+        let mut at = self.components.parent[idx.index()];
+        while at != CompIdx::NONE {
+            let inst = self.comp_instance[at.index()];
+            if !inst.is_none() {
+                let inst = self.instances[inst.index()];
+                let tpl = &self.compiled.plans.templates[inst.template.index()];
+                if let Some(list) = tpl.value_anchors(inst.elem) {
+                    return Some((self.slot(at, list), iteration.unwrap_or(1)));
+                }
+            }
+            if self.components.component_type[at.index()].repeats_values() {
+                // Of a repeat in a repeat, a number for each pair of their
+                // iterations that no change in how many either has moves.
+                let here = self.iteration_of(at, scope)?;
+                iteration = Some(match iteration {
+                    None => here,
+                    Some(within) => paired(within, here)?,
+                });
+            } else if !self.components.component_type[at.index()].holds_values_once() {
+                return None;
+            }
+            at = self.components.parent[at.index()];
+        }
+        None
+    }
+
+    /// Give value `idx` the display settings of `owner`, whose property it
+    /// is, as the compile graph has it (PROPERTIES-1.1).
+    fn owner_settings(&mut self, idx: CompIdx, owner: CompIdx) {
+        let component_type = self.components.component_type[idx.index()];
+        let owner_ty = self.components.component_type[owner.index()];
+        for name in crate::document::DISPLAY_SETTINGS {
+            let (Some(pi), Some(oi)) = (component_type.prop_index(name), owner_ty.prop_index(name))
+            else {
+                continue;
+            };
+            if pi >= self.slots().n_public(idx) || oi >= self.slots().n_public(owner) {
+                continue;
+            }
+            let (s, from) = (self.slot(idx, pi), self.slot(owner, oi));
+            self.set_source(s, BuiltSource::Alias(from));
+        }
+    }
+
+    /// Where value `idx`, which reference `plan` makes in `scope`, is drawn
+    /// when it is in a graph: the graph keeps it (graph.anchor), as the
+    /// compile graph has it.
+    fn place_in_graph(&mut self, idx: CompIdx, plan: RefId, scope: ScopeId) {
+        let component_type = self.components.component_type[idx.index()];
+        if let (Some(x), Some(y)) = (
+            component_type.prop_index("anchorX"),
+            component_type.prop_index("anchorY"),
+        ) && let Some(&k) = self.compiled.plans.value_places.get(&plan)
+            && let Some((list, iteration)) = self.value_anchors_over(idx, scope)
+        {
+            // Of a repeat of the graph, another in each iteration: after
+            // every place of the iterations before.
+            let places = self.compiled.plans.value_places.len() as u32;
+            let k = f64::from(k) + f64::from(iteration - 1) * f64::from(places);
+            let k = self.const_slot(k);
+            let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
+            let sx = self.slot(idx, x);
+            self.set_source(sx, source);
+            let sy = self.slot(idx, y);
+            self.set_source(sy, BuiltSource::VecOut(sx, 1));
+        }
+    }
+
+    /// Which iteration (from 1) of repeat `repeat` scope `s` is in.
+    fn iteration_of(&self, repeat: CompIdx, mut s: ScopeId) -> Option<u32> {
+        while s != ScopeId::NONE {
+            if self.scope_repeat.get(s.index()) == Some(&repeat) {
+                return Some(self.scopes[s].2);
+            }
+            s = self.scopes[s].0;
+        }
+        None
+    }
+
     /// Make `idx`, a `$ref` child naming a list of points whole, a
     /// `<pointList>` of them: each entry's two cells aliasing two of
     /// `targets`, with rows of its own; its table props the missing value.
@@ -3206,11 +3400,23 @@ impl<'c> Builder<'c> {
         Some(self.compiled.plans.templates[inst.template.index()].plan(inst.elem))
     }
 
+    /// Whether `c` is an element no source writes: an iteration's item or
+    /// its index.
+    fn is_an_item(&self, c: CompIdx) -> bool {
+        let inst = (self.comp_instance.get(c.index())).filter(|&&i| i != InstanceId::NONE);
+        inst.and_then(|i| self.instances.get(i.index()))
+            .is_some_and(|inst| {
+                let tpl = &self.compiled.plans.templates[inst.template.index()];
+                tpl.row(inst.elem).node == NodeId::NONE
+            })
+    }
+
     /// Make `idx` an `as_type` holding `referent`'s value: each
     /// of its props aliases the referent's prop of the same name (a math's
     /// `value` and `expr` from a mathInput's), its default prop the
     /// referent's (a text's `value` a choice input's `selectedValue`), and
-    /// one the referent lacks is the missing value.
+    /// one the referent lacks is its setting's default where the document
+    /// reads it, else the missing value.
     fn value_copy_into(&mut self, idx: CompIdx, referent: CompIdx, as_type: ComponentType) {
         self.components.component_type[idx.index()] = as_type;
         self.components.referent[idx.index()] = referent;
@@ -3228,7 +3434,14 @@ impl<'c> Builder<'c> {
                 Some(rp) if rp < self.slots().n_public(referent) => {
                     BuiltSource::Alias(self.slot(referent, rp))
                 }
-                _ => BuiltSource::Alias(self.missing_slot()),
+                // Only an input's: a hidden label's text is hidden with it.
+                _ => match (self.compiled.plans.value_defaults)
+                    .get(&(as_type, def.name))
+                    .filter(|_| rt.is_input())
+                {
+                    Some(&v) => BuiltSource::Const(v),
+                    None => BuiltSource::Alias(self.missing_slot()),
+                },
             };
             self.set_source(s, source);
         }
@@ -3487,22 +3700,76 @@ impl<'c> Builder<'c> {
         ty
     }
 
+    /// Whether a collect of numbers gathers `c`, a value taken for a `ty`: a
+    /// number, or a math while its value is one (VALUES-1.8), which is kept in
+    /// `present` under what names `c` in every build.
+    fn gathers_as_number(&mut self, c: CompIdx, ty: ComponentType) -> bool {
+        if ty.is_always_number() {
+            return true;
+        }
+        let own = self.components.component_type[c.index()];
+        let scope = self.components.scope[c.index()];
+        // Coordinates are no number.
+        if own.coords_positions().is_some() {
+            return false;
+        }
+        let (held, none) = (self.value_slot(c), self.missing_slot());
+        let inputs = match self.value_type(held) {
+            ValueType::Math => [held, none, none],
+            _ => [none, held, none],
+        };
+        let key = (scope, self.gathered_node(c));
+        let open = self.counts.get(key.0, key.1) != 0;
+        if !self.present.iter().any(|p| p.1 == key) {
+            let is = self.op_slot(
+                OpSpec::Sym(SymKind::MathIs { numeric: true }),
+                &inputs,
+                scope,
+            );
+            self.present.push((is, key, open));
+        }
+        open
+    }
+
+    /// A node, past every one a document has, that names `c` in every build,
+    /// with its scope: from where it stands, and the node above it that is
+    /// written.
+    fn gathered_node(&self, mut c: CompIdx) -> NodeId {
+        use std::hash::Hasher;
+        let mut hash = crate::fx::Fx::default();
+        while c != CompIdx::NONE {
+            let parent = self.components.parent[c.index()];
+            let node = self.components.dast_node[c.index()];
+            if node != NodeId::NONE || parent == CompIdx::NONE {
+                hash.write_u32(node.get());
+                break;
+            }
+            let at = (self.child_comps(parent).iter()).position(|&x| x == c);
+            hash.write_usize(at.unwrap_or(usize::MAX));
+            c = parent;
+        }
+        let bits = hash.finish();
+        NodeId::new(0x4000_0000 | ((bits ^ (bits >> 32)) as u32 & 0x3fff_ffff))
+    }
+
     /// `e` where it is of `component_type`, else its descendants that are
     /// ([`Self::collect_descendants`]). An indexed reference (`$l[$i]`) is
     /// placed first, and gathered while what it names exists (#5039).
     pub(in crate::build) fn descend(
         &mut self,
         e: CompIdx,
-        component_type: ComponentType,
+        wanted: Wanted,
         out: &mut Vec<CompIdx>,
     ) -> Result<()> {
         let indexed = self.place_indexed(e)?;
         let before = out.len();
         let ty = self.collected_as(e);
-        if ty.gathered_by(component_type) {
-            out.push(e);
+        if ty.gathered_by(wanted.ty) {
+            if !wanted.numbers || self.gathers_as_number(e, ty) {
+                out.push(e);
+            }
         } else if ty.collected_through() {
-            self.collect_descendants(e, component_type, out)?;
+            self.collect_descendants(e, wanted, out)?;
             if out.len() > before {
                 self.gather_in_case(e, before, out);
             }
@@ -3536,18 +3803,34 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn collect_descendants(
         &mut self,
         c: CompIdx,
-        component_type: ComponentType,
+        wanted: Wanted,
         out: &mut Vec<CompIdx>,
     ) -> Result<()> {
         let first = out.len();
         let live = self.live_length_key(c);
-        let paragraphs = self.writes_paragraphs(c, component_type);
+        let paragraphs = self.writes_paragraphs(c, wanted.ty);
+        let mut in_place = false;
         for e in self.child_comps(c) {
+            // The value written of a setup's `<_parts>` comes right after it.
+            let ty = |c: CompIdx| self.components.component_type[c.index()];
+            let parts = (ty(e).is_defined_not_shown())
+                .then(|| self.child_comps(e).into_iter().next())
+                .flatten()
+                .filter(|&p| ty(p).gathered_as_parts());
+            if std::mem::replace(&mut in_place, parts.is_some()) {
+                continue;
+            }
+            let e = parts.unwrap_or(e);
+            // What `$v` shows of a repeat's item is gathered, not the item,
+            // which is never drawn (ADR 0144).
+            if crate::aggregate::AggregateTree::is_iteration_item(self, e) {
+                continue;
+            }
             if paragraphs {
                 out.push(e);
                 continue;
             }
-            self.descend(e, component_type, out)?;
+            self.descend(e, wanted, out)?;
         }
         // Its rows are its entries, a place for each it might have.
         if let Some(key) = live
@@ -3906,6 +4189,21 @@ impl<'c> Builder<'c> {
         })
     }
 
+    /// Whether an extend planned as `p` reads a value of component `of` it
+    /// names whole (`<number extend="$m"/>`): not one naming a property,
+    /// which has no style of its own (PROPERTIES-1.1), nor an input.
+    fn extends_as_another(&self, p: RefId, of: CompIdx) -> bool {
+        let (d, ty) = (
+            self.compiled.dast,
+            self.components.component_type[of.index()],
+        );
+        let plan = &self.compiled.plans.refs[p.index()];
+        let path = d.macro_path(plan.node);
+        let named = path.len() > 1
+            && (path.last()).is_some_and(|&l| ty.resolve_prop(d.strings.get(l)).is_some());
+        plan.prop.is_some() && plan.entries.is_empty() && !named && !ty.is_input()
+    }
+
     /// Sources for every prop of one instantiated element.
     pub(in crate::build) fn instance_sources(&mut self, inst: Instance) -> Result<()> {
         let comp = inst.comp;
@@ -4006,6 +4304,12 @@ impl<'c> Builder<'c> {
             };
             let owner = row.unwrap_or(owner);
             self.components.settings_from.insert(comp, owner);
+            let extends = self.compiled.plans.templates[inst.template.index()]
+                .row(inst.elem)
+                .extend;
+            if extends.is_some_and(|p| self.extends_as_another(p, owner)) {
+                self.components.made_as_another.insert(comp, owner);
+            }
             if prop.is_none()
                 && crate::components::has_own_display_defaults(
                     self.components.component_type[owner.index()],
@@ -4162,17 +4466,27 @@ impl<'c> Builder<'c> {
                 Leaf::Scope(ScopeConst::SeedOf(arg)) => {
                     let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
                     self.seeds.push((s, from));
-                    self.copied_seeds.insert(s);
                     // A copy with state is made again when it is first
                     // shown (ADR 0056, decision 5).
                     let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+                    let of = match row.copy {
+                        crate::dast::CopyKind::CopyWithState => CopiedSeed::WithState,
+                        crate::dast::CopyKind::Copy if !matches!(row.body, Body::Choice(_)) => {
+                            CopiedSeed::Value
+                        }
+                        _ => CopiedSeed::Other,
+                    };
+                    self.copied_seeds.insert(s, of);
                     // So is the case a copy of a conditional holds, where
-                    // it is written in a case of another (COPIES-1.1).
+                    // it is written in a case of another (COPIES-1.1), and
+                    // the value a copy in a case holds (COPIES-1.5).
                     // So is a box of a fraction input, which is made with
                     // it (`Planning::seed_boxes`, #4905).
                     if row.copy == crate::dast::CopyKind::CopyWithState
                         || row.component_type.seeded_with_owner()
-                        || matches!(row.body, Body::Choice(_)) && self.in_a_case(comp)
+                        || (matches!(row.body, Body::Choice(_))
+                            || row.copy == crate::dast::CopyKind::Copy)
+                            && self.in_a_case(comp)
                     {
                         self.copy_makes.push((comp, s, from));
                     }
@@ -4254,6 +4568,10 @@ impl<'c> Builder<'c> {
                             )));
                         }
                         inputs.push(slot);
+                    }
+                    if spec.joins_truths() {
+                        let slot = self.slot(comp, pi);
+                        self.author_ops.push(slot);
                     }
                     let source = self.op_source(**spec, &inputs);
                     self.op_scratch = inputs;
@@ -4543,17 +4861,22 @@ impl Builder<'_> {
 
     /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
     /// answer's response when it is one: an answer's own `response` or
-    /// `submitted`, or any prop of a `response` it records (kept as the
+    /// `submitted`, the whole record of its several, or any prop of a `response` it records (kept as the
     /// response, whose answer is its parent). It then shows the digits the answer's
     /// `displayDigitsForResponses` asks (#2991).
     fn note_response_copy(&mut self, copy: CompIdx, owner: CompIdx, sel: PropSel) {
         use crate::components::{Machinery, Role};
         let ty = self.components.component_type[owner.index()];
         let answer = if ty.def().machinery == Some(Machinery::Answer) {
-            let response = ["response", "submitted"]
-                .iter()
-                .filter_map(|name| ty.prop_index(name))
-                .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
+            let response = [
+                "response",
+                "submitted",
+                "currentResponses",
+                "submittedResponses",
+            ]
+            .iter()
+            .filter_map(|name| ty.prop_index(name))
+            .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
             response.then_some(owner)
         } else if ty.plays(Role::Response) {
             // Its answer, its parent, is found where it is shown: the
@@ -4566,6 +4889,14 @@ impl Builder<'_> {
             self.components.response_digits.insert(copy, answer);
         }
     }
+}
+
+/// A number from 1 for each pair of numbers from 1, another for each, those
+/// of small ones small (Cantor's); none past what a place can be.
+fn paired(a: u32, b: u32) -> Option<u32> {
+    let before = (a - 1).checked_add(b - 1)?;
+    let triangle = before.checked_mul(before.checked_add(1)?)? / 2;
+    triangle.checked_add(b)
 }
 
 #[cfg(test)]

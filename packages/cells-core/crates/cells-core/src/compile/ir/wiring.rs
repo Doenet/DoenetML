@@ -822,6 +822,17 @@ impl ElemWiring {
             .unwrap_or_else(Source::absent)
     }
 
+    /// What prop `port` was planned as, held in a hidden port, its given
+    /// leaves with it.
+    pub(crate) fn hide(&mut self, port: Port) -> Port {
+        let source = self.take(port);
+        let held = self.hidden(source);
+        for at in self.given.values_mut().filter(|at| **at == port) {
+            *at = held;
+        }
+        held
+    }
+
     /// `source` planned for `port` in place of what was.
     pub(crate) fn replace(&mut self, port: Port, source: Source) {
         self.props[port.index()] = Some(source);
@@ -1021,6 +1032,10 @@ impl ElemWiring {
 pub(crate) enum GivenPoint {
     /// `$p`: a point-valued reference (two cells).
     Ref(RefId),
+    /// The point of an iteration of a repeat written whole (`through="$r"`)
+    /// whose count a value gives, which may make too few: the shape's own
+    /// point stands for it then (LISTS-2.2, #5777).
+    Iteration(RefId),
     /// `(a, b)`: two scalar sources.
     Tuple([Source; 2]),
     /// `(a, b, c)`: three, a point of a shape in space (ADR 0137).
@@ -1032,7 +1047,7 @@ pub(crate) enum GivenPoint {
 impl GivenPoint {
     pub(crate) fn coord(&self, j: usize) -> Source {
         match self {
-            GivenPoint::Ref(p) => Source::coord(*p, j),
+            GivenPoint::Ref(p) | GivenPoint::Iteration(p) => Source::coord(*p, j),
             GivenPoint::Tuple(xy) => xy[j].clone(),
             GivenPoint::Tuple3(xyz) => xyz[j].clone(),
             GivenPoint::Item(p, i) => Source::item(*p, *i, j),

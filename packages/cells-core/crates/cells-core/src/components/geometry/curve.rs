@@ -5,11 +5,11 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::{
-    self as function, FunctionParts, evaluated_named, first_variable, function_curve, plan_domain,
-    read_as_applied, whole_line,
+    self as function, FunctionParts, evaluated_named, first_variable, function_curve,
+    is_ode_solution, plan_domain, read_as_applied, whole_line,
 };
 use crate::components::values::math::{live_flag, written_flag};
-use crate::components::{ComponentType, ConstrainTarget, Flipped, OrRef};
+use crate::components::{ComponentType, ConstrainTarget, Flipped, OrRef, PropDef};
 use crate::dast::NodeId;
 use crate::error::{Error, Result};
 use crate::order::InOrder as _;
@@ -28,6 +28,8 @@ component! {
     tags: ["curve"],
     flags: [copyable, located],
     renders: InGraph,
+    // Through points a value counts (#5262).
+    over_iterations: CurveThroughLive,
     props {
         curveType: by_planner { rendered, text },
         parMin: by_planner { rendered },
@@ -128,11 +130,18 @@ component! {
         // point's two sides in turn (ADR 0091, amended).
         controlVectors: by_planner { derived, expr_when: controlVectors },
         controlPoints: by_planner { derived, expr_when: controlPoints },
+        // The same, each through point's two sides a pair, for a second
+        // index that a value gives (`$c.controlVectors[2][$n]`, #5265).
+        controlVectorSides: by_planner { derived, private, expr_when: controlVectors },
+        controlPointSides: by_planner { derived, private, expr_when: controlPoints },
         // How a spline is drawn past its first and last through points,
         // as the current core's: "" where it is not, else `line`,
         // `parabolaVertical` or `parabolaHorizontal`.
         extrapolateBackwardMode: by_planner { text, derived },
         extrapolateForwardMode: by_planner { text, derived },
+        // How many points it goes through: the live length of one whose
+        // points a value counts ([`THROUGH_LIVE`]).
+        numThroughPoints: by_planner { derived, unnamed },
     }
     list {
         names: [throughPoints, through],
@@ -179,7 +188,8 @@ component! {
     // spline, it is refused (ADR 0087).
     constrain_target { by_element: constrain_target }
     attributes {
-        through: PlanarPoints,
+        // One whose count a value gives whole, one reference.
+        through: LivePoints,
         parMin: Scalar,
         parMax: Scalar,
         variable: Math,
@@ -211,6 +221,47 @@ component! {
     children: Math { functions: [Function], controls: [BezierControls] },
     planner: Plan(plan),
 }
+
+/// A `<curve>` whose `through` ends with points whose count a value gives
+/// (`$r` of a repeat of `$n`, a list, a collect; #5262): a curve whose list
+/// is a capped one (ADR 0041, decision 2), its live length
+/// `numThroughPoints`. Outlining makes an element one once names resolve.
+pub(crate) const THROUGH_LIVE: crate::components::ComponentDef = {
+    let mut def = DEFINITION.internal().list(crate::components::ListProp {
+        live: Some("numThroughPoints"),
+        sequence_lives: &[
+            ("vectorControlDirections", "numThroughPoints"),
+            ("hiddenControls", "numThroughPoints"),
+            ("controlDirectionWords", "numThroughPoints"),
+        ],
+        ..match DEFINITION.list {
+            Some(list) => list,
+            None => panic!("a curve lists its points"),
+        }
+    });
+    def.over_iterations = None;
+    def.props = &LIVE_PROPS;
+    def
+};
+
+/// [`THROUGH_LIVE`]'s table: a curve's, its count planned whatever the
+/// document reads, as its list's text stops at it.
+const LIVE_PROPS: [&PropDef; DEFINITION.props.len()] = {
+    const COUNT: PropDef = {
+        let mut count = *DEFINITION.props[Props::AT.numThroughPoints];
+        count.derived = false;
+        count
+    };
+    let mut props = [&COUNT; DEFINITION.props.len()];
+    let mut i = 0;
+    while i < props.len() {
+        if i != Props::AT.numThroughPoints {
+            props[i] = DEFINITION.props[i];
+        }
+        i += 1;
+    }
+    props
+};
 
 /// `<bezierControls>`: a `<curve>`'s control vectors, one per through point
 /// in order: written as vectors `(3,1) (-1,5)`, each the point's control
@@ -274,7 +325,7 @@ pub(crate) mod control_vectors_tag {
         alternate_names { numVectors: numItems, numComponents: numItems, numValues: numItems }
         attributes {
             direction: ChoiceOrRef(&DIRECTIONS),
-            pointNumber: Literal(0.0),
+            pointNumber: Scalar,
             hide: Flag(false),
         }
         children: Math { vectors: [Vector] },
@@ -305,11 +356,17 @@ pub(crate) mod control_vectors_tag {
             given => {
                 // Its curve's at the point it is for, which a change to it
                 // writes and a reload keeps (#5266).
-                let point = (a.pointNumber.as_ref().ok().copied())
-                    .filter(|k| k.is_finite() && *k >= 1.0)
-                    .or_else(|| point_it_is_for(ctx));
+                let point = match &a.pointNumber {
+                    Some(k) => literal_of(k).filter(|k| k.is_finite() && *k >= 1.0),
+                    None => point_it_is_for(ctx),
+                };
                 let curve = |ty: ComponentType| {
-                    matches!(ty, ComponentType::Curve | ComponentType::EquilibriumCurve)
+                    matches!(
+                        ty,
+                        ComponentType::Curve
+                            | ComponentType::CurveThroughLive
+                            | ComponentType::EquilibriumCurve
+                    )
                 };
                 let word = match given {
                     Some(OrRef::Literal(word)) => word,
@@ -334,8 +391,12 @@ pub(crate) mod control_vectors_tag {
             direction,
             // As written; none where that is no number (#5336).
             pointNumber: match a.pointNumber {
-                Ok(k) if !k.is_nan() => Wire::constant(k),
-                _ => Wire::absent(),
+                Some(k) => match literal_of(&k) {
+                    Some(k) if !k.is_nan() => Wire::constant(k),
+                    Some(_) => Wire::absent(),
+                    None => Wire::from(k),
+                },
+                None => Wire::absent(),
             },
             numItems: Wire::constant((written + a.vectors.len()) as f64),
         });
@@ -361,28 +422,15 @@ fn point_it_is_for(ctx: &PlanCtx<'_, '_>) -> Option<f64> {
 /// from 0; none where it names none. One that isn't a positive whole
 /// number is an error at it, and names none, so the vector is for the
 /// point it would be with none written (DIAGNOSTICS-2.8, #3072). One a
-/// reader decides is refused: its curve's controls are placed at load
-/// (#5336).
-fn point_number(
-    ctx: &mut PlanCtx<'_, '_>,
-    node: NodeId,
-    read: &Result<f64>,
-) -> Result<Option<usize>> {
+/// reader decides is followed (#5336).
+fn point_number(ctx: &mut PlanCtx<'_, '_>, node: NodeId, read: Option<Source>) -> Result<Place> {
     const NAME: &str = "pointNumber";
     let Some((text, literal)) = ctx.attr_fixed_text_of(node, NAME) else {
-        // Not written, or written as what isn't fixed: the attribute
-        // reads its default only where it isn't written.
-        if read.is_ok() {
-            return Ok(None);
-        }
-        return Err(Error::Unsupported(
-            "a <controlVectors>'s pointNumber must be fixed in the DoenetML, as a number or a reference to one: its curve's controls are placed at load (#5336)"
-                .into(),
-        ));
+        return Ok(read.map_or(Place::Next, Place::Follows));
     };
     let text = text.trim();
     match crate::compile::constant_math(text) {
-        Some(k) if k.is_finite() && k >= 1.0 && k.fract() == 0.0 => Ok(Some(k as usize - 1)),
+        Some(k) if k.is_finite() && k >= 1.0 && k.fract() == 0.0 => Ok(Place::At(k as usize - 1)),
         _ => {
             let message = format!(
                 "`pointNumber` can't be `{text}`, so it is ignored. It takes a positive whole number."
@@ -398,7 +446,7 @@ fn point_number(
             } else {
                 ctx.warn_at_attribute_of(node, Some(NAME), code, &message, &args);
             }
-            Ok(None)
+            Ok(Place::Next)
         }
     }
 }
@@ -702,7 +750,7 @@ fn function_children(
             Some(_) => return Ok(Vec::new()),
             None if matches!(
                 ctx.lone_element(&[n]).as_deref(),
-                Some("piecewiseFunction" | "function")
+                Some("piecewiseFunction" | "function" | "clampFunction" | "wrapFunctionPeriodic")
             ) =>
             {
                 out.push(n);
@@ -716,13 +764,21 @@ fn function_children(
     Ok(out)
 }
 
-/// Whether reference `p` names a function itself, not a prop of one or an
-/// evaluation.
+/// Whether reference `p` names a function itself, or an ODE system's
+/// solution, which is one, not another prop or an evaluation.
 fn names_function(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
+    if is_ode_solution(ctx, &[Token::Cell(p)]) {
+        return Ok(true);
+    }
     Ok(ctx.ref_prop_name(p).is_none()
         && matches!(
             ctx.reference_type(p)?,
-            Some(ComponentType::Function | ComponentType::PiecewiseFunction)
+            Some(
+                ComponentType::Function
+                    | ComponentType::PiecewiseFunction
+                    | ComponentType::ClampFunction
+                    | ComponentType::WrapFunctionPeriodic
+            )
         ))
 }
 
@@ -811,11 +867,32 @@ fn formula(
     Ok((shown, Some((applied.into(), no_spline()))))
 }
 
-/// Control vectors as written: the point they are for (when named), their
+/// Where what control vectors whose point a value gives is saved starts:
+/// past what every point's is.
+const FOLLOWING: u32 = 1 << 20;
+
+/// The number written as `source`, where it is one.
+fn literal_of(source: &Source) -> Option<f64> {
+    match source {
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
+        _ => None,
+    }
+}
+
+/// The point, from 0, control vectors are for.
+enum Place {
+    /// The one after the last, as they name none.
+    Next,
+    At(usize),
+    /// The one a value numbers, from 1, as the document runs (#5336).
+    Follows(Source),
+}
+
+/// Control vectors as written: the point they are for, their
 /// direction (when given), the vectors, and their `hide` (none for vectors
 /// not in a `<controlVectors>`).
 type Written = (
-    Option<usize>,
+    Place,
     Option<OrRef<&'static str>>,
     Vec<[Source; 2]>,
     Option<Source>,
@@ -895,14 +972,13 @@ fn given_controls(
     if controls_attrs.vectors.is_empty() && controls_attrs.entries.is_empty() {
         if let Some(nodes) = controls_attrs.children.as_deref() {
             for v in vectors_in(ctx, nodes)? {
-                written.push((None, None, vec![v], None));
+                written.push((Place::Next, None, vec![v], None));
             }
         }
     } else {
         let member = |n: NodeId| controls_attrs.vectors.iter().find(|m| m.node == n);
         let entry = |n: NodeId| controls_attrs.entries.iter().find(|m| m.node == n);
         let mut run: Vec<NodeId> = Vec::new();
-        let mut stray = false;
         // Siblings are numbered in the order written.
         let mut kids: Vec<NodeId> = controls_attrs
             .children
@@ -921,7 +997,7 @@ fn given_controls(
             }
             if !run.is_empty() {
                 for v in vectors_in(ctx, &run)? {
-                    written.push((None, None, vec![v], None));
+                    written.push((Place::Next, None, vec![v], None));
                 }
                 run.clear();
             }
@@ -930,10 +1006,23 @@ fn given_controls(
                 continue;
             }
             let Some(m) = m else { continue };
-            // A point does nothing, a warning at the controls, as the
-            // current core gives (DIAGNOSTICS-2.1, #4967).
+            // A point does nothing, a warning at it (DIAGNOSTICS-2.1,
+            // #4967, #5232).
             if m.component_type == ComponentType::Point {
-                stray = true;
+                let children = "`<point>`".to_string();
+                ctx.warn_at_attribute_of(
+                    n.expect("a member is a node"),
+                    None,
+                    "doenet-w0107",
+                    &format!(
+                        "Invalid children for `<bezierControls>`: Found invalid children: {children}"
+                    ),
+                    &[
+                        ("componentType", "bezierControls".into()),
+                        ("children", children.clone()),
+                        ("rowOfTabular", "false".into()),
+                    ],
+                );
                 continue;
             }
             let v = if m.component_type == ComponentType::Vector {
@@ -942,29 +1031,39 @@ fn given_controls(
                 let math = crate::components::values::math::Attrs::of(&m.record);
                 ctx.tuple(math.children.as_deref().unwrap_or_default())?
             };
-            written.push((None, None, vec![v], None));
-        }
-        if stray {
-            let children = "`<point>`".to_string();
-            ctx.warn_listing(
-                Some(controls),
-                "doenet-w0107",
-                &format!(
-                    "Invalid children for `<bezierControls>`: Found invalid children: {children}"
-                ),
-                &[
-                    ("componentType", "bezierControls".into()),
-                    ("children", children.clone()),
-                    ("rowOfTabular", "false".into()),
-                ],
-                Vec::new(),
-            );
+            written.push((Place::Next, None, vec![v], None));
         }
     }
+    // The point the next is for: from 0, or, after one a value places, the
+    // cell of its number, from 1.
     let mut next = 0;
-    for (k, direction, vs, hide) in written {
-        let k = k.unwrap_or(next);
-        next = k + 1;
+    let mut next_follows: Option<Port> = None;
+    for (at, (place, direction, vs, hide)) in written.into_iter().enumerate() {
+        let (k, number) = match place {
+            Place::At(k) => (k, None),
+            Place::Next => match next_follows {
+                None => (next, None),
+                Some(number) => (0, Some(number)),
+            },
+            // While it is no positive whole number, the one it would be for
+            // with none written.
+            Place::Follows(number) => {
+                let number = wiring.hidden(number);
+                let whole = wiring.hidden(Source::computed(OpSpec::IsInteger, vec![number]));
+                let above = Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(number)]);
+                let above = wiring.hidden(above);
+                let good = wiring.hidden(Source::computed(OpSpec::Mul, vec![whole, above]));
+                let other = next_follows
+                    .unwrap_or_else(|| wiring.hidden(Source::constant(next as f64 + 1.0)));
+                (0, Some(chosen(wiring, good, [other, number])))
+            }
+        };
+        match number {
+            None => (next, next_follows) = (k + 1, None),
+            Some(number) => {
+                next_follows = Some(wiring.hidden(Source::computed_k(OpSpec::Add, number, 1.0)));
+            }
+        }
         if k >= n {
             continue;
         }
@@ -982,22 +1081,54 @@ fn given_controls(
             }
         };
         let alone = vs.iter().flatten().any(|c| ctx.reads_itself(c, false));
-        let point = &mut out[k];
-        point.alone = alone;
-        // What is written as a value is saved by its place.
-        let id = |j: u32| GivenId::ParamAt(param::WRITTEN, 6 * k as u32 + j);
-        point.dir = wiring.hidden_wire(Wire::scalar(dir, id(0)));
-        point.hide = hide.map(|hide| wiring.hidden_wire(Wire::scalar(hide, id(5))));
+        // What is written as a value is saved by its place: its point, or,
+        // where a value gives that, which of them it is.
+        let saved = match number {
+            None => 6 * k as u32,
+            Some(_) => FOLLOWING + 6 * at as u32,
+        };
+        let id = |j: u32| GivenId::ParamAt(param::WRITTEN, saved + j);
+        let dir = wiring.hidden_wire(Wire::scalar(dir, id(0)));
+        let hide = hide.map(|hide| wiring.hidden_wire(Wire::scalar(hide, id(5))));
         let mut vs = vs.into_iter();
         let vector = |wiring: &mut ElemWiring, [x, y]: [Source; 2], at: u32| {
             [(x, at), (y, at + 1)].map(|(c, j)| wiring.hidden_wire(Wire::scalar(c, id(j))))
         };
-        if let Some(v) = vs.next() {
-            let first = vector(wiring, v, 1);
-            (point.sym, point.prev, point.next) = (first, first, first);
-        }
-        if let Some(v) = vs.next() {
-            point.second = vector(wiring, v, 3);
+        let first = vs.next().map(|v| vector(wiring, v, 1));
+        let second = vs.next().map(|v| vector(wiring, v, 3));
+        let Some(number) = number else {
+            let point = &mut out[k];
+            (point.alone, point.dir, point.hide) = (alone, dir, hide);
+            if let Some(first) = first {
+                (point.sym, point.prev, point.next) = (first, first, first);
+            }
+            if let Some(second) = second {
+                point.second = second;
+            }
+            continue;
+        };
+        // Each point reads it while it is the one numbered, else what it
+        // had.
+        let shown = wiring.hidden(Source::constant(0.0));
+        for (k, point) in out.iter_mut().enumerate() {
+            let on = wiring.hidden(Source::computed_k(OpSpec::Eq, number, k as f64 + 1.0));
+            let mut pick = |was: Port, now: Port| chosen(wiring, on, [was, now]);
+            point.alone |= alone;
+            point.dir = pick(point.dir, dir);
+            point.hide = match (point.hide, hide) {
+                (None, None) => None,
+                (was, now) => Some(pick(was.unwrap_or(shown), now.unwrap_or(shown))),
+            };
+            for j in 0..2 {
+                if let Some(first) = first {
+                    point.sym[j] = pick(point.sym[j], first[j]);
+                    point.prev[j] = pick(point.prev[j], first[j]);
+                    point.next[j] = pick(point.next[j], first[j]);
+                }
+                if let Some(second) = second {
+                    point.second[j] = pick(point.second[j], second[j]);
+                }
+            }
         }
     }
     Ok(out)
@@ -1013,7 +1144,7 @@ fn control_vectors(ctx: &mut PlanCtx<'_, '_>, member: &Member) -> Result<Written
     for v in &cv.vectors {
         vs.push(vector_element(ctx, &v.record)?);
     }
-    let k = point_number(ctx, member.node, &cv.pointNumber)?;
+    let k = point_number(ctx, member.node, cv.pointNumber)?;
     Ok((k, cv.direction, vs, Some(cv.hide)))
 }
 
@@ -1147,8 +1278,15 @@ pub(crate) fn constrain_target(
             None | Some(OrRef::Ref(_)) => false,
             Some(OrRef::Literal(form)) => *form == FORMS[1],
         };
+        // Of a count a value gives, as many as are read of them now: the
+        // curve reads at least as many (`on_spline`).
+        let live = ctx.ref_elem_type(p) == Some(ComponentType::CurveThroughLive);
         return Ok(ConstrainTarget::Spline {
-            n: attrs.through.len(),
+            n: if live {
+                ctx.live_cap_up_to(LEAST_LIVE, MOST_LIVE)
+            } else {
+                attrs.through.len()
+            },
             uniform,
         });
     }
@@ -1206,7 +1344,45 @@ pub(crate) struct CurveWires {
     /// A spline's `controlVectors` and `controlPoints`, each where the
     /// document reads it: x and y of each through point's two sides.
     pub(crate) controls: [Vec<Port>; 2],
+    /// How many points a spline goes through, where a value gives it.
+    live: Option<Port>,
 }
+
+/// The points reference `p`, last in the `through` of the curve planned,
+/// gives, whose count a value does (#5262), after `before` others: their
+/// count, the first of them, past it a missing value each, and the most it
+/// could read.
+fn live_points(
+    ctx: &mut PlanCtx<'_, '_>,
+    p: RefId,
+    before: usize,
+) -> Result<(LiveCount, Vec<GivenPoint>, usize)> {
+    let most = MOST_LIVE.saturating_sub(before).max(1);
+    let cap = ctx.live_cap_up_to(LEAST_LIVE.min(most), most);
+    let Some((Some(count), points)) = ctx.listed_points(p, cap)? else {
+        return Err(Error::Unsupported(
+            "a curve's `through` naming points whose count a value gives this way".into(),
+        ));
+    };
+    Ok((count, points, most))
+}
+
+/// How point `k` of a spline through `live` points gives its control
+/// vectors: both of them, or, past that many, that it is none of its points.
+pub(super) fn within_live(wiring: &mut ElemWiring, k: usize, live: Port) -> Port {
+    use bezier_controls::{BOTH, NO_POINT};
+    let place = Arg::Const(k as f64);
+    let there = wiring.hidden(Source::op(OpSpec::Lt, vec![place, Arg::Own(live)]));
+    let code = wiring.hidden(Source::computed_k(OpSpec::Mul, there, BOTH - NO_POINT));
+    wiring.hidden(Source::computed_k(OpSpec::Add, code, NO_POINT))
+}
+
+/// The most points a value counts that a curve reads where the load finds
+/// no more.
+const LEAST_LIVE: usize = 8;
+
+/// The most points a curve goes through, where a value counts them.
+pub(super) const MOST_LIVE: usize = (crate::limits::MAX_VEC_IN * 4 - 1) / BEZIER_POINT_CELLS;
 
 /// The cells of a curve's `extrapolateBackward` and `extrapolateForward`,
 /// when it writes either.
@@ -1383,6 +1559,57 @@ fn graph_y_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
     }
 }
 
+/// What a curve has written in it and doesn't use, a warning (#5305,
+/// DIAGNOSTICS-2.1): with `through`, a function or a formula, at it, or at
+/// the curve where it is loose text; without, `<bezierControls>`. Only what
+/// is written in this curve: an extend that writes its own `through` leaves
+/// its source's function in use there.
+fn warn_unused_content(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<()> {
+    const CODE: &str = "cells-curve-content-ignored";
+    let own = ctx.content_nodes_of(None);
+    if attrs.through.is_empty() {
+        for controls in attrs.controls.iter().filter(|c| own.contains(&c.node)) {
+            ctx.warn_at_attribute_of(
+                controls.node,
+                None,
+                CODE,
+                "`<bezierControls>` is ignored: it shapes a curve that goes through points, and this `<curve>` has no `through`. Remove it, or write `through`.",
+                &[("reason", "controls".into())],
+            );
+        }
+        return Ok(());
+    }
+    const MESSAGE: &str = "This function or formula is ignored: `through` gives the points of this `<curve>`. Remove it, or remove `through`.";
+    let args = [("reason", "function".to_string())];
+    let mut at: Vec<NodeId> = attrs.functions.iter().map(|f| f.node).collect();
+    let mut loose = false;
+    for &n in attrs.children.as_deref().unwrap_or_default() {
+        if !own.contains(&n) {
+            continue;
+        }
+        // A `<piecewiseFunction>` comes as math.
+        if ctx.lone_element(&[n]).is_some() {
+            at.push(n);
+            continue;
+        }
+        match ctx.list_pieces(&[n])?.first() {
+            Some(ListPiece::Text(_)) => loose = true,
+            // No function or formula.
+            Some(ListPiece::Reference(p))
+                if ctx.reference_type(*p)? == Some(ComponentType::Label) => {}
+            Some(_) => at.push(n),
+            None => {}
+        }
+    }
+    for n in at.into_iter().filter(|n| own.contains(n)) {
+        ctx.warn_at_attribute_of(n, None, CODE, MESSAGE, &args);
+    }
+    if loose {
+        ctx.warn_with(CODE, MESSAGE, &args);
+    }
+    Ok(())
+}
+
 /// Plans a curve of type `component_type`, whose table starts as a
 /// `<curve>`'s.
 pub(crate) fn plan_curve(
@@ -1400,8 +1627,41 @@ pub(crate) fn plan_curve(
         attrs.parMax = None;
     }
     let at = Props::PORTS;
+    // Those a value counts, last among them.
+    let mut counted = None;
+    if component_type.live_len().is_some()
+        && let Some(&GivenPoint::Ref(p)) = attrs.through.last()
+    {
+        attrs.through.pop();
+        let before = attrs.through.len();
+        let (count, points, most) = live_points(ctx, p, before)?;
+        counted = Some((count, before, points.len(), most));
+        attrs.through.extend(points);
+    }
+    for (k, p) in attrs.through.iter().enumerate() {
+        let others = counted.is_none_or(|(_, before, ..)| k < before);
+        if let &GivenPoint::Ref(p) = p
+            && others
+            && (ctx.repeated_points(p, 1).is_some()
+                || ctx.names_live_points(p)
+                || ctx.names_points_collect(p))
+        {
+            return Err(repeat_beside_points("through"));
+        }
+    }
     let n = attrs.through.len();
+    warn_unused_content(ctx, &attrs)?;
     let mut wiring = ElemWiring::with_list(component_type, n);
+    let live = counted.map(|(count, before, read, most)| {
+        let count = count.port(&mut wiring);
+        wiring.caps(count, read, most);
+        let all = match before {
+            0 => count,
+            k => wiring.hidden(Source::computed_k(OpSpec::Add, count, k as f64)),
+        };
+        // Held to those read, until it is compiled to read more.
+        wiring.hidden(Source::computed_k(OpSpec::Min, all, (before + read) as f64))
+    });
     let constant = Wire::constant;
     // A value of another type is an error at it, read as not written.
     let flip = match flipped(&attrs.flipFunction) {
@@ -1463,15 +1723,26 @@ pub(crate) fn plan_curve(
             args.extend(c.prev);
             args.extend(c.next);
             args.extend(c.second);
-            let (first, last) = (k == 0, k + 1 == n);
-            let mut vectors = |uniform: bool| {
+            let first = k == 0;
+            // Whether another is after it, of those a value counts (#5262).
+            let more = live.filter(|_| k + 1 < n).map(|live| {
+                let place = Arg::Const((k + 1) as f64);
+                wiring.hidden(Source::op(OpSpec::Lt, vec![place, Arg::Own(live)]))
+            });
+            let given = |wiring: &mut ElemWiring, last: bool, uniform: bool| {
                 if !c.alone {
                     let op = VecOp::BezierControl {
                         first,
                         last,
                         uniform,
                     };
-                    return wiring.hidden_vector(op, args.clone());
+                    let mut args = args.clone();
+                    if last {
+                        // Its neighbor is none of the spline's, unread, and
+                        // one past a live count is blank.
+                        (args[5], args[6]) = (x, y);
+                    }
+                    return wiring.hidden_vector(op, args).to_vec();
                 }
                 (0..4)
                     .map(|part| {
@@ -1487,17 +1758,29 @@ pub(crate) fn plan_curve(
                             uniform,
                             part: part as u8,
                         };
-                        let args = args[..8].iter().copied().chain(given).collect();
+                        let mut args: Vec<Port> = args[..8].iter().copied().chain(given).collect();
+                        if last {
+                            (args[5], args[6]) = (x, y);
+                        }
                         wiring.hidden(Source::vector(op, args))
                     })
-                    .collect()
+                    .collect::<Vec<_>>()
+            };
+            // As the last's or as one's before another, whichever it is now.
+            let vectors = |wiring: &mut ElemWiring, uniform: bool| match more {
+                None => given(wiring, k + 1 == n, uniform),
+                Some(more) => {
+                    let ways = [true, false].map(|last| given(wiring, last, uniform));
+                    let pick = |j| chosen(wiring, more, [ways[0][j], ways[1][j]]);
+                    (0..4).map(pick).collect()
+                }
             };
             let cv: Vec<Port> = match followed {
-                None => vectors(uniform).to_vec(),
+                None => vectors(&mut wiring, uniform),
                 // As each form gives them, the one the text names now; what
                 // reads them reads no form.
                 Some([_, pick]) => {
-                    let forms = [false, true].map(&mut vectors);
+                    let forms = [false, true].map(|form| vectors(&mut wiring, form));
                     (0..4)
                         .map(|j| {
                             let args = vec![pick, forms[0][j], forms[1][j]];
@@ -1506,7 +1789,12 @@ pub(crate) fn plan_curve(
                         .collect()
                 }
             };
-            inputs.extend([x, y, cv[0], cv[1], cv[2], cv[3], both]);
+            // One past the count is none of the spline's.
+            let how = match live {
+                None => both,
+                Some(live) => within_live(&mut wiring, k, live),
+            };
+            inputs.extend([x, y, cv[0], cv[1], cv[2], cv[3], how]);
             let at = [x, y, x, y];
             directions.push(c.dir);
             hidden.push(c.hide.map_or(Wire::constant(0.0), Wire::own));
@@ -1565,14 +1853,27 @@ pub(crate) fn plan_curve(
             )
         };
         // Its parameter runs past an end it extrapolates by as much again.
-        let len = (n - 1) as f64;
-        let (par_min, par_max) = match flags {
-            None => (constant(0.0), constant(len)),
-            Some([backward, forward]) => {
+        let (par_min, par_max) = match (flags, live) {
+            (None, None) => (constant(0.0), constant((n - 1) as f64)),
+            (None, Some(live)) => (
+                constant(0.0),
+                Source::computed_k(OpSpec::Add, live, -1.0).into(),
+            ),
+            (Some([backward, forward]), None) => {
+                let len = (n - 1) as f64;
                 let more = wiring.hidden(Source::computed_k(OpSpec::Mul, forward, len));
                 (
                     Source::computed_k(OpSpec::Mul, backward, -len).into(),
                     Source::computed_k(OpSpec::Add, more, len).into(),
+                )
+            }
+            (Some([backward, forward]), Some(live)) => {
+                let len = wiring.hidden(Source::computed_k(OpSpec::Add, live, -1.0));
+                let more = wiring.hidden(Source::computed(OpSpec::Mul, vec![forward, len]));
+                let less = wiring.hidden(Source::computed(OpSpec::Mul, vec![backward, len]));
+                (
+                    Source::computed_k(OpSpec::Mul, less, -1.0).into(),
+                    Source::computed(OpSpec::Add, vec![more, len]).into(),
                 )
             }
         };
@@ -1602,6 +1903,7 @@ pub(crate) fn plan_curve(
                 spline: Some((inputs, uniform)),
                 controls,
                 ends: ends.then_some((sampled, uniform)),
+                live,
             },
         ));
     }
@@ -1735,6 +2037,7 @@ pub(crate) fn plan_curve(
                     spline: None,
                     controls: Default::default(),
                     ends: None,
+                    live: None,
                 },
             ))
         }
@@ -1794,6 +2097,7 @@ pub(crate) fn plan_curve(
                     spline: None,
                     controls: Default::default(),
                     ends: None,
+                    live: None,
                 },
             ))
         }
@@ -1834,13 +2138,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
-    let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::Curve)?;
+    let (mut wiring, mut wires) = plan_curve(ctx, ctx.component_type())?;
     let at = Props::PORTS;
+    let (live, n) = (wires.live, wires.points.len());
     plan_controls(
         ctx,
         &mut wiring,
         &mut wires.controls,
-        [at.controlVectors, at.controlPoints],
+        [
+            at.controlVectors,
+            at.controlPoints,
+            at.controlVectorSides,
+            at.controlPointSides,
+        ],
+        live,
     );
     let ends = wires.ends.take();
     plan_spline_extras(
@@ -1869,7 +2180,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::absent(),
         ],
     );
-    wiring.set_prop(Props::PORTS.draggable, draggable);
+    wiring.set_prop(at.draggable, draggable);
+    match live {
+        Some(live) => wiring.set_live(live),
+        None => wiring.set_prop(at.numThroughPoints, Wire::constant(n as f64)),
+    }
     plan_flags(
         ctx,
         &mut wiring,
@@ -1908,20 +2223,44 @@ pub(crate) fn plan_flags(
 
 /// Every control vector or control point of a curve, as one math: the
 /// list of `cells`, two each; none for a curve that is no spline, and where
-/// the document reads none.
+/// the document reads none. Then the same with each through point's two
+/// sides a pair.
 pub(crate) fn plan_controls(
     ctx: &PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     controls: &mut [Vec<Port>; 2],
-    at: [Port; 2],
+    at: [Port; 4],
+    live: Option<Port>,
 ) {
-    for (k, (cells, at)) in controls.iter_mut().zip(at).enumerate() {
+    let count = |n: usize| u8::try_from(n).expect("a curve is through far fewer points");
+    // Changed through an entry of it, as `<math>($x,$y)</math>` is.
+    let tuple = |args: Vec<Port>| {
+        let n = count(args.len());
+        Wire::computed(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), args)
+    };
+    let (flat, paired) = at.split_at(2);
+    for (k, cells) in controls.iter_mut().enumerate() {
         let reads = ctx.reads_prop(["controlVectors", "controlPoints"][k]);
-        let mut args = std::mem::take(cells);
-        let n = u8::try_from(args.len() / 2).expect("a curve is through far fewer points");
-        let wire = if n == 0 && !reads {
+        let args = std::mem::take(cells);
+        // A private one, read by a second index that a value gives alone.
+        let sides = if ctx.reads_prop(["controlVectorSides", "controlPointSides"][k]) {
+            let sides = (args.chunks(2))
+                .map(|xy| wiring.hidden_wire(tuple(xy.to_vec())))
+                .collect::<Vec<_>>();
+            let points = (sides.chunks(2))
+                .map(|both| wiring.hidden_wire(tuple(both.to_vec())))
+                .collect::<Vec<_>>();
+            match points.is_empty() {
+                true => Wire::absent(),
+                false => tuple(points),
+            }
+        } else {
             Wire::absent()
-        } else if n == 0 {
+        };
+        wiring.set_prop(paired[k], sides);
+        let wire = if args.is_empty() && !reads {
+            Wire::absent()
+        } else if args.is_empty() {
             // No points of a spline of none.
             let none = wiring.hidden_wire(Wire::constant(0.0));
             let points = SymKind::BezierPoints {
@@ -1930,7 +2269,14 @@ pub(crate) fn plan_controls(
             };
             Wire::computed(OpSpec::Sym(points), vec![none])
         } else {
-            args.insert(0, wiring.hidden(Source::constant(f64::from(n))));
+            let n = count(args.len() / 2);
+            let mut args = args;
+            // Two a point, of as many points as a value counts (#5262).
+            let count = match live {
+                Some(live) => Source::computed_k(OpSpec::Mul, live, 2.0),
+                None => Source::constant(f64::from(n)),
+            };
+            args.insert(0, wiring.hidden(count));
             let list = SymKind::LiveList {
                 n: n.into(),
                 width: 2,
@@ -1939,7 +2285,7 @@ pub(crate) fn plan_controls(
             };
             Wire::computed(OpSpec::Sym(list), args)
         };
-        wiring.set_prop(at, wire);
+        wiring.set_prop(flat[k], wire);
     }
 }
 

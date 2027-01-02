@@ -138,8 +138,8 @@ fn a_functions_domain_has_an_interval_for_each_input_a_reference_counts() {
     assert_eq!(text(&doc, "p"), "(-∞, ∞); (-∞, ∞); ＿; ＿");
 }
 
-/// Settings read as the document loads: an error at each, where there was
-/// none, or one at no place.
+/// Settings read as the document loads: an error at each reference to what
+/// can change, where there was none, or one at no place.
 #[test]
 fn a_reference_in_a_setting_read_at_the_load_is_an_error_at_it() {
     for (source, attr) in [
@@ -154,7 +154,7 @@ fn a_reference_in_a_setting_read_at_the_load_is_an_error_at_it() {
         ),
     ] {
         let doc = load(&format!(
-            r#"<boolean name="b">true</boolean><text name="t">red</text>{source}"#
+            r#"<booleanInput name="b"/><textInput name="t"/>{source}"#
         ))
         .unwrap();
         let errors: Vec<_> = (doc.diagnostics().iter())

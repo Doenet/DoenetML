@@ -97,6 +97,12 @@ impl<'a> Rows<'a> {
         self.whole.settled().content_extends.get(&(t, e)).copied()
     }
 
+    /// The original of an answer a container's copy made of an extend
+    /// (`Settled::copied_extends`).
+    pub(super) fn copied_extend(&self, at: (TemplateId, ElemId)) -> Option<(TemplateId, ElemId)> {
+        self.whole.settled().copied_extends.get(&at).copied()
+    }
+
     /// `componentType`, collects as (#4755), as outlining settled it.
     pub(super) fn collect_copy_of(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
         self.whole.settled().collect_copies.get(&(t, e)).copied()
@@ -256,6 +262,17 @@ impl<'a> Rows<'a> {
             (t, e) = (at, ae);
         }
         false
+    }
+
+    /// Whether a value a reference makes is drawn in graph `e` of template
+    /// `t`, which keeps its place ([`graph_of_value`]).
+    pub(super) fn keeps_a_value_s_place(&self, t: TemplateId, e: ElemId) -> bool {
+        (TemplateId::below(self.whole.settled().templates.len())).any(|at| {
+            (self.ref_children(at).iter()).any(|child| {
+                makes_a_value(|t| self.whole.outlined(t), at, child, self.dast)
+                    && graph_of_value(|t| self.whole.outlined(t), at, child) == Some((t, e))
+            })
+        })
     }
 
     /// The nearest element, from `e` up through its ancestors and, when

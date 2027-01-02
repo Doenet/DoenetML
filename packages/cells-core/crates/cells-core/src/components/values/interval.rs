@@ -53,7 +53,7 @@ component! {
     // (#2866).
     presentation { renderMode }
     attributes {
-        expand: On,
+        expand: OnOrRef,
         simplify: TextOrRef,
         createVectors: On,
         // What a full simplify assumes (ADR 0102).
@@ -113,7 +113,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(p) = level {
         let at = Props::PORTS.expr;
         let expr = wiring.take(at).into();
-        let expr = super::math::simplified_by(ctx, &mut wiring, expr, p, attrs.expand);
+        let assumptions = attrs.assumptions.as_deref();
+        let expr =
+            super::math::simplified_by(ctx, &mut wiring, expr, p, attrs.expand, assumptions)?;
         wiring.replace(at, expr.source);
     }
     wiring.set_planned([(Props::PORTS.assumptions, assumptions)]);

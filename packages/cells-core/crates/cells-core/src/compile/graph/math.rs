@@ -488,18 +488,6 @@ impl<'c> Stamp<'c> {
                             .into_iter()
                             .map(|n| (self.or_missing(n), label.clone()))
                             .collect();
-                        if targets
-                            .iter()
-                            .any(|&(n, _)| self.value_type(n) == PortType::Text)
-                        {
-                            self.fail(Error::UnsupportedFor {
-                                reason: "textInMath",
-                                message: format!(
-                                    "a text value (${}) inside math",
-                                    self.c.ref_display(p)
-                                ),
-                            });
-                        }
                         targets
                     }
                 }
@@ -582,9 +570,9 @@ impl<'c> Stamp<'c> {
         }
         let (c, pi) = self.comp_of(target)?;
         let ty = self.component_type(c);
-        let entry = form_ports(ty).is_some()
-            && pi >= ty.prop_defs().len()
-            && self.value_type(target) == PortType::Num;
+        let entry = form_ports(ty).is_some_and(|[value, ..]| {
+            pi >= ty.prop_defs().len() || pi == value && !self.is_symbolic(c)
+        }) && self.value_type(target) == PortType::Num;
         entry.then(|| {
             let form = self.op(
                 t,

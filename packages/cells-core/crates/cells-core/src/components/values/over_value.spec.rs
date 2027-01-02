@@ -23,9 +23,9 @@ spec! {
 
     case "a point list over a function's minima" {
         doenet r#"<function name="f">x^4-8x^2+8</function>
-                  <list type="point" name="mn" extend="$f.minima"/>
-                  <list type="point" name="gmin" extend="$f.globalMinimum"/>
-                  <list type="point" name="gmax" extend="$f.globalMaximum"/>
+                  <list name="mn" extend="$f.minima"/>
+                  <list name="gmin" extend="$f.globalMinimum"/>
+                  <list name="gmax" extend="$f.globalMaximum"/>
                   <number name="x2" extend="$mn[2].x"/>"#;
         expect {
             "mn.numComponents" = 2, "x2.value" = 2,

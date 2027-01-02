@@ -171,7 +171,9 @@ impl AttrKind {
             K::Text | K::Choice(_) => Want::Literal(C::Text),
             K::Written => Want::Nothing,
             K::Component | K::Link | K::After(_) => Want::Component(&[]),
-            K::Flag { .. } | K::FlagOrWords(_) => Want::Value(PropType::Is(C::Boolean)),
+            K::Flag { .. } | K::FlagOrWords(_) | K::OnOrRef => {
+                Want::Value(PropType::Is(C::Boolean))
+            }
             K::Point => Want::Value(PropType::Is(C::Point)),
             K::Points { .. } => Want::Value(PropType::ListOf(C::Point)),
             K::Scalars => Want::Value(PropType::ListOf(C::Number)),

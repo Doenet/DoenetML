@@ -41,7 +41,9 @@ fn a_repeat_of_inputs_is_a_blank_for_each_and_one_error() {
     }
     check(&format!("<list>{INPUTS} 1</list>"), "＿, ＿, 1", e);
     check(&format!("<sort>{INPUTS} 1</sort>"), "1, ＿, ＿", e);
-    check(&format!("<sum>{INPUTS}</sum>"), "＿", e);
+    // A blank is an operand with no value, so the sum is an expression of
+    // them (DIAGNOSTICS-2.4, #4234).
+    check(&format!("<sum>{INPUTS}</sum>"), "＿ + ＿", e);
     check(
         r#"<list type="text"><repeat for="1 2"><group><textInput/></group></repeat> a</list>"#,
         "＿, ＿, a",
@@ -379,21 +381,12 @@ fn an_answer_grades_the_input_of_the_case_shown() {
             common::text(doc, "p")
         };
         common::type_into(&mut doc, "cc.i", "4");
-        // A `<when>` with no award records none of what it reads.
-        let recorded = |credit: &str, entered: &str| {
-            let entered = if answer.contains("<award>") {
-                entered
-            } else {
-                "＿"
-            };
-            format!("{credit} {entered}")
-        };
-        assert_eq!(submit(&mut doc), recorded("1", "4"), "{answer}");
+        assert_eq!(submit(&mut doc), "1 4", "{answer}");
         common::set(&mut doc, "b", "value", 1.0);
         common::type_into(&mut doc, "cc.i", "3");
-        assert_eq!(submit(&mut doc), recorded("0", "3"), "{answer}");
+        assert_eq!(submit(&mut doc), "0 3", "{answer}");
         common::set(&mut doc, "b", "value", 0.0);
-        assert_eq!(submit(&mut doc), recorded("1", "4"), "{answer}");
+        assert_eq!(submit(&mut doc), "1 4", "{answer}");
     }
     // A text or a true or false in a case is read as itself.
     for (input, is, prop) in [
@@ -413,20 +406,54 @@ fn an_answer_grades_the_input_of_the_case_shown() {
         doc.act(a, "submitAnswer", &[]);
         assert_eq!(doc.value("a", "credit"), Some(1.0), "{input}");
     }
-    // Anything else to compare with it is refused, not compared with an
-    // input the answer adds.
-    for rest in ["<award>4</award>", "4", ""] {
+    // Content is compared with it (ANSWERS-1.3).
+    for rest in ["<award>4</award>", "4"] {
         for held in [shown.clone(), format!("<p>{shown}</p>")] {
-            let doc = load(&format!(
-                r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer>"#
+            let mut doc = load(&format!(
+                r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer><p name="p">$a.creditAchieved $a.submittedResponses $cc.i</p>"#
             ))
             .unwrap();
-            assert!(
-                (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
-                "{held}{rest}: {:?}",
-                doc.diagnostics()
-            );
+            common::type_into(&mut doc, "cc.i", "4");
+            let a = doc.resolve_path("a").unwrap();
+            doc.act(a, "submitAnswer", &[]);
+            assert_eq!(common::text(&doc, "p"), "1 4 4", "{held}{rest}");
         }
+    }
+    // With nothing that reads it, it is a response that earns nothing
+    // (ANSWERS-1.2), and its award's credit is its own.
+    for (rest, credit) in [("", 0), ("<award><when>true</when></award>", 1)] {
+        for held in [shown.clone(), format!("<p>{shown}</p>")] {
+            let mut doc = load(&format!(
+                r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer><p name="p">$a.creditAchieved $a.submittedResponses $a.numResponses</p>"#
+            ))
+            .unwrap();
+            let a = doc.resolve_path("a").unwrap();
+            for (case, entered) in [(0.0, "4"), (1.0, "5")] {
+                common::set(&mut doc, "b", "value", case);
+                common::type_into(&mut doc, "cc.i", entered);
+                doc.act(a, "submitAnswer", &[]);
+                let is = format!("{credit} {entered} 1");
+                assert_eq!(common::text(&doc, "p"), is, "{held}{rest}");
+            }
+        }
+    }
+    // Compared with a value of another type it is refused, not given an
+    // input the answer adds; so is one of two in a case that nothing reads.
+    let two = shown.replacen("</case>", "<textInput/></case>", 1);
+    for (held, rest) in [
+        (shown.clone(), "<award><text>4</text></award>"),
+        (format!("<p>{shown}</p>"), "<award><text>4</text></award>"),
+        (two, ""),
+    ] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer>"#
+        ))
+        .unwrap();
+        assert!(
+            (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
+            "{held}{rest}: {:?}",
+            doc.diagnostics()
+        );
     }
 }
 

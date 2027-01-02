@@ -134,6 +134,8 @@ export type MessageKey =
     | "core-start-failed-retry"
     | "core-start-failed-busy-retry"
     | "core-start-failed-document"
+    | "core-start-missing-file"
+    | "document-still-loading"
     | "document-stopped"
     | "core-start-retry"
     | "saved-state-unavailable"
@@ -141,6 +143,11 @@ export type MessageKey =
     | "saved-state-started-fresh"
     | "saved-state-held"
     | "saved-state-replace"
+    | "saved-work-waiting"
+    | "saved-work-wait-or-start"
+    | "saved-work-other-version"
+    | "saved-work-may-be-replaced"
+    | "saved-work-start-without"
     | "parsons-source-heading"
     | "parsons-solution-heading"
     | "parsons-reset"
@@ -829,6 +836,8 @@ export type MessageKey =
     | "bin-counts-too-few-cut-points"
     | "bin-counts-values-not-numeric"
     | "bin-counts-cut-points-decreasing"
+    | "bin-counts-items-outside"
+    | "statistics-item-left-out"
     | "bar-chart-values-not-drawable"
     | "bar-chart-bar-width-invalid"
     | "chart-type-not-specified"
@@ -909,6 +918,7 @@ export type MessageKey =
     | "select-from-sequence-coprime-ignored-for-one"
     | "circle-through-points-in-a-line"
     | "function-formula-ignored"
+    | "curve-content-ignored"
     | "line-through-one-point-twice"
     | "parabola-through-points-above-one-another"
     | "parabola-through-points-may-stand-above-one-another"
@@ -941,6 +951,7 @@ export type MessageKey =
     | "list-compared-part-of-the-credit"
     | "list-of-lists-unsupported"
     | "collect-gathers-nothing"
+    | "collect-numbers-may-change"
     | "constraint-has-no-object"
     | "attribute-does-nothing"
     | "attribute-value-not-taken"
@@ -958,11 +969,15 @@ export type MessageKey =
     | "choice-parameter-may-change"
     | "graph-bounds-cross"
     | "position-from-input"
+    | "constraint-center-from-input"
+    | "constraint-angle-from-input"
     | "shape-reader-can-unmake"
     | "shape-points-coincide"
     | "input-may-be-held"
     | "fit-data-from-input"
+    | "fit-variables-from-input"
     | "intersection-objects-vary"
+    | "matching-premises-may-hide"
     | "radius-follows-drag"
     | "radius-from-dragged-point"
     | "point-blank-coordinate"
@@ -996,6 +1011,7 @@ export type MessageKey =
     | "change-reaches-source-twice"
     | "matrix-default-entry-from-input"
     | "best-fit-line-data-point-left-out"
+    | "matrix-input-size-controls-not-drawn"
     | "matrix-input-size-from-input"
     | "coordinate-third-dropped"
     | "coordinate-third-zero"
@@ -1024,10 +1040,12 @@ export type MessageKey =
     | "ion-atom-passed-over"
     | "ionic-compound-charges-same-sign"
     | "ionic-compound-may-be-none"
+    | "written-but-not-used"
     | "start-open-may-be-ignored"
     | "orbital-diagram-entry-not-a-box"
     | "list-draws-only-items"
     | "sort-by-no-coordinate"
+    | "pretzel-given-answer-deprecated"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1243,6 +1261,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "core-start-failed-retry",
     "core-start-failed-busy-retry",
     "core-start-failed-document",
+    "core-start-missing-file",
+    "document-still-loading",
     "document-stopped",
     "core-start-retry",
     "saved-state-unavailable",
@@ -1250,6 +1270,11 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "saved-state-started-fresh",
     "saved-state-held",
     "saved-state-replace",
+    "saved-work-waiting",
+    "saved-work-wait-or-start",
+    "saved-work-other-version",
+    "saved-work-may-be-replaced",
+    "saved-work-start-without",
     "parsons-source-heading",
     "parsons-solution-heading",
     "parsons-reset",
@@ -1938,6 +1963,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "bin-counts-too-few-cut-points",
     "bin-counts-values-not-numeric",
     "bin-counts-cut-points-decreasing",
+    "bin-counts-items-outside",
+    "statistics-item-left-out",
     "bar-chart-values-not-drawable",
     "bar-chart-bar-width-invalid",
     "chart-type-not-specified",
@@ -2018,6 +2045,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "select-from-sequence-coprime-ignored-for-one",
     "circle-through-points-in-a-line",
     "function-formula-ignored",
+    "curve-content-ignored",
     "line-through-one-point-twice",
     "parabola-through-points-above-one-another",
     "parabola-through-points-may-stand-above-one-another",
@@ -2050,6 +2078,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "list-compared-part-of-the-credit",
     "list-of-lists-unsupported",
     "collect-gathers-nothing",
+    "collect-numbers-may-change",
     "constraint-has-no-object",
     "attribute-does-nothing",
     "attribute-value-not-taken",
@@ -2067,11 +2096,15 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "choice-parameter-may-change",
     "graph-bounds-cross",
     "position-from-input",
+    "constraint-center-from-input",
+    "constraint-angle-from-input",
     "shape-reader-can-unmake",
     "shape-points-coincide",
     "input-may-be-held",
     "fit-data-from-input",
+    "fit-variables-from-input",
     "intersection-objects-vary",
+    "matching-premises-may-hide",
     "radius-follows-drag",
     "radius-from-dragged-point",
     "point-blank-coordinate",
@@ -2105,6 +2138,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "change-reaches-source-twice",
     "matrix-default-entry-from-input",
     "best-fit-line-data-point-left-out",
+    "matrix-input-size-controls-not-drawn",
     "matrix-input-size-from-input",
     "coordinate-third-dropped",
     "coordinate-third-zero",
@@ -2133,10 +2167,12 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "ion-atom-passed-over",
     "ionic-compound-charges-same-sign",
     "ionic-compound-may-be-none",
+    "written-but-not-used",
     "start-open-may-be-ignored",
     "orbital-diagram-entry-not-a-box",
     "list-draws-only-items",
     "sort-by-no-coordinate",
+    "pretzel-given-answer-deprecated",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

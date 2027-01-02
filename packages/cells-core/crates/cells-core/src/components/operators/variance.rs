@@ -38,14 +38,11 @@ component! {
         // Whether its value is compared in any order, as a `<math>`'s: as
         // written, else a sole reference child's (ADR 0104).
         unordered: display,
-        // What a full simplify of its value assumes, as written, else the
-        // blank, as a `<math>`'s (ADR 0102); made only where read.
-        assumptions: by_planner { derived, expr_of: assumptions },
         ..anchor
     }
     attributes {
         // How its value is typeset, as a `<math>`'s.
-        renderMode: Choice(&["inline", "display"]),
+        renderMode: ChoiceOrRef(&["inline", "display"]),
         unordered: Flag(false),
         population: Flag(false),
         forceSymbolic: On,
@@ -55,14 +52,11 @@ component! {
         // `format` they don't take, so it changes nothing.
         format: Text,
         splitSymbols: Bool(true),
-        functionSymbols: Text,
         parseScientificNotation: Bool(false),
         // Done to its value after the operator, as a `<math>`'s: a
         // simplify one of its levels (ADR 0095).
         simplify: Text,
-        expand: On,
-        // What a full simplify of its value assumes (ADR 0102).
-        assumptions: Math,
+        expand: OnOrRef,
         // Its value's tuples made vectors, its pairs intervals, after the
         // operator, as the current core's (#2866).
         createVectors: On,
@@ -130,17 +124,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
             kind,
             simplify,
             expand: attrs.expand,
-            assumptions: attrs.assumptions.as_deref(),
         };
         let of = over_math::reduced_join(ctx, &mut wiring, &pieces, reduction, population, &after)?;
         joined.extend(of);
     }
     if joined.len() == whole.len() {
-        let (mut exprs, mut values, mut assumed) = (Vec::new(), Vec::new(), Wire::absent());
-        for [expr, value, assumptions] in joined {
+        let (mut exprs, mut values) = (Vec::new(), Vec::new());
+        for [expr, value] in joined {
             exprs.push(expr);
             values.push(value);
-            assumed = assumptions;
         }
         let expr = of_two(&mut wiring, exprs);
         let value = of_two(&mut wiring, values);
@@ -148,7 +140,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
             expr,
             population: Wire::scalar(attrs.population, GivenId::Attr(attr::population, 0)),
             value,
-            assumptions: assumed,
         });
         return Ok(wiring);
     }
@@ -159,7 +150,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
         _ => false,
     };
     let symbolic = !pieces.is_empty() && kind != Kind::Numeric;
-    let mut assumptions = Wire::absent();
     let mut exprs = Vec::new();
     for &population in &whole {
         let held = if symbolic {
@@ -206,15 +196,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
             }
             None => Wire::absent(),
         };
-        let (expr, assumed) = over_math::assuming(
-            ctx,
-            &mut wiring,
-            attrs.assumptions.as_deref(),
-            held.filter(|_| simplify == crate::program::Simplify::Full),
-            attrs.expand,
-            expr,
-        )?;
-        assumptions = assumed;
         exprs.push(expr);
     }
     let expr = match symbolic {
@@ -253,7 +234,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
         expr,
         population: Wire::scalar(attrs.population, GivenId::Attr(attr::population, 0)),
         value,
-        assumptions,
     });
     Ok(wiring)
 }

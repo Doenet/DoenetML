@@ -153,12 +153,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'unexpected warning doenet-w0107 at "<subsetOfRealsInput name=\"S\">$r</subsetOfRealsInput>"'
             - 'after step 1 (typeMath): p shows'
-    cells:
-        ref: "#5756"
-        reason: "the child is ignored"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ### subsetOfRealsInput.properties: its attributes, and the points and intervals of its set, are properties
@@ -195,13 +189,6 @@ expect:
         - { level: info, marks: '<subsetOfRealsInput name="T" xMin="20"/>' }
         - { level: error, marks: '<subsetOfRealsInput xMin="3" xMax="3"/>' }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no info at "<subsetOfRealsInput name=\"S\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: no info at "<subsetOfRealsInput name=\"T\" xMin=\"20\"/>"'
-            - 'after the load: no error at "<subsetOfRealsInput xMin=\"3\" xMax=\"3\"/>"'
     js:
         ref: "#5984"
         reason: "no diagnostic"
@@ -389,13 +376,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no warning at "prefill=\"(2,3)\""'
             - 'after the load: no warning at "bindValueTo=\"$r\""'
-    cells:
-        ref: "#4827"
-        reason: "a starting value on an extend is taken, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "prefill=\"(2,3)\""'
-            - 'after the load: no warning at "bindValueTo=\"$r\""'
 ```
 
 ```yaml case
@@ -406,11 +386,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(1,\\infty)|(1,\\infty)|t" }] }
 expectedFailures:
     js:
-        ref: "#5760"
-        reason: "the source's prefill is read again in the extend's variable, a blank"
-        fails:
-            - 'after the load: p shows'
-    cells:
         ref: "#5760"
         reason: "the source's prefill is read again in the extend's variable, a blank"
         fails:
@@ -446,13 +421,6 @@ doenetML: <p name="p">[<math><subsetOfRealsInput/></math>]</p>
 expect:
     showsOf: [{ name: p, shows: "[⟦⟧]" }]
     diagnostics: [{ level: error, marks: <subsetOfRealsInput/> }]
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<subsetOfRealsInput/>"'
 ```
 
 ## Open items

@@ -91,9 +91,4 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
             - 'after the load: no error at "limits=\"-1 y\""'
-    cells:
-        ref: "#4841"
-        reason: "the error box takes the isBetween's place"
-        fails:
-            - "after the load: p1 shows"
 ```

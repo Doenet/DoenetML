@@ -15,14 +15,20 @@ export function forwardKeys(board: JSG.Board): () => void {
         return () => {};
     }
     const prefix = `${container.id}_`;
-    function onKeyDown(e: KeyboardEvent) {
+    function forward(event: string, e: Event) {
         const id = (e.target as Element | null)?.id ?? "";
         if (!id.startsWith(prefix)) {
             return;
         }
         const object = (board as any).select(id.slice(prefix.length));
-        object?.triggerEventHandlers?.(["keydown"], [e]);
+        object?.triggerEventHandlers?.([event], [e]);
     }
+    const onKeyDown = (e: Event) => forward("keydown", e);
+    const onFocusOut = (e: Event) => forward("keyfocusout", e);
     container.addEventListener("keydown", onKeyDown);
-    return () => container.removeEventListener("keydown", onKeyDown);
+    container.addEventListener("focusout", onFocusOut);
+    return () => {
+        container.removeEventListener("keydown", onKeyDown);
+        container.removeEventListener("focusout", onFocusOut);
+    };
 }

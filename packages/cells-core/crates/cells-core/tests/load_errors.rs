@@ -134,7 +134,7 @@ fn a_referent_past_the_count_is_missing_not_an_error() {
     <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
   </repeatForSequence>
   <point name="q" extend="$r[3].p"/>
-  <list type="point" name="vs" extend="$r[3].pg.vertices"/>
+  <list name="vs" extend="$r[3].pg.vertices"/>
 </graph>"#;
     let mut doc = load(src).unwrap();
     assert_eq!(errors(&doc), Vec::<String>::new());
@@ -620,10 +620,9 @@ fn an_element_in_an_index_or_an_argument_is_read() {
 // A document has one root, the outer `<document>`. Another, written inside
 // an element, once panicked the template graph's define (found by the
 // fuzzer, `fuzz/regressions/load_json`): it is a container looked through
-// (CORE-REQUESTS 54), and in a language other than the one around it it is
-// refused at its own element; the rest of the document loads.
+// (CORE-REQUESTS 54), in any language (document.language, #5574).
 #[test]
-fn a_document_inside_an_element_is_a_container_or_refused_where_it_is() {
+fn a_document_inside_an_element_is_a_container_in_any_language() {
     let doc = load(
         r#"<p><document><number name="m">1</number></document></p><number name="n">2</number>"#,
     )
@@ -634,18 +633,7 @@ fn a_document_inside_an_element_is_a_container_or_refused_where_it_is() {
         r#"<document lang="en"><p><document lang="es"/></p><number name="n">2</number></document>"#,
     )
     .unwrap();
-    let refused: Vec<_> = doc
-        .diagnostics()
-        .iter()
-        .filter(|d| d.code == "cells-unsupported")
-        .collect();
-    assert_eq!(refused.len(), 1, "{:?}", doc.diagnostics());
-    assert!(
-        refused[0]
-            .message
-            .contains("a nested document's lang must match")
-    );
-    assert!(refused[0].node.is_some());
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(v(&doc, "n", "value"), 2.0);
 }
 

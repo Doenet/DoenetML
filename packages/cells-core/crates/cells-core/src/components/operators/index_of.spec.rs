@@ -236,4 +236,14 @@ spec! {
         expect { "a.value" = 2.0, "b.value" = 1.0, "i.value" = 2.0 }
         diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute", "cells-unsupported-attribute"]
     }
+
+    // argMin.blank, argMax.blank (#5981)
+    case "items all written as blanks have no least or greatest" {
+        doenet r#"<argMax name="a"><math/></argMax><argMin name="b"><math/> <math>2+()</math></argMin>
+                  <argMax name="c"><math>2+()</math> <number>5</number> <number>1</number></argMax>
+                  <argMin name="d"><math>2+()</math> <number>5</number> <number>1</number></argMin>
+                  <text name="t">$a|$b</text>"#;
+        diagnostics["cells-content-needed", "cells-content-needed"]
+        expect { "c.value" = 2, "d.value" = 3, "t.value" = "＿|＿" }
+    }
 }

@@ -94,16 +94,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, Some(symbol)) if read_symbol => super::of_symbol(ctx, &mut wiring, symbol)?,
         _ => None,
     };
-    let number: Wire = match (child, by_symbol, attrs.atomicNumber) {
-        (Some(number), _, _) => Source::Flow(Flow::Alias(number)).into(),
-        (None, Some(number), _) => number.into(),
+    let number: Option<Wire> = match (child, by_symbol, attrs.atomicNumber) {
+        (Some(number), _, _) => Some(Source::Flow(Flow::Alias(number)).into()),
+        (None, Some(number), _) => Some(number.into()),
         // Rounded, as an atom's (#5524).
         (None, None, Some(number)) => {
             let given =
                 wiring.hidden_wire(Wire::scalar(number, GivenId::Attr(attr::atomicNumber, 0)));
-            Source::computed(OpSpec::Round, vec![given]).into()
+            Some(Source::computed(OpSpec::Round, vec![given]).into())
         }
-        (None, None, None) => Wire::absent(),
+        (None, None, None) => None,
     };
     let at = Props::PORTS;
     // A charge written as text that is no number is an error at it, read
@@ -138,6 +138,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::computed_k(OpSpec::NanTo, whole, 0.0).into()
         }
         None => Wire::own(super::common_charge(&mut wiring, at.atomicNumber)),
+    };
+    // A blank where what an input gives names no element, as an atom's (#5524).
+    let number = match number {
+        Some(number) => {
+            let named = wiring.hidden_wire(number);
+            Source::computed(datum(Column::AtomicNumber), vec![named]).into()
+        }
+        None => Wire::absent(),
     };
     wiring.set_planned(Planned {
         atomicNumber: number,

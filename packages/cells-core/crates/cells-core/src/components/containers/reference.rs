@@ -9,7 +9,7 @@ use crate::program::{OpSpec, SymKind, texts::Sep};
 component! {
     /// `<ref to="$sec">See it</ref>`, `<ref to="https://doenet.org"/>`: a
     /// link around its children, which the renderer draws from `to` as
-    /// written. `url` is where it goes, as text: `#` and the name of the
+    /// written. `url` is where it goes, as text: `#` and the address of the
     /// component it names, else `to` as written (`#` with neither);
     /// `activityId` and `activityUrlPostfix` split a `doenet:` address
     /// (`doenet:abc?x` is `abc` and `?x`). `linkText` is its children's
@@ -22,7 +22,8 @@ component! {
     flags: [container, copyable],
     text: Text(linkText),
     props {
-        url: by_planner { text },
+        // Read by the view, for the address of an iteration.
+        url: by_planner { rendered, text },
         linkText: by_planner { rendered, text },
         activityId: by_planner { text },
         activityUrlPostfix: by_planner { text },
@@ -51,15 +52,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))).into()
     };
     let (url, activity_id, postfix, target) = match attrs.to {
-        Some(LinkAttr::Component(p)) => {
-            let name = ctx.ref_shown(p);
-            (
-                format!("#{}", name.trim_start_matches('$')),
-                String::new(),
-                String::new(),
-                Some(p),
-            )
-        }
+        Some(LinkAttr::Component(p)) => (
+            format!("#{}", ctx.ref_address(p)),
+            String::new(),
+            String::new(),
+            Some(p),
+        ),
         Some(LinkAttr::Text(s)) => {
             let url = if s.is_empty() { "#".to_string() } else { s };
             let (id, postfix) = doenet_address(&url).unwrap_or_default();
@@ -82,9 +80,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // A figure or a table shows its name, "Figure 1", even with a
         // title (#3001). While `to` names nothing, `???` (ref.text).
         (_, Some(p)) => match ctx
-            .ref_prop(p, "figureName")
-            .or_else(|| ctx.ref_prop(p, "tableName"))
-            .or_else(|| ctx.ref_prop(p, "title"))
+            .linked_prop(p, "figureName")
+            .or_else(|| ctx.linked_prop(p, "tableName"))
+            .or_else(|| ctx.linked_prop(p, "title"))
         {
             Some(name) if ctx.may_be_missing(p) => {
                 let name = wiring.hidden(Source::reference(name));
@@ -119,7 +117,7 @@ fn equation_number(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId)
     if ctx.names_unnumbered_row(p) {
         return None;
     }
-    let tag = ctx.ref_prop(p, "equationTag")?;
+    let tag = ctx.linked_prop(p, "equationTag")?;
     let mut word = |ctx: &mut PlanCtx<'_, '_>, s: &str| {
         wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))))
     };
@@ -134,7 +132,7 @@ fn equation_number(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId)
         }),
         vec![open, tag, close],
     );
-    let always = !ctx.may_be_missing(p) && ctx.ref_prop(p, "numbered").is_none();
+    let always = !ctx.may_be_missing(p) && ctx.linked_prop(p, "numbered").is_none();
     if always {
         return Some(shown);
     }
@@ -182,7 +180,7 @@ fn named_and_numbered(
     if !on(ctx, "includeAutoName") || !on(ctx, "includeAutoNumber") {
         return None;
     }
-    let number = ctx.ref_prop(p, "sectionNumber")?;
+    let number = ctx.linked_prop(p, "sectionNumber")?;
     let word = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))));
     let number = wiring.hidden(Source::reference(number));
     Some(Source::computed(

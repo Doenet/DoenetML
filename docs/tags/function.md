@@ -344,12 +344,6 @@ expectedFailures:
         reason: "the function's variable is the text"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5354"
-        reason: "no diagnostic, and a blank"
-        fails:
-            - "after the load: p shows"
-            - 'no warning at "variables=\"$v\""'
 ```
 
 ### function.from-function: a function made from another is that function, in its variable unless one is written
@@ -870,12 +864,6 @@ expectedFailures:
         reason: "a sum has 1 output"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5834"
-        reason: "each has 1 output, and the numerical one is NaN"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -886,12 +874,6 @@ doenetML: |
     <p name="p">$$g(3)</p>
 expect:
     showsOf: [{ name: p, shows: "(6, 9)" }]
-expectedFailures:
-    cells:
-        ref: "#2851"
-        reason: "it is NaN, with no diagnostic"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -909,14 +891,6 @@ expectedFailures:
         reason: "no info at load, and the count is taken as it is"
         fails:
             - 'no info at "numOutputs=\"$n\""'
-            - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5422"
-        reason: "the function is refused"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "numOutputs=\"$n\""'
-            - 'unexpected error cells-banned at "<function'
             - "after step 1 (typeMath): p shows"
 ```
 
@@ -1076,13 +1050,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$$f(1,2)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$$f(1,2)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(1,2)"'
     js:
         ref: "#5981"
         reason: "a wrong number of arguments is a warning, with no error box"
@@ -1111,15 +1078,6 @@ expect:
     showsOf: [{ name: p, shows: "＿⟦⟧|＿⟦⟧|2" }]
     diagnostics: [{ level: error, marks: "$$f()" }, { level: error, marks: "$$g()" }]
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$$f()"'
-            - 'after the load: no error at "$$g()"'
-            - 'after the load: unexpected warning doenet-e0072 at "$$f()"'
-            - 'after the load: unexpected warning doenet-e0072 at "$$g()"'
     js:
         ref: "#2851, #5981"
         reason: "a function of one input is given a blank, with no warning; a wrong number of arguments is a warning, with no error box"
@@ -1141,12 +1099,6 @@ doenetML: |
     <p name="p"><number>$$f(0)</number> <number>$$g(1)</number> <number>$$h(2)</number> <number>$$k(2)</number></p><p name="q">$$k(51)</p>
     <p name="r">$f.maxima $f.numMinima|$g.maxima $g.numMinima|$k.maxima $k.numMinima</p>
 expect: { showsOf: [{ name: p, shows: "0.399 1.4 0.054 0.054" }, { name: q, shows: "＿" }, { name: r, shows: "(0, 0.399) 0|(1, 1.4) 0|(0, 0.399) 0" }] }
-expectedFailures:
-    cells:
-        ref: "#4843"
-        reason: "the domain isn't applied"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -1384,12 +1336,6 @@ expectedFailures:
         fails:
             - "after the load: p4 shows"
             - "after the load: p5 shows"
-    cells:
-        ref: "#4843"
-        reason: "the domain is ignored in a formula"
-        fails:
-            - "after the load: p4 shows"
-            - "after the load: p5 shows"
 ```
 
 ```yaml case
@@ -1408,13 +1354,6 @@ expect:
         - { name: r, shows: "2 ＿|＿ + y" }
 expectedFailures:
     js:
-        ref: "#5268"
-        reason: "NaN, not a blank"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: r shows"
-    cells:
         ref: "#5268"
         reason: "NaN, not a blank"
         fails:
@@ -1671,13 +1610,6 @@ doenetML: |
     <graph><shuffle name="s">$f</shuffle></graph>
 expect:
     renders: { "l[1]": { kind: curve, extent: [0, 2] }, "s[1]": { kind: curve, extent: [0, 2] } }
-expectedFailures:
-    cells:
-        ref: "#5639"
-        reason: "it is drawn as its formula"
-        fails:
-            - "after the load: renders l[1]: it is drawn as a math"
-            - "after the load: renders s[1]: it is drawn as a math"
 ```
 
 ```yaml case
@@ -1759,11 +1691,6 @@ expect:
         - { name: p, shows: "f(x) = x^{2} + 1" }
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:
@@ -2024,12 +1951,6 @@ doenetML: |
     <setup><piecewiseFunction name="pf"><function domain="[0,1]">x+5</function><function through="(0,0) (1,1) (2,0)"/></piecewiseFunction></setup>
     <p name="p">$pf</p><p name="q">$$pf(0.5) $$pf(2)</p>
 expect: { showsOf: [{ name: p, shows: "«a»x+5«b»＿«c»" }, { name: q, shows: "5.5 0" }] }
-expectedFailures:
-    cells:
-        ref: "#4828"
-        reason: "the whole function is drawn as a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ## Interpolation and extrema
@@ -2316,12 +2237,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "xScale=\"$mi\""'
-            - "after step 2 (typeMath): p shows"
-    cells:
-        ref: "#5837"
-        reason: "a blank"
-        fails:
-            - "after the load: p shows"
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -2988,12 +2903,6 @@ doenetML: |
     <setup><function name="f" minima="(-7,7)" maxima="(120,9)"/><function name="g" minima="(500,1)" maxima="(-300,7)"/></setup>
     <p name="p">$f.minima|$f.maxima|$g.minima|$g.maxima</p>
 expect: { showsOf: [{ name: p, shows: "( -7, 7 )|( 120, 9 )|( 500, 1 )|( -300, 7 )" }] }
-expectedFailures:
-    cells:
-        ref: "#5227"
-        reason: "missed"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -3018,12 +2927,6 @@ expectedFailures:
         fails:
             - "after the load: renders A: style.markerColor"
             - "after the load: renders B: style.markerColor"
-    cells:
-        ref: "#4658"
-        reason: "a list made from the extrema loses the function's display settings"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -3061,12 +2964,6 @@ doenetML: |
     <setup><function name="f"><function xScale="10">(x-500)^2</function></function><function name="g"><function xScale="10">-(x-500)^2</function></function><piecewiseFunction name="pw"><function domain="(-infinity,0)">x^2+1</function><function domain="[0,infinity)" xScale="10">(x-500)^2</function></piecewiseFunction><piecewiseFunction name="pw2"><function domain="(-infinity,0)">-x^2-1</function><function domain="[0,infinity)" xScale="10">-(x-500)^2</function></piecewiseFunction></setup>
     <p name="p">$f.minima, $g.maxima, $pw.minima, $pw2.maxima</p>
 expect: { showsOf: [{ name: p, shows: "(500, 0), (500, 0), (500, 0), (500, 0)" }] }
-expectedFailures:
-    cells:
-        ref: "#5349"
-        reason: "no extrema: the inner function's `xScale` is lost"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ### function.global-extrema: `globalMinimum` and `globalMaximum` are where it is least and greatest on its domain

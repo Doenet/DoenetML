@@ -138,11 +138,11 @@ fn a_repeat_over_one_has_an_iteration_for_each_point() {
     assert_eq!(got[2][0], "＿:1");
 }
 
-/// Lists of different lengths, gathered.
+/// Lists of different lengths.
 #[test]
-fn a_gathered_one_is_as_long_as_it_is() {
+fn one_is_as_long_as_it_is() {
     let got = shows(
-        r#"<setup><group name="g"><list type="point">(1,2)</list><list type="point">(5,6) (7,8)</list></group><collect name="k" componentType="pointList" from="$g"/></setup><list>$k[$n]</list>|<repeat for="$k[$n]" valueName="v">$v</repeat>"#,
+        r#"<setup><repeat name="k" for="1 2" valueName="j"><list type="point"><repeatForSequence from="$j" length="$j" valueName="v"><point>(2*$v-1+2*($j-1),2*$v+2*($j-1))</point></repeatForSequence></list></repeat></setup><list>$k[$n]</list>|<repeat for="$k[$n]" valueName="v">$v</repeat>"#,
         &["1", "2"],
     );
     assert_eq!(got[0], ["(1, 2)", "(1, 2)"]);
@@ -237,7 +237,7 @@ fn a_shape_of_one_every_case_declares_is_refused() {
 fn it_keeps_the_settings_of_the_one_named() {
     let src = r#"<setup><mathInput name="i" prefill="1"/><repeatForSequence length="2" name="r" indexName="k"><list name="l" type="math" hide="$k=1" fixed="$k=1" displayDigits="$k+1">1.2345 2</list></repeatForSequence>
         <repeat name="s" for="1 2" valueName="k"><list type="math" displayDigits="$k+1">1.2345 2</list></repeat>
-        <group name="g"><list type="math" hide>1 2</list><list type="math">3 4</list></group><collect name="c" componentType="mathList" from="$g"/></setup>
+        <repeat name="c" for="1 2" valueName="k"><list type="math" hide="$k=1">3 4</list></repeat></setup>
         <p name="p">[<list extend="$r[$i].l" name="e"/>] $e.hidden $e.fixed|[<list extend="$r[$i].l" name="o" hide="false" fixed="false" displayDigits="1"/>] $o.fixed|<list>$s[$i]</list>|[<list extend="$c[$i]"/>]</p>"#;
     let mut doc = load(src).unwrap();
     let shown = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
@@ -304,4 +304,21 @@ fn a_list_of_a_sort_has_each_of_its_points() {
     let v = "(0, 1), (1, 0), (5, 0)";
     let u = "(0, 1), (2, 0), (5, 0)";
     assert_eq!(got[0], ["(0, 2), (2, 2), (3, 4)", "3", u, v]);
+}
+
+/// An index into a choice whose cases each hold one list of points is the
+/// list's item in the case shown, or a blank past its end (#4584).
+#[test]
+fn an_index_into_a_choice_of_lists_of_points_follows_the_case() {
+    let mut doc = load(
+        r#"<mathInput name="i" prefill="1"/><setup><conditionalContent name="de">
+        <case condition="$i=1"><list name="l" type="point">(1,2) (3,4)</list></case>
+        <else><list type="point">(5,6)</list></else></conditionalContent></setup>
+        <p name="p">$de[2].x|$de[2]|$de[1].y|$de[1]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3|(3, 4)|2|(1, 2)");
+    common::type_into(&mut doc, "i", "2");
+    assert_eq!(doc.rendered_text(p), "＿|＿|6|(5, 6)");
 }

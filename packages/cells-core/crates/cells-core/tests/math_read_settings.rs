@@ -1,8 +1,9 @@
 //! The settings that say how a `<math>`'s text is read (`splitSymbols`,
 //! `functionSymbols`, `parseScientificNotation`, `format`,
-//! `referencesAreFunctionSymbols`): on an extend, which reads its source's
+//! `referencesAreFunctionSymbols`): on a copy, which reads its source's
 //! text again with its own (REFERENCES-2.4), on a tuple, and on a `<list>`,
-//! which gives them to the maths in it (INHERITANCE-1.8).
+//! which gives them to the maths in it (INHERITANCE-1.8). An extend takes
+//! none of them (REFERENCES-1.9).
 
 use cells_core::testing::test_utils::{load, load_unpruned};
 
@@ -23,50 +24,27 @@ fn shows(source: &str, at_load: &str, entries: &[(&str, &str)]) {
 }
 
 #[test]
-fn an_extend_reads_the_text_again() {
+fn a_copy_reads_the_text_again() {
     shows(
         r#"<math name="a">xyz</math><math name="b" splitSymbols="false">xyz</math><math name="c">f(x)+m(x)</math><math name="d">2E3</math>
-           <p name="z"><math extend="$a" splitSymbols="false"/>|<math extend="$b" splitSymbols/>|<math extend="$c" functionSymbols="m"/>|<math extend="$d" parseScientificNotation/>|<math copy="$a" splitSymbols="false"/></p>"#,
+           <p name="z"><math copy="$a" splitSymbols="false"/>|<math copy="$b" splitSymbols/>|<math copy="$c" functionSymbols="m"/>|<math copy="$d" parseScientificNotation/>|<math copy="$a" splitSymbols="false"/></p>"#,
         "xyz|x y z|f x + m(x)|2000|xyz",
         &[],
     );
     // The nearest of a chain that writes a setting says; one it does not
     // write is as before.
     shows(
-        r#"<math name="f">h</math><math name="m">$f(x) + xy</math><math name="k" extend="$m" referencesAreFunctionSymbols="$f" simplify="none"/>
-           <p name="z"><math extend="$k"/>|<math extend="$k" splitSymbols="false"/>|<math extend="$k" referencesAreFunctionSymbols=""/></p>"#,
+        r#"<math name="f">h</math><math name="m">$f(x) + xy</math><math name="k" copy="$m" referencesAreFunctionSymbols="$f" simplify="none"/>
+           <p name="z"><math extend="$k"/>|<math copy="$k" splitSymbols="false"/>|<math copy="$k" referencesAreFunctionSymbols=""/></p>"#,
         "h(x) + x y|h(x) + xy|h x + x y",
         &[],
     );
-    // In a repeat, and of one's copy, with what its references name.
+    // In a repeat, and of one's, with what its references name.
     shows(
-        r#"<mathInput name="i" prefill="4"/><p name="z"><repeatForSequence name="r" length="2" valueName="v"><math name="m">h($v+$i)</math>;<math extend="$m" functionSymbols="h"/></repeatForSequence>|<math extend="$r[2].m" functionSymbols="h"/></p>"#,
+        r#"<mathInput name="i" prefill="4"/><p name="z"><repeatForSequence name="r" length="2" valueName="v"><math name="m">h($v+$i)</math>;<math copy="$m" functionSymbols="h"/></repeatForSequence>|<math copy="$r[2].m" functionSymbols="h"/></p>"#,
         "h (1 + 4);h(1 + 4), h (2 + 4);h(2 + 4)|h(2 + 4)",
         &[("q", "h (1 + q);h(1 + q), h (2 + q);h(2 + q)|h(2 + q)")],
     );
-}
-
-/// What is written to the source is the extend's too, and the other way,
-/// where the setting reads the text as the source does.
-#[test]
-fn an_extend_that_reads_alike_shares_what_is_written() {
-    for (content, typed, shown) in [
-        ("x+1", "y", "y"),
-        ("3", "4", "4"),
-        ("(1,x)", "(4,5)", "(4, 5)"),
-    ] {
-        for bound in ["m", "e", "g"] {
-            let source = format!(
-                r#"<mathInput name="i" bindValueTo="${bound}"/><math name="m">{content}</math><math name="e" extend="$m" splitSymbols="false"/>
-                   <math name="g" extend="$e" functionSymbols="q"/><p name="z">$m|$e|$g|<math extend="$e" simplify/></p>"#
-            );
-            for doc in [load(&source), load_unpruned(&source)] {
-                let mut doc = doc.unwrap();
-                type_into(&mut doc, "i", typed);
-                assert_eq!(text(&doc, "z"), [shown; 4].join("|"), "{source}");
-            }
-        }
-    }
 }
 
 #[test]
@@ -105,15 +83,16 @@ fn whole_words_in_a_list_give_no_hint() {
     assert_eq!(hints("<list splitSymbols>xy yz</list>"), ["doenet-i0062"]);
 }
 
-/// How a number shows, written on what shows none, or given by a value to a
-/// container, which passes down only one written as a number (#3214): an
-/// error there, not silently ignored.
+/// How a number shows, written on what shows none, or given to a container by
+/// a value that can change, which it doesn't pass down (#3214): an error
+/// there, not silently ignored.
 #[test]
 fn a_display_setting_with_no_effect_is_refused() {
     let given = ["section", "p", "div", "problem", "group", "m"].map(|tag| (tag, "$n"));
     for (tag, digits) in given.into_iter().chain([("text", "2")]) {
-        let source =
-            format!(r#"<number name="n">2</number><{tag} displayDigits="{digits}">3</{tag}>"#);
+        let source = format!(
+            r#"<mathInput name="n" prefill="2"/><{tag} displayDigits="{digits}">3</{tag}>"#
+        );
         let doc = load(&source).unwrap();
         let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
         assert!(
@@ -131,4 +110,21 @@ fn a_display_setting_with_no_effect_is_refused() {
     ] {
         assert!(load(taken).unwrap().diagnostics().is_empty(), "{taken}");
     }
+}
+
+/// An extend's `format` that is none has one error, for writing it, not one
+/// of its value too (DIAGNOSTICS-2.4, #5970).
+#[test]
+fn a_format_that_is_none_has_one_error_on_an_extend() {
+    let codes = |format: &str| -> Vec<String> {
+        let doc = load(&format!(
+            r#"<math name="m">x</math><p><math extend="$m" format="{format}"/></p>"#
+        ))
+        .unwrap();
+        (doc.diagnostics().iter())
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    assert_eq!(codes("new"), ["doenet-e0056"]);
+    assert_eq!(codes("latex"), ["doenet-e0056"]);
 }

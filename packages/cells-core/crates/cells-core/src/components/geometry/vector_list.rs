@@ -78,6 +78,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let max = attrs.maxNumber?;
     let mut entries: Vec<Option<GivenPoint>> = Vec::new();
     for piece in &pieces {
+        // One a conditional shows at times is no item while it doesn't
+        // (CHOICES-1.8), and a list of vectors has no live length: refused,
+        // not shown always.
+        if ctx.shown_at_times(std::slice::from_ref(piece)).is_some() {
+            return Err(crate::error::Error::Unsupported(
+                "a vector that a <conditionalContent> shows at times, in a list of vectors: give the <conditionalContent> an <else>"
+                    .into(),
+            ));
+        }
         let piece = match piece {
             ListPiece::Text(text) => {
                 let trimmed = text.trim();

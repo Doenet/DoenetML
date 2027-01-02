@@ -181,14 +181,6 @@ expect: { shows: "[graph: line, line, point] a, , b (0, 0) a" }
 name: a number made from a module of one math is its value, written there or by reference
 doenetML: <setup><module name="m"><math>1</math></module></setup><p name="p"><number>$m</number>|<number><module><math>1</math></module></number></p>
 expect: { showsOf: [{ name: p, shows: "1|1" }] }
-expectedFailures:
-    cells:
-        ref: "#5318"
-        reason: "a blank with w0203 by reference, and an error where written there"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-w0203 at "$m"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number><module>'
 ```
 
 ### PLACEMENT-1.2: a `<group>` is its children
@@ -508,12 +500,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "n"'
-            - 'after the load: no error at "t"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty: a warning at the number, and nothing at the text, which is empty"
-        fails:
-            - 'after the load: shows'
             - 'after the load: no error at "t"'
 ```
 

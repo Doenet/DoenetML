@@ -7,7 +7,7 @@
 //! value of its type, which an entry changes. Only where an input or an
 //! `<updateValue>` reaches the value: any other is as it is written.
 
-use std::collections::HashSet;
+use crate::fx::HashSet;
 
 use super::choice_repeats::Copier;
 use super::{Dast, NodeId, NodeKind};
@@ -35,12 +35,6 @@ fn empty_value(tag: &str) -> Option<&'static str> {
 }
 
 impl Dast {
-    /// Whether [`Dast::write_choice_repeats`] writes a conditional with an
-    /// `<else>` that keeps an entry.
-    pub(crate) fn has_no_cases(&self) -> bool {
-        !self.no_cases().is_empty()
-    }
-
     /// The conditionals that keep an entry while they show no case.
     pub(super) fn no_cases(&self) -> Vec<NoCase> {
         let found: Vec<NoCase> = NodeId::below(self.len())
@@ -109,7 +103,7 @@ impl Dast {
     /// The elements a reader's entry or an action may change: each input,
     /// what it or an `<updateValue>` names, and what those hold names.
     fn elements_written(&self) -> HashSet<NodeId> {
-        let mut named: std::collections::HashMap<&str, Vec<NodeId>> = Default::default();
+        let mut named: crate::fx::HashMap<&str, Vec<NodeId>> = Default::default();
         let mut stack = Vec::new();
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element {

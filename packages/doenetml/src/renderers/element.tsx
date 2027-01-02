@@ -14,6 +14,10 @@ import { ComponentConstraint, getComponent } from "./get-component";
 import { RECORDS_VISIBILITY, VisibilitySensor } from "./visibility-sensor";
 import { RendererErrorBoundary } from "./renderer-error-boundary";
 import { RefusalNote } from "./refusal-note";
+import {
+    DrawnDisabledContext,
+    drawnDisabled,
+} from "../viewer/waiting-for-saved-work";
 import type {
     ElementRefAnnotation,
     FlatDastElementContent,
@@ -26,6 +30,21 @@ import {
 } from "./utils";
 
 const NO_ELEMENTS = Symbol("NO_ELEMENTS");
+
+/** What draws its own children in a graph: a graph, and the controls. */
+const DRAWS_CHILDREN_IN_GRAPH = new Set([
+    "graph",
+    "booleanInput",
+    "callAction",
+    "choiceInput",
+    "mathInput",
+    "numberInput",
+    "paginatorControls",
+    "slider",
+    "textInput",
+    "triggerSet",
+    "updateValue",
+]);
 
 /**
  * Render a DoenetML element by id. This assumes that the element exists in the Redux store.
@@ -57,8 +76,17 @@ export const Element = React.memo(
         React.useSyncExternalStore(subscribe, version, version);
         const state = store.getState();
         const elementsArray = elementsArraySelector(state);
-        const value =
+        const stored =
             elementsArray.length === 0 ? NO_ELEMENTS : elementsArray[id];
+        // Until the saved work is in, drawn as what can't be worked.
+        const disabled = React.useContext(DrawnDisabledContext);
+        const value = React.useMemo(
+            () =>
+                disabled && typeof stored === "object"
+                    ? drawnDisabled(stored)
+                    : stored,
+            [disabled, stored],
+        );
         // Where an error box's error was found, for its "Found on line N."
         // line: the view sends the box its message only, and the
         // document's diagnostics, which carry positions, name no element.
@@ -166,6 +194,18 @@ export const Element = React.memo(
         // For the editor's click-to-navigate (`source-navigation.ts`).
         recordSourceNode(sourceNodes, htmlId, value);
 
+        // What JSXGraph draws (a shape, a value at its anchor) draws no
+        // children: an error among them is drawn after the graph, as one
+        // written in the graph itself is.
+        const errorsWithin =
+            constraint === "graph" &&
+            !DRAWS_CHILDREN_IN_GRAPH.has(value.name) ? (
+                <ErrorsWithin
+                    content={value.children}
+                    ancestors={extendAncestorChain(ancestors, id, annotation)}
+                />
+            ) : null;
+
         if (Component.monitorVisibility || RECORDS_VISIBILITY.has(value.name)) {
             return (
                 <>
@@ -180,6 +220,7 @@ export const Element = React.memo(
                             htmlId={htmlId}
                         />
                     </RendererErrorBoundary>
+                    {errorsWithin}
                     <RefusalNote id={id} />
                 </>
             );
@@ -201,11 +242,78 @@ export const Element = React.memo(
                         htmlId={htmlId}
                     />
                 </RendererErrorBoundary>
+                {errorsWithin}
                 <RefusalNote id={id} />
             </>
         );
     },
 );
+
+/**
+ * The errors in `content`, what a graph or a shape in it holds, at any
+ * depth, of which nothing else is drawn here.
+ */
+export function ErrorsWithin({
+    content,
+    ancestors = "",
+}: {
+    content: FlatDastElementContent[];
+    ancestors?: AncestorChain;
+}): React.ReactNode {
+    return content.map((child) =>
+        typeof child === "string" ? null : (
+            <ErrorWithin
+                key={child.id}
+                id={child.id}
+                annotation={child.annotation}
+                ancestors={ancestors}
+            />
+        ),
+    );
+}
+
+/** The element `id` if it is an error, else the errors in it; woken when
+ * it changes. */
+function ErrorWithin({
+    id,
+    annotation,
+    ancestors,
+}: {
+    id: number;
+    annotation: ElementRefAnnotation;
+    ancestors: AncestorChain;
+}) {
+    const store = useAppStore();
+    const subscriptions = elementSubscriptions(store);
+    const version = () => subscriptions.version(id);
+    React.useSyncExternalStore(
+        React.useCallback(
+            (wake: () => void) => subscriptions.subscribe(id, wake),
+            [subscriptions, id],
+        ),
+        version,
+        version,
+    );
+    const element = elementsArraySelector(store.getState())[id];
+    // @ts-ignore
+    if (element?.type === "error") {
+        return (
+            <Element
+                id={id}
+                constraint="graph"
+                annotation={annotation}
+                ancestors={ancestors}
+            />
+        );
+    }
+    if (!element?.children) return null;
+    return (
+        <ErrorsWithin
+            content={element.children}
+            ancestors={extendAncestorChain(ancestors, id, annotation)}
+        />
+    );
+}
 
 /**
  * Return `React.ReactNode`'s created from a `FlatDastElement`'s children.

@@ -137,10 +137,10 @@ spec! {
     case "an extend of a prop is the list of that prop's entries" {
         // ADR 0073: the value is the list's one child.
         doenet r#"<matrix name="A" numRows="2" numColumns="3"/>
-                  <list type="number" name="s" extend="$A.matrixSize"/>
+                  <list name="s" extend="$A.matrixSize"/>
                   <list type="number" name="l">4 5 6</list>
                   <list name="n" extend="$l"/>
-                  <list type="number" name="own" extend="$A.matrixSize">7</list>
+                  <list name="own" extend="$A.matrixSize">7</list>
                   <mathInput name="mi" bindValueTo="$n[2]"><label>m</label></mathInput>"#;
         expect {
             "s.numbers" = [2, 3], "s.numComponents" = 2,
@@ -189,13 +189,13 @@ spec! {
     // property does.
     case "a copy of a list made from a property holds its values" {
         doenet r#"<graph><point name="P">(1,2)</point></graph>
-                  <list type="number" name="e" extend="$P.xs"/><list type="number" name="c" copy="$e"/><list type="number" name="d" copy="$c">7</list>
+                  <list name="e" extend="$P.xs"/><list type="number" name="c" copy="$e"/><list type="number" name="d" copy="$c">7</list>
                   <mathInput name="i" bindValueTo="$c[1]"/><mathInput name="j" bindValueTo="$e[2]"/>
                   <text name="t">$P; $e; $c; $d</text>"#;
         expect { "t.value" = "(1, 2); 1, 2; 1, 2; 1, 2, 7" }
         request { "i.value" = 9 }
         expect { "t.value" = "(1, 2); 1, 2; 9, 2; 1, 2, 7" }
-        request { "j.value" = 5 }
+        request { "j.expr" = "5" }
         expect { "t.value" = "(1, 5); 1, 5; 9, 2; 1, 2, 7" }
     }
 

@@ -58,14 +58,11 @@ component! {
         // Whether its value is compared in any order, as a `<math>`'s: as
         // written, else a sole reference child's (ADR 0104).
         unordered: display,
-        // What a full simplify of its value assumes, as written, else the
-        // blank, as a `<math>`'s (ADR 0102); made only where read.
-        assumptions: by_planner { derived, expr_of: assumptions },
         ..anchor
     }
     attributes {
         // How its value is typeset, as a `<math>`'s.
-        renderMode: Choice(&["inline", "display"]),
+        renderMode: ChoiceOrRef(&["inline", "display"]),
         unordered: Flag(false),
         forceSymbolic: On,
         forceNumeric: On,
@@ -74,14 +71,11 @@ component! {
         // `format` they don't take, so it changes nothing.
         format: Text,
         splitSymbols: Bool(true),
-        functionSymbols: Text,
         parseScientificNotation: Bool(false),
         // Done to its value after the operator, as a `<math>`'s: a
         // simplify one of its levels (ADR 0095).
         simplify: Text,
-        expand: On,
-        // What a full simplify of its value assumes (ADR 0102).
-        assumptions: Math,
+        expand: OnOrRef,
         // Its value's tuples made vectors, its pairs intervals, after the
         // operator, as the current core's (#2866).
         createVectors: On,
@@ -184,12 +178,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     }
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
-    let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
+    // An operand in error, which names nothing, is a blank math among them
+    // (`＿+3`, VALUES-1.3, #4234): no operand's type says so, and as numbers
+    // the whole would be a blank.
+    let in_error = pieces
+        .iter()
+        .any(|p| matches!(p, ListEntry::Ref(q) if ctx.is_nothing(*q)));
+    let kind = match Kind::forced(attrs.forceSymbolic, attrs.forceNumeric) {
+        Kind::ByOperands if in_error => Kind::Symbolic,
+        kind => kind,
+    };
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
     let post = over_math::simplify_post(simplify, attrs.expand);
     let read = over_math::operand_reading(ctx);
     if let Fold::Reduce(op, spelled) = fold
-        && let Some([expr, value, assumptions]) = over_math::reduced_join(
+        && let Some([expr, value]) = over_math::reduced_join(
             ctx,
             &mut wiring,
             &pieces,
@@ -202,15 +205,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 },
                 simplify,
                 expand: attrs.expand,
-                assumptions: attrs.assumptions.as_deref(),
             },
         )?
     {
-        wiring.set_planned(Planned {
-            expr,
-            value,
-            assumptions,
-        });
+        wiring.set_planned(Planned { expr, value });
         return Ok(wiring);
     }
     // One reference to a math value: its entries are the operands,
@@ -242,10 +240,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                     .entry_math(&ListEntry::Ref(p))
                     .expect("a reference is math");
                 let held = wiring.hidden(Source::sym_expr(id, crate::program::Post::None));
-                Some(Wire::computed(
-                    OpSpec::Sym(crate::program::SymKind::ListCount),
-                    vec![held],
-                ))
+                let count = OpSpec::Sym(crate::program::SymKind::ListCount);
+                // By a name in the cases of a conditional with no else, one
+                // blank while it shows none (CHOICES-1.5).
+                Some(if ctx.case_list_is_nothing(p) == Some(false) {
+                    let n = wiring.hidden(Source::computed(count, vec![held]));
+                    let shown = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![held]));
+                    Wire::own(or_one(&mut wiring, shown, n))
+                } else {
+                    Wire::computed(count, vec![held])
+                })
             }
             Fold::Reduce(op @ Reduction::Median, _) => {
                 let held = wiring.hidden(over_math::reduced_value(ctx, p, op, false));
@@ -257,18 +261,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             Fold::Reduce(..) => None,
         };
         if let Some(value) = value {
-            let (_, assumptions) = over_math::assuming(
-                ctx,
-                &mut wiring,
-                attrs.assumptions.as_deref(),
-                None,
-                attrs.expand,
-                Wire::absent(),
-            )?;
             wiring.set_planned(Planned {
                 expr: Wire::absent(),
                 value,
-                assumptions,
             });
             return Ok(wiring);
         }
@@ -357,14 +352,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         None => Wire::absent(),
     };
     let numeric = match fold {
-        // No items written (#4235): a sum of none is 0, another reduction
-        // of none the blank, with a warning; a count is not one of these.
+        // No items written (#4235): a sum of none is 0, a product 1, another
+        // reduction of none the blank, with a warning; a count is not one
+        // of these.
         Fold::Reduce(op, _) if pieces.is_empty() => {
             super::no_items_written(ctx);
-            if op == Reduction::Sum {
-                Wire::constant(0.0)
-            } else {
-                Wire::missing()
+            match op {
+                Reduction::Sum => Wire::constant(0.0),
+                Reduction::Product => Wire::constant(1.0),
+                _ => Wire::missing(),
             }
         }
         // A count of none is 0 (LISTS-2.11, count.items).
@@ -385,6 +381,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                     ctx.type_mix(Some(*p), &message);
                 }
                 match piece {
+                    // Those its iterations show (#5955).
+                    ListEntry::Ref(p) if let Some(n) = ctx.items_shown(*p, &mut wiring) => {
+                        counts.push(n);
+                    }
                     ListEntry::Ref(p) => match ctx
                         .items_count(*p)
                         .or_else(|| {
@@ -430,15 +430,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                                 None => match ctx.indexed_list_count(*p) {
                                     Some(q) => {
                                         let n = wiring.hidden(Source::reference(q));
-                                        let one = wiring.hidden(Source::constant(1.0));
                                         let made = wiring
                                             .hidden(Source::computed(OpSpec::IsFinite, vec![n]));
-                                        let pick = wiring
-                                            .hidden(Source::computed(OpSpec::Add, vec![one, made]));
-                                        counts.push(wiring.hidden(Source::vector(
-                                            VecOp::Choose { n: 2 },
-                                            vec![pick, one, n],
-                                        )));
+                                        counts.push(or_one(&mut wiring, made, n));
                                     }
                                     // What a conditional shows, none at
                                     // times (CHOICES-1.8).
@@ -448,6 +442,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                                             let choice = Source::reference(choice);
                                             let choice = wiring.hidden(choice);
                                             counts.push(count_of_case(&mut wiring, choice, &each));
+                                        }
+                                        // A value that is a list of its
+                                        // own: each of its items (#4705).
+                                        None if ctx.is_a_list_valued_math(*p) => {
+                                            let id = ctx
+                                                .entry_math(&ListEntry::Ref(*p))
+                                                .expect("a reference is math");
+                                            let held = wiring.hidden(Source::sym_expr(
+                                                id,
+                                                crate::program::Post::None,
+                                            ));
+                                            counts.push(wiring.hidden(Source::computed(
+                                                OpSpec::Sym(crate::program::SymKind::ListCount),
+                                                vec![held],
+                                            )));
                                         }
                                         None => known += 1.0,
                                     },
@@ -488,27 +497,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             }
         }
     };
-    let (expr, assumptions) = over_math::assuming(
-        ctx,
-        &mut wiring,
-        attrs.assumptions.as_deref(),
-        (simplify == crate::program::Simplify::Full)
-            .then_some(symbolic)
-            .flatten(),
-        attrs.expand,
-        expr,
-    )?;
     let value = if with_point {
         numeric
     } else {
         over_math::value(&mut wiring, at.expr, numeric)
     };
-    wiring.set_planned(Planned {
-        expr,
-        value,
-        assumptions,
-    });
+    wiring.set_planned(Planned { expr, value });
     Ok(wiring)
+}
+
+/// Count `n`, or one, a blank, while `shown` is 0.
+fn or_one(wiring: &mut ElemWiring, shown: Port, n: Port) -> Port {
+    let one = wiring.hidden(Source::constant(1.0));
+    let any = wiring.hidden(Source::computed_k(OpSpec::Min, shown, 1.0));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+    wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![pick, one, n]))
 }
 
 /// How many a conditional shows, its cases showing `each`: none while its

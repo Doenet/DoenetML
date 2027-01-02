@@ -43,6 +43,9 @@ component! {
         // The subset as entered (or as bound), which the actions write.
         subsetEntered: by_planner { interactive },
         variable: by_planner { read_by_action },
+        // The variable `subsetEntered` is written in: an extend with a
+        // `variable` of its own holds its source's set (#5760).
+        enteredVariable: by_planner { private },
         points: by_planner { rendered },
         pointsClosed: by_planner { rendered },
         intervals: by_planner { rendered },
@@ -106,6 +109,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             *given = None;
         }
     }
+    check_ends(ctx, attrs.xMin.as_ref(), attrs.xMax.as_ref())?;
     let entered: Wire = match attrs.bindValueTo {
         // The expression the reference stands for (a subset's, a math
         // input's), one math leaf, so an action writes it there.
@@ -197,13 +201,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::Leaf(Leaf::given_math(Some(tree))).into()
         }
     };
+    // One with no prefill of its own starts at its source's, written in the
+    // source's variable.
+    let source = (ctx.written_attr_nodes("prefill").is_none())
+        .then(|| ctx.extended_value())
+        .flatten()
+        .filter(|(.., ty)| *ty == ComponentType::SubsetOfRealsInput)
+        .and_then(|(p, _, ty)| ctx.with_private_prop(p, ty, "enteredVariable"));
+    let entered_variable = match source {
+        Some(p) => Wire::from(Source::reference(p)),
+        None => Wire::own(at.variable),
+    };
     let part = |part: SubsetPart| -> Wire {
         Source::computed(
             OpSpec::Sym(SymKind::Subset {
                 part,
                 inequalities: false,
             }),
-            vec![at.subsetEntered, at.variable],
+            vec![at.subsetEntered, at.enteredVariable],
         )
         .into()
     };
@@ -211,6 +226,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         subsetValue: part(SubsetPart::Value),
         subsetEntered: entered,
         variable: variable.into(),
+        enteredVariable: entered_variable,
         points: part(SubsetPart::Points),
         pointsClosed: part(SubsetPart::PointsClosed),
         intervals: part(SubsetPart::Intervals),
@@ -223,6 +239,43 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         dx: Wire::attr(attr::dx, attrs.dx).unwrap_or_else(|| Wire::given_by(attr::dx, 0.5)),
     });
     Ok(wiring)
+}
+
+/// What is said of the line's ends, as of a graph's bounds
+/// (subsetOfRealsInput.properties, graph.crossed-bounds): reversed, an info
+/// at the input, the line drawn from the larger to the smaller; equal, an
+/// error at it, a box in its place; and where a reader sets one, an info.
+fn check_ends(ctx: &mut PlanCtx<'_, '_>, lo: Option<&Source>, hi: Option<&Source>) -> Result<()> {
+    let read = [lo, hi].into_iter().flatten();
+    let read: Vec<Option<String>> = read.map(|s| ctx.input_read_by(s)).collect();
+    if read.iter().any(Option::is_some) {
+        ctx.info_at_attribute(
+            None,
+            "cells-graph-bounds-may-cross",
+            "A reader can set this input's `xMin` or `xMax`: while `xMin` is greater than `xMax`, its line is drawn reversed, and while they are equal, the line can't be drawn.",
+            &[("axes", "line".to_string())],
+        );
+        return Ok(());
+    }
+    let end = |end: Option<&Source>, unwritten: f64| end.map_or(Some(unwritten), Source::literal);
+    let (Some(lo), Some(hi)) = (end(lo, -10.0), end(hi, 10.0)) else {
+        return Ok(());
+    };
+    if lo == hi {
+        return Err(crate::Error::GraphBoundsEqual("line"));
+    }
+    if lo > hi {
+        ctx.info_at_attribute(
+            None,
+            "cells-graph-bounds-cross",
+            "This input's `xMin` is greater than its `xMax`, so its line is drawn reversed.",
+            &[
+                ("axes", "line".to_string()),
+                ("bounds", "reversed".to_string()),
+            ],
+        );
+    }
+    Ok(())
 }
 
 /// A point the line shows: its value, whether it is in the subset, and
@@ -283,9 +336,11 @@ impl Line {
         (x / self.dx + 0.5).floor() * self.dx
     }
 
-    /// `x` held between `xMin` and `xMax`, then rounded.
+    /// `x` held between `xMin` and `xMax`, whichever is greater, then
+    /// rounded.
     fn place(&self, x: f64) -> f64 {
-        self.round(self.x_min.max(self.x_max.min(x)))
+        let (lo, hi) = (self.x_min.min(self.x_max), self.x_min.max(self.x_max));
+        self.round(lo.max(hi.min(x)))
     }
 
     /// The points and intervals shown (`pointsDisplayed`,

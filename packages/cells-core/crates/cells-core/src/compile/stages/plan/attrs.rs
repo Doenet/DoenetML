@@ -468,7 +468,7 @@ impl<'a> Planning<'a> {
     /// Math text of the imaginary unit (`i^2`) is evaluated by the engine:
     /// its number where that is real, NaN where it is complex.
     pub(super) fn read_as_number(
-        &self,
+        &mut self,
         t: TemplateId,
         component_type: ComponentType,
         pi: usize,
@@ -506,6 +506,12 @@ impl<'a> Planning<'a> {
         let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
             return source;
         };
+        // A latex in one branch and a text in another: the math each is,
+        // or an error where they are read by a name (#5615).
+        let (p, source) = match self.latex_case_as_math(t, p) {
+            Some(q) if shows_number || declared_number => (q, Source::reference(q)),
+            _ => (p, source),
+        };
         let kind = self.rd.ref_value_kind(&self.ar, t, p);
         let held = Port::table(component_type.prop_defs().len() + hidden.len());
         match kind {
@@ -515,6 +521,9 @@ impl<'a> Planning<'a> {
             // `<latex>`; VALUES-2.7, #4336, #4516): the number the math it
             // writes is.
             Some(ValueKind::Text) if shows_number || declared_number => {
+                if !content {
+                    self.info_text_from_input(t, component_type, p);
+                }
                 hidden.push(source);
                 let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber {
                     nan: content,
@@ -530,6 +539,56 @@ impl<'a> Planning<'a> {
             }
             _ => source,
         }
+    }
+
+    /// An info at the element of type `component_type` that extends `p`, the
+    /// `text` or the `latex` of a math or a coordinate, where what a reader enters decides
+    /// it: missing while that is no number (`doenet-i0053`,
+    /// DIAGNOSTICS-2.9, #2852).
+    fn info_text_from_input(&mut self, t: TemplateId, component_type: ComponentType, p: RefId) {
+        let RefPlan { prop, node: m, .. } = &self.ar.refs[p.index()];
+        let m = *m;
+        if prop.is_none() || m == NodeId::NONE || !self.input_written {
+            return;
+        }
+        let Some((rt, x)) = self.rd.static_target(&self.ar, t, p) else {
+            return;
+        };
+        // A number's is one, and a text input's own text is said where it
+        // is extended by name.
+        let of = self.rd.referent_row(rt, x).component_type;
+        let other = matches!(
+            PropType::Is(of).value_kind(),
+            Some(ValueKind::Number | ValueKind::Text | ValueKind::Boolean)
+        ) || crate::components::inputs::text_input::starts_as_prefill(of);
+        if other || !self.rd.reads_an_input(t, ElemId::from_index(0), &[m]) {
+            return;
+        }
+        let message = format!(
+            "`${}` is read from what a reader enters: while that is no number, this `<{}>` is missing.",
+            self.rd.dast.macro_written(m),
+            component_type.tag()
+        );
+        let at = self.rd.extend_mark(m);
+        self.ar.warn(at, "doenet-i0053", &message);
+    }
+
+    /// What reads, as a math, the one component reference `p` names in
+    /// each branch, a latex in one and a text in another: the math made in
+    /// each, or, by a name, nothing, with an error at it. None for any other.
+    fn latex_case_as_math(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        if let Some(error) = self.rd.latex_beside_text(&self.ar, t, p) {
+            self.ar.error_at(self.ar.refs[p.index()].node, &error);
+            return Some(self.nothing_ref(p));
+        }
+        let types = self.rd.chosen_types(&self.ar, t, p);
+        if !crate::components::types::latex_among_texts(&types) {
+            return None;
+        }
+        let mut whole = self.ar.refs[p.index()].clone();
+        whole.steps.pop();
+        let whole = self.ar.push_ref(whole);
+        self.rd.cases_in_math(&mut self.ar, t, whole)
     }
 
     /// `source`, a value read where a number is: one reference to a math
@@ -807,6 +866,13 @@ impl<'a> Planning<'a> {
                     self.warn_if_complex(el.node, text);
                 }
                 match r {
+                    // What an action writes that no math is, it can never
+                    // write: an error there (ACTIONS-1.3, #3190).
+                    Err(error @ Error::BadMath { .. })
+                        if el.component_type.def().triggers.is_some() =>
+                    {
+                        return Err(error);
+                    }
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
                     Err(error @ Error::BadMath { .. }) if el.node != NodeId::NONE => {
@@ -919,19 +985,23 @@ impl<'a> Planning<'a> {
 
     /// Whether expression `id`, of math text read from template `t`, reads
     /// a list in brackets, where it is its items (LISTS-2.9).
-    fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
+    pub(super) fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
         // Most documents have none: no list of leaves is made for them.
         if self.ar.list_brackets.is_empty() {
             return false;
         }
         let mut leaves = Vec::new();
         self.ar.arena.cell_leaves(id, &mut leaves);
-        leaves.into_iter().any(|p| {
-            self.ar.list_brackets.contains_key(&p)
-                && (self.rd.names_a_list_value(&self.ar, t, p)
-                    || self.rd.names_iterations(&self.ar, t, p, false)
-                    || self.rd.names_a_collect(&self.ar, t, p))
-        })
+        (leaves.into_iter()).any(|p| self.is_list_in_brackets(t, p))
+    }
+
+    /// Whether reference `p` is a list, a repeat or a collect in brackets
+    /// or a function's parentheses.
+    pub(super) fn is_list_in_brackets(&self, t: TemplateId, p: RefId) -> bool {
+        self.ar.list_brackets.contains_key(&p)
+            && (self.rd.names_a_list_value(&self.ar, t, p)
+                || self.rd.names_iterations(&self.ar, t, p, false)
+                || self.rd.names_a_collect(&self.ar, t, p))
     }
 
     /// A value whose children are one reactive choice and nothing else,

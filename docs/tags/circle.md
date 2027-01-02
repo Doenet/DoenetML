@@ -370,14 +370,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$k\""'
-    cells:
-        ref: "#5779"
-        reason: "the default circle"
-        fails:
-            - 'after the load: renders c: center'
-            - 'after the load: renders c: radius'
-            - 'after step 1 (typeMath): renders c: center'
-            - 'after step 1 (typeMath): renders c: radius'
 ```
 
 ### circle.overspecified: what a circle can't use is ignored, with a warning at `through`
@@ -3280,23 +3272,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$c.throughPoints[1].y/2\""'
-    cells:
-        ref: "#5774"
-        reason: "the whole circle doesn't move, with a warning at three of them"
-        fails:
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<circle name=\"a\" radius=\"2\" through=\"(1,2$a.radius)\"/>"'
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<circle name=\"b\" through=\"(1,2$b.radius)\"/>"'
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<circle name=\"c\" radius=\"$c.throughPoints[1].y/2\" through=\"(1,4)\"/>"'
-            - "after step 1 (drag): renders a: center"
-            - "after step 1 (drag): renders a: radius"
-            - "after step 2 (drag): renders b: center"
-            - "after step 2 (drag): renders b: radius"
-            - "after step 3 (drag): renders c: center"
-            - "after step 3 (drag): renders c: radius"
-            - "after step 4 (drag): renders d: center"
-            - "after step 4 (drag): renders d: radius"
-            - "after step 6 (drag): renders e: center"
-            - "after step 6 (drag): renders e: radius"
 ```
 
 ```yaml case

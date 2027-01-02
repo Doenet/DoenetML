@@ -6,6 +6,7 @@
 //! that type, the piece the iteration's position names.
 
 use super::iterates::{repeat_products, repeat_values};
+use super::lists::Setting;
 use super::repeat_group::is_plain_group;
 use super::{ListEntry, LiveCount, Planning, is_value_list};
 use crate::compile::ir::record::ListPiece;
@@ -39,7 +40,7 @@ struct LiveSpan {
 
 /// The most values written in a `for`: each iteration chooses its own among
 /// them with one operator.
-const MOST_VALUES: usize = crate::limits::MAX_WIDE_VEC_IN - 1;
+pub(super) const MOST_VALUES: usize = crate::limits::MAX_WIDE_VEC_IN - 1;
 
 /// The kind of value a `<repeat>` whose `for` is a literal list iterates
 /// over: by its pieces' tag, else its `type` (math by default, as the
@@ -339,7 +340,7 @@ impl Planning<'_> {
                 let inner = self.ar.push_ref(inner);
                 return self.live_span(t, inner);
             }
-            if let Body::Collect { component_type } = row.body {
+            if let Body::Collect { component_type, .. } = row.body {
                 return at(p, LiveItems::Gathered(ty, component_type));
             }
             if let Some((bt, x)) = self.rd.one_per_iteration(rt, re) {
@@ -401,7 +402,9 @@ impl Planning<'_> {
             }
             return Some(LiveCount {
                 of: self.ar.push_ref(counted),
-                by_index: false,
+                of_nothing: None,
+                shown: false,
+                each: 1,
             });
         }
         let (ty, count, by_index) = match span.items {
@@ -422,7 +425,9 @@ impl Planning<'_> {
         counted.prop = Some(RefProp::of(ty, count));
         Some(LiveCount {
             of: self.ar.push_ref(counted),
-            by_index,
+            of_nothing: by_index.then_some(1.0),
+            shown: false,
+            each: 1,
         })
     }
 
@@ -609,9 +614,9 @@ impl Planning<'_> {
                     let value = self.live_item(span, IndexPlan { terms }, kind)?;
                     values.push(push(&mut hidden, value));
                     let mut at = push(&mut hidden, Source::reference(len.of));
-                    if len.by_index {
+                    if let Some(k) = len.of_nothing {
                         // One blank item while the index names no list.
-                        let one = Source::op(OpSpec::BlankTo, vec![at, Arg::Const(1.0)]);
+                        let one = Source::op(OpSpec::BlankTo, vec![at, Arg::Const(k)]);
                         at = push(&mut hidden, one);
                     }
                     end = push(&mut hidden, Source::op(OpSpec::Add, vec![end, at]));
@@ -686,7 +691,7 @@ impl Planning<'_> {
             })?),
         };
         let exclude = text("exclude")?
-            .map(|x| x.split_whitespace().map(str::to_string).collect())
+            .map(|x| crate::components::values::list::split_pieces(&x))
             .unwrap_or_default();
         let params = TypedParams {
             from,
@@ -707,11 +712,9 @@ impl Planning<'_> {
                     })
                     .transpose()
             };
-            let excluded: Vec<f64> = params
-                .exclude
-                .iter()
-                .filter_map(|x| x.trim().parse::<f64>().ok())
-                .collect();
+            let excluded = (params.exclude.iter())
+                .map(|x| crate::components::values::structural_sequence::excluded_number(x))
+                .collect::<Result<Vec<f64>>>()?;
             let given = (
                 number("from", &params.from)?,
                 number("to", &params.to)?,
@@ -775,6 +778,7 @@ impl Planning<'_> {
         }
         let mut wiring = ElemWiring::of(own_type);
         let named: Vec<Option<RefId>> = pieces.iter().map(|s| self.piece_named(s)).collect();
+        let settings = self.settings_of_pieces(t, &named);
         let pieces = self.fit_pieces(t, e, kind, pieces, &mut wiring)?;
         let ports: Vec<Port> = pieces
             .into_iter()
@@ -876,8 +880,18 @@ impl Planning<'_> {
                 }
             })
             .collect();
+        // Each item shows by the display settings of what its piece names:
+        // the view by `piece_of` below, a text of it by the props here
+        // (#3214).
+        for (at, name) in crate::document::DISPLAY_SETTINGS.iter().enumerate() {
+            let Some(pi) = item.prop_index(name) else {
+                continue;
+            };
+            if let Some(by) = self.setting_by_piece(&settings, at, Port::table(n_table)) {
+                props[pi] = by;
+            }
+        }
         props.extend(hidden);
-        // Each item shows by the display settings of what its piece names.
         let named = named
             .into_iter()
             .map(|p| {
@@ -891,6 +905,76 @@ impl Planning<'_> {
         row.props = props;
         row.set_piece_of(named);
         Ok(())
+    }
+
+    /// Display setting `at` of a repeat's item, as its pieces have it
+    /// (`settings`, of the template the repeat is in): a choose over them by
+    /// the iteration's position, its port `position`. None where no piece
+    /// has one.
+    pub(super) fn setting_by_piece(
+        &mut self,
+        settings: &[[Option<Setting>; 6]],
+        at: usize,
+        position: Port,
+    ) -> Option<Source> {
+        if settings.iter().all(|by| by[at].is_none()) {
+            return None;
+        }
+        let mut args = vec![Arg::Own(position)];
+        for by in settings {
+            args.push(match by[at] {
+                Some(Setting::Written(v)) => Arg::Const(v),
+                Some(Setting::Of(p)) => {
+                    let plan = self.ar.refs[p.index()].clone();
+                    let mut plan = self.ar.one_down(&plan);
+                    plan.node = NodeId::NONE;
+                    Arg::Ref(self.ar.push_ref(plan), Sel::Whole)
+                }
+                None => Arg::Const(f64::NAN),
+            });
+        }
+        // The same for each, written once.
+        if let Arg::Const(v) = args[1]
+            && (args[1..].iter()).all(|a| matches!(a, Arg::Const(w) if *w == v))
+        {
+            return Some(Source::constant(v));
+        }
+        let n = crate::limits::byte(settings.len());
+        Some(Source::op(OpSpec::Vec(VecOp::Choose { n }), args))
+    }
+
+    /// The display settings each of the pieces `named` of a repeat of
+    /// template `t` shows by, as its own text does
+    /// ([`Planning::shown_by`]); none where the document writes none.
+    pub(super) fn settings_of_pieces(
+        &mut self,
+        t: TemplateId,
+        named: &[Option<RefId>],
+    ) -> Vec<[Option<Setting>; 6]> {
+        use super::lists::ShownBy;
+        if !self.settings_said.contains(&true) {
+            return Vec::new();
+        }
+        (named.iter())
+            .map(|&p| {
+                let Some(p) = p else {
+                    return [None; 6];
+                };
+                let of = match self.shown_by(t, p) {
+                    Some(ShownBy::Settings(by)) => return by,
+                    Some(ShownBy::Itself(item)) => item,
+                    Some(ShownBy::Text(_)) => p,
+                    None => return [None; 6],
+                };
+                let mut whole = self.ar.refs[of.index()].clone();
+                whole.prop = None;
+                let whole = self.ar.push_ref(whole);
+                match self.rd.ref_target_type(&self.ar, t, whole) {
+                    Ok(Some(ty)) => self.settings_held(whole, ty),
+                    _ => [None; 6],
+                }
+            })
+            .collect()
     }
 
     /// The reference piece `source` of a literal `for` is, alone
@@ -1014,7 +1098,16 @@ impl Planning<'_> {
                     }
                     id => id?,
                 };
-                Source::sym_expr(id, Post::None)
+                // Written as math alone, it is the author's value, which a
+                // write changes as it does a number's (INTERACTION-1.7).
+                let written = no_refs
+                    .then(|| self.ar.sym_text.get(&id))
+                    .flatten()
+                    .and_then(|text| text.parse_tree(d, &mut crate::sym::Engine::new()).ok());
+                match written {
+                    Some(tree) => Source::Leaf(Leaf::given_math(Some(tree))),
+                    None => Source::sym_expr(id, Post::None),
+                }
             }
             EntryKind::Text if no_refs => {
                 Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text()))))

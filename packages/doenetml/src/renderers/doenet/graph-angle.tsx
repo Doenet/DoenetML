@@ -44,7 +44,7 @@ type AngleData = {
 export const AngleInGraph: BasicComponent<AngleData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ numericalFirstPoint, numericalVertex, radians }) =>
             isPoints([numericalFirstPoint, numericalVertex]) &&
@@ -120,5 +120,5 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node, htmlId }) => {
         label: { of: (made) => made.angle, kind: "angle", color: LINE_COLOR },
     });
     // Its anchor, as in production: the board draws the rest.
-    return <span id={htmlId} />;
+    return <span id={htmlId} ref={anchor} />;
 };

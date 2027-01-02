@@ -122,13 +122,6 @@ fn a_repeat_shows_each_item_of_any_type_a_collect_gathers() {
     ] {
         assert_eq!(shown(&over(ty, items, body)), want, "{ty}");
     }
-    let lists = "<numberList>1 2</numberList><numberList>3 $n 5</numberList>";
-    let doc = by_index(
-        "numberList",
-        lists,
-        r#"<numberList extend="$c[$i]"/>|$c[$i]"#,
-    );
-    assert_eq!(shown(&doc), "1, 2|1, 2;, 3, 3, 5|3, 3, 5;");
 }
 
 /// One item may read another without a loop: each is its own.

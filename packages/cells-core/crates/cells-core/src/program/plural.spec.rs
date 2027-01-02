@@ -60,6 +60,11 @@ fn the_noun_is_told_by_the_number_before_it() {
         ("3 meter per second", "3 meters per second"),
         ("2 dogs", "2 dogs"),
         ("the big dog", "the big dog"),
+        ("only", "only"),
+        ("2 only", "2 only"),
+        ("The", "The"),
+        ("2 more", "2 more"),
+        ("3 cat and 2 only", "3 cats and 2 only"),
     ] {
         assert_eq!(pluralized(text, None, None).as_deref(), Some(plural));
     }
@@ -75,7 +80,11 @@ fn a_number_given_decides_and_a_form_written_is_the_plural() {
     assert_eq!(given("big dog", 3.0).as_deref(), Some("big dogs"));
     assert_eq!(given("one dog", 3.0).as_deref(), Some("one dogs"));
     assert_eq!(given("two dog", 1.0).as_deref(), Some("two dog"));
+    assert_eq!(given("only", 2.0).as_deref(), Some("only"));
     assert_eq!(given("there is a dog", 3.0), None);
     let form = pluralized("2 mouse", Some("meece"), None);
     assert_eq!(form.as_deref(), Some("2 meece"));
+    let form = |given| pluralized("only", Some("ones"), given);
+    assert_eq!(form(None).as_deref(), Some("ones"));
+    assert_eq!(form(Some(1.0)).as_deref(), Some("only"));
 }

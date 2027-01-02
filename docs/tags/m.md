@@ -99,13 +99,6 @@ expectedFailures:
         reason: "no error at an action that can never act"
         fails:
             - 'no error at "<updateValue name=\"z\" target=\"$w.latex\" newValue=\"q\"/>"'
-    cells:
-        ref: "#4120, #5859"
-        reason: "a warning at an action that can never act; what an action gave the empty m is lost on a reload"
-        fails:
-            - 'no error at "<updateValue name=\"z\" target=\"$w.latex\" newValue=\"q\"/>"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"z\" target=\"$w.latex\" newValue=\"q\"/>"'
-            - "after step 3 (reload): p shows"
 ```
 
 ### m.block-tags: a block tag in typeset math isn't drawn, with a warning

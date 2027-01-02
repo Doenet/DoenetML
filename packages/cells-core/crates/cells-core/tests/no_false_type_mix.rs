@@ -31,7 +31,7 @@ fn a_dash_or_a_break_in_a_cell_is_no_math() {
         </tabular>"#,
     )
     .unwrap();
-    assert_eq!(shown(&doc, "t"), "April 1–April 93Amountdue4");
+    assert_eq!(shown(&doc, "t"), "April 1–April 93Amount due4");
     let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert!(!codes.contains(&"doenet-w0203"), "{codes:?}");
 }

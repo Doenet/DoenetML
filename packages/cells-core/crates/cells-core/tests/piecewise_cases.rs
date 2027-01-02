@@ -94,3 +94,25 @@ fn its_variable_is_written_or_its_first_pieces() {
         "\\begin{cases}\n    q & \\text{if } q > 0\\\\\n    2 - q & \\text{if } q < 0\n\\end{cases}"
     );
 }
+
+/// A piece with no formula is a blank on its line where the function is
+/// drawn; its formula read as a value is the blank (#4828).
+#[test]
+fn a_piece_with_no_formula_is_drawn_as_a_blank_on_its_line() {
+    for piece in [
+        r#"<function through="(0,0) (1,1) (2,0)"/>"#,
+        r#"<clampFunction><function>x^2</function></clampFunction>"#,
+    ] {
+        let doc = load_unpruned(&format!(
+            r#"<piecewiseFunction name="f"><function domain="[0,1]">x+5</function>{piece}</piecewiseFunction>
+               <text name="t">$f.formula</text>"#
+        ))
+        .unwrap();
+        let drawn = doc.cell("f", "drawn").unwrap();
+        assert_eq!(
+            doc.display_latex(drawn, &Display::default()),
+            "\\begin{cases}\n    x + 5 & \\text{if } 0 \\le x \\le 1\\\\\n    ＿ & \\text{otherwise}\n\\end{cases}"
+        );
+        assert_eq!(doc.text_value(doc.cell("t", "value").unwrap()), "＿");
+    }
+}

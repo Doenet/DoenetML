@@ -442,7 +442,7 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
         Some(_) => operand_shown(r, row, 0),
         None => giver(r, row, 0),
     }) {
-        return hidden_by_hide(r, of);
+        return hidden_by_its_own(r, of);
     }
     slot.and_then(|slot| cells.get(slot).copied())
         // One the load doesn't keep hides nothing.
@@ -602,7 +602,11 @@ fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, boo
         *j = j.checked_sub(n).unwrap_or(u32::MAX);
         return None;
     }
-    if ty.entry_row().is_some() || ty.plays(crate::components::Role::Group) || ty.lists_items() {
+    if ty.entry_row().is_some()
+        || ty.plays(crate::components::Role::Group)
+        || ty.lists_items()
+        || ty.gathers_components()
+    {
         let live = ty
             .live_len()
             .and_then(|pi| doc.comp_cells(c).get(pi).copied())
@@ -659,6 +663,14 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
             return true;
         }
     }
+    hidden_by_its_own(r, c)
+}
+
+/// [`hidden_by_hide`], but for the `hide` of a collect `c` is a copy of,
+/// which is around it: a reference to the entry it is shows it
+/// (INHERITANCE-2.4).
+fn hidden_by_its_own(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let doc = r.doc;
     // A row a copy of a list made, with no `hide` of its own, is hidden as
     // the copied list's row at its place is (LISTS-1.5): a reference to
     // the list keeps a hidden entry hidden. A made row writes nothing, so
@@ -679,6 +691,25 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         return true;
     }
     let no_own = own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const));
+    // A tag written in a list whose `maxNumber` follows a value has no cell
+    // that says it is past it, as a row the list makes does (ATTRIBUTES-1.2,
+    // #5412). Only where each child is one item: a list among them may hold
+    // none or several.
+    if capped_row
+        && no_own
+        && let Some(list) = doc.parent(c)
+        && let Some(pi) = doc.component_type(list).live_len()
+        && let Some(n) = (doc.comp_cells(list).get(pi)).and_then(|&n| r.kept(n))
+        && component_children(doc, list)
+            .position(|k| k == c)
+            .is_some_and(|k| k as f64 >= n)
+        && component_children(doc, list).all(|k| {
+            let ty = doc.component_type(k);
+            ty.entry_row().is_none() && !is(ty, TRANSPARENT)
+        })
+    {
+        return true;
+    }
     // A copy of a module plans what it holds anew, with the attributes
     // the copy writes (COPIES-1.12): the `hide` of an element it copies
     // from the module is read with those, a constant where they make one

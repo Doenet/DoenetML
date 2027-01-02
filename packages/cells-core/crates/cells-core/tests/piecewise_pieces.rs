@@ -55,21 +55,7 @@ fn a_function_any_tag_makes_is_a_piece() {
 }
 
 #[test]
-fn what_is_no_piece_is_refused_or_left_out() {
-    // A repeat of a length a value gives, or one that may hold none (#5210).
-    for pieces in [
-        r#"<repeatForSequence length="$k" valueName="v"><function domain="[$v,$v+1)">$v</function></repeatForSequence>"#,
-        r#"<repeat for="1 2" valueName="v"><conditionalContent condition="$v=2"><function>$v</function></conditionalContent></repeat>"#,
-    ] {
-        let source = format!(
-            r#"<mathInput name="k" prefill="2"/><piecewiseFunction name="pf">{pieces}</piecewiseFunction>"#
-        );
-        let doc = load(&source).unwrap();
-        assert!(
-            (doc.diagnostics().iter()).any(|d| d.message.contains("'s pieces")),
-            "{pieces}"
-        );
-    }
+fn what_is_no_piece_is_left_out() {
     assert_eq!(at_1_and_3(r#"<number name="n">3</number>"#, "$n"), "4 4");
 }
 
@@ -106,6 +92,6 @@ fn an_extend_takes_no_pieces_of_its_own() {
     ] {
         let doc = doc(same);
         assert!(doc.diagnostics().is_empty(), "{same}");
-        assert_eq!(text(&doc, "p"), "1 NaN", "{same}");
+        assert_eq!(text(&doc, "p"), "1 ＿", "{same}");
     }
 }

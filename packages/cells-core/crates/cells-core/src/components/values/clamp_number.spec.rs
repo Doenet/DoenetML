@@ -70,7 +70,7 @@ spec! {
         doenet r#"<clampNumber name="c" upperValue="1000" parseScientificNotation>1.2E2</clampNumber>
                   <clampNumber name="d" upperValue="1000">1.2E2</clampNumber>
                   <clampNumber name="e" upperValue="10" simplify expand>(1+2)^2</clampNumber>
-                  <clampNumber name="f" upperValue="10" splitSymbols="false" functionSymbols="g">g(2)</clampNumber>
+                  <clampNumber name="f" upperValue="10" splitSymbols="false">g(2)</clampNumber>
                   <wrapNumberPeriodic name="w" upperValue="10" createIntervals createVectors>(1,2)</wrapNumberPeriodic>
                   <text name="t">$c.parseScientificNotation $w.createIntervals $w.createVectors $e.simplify $f.splitSymbols</text>"#;
         expect {

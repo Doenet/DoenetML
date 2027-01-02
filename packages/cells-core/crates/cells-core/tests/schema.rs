@@ -5,8 +5,8 @@
 //! - What the export says an element accepts is what the core accepts:
 //!   each attribute the export names, or the current core's schema names,
 //!   is loaded as `<tag attr="1"/>`, and it is accepted exactly when the
-//!   export names it. A tag that is refused written bare (an `<answer>`
-//!   with nothing to answer) can't be judged this way, and is skipped.
+//!   export names it. A tag that is refused written bare
+//!   can't be judged this way, and is skipped.
 //! - Every tag, attribute and property of the current core's schema that
 //!   the export lacks is listed in `schema-gaps.txt`, each line citing the
 //!   issue that tracks it; a listed one the export now has fails too, so
@@ -47,12 +47,15 @@ fn names(schema: &Value, key: &str) -> HashMap<String, Vec<String>> {
 /// root itself, since one written inside another is a container that
 /// reads none of the root's attributes (CORE-REQUESTS 54). For an
 /// `<option>`, one in a `<select>`, which reads how often it picks it
-/// (`selectWeight`): written where no select is, nothing reads that.
+/// (`selectWeight`): written where no select is, nothing reads that. For an
+/// `<answer>`'s video, one of the type that reads it.
 fn with_attr(tag: &str, attr: &str) -> cells_core::dast::Dast {
     if tag == "document" {
         build([Node::Element(el(tag).attr(attr, "1"))])
     } else if tag == "option" {
         document([el("select").child(el(tag).attr(attr, "1"))])
+    } else if tag == "answer" && attr.starts_with("video") {
+        document([el(tag).attr("type", "videoWatched").attr(attr, "1")])
     } else {
         document([el(tag).attr(attr, "1")])
     }

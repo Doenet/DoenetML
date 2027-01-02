@@ -22,7 +22,14 @@ import type {
     DoenetCoreWorker,
     LoadedVariant,
 } from "../coreWorkerInterface";
-import { CellsSession, provideCellsWasmModule, theCore } from "./session";
+import { DocumentClock } from "./documentClock";
+import {
+    actionResponse,
+    type CellsActionResponse,
+    CellsSession,
+    provideCellsWasmModule,
+    theCore,
+} from "./session";
 import {
     type DisplayFlags,
     type ForceFlags,
@@ -34,6 +41,7 @@ import {
     type EventBody,
     eventPayload,
     actionEvent,
+    beforeAction,
     matchEvent,
     matchesOf,
     experiencedEvent,
@@ -395,6 +403,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             this._cancelThrottle();
             const args = { variantIndex };
             const root = await this._cells.load(args?.variantIndex);
+            this._documentClock.start(this._cells.loadResult?.nextWakeAt);
             if (this._cells.unrestorable !== null) {
                 this._restore = "unrestorable";
             } else if (this._restore === "unrestorable") {
@@ -478,7 +487,20 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const before = entry ? value() : undefined;
             const matchesBefore =
                 this._cells.bridge && matchesOf(this._cells.bridge, action);
+            const props = (): Record<string, any> | undefined => {
+                const sent =
+                    this._cells.doc?.getTree().elements[action.componentIdx];
+                return sent?.kind === "component" ? sent.properties : undefined;
+            };
+            const propsBefore =
+                this._cells.bridge && this._eventsWanted()
+                    ? beforeAction(this._cells.bridge, action, props)
+                    : undefined;
             const { response, result } = this._cells.dispatch(action, current);
+            if (result) {
+                this._documentClock.next(result.nextWakeAt);
+                response.wakeIn = this._documentClock.wakeIn();
+            }
             if (entry && current() && this._cells.bridge) {
                 const event = inputEvent(this._cells.bridge, action, before, {
                     value: value(),
@@ -504,11 +526,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const midDrag = isMidDrag(action);
             if (!midDrag || submitted) this._afterTick(submitted);
             if (current() && !midDrag) {
-                const event =
-                    actionEvent(action) ??
-                    (this._cells.bridge
-                        ? matchEvent(this._cells.bridge, action, matchesBefore)
-                        : null);
+                const { bridge } = this._cells;
+                const event = bridge
+                    ? (actionEvent(bridge, action, props, propsBefore) ??
+                      matchEvent(bridge, action, matchesBefore))
+                    : null;
                 if (event) this._recordEvent(event);
             }
             return response;
@@ -518,7 +540,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /**
      * Send every event the document records to `send`, as the viewer's
      * `sendEvent` (a `Comlink.proxy` from the main thread): an
-     * `interacted` for each move of a point, a video's `played`, `watched`,
+     * `interacted` for each move of a graph object, change of a graph's
+     * view, edit of a spreadsheet and the like, a `selected` for a button
+     * pressed or a page turned, a `viewed` and a `closed` for what a reader
+     * opens and closes (`interactedEvent`), a video's `played`, `watched`,
      * `paused`, `skipped` and `completed`, a `submitted` for each answer
      * submitted (by its button, a check work, `autoSubmit` or
      * `submitAllAnswers`), a `viewed` for a solution opened, in the
@@ -787,9 +812,17 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /** The page hidden or shown again: as the current core's
-     * `handleVisibilityChange`, measuring suspends or resumes. */
+     * `handleVisibilityChange`, measuring suspends or resumes. A change of
+     * the last moment, not yet reported nor mirrored, is reported at once
+     * when it is hidden, since a hidden page can be dropped with no other
+     * word; what the throttle holds back the page hands over itself. */
     handleVisibilityChange(documentIsVisible: boolean) {
         this._visibility?.pageVisibility(documentIsVisible);
+        if (documentIsVisible) return;
+        // Behind the actions already sent.
+        return this._run(() => {
+            if (this._reportTimer !== null) this._report(false, true);
+        });
     }
 
     // --- The core API's calls (ADR 0120, migration step 6) ----------------
@@ -966,6 +999,32 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     // --- The clock (`setTime` at `nextWakeAt`, ADR 0116) -------------------
+
+    _documentClock = new DocumentClock();
+
+    /**
+     * Tell the document the time, if it needs it now: each running animation
+     * steps, whether or not it is drawn. Answered with what changed and with
+     * how long until the next call (`wakeIn`), which the viewer makes, as
+     * each action is; the first once the document is loaded.
+     */
+    advanceClock(): Promise<CellsActionResponse> {
+        return this._run(() => {
+            const time = this._documentClock.due();
+            let response: CellsActionResponse = { payload: {} };
+            if (time !== null) {
+                const result = this._cells.call("tell the time", (doc) =>
+                    doc.setTime(time),
+                );
+                this._documentClock.next(result.nextWakeAt);
+                const submitted = this._recordSubmissions(result);
+                if (result.snapshotChanged) this._afterTick(submitted);
+                response = actionResponse(result);
+            }
+            response.wakeIn = this._documentClock.wakeIn();
+            return response;
+        });
+    }
 
     /** Whether this worker keeps the document's time: for a document
      * loaded with `loadDocument`. */

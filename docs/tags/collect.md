@@ -215,12 +215,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "componentType=\"list\""'
             - 'after the load: no error at "componentType=\"numberList\""'
-    cells:
-        ref: "#4804"
-        reason: "no error for `numberList`, which gathers the list of numbers"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "componentType=\"numberList\""'
 ```
 
 ```yaml case
@@ -232,11 +226,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "3, 5, 9, 2|3, 5, 9, 2 x, 2|false" }]
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "the numbers written in a sum and the like are gathered, and no value computed"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#5975"
         reason: "what is written in a sum is gathered, not its value"
@@ -253,12 +242,6 @@ expect:
     showsOf: [{ name: p, shows: "a⟦⟧b" }]
     diagnostics: [{ level: error, marks: componentType="integer" }]
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "no error: it gathers each `<integer>`"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "componentType=\"integer\""'
     js:
         ref: "#5975"
         reason: "no error: it gathers each `<integer>`"
@@ -600,12 +583,6 @@ steps:
     expect:
       shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3, 1, 3 1, 5, 3, 7, 1, 2, 3, 1, 3, x 9"
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
     js:
         ref: "#3949, #5975"
         reason: "no info: a reader could leave something missing, and nothing says so at load; a collect goes by the tag, a math or a number"
@@ -739,15 +716,6 @@ steps:
     - { do: drag, name: "i/vector[2]", part: whole, to: [[0, 0], [1, 1]], expect: { showsOf: [{ name: p, shows: "(0,0) (4,4) (0,0) (1,1)" }] } }
     - { do: drag, name: "h/vector[1]", part: whole, to: [[1, 1], [5, 5]], expect: { showsOf: [{ name: p, shows: "(1,1) (5,5) (0,0) (1,1)" }] } }
     - { do: drag, name: "s1/vector[1]", part: whole, to: [[1, 0], [5, 4]], expect: { showsOf: [{ name: p, shows: "(1,0) (5,4) (0,0) (1,1)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5818"
-        reason: "a vector read by a reference in a sort or a shuffle is drawn as a point, with no tail"
-        fails:
-            - 'after the load: renders s/vector[1]: "s" draws 0 of kind vector'
-            - 'after the load: renders s1/vector[1]: "s1" draws 0 of kind vector'
-            - 'after the load: renders u/vector[1]: "u" draws 0 of kind vector'
-            - 'after step 5 (drag): Error: "s1/vector[1]": "s1" draws 0 of kind vector'
 ```
 
 ```yaml case

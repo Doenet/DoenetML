@@ -4,6 +4,8 @@
 //! amended). Elsewhere (a curve's `through`) such a repeat beside points
 //! is refused, naming why, not read as one point.
 
+mod common;
+
 use cells_core::testing::test_utils::load;
 
 const REPEAT: &str = r#"<math name="n">2</math><repeatForSequence name="r" from="1" to="$n" valueName="v"><point>($v,0)</point></repeatForSequence>"#;
@@ -31,13 +33,11 @@ fn a_shape_takes_points_before_and_after_a_repeat_a_value_counts() {
     }
 }
 
+/// So does a curve (#5262).
 #[test]
-fn elsewhere_a_repeat_a_value_counts_beside_points_is_refused_naming_why() {
-    let errors = errors(r#"<curve name="c" through="(2,5) $r"/>"#);
-    assert!(
-        matches!(&errors[..], [("cells-unsupported", m)] if m.contains("a repeat whose count a value gives")),
-        "{errors:?}"
-    );
+fn a_curve_takes_points_after_a_repeat_a_value_counts() {
+    let errors = errors(r#"<curve name="c" through="$r (2,5)"/>"#);
+    assert!(errors.is_empty(), "{errors:?}");
 }
 
 #[test]
@@ -68,4 +68,44 @@ fn a_copied_graph_holds_several_and_keeps_what_moves() {
     let mut doc = load(SRC).unwrap();
     doc.restore_state(&saved).unwrap();
     assert_eq!(shown(&doc), moved);
+}
+
+/// A shape over a repeat's points holds a `<label>` of its own, which is
+/// no vertex: it loads, and its label, mean and vertices read right.
+#[test]
+fn a_label_written_in_a_shape_over_a_repeat_is_no_vertex() {
+    let doc = load(&format!(
+        r#"<graph><shortDescription>g</shortDescription>{REPEAT}<polygon name="g" vertices="$r (0,6)"><label>P<m>$n</m></label></polygon><polyline name="h" vertices="$r" labelIsName/></graph>
+        <graph copy="$g" name="k"/><p name="p">$g.label $h.label $g.center $g.vertices</p>"#
+    ))
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "P\\(2\\) h (1, 2) (1, 0), (2, 0), (0, 6)"
+    );
+}
+
+/// Its reflect action moves the points it can, rigid or not, while its
+/// `allowReflection` lets it, which an extend of it follows.
+#[test]
+fn a_shape_over_a_repeat_is_reflected_while_it_may_be() {
+    for rigid in ["", "rigid"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"/><graph><shortDescription>g</shortDescription>{REPEAT}
+            <polygon name="g" vertices="$r (0,6) (5,1)" allowReflection="$b" draggable="$b" {rigid}/><polygon name="h" extend="$g"/></graph>
+            <p name="p">$g.vertices[3] $g.vertices[4]</p><p name="q">$g.allowReflection $g.draggable $h.allowReflection $h.draggable</p>
+            <callAction name="c" target="$g" actionName="reflectPolygon"/>"#
+        ))
+        .unwrap();
+        let shown = |doc: &cells_core::Document, p| doc.rendered_text(doc.resolve_path(p).unwrap());
+        assert_eq!(shown(&doc, "p"), "(0, 6) (5, 1)");
+        assert_eq!(shown(&doc, "q"), "true true true true");
+        let c = doc.resolve_path("c").unwrap();
+        doc.act(c, "callAction", &[]);
+        assert_eq!(shown(&doc, "p"), "(4, 6) (-1, 1)", "{rigid}");
+        common::set(&mut doc, "b", "value", 0.0);
+        assert_eq!(shown(&doc, "q"), "false false false false");
+        doc.act(c, "callAction", &[]);
+        assert_eq!(shown(&doc, "p"), "(4, 6) (-1, 1)", "{rigid}");
+    }
 }

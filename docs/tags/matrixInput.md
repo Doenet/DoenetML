@@ -429,6 +429,13 @@ steps:
                       ],
               },
       }
+expectedFailures:
+    cells:
+        ref: "#5180"
+        reason: "an info at what a reader can clear, which DIAGNOSTICS-2.9 asks for and the case doesn't list"
+        fails:
+            - 'unexpected info cells-setting-default at "numRows=\"$n\""'
+            - 'unexpected info cells-setting-default at "numColumns=\"$m\""'
 ```
 
 ## Bound to a value
@@ -792,11 +799,6 @@ expectedFailures:
         reason: "no info at load"
         fails:
             - 'no info at "<matrixInput name=\"mi\">$M</matrixInput>"'
-    cells:
-        ref: "#5249"
-        reason: "no info at load"
-        fails:
-            - 'no info at "<matrixInput name=\"mi\">$M</matrixInput>"'
 ```
 
 ```yaml case
@@ -813,14 +815,6 @@ expectedFailures:
         reason: "a value typed in the box leaves NaN"
         fails:
             - 'after step 1 (typeMath): p shows'
-    cells:
-        ref: "#4937"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"m\"'
-            - 'after the load: unexpected error doenet-e0104 at "$n"'
-            - 'after step 1 (typeMath): Error: can''t type into'
 ```
 
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
@@ -856,12 +850,6 @@ expectedFailures:
             - 'no info at "<matrixInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'no info at "<matrixInput name=\"mm\" bindValueTo=\"$M\"/>"'
             - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
-    cells:
-        ref: "#5249"
-        reason: "no info at the input, at load"
-        fails:
-            - 'no info at "<matrixInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'no info at "<matrixInput name=\"mm\" bindValueTo=\"$M\"/>"'
 ```
 
 ```yaml case
@@ -882,12 +870,6 @@ expectedFailures:
             - 'after the load: renders b: sizeControls'
             - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
             - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
-    cells:
-        ref: "#5249"
-        reason: "no info at the input, at load"
-        fails:
-            - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
-            - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
 ```
 
 ```yaml case
@@ -898,14 +880,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & 2 \end{bmatrix}' }] }
 steps:
     - { do: typeMath, name: m, box: [1, 2], value: "7", expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & 7 \end{bmatrix}' }] } }
-expectedFailures:
-    cells:
-        ref: "#4937"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"m\"'
-            - 'after step 1 (typeMath): Error: can''t type into'
 ```
 
 ## Reading what is typed

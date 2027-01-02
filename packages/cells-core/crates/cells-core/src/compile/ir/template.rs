@@ -41,9 +41,12 @@ pub(crate) enum Body {
     Repeat {
         template: TemplateId,
     },
-    /// A `<collect>`, of the type it collects.
+    /// A `<collect>`, of the type its items are; with `numbers`, a collect
+    /// of numbers, whose items are maths: each number, and each math while
+    /// its value is a number (VALUES-1.8).
     Collect {
         component_type: ComponentType,
+        numbers: bool,
     },
     /// A `<conditionalContent>` or `<select>`.
     Choice(ChoiceId),
@@ -200,6 +203,15 @@ impl Elem {
     /// otherwise.
     pub(crate) fn source(&self) -> NodeId {
         self.made_of.as_ref().map_or(NodeId::NONE, |m| m.source)
+    }
+
+    /// The node the element is made from: its [`source`](Self::source)
+    /// where it is made again from another's DoenetML, else its own.
+    pub(crate) fn made_from(&self) -> NodeId {
+        match self.source() {
+            NodeId::NONE => self.node,
+            source => source,
+        }
     }
 
     /// For a copy of a copy, the elements of the copies between it and
@@ -584,11 +596,17 @@ pub(crate) const COUPLED_SETTINGS: [(&str, &str); 2] = [
 /// The props of an answer, and of what may hold answers, that a copy made
 /// whole has from where it sits rather than from its referent, unless its
 /// source writes them (INHERITANCE-1.5; `correctness_where_shown`).
-pub(crate) const PLACED_SETTINGS: [&str; 4] = [
+pub(crate) const PLACED_SETTINGS: [&str; 8] = [
     "showCorrectness",
     "colorCorrectness",
     "colorCorrectnessWritten",
     "submitLabel",
+    // Where its place sets another limit than its source's
+    // (`attempts_where_shown`, #3221).
+    "maxNumAttempts",
+    "numAttemptsLeft",
+    "closed",
+    "disableAfterCorrect",
 ];
 
 /// The display props of a copy made whole from its referent
@@ -869,31 +887,104 @@ impl Template {
         self.view().plan(e)
     }
 
-    /// Where a graph `e` keeps the anchor of the value the `$ref` child
-    /// written at `node` makes: the port of its `valueAnchors` and the
-    /// place (from 1) in it, none where it keeps none. The place is the
-    /// child's among those of every graph of the template, so an extend of
-    /// a graph, which draws the source's children by the source's list
-    /// beside its own, gives no two one place.
-    pub(crate) fn value_anchor(&self, e: ElemId, node: NodeId) -> Option<(usize, usize)> {
+    /// The port of the `valueAnchors` a graph `e` keeps; none where it
+    /// keeps none.
+    pub(crate) fn value_anchors(&self, e: ElemId) -> Option<usize> {
         let list = self.row(e).component_type.prop_index("valueAnchors")?;
-        if matches!(
+        let kept = !matches!(
             self.plan(e).props.get(list),
             None | Some(Source::Leaf(Leaf::Const(_)))
-        ) {
+        );
+        kept.then_some(list)
+    }
+}
+
+/// The graph that keeps where the value `child`, a `$ref` child of template
+/// `t`, makes is drawn: the one it is in, directly or in groups and
+/// conditionals of it, each of which is there once, or in repeats of it,
+/// whose every iteration has one.
+pub(crate) fn graph_of_value<'a>(
+    outlined: impl Fn(TemplateId) -> &'a Outlined,
+    mut t: TemplateId,
+    child: &RefChild,
+) -> Option<(TemplateId, ElemId)> {
+    let mut at = child.owner;
+    loop {
+        let e = match at.filter(|&e| e != ROOT_SCOPE) {
+            Some(e) => e,
+            None => {
+                let (up, e) = outlined(t).parent?;
+                t = up;
+                e
+            }
+        };
+        let elem = &outlined(t).elems[e.index()];
+        if elem.component_type.prop_index("valueAnchors").is_some() {
+            return Some((t, e));
+        }
+        if matches!(elem.body, Body::Repeat { .. }) && elem.component_type.repeats_values() {
+        } else if !elem.component_type.holds_values_once() {
             return None;
         }
-        let in_graph = |owner: ElemId| {
-            self.row(owner)
-                .component_type
-                .prop_index("valueAnchors")
-                .is_some()
-        };
-        let k = (self.ref_children.iter())
-            .filter(|child| child.owner.is_some_and(in_graph))
-            .position(|child| child.node == node)?;
-        Some((list, k + 1))
+        at = Some(elem.name_scope).filter(|&up| up != e);
     }
+}
+
+/// Whether reference `child` of template `t` makes a value where it is: it
+/// names a property or an entry, or the item or the index of an iteration it
+/// is in (`$v`), which no source writes.
+pub(crate) fn makes_a_value<'t>(
+    outlined: impl Fn(TemplateId) -> &'t Outlined,
+    t: TemplateId,
+    child: &RefChild,
+    dast: &crate::dast::Dast,
+) -> bool {
+    if child.makes_a_value(dast) {
+        return true;
+    }
+    let &[name] = dast.macro_path(child.node) else {
+        return false;
+    };
+    let mut at = Some(t);
+    while let Some(t) = at {
+        let tpl = outlined(t);
+        if (tpl.elems.iter()).any(|e| e.node == NodeId::NONE && e.name == name) {
+            return true;
+        }
+        at = tpl.parent.map(|(up, _)| up);
+    }
+    false
+}
+
+/// The place (from 1) of each value a reference makes in a graph in the
+/// graph's `valueAnchors`, by the reference, of which each copy of what
+/// holds it has its own ([`graph_of_value`]). They are counted over every
+/// graph of the document, so an extend of a graph, which draws the source's
+/// children by the source's list beside its own, gives no two one place.
+pub(crate) fn value_places(
+    templates: &[Outlined],
+    tables: &[Tables],
+    dast: &crate::dast::Dast,
+) -> HashMap<RefId, u32> {
+    let mut places = HashMap::default();
+    for (t, (tpl, tables)) in templates.iter().zip(tables).enumerate() {
+        for (child, plan) in tpl.ref_children.iter().zip(&tables.ref_child_plans) {
+            if let RefChildPlan::Ref(p) = plan
+                && makes_a_value(
+                    |t| &templates[t.index()],
+                    TemplateId::from_index(t),
+                    child,
+                    dast,
+                )
+                && graph_of_value(|t| &templates[t.index()], TemplateId::from_index(t), child)
+                    .is_some()
+            {
+                let next = places.len() as u32 + 1;
+                places.entry(*p).or_insert(next);
+            }
+        }
+    }
+    places
 }
 
 /// What the check makes of a template: what it found of each port, by

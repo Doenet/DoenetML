@@ -16,7 +16,7 @@ import {
 import { onDrag, type Position } from "./jsxgraph/drag-object";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
-import { isHeld, type StyleProps } from "./jsxgraph/style";
+import { isHeld, showHandlesOver, type StyleProps } from "./jsxgraph/style";
 import { useCoreAction } from "./_core-action";
 
 type PolygonData = {
@@ -46,13 +46,7 @@ type PolygonData = {
 export const PolygonInGraph: BasicComponent<PolygonData> = ({
     node,
     htmlId,
-}) => (
-    <>
-        <Shape node={node} closed actionName="movePolygon" />
-        {/* Its anchor, as in production: the board draws the rest. */}
-        <span id={htmlId} />
-    </>
-);
+}) => <Shape node={node} closed actionName="movePolygon" htmlId={htmlId} />;
 
 /**
  * A polyline that is a shape (ADR 0075): a polygon that is not closed,
@@ -62,20 +56,24 @@ export const OpenPolygonInGraph: BasicComponent<PolygonData> = ({
     node,
     htmlId,
 }) => (
-    <>
-        <Shape node={node} closed={false} actionName="movePolyline" />
-        <span id={htmlId} />
-    </>
+    <Shape
+        node={node}
+        closed={false}
+        actionName="movePolyline"
+        htmlId={htmlId}
+    />
 );
 
 function Shape({
     node,
     closed,
     actionName,
+    htmlId,
 }: {
     node: React.ComponentProps<BasicComponent<PolygonData>>["node"];
     closed: boolean;
     actionName: "movePolygon" | "movePolyline";
+    htmlId?: string;
 }) {
     const board = React.useContext(GraphContext);
     const send = useCoreAction(node.name, node.data.id);
@@ -90,7 +88,7 @@ function Shape({
     );
     const vertexType = closed ? "polygon" : "polyline";
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ numericalVertices: v }) => isPoints(v) && v.length > 0,
         remake: `${isPoints(numericalVertices) ? numericalVertices.length : 0} ${withLines}`,
@@ -123,6 +121,7 @@ function Shape({
             borders.forEach((border, i) =>
                 onDrag(border, vertices, resync, moveAll, i),
             );
+            showHandlesOver(polygon, vertices, resync);
             const addClicked = sendClicked(
                 [polygon],
                 send,
@@ -232,7 +231,8 @@ function Shape({
             color: LINE_COLOR,
         },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} ref={anchor} />;
 }
 
 /** What carries an open polygon's label: a curve through its vertices, not

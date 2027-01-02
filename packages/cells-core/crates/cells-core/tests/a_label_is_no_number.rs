@@ -39,10 +39,6 @@ fn a_label_in_a_number_or_a_math_is_a_blank_with_an_error() {
 #[test]
 fn an_operator_and_a_function_read_no_label() {
     for (content, want) in [
-        ("<sum>$k 1</sum>", "＿ + 1"),
-        ("<mean>$k 1</mean>", "(＿ + 1)/2"),
-        ("<max>$k 1</max>", "max(＿, 1)"),
-        ("<sum>$g 1</sum>", "＿ + 1"),
         ("<abs>$k</abs>", "|＿|"),
         ("<round>$k</round>", "＿"),
         ("$$f($k)", "＿²"),
@@ -62,7 +58,6 @@ fn a_label_among_a_list_of_numbers_is_a_blank_entry() {
     for (content, want) in [
         (r#"<point xs="$k 1"/>"#, "(＿, 1)"),
         (r#"<vector xs="$k 1"/>"#, "(＿, 1)"),
-        ("<matrix><row>$k 1</row></matrix>", "[[＿, 1]]"),
         (r#"<tally categories="$k 1">1 3</tally>"#, "0, 1"),
         (r#"<isBetween limits="$k 5">4</isBetween>"#, "false"),
         (r#"<indexOf target="$k">1 3</indexOf>"#, "0"),
@@ -195,4 +190,28 @@ fn a_label_a_case_shows_compares_as_a_text() {
         shown(&format!("<boolean>$cc</boolean>{cc}")),
         ("false".into(), 1)
     );
+}
+
+/// As a list of numbers is the error (LISTS-2.8): it shows nothing.
+#[test]
+fn a_label_among_the_items_of_an_operator_or_a_row_is_an_error_at_it() {
+    for content in [
+        "<sum>$k 1</sum>",
+        "<sum>$g 1</sum>",
+        "<mean>$k 1</mean>",
+        "<max>$k 1</max>",
+        "<matrix><row>$k 1</row></matrix>",
+        "<matrix><column>$k 1</column></matrix>",
+    ] {
+        let doc = load(&format!(
+            r#"<label name="k">3</label><setup><group name="g"><label>4</label></group></setup><p name="q">{content}</p>"#
+        ))
+        .unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .map(|d| d.code.to_string())
+            .collect();
+        assert_eq!(errors, ["doenet-e0076"], "{content}");
+        assert_eq!(common::text(&doc, "q"), "", "{content}");
+    }
 }

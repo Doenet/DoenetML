@@ -456,13 +456,6 @@ expect:
         - { level: warning, marks: vAlign="top" }
         - { level: warning, marks: width="25%" }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "width=\"20%\""'
-            - 'after the load: no warning at "vAlign=\"top\""'
-            - 'after the load: no warning at "width=\"25%\""'
     js:
         ref: "#5984"
         reason: "no warning"
@@ -732,15 +725,6 @@ expectedFailures:
             - "after the load: renders s: margins"
             - 'after the load: no error at "width=\"30px\""'
             - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"s\" width=\"30px\"><p>a</p><p>b</p></sideBySide>"'
-    cells:
-        ref: "#5284"
-        reason: "a warning at the tag, and the width is read as a percentage"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s: widths"
-            - "after the load: renders s: margins"
-            - 'after the load: no error at "width=\"30px\""'
-            - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"s\" width=\"30px\"><p>a</p><p>b</p></sideBySide>"'
 ```
 
 ```yaml case
@@ -755,12 +739,6 @@ expect:
     diagnostics: [{ level: error, marks: width="50px" }]
 expectedFailures:
     js:
-        ref: "#5284"
-        reason: "a warning at the tag, and the width is read as a percentage"
-        fails:
-            - 'after the load: no error at "width=\"50px\""'
-            - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"c\" width=\"50px\"><p>x</p></sideBySide>"'
-    cells:
         ref: "#5284"
         reason: "a warning at the tag, and the width is read as a percentage"
         fails:

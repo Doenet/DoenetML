@@ -9,7 +9,7 @@ use crate::compile::*;
 impl SourceReader<'_> {
     /// The DoenetML of element `n`'s children as the current core's
     /// `requestComponentDoenetML` shows it: as written, or each written
-    /// back ([`Self::write_doenetml`]), a leading line break and a
+    /// back ([`write_doenetml`]), a leading line break and a
     /// trailing one (with the spaces after it) dropped, and the indent
     /// every line after the first shares taken off every line.
     pub(in crate::compile) fn children_doenetml(&self, n: NodeId) -> String {
@@ -19,56 +19,81 @@ impl SourceReader<'_> {
         let nodes = self.dast.children(n);
         let mut text = String::new();
         for &n in nodes {
-            self.write_doenetml(n, &mut text);
+            write_doenetml(self.dast, n, &mut text);
         }
         dedent(&text)
     }
+}
 
-    /// Node `n` written as DoenetML into `out`: text as it is, a reference
-    /// with its `$`, an element as a tag with its attributes in double
-    /// quotes (an attribute with no value bare), `<tag />` with no
-    /// children. What the normalizer changed (a sugar's expansion, a name
-    /// it made) is written as it left it; a comment it removed is gone.
-    fn write_doenetml(&self, n: NodeId, out: &mut String) {
-        let d = self.dast;
-        match d.kind(n) {
-            NodeKind::Text => out.push_str(d.str(n)),
-            NodeKind::Macro => {
-                out.push('$');
-                out.push_str(&d.macro_written(n));
-            }
-            NodeKind::Other => {}
-            // What the normalizer made that the author never wrote: a
-            // `<graph>`'s `_dynamicChildren`, a `<repeat>`'s `_repeatSetup`.
-            NodeKind::Element if d.str(n).starts_with('_') => {}
-            NodeKind::Element => {
-                out.push('<');
-                out.push_str(d.str(n));
-                for a in d.attrs(n) {
-                    out.push(' ');
-                    out.push_str(d.attr_name(a));
-                    let value = d.attr_children(a);
-                    if !value.is_empty() {
-                        out.push_str("=\"");
-                        for &c in value {
-                            self.write_doenetml(c, out);
-                        }
-                        out.push('"');
+/// The DoenetML element `n` is written as (PROPERTIES-2.3): the source the
+/// host gives ([`Dast::written`]), else written back ([`write_doenetml`]),
+/// the indentation its lines after the first share taken off them.
+pub(crate) fn written_doenetml(d: &Dast, n: NodeId) -> String {
+    let text = d.written(n).unwrap_or_else(|| {
+        let mut text = String::new();
+        write_doenetml(d, n, &mut text);
+        text
+    });
+    let Some((first, rest)) = text.split_once('\n') else {
+        return text;
+    };
+    let blank = |c: char| c == ' ' || c == '\t';
+    let shared = (rest.split('\n').filter(|l| !l.trim().is_empty()))
+        .map(|l| l.len() - l.trim_start_matches(blank).len())
+        .min()
+        .unwrap_or(0);
+    let mut out = first.to_string();
+    for line in rest.split('\n') {
+        let own = line.len() - line.trim_start_matches(blank).len();
+        out.push('\n');
+        out.push_str(&line[shared.min(own)..]);
+    }
+    out
+}
+
+/// Node `n` written as DoenetML into `out`: text as it is, a reference
+/// with its `$`, an element as a tag with its attributes in double
+/// quotes (an attribute with no value bare), `<tag />` with no
+/// children. What the normalizer changed (a sugar's expansion, a name
+/// it made) is written as it left it; a comment it removed is gone.
+fn write_doenetml(d: &Dast, n: NodeId, out: &mut String) {
+    match d.kind(n) {
+        NodeKind::Text => out.push_str(d.str(n)),
+        NodeKind::Macro => {
+            out.push('$');
+            out.push_str(&d.macro_written(n));
+        }
+        NodeKind::Other => {}
+        // What the normalizer made that the author never wrote: a
+        // `<graph>`'s `_dynamicChildren`, a `<repeat>`'s `_repeatSetup`.
+        NodeKind::Element if d.str(n).starts_with('_') => {}
+        NodeKind::Element => {
+            out.push('<');
+            out.push_str(d.str(n));
+            for a in d.attrs(n) {
+                out.push(' ');
+                out.push_str(d.attr_name(a));
+                let value = d.attr_children(a);
+                if !value.is_empty() {
+                    out.push_str("=\"");
+                    for &c in value {
+                        write_doenetml(d, c, out);
                     }
+                    out.push('"');
                 }
-                let children = d.children(n);
-                if children.is_empty() {
-                    out.push_str(" />");
-                    return;
-                }
-                out.push('>');
-                for &c in children {
-                    self.write_doenetml(c, out);
-                }
-                out.push_str("</");
-                out.push_str(d.str(n));
-                out.push('>');
             }
+            let children = d.children(n);
+            if children.is_empty() {
+                out.push_str(" />");
+                return;
+            }
+            out.push('>');
+            for &c in children {
+                write_doenetml(d, c, out);
+            }
+            out.push_str("</");
+            out.push_str(d.str(n));
+            out.push('>');
         }
     }
 }

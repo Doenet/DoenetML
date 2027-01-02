@@ -21,7 +21,9 @@ mod permission;
 #[cfg(feature = "testing")]
 pub use read::unkept;
 pub(crate) mod read;
+mod refine;
 mod rest;
+mod sampler;
 mod submission;
 mod tree;
 mod values;
@@ -91,6 +93,10 @@ struct Boxes {
     after: Vec<usize>,
 }
 
+/// The host's words in the language of each document in the document, by its
+/// `lang` in lower case (#5574).
+pub type NestedWords = std::collections::HashMap<String, std::collections::HashMap<String, String>>;
+
 /// What a viewer was sent of a document, and how to send what changed.
 #[derive(Debug, Default)]
 pub struct View {
@@ -98,6 +104,8 @@ pub struct View {
     /// The host's words in the document's language, by tag: a division's
     /// label, a solution's toggle. Empty in English.
     words: Rc<std::collections::HashMap<String, String>>,
+    /// Those of the documents in it; empty where none writes a language.
+    nested_words: HashMap<String, Rc<std::collections::HashMap<String, String>>>,
     /// Element id by stable component key, for the life of the document.
     id_by_key: HashMap<String, u32>,
     /// This build's component of each element id, and the reverse
@@ -148,6 +156,13 @@ pub struct View {
     typed_changed: Vec<CompIdx>,
 }
 
+/// Whether what the view draws of `p` has no place for its child `child`:
+/// it draws no children, or not that one.
+fn draws_without(doc: &Document, p: CompIdx, child: CompIdx) -> bool {
+    elements::contract(doc.component_type(p))
+        .is_some_and(|k| k.no_children || k.only_children.is_some_and(|keep| !keep(doc, child)))
+}
+
 impl View {
     /// A view of `doc` under the host's `flags`, with `words`, the
     /// document's language's words by tag (`CellsWords.bridge`).
@@ -176,6 +191,30 @@ impl View {
         view.read_diagnostics(doc);
         view.assign_ids(doc);
         view
+    }
+
+    /// Take the words of the documents in the document.
+    pub fn set_nested_words(&mut self, words: NestedWords) {
+        self.nested_words = words.into_iter().map(|(l, w)| (l, Rc::new(w))).collect();
+    }
+
+    /// The words of the document component `c` is in.
+    fn words_at(
+        &self,
+        doc: &Document,
+        c: CompIdx,
+    ) -> Rc<std::collections::HashMap<String, String>> {
+        if self.nested_words.is_empty() {
+            return self.words.clone();
+        }
+        let mut at = Some(c);
+        while let Some(k) = at {
+            if let Some(words) = (doc.nested_lang(k)).and_then(|l| self.nested_words.get(&l)) {
+                return words.clone();
+            }
+            at = doc.parent(k);
+        }
+        self.words.clone()
     }
 
     /// The flags the view applies.
@@ -219,6 +258,7 @@ impl View {
         doc: &Document,
         flags: DisplayFlags,
         words: std::collections::HashMap<String, String>,
+        nested_words: NestedWords,
         c: CompIdx,
         in_graph: bool,
     ) -> (Tree, BTreeMap<u32, u32>) {
@@ -227,6 +267,7 @@ impl View {
             words: Rc::new(words),
             ..View::default()
         };
+        view.set_nested_words(nested_words);
         view.read_diagnostics(doc);
         view.assign_ids_from(doc, c, format!("site:{}", c.index()));
         view.describe_tree(doc, c, in_graph);
@@ -432,14 +473,14 @@ impl View {
     /// boxes follow it (`refused_inside`).
     fn drawn_by(&self, doc: &Document, k: CompIdx) -> Option<u32> {
         let mut found = None;
-        let mut up = doc.parent(k);
-        while let Some(p) = up {
-            if elements::contract(doc.component_type(p)).is_some_and(|k| k.no_children) {
+        let mut child = k;
+        while let Some(p) = doc.parent(child) {
+            if draws_without(doc, p, child) {
                 found = None;
             } else if found.is_none() {
                 found = self.id_of(p).filter(|id| self.sent.contains_key(id));
             }
-            up = doc.parent(p);
+            child = p;
         }
         found
     }
@@ -459,19 +500,21 @@ impl View {
             if b.diagnostic >= self.diagnostics.len() {
                 continue;
             }
-            if let Some(node) = self.diagnostics[b.diagnostic].node {
+            if let Some(node) = self.diagnostics[b.diagnostic].node
+                && !b.beside
+            {
                 self.boxed_elsewhere.insert(node);
             }
-            // Inside a tag the view draws with no children (an operator
-            // drawn as its value, a matrix as its math): after the
-            // outermost, where it is seen (DIAGNOSTICS-1.2, #5380).
+            // Inside a tag the view draws without it (an operator drawn as
+            // its value, a matrix as its math, an `<m>` as its LaTeX): after
+            // the outermost, where it is seen (DIAGNOSTICS-1.2, #5380).
             let (mut at_comp, mut place) = (b.at, b.place);
-            let mut up = doc.parent(b.at);
-            while let Some(p) = up {
-                if elements::contract(doc.component_type(p)).is_some_and(|k| k.no_children) {
+            let mut child = b.at;
+            while let Some(p) = doc.parent(child) {
+                if draws_without(doc, p, child) {
                     (at_comp, place) = (p, BoxPlace::After);
                 }
-                up = doc.parent(p);
+                child = p;
             }
             let at = self.boxes.entry(at_comp).or_default();
             match place {

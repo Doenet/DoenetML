@@ -7,8 +7,9 @@
 //! reference to one is built ([`StyleTexts::of`]); which of them a
 //! component shows is picked as the document runs, by its `styleNumber`
 //! cell (`SymKind::StyleText`), so a `styleNumber` that changes changes
-//! them. They are in English, in the light theme: the core holds no
-//! translated text, and the host gives no words for them yet.
+//! them. They are in the light theme, and in English, as the core holds no
+//! translated text; in another language the host renders each one picked,
+//! from the words it is made of ([`crate::words`], #2983).
 
 use super::{Key, Style};
 use crate::components::ComponentType;
@@ -67,18 +68,27 @@ pub(crate) struct StyleTexts {
     cycle: u32,
     filled: bool,
     texts: Vec<String>,
+    /// What each of `texts` describes, for the host to render in the
+    /// document's language ([`request`]); None in English.
+    requests: Option<Vec<String>>,
+    /// Which of the host's words they are rendered in.
+    language: u16,
+    /// Whether it is one text, no style's ([`StyleTexts::fixed`]).
+    fixed: bool,
 }
 
 impl StyleTexts {
     /// The words of `prop` of a component of type `ty` in the scope at
     /// node `at` of `tables`, with the style attributes `over` it writes
-    /// over its style.
+    /// over its style; `localized` when the host renders them, in which
+    /// of its languages ([`crate::Words::at`]).
     pub(crate) fn of(
         tables: &super::StyleTables,
         at: crate::dast::NodeId,
         over: Style,
         prop: StyleProp,
         ty: ComponentType,
+        localized: Option<u16>,
     ) -> Self {
         let fallback;
         let scope = match tables.scope(at) {
@@ -92,6 +102,7 @@ impl StyleTexts {
         let (kind, noun) = kind_of(ty).unwrap_or((Kind::Stroke, ""));
         let (filled, _) = reads(ty, prop);
         let mut texts = Vec::new();
+        let mut requests = localized.map(|_| Vec::new());
         let numbers = (0..=max).map(f64::from).chain([f64::NAN]);
         for n in numbers {
             let mut style = scope.style(n);
@@ -102,6 +113,9 @@ impl StyleTexts {
                 &[false][..]
             } {
                 texts.push(describe(&style, prop, kind, noun, *f));
+                if let Some(requests) = &mut requests {
+                    requests.push(request(&style, prop, kind, noun, *f));
+                }
             }
         }
         StyleTexts {
@@ -113,18 +127,59 @@ impl StyleTexts {
             cycle,
             filled,
             texts,
+            requests,
+            language: localized.unwrap_or(0),
+            fixed: false,
+        }
+    }
+
+    /// One text whatever the style: a component's `doenetML`.
+    pub(crate) fn fixed(ty: ComponentType, text: String) -> Self {
+        StyleTexts {
+            scope: crate::dast::Dast::ROOT,
+            over: Style::default(),
+            prop: StyleProp::TextColor,
+            ty,
+            max: 0,
+            cycle: 0,
+            filled: false,
+            texts: vec![text],
+            requests: None,
+            language: 0,
+            fixed: true,
         }
     }
 
     /// The same words made from `tables`, a reader's styles over the
     /// author's (`Document::set_style_overrides`).
     pub(crate) fn remade(&self, tables: &super::StyleTables) -> Self {
-        StyleTexts::of(tables, self.scope, self.over.clone(), self.prop, self.ty)
+        if self.fixed {
+            return self.clone();
+        }
+        let localized = self.requests.as_ref().map(|_| self.language);
+        StyleTexts::of(
+            tables,
+            self.scope,
+            self.over.clone(),
+            self.prop,
+            self.ty,
+            localized,
+        )
     }
 
     /// The words for style number `n`, `filled` where they tell it, a
-    /// regular polygon's `sides` in their place.
-    pub(crate) fn pick(&self, n: f64, filled: bool, sides: f64) -> String {
+    /// regular polygon's `sides` in their place; in the document's language
+    /// where the host gives its `words`.
+    pub(crate) fn pick(
+        &self,
+        n: f64,
+        filled: bool,
+        sides: f64,
+        words: Option<&crate::Words>,
+    ) -> String {
+        if self.fixed {
+            return self.texts[0].clone();
+        }
         let default = self.max as usize + 1;
         let at = if n == 0.0 {
             0
@@ -147,7 +202,13 @@ impl StyleTexts {
         } else {
             at
         };
-        let text = &self.texts[at.min(self.texts.len() - 1)];
+        let at = at.min(self.texts.len() - 1);
+        if let (Some(requests), Some(words)) = (&self.requests, words)
+            && let Some(text) = words.at(self.language).describe(&requests[at], sides)
+        {
+            return text;
+        }
+        let text = &self.texts[at];
         if text.contains(SIDES) {
             let count = if sides.is_finite() && sides.fract() == 0.0 {
                 format!("{sides}")
@@ -182,6 +243,46 @@ fn prop_reads_filled(prop: StyleProp) -> bool {
             | StyleProp::StyleDescriptionWithNoun
             | StyleProp::FillStyleDescription
     )
+}
+
+/// What the host renders `prop` from, of a type described as `kind` whose
+/// noun is `noun`, as JSON ([`crate::words::Describe`]): the names of the
+/// prop, the kind and the noun are `@doenet/utils`' (`styleDescriptions`).
+fn request(style: &Style, prop: StyleProp, kind: Kind, noun: &str, filled: bool) -> String {
+    let prop = match prop {
+        StyleProp::TextColor => "textColor",
+        StyleProp::BackgroundColor => "backgroundColor",
+        StyleProp::TextStyleDescription => "textStyleDescription",
+        StyleProp::StyleDescription => "styleDescription",
+        StyleProp::StyleDescriptionWithNoun => "styleDescriptionWithNoun",
+        StyleProp::BorderStyleDescription => "borderStyleDescription",
+        StyleProp::FillStyleDescription => "fillStyleDescription",
+    };
+    let kind = match kind {
+        Kind::Stroke => "stroke",
+        Kind::Marker => "marker",
+        Kind::ClosedShape => "closedShape",
+        Kind::Region => "region",
+    };
+    let word = |k: Key| style.text(k).unwrap_or("");
+    serde_json::json!({
+        "prop": prop,
+        "kind": kind,
+        "noun": noun.replace(' ', "-"),
+        "filled": filled,
+        "words": {
+            "lineWidthWord": word(Key::LineWidthWord),
+            "lineStyleWord": word(Key::LineStyleWord),
+            "lineColorWord": word(Key::LineColorWord),
+            "markerStyleWord": word(Key::MarkerStyleWord),
+            "markerColorWord": word(Key::MarkerColorWord),
+            "fillStyleWord": word(Key::FillStyleWord),
+            "fillColorWord": word(Key::FillColorWord),
+            "textColorWord": word(Key::TextColorWord),
+            "backgroundColorWord": word(Key::BackgroundColorWord),
+        },
+    })
+    .to_string()
 }
 
 /// The words `style` gives for `prop` of a type described as `kind`,

@@ -735,27 +735,6 @@ steps:
     - do: submit
       name: ans
       expect: { shows: "[answer] «a»«b»«c»«d»«e» «a»«b»«c»«d»«e» | «a» | «b» | «c» | «d» | «e» | | «a» | «b» | «c» | «d» | «e» |" }
-expectedFailures:
-    cells:
-        ref: "#3767"
-        reason: "one of the components a shuffle orders is not shown by an index"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "$sh2['
-            - 'after the load: unexpected error cells-unsupported at "$sh['
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$sh2['
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$sh['
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported at "$sh2['
-            - 'after step 2 (submit): unexpected error cells-unsupported at "$sh['
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$sh2['
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$sh['
-            - 'after step 4 (submit): unexpected error cells-unsupported at "$sh2['
-            - 'after step 4 (submit): unexpected error cells-unsupported at "$sh['
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$sh2['
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$sh['
-            - "after step 6 (submit): shows"
-            - 'after step 6 (submit): unexpected error cells-unsupported at "$sh2['
-            - 'after step 6 (submit): unexpected error cells-unsupported at "$sh['
 ```
 
 Each of `«a»` to `«e»` is one item shown, `A`, `B`, `C` or `good` (one of them a `<group>` holding
@@ -859,13 +838,6 @@ steps:
       expect:
           showsOf: [{ name: one, shows: good job! }, { name: all, shows: good job! }, { name: extended, shows: good job! }]
           renders: { one: { feedbacksDrawn: 1 }, all: { feedbacksDrawn: 1 }, extended: { feedbacksDrawn: 1 } }
-expectedFailures:
-    cells:
-        ref: "#5936"
-        reason: "a reference to a feedback shows its text with no box"
-        fails:
-            - 'after step 2 (submit): renders one: feedbacksDrawn'
-            - 'after step 2 (submit): renders all: feedbacksDrawn'
 ```
 
 ```yaml case
@@ -1031,12 +1003,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$ans.feedbacks[1]"'
-    cells:
-        ref: "#5936"
-        reason: "a reference to a feedback shows its text with no box"
-        fails:
-            - 'after step 2 (submit): renders all: feedbacksDrawn'
-            - 'after step 2 (submit): renders first: feedbacksDrawn'
 ```
 
 ### feedback.codes: `feedbackCodes` names texts given by `<feedbackDefinition>`s or built in

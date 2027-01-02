@@ -338,7 +338,10 @@ fn census() {
     // A circle's radius that names a math is the math where it gives no
     // number, as a coordinate is (PROPERTIES-1.3): 1 more instruction,
     // live, and the live cap to 255 (parity first, #4057).
-    assert!(golden[0] <= 255 && golden[1] == 654, "{golden:?}");
+    // A condition's `and` and `or` read whether each side holds themselves,
+    // with no instruction a side for it (#3208): 11 fewer, all live, and the
+    // live cap to 244.
+    assert!(golden[0] <= 244 && golden[1] == 643, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

@@ -36,3 +36,19 @@ fn a_point_written_with_blank_coordinates_shows_them() {
     assert_eq!(text(&doc, "p"), "(＿, ＿)|(＿, ＿)|(＿, ＿)");
     assert_eq!(text(&doc, "q"), "(＿, 1)");
 }
+
+/// A reference in a graph to a point or a vector in error draws nothing,
+/// also where nothing else of the document holds what its place would be
+/// read from, which stopped the load (#5833).
+#[test]
+fn a_reference_in_a_graph_to_a_point_in_error_draws_nothing() {
+    for src in [
+        r#"<p><point name="P">1, 2</point></p><graph name="g">$P</graph>"#,
+        r#"<graph name="g">$P $P</graph><p><vector name="P">1, 2</vector></p>"#,
+        r#"<p><point name="P">1, 2</point></p><graph name="g"><group>$P</group><point name="Q">(3,4)</point></graph><p name="p">$Q</p>"#,
+    ] {
+        for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+            assert_eq!(reference::check(&doc), None, "{src}");
+        }
+    }
+}

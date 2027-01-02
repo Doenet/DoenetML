@@ -50,3 +50,58 @@ fn a_parsons_naming_an_answer_with_for_answer_is_its_response() {
     );
     assert_eq!(run(&src), SEEN);
 }
+
+/// Beside an input of a text, boolean or choice answer too: both are
+/// responses, in the order written, each recorded once, and the answer is
+/// graded as without it.
+#[test]
+fn a_parsons_beside_an_input_of_any_type_is_a_response() {
+    let parsons = P.replace("FOR", "");
+    let choices = r#"<choice credit="1">x</choice><choice>z</choice>"#;
+    for (attrs, input, check, credit) in [
+        (
+            r#" type="text""#,
+            r#"<textInput name="i" prefill="h"/>"#,
+            "<award>h</award>",
+            "1",
+        ),
+        ("", r#"<textInput name="i" prefill="h"/>"#, "", "0"),
+        (
+            r#" type="boolean""#,
+            r#"<booleanInput name="i" prefill="true"/>"#,
+            "<award><when>$i</when></award>",
+            "1",
+        ),
+        (
+            "",
+            &format!(r#"<choiceInput name="i" preselectChoice="1">{choices}</choiceInput>"#),
+            "",
+            "1",
+        ),
+    ] {
+        let value = match input {
+            i if i.contains("text") => "h",
+            i if i.contains("boolean") => "true",
+            _ => "x",
+        };
+        for (inside, seen) in [
+            (format!("{input}{parsons}"), format!("{value}, 1, 2")),
+            (format!("{parsons}{input}"), format!("1, 2, {value}")),
+        ] {
+            let src = format!(
+                r#"<answer name="ans"{attrs}>{inside}{check}</answer>
+                   <p name="p">$ans.submittedResponses|$ans.numResponses|$ans.creditAchieved</p>"#
+            );
+            let mut doc = load(&src).unwrap();
+            let (ans, a) = (
+                doc.resolve_path("ans").unwrap(),
+                doc.resolve_path("a").unwrap(),
+            );
+            doc.act(a, "updateArrangement", &[1.0, 2.0, 0.0, 0.0]);
+            doc.act(ans, "submitAnswer", &[]);
+            let shown = doc.rendered_text(doc.resolve_path("p").unwrap());
+            assert_eq!(shown, format!("{seen}|2|{credit}"), "{src}");
+            assert_eq!(doc.answer_recorded(ans).len(), 2, "{src}");
+        }
+    }
+}

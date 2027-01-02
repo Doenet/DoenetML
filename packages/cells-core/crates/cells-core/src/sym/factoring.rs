@@ -43,7 +43,9 @@ pub struct FactoringOpts {
 pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts) -> bool {
     let eq = me::EqOptions::default();
     let within_error = CompareOpts {
-        allowed_error_bits: opts.allowed_error_bits,
+        allowed_error_bits: Some(f64::from_bits(opts.allowed_error_bits))
+            .filter(|&e| e > 0.0)
+            .and_then(super::compare::error_bits),
         error_is_absolute: opts.error_is_absolute,
         error_in_exponents: opts.error_in_exponents,
         sign_errors: opts.sign_errors,
@@ -54,8 +56,8 @@ pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts)
     }
     let (mut t1, mut t2) = (unminus(to_js(a)), unminus(to_js(b)));
     if !opts.restrict_division && !opts.monomial_must_match && !opts.only_sign_differences {
-        t1 = undivide(t1);
-        t2 = undivide(t2);
+        t1 = undivide(t1, var);
+        t2 = undivide(t2, var);
     }
     let (t1, t2) = (expand_powers(t1), expand_powers(t2));
     let (f1, f2) = match (product(&t1), product(&t2)) {
@@ -64,7 +66,7 @@ pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts)
         // still looked into: no attribute allows what is refused without
         // one (hasSameFactoring.strictness, #5732).
         (None, None) => {
-            let (u1, u2) = (undivide(t1), undivide(t2));
+            let (u1, u2) = (undivide(t1, var), undivide(t2, var));
             let (u1, u2) = (expand_powers(u1), expand_powers(u2));
             return match (product(&u1), product(&u2)) {
                 (Some(f1), Some(f2)) => {
@@ -78,7 +80,7 @@ pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts)
         _ => return false,
     };
     if opts.monomial_must_match || opts.only_sign_differences {
-        let (m1, m2) = (monomial(f1), monomial(f2));
+        let (m1, m2) = (monomial(f1, var), monomial(f2, var));
         let negated = Expr::Neg(Box::new(m2.clone()));
         let equal = |x: &Expr, y: &Expr| check_equality(x, y, CompareOpts::default(), &eq) == 1.0;
         if !equal(&m1, &m2) && !equal(&m1, &negated) {
@@ -113,12 +115,12 @@ fn same_but_for_signs(t1: &Value, t2: &Value, opts: FactoringOpts) -> bool {
 fn same_degrees(f1: &[Value], f2: &[Value], var: &str) -> bool {
     let degrees = |factors: &[Value]| -> Option<(usize, usize)> {
         let (mut linear, mut quadratic) = (0, 0);
-        for f in factors.iter().filter(|f| num_variables(f) > 0) {
+        for f in factors.iter().filter(|f| num_variables(f, var) > 0) {
             let e = me::subscripts_to_strings(&try_from_js(f).ok()?);
             let d2 = me::simplify(&me::derivative(&me::derivative(&e, var), var));
             if to_js(&d2) == 0 {
                 linear += 1;
-            } else if me::variables(&d2).is_empty() {
+            } else if variables(&d2, var) == 0 {
                 quadratic += 1;
             } else {
                 return None;
@@ -126,7 +128,7 @@ fn same_degrees(f1: &[Value], f2: &[Value], var: &str) -> bool {
         }
         Some((linear, quadratic))
     };
-    let count = |fs: &[Value]| fs.iter().filter(|f| num_variables(f) > 0).count();
+    let count = |fs: &[Value]| fs.iter().filter(|f| num_variables(f, var) > 0).count();
     if count(f1) != count(f2) {
         return false;
     }
@@ -151,18 +153,29 @@ fn unminus(t: Value) -> Value {
 
 /// `t` without a division by a constant, and then without a leading
 /// minus.
-fn undivide(t: Value) -> Value {
+fn undivide(t: Value, var: &str) -> Value {
     match t.as_array() {
-        Some(a) if a.len() == 3 && head(&t) == Some("/") && num_variables(&a[2]) == 0 => {
+        Some(a) if a.len() == 3 && head(&t) == Some("/") && num_variables(&a[2], var) == 0 => {
             unminus(a[1].clone())
         }
         _ => t,
     }
 }
 
-/// How many variables the tree holds.
-fn num_variables(t: &Value) -> usize {
-    try_from_js(t).map_or(0, |e| me::variables(&e).len())
+/// How many variables the tree holds: `pi`, `e` and `i` are numbers, as
+/// `sqrt(2)` is (hasSameFactoring.value, #5984), but where one is `var`.
+fn num_variables(t: &Value, var: &str) -> usize {
+    try_from_js(t).map_or(0, |e| variables(&e, var))
+}
+
+/// How many variables `e` holds, as [`num_variables`] counts them.
+fn variables(e: &Expr, var: &str) -> usize {
+    (me::variables(e).iter())
+        .filter(|v| {
+            let name: &str = v.as_ref();
+            name == var || !matches!(name, "pi" | "e" | "i")
+        })
+        .count()
 }
 
 /// The factors of a product.
@@ -213,12 +226,12 @@ fn star(factors: Vec<Value>) -> Value {
 /// with a variable (a variable alone, or with a minus sign, counts as
 /// constant here, as in the current core's `findMonomialFromFactors`); the blank when constant
 /// factors stand apart.
-fn monomial(factors: &[Value]) -> Expr {
+fn monomial(factors: &[Value], var: &str) -> Expr {
     let mut found: Vec<Value> = Vec::new();
     let mut inside = false;
     for f in factors {
         let alone = unminus(f.clone()).is_string();
-        if alone || num_variables(f) == 0 {
+        if alone || num_variables(f, var) == 0 {
             if !inside {
                 if !found.is_empty() {
                     return Expr::Blank;

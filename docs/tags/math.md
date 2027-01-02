@@ -328,11 +328,6 @@ expect:
         - { level: error, marks: 'format="new1"' }
         - { level: error, marks: 'format="new2"' }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "format on an extend of a math is read, not refused"
-        fails:
-            - "after the load: r shows"
     js:
         ref: "#3072"
         reason: "an info at the tag, with no error box"
@@ -998,11 +993,6 @@ expectedFailures:
         reason: "left as written"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4835"
-        reason: "left as written"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1013,11 +1003,6 @@ expect:
     shows: '3.1|1234.6|3|3.1|\operatorname{round}( x, 1 )'
 expectedFailures:
     js:
-        ref: "#4832"
-        reason: "left as written; NaN in a number"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#4832"
         reason: "left as written; NaN in a number"
         fails:
@@ -1080,11 +1065,6 @@ doenetML: <p><number>E</number>|<number>E+1</number>|<isNumber>E</isNumber>|<mat
 expect: { shows: "NaN|NaN|false|2 E|NaN" }
 expectedFailures:
     js:
-        ref: "#4833"
-        reason: "E is Euler's number"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#4833"
         reason: "E is Euler's number"
         fails:
@@ -1324,11 +1304,6 @@ expectedFailures:
         reason: "the product is left"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4327"
-        reason: "the product is left"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1350,11 +1325,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4328"
-        reason: "sums, multiples, quotients and products of matrices are worked out"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4327"
         reason: "sums, multiples, quotients and products of matrices are worked out"
         fails:
             - "after the load: shows"
@@ -1462,11 +1432,6 @@ expect: { shows: '\begin{bmatrix} \frac{1}{2} & 1 \ \frac{3}{2} & 2 \end{bmatrix
 expectedFailures:
     js:
         ref: "#4328"
-        reason: "a tuple or a vector divided by a number is left, though a matrix is divided"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4327"
         reason: "a tuple or a vector divided by a number is left, though a matrix is divided"
         fails:
             - "after the load: shows"
@@ -2160,11 +2125,6 @@ expectedFailures:
         reason: "a row from rows and a column from columns are matrices, equal to no vector"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3495"
-        reason: "a row from rows and a column from columns are matrices, equal to no vector"
-        fails:
-            - "after the load: shows"
 ```
 
 ### math.list: `list` is a tuple's entries as a list; `numListItems` is retired
@@ -2372,20 +2332,6 @@ expectedFailures:
             - 'after step 2 (typeMath): $im.anchor is'
             - 'after step 2 (typeMath): $tm.anchor is'
             - 'no info at "anchor=\"$ai\""'
-    cells:
-        ref: "#3488, #3293, #4253, #4414"
-        reason: "an anchor that isn't a point has no value (a math's is NaN); a text's, a label's and an m's anchor from an input has no value; an image refuses anchor, with an error box"
-        fails:
-            - 'after the load: $m.anchor is'
-            - 'after the load: $t.anchor is'
-            - 'after the load: $l.anchor is'
-            - 'after the load: $im.anchor is'
-            - 'after the load: $tm.anchor is'
-            - 'after step 2 (typeMath): $m.anchor is'
-            - 'after step 2 (typeMath): $t.anchor is'
-            - 'after step 2 (typeMath): $l.anchor is'
-            - 'after step 2 (typeMath): $im.anchor is'
-            - 'after step 2 (typeMath): $tm.anchor is'
 ```
 
 ```yaml case

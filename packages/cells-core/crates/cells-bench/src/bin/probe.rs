@@ -260,10 +260,59 @@ const REMOVED: &[(&str, &str, &str)] = &[
     ("chart", "effectiveRenderer", "#4057"),
     ("chart", "hasAuthorAnnotations", "#4057"),
     ("chart", "prefigureXML", "#4057"),
-    ("curve", "f", "#4057"),
-    ("curve", "fs", "#4057"),
     ("equilibriumCurve", "f", "#4057"),
     ("equilibriumCurve", "fs", "#4057"),
+    ("abs", "assumptions", "#5898"),
+    ("abs", "functionSymbols", "#5898"),
+    ("ceil", "assumptions", "#5898"),
+    ("ceil", "functionSymbols", "#5898"),
+    ("clampNumber", "assumptions", "#5898"),
+    ("clampNumber", "functionSymbols", "#5898"),
+    ("convertSetToList", "assumptions", "#5898"),
+    ("convertSetToList", "functionSymbols", "#5898"),
+    ("count", "assumptions", "#5898"),
+    ("count", "functionSymbols", "#5898"),
+    ("extractMath", "assumptions", "#5898"),
+    ("extractMath", "functionSymbols", "#5898"),
+    ("floor", "assumptions", "#5898"),
+    ("floor", "functionSymbols", "#5898"),
+    ("gcd", "assumptions", "#5898"),
+    ("gcd", "functionSymbols", "#5898"),
+    ("lcm", "assumptions", "#5898"),
+    ("lcm", "functionSymbols", "#5898"),
+    ("max", "assumptions", "#5898"),
+    ("max", "functionSymbols", "#5898"),
+    ("mean", "assumptions", "#5898"),
+    ("mean", "functionSymbols", "#5898"),
+    ("median", "assumptions", "#5898"),
+    ("median", "functionSymbols", "#5898"),
+    ("min", "assumptions", "#5898"),
+    ("min", "functionSymbols", "#5898"),
+    ("mod", "assumptions", "#5898"),
+    ("mod", "functionSymbols", "#5898"),
+    ("periodicSet", "assumptions", "#5898"),
+    ("periodicSet", "createIntervals", "#5898"),
+    ("periodicSet", "createVectors", "#5898"),
+    ("periodicSet", "expand", "#5898"),
+    ("periodicSet", "format", "#5898"),
+    ("periodicSet", "simplify", "#5898"),
+    ("product", "assumptions", "#5898"),
+    ("product", "functionSymbols", "#5898"),
+    ("round", "assumptions", "#5898"),
+    ("round", "functionSymbols", "#5898"),
+    ("setSmallToZero", "assumptions", "#5898"),
+    ("setSmallToZero", "functionSymbols", "#5898"),
+    ("sign", "assumptions", "#5898"),
+    ("sign", "functionSymbols", "#5898"),
+    ("standardDeviation", "assumptions", "#5898"),
+    ("standardDeviation", "functionSymbols", "#5898"),
+    ("sum", "assumptions", "#5898"),
+    ("sum", "functionSymbols", "#5898"),
+    ("variance", "assumptions", "#5898"),
+    ("variance", "functionSymbols", "#5898"),
+    ("wrapNumberPeriodic", "assumptions", "#5898"),
+    ("wrapNumberPeriodic", "format", "#5898"),
+    ("wrapNumberPeriodic", "functionSymbols", "#5898"),
 ];
 
 /// A missing property's kind.
@@ -420,7 +469,25 @@ fn main() {
         report.properties = props.len() - report.deferred - report.removed;
         for p in props.iter().filter(|p| named && !is_deferred(p)) {
             let name = p["name"].as_str().unwrap_or("");
-            let found = errors(&document(tag, &cx, true, "", &format!("<p>$x.{name}</p>")));
+            let found = match (tag, name) {
+                // A curve through points has no function (curve.functions):
+                // probed of one made from two, and each by its index.
+                ("curve", "f" | "fs") => {
+                    let made = Context {
+                        body: "(t, t^2)",
+                        ..BARE
+                    };
+                    let index = if name == "fs" { "[1]" } else { "" };
+                    errors(&document(
+                        tag,
+                        &made,
+                        true,
+                        "",
+                        &format!("<p>$$x.{name}{index}(1)</p>"),
+                    ))
+                }
+                _ => errors(&document(tag, &cx, true, "", &format!("<p>$x.{name}</p>"))),
+            };
             // A removed property is loud, or it is a fault the probe says.
             if is_removed(p) {
                 if !found.iter().any(|(c, _)| c == "doenet-e0106") {

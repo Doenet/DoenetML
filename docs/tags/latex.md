@@ -67,17 +67,6 @@ steps:
     - { do: typeText, name: i3, value: y, expect: { showsOf: [{ name: p, shows: "bye|\\beta|y|" }] } }
     - { do: typeText, name: i4, value: z, expect: { showsOf: [{ name: p, shows: "bye|\\beta|y|z" }] } }
     - { do: reload, expect: { showsOf: [{ name: t, shows: bye }, { name: p, shows: "bye|\\beta|y|z" }] } }
-expectedFailures:
-    cells:
-        ref: "#5506"
-        reason: "each input is refused"
-        fails:
-            - 'after the load: i2 shows'
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"i1\" bindValueTo=\"$l1\"/>"'
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"i2\" bindValueTo=\"$l2\"/>"'
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"i3\" bindValueTo=\"$l3\"/>"'
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"i4\" bindValueTo=\"$l4\"/>"'
-            - 'after step 1 (typeText): Error'
 ```
 
 ```yaml case
@@ -95,11 +84,4 @@ expectedFailures:
         reason: "no warning at the input"
         fails:
             - 'no warning at "<textInput name=\"ti\" bindValueTo=\"$l\"/>"'
-    cells:
-        ref: "#5506"
-        reason: "the input is refused"
-        fails:
-            - 'no warning at "<textInput name=\"ti\" bindValueTo=\"$l\"/>"'
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"ti\" bindValueTo=\"$l\"/>"'
-            - 'after step 2 (typeText): Error'
 ```

@@ -94,21 +94,22 @@ describe("the description of a field", () => {
         ]);
     });
 
-    it("draws none where the slope is infinite, as the renderers do", () => {
+    it("draws an upright mark where the slope is infinite, as the renderers do, and none at 0/0", () => {
         const got = field("slopeField", [formula(["/", "y", "x"])]);
         expect(
             marks(got, [
-                [0, 2, null],
+                [0, 2, "upright"],
+                [0, -2, "upright"],
                 [0, 0, null],
             ]),
         ).eqls([]);
         expect(
             marks(got, [
-                [0, 2, "upright"],
+                [0, 2, null],
                 [1, 2, "upright"],
             ]),
         ).eqls([
-            "marks: at (0, 2) it draws none, expected an upright mark",
+            "marks: at (0, 2) it draws an upright mark, expected none",
             "marks: at (1, 2) it draws 2, expected an upright mark",
         ]);
         expect(marks(got, [[1, 2, "vertical"]])).eqls([
@@ -187,7 +188,7 @@ describe("the description of a field", () => {
             field("slopeField", [formula("y")], { haveFunction: false }),
             field("slopeField", [undefined]),
             field("slopeField", [formula(["*", "a", "x"])]),
-            field("slopeField", [formula(["/", "x", "y"])]),
+            field("slopeField", [formula(["/", "y", "y"])]),
             field("vectorField", [formula("y")]),
             field("slopeField", [formula("x")], { markLength: 0 }),
             field("vectorField", [formula("x"), formula("x")], {

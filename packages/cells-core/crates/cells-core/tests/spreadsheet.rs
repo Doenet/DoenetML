@@ -534,3 +534,26 @@ fn an_index_that_names_no_row_gives_one_blank() {
         assert_eq!(shows(&doc, "two"), "(1, 2), (3, 4)");
     }
 }
+
+/// A cell an extend with rows of its own shares is computed in the source,
+/// and the extend's own formulas read that value; a copy's cells are its
+/// own (spreadsheet.extend, #4026).
+#[test]
+fn a_shared_cells_formula_is_computed_in_the_source() {
+    let src = |how: &str| {
+        format!(
+            r#"<spreadsheet name="s" minNumRows="1" minNumColumns="2"><row><cell name="c">1</cell><cell>=SUM(A1:A9)</cell></row></spreadsheet>
+<spreadsheet name="t" {how}="$s"><row><cell>10</cell><cell>=A1+B1</cell></row></spreadsheet>
+<spreadsheet name="u" extend="$t"><row><cell>100</cell><cell>=SUM(A1:B2)</cell></row></spreadsheet>
+<text name="x">$s.evaluatedCellB1 $t.evaluatedCellB1 $t.evaluatedCellB2 $u.evaluatedCellB1 $u.evaluatedCellB3</text>"#
+        )
+    };
+    let mut doc = load(&src("extend")).unwrap();
+    assert_eq!(text(&doc, "x", "value"), "1 1 2 1 14");
+    assert_eq!(type_at(&mut doc, "t", 0, 0, "5"), 0);
+    assert_eq!(text(&doc, "x", "value"), "5 5 10 5 30");
+    let mut doc = load(&src("copy")).unwrap();
+    assert_eq!(text(&doc, "x", "value"), "1 11 12 11 34");
+    assert_eq!(type_at(&mut doc, "t", 0, 0, "5"), 0);
+    assert_eq!(text(&doc, "x", "value"), "1 15 20 15 50");
+}

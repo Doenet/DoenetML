@@ -72,15 +72,14 @@ fn statistics_of_a_collection_are_of_its_items() {
     assert!(shown(&doc).ends_with(" 41 40"), "{}", shown(&doc));
 }
 
+/// Bins count the items there are, whose number a value gives (#5705).
 #[test]
-fn what_reads_a_fixed_count_refuses_a_collection() {
-    for body in [
-        r#"<binCounts bins="0 1 2">$r</binCounts>"#,
-        r#"<binCounts bins="0 1 2">3 $r</binCounts>"#,
-    ] {
-        let doc = doc_of(REPEAT, body);
-        assert_eq!(errors(&doc).len(), 1, "{body}: {:?}", errors(&doc));
-    }
+fn bins_count_the_items_of_a_collection() {
+    let mut doc = doc_of(REPEAT, r#"<binCounts bins="0 2 50">1 $r</binCounts>"#);
+    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+    assert_eq!(shown(&doc), "2, 1");
+    type_into(&mut doc, "n", "4");
+    assert_eq!(shown(&doc), "2, 3");
 }
 
 /// A chart's and a series' values are a capped list (ADR 0129).

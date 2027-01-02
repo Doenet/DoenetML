@@ -5,6 +5,10 @@ use crate::compile::*;
 
 /// Reading the source: an element's literal attributes, its children and which
 /// of them are content. Read-only; run by every stage.
+/// A conditional or a repeat in a `<sideBySide>`, and how many panels each
+/// of its cases, or an iteration, holds ([`SourceReader::live_panels_of`]).
+pub(in crate::compile) type PanelsIn = (ElemId, Vec<usize>);
+
 impl SourceReader<'_> {
     pub(in crate::compile) fn attr_name_str(&self, el: NodeId, attr: &str) -> Option<StrId> {
         let d = self.dast;
@@ -182,7 +186,7 @@ impl SourceReader<'_> {
                 "'{name}' must be a number written, or a reference to a component whose content is one: a count computed from a value is read before any value is computed"
             ))
         })?;
-        text.trim().parse::<f64>().map_err(|_| Error::BadValue {
+        written_number(&text).ok_or_else(|| Error::BadValue {
             attr: name.into(),
             text,
         })
@@ -398,6 +402,58 @@ impl SourceReader<'_> {
         self.panels_among(t, &self.outlined(t).elems[e.index()].children)
     }
 
+    /// The panels element `e` holds where a value counts some of them
+    /// (#5554, #5540): how many it always has, and, of each conditional and
+    /// each repeat in it, its element with how many each case, or each
+    /// iteration, holds. None where a case or an iteration holds a number
+    /// the compile doesn't know.
+    pub(in crate::compile) fn live_panels_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(usize, Vec<PanelsIn>)> {
+        let (mut always, mut counted) = (0, Vec::new());
+        let mut held = vec![e];
+        while let Some(x) = held.pop() {
+            for c in &self.outlined(t).elems[x.index()].children {
+                let among = self.panels_among(t, std::slice::from_ref(c));
+                let Child::Elem(k) = *c else {
+                    always += among?;
+                    continue;
+                };
+                if let Some(n) = among {
+                    always += n;
+                    continue;
+                }
+                let row = &self.outlined(t).elems[k.index()];
+                let tag = row.component_type.tag();
+                let each = match &row.body {
+                    Body::Plain if matches!(tag, "group" | "module" | "stickyGroup") => {
+                        held.push(k);
+                        continue;
+                    }
+                    Body::Repeat { template } if matches!(tag, "repeat" | "repeatForSequence") => {
+                        vec![self.panels_among(*template, &self.outlined(*template).children)?]
+                    }
+                    Body::Choice(cid)
+                        if let choice = self.choice(*cid)
+                            && choice.reactive
+                            && !choice.by_iteration
+                            && choice.by_index.is_none()
+                            && choice.follows.is_none() =>
+                    {
+                        (self.choice(*cid).branches.iter())
+                            .map(|&b| self.panels_among(b, &self.outlined(b).children))
+                            .collect::<Option<_>>()?
+                    }
+                    _ => return None,
+                };
+                counted.push((k, each));
+            }
+        }
+        Some((always, counted))
+    }
+
     fn panels_among(&self, t: TemplateId, children: &[Child]) -> Option<usize> {
         let mut n = 0;
         for c in children {
@@ -496,12 +552,18 @@ impl SourceReader<'_> {
             .map(|&k| self.outlined(t).elems[k.index()].component_type)
             .collect();
         let by_prop = by_prop && crate::components::types::join(&types).is_some();
+        // So are vectors alone that a graph draws in its order (#5818).
+        let vectors = !by_prop
+            && !types.is_empty()
+            && types.iter().all(|&ty| is_drawn_with_a_tail(ty))
+            && d.shows_its_items(el.node);
         let object = |k: ElemId| read_as_entries(self.outlined(t).elems[k.index()].component_type);
         // A shuffle moves a repeat's iterations whole, each one (#3163).
         let drawn = el.component_type.orders_by_draw();
         let all = !el.children.is_empty()
             && kids.iter().all(|&k| {
                 self.kept_whole(t, k)
+                    || vectors
                     || (by_prop && object(k))
                     || (drawn && self.iterations_kept_whole(t, k))
             });
@@ -526,7 +588,7 @@ impl SourceReader<'_> {
             return true;
         }
         ty.response().is_none()
-            && ty.list_entry().is_none()
+            && (ty.list_entry().is_none() || ty.is_function())
             && crate::components::PropType::Is(ty).value_kind().is_none()
             && ty.resolve_prop("displacement").is_none()
             && ty
@@ -665,6 +727,12 @@ impl SourceReader<'_> {
     }
 }
 
+/// Whether an object of type `ty` has a value its drawing says more than: a
+/// vector, whose displacement tells no tail.
+pub(in crate::compile) fn is_drawn_with_a_tail(ty: ComponentType) -> bool {
+    ty.resolve_prop("displacement").is_some() && ty.resolve_prop("tail").is_some()
+}
+
 /// Whether a component of type `ty` is an object read elsewhere as its
 /// entries (a rectangle, as its vertices), which a sort by a prop compares
 /// as itself (LISTS-2.5, #4717).
@@ -701,4 +769,12 @@ pub(in crate::compile) enum Description {
 /// one of type `ty` bears in each case or option of a choice.
 pub(in crate::compile) fn description_name(ty: ComponentType) -> String {
     format!(".={}", ty.tag())
+}
+
+/// The number `text` of an attribute writes, which may be math, `1+1`
+/// (ATTRIBUTES-1.1); None where it is none.
+pub(in crate::compile) fn written_number(text: &str) -> Option<f64> {
+    let text = text.trim();
+    (text.parse().ok())
+        .or_else(|| crate::compile::stages::plan::constant_math(text).filter(|v| !v.is_nan()))
 }

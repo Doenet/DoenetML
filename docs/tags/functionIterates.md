@@ -131,11 +131,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'no info at "function=\"$f\""'
-    cells:
-        ref: "#5841, #5180"
-        reason: "blanks, not NaN; no info at load where a reader could cause it"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -167,12 +162,6 @@ doenetML: |
     <setup><function name="f" symbolic="false">2x^2</function><function name="g" symbolic="false" variables="y">2x^2</function><functionIterates name="a" function="$f" initialValue="1/4" numIterates="3"/><functionIterates name="b" function="$g" initialValue="1/4" numIterates="3"/></setup>
     <p name="p">$a.iterates|$b.iterates|$$g(1)</p>
 expect: { showsOf: [{ name: p, shows: "0.125, 0.0313, 0.00195|NaN, NaN, NaN|NaN" }] }
-expectedFailures:
-    cells:
-        ref: "#5841"
-        reason: "blanks, not NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### functionIterates.symbolic: as the function's `symbolic` says, or `forceSymbolic` and `forceNumeric`
@@ -935,11 +924,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "function=\"$f\""'
-    cells:
-        ref: "#4299"
-        reason: "an initial value of another size gives iterates of blank pairs, not blanks"
-        fails:
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -963,12 +947,6 @@ expectedFailures:
         fails:
             - 'no info at "function=\"$f\""'
             - 'no info at "variables=\"$vars\""'
-    cells:
-        ref: "#4404, #4299"
-        reason: "one variable is read from the reference, and the iterates are blank"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 3 (typeMath): p shows'
 ```
 
 ## Open items

@@ -98,17 +98,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         runs.push((super::list_points(ctx, places, f64::INFINITY)?, Some(count)));
     }
     for piece in pieces {
-        let repeated = named(&piece).and_then(|p| ctx.repeated_points(p, cap));
-        let live = named(&piece).filter(|&p| repeated.is_none() && ctx.names_live_points(p));
-        if repeated.is_none() && live.is_none() {
+        let Some((count, items)) = named(&piece).and_then(|p| ctx.live_points(p, cap)) else {
             together.push(piece);
             continue;
-        }
+        };
         let written = std::mem::take(&mut together);
         runs.push((super::list_points(ctx, written, f64::INFINITY)?, None));
-        let Some((count, items)) = repeated.or_else(|| ctx.capped_items(live?, cap)) else {
-            return Err(Error::Internal("a list of a live length has none".into()));
-        };
         let items = items.into_iter().map(GivenPoint::Ref).collect();
         runs.push((items, Some(count)));
     }

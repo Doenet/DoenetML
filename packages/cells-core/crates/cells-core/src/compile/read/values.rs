@@ -314,17 +314,14 @@ impl<'a> SourceReader<'a> {
         let Some((cur_t, e)) = self.static_target(ar, t, p) else {
             return false;
         };
-        self.input_holds_a_list(ar, cur_t, e) == Some(true)
+        self.is_list_input(ar, cur_t, e)
     }
 
-    /// Whether the input written at `node` says it holds a list (`list`),
-    /// where it says either way.
-    fn written_list(&self, node: NodeId) -> Option<bool> {
-        self.dast.attr_peek(node, "list").map(|a| {
-            !self
-                .attr_text(a)
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-        })
+    /// Whether element `e` of template `t` is an input whose value is a list
+    /// (`<mathInput list>`), or an extend of one
+    /// ([`Self::input_holds_a_list`]).
+    pub(in crate::compile) fn is_list_input(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+        self.input_holds_a_list(ar, t, e) == Some(true)
     }
 
     /// Whether element `e` of template `t` is an input that could hold a
@@ -356,7 +353,7 @@ impl<'a> SourceReader<'a> {
                 return None;
             }
             if el.node != NodeId::NONE
-                && let Some(list) = self.written_list(el.node)
+                && let Some(list) = self.dast.says_list(el.node)
             {
                 return Some(list);
             }
@@ -638,7 +635,7 @@ impl<'a> SourceReader<'a> {
         let (tag, name) = (d.str(node), d.attr_name(a));
         let items = self.several_written(d.attr_children(a))?;
         let fix = ComponentType::from_tag(tag)?.attr_one_value(name)?;
-        if d.attr_peek(node, "list").is_some() {
+        if d.says_list(node) == Some(true) {
             return None;
         }
         let message = crate::components::one_value::comma_message(tag, Some(name), fix, &items);
@@ -817,7 +814,7 @@ impl<'a> SourceReader<'a> {
         }
         match (macros, texts) {
             (1, 0) => {
-                let p = self.plan_ref(ar, t, scope, macro_node)?;
+                let p = self.plan_read_ref(ar, t, scope, macro_node)?;
                 if let (None, Some(rp)) = (&ar.refs[p.index()].prop, ref_prop) {
                     let named = self.prop_named(ar, t, p, rp)?;
                     ar.ref_mut(p).prop = named;
@@ -1019,9 +1016,9 @@ impl<'a> SourceReader<'a> {
     /// A list of scalars ([`AttrKind::Scalars`](crate::components::AttrKind::Scalars)): items separated by spaces, as
     /// DoenetML writes a list, each a literal number, one reference, or an
     /// expression of them (`xs="2$n+1 1"`, ATTRIBUTES-1.3, ADR 0113) recomputed
-    /// from its references. Spaces inside brackets, or around an operator
-    /// between two operands (`$a - $b`), do not end an item; `-$b` after a
-    /// space starts one. With a comma outside brackets, the commas end the
+    /// from its references. Spaces inside brackets do not end an item; one
+    /// that is half an expression, as the `-` of `$a - $b` is, is a warning
+    /// in a point's coordinates and refused among numbers (#5906). With a comma outside brackets, the commas end the
     /// items instead (LISTS-1.6). An empty item, or text that is no math,
     /// is refused.
     pub(in crate::compile) fn plan_scalar_list(
@@ -1029,6 +1026,7 @@ impl<'a> SourceReader<'a> {
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
+        node: NodeId,
         a: AttrId,
         exact: bool,
     ) -> Result<Vec<Source>> {
@@ -1081,8 +1079,7 @@ impl<'a> SourceReader<'a> {
         // A comma outside brackets separates the items, and then spaces
         // don't (LISTS-1.6, #5771): `xs="$a+$b, $b"` is two.
         let commas = Self::comma_items(&atoms);
-        // Else an item goes on across a space inside brackets and around
-        // an operator between operands.
+        // Else an item goes on across a space inside brackets alone.
         let mut items: Vec<ListAtom> = Vec::new();
         let mut depth = 0i32;
         for atom in atoms.into_iter().filter(|_| commas.is_none()) {
@@ -1090,12 +1087,9 @@ impl<'a> SourceReader<'a> {
                 x.toks.iter().filter(|k| k.opens()).count() as i32
                     - x.toks.iter().filter(|k| k.closes()).count() as i32
             };
-            let only_ops = atom.toks.iter().all(|k| matches!(k, Token::Op(_)));
             let delta = opens(&atom);
             match items.last_mut() {
-                Some(last)
-                    if depth > 0 || only_ops || matches!(last.toks.last(), Some(Token::Op(_))) =>
-                {
+                Some(last) if depth > 0 => {
                     last.toks.extend(atom.toks);
                     last.macros.extend(atom.macros);
                     last.word = None;
@@ -1115,7 +1109,7 @@ impl<'a> SourceReader<'a> {
                     Source::given(word.parse::<f64>().expect("a number"))
                 }
                 (_, [Token::Cell(_)]) if d.kind(item.macros[0]) == NodeKind::Macro => {
-                    let p = self.plan_ref(ar, t, scope, item.macros[0])?;
+                    let p = self.plan_read_ref(ar, t, scope, item.macros[0])?;
                     // A label is no number (REFERENCES-2.2, #4976).
                     if let Some(mix) = self.label_as_number(ar, t, p) {
                         out.push(mix);
@@ -1132,6 +1126,29 @@ impl<'a> SourceReader<'a> {
                     }
                 }
                 _ => {
+                    if expr::dangling_operator(&item.toks) {
+                        if !exact {
+                            return Err(bad(self));
+                        }
+                        // One written with a reference is quoted by the
+                        // whole attribute.
+                        let text = (item.word.clone())
+                            .unwrap_or_else(|| self.value_text(nodes).trim().to_string());
+                        ar.warn_at_attribute(
+                            node,
+                            d.attr_name(a),
+                            expr::MISSING_OPERAND,
+                            &expr::missing_operand(&text),
+                            [("text", text.clone())].into(),
+                        );
+                        out.push(if item.macros.is_empty() {
+                            let id = ar.arena.push(Expr::Written(Vec::new()));
+                            self.plan_coord(ar, t, id, &item.toks)
+                        } else {
+                            Source::constant(crate::program::MISSING)
+                        });
+                        continue;
+                    }
                     let mt = MathText {
                         toks: item.toks,
                         macros: item.macros,
@@ -1372,7 +1389,7 @@ impl<'a> SourceReader<'a> {
             .all(|&n| d.kind(n) != NodeKind::Text || d.str(n).trim().is_empty());
         if macros.len() == 1 && text_blank {
             // `<point>$q</point>`: alias the referent's coordinates.
-            let mut p = self.plan_ref(ar, t, scope, macros[0])?;
+            let mut p = self.plan_read_ref(ar, t, scope, macros[0])?;
             // A text: the math it writes, read as `<math>$t</math>` reads
             // it (LISTS-2.8: a text read as `<point>` reads it).
             if ar.refs[p.index()].prop.is_none()
@@ -1654,6 +1671,9 @@ impl<'a> SourceReader<'a> {
         match self.single_macro(a) {
             Some(m) => {
                 let p = self.plan_ref(ar, t, scope, m)?;
+                // A point a conditional shows at times is a blank one while
+                // it doesn't (CHOICES-1.5).
+                let p = self.cases_in_math(ar, t, p).unwrap_or(p);
                 Ok(match self.several_as_coords(ar, t, p, m) {
                     Some(blank) => GivenPoint::Tuple(blank),
                     // A boolean is no coordinates (VALUES-1.4, #3311).
@@ -1668,12 +1688,18 @@ impl<'a> SourceReader<'a> {
                     None => GivenPoint::Ref(p),
                 })
             }
-            None => Ok(GivenPoint::Tuple(self.plan_tuple(
-                ar,
-                t,
-                scope,
-                self.dast.attr_children(a),
-            )?)),
+            None => {
+                let nodes = self.dast.attr_children(a);
+                // An evaluation alone (`center="$$f(3)"`): the pair it
+                // gives (#5958).
+                if nodes.iter().any(|&n| self.dast.is_from_function_macro(n))
+                    && let (toks, _) = self.math_tokens(ar, t, scope, nodes)?
+                    && let [Token::Cell(p)] = toks[..]
+                {
+                    return Ok(GivenPoint::Ref(p));
+                }
+                Ok(GivenPoint::Tuple(self.plan_tuple(ar, t, scope, nodes)?))
+            }
         }
     }
 

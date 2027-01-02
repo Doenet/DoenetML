@@ -9,7 +9,10 @@ import postcssConfig from "./postcss.config.js";
 import { modernFonts } from "./scripts/modern-fonts";
 import { version } from "./package.json";
 import { createRequire } from "module";
-import { checkDeclarations } from "../../scripts/check-declarations";
+import {
+    BUNDLED_TYPES,
+    checkDeclarations,
+} from "../../scripts/check-declarations";
 import { createPackageJsonTransformer } from "../../scripts/transform-package-json";
 import {
     ignoreWireitCachesPlugin,
@@ -45,32 +48,6 @@ const MATH_EXPRESSIONS_PUBLISHED_RANGE = "^3.0.0-alpha.2";
 function isExternal(id: string) {
     return EXTERNAL_DEPS.some((dep) => id === dep || id.startsWith(`${dep}/`));
 }
-
-// The private packages whose types the library's own name, directly or through
-// one another. By name: a pattern would match `package.json`'s dependencies
-// only. The build fails on one that is missing (`checkDeclarations`).
-const BUNDLED_TYPES = [
-    "@doenet/codemirror",
-    "@doenet/doenetml-editor",
-    "@doenet/doenetml-worker",
-    "@doenet/doenetml-worker-javascript",
-    "@doenet/doenetml-worker-rust",
-    "@doenet/i18n",
-    "@doenet/lsp-tools",
-    "@doenet/parser",
-    "@doenet/static-assets",
-    "@doenet/utils",
-    "@doenet/virtual-keyboard",
-    "@types/unist",
-    "@codemirror/autocomplete",
-    "@codemirror/state",
-    "@codemirror/view",
-    "@uiw/react-codemirror",
-    "style-mod",
-    "vscode-jsonrpc",
-    "vscode-languageserver-protocol",
-    "vscode-languageserver-types",
-];
 
 const editorDist = path.dirname(require.resolve("@doenet/doenetml-editor"));
 

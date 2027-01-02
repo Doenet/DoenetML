@@ -63,3 +63,20 @@ fn a_text_attribute_with_no_value_is_an_error_read_as_not_written() {
         [Some("prefill".to_string()), Some("parameters".to_string())]
     );
 }
+
+/// So is an attribute a module declares, but a boolean, and an
+/// `<indexOf>`'s `target`, which then finds nothing.
+#[test]
+fn a_modules_attribute_with_no_value_keeps_its_default() {
+    let doc = load(
+        r#"<module name="m"><moduleAttributes><number name="n">1</number><text name="t">a</text><boolean name="b">false</boolean></moduleAttributes><p name="p">$n $t $b</p></module><module name="c" copy="$m" n t b/><p name="q"><indexOf target>1 2</indexOf></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "c.p"), "1 a true");
+    assert_eq!(text(&doc, "q"), "0");
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.attribute.as_deref().unwrap_or(""))
+        .collect();
+    assert_eq!(errors, ["n", "t", "target"]);
+}

@@ -66,6 +66,8 @@ pub(crate) enum AttrValue {
     Length(crate::components::Length),
     Math(Box<[NodeId]>),
     Ref(RefId),
+    /// `FlagOrWords`: the number another component holds its word as.
+    Held(Source),
 }
 
 /// A point attribute as parsed: a point, or text that is no point (`A`),
@@ -141,6 +143,23 @@ pub(crate) enum ListPiece {
     /// An element child, a component of the list, read through a plan that
     /// names it (`<number>5</number>`).
     Element(RefId),
+}
+
+impl ListPiece {
+    /// Whether it is math cut out of brackets that don't match, its own text
+    /// with one of them alone: a blank (LISTS-1.6).
+    pub(crate) fn cut_out_of_brackets(&self) -> bool {
+        let text = |f: &PieceFrag| match f {
+            PieceFrag::Text(text) => text.clone(),
+            PieceFrag::Ref(_) => String::new(),
+        };
+        let text = match self {
+            ListPiece::Text(text) => text.clone(),
+            ListPiece::Math(frags) => frags.iter().map(text).collect(),
+            ListPiece::Reference(_) | ListPiece::Element(_) => return false,
+        };
+        !crate::components::values::list::brackets_balance(text.chars())
+    }
 }
 
 /// A `Link` attribute as parsed: literal text, or one reference to a
@@ -307,14 +326,6 @@ impl Record {
         }
     }
 
-    /// A `Bool` as written, none when absent.
-    pub(crate) fn written_bool(&self, attr: Attr) -> Option<bool> {
-        match self.get(attr) {
-            AttrValue::Bool(b) => Some(*b),
-            _ => None,
-        }
-    }
-
     pub(crate) fn number(&self, attr: Attr, default: f64) -> f64 {
         match self.get(attr) {
             AttrValue::Number(v) => *v,
@@ -422,6 +433,7 @@ impl Record {
             AttrValue::Choice(c) => Some(WordFlag::Word(c)),
             AttrValue::Ref(p) => Some(WordFlag::Text(*p)),
             AttrValue::Scalar(s) => Some(WordFlag::Flag(s.clone())),
+            AttrValue::Held(s) => Some(WordFlag::Held(s.clone())),
             _ => None,
         }
     }
@@ -720,6 +732,18 @@ impl Record {
         self
     }
 
+    /// Whether it is a list's that writes an entry as text, no component
+    /// of its own, or that writes none, its source's being its entries.
+    pub(crate) fn writes_entries_as_text(&self) -> bool {
+        match &self.children.content {
+            Content::Absent => true,
+            Content::List(pieces) => {
+                (pieces.iter()).any(|p| matches!(p, ListPiece::Text(_) | ListPiece::Math(_)))
+            }
+            _ => false,
+        }
+    }
+
     /// Every reference and math text the record holds rewritten, for a
     /// record read from another template. Whether it lost content the path
     /// can't rewrite: elements among math or text, and members.
@@ -865,7 +889,7 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut dyn Rewriter) {
 
 fn rebase_point(p: &mut GivenPoint, rw: &mut dyn Rewriter) {
     match p {
-        GivenPoint::Ref(p) | GivenPoint::Item(p, _) => rw.reference(p),
+        GivenPoint::Ref(p) | GivenPoint::Iteration(p) | GivenPoint::Item(p, _) => rw.reference(p),
         GivenPoint::Tuple(xy) => {
             for s in xy {
                 rebase_source(s, rw);
@@ -877,6 +901,34 @@ fn rebase_point(p: &mut GivenPoint, rw: &mut dyn Rewriter) {
             }
         }
     }
+}
+
+/// The flags read as the document loads, which a reference to what can
+/// change can't give, each with the tags it is one on (none for every tag):
+/// whether an input takes a list is its type (TYPES-2.5, #3625), and the
+/// others decide how the component is wired.
+const READ_AT_LOAD: &[(&str, &[&str])] = &[
+    ("list", &[]),
+    ("asList", &[]),
+    ("disableAfterCorrect", &[]),
+    ("allowUnsorted", &[]),
+    ("revealAll", &["cascade"]),
+    ("hideFutureSections", &["cascade"]),
+    ("alwaysVisible", &["bezierControls"]),
+    ("number", &["odeSystem"]),
+    ("handGraded", &["matching", "cardSort", "pretzel"]),
+    ("shuffle", &["parsons"]),
+];
+
+/// Whether flag `attr` of a `tag` is read as the document loads; one that
+/// may follow a value (not `literal`) on the tags named alone.
+fn is_read_at_load(tag: &str, attr: &str, literal: bool) -> bool {
+    (READ_AT_LOAD.iter()).any(|(a, on)| {
+        crate::dast::same_attr(a, attr)
+            && (literal && on.is_empty() || on.contains(&tag))
+            // A sort's or a shuffle's is reported with the lists' (link).
+            && !(*a == "asList" && matches!(tag, "sort" | "shuffle"))
+    })
 }
 
 /// Reading the source, an element's record: every attribute its type declares
@@ -1508,7 +1560,7 @@ impl Reader<'_> {
     fn one_value_commas(&self, node: NodeId, component_type: ComponentType) -> Result<()> {
         let d = self.dast;
         if let Some(fix) = component_type.content_one_value()
-            && d.attr_peek(node, "list").is_none()
+            && d.says_list(node) != Some(true)
             && let Some(items) = self.several_written(d.children(node))
         {
             let message =
@@ -1598,6 +1650,7 @@ impl Reader<'_> {
             return Ok(children);
         }
         let d = self.dast;
+        let owner = tag;
         let mut content = Vec::new();
         for &n in kids {
             if self.is_not_content(n) {
@@ -1710,6 +1763,32 @@ impl Reader<'_> {
                         .copied()
                         .filter(|&c| !self.is_not_content(c)),
                 );
+                continue;
+            }
+            // Among a point's constraints, a tag none of them is does nothing,
+            // a warning at it, or an input an error at it, and the point is
+            // made of the rest (DIAGNOSTICS-2.1, REFERENCES-1.11, #5351).
+            if decl.kind == ChildrenKind::Math
+                && decl.groups.iter().any(|g| g.name == "constraints")
+                && !(decl.groups.iter())
+                    .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                crate::compile::stages::outline::mark_read(d, n);
+                if !self.report_input_in_value(ar, n) {
+                    let children = format!("`<{}>`", d.str(n));
+                    ar.warn_with(
+                        n,
+                        "doenet-w0107",
+                        &format!(
+                            "Invalid children for `<{owner}>`: Found invalid children: {children}"
+                        ),
+                        Vec::from([
+                            ("componentType", owner.to_string()),
+                            ("children", children.clone()),
+                            ("rowOfTabular", "false".to_string()),
+                        ]),
+                    );
+                }
                 continue;
             }
             let member = self.parse_member(ar, t, scope, n, decl, None)?;
@@ -2277,6 +2356,13 @@ impl Reader<'_> {
             // content) is no text of its own.
             (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
                 let p = self.plan_value_ref(ar, t, scope, macro_node, "a value")?;
+                // A module of one component is it, as a group is (#5318).
+                let p = match self.ref_target(ar, t, p) {
+                    Ok((Some(ty), _)) if ty.plays(Role::Module) => {
+                        self.stand_in_plan(ar, t, p).unwrap_or(p)
+                    }
+                    _ => p,
+                };
                 match self.shown_by_choice(ar, t, p) {
                     // Of words alone with no else: those, the empty text
                     // while no case is shown (CHOICES-1.3).
@@ -2407,12 +2493,13 @@ impl Reader<'_> {
             ar.error_at(node, &error);
             return Ok(AttrValue::Absent);
         }
-        // A kind read as written takes no reference: reading one as absent
-        // or as its text gave the default, or a wrong value, with no
-        // diagnostic (ATTRIBUTES-1.2, TYPES-2.5). How a math or an entry
-        // is read (TYPES-2.5's reading settings) is an error at the
-        // attribute, and the element is made as if it were not written
-        // (DIAGNOSTICS-2.8), as a literal that is no number is.
+        // A kind read as written takes no reference but one to what never
+        // changes, which the load wrote as what it holds
+        // (`Dast::settle_fixed_settings`): reading another as absent or as
+        // its text gave the default, or a wrong value, with no diagnostic.
+        // It is an error at the attribute, and the element is made as if it
+        // were not written (ATTRIBUTES-1.2, TYPES-2.5, DIAGNOSTICS-2.8), as
+        // for a literal that is no number.
         let literal_only = matches!(
             decl.kind,
             AttrKind::Bool { .. }
@@ -2421,33 +2508,32 @@ impl Reader<'_> {
                 | AttrKind::Text
                 | AttrKind::Choice(_)
         );
+        // So are the flags that decide the wiring ([`READ_AT_LOAD`]); what
+        // another does with a reference is its planner's.
+        let literal_only = literal_only
+            || match decl.kind {
+                AttrKind::LiteralFlag => is_read_at_load(d.str(node), decl.name, true),
+                AttrKind::Flag { .. } => is_read_at_load(d.str(node), decl.name, false),
+                _ => false,
+            };
         if literal_only && self.attr_text(a).is_none() {
-            let attr = d.attr_name(a).to_string();
-            let error = Error::AttributeWrittenAsReference { attr };
-            if READING_SETTINGS
-                .iter()
-                .any(|r| crate::dast::same_attr(r, decl.name))
+            // Done to its value after its operator, as the document runs.
+            if ComponentType::from_tag(d.str(node)).is_some_and(|ty| {
+                crate::components::operators::over_math::simplifies_after(ty, decl)
+            }) && let Some(m) = self.single_macro(a)
             {
-                ar.error_at(node, &error);
-                return Ok(AttrValue::Absent);
+                return Ok(AttrValue::Ref(self.plan_ref(ar, t, scope, m)?));
             }
-            return Err(error);
-        }
-        // Whether an input takes a list is its type, decided at load
-        // (TYPES-2.5): an error at a `list` written with a reference, and
-        // the input a plain one (#3625).
-        if matches!(decl.kind, AttrKind::LiteralFlag)
-            && crate::dast::same_attr("list", decl.name)
-            && self.attr_text(a).is_none()
-        {
             let attr = d.attr_name(a).to_string();
             ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
             return Ok(AttrValue::Absent);
         }
         // An expression is the `<boolean>` the load wrote of it
         // (`Dast::write_conditions`, ATTRIBUTES-1.3).
-        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-            && let &[made] = d.attr_children(a)
+        if matches!(
+            decl.kind,
+            AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+        ) && let &[made] = d.attr_children(a)
             && let Some(x) = self.value_elem(t, made)
         {
             return Ok(AttrValue::Scalar(Source::reference(
@@ -2456,8 +2542,10 @@ impl Reader<'_> {
         }
         // A flag is else a literal or exactly one reference; an expression
         // was read as a bare attribute, so always true.
-        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-            && self.attr_text(a).is_none()
+        if matches!(
+            decl.kind,
+            AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+        ) && self.attr_text(a).is_none()
             && self.single_macro(a).is_none()
         {
             return Err(Error::Banned(format!(
@@ -2720,7 +2808,17 @@ impl Reader<'_> {
                 AttrValue::Point(PointAttr::Point(GivenPoint::Tuple([blank(), blank()])))
             }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
-                Ok(p) => PointAttr::Point(p),
+                Ok(p) => {
+                    // One a reader can change has its own info, whatever it
+                    // is written as (`cells-position-from-input`); a point's
+                    // planner says it of `coords`.
+                    if decl.name != "coords"
+                        && let GivenPoint::Ref(p) = p
+                    {
+                        self.say_array_named(ar, t, node, a, p, false);
+                    }
+                    PointAttr::Point(p)
+                }
                 // Not a point (`center="A"`): the planner's to warn about
                 // or refuse.
                 Err(e @ Error::BadMath { .. }) if self.single_macro(a).is_none() => {
@@ -2747,7 +2845,7 @@ impl Reader<'_> {
                 AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live, first)?)
             }
             AttrKind::Scalars => {
-                match self.plan_scalar_list(ar, t, scope, a, decl.name == "xs") {
+                match self.plan_scalar_list(ar, t, scope, node, a, decl.name == "xs") {
                     // An exclude holding what is no number is an error at
                     // it, read as not written (DIAGNOSTICS-2.8); with a
                     // `step` that is none, the error is the step's.
@@ -2767,6 +2865,12 @@ impl Reader<'_> {
                         if decl.name == "boundaryValues" && self.attr_text(a).is_some() =>
                     {
                         self.invalid_value(ar, node, a, InvalidKind::Number);
+                        AttrValue::Absent
+                    }
+                    // So is any other list written with what is no number
+                    // (an isBetween's `limits="-1 y"`, #4841).
+                    Err(error @ Error::BadValue { .. }) => {
+                        ar.error_at(node, &error);
                         AttrValue::Absent
                     }
                     list => {
@@ -2856,14 +2960,20 @@ impl Reader<'_> {
             },
             AttrKind::Bool { .. } if !self.literal_boolean(ar, node, a) => AttrValue::Absent,
             AttrKind::Bool { .. } => AttrValue::Bool(self.attr_flag(node, decl.name)),
-            AttrKind::On => AttrValue::Bool(self.attr_on(node, decl.name)),
+            AttrKind::OnOrRef if self.single_macro(a).is_some() => {
+                let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
+                AttrValue::Scalar(self.fitted(ar, t, decl, source))
+            }
+            AttrKind::On | AttrKind::OnOrRef => AttrValue::Bool(self.attr_on(node, decl.name)),
             AttrKind::Written => AttrValue::Bool(true),
             AttrKind::Number { default } => {
                 let text = self.attr_text(a).unwrap_or_default();
-                AttrValue::Number(text.trim().parse::<f64>().unwrap_or_else(|_| {
-                    self.invalid_value(ar, node, a, InvalidKind::Number);
-                    default
-                }))
+                AttrValue::Number(crate::compile::read::written_number(&text).unwrap_or_else(
+                    || {
+                        self.invalid_value(ar, node, a, InvalidKind::Number);
+                        default
+                    },
+                ))
             }
             // A width with text beside its reference (`width="$w%"`): the
             // planner reads what is written (`media::layout_following`).
@@ -2984,6 +3094,10 @@ impl Reader<'_> {
                     // one reads.
                     p = self.shown_by_choice(ar, t, p).unwrap_or(p);
                 }
+                // A list made from an iteration, as its content is read.
+                if decl.name == "extend" {
+                    p = self.sequence_of_an_iteration(ar, t, p);
+                }
                 AttrValue::Ref(p)
             }
             // A component, not a prop of one; the compile records it on the
@@ -2993,7 +3107,8 @@ impl Reader<'_> {
                     attr: decl.name.into(),
                     text: self.attr_text(a).unwrap_or_default(),
                 })?;
-                let p = self.plan_ref(ar, t, scope, m)?;
+                // An action named in each case is each case's (#3840).
+                let p = self.plan_link(ar, t, scope, decl, m)?;
                 // An entry of a list whose entries are components (`$ml[2]`
                 // of a list of maths) is the component there, as the build
                 // links it (LISTS-2.6, #4695).
@@ -3020,7 +3135,7 @@ impl Reader<'_> {
             // Literal text, or one reference to a component.
             AttrKind::Link => match self.single_macro(a) {
                 Some(m) => {
-                    let p = self.plan_ref(ar, t, scope, m)?;
+                    let p = self.plan_link(ar, t, scope, decl, m)?;
                     // An entry of a list of points is the point the list
                     // draws there (`$pl[3]`, #4697).
                     let plan = &ar.refs[p.index()];
@@ -3043,6 +3158,12 @@ impl Reader<'_> {
                     if plan.prop.is_some() && !row {
                         if let Some(cycle) = self.cycle_through_holder(t, scope, m) {
                             return Err(cycle);
+                        }
+                        if self.past_the_one_in_a_group(t, scope, m) {
+                            return Err(Error::AtNode {
+                                mark: m,
+                                error: Box::new(Error::IndexPastEnd(d.macro_written(m))),
+                            });
                         }
                         return Err(Error::UnsupportedFor {
                             reason: "property",
@@ -3258,9 +3379,15 @@ impl SourceReader<'_> {
                     }
                     filled = true;
                 }
-                // A function's value (`$$f(1)`) in brackets is a coordinate,
-                // read as math as a reference there is (#5225).
-                NodeKind::Element if d.str(n) == "evaluate" => {
+                // A function's value (`$$f(1)`), or a value written, in
+                // brackets is a coordinate, or a part of a text, read as a
+                // reference there is (#5225, #5723).
+                NodeKind::Element
+                    if matches!(
+                        d.str(n),
+                        "evaluate" | "math" | "number" | "integer" | "text"
+                    ) =>
+                {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
                     match element(ar, n)? {
                         ListPiece::Element(p) | ListPiece::Reference(p) => {
@@ -3268,7 +3395,8 @@ impl SourceReader<'_> {
                         }
                         _ => {
                             return Err(Error::Unsupported(format!(
-                                "<evaluate> inside brackets among the children of <{owner}>"
+                                "<{}> inside brackets among the children of <{owner}>",
+                                d.str(n)
                             )));
                         }
                     }
@@ -3351,7 +3479,7 @@ impl SourceReader<'_> {
         n: NodeId,
     ) -> Result<Vec<RefId>> {
         match self.plan_ref(ar, t, scope, n) {
-            Ok(p) => Ok(vec![p]),
+            Ok(p) => Ok(vec![self.sequence_of_an_iteration(ar, t, p)]),
             // Not one whose options hold text beside their component, which
             // no item would show.
             Err(error) => match self.plan_whole_select(ar, t, scope, n) {

@@ -82,10 +82,10 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     const xMin = Number.isFinite(node.data.props.xMin)
         ? node.data.props.xMin
         : -10;
-    const xMax =
-        Number.isFinite(node.data.props.xMax) && node.data.props.xMax > xMin
-            ? node.data.props.xMax
-            : xMin + 20;
+    // Less than xMin, the line is drawn reversed, as a graph's axis is.
+    const xMax = Number.isFinite(node.data.props.xMax)
+        ? node.data.props.xMax
+        : 10;
     const [mode, setMode] = React.useState<Mode>("add");
     const grabbed = React.useRef<number | null>(null);
     const svgRef = React.useRef<SVGSVGElement | null>(null);
@@ -214,8 +214,9 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     };
     for (const iv of intervalsDisplayed) {
         if (iv.right < iv.left || !iv.inSubset) continue;
-        const lower = toPosition(iv.left);
-        const higher = toPosition(iv.right);
+        const ends = [toPosition(iv.left), toPosition(iv.right)];
+        const lower = Math.min(...ends);
+        const higher = Math.max(...ends);
         let lowerLine = lower;
         let higherLine = higher;
         if (lower < 38) {
@@ -272,6 +273,8 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
         stroke: "var(--canvasText)",
         strokeWidth: "1",
     };
+    // While a reader has made the ends equal, there is no line to draw.
+    if (xMin === xMax) return null;
     // A number line runs left to right in every language: it is notation,
     // so the whole widget is a left-to-right island; its label is prose,
     // outside it.

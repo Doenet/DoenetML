@@ -178,12 +178,6 @@ doenetML: |
     <graph><repeatForSequence name="r" from="1" to="$n" valueName="v"><point>($v,0)</point><point>($v,1)</point></repeatForSequence><polygon name="g" vertices="$r"><label>a</label></polygon></graph>
     <p name="p">$g.vertices</p>
 expect: { showsOf: [{ name: p, shows: "(1,0), (1,1), (2,0), (2,1)" }] }
-expectedFailures:
-    cells:
-        ref: "#5987"
-        reason: "the core stops at load"
-        fails:
-            - 'does not load: RuntimeError'
 ```
 
 ```yaml case
@@ -276,11 +270,6 @@ expectedFailures:
         reason: "the number is read as the vertex (5, 0), and no info says at load that a reader could do this"
         fails:
             - 'no info at "vertices='
-            - "after step 1 (typeMath): renders pg: vertices"
-    cells:
-        ref: "#5965"
-        reason: "the number is the vertex's first coordinate"
-        fails:
             - "after step 1 (typeMath): renders pg: vertices"
 ```
 
@@ -1130,12 +1119,6 @@ steps:
     - { do: drag, name: pg, part: 1, to: [4, 4], expect: { renders: { pg: { vertices: [[2, 2], [0, 2], [1, -1]] } } } }
 expectedFailures:
     js:
-        ref: "#5843"
-        reason: "no warning"
-        fails:
-            - 'no warning at "preserveSimilarity=\"false\""'
-            - 'no warning at "allowDilation"'
-    cells:
         ref: "#5843"
         reason: "no warning"
         fails:

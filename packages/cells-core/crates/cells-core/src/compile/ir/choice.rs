@@ -105,6 +105,10 @@ pub(crate) struct ChoiceDef {
     /// whose case is its iteration's position, branch `k` holding item
     /// `k`'s components, never a condition.
     pub(crate) by_iteration: bool,
+    /// With `by_iteration`, of a repeat over a `<sort>` or a `<shuffle>`:
+    /// the entry of its `componentOrder` at the iteration's position, which
+    /// is the case shown (LISTS-2.5).
+    pub(crate) in_order: Option<RefId>,
     /// A copy of a repeat's iteration through an index a value gives
     /// (`<p extend="$r[$n]">`, #3811): a reactive choice whose case
     /// follows the index.
@@ -112,6 +116,15 @@ pub(crate) struct ChoiceDef {
 }
 
 impl ChoiceDef {
+    /// Whether it shows one always: a select of one, or a conditional with
+    /// an else.
+    pub(in crate::compile) fn always_one(&self) -> bool {
+        match self.reactive {
+            true => self.conditions.iter().any(Option::is_none),
+            false => self.num_to_select == Some(1),
+        }
+    }
+
     /// Whether it is a conditional with no else, which at times shows no
     /// case.
     pub(crate) fn may_show_none(&self) -> bool {

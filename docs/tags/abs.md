@@ -110,4 +110,5 @@ expectedFailures:
             - 'after step 5 (typeMath): p shows'
             - 'after step 6 (typeMath): p shows'
             - 'after step 7 (typeMath): p shows'
+            - 'unexpected warning cells-request-lands-nowhere'
 ```

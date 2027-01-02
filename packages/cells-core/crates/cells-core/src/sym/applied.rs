@@ -31,6 +31,13 @@ use crate::program::{DOMAIN_CELLS, PIECE_CELLS, eval_function, in_domain};
 /// The head of the marker: a function symbol no parse makes.
 const HEAD: &str = "appliedFunction";
 
+/// The head of the marker of a formula that holds only where an input is in
+/// its domain: `appliedWithin(input, e, (lo, hi, lo closed, hi closed))` is
+/// `e` there, and the blank elsewhere. One of a function of several
+/// variables, its formula at its inputs, is in one for each input that is
+/// no number yet and whose domain has an end (#4843).
+const WITHIN: &str = "appliedWithin";
+
 /// The variable a marker's function is in, a name no document writes: a
 /// variable of the function the marker lands in replaces only its input's.
 const VARIABLE: &str = "\u{e000}";
@@ -46,9 +53,84 @@ fn parts(e: &Expr) -> Option<[&Expr; 3]> {
     }
 }
 
+/// The input, formula and domain of a marker of a formula in its domain.
+fn within_parts(e: &Expr) -> Option<[&Expr; 3]> {
+    let Expr::Apply(head, args) = e else {
+        return None;
+    };
+    match (&**head, &args[..]) {
+        (Expr::Sym(s), [input, e, domain]) if s.name() == WITHIN => Some([input, e, domain]),
+        _ => None,
+    }
+}
+
 /// Whether `e` holds a marker.
 pub(crate) fn has(e: &Expr) -> bool {
-    e.any_subexpr(&|e| parts(e).is_some())
+    e.any_subexpr(&|e| parts(e).is_some() || within_parts(e).is_some())
+}
+
+/// The function `f` of a marker, `input` in the place of its variable. A
+/// marker in it has a function in a variable of its own of that name, which
+/// stays.
+fn at_input(f: &Expr, input: &Expr) -> Expr {
+    fn put(e: &mut Expr, input: &Expr) {
+        match e {
+            Expr::Sym(s) if s.name() == VARIABLE => *e = input.clone(),
+            _ if parts(e).is_some() => {
+                if let Expr::Apply(_, args) = e {
+                    put(&mut args[0], input);
+                }
+            }
+            _ => each_child(e, &mut |x| put(x, input)),
+        }
+    }
+    if !has(f) {
+        let subs = std::iter::once((VARIABLE.to_string(), input.clone())).collect();
+        return me::substitute(f, &subs);
+    }
+    let mut f = f.clone();
+    put(&mut f, input);
+    f
+}
+
+/// The formula `h` of a function of several variables at `inputs`, math
+/// each, as another formula reads it: the blank where one that is a number
+/// is outside its domain, of those `domains` packs ([`DOMAIN_CELLS`] each),
+/// and in a marker of each that is no number yet.
+pub(crate) fn within(engine: &mut Engine, h: Handle, domains: f64, inputs: &[f64]) -> Handle {
+    let handle = |v: f64| (!v.is_nan()).then(|| Handle::from_value(v));
+    let domains = handle(domains)
+        .and_then(|d| engine.numbers(d))
+        .filter(|d| d.len() == DOMAIN_CELLS * inputs.len());
+    let Some(domains) = domains else {
+        return h;
+    };
+    if engine.is_blank(h) {
+        return h;
+    }
+    let mut e = h;
+    for (domain, &input) in domains.as_chunks::<DOMAIN_CELLS>().0.iter().zip(inputs) {
+        let Some(input) = handle(input).filter(|&i| !engine.is_blank(i)) else {
+            return h;
+        };
+        if domain[0] == f64::NEG_INFINITY && domain[1] == f64::INFINITY {
+            continue;
+        }
+        let x = engine.evaluate(input, None);
+        if !x.is_nan() {
+            if in_domain(x, domain, false) {
+                continue;
+            }
+            return engine.blank();
+        }
+        let args = vec![
+            engine.expr(input).clone(),
+            engine.expr(e).clone(),
+            Expr::Seq(SeqKind::Tuple, domain.iter().map(|&v| number(v)).collect()),
+        ];
+        e = engine.store(Expr::Apply(Box::new(Expr::sym(WITHIN)), args));
+    }
+    e
 }
 
 /// `e` as it shows: a function with a formula applied is its formula at the
@@ -68,23 +150,46 @@ pub(crate) fn shown(engine: &mut Engine, h: Handle) -> Handle {
     }
 }
 
+/// `h` with each marker its function's expression at its input, whether or
+/// not the function shows one: what tells how many outputs a formula that
+/// applies functions has, each as many as its own (function.outputs,
+/// #5834).
+pub(crate) fn written_out(engine: &mut Engine, h: Handle) -> Handle {
+    let e = engine.expr(h);
+    if !has(e) {
+        return h;
+    }
+    match at_inputs(&e.clone(), &|_| true) {
+        Some(e) => engine.store(e),
+        None => h,
+    }
+}
+
 /// `e` with each marker its function's formula at its input; none when a
 /// function has no formula.
 pub(crate) fn formula(e: &Expr) -> Option<Expr> {
+    at_inputs(e, &is_symbolic)
+}
+
+/// `e` with each marker its function's expression at its input; none when
+/// `takes` holds of a marker's numbers no.
+fn at_inputs(e: &Expr, takes: &dyn Fn(&Expr) -> bool) -> Option<Expr> {
     if super::ode::of(e).is_some() {
         return None;
     }
     if let Some([input, f, numbers]) = parts(e) {
-        if !is_symbolic(numbers) {
+        if !takes(numbers) {
             return None;
         }
-        let (input, f) = (formula(input)?, formula(f)?);
-        let subs = std::iter::once((VARIABLE.to_string(), input)).collect();
-        return Some(me::substitute(&f, &subs));
+        let (input, f) = (at_inputs(input, takes)?, at_inputs(f, takes)?);
+        return Some(at_input(&f, &input));
+    }
+    if let Some([_, f, _]) = within_parts(e) {
+        return at_inputs(f, takes);
     }
     let mut e = e.clone();
     let mut has_formula = true;
-    each_child(&mut e, &mut |x| match formula(x) {
+    each_child(&mut e, &mut |x| match at_inputs(x, takes) {
         Some(f) => *x = f,
         None => has_formula = false,
     });
@@ -122,9 +227,7 @@ pub(crate) fn apply(
         // Computed from a blank, a blank (VALUES-2.3).
         return engine.blank();
     } else if !x.is_nan() {
-        let mut y = [f64::NAN];
-        eval_function(engine, f, &[x], &mut y);
-        return engine.num(y[0]);
+        return value_at(engine, f, x);
     }
     let var = piece
         .get(1)
@@ -150,6 +253,46 @@ pub(crate) fn apply(
     engine.store(Expr::Apply(Box::new(Expr::sym(HEAD)), args))
 }
 
+/// An ODE system's solution `h` as another formula holds it, applied to the
+/// variable `var` of the function that is made of it, or as it shows with
+/// none; any other expression as it is. The solution's own marker is the
+/// whole of a function's value, and has none within a formula.
+pub(crate) fn solution(engine: &mut Engine, h: Handle, var: Option<Handle>) -> Handle {
+    if super::ode::of(engine.expr(h)).is_none() {
+        return h;
+    }
+    let Some(var) = var else {
+        return shown(engine, h);
+    };
+    let whole = [f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
+    let mut f = whole.to_vec();
+    f.extend([h.to_value(), var.to_value()]);
+    f.extend(whole);
+    apply(engine, &f, var, None)
+}
+
+/// The value at the number `x` of the function `f` ([`eval_function`]'s
+/// cells, one piece), which has no formula to show: a number, the blank
+/// outside its domain (#5268), and a tuple of numbers where its expression
+/// is one (#5834).
+fn value_at(engine: &mut Engine, f: &[f64], x: f64) -> Handle {
+    let (domain, piece) = f.split_at(DOMAIN_CELLS);
+    let handle = |v: f64| (!v.is_nan()).then(|| Handle::from_value(v));
+    if let [h, var, ..] = piece
+        && let (Some(h), Some(var)) = (handle(*h), handle(*var))
+        && engine.gives_entries(h)
+        && let Some(var) = engine.symbol(var)
+    {
+        return match in_domain(x, domain, false) {
+            true => engine.evaluate_all(h, &[var], &[x]),
+            false => engine.blank(),
+        };
+    }
+    let mut y = [f64::NAN];
+    eval_function(engine, f, &[x], &mut y);
+    engine.value(y[0])
+}
+
 /// `e` with each marker whose input is a number, `names` bound to
 /// `values`, replaced by the function's value there; none when it holds no
 /// marker. One whose input is no number stays.
@@ -168,8 +311,8 @@ pub(crate) fn resolved(
 }
 
 fn resolve(engine: &mut Engine, e: &mut Expr, names: &[String], values: &[f64]) {
-    if let Some([input, f, marker]) = parts(e) {
-        // The input may hold one itself (`$$h($$q(x))`).
+    // An input, which may hold a marker itself (`$$h($$q(x))`).
+    let input_at = |engine: &mut Engine, input: &Expr| {
         let mut input = input.clone();
         resolve(engine, &mut input, names, values);
         let subs = names
@@ -178,23 +321,36 @@ fn resolve(engine: &mut Engine, e: &mut Expr, names: &[String], values: &[f64]) 
             .zip(values.iter().map(|&v| number(v)))
             .collect();
         let at = engine.store(me::substitute(&me::subscripts_to_strings(&input), &subs));
-        let x = engine.evaluate(at, None);
+        (at, engine.evaluate(at, None))
+    };
+    if let Some([input, f, domain]) = within_parts(e) {
+        let (_, x) = input_at(engine, input);
         if x.is_nan() {
             return;
         }
-        let Expr::Seq(SeqKind::Tuple, numbers) = marker else {
-            return;
+        *e = match in_domain(x, &numbers_of(domain), false) {
+            true => f.clone(),
+            false => Expr::Blank,
         };
-        let numbers: Vec<f64> = numbers.iter().map(real).collect();
+        resolve(engine, e, names, values);
+        return;
+    }
+    if let Some([input, f, marker]) = parts(e) {
+        let (at, x) = input_at(engine, input);
+        if x.is_nan() {
+            return;
+        }
+        let numbers = numbers_of(marker);
+        if numbers.len() < DOMAIN_CELLS + PIECE_CELLS - 2 {
+            return;
+        }
         let (domain, piece) = numbers.split_at(DOMAIN_CELLS);
         let piece = &piece[..PIECE_CELLS - 2];
         // One with a formula is it at the number, as an evaluation of it
         // in math is, and the blank outside its domain.
         if is_symbolic(marker) {
             *e = if in_domain(x, domain, false) {
-                let at = engine.expr(at).clone();
-                let subs = std::iter::once((VARIABLE.to_string(), at)).collect();
-                let mut f = me::substitute(f, &subs);
+                let mut f = at_input(f, engine.expr(at));
                 resolve(engine, &mut f, &[], &[]);
                 f
             } else {
@@ -207,9 +363,8 @@ fn resolve(engine: &mut Engine, e: &mut Expr, names: &[String], values: &[f64]) 
         cells.push(engine.store(f).to_value());
         cells.push(engine.store(var).to_value());
         cells.extend(piece);
-        let mut y = [f64::NAN];
-        eval_function(engine, &cells, &[x], &mut y);
-        *e = number(y[0]);
+        let y = value_at(engine, &cells, x);
+        *e = engine.expr(y).clone();
         return;
     }
     each_child(e, &mut |x| resolve(engine, x, names, values));
@@ -260,12 +415,18 @@ fn each_child(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
 pub(crate) fn value(e: &Expr, var: &str, x: f64) -> Option<f64> {
     let at = |e: &Expr| value(e, var, x);
     let one = |e: &Expr| real_at(e, &mut HashMap::new(), var, x);
+    if let Some([input, f, domain]) = within_parts(e) {
+        return match in_domain(at(input)?, &numbers_of(domain), false) {
+            true => at(f),
+            false => Some(f64::NAN),
+        };
+    }
     if let Some([input, f, numbers]) = parts(e) {
         let x = at(input)?;
-        let Expr::Seq(SeqKind::Tuple, numbers) = numbers else {
+        let numbers = numbers_of(numbers);
+        if numbers.len() < DOMAIN_CELLS + PIECE_CELLS - 2 {
             return None;
-        };
-        let numbers: Vec<f64> = numbers.iter().map(real).collect();
+        }
         let (domain, piece) = numbers.split_at(DOMAIN_CELLS);
         return if in_domain(x, domain, false) && in_domain(x, piece, true) {
             pieces_value(f, x)
@@ -303,8 +464,9 @@ fn pieces_value(f: &Expr, x: f64) -> Option<f64> {
         let [f, domain @ ..] = &piece[..] else {
             return None;
         };
-        let domain: Vec<f64> = domain.iter().map(real).collect();
-        if domain.len() != PIECE_CELLS - 2 {
+        // After the domain, maybe the `xScale` its extrema are sought to.
+        let domain: Vec<f64> = domain.iter().take(DOMAIN_CELLS).map(real).collect();
+        if domain.len() != DOMAIN_CELLS {
             return None;
         }
         if in_domain(x, &domain, true) {
@@ -312,6 +474,14 @@ fn pieces_value(f: &Expr, x: f64) -> Option<f64> {
         }
     }
     Some(f64::NAN)
+}
+
+/// The numbers a marker holds: its domain's, and its piece's.
+fn numbers_of(e: &Expr) -> Vec<f64> {
+    match e {
+        Expr::Seq(SeqKind::Tuple, xs) => xs.iter().map(real).collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// The number `e` is, NaN when none.

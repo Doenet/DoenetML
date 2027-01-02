@@ -72,12 +72,12 @@ mod int_comma {
         /// decimal number it begins with grouped as the document's language
         /// does and the rest as written (`SymKind::GroupedText`).
         tags: ["intComma"],
-        flags: [copyable],
+        flags: [copyable, groups_a_number],
         value: Text,
         props {
             value: by_planner { text, rendered },
-            // Its text read as math, and that math's number, as a
-            // `<text>`'s (#2866); made only where read (ADR 0127).
+            // Its text before it is grouped read as math, and that math's
+            // number (intComma.value); made only where read (ADR 0127).
             math: by_planner { derived, expr_of: math },
             number: by_planner { derived },
             // Attributes read back as the current core shows them (ADR 0124).
@@ -114,12 +114,8 @@ mod int_comma {
         let samples = ctx.intern(samples.as_deref().unwrap_or(ENGLISH_NUMBERS));
         let samples = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(samples))));
         let value = Wire::computed(OpSpec::Sym(SymKind::GroupedText), vec![text, samples]);
-        let (math, number) = crate::components::values::text::math_of_text(
-            ctx,
-            &mut wiring,
-            Props::PORTS.value,
-            attrs.isLatex,
-        );
+        let (math, number) =
+            crate::components::values::text::math_of_text(ctx, &mut wiring, text, attrs.isLatex);
         wiring.set_planned(Planned {
             value,
             math,

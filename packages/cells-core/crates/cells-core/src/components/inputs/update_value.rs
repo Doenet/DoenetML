@@ -3,6 +3,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::OrRef;
+use crate::components::Role;
 use crate::components::define::*;
 use crate::components::values::list::Joined;
 use crate::components::values::math::SIMPLIFY;
@@ -205,9 +206,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
     }
     // A wrapper of one (a group, a pick, a case) as a target is its
-    // component (ACTIONS-1.6, LISTS-2.4).
+    // component (ACTIONS-1.6, LISTS-2.4), and a choice of lists written
+    // whole the list it shows (ACTIONS-1.4, CHOICES-1.8).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target {
+        *p = ctx.through_one(*p).unwrap_or(*p);
+        *p = ctx.one_pick_whole(*p).unwrap_or(*p);
+    }
+    // A `<latex>` takes a text (latex.change, #5506).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
-        && let Some(q) = ctx.through_one(*p)
+        && let Some(q) = crate::components::containers::layout::text_of_latex(ctx, *p)
     {
         *p = q;
     }
@@ -438,6 +445,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             }
         }
+        // A list of numbers takes no blank, and nothing that is no number
+        // (ACTIONS-1.3, #5688).
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && ctx.reference_type(*p)?.is_some_and(|ty| {
+                ty == ComponentType::OverValueNumberList
+                    || ty.list_entry() == Some(crate::components::EntryKind::Number)
+            })
+            && let Some((k, text)) = attrs.newValue.as_ref().and_then(entry_no_number)
+        {
+            let list = ctx.ref_written(*p);
+            let what = match is_blank_tuple(&text) || text.is_empty() {
+                true => "a blank".to_string(),
+                false => format!("`{text}`, which is no number"),
+            };
+            return Err(cannot_act(
+                "entryNumber",
+                &format!(
+                    "entry {k} of its newValue is {what}, and `{list}` holds numbers alone. Write a number."
+                ),
+                vec![("target", list), ("entry", k.to_string())],
+            ));
+        }
         // A count a value decides, given to a list that takes a count the
         // DoenetML fixes (its entries from elsewhere) or at most a
         // `maxNumber` written: an info at load, there for good, as a click
@@ -582,6 +611,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 );
             }
         }
+        // An entry a reader enters may be no number, which a list of numbers
+        // can't hold, and no part of the new value is set (#5179,
+        // ACTIONS-1.4): an info at load, there for good.
+        if attrs.r#type.is_none()
+            && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && holds_numbers(ctx, *p)
+            && let Some(v) = attrs.newValue.as_ref()
+            && let Some(input) = entered_entry(ctx, v)?
+        {
+            let (list, input) = (ctx.ref_written(*p), ctx.ref_written(input));
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                &format!(
+                    "this <updateValue>, whose target is `{list}`, may change nothing: what a reader enters in `{input}` may be no number, which a list of numbers can't hold"
+                ),
+                &[],
+            );
+        }
         let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
         wiring.set_planned(Planned {
             target: Wire::absent(),
@@ -595,6 +643,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             targetExpr: target_expr,
         });
         return Ok(wiring);
+    }
+    // The places chosen in a choice input, whole (`$ci.selectedIndices`),
+    // take no change, as in the current core: read as how many there are, a
+    // target that can't, with the warning at one.
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
+        && ctx.ref_prop_name(*p).as_deref() == Some("selectedIndices")
+        && let Some(q) = ctx.ref_of_elem(*p)
+        && let Ok(q) = ctx.with_prop(q, "numSelectedIndices")
+    {
+        *p = q;
     }
     // A target that may hold an expression: that expression, as a bound
     // math input's (its math cell itself, which a request writes). A
@@ -672,6 +730,33 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
+    // A number, a math or a point is one value: a newValue written with a
+    // comma outside brackets is an error at it, as a math attribute's is,
+    // and a click then changes nothing (#5831, LISTS-1.7, DIAGNOSTICS-2.8).
+    // The coordinates as a list (`$P.xs`) take a list.
+    let several = match (&attrs.target, attrs.newValue.as_ref()) {
+        (Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))), Some(v))
+            if matches!(
+                kind,
+                Some(ValueKind::Number | ValueKind::Math | ValueKind::Point)
+            ) && !ctx.ref_list_parts(*p) =>
+        {
+            ctx.several_for_one(*p, &v.nodes)
+        }
+        _ => None,
+    };
+    let several_values = several.is_some();
+    if let Some(items) = several {
+        let message = crate::components::one_value::comma_message(
+            ComponentType::UpdateValue.tag(),
+            Some("newValue"),
+            crate::components::one_value::CommaFix::Brackets,
+            &items,
+        );
+        ctx.error_not_boxing(&crate::error::Error::MathCommas(message).at_attr("newValue"));
+        // Read as not written, for the checks below too.
+        attrs.newValue = None;
+    }
     // A type that is none is an error at it, and the action is made as if it
     // were not written (DIAGNOSTICS-2.8, #4099).
     if let Some(ty) = attrs.r#type.as_deref()
@@ -1017,7 +1102,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     }
-    let target = match attrs.target {
+    // A list of texts or booleans of its own takes its new value as its
+    // content is read (ACTIONS-1.4).
+    let list_text = match (&attrs.target, attrs.newValue.as_ref()) {
+        (Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))), Some(v))
+            if ctx.ref_prop_is_none(*p)
+                && ctx.reference_type(*p)?.is_some_and(|ty| {
+                    ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+                }) =>
+        {
+            let given = GivenId::Attr(attr::newValue, 0);
+            Some(crate::components::values::over_text::new_text(
+                ctx,
+                &mut wiring,
+                v,
+                given,
+            )?)
+        }
+        _ => None,
+    };
+    let mut target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which
         // a tuple writes; one of one coordinate (`$Q.xs`, #2989) holds no
         // math, and its value is its first coordinate.
@@ -1055,7 +1159,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let new_value = new_value(
         ctx,
-        attrs.newValue,
+        attrs.newValue.filter(|_| list_text.is_none()),
         attrs
             .r#type
             .as_deref()
@@ -1075,9 +1179,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let text = wiring.hidden(Source::reference(p));
             Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
         }
-        None => xs_list.unwrap_or(new_value),
+        None => list_text.or(xs_list).unwrap_or(new_value),
     };
-    let target_expr = target_expr.unwrap_or_else(Wire::absent);
+    let mut target_expr = target_expr.unwrap_or_else(Wire::absent);
+    // With a newValue in error there is nothing to write, not even the
+    // blank a math takes.
+    if several_values {
+        target = Wire::absent();
+        target_expr = Wire::absent();
+    }
     wiring.set_planned(Planned {
         target,
         newValue: new_value,
@@ -1093,12 +1203,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// Whether reference `p` names a list over a value (its own pieces, a list
-/// input's), set and read as that value, any count (ACTIONS-1.4).
+/// input's), or a choice showing one, set and read as that value, any count
+/// (ACTIONS-1.4, CHOICES-1.8).
 fn over_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
     ctx.reference_type(p)
         .ok()
         .flatten()
         .is_some_and(crate::components::values::over_value::is_over_value)
+        || ctx.one_pick_whole(p).is_some()
 }
 
 /// The value whose items reference `p`, in a list's `newValue`, stands for:
@@ -1135,7 +1247,7 @@ fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<O
     Ok(match &v.value {
         ChildValue::Reference(p) => of(ctx, *p, true),
         ChildValue::Text { text, .. } => {
-            Some(crate::components::values::list::split_pieces(text).len())
+            Some(crate::components::values::list::split_entries(text).len())
         }
         ChildValue::Blank => None,
         ChildValue::Math => {
@@ -1153,6 +1265,51 @@ fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<O
             Some(n)
         }
     })
+}
+
+/// The first entry written in `v`, a list's new value, that is a blank or
+/// has no numerical value: its place, where the DoenetML fixes it, and its
+/// text.
+fn entry_no_number(v: &ValueChildren) -> Option<(usize, String)> {
+    let ChildValue::Text { text, .. } = &v.value else {
+        return None;
+    };
+    crate::components::values::list::split_entries(text)
+        .into_iter()
+        .enumerate()
+        .find(|(_, t)| crate::compile::constant_math(t).is_none_or(f64::is_nan))
+        .map(|(k, t)| (k + 1, t))
+}
+
+/// Whether the list reference `p` names takes numbers alone.
+fn holds_numbers(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    matches!(
+        ctx.reference_type(p).ok().flatten(),
+        Some(ComponentType::OverValueNumberList | ComponentType::NumberList)
+    )
+}
+
+/// The first input a list target's `newValue` names as an entry, which a
+/// reader may enter what is no number in.
+fn entered_entry(ctx: &mut PlanCtx<'_, '_>, v: &ValueChildren) -> Result<Option<RefId>> {
+    let entries = match &v.value {
+        ChildValue::Reference(p) => vec![*p],
+        ChildValue::Math => (ctx.list_pieces(&v.nodes)?.into_iter())
+            .filter_map(|piece| match piece {
+                ListPiece::Reference(p) => Some(p),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    Ok(entries.into_iter().find(|&p| {
+        ctx.ref_prop_is_none(p)
+            && !ctx.reads_as_list(p)
+            && matches!(
+                ctx.reference_type(p).ok().flatten(),
+                Some(ComponentType::MathInput | ComponentType::TextInput)
+            )
+    }))
 }
 
 /// Whether a value that can change decides how many entries `newValue`
@@ -1202,7 +1359,7 @@ fn entry_dims(
     Ok(match &v.value {
         ChildValue::Reference(p) => of_ref(ctx, *p),
         ChildValue::Text { text, .. } => Some(
-            crate::components::values::list::split_pieces(text)
+            crate::components::values::list::split_entries(text)
                 .iter()
                 .map(|t| crate::compile::tuple_dims(t))
                 .collect(),
@@ -1253,7 +1410,7 @@ fn list_new_value(
             Some(entries) => entries,
             None => vec![ListEntry::Ref(*p)],
         },
-        ChildValue::Text { text, .. } => crate::components::values::list::split_pieces(text)
+        ChildValue::Text { text, .. } => crate::components::values::list::split_entries(text)
             .into_iter()
             .enumerate()
             .map(|(k, piece)| ListEntry::Text(k as u32, piece))
@@ -1322,11 +1479,13 @@ fn simplified(
     wiring: &mut ElemWiring,
     id: ExprId,
     (post, level): (Post, Option<RefId>),
-) -> Wire {
+) -> Result<Wire> {
     let expr = Source::Flow(Flow::MathHandle(id, post)).into();
     match level {
-        Some(p) => crate::components::values::math::simplified_by(ctx, wiring, expr, p, false),
-        None => expr,
+        Some(p) => {
+            crate::components::values::math::simplified_by(ctx, wiring, expr, p, false, None)
+        }
+        None => Ok(expr),
     }
 }
 
@@ -1390,7 +1549,7 @@ fn new_value(
             let value = Source::reference(*p);
             match ctx.operand_expr(&value) {
                 Some(id) => {
-                    let expr = simplified(ctx, wiring, id, post.unwrap_or((Post::None, None)));
+                    let expr = simplified(ctx, wiring, id, post.unwrap_or((Post::None, None)))?;
                     let by = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
                     let (expr, number) = (wiring.hidden_wire(expr), wiring.hidden(value));
                     Source::held_by(by, expr, number).into()
@@ -1427,7 +1586,12 @@ fn new_value(
                     true => (Post::Simplify, None),
                     false => post.unwrap_or((Post::None, None)),
                 };
-                simplified(ctx, wiring, id, post)
+                simplified(ctx, wiring, id, post)?
+            }
+            // A math takes what is computed as it is written, of numbers too
+            // (`$k/2` is `1/2`, `$k+1` is `1 + 1`; updateValue.simplify).
+            Source::Flow(Flow::Math(id)) if math && matches!(post, Some((Post::None, None))) => {
+                Source::sym_expr(id, Post::None).into()
             }
             // Math text: the expression when the type pass reads it as one
             // (ADR 0043), `post` applied, else its number.
@@ -1435,7 +1599,7 @@ fn new_value(
                 // Held as the type pass types what is written, simplified
                 // or not.
                 let by = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-                let expr = simplified(ctx, wiring, id, post);
+                let expr = simplified(ctx, wiring, id, post)?;
                 let expr = wiring.hidden_wire(expr);
                 let number = wiring.hidden(Source::math(id));
                 Source::held_by(by, expr, number).into()

@@ -688,6 +688,9 @@ pub enum VecOp {
         values: u8,
         /// Whether a bin holds its upper cut point instead of its lower.
         right: bool,
+        /// Whether one more input, the last, says how many of the cut points
+        /// there are: those after them are none, and the bins they end too.
+        counted: bool,
     },
     /// A point's constraints (ADR 0080): inputs the point's coordinates as
     /// asked, then a constraint program (`program/constrain.rs`), its
@@ -1465,7 +1468,7 @@ pub enum Statistic {
     Mean,
     /// The sample standard deviation.
     Stdev,
-    /// The sample variance (over one less than the count; 0 for one value).
+    /// The sample variance (over one less than the count; NaN for one value).
     Variance,
     /// The standard error of the mean: the standard deviation over the
     /// square root of the count.
@@ -1524,7 +1527,7 @@ impl Statistic {
     }
 
     /// Its value over `inp`, of the finite inputs only: the blank for
-    /// none of them (#5706), but a count.
+    /// none of them (#5706), but a count and a sum, which are 0.
     pub fn eval(self, inp: &[f64]) -> f64 {
         let mut xs: Vec<f64> = inp.iter().copied().filter(|v| v.is_finite()).collect();
         let n = xs.len();
@@ -1532,7 +1535,10 @@ impl Statistic {
             return n as f64;
         }
         if n == 0 {
-            return crate::program::MISSING;
+            return match self {
+                Statistic::Sum => 0.0,
+                _ => crate::program::MISSING,
+            };
         }
         let sum = || xs.iter().fold(0.0, |a, &c| a + c);
         let variance = |xs: &[f64]| {
@@ -1586,7 +1592,8 @@ pub(crate) fn quantile(xs: &[f64], p: f64) -> f64 {
     let index = p * (xs.len() - 1) as f64;
     let frac = index.fract();
     let k = index.floor() as usize;
-    if frac == 0.0 {
+    // Two equal values are that value, not a rounding error away from it.
+    if frac == 0.0 || xs[k] == xs[k + 1] {
         xs[k]
     } else {
         xs[k] * (1.0 - frac) + xs[k + 1] * frac
@@ -1706,7 +1713,8 @@ impl Reduction {
                         best = Some(k);
                     }
                 }
-                best.map_or(0.0, |k| (k + 1) as f64)
+                // Every one a blank: no position (argMin.blank-items).
+                best.map_or(crate::program::MISSING, |k| (k + 1) as f64)
             }
             Reduction::IndexOf => match inp.split_first() {
                 Some((&target, xs)) => xs
@@ -2767,7 +2775,12 @@ impl VecOp {
             VecOp::SequenceCount { n_exclude } => 3 + n_exclude as usize,
             VecOp::SequenceEntry { n_exclude } => 4 + n_exclude as usize,
             VecOp::SequenceWritten => 6,
-            VecOp::BinCounts { edges, values, .. } => edges as usize + values as usize,
+            VecOp::BinCounts {
+                edges,
+                values,
+                counted,
+                ..
+            } => edges as usize + values as usize + counted as usize,
             VecOp::Constrain { n_in, .. } => n_in as usize,
         }
     }
@@ -3140,6 +3153,12 @@ impl VecOp {
             && !inp[..2].iter().any(|&x| crate::program::is_blank_number(x))
         {
             out[..2].copy_from_slice(&inp[..2]);
+            return;
+        }
+        // A slope that is no number (`slope="m"`) gives no second point: a
+        // blank, as the current core's.
+        if *self == VecOp::PolarSlope && inp[2].is_nan() {
+            out.fill(crate::program::MISSING);
             return;
         }
         if self.strict_in_missing() && inp.iter().any(|&x| crate::program::is_blank_number(x)) {
@@ -3588,8 +3607,18 @@ impl VecOp {
                 edges,
                 values,
                 right,
+                counted,
             } => {
-                let (cuts, vals) = inp.split_at(edges as usize);
+                let (mut cuts, vals) = inp.split_at(edges as usize);
+                let mut out = out;
+                if counted {
+                    // None of a count that is none.
+                    let n = (vals[values as usize] as usize).min(cuts.len());
+                    cuts = &cuts[..n];
+                    let (bins, past) = out.split_at_mut(n.saturating_sub(1));
+                    past.fill(crate::program::MISSING);
+                    out = bins;
+                }
                 bin_counts(cuts, &vals[..values as usize], right, out);
             }
             VecOp::Constrain { n_in, .. } => {
@@ -3994,16 +4023,25 @@ impl VecOp {
                     let (asked_a, asked_b) = (asked(j), asked(d + j));
                     let end = |k: usize| if asked(k) { want(k) } else { cur[k] };
                     let (a, b) = (end(j), end(d + j));
-                    let q = inp[d + j];
+                    let (p, q) = (inp[j], inp[d + j]);
+                    // What is computed from both ends, as it was where only
+                    // rounding moves it.
+                    let scale = a.abs().max(b.abs());
+                    let size = unless_rounding(b - a, q, scale);
+                    let middle = (a + b) / 2.0;
                     let (np, nq) = match by {
-                        PairBy::Offset => (a, if asked_b { b - a } else { q }),
-                        PairBy::Back => (b, if asked_a { b - a } else { q }),
-                        PairBy::Mirror => (a, if asked_b { (a + b) / 2.0 } else { q }),
-                        PairBy::Center | PairBy::SquareCenter => ((a + b) / 2.0, b - a),
+                        PairBy::Offset => (a, if asked_b { size } else { q }),
+                        PairBy::Back => (b, if asked_a { size } else { q }),
+                        PairBy::Mirror if !asked_b => (a, q),
+                        PairBy::Center | PairBy::SquareCenter => {
+                            (unless_rounding(middle, p, scale), size)
+                        }
                         PairBy::Points => (a, b),
                         // `want` of an end not asked is where it is.
-                        PairBy::Corner | PairBy::Square => (a, b - a),
-                        PairBy::CornerMirror => (a, (a + b) / 2.0),
+                        PairBy::Corner | PairBy::Square => (a, size),
+                        PairBy::Mirror | PairBy::CornerMirror => {
+                            (a, unless_rounding(middle, q, scale))
+                        }
                     };
                     next[j] = np;
                     next[d + j] = nq;
@@ -4026,9 +4064,14 @@ impl VecOp {
                 if (0..2 * d).any(|i| !kept(i) && !next[i].is_finite()) {
                     return false;
                 }
+                // A rectangle's place comes before its size, also where it
+                // stays as it is (INTERACTION-2.4).
+                let placed = matches!(by, PairBy::Corner | PairBy::Center);
                 for i in 0..2 * d {
                     if !kept(i) && next[i] != inp[i] {
                         out.write(inputs[i], next[i]);
+                    } else if placed && i < d {
+                        out.keep(inputs[i], inp[i]);
                     }
                 }
                 true
@@ -4076,7 +4119,16 @@ impl VecOp {
                 } else {
                     return false;
                 };
-                let u = [v[0] - center[0], v[1] - center[1]];
+                // The offset, as it was where only rounding moves it.
+                let u = [0, 1].map(|k| {
+                    let held = match by {
+                        RegularBy::CenterOffset => inp[2 + k],
+                        RegularBy::VertexOffset => -inp[2 + k],
+                        _ => f64::NAN,
+                    };
+                    let scale = v[k].abs().max(center[k].abs());
+                    unless_rounding(v[k] - center[k], held, scale)
+                });
                 let next = match by {
                     RegularBy::CenterVertex => [center[0], center[1], v[0], v[1]],
                     RegularBy::CenterOffset => [center[0], center[1], u[0], u[1]],
@@ -4117,7 +4169,8 @@ impl VecOp {
                     return false;
                 };
                 let r = regular_radius(k as u8, want(k), inp[1]);
-                if !r.is_finite() {
+                // A negative size is refused (regularPolygon.change).
+                if !r.is_finite() || r < 0.0 {
                     return false;
                 }
                 out.write(inputs[0], r);
@@ -4175,6 +4228,18 @@ impl VecOp {
                 true
             }
         }
+    }
+}
+
+/// `new`, or `old` where the two differ by no more than the rounding of a
+/// coordinate of size `scale`. A shape moved without a change of its size
+/// writes none: where one value gives both its place and its size, the size
+/// it had would be written over the move.
+fn unless_rounding(new: f64, old: f64, scale: f64) -> f64 {
+    if (new - old).abs() <= 1e-12 * scale {
+        old
+    } else {
+        new
     }
 }
 
@@ -4326,11 +4391,12 @@ fn regular_size(k: u8, r: f64, n: f64) -> f64 {
     }
 }
 
-/// The circumradius whose size `k` ([`regular_size`]) is `s`; NaN for an
-/// area below 0.
+/// The circumradius whose size `k` ([`regular_size`]) is `s`; negative for
+/// a negative one, which a polygon can't use.
 fn regular_radius(k: u8, s: f64, n: f64) -> f64 {
     match k {
         0..=2 => s / regular_size(k, 1.0, n),
+        _ if s < 0.0 => -(-s / regular_size(k, 1.0, n)).sqrt(),
         _ => (s / regular_size(k, 1.0, n)).sqrt(),
     }
 }
@@ -5560,6 +5626,13 @@ mod writes {
                 edges: 3,
                 values: 2,
                 right: false,
+                counted: false,
+            },
+            VecOp::BinCounts {
+                edges: 3,
+                values: 2,
+                right: false,
+                counted: true,
             },
             VecOp::Constrain { n_in: 7, axis: 0 },
         ]
@@ -6109,5 +6182,6 @@ mod hypergeometric {
         assert_eq!(Statistic::Quartile1.eval(&xs), 3.5);
         assert!(Statistic::Mean.eval(&[]).is_nan());
         assert_eq!(Statistic::Count.eval(&[]), 0.0);
+        assert_eq!(Statistic::Sum.eval(&[f64::NAN]), 0.0);
     }
 }

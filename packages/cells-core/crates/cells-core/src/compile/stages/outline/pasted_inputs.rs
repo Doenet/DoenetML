@@ -195,17 +195,7 @@ impl Outlining<'_> {
     /// ([`Self::held`]), when one of those holds one alone.
     fn one_kid(&self, t: TemplateId, e: ElemId) -> Option<Vec<(TemplateId, ElemId)>> {
         let ones: Vec<_> = (self.held(t, e).into_iter())
-            .filter_map(|(b, kids)| {
-                let mut kept = kids.iter().filter(|c| match c {
-                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                    Child::Elem(x) => !self.outlined(b).elems[x.index()].component_type.is_aside(),
-                    Child::Macro(_) => true,
-                });
-                match (kept.next(), kept.next()) {
-                    (Some(&Child::Elem(x)), None) => Some((b, x)),
-                    _ => None,
-                }
-            })
+            .filter_map(|(b, kids)| Some((b, self.rd().lone_elem(b, kids)?)))
             .collect();
         (!ones.is_empty()).then_some(ones)
     }

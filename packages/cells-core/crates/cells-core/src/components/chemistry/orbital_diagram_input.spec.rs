@@ -156,4 +156,34 @@ spec! {
                   <orbitalDiagramInput name="q" prefill="$d" prefillLabel="a"/>"#;
         expect { "q.value" = r#"[{"orbitalText":"a","boxes":["UD"]},{"orbitalText":"2p","boxes":["U","",""]}]"# }
     }
+
+    // INTERACTION-1.1 (#5984): what changes either changes both.
+    case "bound to a diagram, by bindValueTo or by its child" {
+        doenet r#"<setup><orbitalDiagram name="d">(ud) (u)</orbitalDiagram></setup>
+                  <orbitalDiagramInput name="o" bindValueTo="$d" prefill="(u)"><label>o</label></orbitalDiagramInput>
+                  <orbitalDiagramInput name="q"><label>q</label>$d</orbitalDiagramInput>"#;
+        diagnostics []
+        expect { "o.numRows" = 2, "q.numRows" = 2 }
+        act("o", "addRow")
+        act("o", "addBox")
+        act("o", "addUpArrow")
+        expect {
+            "o.numRows" = 3, "q.numRows" = 3,
+            "d.value" = r#"[{"orbitalText":"","boxes":["UD"]},{"orbitalText":"","boxes":["U"]},{"orbitalText":"","boxes":["U"]}]"#,
+        }
+        act("q", "removeRow")
+        expect { "o.numRows" = 2, "q.numRows" = 2 }
+    }
+
+    case "bound to another input, it is that input's diagram" {
+        doenet r#"<orbitalDiagramInput name="s" prefill="(ud) (u) (d)"><label>s</label></orbitalDiagramInput>
+                  <orbitalDiagramInput name="r" bindValueTo="$s"><label>r</label></orbitalDiagramInput>"#;
+        diagnostics []
+        expect { "r.numRows" = 3 }
+        act("r", "removeRow")
+        expect { "s.numRows" = 2, "r.numRows" = 2 }
+        act("s", "addRow")
+        act("s", "addBox")
+        expect { "s.numRows" = 3, "r.numRows" = 3 }
+    }
 }

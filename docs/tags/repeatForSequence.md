@@ -151,11 +151,6 @@ steps:
       value: ""
       expect: { shows: "[] 1:1, 2:2, 3:3" }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "exclude=\"$ex\""'
     js:
         ref: "#3949"
         reason: "no info at load, where a reader could leave something missing or unusable"
@@ -175,11 +170,6 @@ steps:
     - { do: typeMath, name: ex, value: "3", expect: { shows: "[3] [1], [2]" } }
     - { do: typeMath, name: ex, value: "", expect: { shows: "[] [1], [2], [3]" } }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "exclude=\"$ex\""'
     js:
         ref: "#3949"
         reason: "no info at load, where a reader could leave something missing or unusable"
@@ -278,11 +268,6 @@ expectedFailures:
         fails:
             - 'no info at "from=\"$s\""'
             - "after step 3 (typeMath): q[1].mi shows"
-    cells:
-        ref: "#5239"
-        reason: "the value written comes back"
-        fails:
-            - "after step 3 (typeMath): q[1].mi shows"
 ```
 
 ```yaml case
@@ -296,11 +281,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "exclude=\"$e\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load, where a reader could leave something missing or unusable"
         fails:
             - 'no info at "exclude=\"$e\""'

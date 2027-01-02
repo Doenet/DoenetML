@@ -46,27 +46,6 @@ expect:
         b: { marks: [[6, 0, upright], [-6, 0, upright], [0, 0, null]] }
         c: { marks: [[1, 3, 0], [0, 3, upright]] }
         d: { marks: [[1, 3, 1.5], [0, 3, upright], [3, 3, null], [-1, 3, null]] }
-expectedFailures:
-    js:
-        ref: "#5698"
-        reason: "no mark there"
-        fails:
-            - "after the load: renders a: marks: at (0, 4) it draws none, expected an upright mark"
-            - "after the load: renders a: marks: at (0, -4) it draws none, expected an upright mark"
-            - "after the load: renders b: marks: at (6, 0) it draws none, expected an upright mark"
-            - "after the load: renders b: marks: at (-6, 0) it draws none, expected an upright mark"
-            - "after the load: renders c: marks: at (0, 3) it draws none, expected an upright mark"
-            - "after the load: renders d: marks: at (0, 3) it draws none, expected an upright mark"
-    cells:
-        ref: "#5698"
-        reason: "no mark there"
-        fails:
-            - "after the load: renders a: marks: at (0, 4) it draws none, expected an upright mark"
-            - "after the load: renders a: marks: at (0, -4) it draws none, expected an upright mark"
-            - "after the load: renders b: marks: at (6, 0) it draws none, expected an upright mark"
-            - "after the load: renders b: marks: at (-6, 0) it draws none, expected an upright mark"
-            - "after the load: renders c: marks: at (0, 3) it draws none, expected an upright mark"
-            - "after the load: renders d: marks: at (0, 3) it draws none, expected an upright mark"
 ```
 
 ```yaml case
@@ -100,14 +79,6 @@ expect:
     renders:
         a: { marks: [[-1, 3, 1], [0, 3, 2], [4, 3, 2]] }
         b: { marks: [[-1, 3, null], [4, 3, null]] }
-expectedFailures:
-    cells:
-        ref: "#5467"
-        reason: "a piecewise function's field draws nothing"
-        fails:
-            - "after the load: renders a: marks: at (-1, 3) it draws none, expected 1"
-            - "after the load: renders a: marks: at (0, 3) it draws none, expected 2"
-            - "after the load: renders a: marks: at (4, 3) it draws none, expected 2"
 ```
 
 ### slopeField.variables: `variables` names the variables of an expression
@@ -256,13 +227,6 @@ expectedFailures:
             - 'no error at "numOutputs=\"1\""'
             - 'no warning at "<slopeField name='
             - "after the load: renders a: marks"
-    cells:
-        ref: "#5968"
-        reason: "the field draws the first entry of the pair, with no diagnostic"
-        fails:
-            - 'no error at "numOutputs=\"1\""'
-            - 'no warning at "<slopeField name='
-            - "after the load: renders a: marks"
 ```
 
 ```yaml case
@@ -321,13 +285,6 @@ expectedFailures:
         fails:
             - "after the load: renders a: marks: at (3, 5) it draws 3, expected 6"
             - 'after the load: no info at "<function>x</function>"'
-    cells:
-        ref: "#5466"
-        reason: "an error, and no field"
-        fails:
-            - "after the load: renders a: it is not drawn"
-            - 'after the load: no info at "<function>x</function>"'
-            - 'after the load: unexpected error cells-unsupported at "<slopeField name=\"a\"><function>x</function><function>2x</function></slopeField>"'
 ```
 
 ```yaml case
@@ -359,14 +316,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: unexpected warning doenet-w0107 at "<label>$t</label>"'
             - 'after the load: unexpected warning doenet-w0107 at "<label>A</label>"'
-    cells:
-        ref: "#5853"
-        reason: "an error in place of the point and of the slope field"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<slopeField><group><label>$t</label></group><function>(x,y)</function></slopeField>"'
-            - 'after the load: unexpected error cells-unsupported at "<slopeField><group><label>$t</label></group><function>(x,y)</function></slopeField>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"><group><label>A</label></group>(1,2)</point>"'
 ```
 
 ## Its lattice

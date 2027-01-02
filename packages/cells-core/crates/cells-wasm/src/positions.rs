@@ -2,7 +2,7 @@
 //! test that a diagnostic names the right node
 //! ([`cells_core::Diagnostic::node`]): the core keeps no positions.
 
-use std::collections::HashMap;
+use cells_core::fx::HashMap;
 
 use cells_core::dast::{Dast, NodeId, NodeKind};
 use serde_json::Value;
@@ -11,7 +11,7 @@ use serde_json::Value;
 /// loaded from gives one, by node: the core's DAST and that JSON walked
 /// together. `json` must be the JSON `dast` was loaded from.
 pub fn node_positions(dast: &Dast, json: &Value) -> HashMap<NodeId, Value> {
-    let mut out = HashMap::new();
+    let mut out = HashMap::default();
     walk(dast, Dast::ROOT, json, &mut out);
     out
 }

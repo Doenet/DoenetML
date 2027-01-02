@@ -27,7 +27,7 @@ is only missing belongs in [`schema-gaps.txt`](../schema-gaps.txt).
 | Attribute or property | Reason |
 | --- | --- |
 | The properties `effectiveRenderer`, `hasAuthorAnnotations` and `prefigureXML` | How a graph or a chart is drawn, for the renderer: nothing an author reads (decided 2026-12-28, #4057). |
-| The properties `f` and `fs` of a `<curve>` and an `<equilibriumCurve>` | The JS core's own function objects, which show 0 on a page (decided 2026-12-28, #4057). |
+| The properties `f` and `fs` of an `<equilibriumCurve>` | The JS core's own function objects, which show 0 on a page (decided 2026-12-28, #4057). |
 | `simplify`, `expand`, `format`, `unordered`, `createIntervals`, `createVectors` and `assumptions` of a `<periodicSet>` | Inherited from `<math>`; the set comes from its offsets and its period (decided 2026-12-28, #4057). |
 | `format` and `assumptions` of a `<wrapNumberPeriodic>` | It makes a number, so they can change nothing (decided 2026-12-28, #4057). |
 | `styleNumber` of a `<case>` | A case isn't drawn (decided 2026-12-28, #4057). |

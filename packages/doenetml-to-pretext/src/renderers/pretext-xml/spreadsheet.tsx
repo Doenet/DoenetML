@@ -15,7 +15,7 @@ type SpreadsheetData = {
         hiddenColumns: number[];
         cellsInHeader: boolean[][];
         columnWidths?: ({ size: number; isAbsolute: boolean } | null)[];
-        width?: { size: number; isAbsolute: boolean };
+        width?: { size: number; isAbsolute: boolean; unit?: string };
     };
 };
 
@@ -221,11 +221,13 @@ export const Spreadsheet: BasicComponent<SpreadsheetData> = ({ node }) => {
  * would otherwise overrun the line.
  */
 function rowHeaderPercent(
-    width: { size: number; isAbsolute: boolean } | undefined,
+    width: { size: number; isAbsolute: boolean; unit?: string } | undefined,
     numRows: number,
 ): number {
     const totalPixels =
-        width?.isAbsolute && width.size > ROW_HEADER_PIXELS
+        width?.isAbsolute &&
+        (width.unit === undefined || width.unit === "px") &&
+        width.size > ROW_HEADER_PIXELS
             ? width.size
             : ASSUMED_PAGE_PIXELS;
     const onScreen = (ROW_HEADER_PIXELS / totalPixels) * 100;

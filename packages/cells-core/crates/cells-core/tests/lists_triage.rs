@@ -385,7 +385,8 @@ fn a_reference_in_a_case_is_read_only_while_the_case_is_shown() {
             ("<sort>$cc</sort>", one.to_string(), ""),
             ("<math>$cc</math>", one.to_string(), "＿"),
             (bound, one.to_string(), "＿"),
-            (listed, one.to_string(), "＿"),
+            // Bound to nothing then, a list input's own entry is none.
+            (listed, one.to_string(), ""),
         ] {
             // Words and truth values are each read where they fit alone.
             let fits = match held {
@@ -411,7 +412,8 @@ fn a_reference_in_a_case_is_read_only_while_the_case_is_shown() {
 }
 
 /// An entry into an input bound to a conditional reaches what its case
-/// names while the case is shown, and nothing while it isn't.
+/// names while the case is shown, and the input's own while it isn't
+/// (INTERACTION-1.1, #5970).
 #[test]
 fn an_input_bound_to_a_conditional_writes_only_the_case_shown() {
     for list in ["", " list"] {
@@ -431,7 +433,7 @@ fn an_input_bound_to_a_conditional_writes_only_the_case_shown() {
                 doc.act(i, "updateValue", &[]);
                 (text(doc, "i"), text(doc, "one"))
             };
-            assert_eq!(enter(&mut doc), ("＿".into(), "7".into()), "{list} {cases}");
+            assert_eq!(enter(&mut doc), ("8".into(), "7".into()), "{list} {cases}");
             set(&mut doc, "n", "value", 2.0);
             assert_eq!(text(&doc, "i"), "7", "{list} {cases}");
             assert_eq!(enter(&mut doc), ("8".into(), "8".into()), "{list} {cases}");

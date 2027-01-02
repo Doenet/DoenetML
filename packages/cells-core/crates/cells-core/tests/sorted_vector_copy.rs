@@ -44,3 +44,28 @@ fn an_operand_written_in_place_is_still_refused() {
             .any(|x| x.code == "cells-unsupported")
     );
 }
+
+/// Where a graph draws the sort's vectors as they are (#5818), what shows one
+/// by its place, or all of them, loads: it took the page down.
+#[test]
+fn a_reference_to_vectors_a_graph_draws_in_a_sort_shows_them() {
+    for order in ["sort", "shuffle"] {
+        let d = load(&format!(
+            r#"<graph><{order} name="s"><vector tail="(1,1)" displacement="(3,4)"/><vector tail="(2,0)" displacement="(1,2)"/></{order}></graph>
+            <p name="one">$s[1]</p><p name="tail">$s[1].tail</p><p name="all">$s</p><graph>$s[2]</graph><graph>$s</graph>"#
+        ))
+        .unwrap();
+        let shown = ["one", "tail", "all"].map(|n| text(&d, n));
+        let first = ["(1, 2)", "(2, 0)", "(1, 2), (3, 4)"];
+        let other = ["(3, 4)", "(1, 1)", "(3, 4), (1, 2)"];
+        assert!(
+            shown == first || order == "shuffle" && shown == other,
+            "{order}: {shown:?}"
+        );
+        assert!(
+            d.diagnostics()
+                .iter()
+                .all(|d| d.code != "cells-path-too-deep")
+        );
+    }
+}

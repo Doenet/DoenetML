@@ -81,7 +81,8 @@ type MathInputData = {
         /** Whether the field takes no entry (#3305). */
         disabled?: boolean;
         /** Its least width in px; `DoenetViewer`'s default is 50. */
-        minWidth?: number;
+        /** In pixels, or a multiple of the font size (`10em`). */
+        minWidth?: number | string;
         /** Whether a preview of the parsed expression shows beside the
          * field; the cells core does not send it yet (#2928). */
         showPreview?: boolean;
@@ -474,7 +475,10 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         // shadow taken off above.
         ...(focused ? { outlineStyle: "solid" } : {}),
         backgroundColor: "var(--canvas)",
-        minWidth: `${minWidth > 0 ? minWidth : 0}px`,
+        minWidth:
+            typeof minWidth === "string"
+                ? minWidth
+                : `${minWidth > 0 ? minWidth : 0}px`,
         // Disabled, as `DoenetViewer`'s: border and background one muted
         // color, and the field takes no pointer.
         ...(disabled

@@ -163,11 +163,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'no warning at "data=\"$ps\""'
-    cells:
-        ref: "#5463"
-        reason: "no warning for points a collect gathers"
-        fails:
-            - 'no warning at "data=\"$ps\""'
 ```
 
 ```yaml case
@@ -331,14 +326,6 @@ steps:
     - do: click
       name: u
       expect: { showsOf: [{ name: p, shows: "z = 2 s" }] }
-expectedFailures:
-    cells:
-        ref: "#5465"
-        reason: "a reference is an error at variables"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0090 at "variables=\"$v z\""'
-            - "after step 1 (click): p shows"
 ```
 
 ```yaml case
@@ -356,11 +343,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "variables=\"3 4\""'
             - 'after the load: unexpected warning doenet-w0017 at "variables=\"3 4\""'
-    cells:
-        ref: "#5465"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "variables=\"3 4\""'
 ```
 
 ## Drawing

@@ -207,6 +207,18 @@ pub(in crate::compile) struct Settled {
     /// type, read bare in a math: the name of the math made in each case,
     /// which the math reads through it (CHOICES-1.8, #5017).
     pub(in crate::compile) case_maths: HashMap<ChoiceId, NameId>,
+    /// What a wrapper holds that isn't counted among its components
+    /// (LISTS-2.4, #5009): what holds nothing, and what is in error beside
+    /// another. A setup, never drawn, is told by its type.
+    pub(in crate::compile) uncounted: crate::compile::uncounted::Uncounted,
+    /// The elements made where a reference among those stood (`$e` of an
+    /// empty group), which have no node.
+    pub(in crate::compile) uncounted_refs: HashSet<(TemplateId, ElemId)>,
+    /// By conditional one of whose cases holds nothing, or only what is in
+    /// error, and each other one component, of types that join: the name of
+    /// the component made in each case for a tag made from the conditional,
+    /// a blank in that one (LISTS-2.4, #5009).
+    pub(in crate::compile) case_ones: HashMap<ChoiceId, NameId>,
     /// By choice whose text what holds it reads (a `<p>`'s `text`, a
     /// `<choice>`'s), the name of the text made in each case or option: its
     /// content as it shows (CHOICES-1.3).
@@ -216,7 +228,7 @@ pub(in crate::compile) struct Settled {
     /// The conditionals whose cases each hold words alone, a text made of
     /// each (CHOICES-1.8, #5628): a condition compares them with a number
     /// or a math as a math, by [`Self::case_maths`].
-    pub(in crate::compile) word_cases: std::collections::HashSet<ChoiceId>,
+    pub(in crate::compile) word_cases: crate::fx::HashSet<ChoiceId>,
     /// By conditional, what an index into a collection every case declares
     /// reads (`$cc.x[2]`, #4584).
     pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
@@ -295,7 +307,7 @@ pub(in crate::compile) struct Settled {
     /// each reading the one before (`x="$q.x + 1"`), is walked once, not
     /// once per element (DIAGNOSTICS-2.9). A cache.
     pub(in crate::compile) input_reads:
-        std::cell::RefCell<HashMap<(TemplateId, ElemId, bool), bool>>,
+        std::cell::RefCell<HashMap<(TemplateId, ElemId, InputWalk), bool>>,
     /// The names an input's `bindValueTo` names whole (`bindValueTo="$n"`):
     /// what they name a reader sets through the input (DIAGNOSTICS-2.9).
     /// Found the first time it is asked. A cache.
@@ -365,6 +377,10 @@ pub(in crate::compile) struct Settled {
     /// The references in whens that stand for a value's response (ADR
     /// 0098): the response's own value, whatever prop they name.
     pub(in crate::compile) value_reads: HashSet<WhenRef>,
+    /// The type an iteration's item is held as, where the list its repeat
+    /// goes over holds it as another than its own (a rectangle as a
+    /// polygon, TYPES-2.1, #4719): it has that type's props only.
+    pub(in crate::compile) item_held_as: HashMap<(TemplateId, ElemId), ComponentType>,
     /// The name of a component marked `isResponse` that is made from one
     /// reference, by that reference (`<math isResponse name="k"
     /// extend="$m"/>`): what a host is told it recorded.
@@ -450,6 +466,11 @@ pub(in crate::compile) struct Settled {
     /// `componentType` of its own (#4755): the reference to the collect it
     /// collects as, gathering from what that one's `from` names there.
     pub(in crate::compile) collect_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each answer in an unlinked copy of a container whose original there
+    /// is an extend or a copy: that original, whose settings it has
+    /// (COPIES-1.1), being made from what the original is made from.
+    pub(in crate::compile) copied_extends:
+        crate::fx::HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
     /// Each `<sort>` or `<shuffle>` a list names whole whose operands are
     /// all points: its entries are points, two cells each.
     pub(in crate::compile) point_orders: crate::fx::HashSet<(TemplateId, ElemId)>,
@@ -483,6 +504,9 @@ pub(in crate::compile) struct Settled {
     /// the one shown (#5918).
     pub(in crate::compile) attrs_of_cases:
         crate::fx::HashMap<(TemplateId, ElemId), Vec<(String, RefId)>>,
+    /// The references of [`Self::attrs_of_cases`] to an attribute that a
+    /// case or an option gives by a reference.
+    pub(in crate::compile) attrs_by_reference: crate::fx::HashSet<RefId>,
     /// The tags made of a container a conditional's cases or a select's
     /// options each hold (`<table extend="$s.t"/>`), each a group around
     /// the choice that stands for it, by that choice (#5918).
@@ -669,4 +693,36 @@ impl Settled {
         }
         crate::order::InOrder::order(given.as_mut_slice());
     }
+}
+
+impl Clones {
+    /// The node each clone is written at: that of what it was cloned from,
+    /// followed back to an element with one.
+    pub(in crate::compile) fn written_as(
+        &self,
+        templates: &[Outlined],
+    ) -> HashMap<(TemplateId, ElemId), crate::dast::NodeId> {
+        let node = |(t, e): (TemplateId, ElemId)| templates[t.index()].elems[e.index()].node;
+        (self.of.keys())
+            .filter_map(|&clone| {
+                let mut at = clone;
+                // A clone is made after what it is of, so this ends.
+                while node(at) == crate::dast::NodeId::NONE {
+                    at = self.of.get(&at)?.0;
+                }
+                Some((clone, node(at)))
+            })
+            .collect()
+    }
+}
+
+/// Which ways a walk from a reference to an input takes.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(in crate::compile) enum InputWalk {
+    /// Every one, a value an input is bound to being what a reader enters.
+    Any,
+    /// Those that change a value, not how many there are.
+    Values,
+    /// Those to what is entered in an input, not to a value it is bound to.
+    Entered,
 }

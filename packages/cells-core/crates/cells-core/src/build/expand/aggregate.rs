@@ -10,6 +10,7 @@
 use super::*;
 
 use crate::aggregate::{AggregateTree, COUNTED_TUPLE, Counter, Fill, rigid_opts, rigid_vertex};
+use crate::components::types::Wanted;
 use crate::components::{AggOp, Aggregate, ArgFrom, Collection, PropFrom, Scored};
 use crate::program::SymKind;
 
@@ -38,9 +39,13 @@ impl<'c> Builder<'c> {
             if self.comp_instance[c.index()].is_none() {
                 continue;
             }
-            if let Some(Scored::Aggregates { .. }) =
-                self.components.component_type[c.index()].scored()
-            {
+            let ty = self.components.component_type[c.index()];
+            // A document in the document holds the credit of what is in it,
+            // which counts in the one around it on its own (#5574).
+            if c != root && ty.plays(Role::Root) {
+                self.credit(c);
+            }
+            if let Some(Scored::Aggregates { .. }) = ty.scored() {
                 if self.aggregates_scores(c).ever() {
                     self.credit(c);
                 } else {
@@ -136,6 +141,9 @@ impl<'c> Builder<'c> {
                 .into_iter()
                 .filter(|&k| self.components.component_type[k.index()] == sheet.grid)
                 .collect();
+            // An extend that writes rows of its own shares the source's cells,
+            // whose formulas the source computes (#4026).
+            let shared = self.source_places(c, &placed, &sheet);
             for grid in grids {
                 for (i, row) in self.child_comps(grid).into_iter().enumerate() {
                     for (j, p) in self.child_comps(row).into_iter().enumerate() {
@@ -156,10 +164,60 @@ impl<'c> Builder<'c> {
                         };
                         let s = self.slot(p, sheet.place_text);
                         self.fill_aggregate(s, AggOp::PlaceText, source);
+                        let seen = match shared.get(&(i as i64, j as i64)) {
+                            Some(&of) => {
+                                self.components.shared_places.insert(p);
+                                self.slot(of, sheet.place_evaluated)
+                            }
+                            None => s,
+                        };
+                        let s = self.slot(p, sheet.place_sheet_text);
+                        if self.is_aggregate(s, AggOp::PlaceText) {
+                            self.fill_aggregate(s, AggOp::PlaceText, BuiltSource::Alias(seen));
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// The places of the grid of the spreadsheet that `c` extends, by row
+    /// and column, where a cell of it that `c` shares is placed in both;
+    /// none for any other spreadsheet.
+    fn source_places(
+        &self,
+        c: CompIdx,
+        placed: &crate::components::containers::spreadsheet::placement::Placed<CompIdx>,
+        sheet: &crate::components::containers::spreadsheet::placement::Sheet,
+    ) -> HashMap<(i64, i64), CompIdx> {
+        let mut out = HashMap::default();
+        let mut of = self.components.referent(c);
+        let found = loop {
+            let Some(source) = of else { return out };
+            let has = self
+                .child_comps(source)
+                .into_iter()
+                .find(|&k| self.components.component_type[k.index()] == sheet.grid);
+            if let Some(grid) = has {
+                break (source, grid);
+            }
+            of = self.components.referent(source);
+        };
+        let theirs = crate::components::containers::spreadsheet::placement::place(self, found.0);
+        for (i, row) in self.child_comps(found.1).into_iter().enumerate() {
+            for (j, p) in self.child_comps(row).into_iter().enumerate() {
+                let at = (i as i64, j as i64);
+                let (Some(&mine), Some(&cell)) = (placed.at.get(&at), theirs.at.get(&at)) else {
+                    continue;
+                };
+                // A copy's cell holds a text of its own.
+                let text = |c| self.source_past_aliases(self.slot(c, sheet.cell_text)).0;
+                if text(mine) == text(cell) {
+                    out.insert(at, p);
+                }
+            }
+        }
+        out
     }
 
     /// Whether cell `c` extends a place through an index a value gives
@@ -235,11 +293,8 @@ impl<'c> Builder<'c> {
             let per = match plans.templates[inst.template.index()].row(inst.elem).body {
                 Body::Repeat { template } => {
                     let held = &plans.templates[template.index()];
-                    let shown = |c: &&Child| match c {
-                        Child::Text(_) => false,
-                        Child::Elem(x) => !held.row(*x).component_type.is_aside(),
-                        _ => true,
-                    };
+                    let shown =
+                        |c: &&Child| !matches!(c, Child::Text(_)) && !plans.uncounted(template, c);
                     held.children.iter().filter(shown).count()
                 }
                 _ => 1,
@@ -251,14 +306,36 @@ impl<'c> Builder<'c> {
                     .into_iter()
                     .flat_map(|s| [s, s])
                     .collect();
-                for item in self.shown_child_comps(c) {
+                let items = self.iterated(c);
+                // Where a conditional among them may show nothing, each
+                // after whether it is there (#5955).
+                let gated = !products && items.iter().any(|&k| self.shown_gate(k).is_some());
+                if gated {
+                    let first: Vec<SlotId> = std::mem::take(&mut inputs);
+                    if let [s, ..] = first[..] {
+                        inputs = vec![self.const_slot(1.0), s, s];
+                    }
+                }
+                for item in items {
+                    if gated {
+                        let shown = self.shown_gate(item);
+                        let shown = shown.unwrap_or_else(|| self.const_slot(1.0));
+                        inputs.push(shown);
+                    }
                     // A conditional, as the case it shows (#3822).
                     let item = self.case_stand_in(item).unwrap_or(item);
                     // A collect's copy reads its original's slots; an
                     // iteration's extend its own, which alias them, as the
-                    // template graph has it.
+                    // template graph has it; so does a math made of a number
+                    // it gathers (VALUES-1.8).
+                    let types = &self.components.component_type;
                     let item = match self.components.referent[item.index()] {
-                        r if r != CompIdx::NONE && over == Collection::Gathered => r,
+                        r if r != CompIdx::NONE
+                            && over == Collection::Gathered
+                            && types[r.index()] == types[item.index()] =>
+                        {
+                            r
+                        }
                         _ => item,
                     };
                     let ty = self.components.component_type[item.index()];
@@ -339,6 +416,8 @@ impl<'c> Builder<'c> {
                 let (kind, unit) = if products {
                     let per = crate::limits::byte(per);
                     (SymKind::ListOfProducts { per }, 2 * usize::from(per).max(1))
+                } else if gated {
+                    (SymKind::ListOfShown, 3)
                 } else {
                     (SymKind::ListOfMath, 2)
                 };
@@ -480,7 +559,7 @@ impl<'c> Builder<'c> {
             }
             let mut coords: Vec<SlotId> = Vec::new();
             let mut dims: Vec<SlotId> = Vec::new();
-            for item in self.shown_child_comps(c) {
+            for item in self.iterated(c) {
                 let ty = self.components.component_type[item.index()];
                 let xy = ty.default_sel().and_then(|sel| self.sel_slots(item, sel));
                 coords.extend(xy.into_iter().flatten());
@@ -628,11 +707,41 @@ impl<'c> Builder<'c> {
             .collect()
     }
 
-    /// The components among `c`'s children but the setups, which are no
-    /// components of a wrapper (LISTS-2.4), as the template graph has it.
+    /// Whether component `c` isn't counted among those of the wrapper that
+    /// holds it (LISTS-2.4), as `Plans::uncounted` has it.
+    pub(in crate::build) fn uncounted(&self, c: CompIdx) -> bool {
+        let uncounted = &self.compiled.plans.uncounted;
+        self.components.component_type[c.index()].is_aside()
+            || uncounted.contains(&self.components.dast_node[c.index()])
+            // What a reference shows, made with that as its node.
+            || (self.components.ref_node.get(&c)).is_some_and(|n| uncounted.contains(n))
+    }
+
+    /// The components among `c`'s children but those not counted among a
+    /// wrapper's (LISTS-2.4), as the template graph has it.
     pub(in crate::build) fn shown_child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
         let mut all = self.child_comps(c);
-        all.retain(|&k| !self.components.component_type[k.index()].is_aside());
+        all.retain(|&k| !self.uncounted(k));
+        all
+    }
+
+    /// Those of [`Self::shown_child_comps`] a repeat-like component's
+    /// iterations hold, as the template graph has them: not its own, a
+    /// `<label>` written in it, which has a default prop too (#4852).
+    fn iterated(&self, c: CompIdx) -> Vec<CompIdx> {
+        let of = |k: CompIdx| {
+            let i = self.comp_instance[k.index()];
+            (!i.is_none()).then(|| self.instances[i.index()].template)
+        };
+        let own = of(c).filter(|&t| {
+            let e = self.instances[self.comp_instance[c.index()].index()].elem;
+            let row = self.compiled.plans.templates[t.index()].row(e);
+            matches!(row.body, Body::Repeat { .. })
+        });
+        let mut all = self.shown_child_comps(c);
+        if own.is_some() {
+            all.retain(|&k| of(k) != own);
+        }
         all
     }
 
@@ -641,8 +750,16 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn expand_collect(&mut self, comp: CompIdx) -> Result<()> {
         let inst = self.instances[self.comp_instance[comp.index()].index()];
         let tpl = &self.compiled.plans.templates[inst.template.index()];
-        let Body::Collect { component_type } = tpl.row(inst.elem).body else {
+        let Body::Collect {
+            component_type,
+            numbers,
+        } = tpl.row(inst.elem).body
+        else {
             unreachable!()
+        };
+        let wanted = Wanted {
+            ty: component_type,
+            numbers,
         };
         let from = tpl
             .plan(inst.elem)
@@ -655,7 +772,7 @@ impl<'c> Builder<'c> {
             let mut from_here = Vec::new();
             match target {
                 Resolved::Comp(c) => {
-                    self.collect_descendants(c, component_type, &mut from_here)?;
+                    self.collect_descendants(c, wanted, &mut from_here)?;
                     // A container named in a case (`$cc.g`) is gathered from
                     // while the case is shown.
                     let through = self.compiled.plans.refs[from.index()]
@@ -669,13 +786,16 @@ impl<'c> Builder<'c> {
                 }
                 Resolved::Iter(repeat, s) => {
                     for c in self.iteration_components(repeat, s) {
+                        if self.is_iteration_item(c) {
+                            continue;
+                        }
                         let ty = self.collected_as(c);
                         let indexed =
                             self.indexed.contains_key(&c) || self.indexed_placed.contains_key(&c);
                         if indexed || ty.gathered_by(component_type) {
-                            self.descend(c, component_type, &mut from_here)?;
+                            self.descend(c, wanted, &mut from_here)?;
                         } else {
-                            self.collect_descendants(c, component_type, &mut from_here)?;
+                            self.collect_descendants(c, wanted, &mut from_here)?;
                         }
                     }
                 }
@@ -732,7 +852,7 @@ impl<'c> Builder<'c> {
             } else if component_type.wraps_gathered_text() {
                 self.paragraph_of(copy, c, component_type, inst.scope);
             } else {
-                self.math_of_row(copy, c, component_type);
+                self.value_of_row(copy, c, component_type);
             }
             self.collect_style(copy, c, comp, inst);
             self.collect_flags(copy, c, comp, inst);
@@ -941,11 +1061,25 @@ impl<'c> Builder<'c> {
         self.set_children(made, &[ChildEntry::comp(text)]);
     }
 
-    /// Make `made`, what a collect of maths gathers for `row`, an entry of a
-    /// list of maths (`collect.list-entries`, #3849): a `<math>` (`ty`) of
-    /// the entry's value, hidden as the entry is, as the template graph
-    /// makes it.
-    fn math_of_row(&mut self, made: CompIdx, row: CompIdx, ty: ComponentType) {
+    /// The slot of the value component `c` holds: its expression, where it
+    /// has one, else its number, text or boolean.
+    pub(in crate::build) fn value_slot(&self, c: CompIdx) -> SlotId {
+        let ty = self.components.component_type[c.index()];
+        match ty.math_ports() {
+            Some((expr, _)) if self.value_type(self.slot(c, expr)) == ValueType::Math => {
+                self.slot(c, expr)
+            }
+            Some((_, value)) => self.slot(c, value),
+            None => self.slot(c, ty.scalar_prop().expect("a value")),
+        }
+    }
+
+    /// Make `made`, what a collect of values gathers for `row`, a value held
+    /// otherwise: an entry of a list of maths (`collect.list-entries`,
+    /// #3849), a number a collect of maths gathers, or what a tag computes
+    /// (VALUES-1.8): a `ty`, a `<math>` say, of its value, hidden as it is,
+    /// as the template graph makes it.
+    fn value_of_row(&mut self, made: CompIdx, row: CompIdx, ty: ComponentType) {
         let row_type = self.components.component_type[row.index()];
         let held = match row_type.coords_positions() {
             // A point's coordinates (`$P.coords`): the tuple of them.
@@ -959,7 +1093,7 @@ impl<'c> Builder<'c> {
                 self.typed_slots.push((s, ValueType::Math));
                 s
             }
-            None => self.slot(row, row_type.scalar_prop().expect("a value")),
+            None => self.value_slot(row),
         };
         let list = self.components.parent[row.index()];
         let hide = (list != CompIdx::NONE)
@@ -974,11 +1108,18 @@ impl<'c> Builder<'c> {
         self.components.component_type[made.index()] = ty;
         self.components.referent[made.index()] = row;
         self.allocate_slots(made, ty.prop_defs().len());
-        let (expr, value) = ty.math_ports().expect("a math's expression");
+        let math = ty.math_ports();
+        let (expr, value) =
+            math.unwrap_or_else(|| (usize::MAX, ty.scalar_prop().expect("a value")));
         let missing = self.missing_slot();
         let anchor = ty.anchor_props().unwrap_or([usize::MAX; 2]);
-        self.typed_slots
-            .push((self.slot(made, expr), ValueType::Math));
+        if math.is_some() {
+            self.typed_slots
+                .push((self.slot(made, expr), ValueType::Math));
+        }
+        // What it writes of its own, an entry of a list of maths nothing.
+        let own = row_type != Role::MathValue.ty();
+        let n_row = self.slots().n_public(row);
         for pi in 0..ty.prop_defs().len() {
             let s = self.slot(made, pi);
             let source = if pi == expr {
@@ -986,13 +1127,16 @@ impl<'c> Builder<'c> {
                     ValueType::Math => BuiltSource::Alias(held),
                     _ => self.op_source(
                         OpSpec::Sym(SymKind::NumberAsMath {
-                            writes: false,
-                            // A coordinate that is no number is its math.
-                            symbolic: self.math_refs.contains(&row),
+                            writes: true,
+                            // A coordinate that is no number is its math, and
+                            // an area its `π`.
+                            symbolic: true,
                         }),
                         &[held],
                     ),
                 }
+            } else if pi == value && math.is_none() {
+                BuiltSource::Alias(held)
             } else if pi == value {
                 let e = self.slot(made, expr);
                 self.op_source(OpSpec::Sym(SymKind::Evaluate), &[e])
@@ -1023,14 +1167,24 @@ impl<'c> Builder<'c> {
             } else if let Some(k) = anchor.iter().position(|&a| a == pi) {
                 // Where it is drawn in a graph: where its value is, else
                 // the origin, as a math written there with none is.
-                // A math value's is none it was given (#4176).
-                match Some(row_type)
-                    .filter(|&r| r != Role::MathValue.ty())
-                    .and_then(|r| r.anchor_props())
-                {
-                    Some(at) => BuiltSource::Alias(self.slot(row, at[k])),
-                    None => BuiltSource::Const(0.0),
+                // A math value's is none it was given (#4176), but where
+                // the graph it is written in keeps one (#2934).
+                match row_type.anchor_props().map(|at| self.slot(row, at[k])) {
+                    Some(at)
+                        if row_type != Role::MathValue.ty()
+                            || matches!(
+                                self.sources[at.index()],
+                                BuiltSource::Op(..) | BuiltSource::VecOut(..)
+                            ) =>
+                    {
+                        BuiltSource::Alias(at)
+                    }
+                    _ => BuiltSource::Const(0.0),
                 }
+            } else if let Some(at) =
+                (row_type.prop_index(ty.prop_defs()[pi].name)).filter(|&at| own && at < n_row)
+            {
+                BuiltSource::Alias(self.slot(row, at))
             } else {
                 BuiltSource::Alias(missing)
             };
@@ -1132,13 +1286,14 @@ impl<'c> Builder<'c> {
             self.compiled.dast,
             (source.template, source.elem),
             (inst.template, inst.elem),
+            self.components.component_type[copy.index()],
         ) {
             let s = self.slot(copy, flag.port);
             let set = match flag.of {
                 None => BuiltSource::Const(1.0),
                 Some(at) => {
                     let (Some(own), Some(around)) = (
-                        self.slot_or_const(of, flag.port),
+                        self.slot_or_const(of, flag.own),
                         self.slot_or_const(collect, at),
                     ) else {
                         continue;
@@ -1204,15 +1359,10 @@ impl<'c> Builder<'c> {
         self.set_children(copy, &entries);
     }
 
-    /// Wire `s`, a slot its plan aggregates by `op`, once the tree is built.
-    /// Only such a slot, and only once.
-    fn fill_aggregate(&mut self, s: SlotId, op: AggOp, source: BuiltSource) {
-        // An elided port is never computed (ADR 0123).
-        if Some(s) == self.elided {
-            return;
-        }
+    /// Whether the plan of slot `s` aggregates it by `op`.
+    fn is_aggregate(&self, s: SlotId, op: AggOp) -> bool {
         let comp = self.slot_comp[s.index()];
-        let aggregate = comp != CompIdx::NONE && {
+        comp != CompIdx::NONE && {
             let i = self.comp_instance[comp.index()];
             !i.is_none() && {
                 let inst = self.instances[i.index()];
@@ -1224,7 +1374,17 @@ impl<'c> Builder<'c> {
                     Some(Source::Flow(Flow::Aggregate(a))) if a.op == op
                 )
             }
-        };
+        }
+    }
+
+    /// Wire `s`, a slot its plan aggregates by `op`, once the tree is built.
+    /// Only such a slot, and only once.
+    fn fill_aggregate(&mut self, s: SlotId, op: AggOp, source: BuiltSource) {
+        // An elided port is never computed (ADR 0123).
+        if Some(s) == self.elided {
+            return;
+        }
+        let aggregate = self.is_aggregate(s, op);
         assert!(
             aggregate && matches!(self.sources[s.index()], BuiltSource::Unset),
             "{} is not a slot left to wire as {op:?}",

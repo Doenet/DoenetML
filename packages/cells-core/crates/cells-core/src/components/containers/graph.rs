@@ -97,7 +97,7 @@ component! {
         yGridSpacing: by_planner { rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         identicalAxisScales: echo("false"),
-        addControls: echo_choice(&["none", "all", "slidersonly=slidersOnly", "inputsonly=inputsOnly", "true=all", "false=none"]),
+        addControls: echo_choice(&["none", "all", "slidersonly", "inputsonly", "true=all", "false=none"]),
         controlsPosition: echo_choice(&["left", "bottom", "right", "top"]),
         hideOffGraphIndicators: echo("false"),
         renderer: echo_choice(&["doenet", "prefigure"]),
@@ -141,37 +141,75 @@ component! {
     planner: Plan(plan),
 }
 
+/// An `aspectRatio` written as a number that isn't above 0.
+const ASPECT_RATIO_NOT_POSITIVE: &str = "doenet-e0112";
+
+/// Whether the `aspectRatio` written is literal text that is no number
+/// above 0: an error at it, read as not written (DIAGNOSTICS-2.8, #3072,
+/// #5234, #5854).
+pub(super) fn ratio_refused(ctx: &mut PlanCtx<'_, '_>) -> bool {
+    if ctx.literal_not_a_number("aspectRatio") {
+        return true;
+    }
+    let Some(text) = ctx.written_attr_text("aspectRatio") else {
+        return false;
+    };
+    let text = text.trim();
+    if crate::compile::constant_math(text).is_none_or(|r| r.is_finite() && r > 0.0) {
+        return false;
+    }
+    ctx.error_at_attribute(
+        "aspectRatio",
+        ASPECT_RATIO_NOT_POSITIVE,
+        &format!("`aspectRatio` is {text}, which isn't above 0, so it is read as not written."),
+        &[("value", text.to_string())],
+    );
+    true
+}
+
+/// Whether what a reader enters may leave `aspectRatio`, written `ratio`,
+/// no number above 0: an info at it, `shown` drawn meanwhile as if it
+/// weren't written (DIAGNOSTICS-2.9, #5180).
+pub(super) fn ratio_from_a_reader(ctx: &mut PlanCtx<'_, '_>, ratio: &Source, shown: &str) -> bool {
+    use crate::diagnostics::Meanwhile;
+    let decides = ctx
+        .input_may_leave_invalid(ratio, |r| r.is_finite() && r > 0.0)
+        .is_some();
+    if decides {
+        ctx.info_at_attribute(
+            Some("aspectRatio"),
+            "cells-setting-default",
+            &format!(
+                "`aspectRatio` is read from what a reader enters: while that is no positive number, the {shown} is drawn as if it weren't written"
+            ),
+            &crate::diagnostics::meanwhile_args("aspectRatio", Meanwhile::Unwritten),
+        );
+    }
+    decides
+}
+
+/// `ratio` while it is a number above 0, else `unwritten`.
+pub(super) fn positive_or(wiring: &mut ElemWiring, ratio: Source, unwritten: f64) -> Source {
+    let x = wiring.hidden(ratio);
+    let zero = wiring.hidden(Source::constant(0.0));
+    let positive = wiring.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
+    let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![x]));
+    let ok = wiring.hidden(Source::computed(OpSpec::Mul, vec![positive, finite]));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, ok, 1.0));
+    let unwritten = wiring.hidden(Source::constant(unwritten));
+    let args = vec![pick, unwritten, x];
+    Source::own(wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, args)))
+}
+
 /// The ranges as given, each its default (±10) when not, and the aspect
 /// ratio: given, else 1; from the scales with `identicalAxisScales` and
 /// no `aspectRatio`. With both, a range not given follows from the
 /// others, `Graph.js`' `xMin` to `yMax`, until a request writes a value
 /// of its own.
-/// An `aspectRatio` written as a number that isn't above 0.
-const ASPECT_RATIO_NOT_POSITIVE: &str = "doenet-e0112";
-
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut a = Attrs::of(ctx.record());
-    // A ratio written as text that is no number is an error at it, read
-    // as not written (DIAGNOSTICS-2.8, #3072).
-    if ctx.literal_not_a_number("aspectRatio") {
-        a.aspectRatio = None;
-    }
-    // One written as a number that isn't above 0, too (DIAGNOSTICS-2.8,
-    // #5234).
-    if let Some(text) = ctx.written_attr_text("aspectRatio")
-        && let Ok(r) = text.trim().parse::<f64>()
-        && !(r.is_finite() && r > 0.0)
-    {
-        ctx.error_at_attribute(
-            "aspectRatio",
-            ASPECT_RATIO_NOT_POSITIVE,
-            &format!(
-                "`aspectRatio` is {}, which isn't above 0, so it is read as not written.",
-                text.trim()
-            ),
-            &[("value", text.trim().to_string())],
-        );
+    if ratio_refused(ctx) {
         a.aspectRatio = None;
     }
     prefigure_warnings(ctx);
@@ -198,31 +236,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Meanwhile::Unwritten,
         "`width` is read from what a reader enters: while that is no width, the graph is drawn as if it weren't written",
     );
-    let reader_decides = a.aspectRatio.as_ref().is_some_and(|ratio| {
-        ctx.input_may_leave_invalid(ratio, |r| r.is_finite() && r > 0.0)
-            .is_some()
-    });
-    if reader_decides {
-        ctx.info_at_attribute(
-            Some("aspectRatio"),
-            "cells-setting-default",
-            "`aspectRatio` is read from what a reader enters: while that is no positive number, the graph is drawn as if it weren't written",
-            &crate::diagnostics::meanwhile_args("aspectRatio", Meanwhile::Unwritten),
-        );
-    }
+    let reader_decides =
+        (a.aspectRatio.as_ref()).is_some_and(|ratio| ratio_from_a_reader(ctx, ratio, "graph"));
     let mut wiring = ElemWiring::of(ComponentType::Graph);
     // One a reader's value decides is read as not written while it isn't a
     // positive number (DIAGNOSTICS-2.9).
     if reader_decides && let Some(ratio) = a.aspectRatio.take() {
-        let x = wiring.hidden(ratio);
-        let zero = wiring.hidden(Source::constant(0.0));
-        let positive = wiring.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
-        let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![x]));
-        let ok = wiring.hidden(Source::computed(OpSpec::Mul, vec![positive, finite]));
-        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, ok, 1.0));
-        let one = wiring.hidden(Source::constant(1.0));
-        let chosen = wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![pick, one, x]));
-        a.aspectRatio = Some(Source::own(chosen));
+        a.aspectRatio = Some(positive_or(&mut wiring, ratio, 1.0));
     }
     let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, Shown::Text)?;
     // A setting given, else shown: a value of its own where the document
@@ -254,7 +274,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         })
     };
     let shows = Shows {
-        value_anchors: match ctx.shows_a_property_directly() {
+        value_anchors: match ctx.keeps_a_value_s_place() {
             true => Wire::given_math(GivenId::Param(param::VALUE_ANCHORS), None),
             false => Wire::absent(),
         },
@@ -635,6 +655,16 @@ const AXIS_WORDS: &[&str] = &[
     "negativeOnly",
 ];
 
+/// The prop that holds how much of an axis attribute `name` draws
+/// ([`portion_of`]), where it is one of an axis.
+pub(crate) fn portion_prop(name: &str) -> Option<&'static str> {
+    match name {
+        "displayXAxis" => Some("xAxisPortion"),
+        "displayYAxis" => Some("yAxisPortion"),
+        _ => None,
+    }
+}
+
 /// The portion of an axis word `word` draws: 0 none, 1 all, 2 the
 /// positive half, 3 the negative half.
 fn portion_of(word: &str) -> f64 {
@@ -676,6 +706,10 @@ fn axis(
                 Source::given(portion_of(word)),
                 GivenId::Attr(id, 0),
             ));
+            (Wire::computed(OpSpec::Drawn, vec![held]), Wire::own(held))
+        }
+        WordFlag::Held(source) => {
+            let held = wiring.hidden(source.clone());
             (Wire::computed(OpSpec::Drawn, vec![held]), Wire::own(held))
         }
         WordFlag::Text(p) => {
@@ -839,6 +873,10 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
     };
     if written(ctx, "renderer").as_deref() != Some("prefigure") {
         // Only PreFigure reads annotations (annotations.renderer).
+        // `children_through` copies every child's record: only with some.
+        if ctx.kept_child(ComponentType::Annotations).is_none() {
+            return;
+        }
         for r in ctx.children_through(|_| false) {
             if r.ty.tag() == "annotations" {
                 warn_unread(

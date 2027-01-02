@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Saved work and a host slow to answer `SPLICE.getState` (#5943): the
- * document starts clean, and what it reports must not replace the work the
+ * document starts clean and can't be changed until the host has answered or
+ * the reader starts without the work, and it must not replace the work the
  * host has yet to read. The host here keeps a store, writes each report to
  * it, and reads it only when it answers.
  */
@@ -13,9 +14,8 @@ import { cidFromText } from "@doenet/utils";
 import { createDoenetStore } from "../src/state/store";
 import { terminateWorker } from "../src/state/instance";
 import { DoenetMLWithStore } from "../src/DoenetML";
-import { GET_STATE_HOLD_MS } from "../src/host";
 import { coreThunks } from "../src/state/redux-slices/core/thunks";
-import { DEFAULT_FLUSH_TIMEOUT_MS } from "../../doenetml-iframe/src/viewer-lifecycle-manager";
+import { SAVED_WORK_MESSAGE_MS } from "../src/viewer/waiting-for-saved-work";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -169,7 +169,8 @@ async function open(activityId = "A", props: Record<string, unknown> = {}) {
     });
     store.instance.worker = worker as any;
     store.instance.terminate = vi.fn();
-    const root = createRoot(document.createElement("div"));
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
     const render = (more: Record<string, unknown> = {}) =>
         act(async () =>
             root.render(
@@ -192,80 +193,185 @@ async function open(activityId = "A", props: Record<string, unknown> = {}) {
         if (gone) return;
         gone = true;
         await act(async () => root.unmount());
+        container.remove();
         await act(async () => terminateWorker(store.instance));
     };
     cleanups.push(leave);
-    return { worker, store, render, leave, send: act_ };
+    const button = () =>
+        [...container.querySelectorAll("button")].find(
+            (b) => b.textContent === "Start without saved work",
+        );
+    const start = () => act(async () => button()!.click());
+    return {
+        worker,
+        store,
+        render,
+        leave,
+        send: act_,
+        container,
+        button,
+        start,
+    };
 }
+
+/** Post a message to the viewers, as their host. */
+function tell(data: Record<string, unknown>) {
+    window.dispatchEvent(
+        new MessageEvent("message", { data, origin: window.location.origin }),
+    );
+}
+/** What the viewers posted on `subject`. */
+const posted = (subject: string) =>
+    (window.postMessage as any).mock.calls
+        .map(([m]: any[]) => m)
+        .filter((m: any) => m.subject === subject);
 
 describe("saved work and a host slow to answer", () => {
     for (const ms of DELAYS) {
-        const inTime = ms < GET_STATE_HOLD_MS;
-
-        it(`keeps the saved work when the answer takes ${ms} ms`, async () => {
+        it(`keeps the saved work when the answer takes ${ms} ms, whatever a student tries meanwhile`, async () => {
             await save("A");
             delay = ms;
-            await open();
-            await pass(20_000);
-            expect(stored.A?.coreState).toBe("saved");
-            expect(reports.map((r) => r.work)).toEqual(["saved"]);
-        });
-
-        it(`reports a new student who only opens the document, answered null after ${ms} ms`, async () => {
-            delay = ms;
-            await open();
-            await pass(Math.max(ms, 200) + 50);
-            expect(reports[0]).toEqual({ activity: "A", work: "blank" });
-        });
-
-        it(`keeps what a new student types before a null that takes ${ms} ms`, async () => {
-            delay = ms;
-            const { worker } = await open();
-            worker.type("x");
-            await pass(20_000);
-            expect(stored.A?.coreState).toBe("blank+x");
-        });
-
-        it(`${inTime ? "keeps" : "can't keep"} the saved work when a student types before an answer that takes ${ms} ms`, async () => {
-            await save("A");
-            delay = ms;
-            const { worker } = await open();
+            const { worker, button } = await open();
             if (ms > 0) worker.type("x");
             await pass(20_000);
-            // An answer later than the hold can lose the saved work once the
-            // student has done something, as the issue's decision accepts.
-            expect(stored.A?.coreState).toBe(inTime ? "saved" : "blank+x");
+            expect(worker.dispatchAction).not.toHaveBeenCalled();
+            expect(stored.A?.coreState).toBe("saved");
+            expect(reports.map((r) => r.work)).toEqual(["saved"]);
+            expect(button()).toBeUndefined();
+            worker.type("y");
+            expect(stored.A?.coreState).toBe("saved+y");
+        });
+
+        it(`starts a new student's document at a null that takes ${ms} ms`, async () => {
+            delay = ms;
+            const { worker, button } = await open();
+            await pass(Math.max(ms, 200) + 50);
+            expect(reports).toEqual([{ activity: "A", work: "blank" }]);
+            expect(button()).toBeUndefined();
+            worker.type("x");
+            expect(stored.A?.coreState).toBe("blank+x");
         });
     }
 
-    it("reports after the hold when no answer comes, and the newest only", async () => {
+    it("says so after five seconds, in the region of its own, and never frees the document by itself", async () => {
         delay = null;
-        const { worker } = await open();
-        await pass(1000);
+        const { worker, container, button } = await open();
+        await pass(SAVED_WORK_MESSAGE_MS - 1000);
+        const region = container.querySelector("[role='status']")!;
+        expect(region.textContent).toBe("");
+        await pass(1500);
+        expect(region.textContent).toBe(
+            "Your saved work hasn't loaded yet. You can keep waiting, or start without it. If you start now, your earlier work may be replaced. Start without saved work",
+        );
+        expect(region.contains(button()!)).toBe(true);
+        expect(document.activeElement).toBe(document.body);
+        await pass(60_000);
         worker.type("x");
-        await pass(GET_STATE_HOLD_MS - 1500);
+        expect(worker.dispatchAction).not.toHaveBeenCalled();
         expect(reports).toEqual([]);
-        await pass(1000);
+    });
+
+    it("starts without the saved work at the click, and ignores an answer that comes later", async () => {
+        await save("A");
+        delay = 12_000;
+        const { worker, button, start, container } = await open();
+        await pass(6000);
+        await start();
+        expect(button()).toBeUndefined();
+        // The focus the button had is in the document.
+        expect(document.activeElement).toBe(
+            container.querySelector(".doenet-document"),
+        );
+        // A document nothing was done in says nothing (#5943).
+        window.dispatchEvent(new Event("pagehide"));
+        expect(reports).toEqual([]);
+        expect(stored.A?.coreState).toBe("saved");
+
+        worker.type("x");
         expect(reports).toEqual([{ activity: "A", work: "blank+x" }]);
-        worker.type("y");
-        expect(stored.A?.coreState).toBe("blank+x+y");
+        await pass(20_000);
+        expect(worker.initialize).toHaveBeenCalledTimes(1);
+        expect(stored.A?.coreState).toBe("blank+x");
+    });
+
+    it("keeps the saved work for a student who starts without it, does nothing and reloads", async () => {
+        await save("A");
+        delay = 12_000;
+        const first = await open();
+        await pass(6000);
+        await first.start();
+        await first.leave();
+        delay = 0;
+        await open();
+        await pass(2000);
+        expect(reports.map((r) => r.work)).toEqual(["saved"]);
+    });
+
+    it("says nothing of replacing where the viewer saves nothing", async () => {
+        delay = null;
+        const { worker, container, start } = await open("A", {
+            flags: { allowLoadState: true, allowSaveState: false },
+        });
+        await pass(6000);
+        expect(container.querySelector("[role='status']")!.textContent).toBe(
+            "Your saved work hasn't loaded yet. You can keep waiting, or start without it. Start without saved work",
+        );
+        worker.type("x");
+        expect(worker.dispatchAction).not.toHaveBeenCalled();
+        await start();
+        worker.type("x");
+        expect(worker.dispatchAction).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends the wait at an error the reader is told of", async () => {
+        delay = null;
+        const { container, button } = await open();
+        await pass(6000);
+        await act(async () =>
+            tell({
+                subject: "SPLICE.getState.response",
+                error: { code: 500, message: "no disk" },
+            }),
+        );
+        expect(button()).toBeUndefined();
+        expect(
+            container.querySelector("[role='status']")!.textContent,
+        ).toContain("no disk");
+    });
+
+    it("says at once that work saved for another version can't be loaded, and keeps it until the click", async () => {
+        stored.A = { coreState: "old", cid: "another source" };
+        const { worker, container, start } = await open();
+        await pass(500);
+        const text =
+            "Your saved work could not be loaded. It belongs to another version of this activity. If you start now, your earlier work may be replaced. Start without saved work";
+        const region = container.querySelector("[role='status']")!;
+        expect(region.textContent).toBe(text);
+        await pass(6000);
+        expect(region.textContent).toBe(text);
+        worker.type("x");
+        expect(stored.A?.coreState).toBe("old");
+        await start();
+        worker.type("x");
+        expect(stored.A?.coreState).toBe("blank+x");
     });
 
     it("holds each of two documents on a page by its own answer", async () => {
         await save("A");
-        delay = 2000;
+        delay = 12_000;
         const a = await open("A");
         const b = await open("B");
+        await pass(6000);
+        await b.start();
+        expect(a.button()).toBeDefined();
         a.worker.type("x");
         b.worker.type("y");
-        await pass(1500);
-        expect(reports).toEqual([]);
         await pass(20_000);
         expect(stored.A?.coreState).toBe("saved");
         expect(stored.B?.coreState).toBe("blank+y");
     });
 
-    it("keeps the saved work through a reload during the hold", async () => {
+    it("keeps the saved work through a reload during the wait", async () => {
         await save("A");
         delay = 2000;
         const first = await open();
@@ -279,21 +385,33 @@ describe("saved work and a host slow to answer", () => {
         expect(stored.A?.coreState).toBe("saved");
     });
 
-    it("sends nothing of the last document when another attempt is asked for during the hold", async () => {
+    it("waits anew for another attempt asked for during the wait, or after the click", async () => {
         await save("A");
         delay = 2000;
-        const { worker, render } = await open();
+        const { worker, render, start, button } = await open();
         await pass(1000);
-        worker.type("x");
         await render({ attemptNumber: 2 });
         // The first attempt's answer comes, for a request no longer open.
         await pass(1500);
+        worker.type("x");
+        expect(worker.dispatchAction).not.toHaveBeenCalled();
         expect(reports).toEqual([]);
         await pass(20_000);
         expect(stored.A?.coreState).toBe("saved");
+
+        delay = null;
+        await render({ attemptNumber: 3 });
+        await pass(6000);
+        await start();
+        await render({ attemptNumber: 4 });
+        worker.type("x");
+        expect(worker.dispatchAction).not.toHaveBeenCalled();
+        expect(button()).toBeUndefined();
+        await pass(6000);
+        expect(button()).toBeDefined();
     });
 
-    it("holds until the restored document has loaded", async () => {
+    it("holds the reports until the restored document has loaded", async () => {
         await save("A");
         delay = 500;
         const { worker } = await open();
@@ -311,53 +429,84 @@ describe("saved work and a host slow to answer", () => {
         expect(stored.A?.coreState).toBe("saved+x");
     });
 
-    it("restores an answer that comes after the hold, for a host that read its store in time", async () => {
-        await save("A");
-        delay = null;
+    it("isn't replaced by a second answerer's work once the reader has worked", async () => {
         const { worker } = await open();
-        const asked = (window.postMessage as any).mock.calls.find(
-            ([m]: any[]) => m.subject === "SPLICE.getState",
-        )[0];
-        const read = stored.A;
-        await pass(12_000);
+        await pass(1000);
         worker.type("x");
-        expect(reports).toEqual([{ activity: "A", work: "blank+x" }]);
-        window.dispatchEvent(
-            new MessageEvent("message", {
-                data: {
-                    subject: "SPLICE.getState.response",
-                    message_id: asked.message_id,
-                    state: read,
+        const [asked] = posted("SPLICE.getState");
+        await act(async () =>
+            tell({
+                subject: "SPLICE.getState.response",
+                message_id: asked.message_id,
+                state: {
+                    coreState: "other",
+                    cid: await cidFromText(SOURCE),
                 },
-                origin: window.location.origin,
             }),
         );
-        await pass(2000);
-        expect(worker.initialize).toHaveBeenCalledTimes(2);
-        expect(stored.A?.coreState).toBe("saved");
+        await pass(1000);
+        expect(worker.initialize).toHaveBeenCalledTimes(1);
+        expect(stored.A?.coreState).toBe("blank+x");
     });
 
-    it("reports nothing after the hold until the reader does something", async () => {
+    // The coordinator's answer on a page set to have no server for saved work
+    // (`data-no-backend`).
+    const noBackend = async () => {
+        const [asked] = posted("SPLICE.getState");
+        await act(async () =>
+            tell({
+                subject: "SPLICE.getState.response",
+                message_id: asked.message_id,
+                state: null,
+                no_backend: true,
+            }),
+        );
+    };
+
+    it("starts at once, with no message, on a page that says it has no server", async () => {
         delay = null;
-        const { worker, send, store } = await open();
-        await pass(GET_STATE_HOLD_MS + 2000);
+        const { worker, container, button } = await open();
+        await noBackend();
+        await pass(6000);
+        expect(button()).toBeUndefined();
+        expect(container.textContent).not.toContain("saved work");
+        // Nothing is reported for a document no one has touched.
+        window.dispatchEvent(new Event("pagehide"));
+        expect(reports).toEqual([]);
+        worker.type("x");
+        expect(reports).toEqual([{ activity: "A", work: "blank+x" }]);
+    });
+
+    it("restores the work of a server that answers on such a page all the same", async () => {
+        await save("A");
+        delay = 2000;
+        const { worker } = await open();
+        await noBackend();
+        await pass(1000);
+        expect(reports).toEqual([]);
+        await pass(6000);
+        expect(worker.initialize).toHaveBeenCalledTimes(2);
+        expect(reports).toEqual([{ activity: "A", work: "saved" }]);
+        worker.type("x");
+        expect(stored.A?.coreState).toBe("saved+x");
+    });
+
+    it("reports nothing after the click until the reader does something", async () => {
+        delay = null;
+        const { worker, send, store, start } = await open();
+        await pass(6000);
+        await start();
         // What a document sends with no reader's doing.
         send("recordVisibilityChange");
         send("recordVideoReady");
         send("advanceAnimation");
         send("focusChanged");
         // A flush is answered, with nothing to save.
-        window.dispatchEvent(
-            new MessageEvent("message", {
-                data: { subject: "SPLICE.flushState", message_id: "f" },
-                origin: window.location.origin,
-            }),
-        );
+        tell({ subject: "SPLICE.flushState", message_id: "f" });
         await pass(250);
-        const answers = (window.postMessage as any).mock.calls
-            .map(([m]: any[]) => m)
-            .filter((m: any) => m.subject === "SPLICE.flushState.response");
-        expect(answers).toMatchObject([{ message_id: "f", success: true }]);
+        expect(posted("SPLICE.flushState.response")).toMatchObject([
+            { message_id: "f", success: true },
+        ]);
         window.dispatchEvent(new Event("pagehide"));
         expect(reports).toEqual([]);
 
@@ -366,52 +515,50 @@ describe("saved work and a host slow to answer", () => {
         expect(store.instance.stateSaveHold).toBeUndefined();
     });
 
-    it("counts what was done in the document on screen, not in one before it", async () => {
-        delay = null;
-        const { worker, render } = await open();
-        await pass(1000);
-        worker.type("x");
-        await render({ attemptNumber: 2 });
-        await pass(GET_STATE_HOLD_MS + 2000);
-        expect(reports).toEqual([]);
-        worker.type("y");
-        expect(reports.length).toBe(1);
-    });
-
-    it("answers a flush asked for before another attempt once that one's answer is in", async () => {
-        await save("A");
+    it("runs no animation while it waits, but tells the core what is in view", async () => {
         delay = 2000;
-        const { render } = await open();
-        await pass(500);
-        window.dispatchEvent(
-            new MessageEvent("message", {
-                data: { subject: "SPLICE.flushState", message_id: "f" },
-                origin: window.location.origin,
-            }),
-        );
-        const acknowledged = () =>
-            (window.postMessage as any).mock.calls.some(
-                ([m]: any[]) => m.subject === "SPLICE.flushState.response",
-            );
-        await render({ attemptNumber: 2 });
-        // The first attempt's answer would have come by now.
-        await pass(1750);
-        expect(acknowledged()).toBe(false);
-        await pass(1000);
-        expect(acknowledged()).toBe(true);
+        const { worker, send } = await open();
+        send("advanceAnimation");
+        expect(worker.dispatchAction).not.toHaveBeenCalled();
+        send("recordVisibilityChange");
+        expect(worker.dispatchAction).toHaveBeenCalledTimes(1);
+        await pass(3000);
+        send("advanceAnimation");
+        expect(worker.dispatchAction).toHaveBeenCalledTimes(2);
     });
 
-    it("is not parked before it can acknowledge a flush", () => {
-        // A viewer scrolled away while its host says nothing.
-        expect(DEFAULT_FLUSH_TIMEOUT_MS).toBeGreaterThan(
-            GET_STATE_HOLD_MS + 1000,
-        );
+    it("answers a flush at once while it waits, having nothing to save", async () => {
+        delay = null;
+        const { worker } = await open();
+        tell({ subject: "SPLICE.flushState", message_id: "f" });
+        await pass(1);
+        expect(posted("SPLICE.flushState.response")).toMatchObject([
+            { message_id: "f", success: true, hadState: false },
+        ]);
+        expect(worker.flushState).not.toHaveBeenCalled();
+        expect(reports).toEqual([]);
     });
 
-    it("holds nothing when the host isn't asked", async () => {
-        const { store } = await open("A", { initialState: null });
+    it("submits nothing for a host that asks while it waits", async () => {
+        delay = null;
+        const { worker } = await open();
+        tell({ subject: "SPLICE.submitAllAnswers", message_id: "s" });
+        await pass(1);
+        expect(posted("SPLICE.submitAllAnswers.response")).toMatchObject([
+            { success: false },
+        ]);
+        expect(worker.dispatchAction).not.toHaveBeenCalled();
+    });
+
+    it("waits for nothing when the host isn't asked", async () => {
+        const { store, worker, button } = await open("A", {
+            initialState: null,
+        });
         expect(store.instance.stateSaveHold).toBeUndefined();
-        await pass(300);
-        expect(reports).toEqual([{ activity: "A", work: "blank" }]);
+        worker.type("x");
+        expect(worker.dispatchAction).toHaveBeenCalledTimes(1);
+        await pass(6000);
+        expect(reports.at(-1)).toEqual({ activity: "A", work: "blank+x" });
+        expect(button()).toBeUndefined();
     });
 });

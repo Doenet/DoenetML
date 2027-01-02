@@ -87,23 +87,24 @@ spec! {
         expect { "a2.feedback" = "Good job!", "a2.numFeedbacks" = 2, "ans.numFeedbacks" = 2 }
     }
 
-    case "refused: a definition given by a reference" {
-        doenet r#"<text name="t">hi</text><feedbackDefinition code="c" text="$t"/>"#;
+    case "refused: a definition given by a reference to what can change" {
+        doenet r#"<textInput name="t"><label>t</label></textInput><feedbackDefinition code="c" text="$t"/>"#;
         diagnostics["cells-unsupported"]
     }
 
-    // Before awards had feedback, such an answer loaded and was graded,
-    // the attribute unread; it still is, warning that it shows none.
-    case "feedback given by a reference warns, shows none, and the answer is graded" {
-        doenet r#"<text name="t">hi</text>
+    // A text by a reference is shown (ATTRIBUTES-1.2). Codes an input gives
+    // are read when compiled: a warning, no feedback, and the answer is
+    // graded.
+    case "feedback text given by a reference is shown, and codes an input gives warn and show none" {
+        doenet r#"<text name="t">hi</text><textInput name="ti" prefill="goodJob"/>
                   <answer name="ans"><mathInput name="mi"/>
                     <award name="a1" feedbackText="$t"><math>x</math></award>
-                    <award name="a2" credit="0.5" feedbackCodes="$t"><math>y</math></award>
+                    <award name="a2" credit="0.5" feedbackCodes="$ti"><math>y</math></award>
                   </answer>"#;
-        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
+        diagnostics["cells-unsupported-attribute"]
         request { "mi.expr" = "x" }
         act("ans", "submitAnswer")
-        expect { "ans.credit" = 1, "a1.numFeedbacks" = 0, "ans.numFeedbacks" = 0, "ans.feedback" = "" }
+        expect { "ans.credit" = 1, "a1.numFeedbacks" = 1, "ans.numFeedbacks" = 1, "ans.feedback" = "hi" }
         request { "mi.expr" = "y" }
         act("ans", "submitAnswer")
         expect { "ans.credit" = 0.5, "ans.feedback" = "" }

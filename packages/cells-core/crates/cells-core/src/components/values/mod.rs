@@ -127,6 +127,9 @@ macro_rules! value_list {
                     // How its entries are shown (ADR 0071); no reference
                     // names one of them.
                     $($($setting: display { unnamed },)*)?
+                    // Where each entry made from text was dragged to, as a
+                    // sort keeps it (#4378); no prop an author names.
+                    rowAnchors: by_planner { private, written_by_action, expr_of: rowAnchors },
                 }
                 list {
                     names: [$names, values],
@@ -145,6 +148,7 @@ macro_rules! value_list {
                     maxNumber: $max $(($unlimited))?,
                     $($($attrs)*)?
                 }
+                params { ROW_ANCHORS }
                 children: List,
                 planner: Plan(plan),
             }
@@ -154,6 +158,13 @@ macro_rules! value_list {
             fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
                 let attrs = Attrs::of(ctx.record());
                 let max: Limit = attrs.maxNumber.map(Into::into)?;
+                // Saved where a graph draws one, as a sort's is. One made
+                // from a reference is drawn where what it names is; a boolean
+                // at no anchor.
+                let drawn = ctx.draws_in_graph()
+                    && EntryKind::$kind != EntryKind::Boolean
+                    && attrs.children.iter().any(|p| matches!(p, ListPiece::Text(_)))
+                    && !attrs.children.iter().any(|p| matches!(p, ListPiece::Reference(_)));
                 let (mut wiring, n, max_number) =
                     plan_limited(ctx, attrs.children, max, false)?;
                 let booleans = EntryKind::$kind == EntryKind::Boolean;
@@ -165,6 +176,11 @@ macro_rules! value_list {
                 wiring.set_planned(Planned {
                     text: text.into(),
                     maxNumber: max_number,
+                    rowAnchors: if drawn {
+                        Wire::given_math(GivenId::Param(param::ROW_ANCHORS), None)
+                    } else {
+                        Wire::absent()
+                    },
                 });
                 Ok(wiring)
             }
@@ -316,6 +332,12 @@ fn plan_limited(
     if kind == EntryKind::Math {
         ctx.list_read_opts();
     }
+    let pieces = if component_type.list_entry() == Some(EntryKind::Boolean) {
+        let as_condition = crate::components::operators::condition_piece;
+        pieces.into_iter().map(as_condition).collect()
+    } else {
+        pieces
+    };
     let entries = ctx.list_entries(pieces.clone(), max)?;
     // Each is a value of its own.
     if entries.len() > crate::limits::MAX_PORTS {
@@ -430,30 +452,11 @@ fn plan_limited(
     let mut wiring = ElemWiring::with_list(component_type, n);
     // A boolean list's entry written as math text with references
     // (`!$p.open`, `$a and $b`) is a condition, as in a `<boolean>`.
-    let mut conditions = Vec::new();
-    if kind == EntryKind::Boolean {
-        for piece in &pieces {
-            if let ListPiece::Math(frags) = piece {
-                let mut toks = Vec::new();
-                for frag in frags {
-                    match frag {
-                        crate::compile::api::PieceFrag::Text(text) => {
-                            crate::compile::ir::expr::tokenize(text, &mut toks).map_err(
-                                |reason| crate::error::Error::BadMath {
-                                    text: text.clone(),
-                                    reason,
-                                },
-                            )?
-                        }
-                        crate::compile::api::PieceFrag::Ref(p) => {
-                            toks.push(crate::compile::api::Token::Cell(*p))
-                        }
-                    }
-                }
-                conditions.push(ctx.condition_of_tokens(&toks, &mut wiring)?);
-            }
-        }
-    }
+    let conditions = if kind == EntryKind::Boolean {
+        crate::components::operators::conditions(ctx, &mut wiring, &pieces)?
+    } else {
+        Vec::new()
+    };
     let mut conditions = conditions.into_iter();
     // Math text with references inside its brackets is read where math is.
     if !matches!(
@@ -1011,6 +1014,9 @@ pub(crate) fn fit_entry(
     kind: EntryKind,
     p: RefId,
 ) -> crate::error::Result<Option<Source>> {
+    if matches!(kind, EntryKind::Number | EntryKind::Math) {
+        ctx.refuse_label_item(p)?;
+    }
     if matches!(kind, EntryKind::Number | EntryKind::Math) && ctx.blank_label(p) {
         return Ok(Some(Source::constant(crate::program::MISSING)));
     }
@@ -1043,7 +1049,7 @@ pub(crate) fn fit_entry(
             let held = wiring.hidden(Source::reference(p));
             let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber {
                 nan: true,
-                latex: false,
+                latex: ctx.read_text_as_written(p).reads_latex(),
             });
             Some(Source::computed(op, vec![held]))
         }
@@ -1321,7 +1327,7 @@ pub(crate) mod math_value {
 
 pub(crate) mod evaluate {
     use super::*;
-    use crate::compile::api::Port;
+    use crate::compile::api::{InputsGiven, Port};
     use crate::components::{ComponentType, ConstrainTarget, FUNCTION_PROPS};
     use crate::error::Result;
 
@@ -1382,9 +1388,9 @@ pub(crate) mod evaluate {
             // Done to its value after the function's own, as a math's
             // (the current core's `<evaluate>` is a math).
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             // How its value is typeset, as a `<math>`'s.
-            renderMode: Choice(&["inline", "display"]),
+            renderMode: ChoiceOrRef(&["inline", "display"]),
             // A math's, which the current core's `<evaluate>` does not
             // apply (its value is the function's, a vector or not as it
             // is): accepted and read back (#2866).
@@ -1680,36 +1686,73 @@ pub(crate) mod evaluate {
     }
 
     /// `doenet-w0249` (LISTS-1.7, #4759): an `<evaluate>` given `given`
-    /// inputs where its function takes `takes`, a blank: an info where a
-    /// list input's value decides the count (DIAGNOSTICS-2.2); else the
-    /// DoenetML decides both, another input's value being one input
-    /// whatever it is (LISTS-1.7), so an error at a written `input`, else
-    /// a warning, at compile.
-    fn argument_count(ctx: &mut PlanCtx<'_, '_>, given: usize, takes: usize, count: &Count) {
-        let (message, args) = argument_count_words(given, takes, count.tuple);
-        if count.by_value {
+    /// inputs where its function takes `takes`, as `by` gives it, a blank:
+    /// an info where what a reader enters decides either count
+    /// (DIAGNOSTICS-2.2), a warning where a fixed value read by a reference
+    /// decides how many it takes; else it can never work, another input's
+    /// value being one input whatever it is, so an error, at a call or at
+    /// an `<evaluate>`'s `input` (#5981).
+    fn argument_count(
+        ctx: &mut PlanCtx<'_, '_>,
+        given: usize,
+        (takes, by): (usize, InputsGiven),
+        count: &Count,
+    ) {
+        let call = ctx.written_as_call();
+        let called = call.is_some();
+        let (message, args) = argument_count_words(given, takes, count.tuple, call);
+        if count.by_value || by == InputsGiven::ByReader {
             ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
-        } else if !ctx.written_as_call()
-            && (count.tuple || ctx.written_attr_text("input").is_some())
-        {
-            // Inputs written in an `<evaluate>`'s `input`, as text or a
-            // tuple: an error at it (DIAGNOSTICS-2.8, #5234); in a call
-            // (`$$f(…)`), or where a reference gives the count, a warning.
-            ctx.error_at_attribute("input", "doenet-w0249", &message, &args);
-        } else {
+        } else if by == InputsGiven::ByReference {
             ctx.warn_decided("doenet-w0249", &message, &args);
+        } else if called {
+            ctx.error_listing("doenet-w0249", &message, &args, Vec::new());
+        } else {
+            ctx.error_at_attribute("input", "doenet-w0249", &message, &args);
         }
     }
 
     /// What `doenet-w0249` says, and its values: `given` inputs, one of them
-    /// alone a tuple where `tuple`, for a function that takes `takes`.
+    /// alone a tuple where `tuple`, for a function that takes `takes`, in an
+    /// `<evaluate>` or in the call `call` (`Dast::call_written`).
     pub(crate) fn argument_count_words(
         given: usize,
         takes: usize,
         tuple: bool,
-    ) -> (String, [(&'static str, String); 4]) {
+        call: Option<[String; 2]>,
+    ) -> (String, Vec<(&'static str, String)>) {
         let plural =
             |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        if let Some([function, input]) = call {
+            let input = input.trim();
+            let entries = input.strip_prefix('(').and_then(|s| s.strip_suffix(')'));
+            let separate = format!("{function}({})", entries.unwrap_or(input));
+            let advice = match takes {
+                _ if tuple => format!(
+                    "A tuple is one argument. To give its entries as the arguments, write them separately, as in `{separate}`."
+                ),
+                0 => "Give it no arguments.".to_string(),
+                1 => "Give it 1 argument.".to_string(),
+                _ => format!(
+                    "Give it {takes} arguments, separated by commas, or a list of {takes} items."
+                ),
+            };
+            let reference = format!("{function}({input})");
+            let message = format!(
+                "`{reference}` gives the function {}, and it takes {takes}, so it is a blank. {advice}",
+                plural(given, "argument", "arguments")
+            );
+            let args = vec![
+                ("form", "call".to_string()),
+                ("reference", reference),
+                ("given", given.to_string()),
+                ("count", takes.to_string()),
+                ("kind", if tuple { "tuple" } else { "other" }.to_string()),
+                ("separate", separate),
+                ("list", "none".to_string()),
+            ];
+            return (message, args);
+        }
         let advice = if tuple {
             "A tuple is one input. To give its entries, write them separately in `input`, or give a list of them.".to_string()
         } else if takes == 0 {
@@ -1729,7 +1772,7 @@ pub(crate) mod evaluate {
             "This `<evaluate>` gives the function {}, and it takes {takes}, so it is a blank. {advice}",
             plural(given, "input", "inputs")
         );
-        let args = [
+        let args = vec![
             ("form", "tag".to_string()),
             ("given", given.to_string()),
             ("count", takes.to_string()),
@@ -1753,7 +1796,7 @@ pub(crate) mod evaluate {
         let attrs = Attrs::of(ctx.record());
         let at = Props::PORTS;
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let (mut given, count) = inputs(ctx, attrs.input)?;
+        let (mut given, mut count) = inputs(ctx, attrs.input)?;
         let k = given.len();
         let input = if k == 1 {
             given.remove(0)
@@ -1781,8 +1824,8 @@ pub(crate) mod evaluate {
         let mut miscounted = false;
         if count.fixed
             && !count.blank
-            && k > 0
-            && let Some(takes) = ctx.referent_num_inputs(p)
+            && (k > 0 || ctx.written_as_call().is_some())
+            && let Some((takes, by)) = ctx.referent_num_inputs(p)
             && takes != k
         {
             // One input too many only while a conditional shows one.
@@ -1795,7 +1838,9 @@ pub(crate) mod evaluate {
                     "a function given a conditional that shows nothing in place of an input".into(),
                 ));
             }
-            argument_count(ctx, k, takes, &count);
+            argument_count(ctx, k, (takes, by), &count);
+            // A reader gives its variable: an info (DIAGNOSTICS-2.2, #5354).
+            count.by_value |= by == InputsGiven::ByReader;
             // One math is one input even where its value is a list, which
             // the evaluation would take apart (LISTS-1.7).
             miscounted = k == 1 && !count.by_value;
@@ -1807,7 +1852,7 @@ pub(crate) mod evaluate {
             // then (DIAGNOSTICS-2.9, #5180).
             let takes = ctx
                 .referent_num_inputs(p)
-                .map_or("as many as it takes".to_string(), |n| n.to_string());
+                .map_or("as many as it takes".to_string(), |(n, _)| n.to_string());
             let message = format!(
                 "This `<evaluate>` gives the function a number of inputs that depends on what `{shown}` shows, which the document's values decide: while that is not {takes}, it is a blank."
             );
@@ -1853,7 +1898,8 @@ pub(crate) mod evaluate {
         let shown = chosen.and_then(|_| ctx.may_show_none(p));
         let ty = match ctx.reference_type(p)? {
             Some(ty) => Some(ty),
-            None => chosen,
+            // One in an iteration, by its index (`$r[2].f`), too.
+            None => chosen.or_else(|| ctx.ref_elem_type(p)),
         };
         let target = ty.and_then(|ty| ty.def().constrain_target);
         let reference = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name| {
@@ -2094,8 +2140,8 @@ pub(crate) mod evaluate {
             }
             None => numeric,
         };
-        // Of one input: a function of several with no formula is its
-        // expression, the blank.
+        // Of one input; of several, its expression within its domains, and
+        // one with no formula its expression, the blank.
         let applied = if k == 1 {
             let symbolic = f.symbolic.unwrap_or_else(|| constant(&mut wiring, 1.0));
             let domain = f.domain.unwrap_or_else(|| whole(&mut wiring));
@@ -2107,6 +2153,10 @@ pub(crate) mod evaluate {
                 domain,
             ));
             Wire::computed(OpSpec::Sym(SymKind::Applied), inputs)
+        } else if let Some(domains) = f.domains.filter(|_| rest.len() == k) {
+            let mut inputs = vec![at.expr, domains];
+            inputs.extend(&rest);
+            Wire::computed(OpSpec::Sym(SymKind::Within { k: k as u8 }), inputs)
         } else {
             Wire::own(at.expr)
         };
@@ -2267,7 +2317,7 @@ pub(crate) mod clamp_number {
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
-            renderMode: Choice(&["inline", "display"]),
+            renderMode: ChoiceOrRef(&["inline", "display"]),
             unordered: Flag(false),
             // How its text is read, as a `<math>`'s (ADR 0104):
             // `parseScientificNotation` reads `1E3` as one number. The
@@ -2277,9 +2327,8 @@ pub(crate) mod clamp_number {
             format: Text,
             parseScientificNotation: Bool(false),
             splitSymbols: Bool(true),
-            functionSymbols: Text,
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             createVectors: On,
             createIntervals: On,
         }

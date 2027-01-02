@@ -604,6 +604,7 @@ pub(super) const fn definition(
             keeps_entries: false,
             own_display_settings: false,
             math_in_math: false,
+            groups_a_number: false,
             compares_nothing: false,
             evaluated_numerically: false,
             center_in_numbers: false,
@@ -1009,6 +1010,12 @@ impl ComponentDef {
     /// A math reads it whole as its `math` ([`super::Flags::math_in_math`]).
     pub(super) const fn math_in_math(mut self) -> Self {
         self.flags.math_in_math = true;
+        self
+    }
+    /// Written in a math, it is the number it groups
+    /// ([`super::Flags::groups_a_number`]).
+    pub(super) const fn groups_a_number(mut self) -> Self {
+        self.flags.groups_a_number = true;
         self
     }
     /// It takes the compare attributes and compares nothing by them
@@ -2609,7 +2616,7 @@ macro_rules! component {
     (@kind Scalars) => { $crate::components::AttrKind::Scalars };
     (@kind Entries) => { $crate::components::AttrKind::Entries };
     (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false, spatial: false, live: false, first: None } };
-    (@kind PlanarPoints($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: true, spatial: false, live: false, first: None } };
+    (@kind PlanarPoints($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: true, spatial: false, live: false, first: Some($max) } };
     (@kind Flag($d:expr)) => { $crate::components::AttrKind::Flag { default: $d } };
     (@kind OptFlag) => { $crate::components::AttrKind::Flag { default: false } };
     (@kind Bool($d:expr)) => { $crate::components::AttrKind::Bool { default: $d } };
@@ -2617,6 +2624,7 @@ macro_rules! component {
     (@kind Literal($d:expr)) => { $crate::components::AttrKind::Literal { default: $d } };
     (@kind Limit) => { $crate::components::AttrKind::Limit };
     (@kind On) => { $crate::components::AttrKind::On };
+    (@kind OnOrRef) => { $crate::components::AttrKind::OnOrRef };
     (@kind Written) => { $crate::components::AttrKind::Written };
     (@kind LiteralFlag) => { $crate::components::AttrKind::LiteralFlag };
     (@kind Content) => { $crate::components::AttrKind::Content };
@@ -2634,7 +2642,7 @@ macro_rules! component {
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, Written, LiteralFlag, Content, Text, TextOrRef, Choice(values), ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, OnOrRef, Written, LiteralFlag, Content, Text, TextOrRef, Choice(values), ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
@@ -2654,6 +2662,7 @@ macro_rules! component {
     (@field Literal($d:expr)) => { $crate::error::Result<f64> };
     (@field Limit) => { $crate::error::Result<$crate::components::Limit> };
     (@field On) => { bool };
+    (@field OnOrRef) => { bool };
     (@field Written) => { bool };
     (@field LiteralFlag) => { Option<Option<bool>> };
     (@field Content) => { Option<$crate::compile::api::ValueChildren> };
@@ -2685,6 +2694,7 @@ macro_rules! component {
     (@get Literal($d:expr), $r:ident, $a:expr) => { $r.literal($a, $d) };
     (@get Limit, $r:ident, $a:expr) => { $r.limit($a) };
     (@get On, $r:ident, $a:expr) => { $r.bool($a, false) };
+    (@get OnOrRef, $r:ident, $a:expr) => { $r.bool($a, false) };
     (@get Written, $r:ident, $a:expr) => { $r.bool($a, false) };
     (@get LiteralFlag, $r:ident, $a:expr) => { $r.literal_flag($a) };
     (@get Content, $r:ident, $a:expr) => { $r.content($a) };

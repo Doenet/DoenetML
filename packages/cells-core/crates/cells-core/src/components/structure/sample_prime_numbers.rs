@@ -4,7 +4,7 @@ use super::select_prime_numbers::plan_primes;
 use super::select_random_numbers::{MAX_SAMPLES, draw_count, picks};
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::components::values::structural_sequence::may_empty;
+use crate::components::values::structural_sequence::{exclude_info, may_empty};
 use crate::error::Result;
 use crate::program::Order;
 
@@ -84,6 +84,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             may_empty(ctx, name, "samplePrimeNumbers");
         }
     }
+    exclude_info(ctx, &attrs.exclude, |_| false);
     let range = (attrs.from, attrs.to, attrs.exclude);
     let on = DrawOn {
         attrs: &[attr::from, attr::to, attr::exclude, attr::numSamples],

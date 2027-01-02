@@ -276,12 +276,6 @@ expectedFailures:
         fails:
             - 'no error at "$cc"'
             - 'unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "an error of another kind, at the tag, not at the reference"
-        fails:
-            - 'no error at "$cc"'
-            - 'unexpected error doenet-e0063 at "<math extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -1862,13 +1856,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<section><p>a</p><series>4</series></section>"'
             - 'after the load: unexpected warning doenet-w0107 at "<section><p>b</p><group><series>5</series></group></section>"'
             - 'after the load: unexpected warning doenet-w0107 at "<section><p>c</p><repeat for=\"1 2\" valueName=\"v\"><series>$v</series></repeat></section>"'
-    cells:
-        ref: "#5090"
-        reason: "no warning for a series outside a chart"
-        fails:
-            - 'after the load: no warning at "<series>4</series>" quoting ["<series>"]'
-            - 'after the load: no warning at "<series>5</series>" quoting ["<series>"]'
-            - 'after the load: no warning at "<series>$v</series>" quoting ["<series>"]'
 ```
 
 ```yaml case
@@ -1929,13 +1916,6 @@ expect:
     showsOf: [{ name: p, shows: "b" }]
     diagnostics:
         - { level: warning, marks: '<graph/>', quotes: ["`<graph>`"] }
-expectedFailures:
-    cells:
-        ref: "#5351"
-        reason: "the point is the error, with no warning at the graph"
-        fails:
-            - 'after the load: no warning at "<graph/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point><graph/></point>"'
 ```
 
 ```yaml case
@@ -2377,12 +2357,6 @@ expect:
         - { level: warning, marks: "$P.xs[$z]", quotes: ["$P.xs[$z]"] }
         - { level: info, marks: "$l[$i]", quotes: ["$l[$i]"] }
         - { level: info, marks: "$P.xs[$i]", quotes: ["$P.xs[$i]"] }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index the DoenetML fixes out of range reports nothing"
-        fails:
-            - 'after the load: no warning at "$P.xs[$z]" quoting ["$P.xs[$z]"]'
 ```
 
 ```yaml case
@@ -2646,11 +2620,6 @@ expectedFailures:
             - 'after the load (variant 1): no info at "$s.g[2]"'
             - 'unexpected warning doenet-w0100 at "$e[2]"'
             - 'unexpected warning doenet-w0100 at "$d[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info where a pick decides it"
-        fails:
-            - 'no info at "$s.g[2]"'
 ```
 
 ```yaml case
@@ -2700,14 +2669,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0031 at "<circle name=\"c3\" radius=\"1\" through=\"(0,0) $n0.anchor\"/>"'
             - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c4\" radius=\"1\" through=\"(0,0) $x.anchor\"/>"'
             - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c5\" radius=\"1\" through=\"(0,0) (5,0)\"/>"'
-    cells:
-        ref: "#5180, #5379"
-        reason: "no diagnostic where a reference to an anchor gives the point"
-        fails:
-            - 'after the load: no info at "through=\"(0,0) $m.anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $ml[1].anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $n0.anchor\""'
-            - 'after the load: no warning at "through=\"(0,0) $x.anchor\""'
 ```
 
 ```yaml case
@@ -2750,20 +2711,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $r[1].m\"/>"'
             - 'after the load: no warning at "through=\"(0,0) $Q\""'
             - 'after the load: unexpected warning doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $Q\"/>"'
-    cells:
-        ref: "#5180, #5379, #4378"
-        reason: "no diagnostic where a reference gives the point, and an error at a property of a list's entry"
-        fails:
-            - 'after the load: no info at "through=\"(0,0) $q\""'
-            - 'after the load: no info at "through=\"(0,0) $q2\""'
-            - 'after the load: no info at "through=\"(0,0) $a.anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $ml2[1].anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $ml3[1].anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $r[1].m.anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $D\""'
-            - 'after the load: no warning at "through=\"(0,0) $r[1].m\""'
-            - 'after the load: no warning at "through=\"(0,0) $Q\""'
-            - 'after the load: unexpected error cells-path-too-deep at "$ml2[1].anchor"'
 ```
 
 ```yaml case
@@ -2880,11 +2827,6 @@ expectedFailures:
             - 'after the load: no error at "$f[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: no error at "<updateValue target=\"$P\" newValue=\"(3,4)\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info where a reader could leave the point with no position"
-        fails:
-            - 'after the load: no info at "<point fixLocation>(<math name=\"c\">5</math>,1)</point>"'
 ```
 
 ```yaml case
@@ -3412,16 +3354,9 @@ expectedFailures:
             - 'after step 11 (load): unexpected warning doenet-w0181 at "$q[1]": `$q[1]`: the `<collect>` has no items.'
     cells:
         ref: "#4671"
-        reason: "a repeat, a group, a sort or a select in a branch that reads the collect in error is the every-branch error beside a list, the reference showing its box"
+        reason: "a repeat of an entry of the collect in error, beside a list, shows one blank, not one for each iteration"
         fails:
-            - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 5 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 9 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 10 (load): unexpected error doenet-e0094 at "$cc.x"'
             - "after step 11 (load): p shows"
-            - 'after step 11 (load): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -3456,12 +3391,6 @@ doenetML: |
 expect:
     diagnostics:
         - { level: error, marks: 'for="$k $tl"', code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#5158"
-        reason: "a second error, at the paragraph that reads the repeat"
-        fails:
-            - 'after the load: unexpected error doenet-e0081 at "<p name=\"p\">$cc.x</p>"'
 ```
 
 ```yaml case
@@ -3824,12 +3753,6 @@ principle: function.variables
 doenetML: |
     <setup><text name="v">x y</text><function name="f" variables="$v">x+y</function></setup><p name="p">$$f(1, 2)</p>
 expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: warning, marks: 'variables="$v"' }] }
-expectedFailures:
-    cells:
-        ref: "#5354"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "variables=\"$v\""'
 ```
 
 ```yaml case
@@ -3874,11 +3797,6 @@ expectedFailures:
             - 'after the load: r shows'
             - 'after the load: unexpected error doenet-e0035 at "<select copy=\"$w\"/>"'
             - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence copy=\"$x\"/>"'
-    cells:
-        ref: "#5079"
-        reason: "the copy of the select is refused"
-        fails:
-            - 'after the load: unexpected error cells-banned at "<select copy=\"$w\"/>"'
 ```
 
 ```yaml case
@@ -3915,12 +3833,6 @@ name: a piece of an angle that is dropped is reported once, not again by an exte
 doenetML: |
     <graph><point name="P" x="1" y="3"><constrainToAngles>45 deg</constrainToAngles></point><point extend="$P" name="Q"/><point copy="$P" name="R"/></graph>
 expect: { diagnostics: [{ level: warning, marks: <constrainToAngles>45 deg</constrainToAngles> }] }
-expectedFailures:
-    cells:
-        ref: "#4612"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<constrainToAngles>45 deg</constrainToAngles>"'
 ```
 
 ```yaml case
@@ -4159,11 +4071,6 @@ expectedFailures:
             - "after the load: r5 shows"
             - "after the load: r6 shows"
             - "after the load: r8 shows"
-    cells:
-        ref: "#5255"
-        reason: "the error box of l6's unknown tag stands among the items"
-        fails:
-            - "after the load: l6p shows"
 ```
 
 ```yaml case
@@ -4209,13 +4116,6 @@ expect:
             { level: error, marks: $n.foo },
             { level: error, marks: $nothing },
         ]
-expectedFailures:
-    cells:
-        ref: "#4234"
-        reason: "a sum with one item in error is a blank, not a sum that holds it"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -4657,13 +4557,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
-    cells:
-        ref: "#5190"
-        reason: "only the error box is shown, no item"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
 ```
 
 ```yaml case
@@ -4721,11 +4614,6 @@ expectedFailures:
     js:
         ref: "#2825"
         reason: "no error box for the math in the setup"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#5833"
-        reason: "the point and the vector are drawn as numbers"
         fails:
             - "after the load: shows"
 ```
@@ -7157,22 +7045,6 @@ expectedFailures:
             - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<round>"]'
             - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<max>"]'
             - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<abs>"]'
-    cells:
-        ref: "#5898"
-        reason: "the attributes are accepted with no message"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: p3 shows'
-            - 'after the load: p4 shows'
-            - 'after the load: p5 shows'
-            - 'after the load: p6 shows'
-            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<sum>"]'
-            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<sum>"]'
-            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<round>"]'
-            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<round>"]'
-            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<max>"]'
-            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<abs>"]'
 ```
 
 ```yaml case
@@ -7200,15 +7072,6 @@ expectedFailures:
             - 'after the load: p3 shows'
             - 'after the load: no error at "format=\"latex\"" quoting ["format","<wrapNumberPeriodic>"]'
             - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<wrapNumberPeriodic>"]'
-            - 'after the load: no error at "throughSlopes=\"1\"" quoting ["throughSlopes","<piecewiseFunction>"]'
-            - 'after the load: no error at "styleNumber=\"2\"" quoting ["styleNumber","<case>"]'
-    cells:
-        ref: "#5898"
-        reason: "all but the assumptions are accepted with no message"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p3 shows'
-            - 'after the load: no error at "format=\"latex\"" quoting ["format","<wrapNumberPeriodic>"]'
             - 'after the load: no error at "throughSlopes=\"1\"" quoting ["throughSlopes","<piecewiseFunction>"]'
             - 'after the load: no error at "styleNumber=\"2\"" quoting ["styleNumber","<case>"]'
 ```
@@ -7241,16 +7104,6 @@ expectedFailures:
             - 'after the load: no error at "createIntervals=\"true\"" quoting ["createIntervals","<periodicSet>"]'
             - 'after the load: no error at "createVectors=\"true\"" quoting ["createVectors","<periodicSet>"]'
             - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<periodicSet>"]'
-    cells:
-        ref: "#5898"
-        reason: "all but format and unordered are accepted with no message"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "simplify=\"full\"" quoting ["simplify","<periodicSet>"]'
-            - 'after the load: no error at "expand=\"true\"" quoting ["expand","<periodicSet>"]'
-            - 'after the load: no error at "createIntervals=\"true\"" quoting ["createIntervals","<periodicSet>"]'
-            - 'after the load: no error at "createVectors=\"true\"" quoting ["createVectors","<periodicSet>"]'
-            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<periodicSet>"]'
 ```
 
 ```yaml case
@@ -7271,13 +7124,6 @@ expectedFailures:
         reason: "the code editor accepts its three with no message, and no box follows the list"
         fails:
             - 'after the load: p shows'
-            - 'after the load: no error at "renderedName=\"r\"" quoting ["renderedName","<codeEditor>"]'
-            - 'after the load: no error at "staticName=\"s\"" quoting ["staticName","<codeEditor>"]'
-            - 'after the load: no error at "viewerRatio=\"0.5\"" quoting ["viewerRatio","<codeEditor>"]'
-    cells:
-        ref: "#5898"
-        reason: "the code editor accepts its three with no message"
-        fails:
             - 'after the load: no error at "renderedName=\"r\"" quoting ["renderedName","<codeEditor>"]'
             - 'after the load: no error at "staticName=\"s\"" quoting ["staticName","<codeEditor>"]'
             - 'after the load: no error at "viewerRatio=\"0.5\"" quoting ["viewerRatio","<codeEditor>"]'
@@ -7688,11 +7534,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$l[$j]"'
-    cells:
-        ref: "#5181"
-        reason: "an info at an index from a slider that takes only the places of the entries"
-        fails:
-            - 'unexpected info doenet-i0054 at "$l[$i]"'
 ```
 
 ```yaml case
@@ -7712,11 +7553,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$l[$j]"'
-    cells:
-        ref: "#5181"
-        reason: "no info at an index a button can write past the entries"
         fails:
             - 'no info at "$l[$j]"'
 ```
@@ -7849,12 +7685,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected warning doenet-w0180 at "$s[2]"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0180 at "$s[3]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0180 at "$s[3]"'
-    cells:
-        ref: "#4674"
-        reason: "no info at an index after the select"
-        fails:
-            - 'no info at "$s[2]"'
-            - 'no info at "$s[3]"'
 ```
 
 ```yaml case
@@ -7876,12 +7706,6 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$n\""'
             - 'no info at "$r[2].q"'
-    cells:
-        ref: "#3395, #5180"
-        reason: "no info at load at either reference to a paragraph of an iteration"
-        fails:
-            - 'no info at "$r[2].q"'
-            - 'no info at "$r[5].q"'
 ```
 
 ---

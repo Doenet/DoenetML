@@ -27,6 +27,7 @@ import {
 import {
     CORE_START_FAILED_DOCUMENT_MESSAGE,
     CORE_START_FAILED_MESSAGE,
+    CORE_START_MISSING_FILE_MESSAGE,
 } from "../state/boot";
 
 /** What the first failure to start says, beside its "Try again", as
@@ -192,7 +193,8 @@ export function PageViewer({
     // A document the core could not load: its message, in place of the
     // document, as `DoenetViewer`'s failure pane, rather than a blank page;
     // and beneath it the host's words when it couldn't give the saved work.
-    const { loadError, loadErrorKind } = useAppSelector(coreSelector);
+    const { loadError, loadErrorKind, stillLoading } =
+        useAppSelector(coreSelector);
     const t = useT();
     if (!render) {
         return null;
@@ -226,7 +228,9 @@ export function PageViewer({
                       )
                     : loadErrorKind === "document"
                       ? documentBuildFailedMessage(t, loadError)
-                      : loadFailedMessage(t, loadError)}
+                      : loadErrorKind === "file"
+                        ? missingFileMessage(t, loadError)
+                        : loadFailedMessage(t, loadError)}
                 {offerRetry ? (
                     <div style={{ marginTop: "0.5em" }}>
                         <button
@@ -249,17 +253,32 @@ export function PageViewer({
         );
     }
 
+    // The core's wasm is taking a while on a slow connection (#6009). What
+    // was drawn before, of a document being replaced, stays.
+    const stillLoadingNotice = stillLoading ? (
+        <p role="status" style={{ marginInlineStart: "20px" }}>
+            {t(
+                "document-still-loading",
+                undefined,
+                "This document is still loading. On a slow connection, this can take a few minutes.",
+            )}
+        </p>
+    ) : null;
+
     // The document is rendered whatever the parser found in its source:
     // the cells core shows a syntax error as a box where it is, beside the
     // content around it (its ADR 0096), and a warning (a deprecation, an
     // attribute's case) goes to the diagnostics, not over the document.
     return (
-        <Element
-            key={documentNumber}
-            id={0}
-            ancestors=""
-            annotation="original"
-        />
+        <>
+            {stillLoadingNotice}
+            <Element
+                key={documentNumber}
+                id={0}
+                ancestors=""
+                annotation="original"
+            />
+        </>
     );
 }
 
@@ -278,6 +297,19 @@ export function documentBuildFailedMessage(
         CORE_START_FAILED_DOCUMENT_MESSAGE,
     );
     return cause ? `${message} ${cause}` : message;
+}
+
+/**
+ * A document that lacks a file it needs: `core-start-missing-file`, then
+ * which file, for whoever serves the page.
+ */
+export function missingFileMessage(t: Translator, cause: string): string {
+    const message = t(
+        "core-start-missing-file",
+        undefined,
+        CORE_START_MISSING_FILE_MESSAGE,
+    );
+    return cause ? `${message} (${cause})` : message;
 }
 
 /**

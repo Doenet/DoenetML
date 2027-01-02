@@ -103,26 +103,8 @@ impl SourceReader<'_> {
             Body::Repeat { .. } => None,
             Body::Collect { .. } => None,
             // A group of one stands in as it.
-            Body::Plain => self.elem_author_type(t, self.alone(&el.children, t)?),
+            Body::Plain => self.elem_author_type(t, self.lone_elem(t, &el.children)?),
         }
-    }
-
-    /// The one element `children` hold, nothing shown beside it: text there
-    /// (`2<math>x</math>`) makes them content, read whole (PLACEMENT-1.1).
-    fn alone(&self, children: &[Child], t: TemplateId) -> Option<ElemId> {
-        let mut shown = children.iter().filter(|c| match c {
-            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            c => !self.never_shown(t, c),
-        });
-        match (shown.next(), shown.next()) {
-            (Some(&Child::Elem(e)), None) => Some(e),
-            _ => None,
-        }
-    }
-
-    /// The one element template `t` holds, no text beside it.
-    pub(in crate::compile) fn only_elem(&self, t: TemplateId) -> Option<ElemId> {
-        self.alone(&self.outlined(t).children, t)
     }
 
     /// The one element a group of one (or a group of one group of one, ...)
@@ -135,7 +117,7 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let c = self.alone(&el.children, t)?;
+        let c = self.lone_elem(t, &el.children)?;
         Some(self.stands_in_element(t, c).unwrap_or(c))
     }
 
@@ -171,7 +153,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<RefId> {
-        self.stand_in_plan_of(ar, t, p, Self::one_component_cases)
+        self.stand_in_plan_of(ar, t, p, false)
     }
 
     /// [`stand_in_plan`](Self::stand_in_plan), of a conditional with no
@@ -182,7 +164,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<RefId> {
-        self.stand_in_plan_of(ar, t, p, Self::one_component_each_case)
+        self.stand_in_plan_of(ar, t, p, true)
     }
 
     /// The component types reference `p`, planned from template `t`, may
@@ -240,7 +222,7 @@ impl SourceReader<'_> {
         ar: &mut Arenas,
         t: TemplateId,
         p: RefId,
-        cases: impl Fn(&Self, ChoiceId) -> bool,
+        with_no_else: bool,
     ) -> Option<RefId> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
@@ -256,11 +238,17 @@ impl SourceReader<'_> {
         if let Some(one) = self.stands_in_element(rt, re) {
             *stand_in.steps.last_mut().expect("a last step") = Step::Elem(one);
         } else if let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body
-            && cases(self, cid)
+            && let one = self.settled.case_ones.get(&cid).copied()
+            && match one {
+                Some(_) => with_no_else || self.choice(cid).conditions.ends_with(&[None]),
+                None if with_no_else => self.one_component_each_case(cid),
+                None => self.one_component_cases(cid),
+            }
         {
-            stand_in.steps.push(Step::Iface(cid, Box::new([])));
+            (stand_in.steps).push(Step::Iface(cid, one.into_iter().collect()));
         } else {
-            return None;
+            // A group of one reference stands for what that names.
+            return (self.through_groups_of_a_ref(ar, t, p).ok()).filter(|&q| q != p);
         }
         Some(ar.push_ref(stand_in))
     }
@@ -273,13 +261,7 @@ impl SourceReader<'_> {
 
     /// The reference that is all template `t` holds, blank text aside.
     fn bare_reference(&self, t: TemplateId) -> Option<NodeId> {
-        let mut kids = self.outlined(t).children.iter().filter(|c| match c {
-            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            c => !self.never_shown(t, c),
-        });
-        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
-            return None;
-        };
+        let id = self.lone_ref(t, &self.outlined(t).children)?;
         let child = self.outlined(t).ref_children[id.index()];
         child.owner.is_none().then_some(child.node)
     }
@@ -359,7 +341,10 @@ impl SourceReader<'_> {
             .map(|(&key, _)| key)
             .peekable();
         let read_as_math = reads.peek().is_some()
-            && !reads.any(|(at, scope, m)| self.node_reads_text(at, scope, m));
+            && !reads.any(|(at, scope, m)| {
+                // One in a case, or in what holds one, is the text it is.
+                self.node_reads_text(at, scope, m) || self.dast.names_by_what_holds_it(m)
+            });
         match self.ref_value_kind(ar, t, *p)? {
             ValueKind::Text if read_as_math => Some(ValueKind::Math),
             kind => Some(kind),
@@ -384,15 +369,18 @@ impl SourceReader<'_> {
         }
         // A prop of a made row an index into a list names, of the row's
         // type (`$c[2].anchor`, #4176).
-        if let (Some(rp), Some(Step::Item(Collection::Items, _))) = (plan.prop, plan.steps.last())
+        if let (Some(rp), Some(Step::Item(Collection::Items | Collection::ListPoints, _))) =
+            (plan.prop, plan.steps.last())
             && plan.entries.is_empty()
             && let Some(ty) = rp.of.sel_type(rp.sel)
             && [
-                crate::components::Role::MathValue,
-                crate::components::Role::Value,
+                EntryKind::Math,
+                EntryKind::Number,
+                EntryKind::Text,
+                EntryKind::Boolean,
             ]
             .iter()
-            .any(|&r| rp.of.plays(r))
+            .any(|&k| rp.of == crate::components::entry_row_type(k))
         {
             return Typed::Is(ty);
         }
@@ -449,7 +437,7 @@ impl SourceReader<'_> {
                     }
                 }
                 Step::Item(Collection::Gathered, _) => {
-                    let Some(Body::Collect { component_type }) =
+                    let Some(Body::Collect { component_type, .. }) =
                         cur.map(|c| &self.outlined(t).elems[c.index()].body)
                     else {
                         return Typed::Unknown;

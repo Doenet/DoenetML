@@ -2,10 +2,10 @@
 //! table: a boolean over their children read as a list (ADR 0041), one
 //! operand per text piece (`true`, `false`) and per reference.
 
-use super::{PieceKind, operands};
+use super::{PieceKind, condition_piece, conditions, operands};
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{OpSpec, Reduction, VecOp};
 
@@ -35,6 +35,44 @@ component! {
     planner: Plan(plan),
 }
 
+/// Connective `op` of operands `args` joined two by two, so that it runs
+/// backward to the one that changes where the others, fixed, leave it or
+/// its `not` (INTERACTION-2.2, #3208). None for one that joins more than two
+/// another way, or too many to be worth a cell each.
+fn of_two(wiring: &mut ElemWiring, op: Reduction, args: &[Port]) -> Option<Source> {
+    let (&last, rest) = args.split_last()?;
+    let (&first, between) = rest.split_first()?;
+    let spec = match op {
+        Reduction::All => OpSpec::And,
+        Reduction::Any => OpSpec::Or,
+        _ if !between.is_empty() => return None,
+        Reduction::Iff | Reduction::Xor => OpSpec::SameTruth,
+        Reduction::Implies => OpSpec::Or,
+        _ => return None,
+    };
+    if args.len() > 8 {
+        return None;
+    }
+    // A blank is as false (VALUES-1.3): `not` of each is what compares.
+    let mut not = |p| wiring.hidden(Source::computed(OpSpec::Not, vec![p]));
+    let (first, last) = match op {
+        Reduction::Implies => (not(first), last),
+        Reduction::Iff | Reduction::Xor => (not(first), not(last)),
+        _ => (first, last),
+    };
+    let joined = (between.iter()).fold(first, |a, &b| {
+        wiring.hidden(Source::computed(spec, vec![a, b]))
+    });
+    let value = Source::computed(spec, vec![joined, last]);
+    Some(match op {
+        Reduction::Xor => {
+            let same = wiring.hidden(value);
+            Source::computed(OpSpec::Not, vec![same])
+        }
+        _ => value,
+    })
+}
+
 /// Its `value`: its connective, its tag's, over a hidden port per
 /// operand ([`operands`]), each read two-valued, a blank as false, so the
 /// boolean is never blank (VALUES-1.3); with none, what the connective
@@ -43,8 +81,11 @@ component! {
 /// its first [`PlanCtx::live_cap`], each past its length no operand.
 fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let pieces = ctx.list_entries(Attrs::of(ctx.record()).children, f64::INFINITY)?;
+    let children = Attrs::of(ctx.record()).children;
+    let children: Vec<ListPiece> = children.into_iter().map(condition_piece).collect();
     let mut wiring = ElemWiring::of(ty);
+    let mut compared = conditions(ctx, &mut wiring, &children)?.into_iter();
+    let pieces = ctx.list_entries(children, f64::INFINITY)?;
     let mut entries = Vec::with_capacity(pieces.len());
     // Per operand, the count of the list it is one of and its place there.
     let mut places: Vec<Option<(usize, usize)>> = Vec::with_capacity(pieces.len());
@@ -55,8 +96,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
         entries.extend(items);
         counts.extend(count);
     }
-    let args: Vec<Port> = operands(ctx, &mut wiring, entries, PieceKind::Boolean, false)?
-        .into_iter()
+    // Those written as conditions are planned as such, the others read.
+    let is_condition: Vec<bool> = (entries.iter())
+        .map(|e| matches!(e, ListEntry::Math(_)))
+        .collect();
+    entries.retain(|e| !matches!(e, ListEntry::Math(_)));
+    let mut read = operands(ctx, &mut wiring, entries, PieceKind::Boolean, false)?.into_iter();
+    let args: Vec<Port> = (is_condition.into_iter())
+        .filter_map(|c| if c { compared.next() } else { read.next() })
+        .collect();
+    if counts.is_empty()
+        && let Some(value) = of_two(&mut wiring, op, &args)
+    {
+        wiring.set_planned(Planned {
+            value: value.into(),
+        });
+        return Ok(wiring);
+    }
+    let args: Vec<Port> = (args.into_iter())
         .map(|p| wiring.hidden(Source::computed(OpSpec::Truthy, vec![p])))
         .collect();
     let reduce = |op: Reduction, args: Vec<Port>| {
@@ -68,6 +125,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
             value: Wire::constant(op.eval(&[])),
         });
         return Ok(wiring);
+    }
+    // There is no one reading of `a ⇒ b ⇒ c` (implies.operands).
+    if op == Reduction::Implies && counts.is_empty() && args.len() > 2 {
+        return Err(Error::Banned(format!(
+            "an <implies> of {} operands: it takes two, as in <implies>$a $b</implies>",
+            args.len()
+        )));
     }
     if counts.is_empty() {
         wiring.set_planned(Planned {

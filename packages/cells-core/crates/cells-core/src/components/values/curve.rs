@@ -171,7 +171,7 @@ component! {
     attributes {
         variables: Entries,
         variable: Entries,
-        symbolic: Bool(true),
+        symbolic: OptFlag,
         simplify: TextOrRef,
         expand: Flag(false),
         numInputs: Literal(NO_VALUE),
@@ -450,7 +450,7 @@ fn differentiate(wiring: &mut ElemWiring, of: Port, by: &[Variable]) -> Wire {
 
 /// Whether `text` names a variable: a letter, then letters and digits,
 /// and perhaps a subscript of them (`x_1`).
-fn is_variable_name(text: &str) -> bool {
+pub(crate) fn is_variable_name(text: &str) -> bool {
     let (name, sub) = match text.split_once('_') {
         Some((name, sub)) => (name, Some(sub)),
         None => (text, None),
@@ -538,6 +538,18 @@ pub(crate) fn variables_of(
     variables_reading(ctx, name, pieces, &mut None, None)
 }
 
+/// [`variables_of`], and the first input a variable is a reference to, as
+/// the reference shows it: a reader may enter what is no variable there.
+pub(crate) fn variables_and_input(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    pieces: Vec<ListPiece>,
+) -> Result<(Vec<Option<Variable>>, Option<String>)> {
+    let mut input = None;
+    let variables = variables_reading(ctx, name, pieces, &mut input, None)?;
+    Ok((variables, input))
+}
+
 /// [`variables_of`], with `input` set to the first input a variable is a
 /// reference to, as the reference shows it.
 fn variables_reading(
@@ -575,6 +587,32 @@ fn variables_reading(
                         .is_some_and(|ty| ty.is_input())
                 {
                     *input = Some(ctx.ref_shown(*q));
+                }
+                // A text that is no symbol (`x y`) gives no variable, a
+                // warning there, and the default stands in its place
+                // (function.variables, #5354).
+                if let ListEntry::Ref(q) = &entry
+                    && ctx
+                        .ref_elem_type(*q)
+                        .is_some_and(|ty| ty.def().extend_value.is_some() && !ty.is_input())
+                    && let Some((text, _)) = ctx.ref_written_content(*q)
+                    && !ctx.attr_reads_an_input(name)
+                    && !is_variable_name(text.trim())
+                {
+                    let error = Error::BadVariable {
+                        attr: name.to_string(),
+                        text: text.trim().to_string(),
+                    };
+                    let args = [("value", text.trim().to_string())];
+                    let (code, message) = (error.code(), error.to_string());
+                    match at {
+                        Some(n) => ctx.warn_at_attribute_of(n, Some(name), code, &message, &args),
+                        None => {
+                            ctx.warn_at_attribute(name, code, &message, &args);
+                        }
+                    }
+                    out.push(None);
+                    continue;
                 }
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 out.push(Some(Variable {
@@ -1089,7 +1127,9 @@ fn function_and_type(
     if let Some((f, _)) = ctx.function_of_a_case(p) {
         return Ok(Some((f, crate::components::ComponentType::Function)));
     }
-    Ok(ctx.reference_type(p)?.map(|ty| (p, ty)))
+    let ty = ctx.reference_type(p)?;
+    // One in an iteration, by its index (`$r[2].f`), too.
+    Ok(ty.or_else(|| ctx.ref_elem_type(p)).map(|ty| (p, ty)))
 }
 
 /// [`referenced_function`] of the element `p` names.
@@ -1156,6 +1196,20 @@ pub(crate) fn evaluated_as(
         return Ok(None);
     };
     Ok(evaluated_named(ctx, p)?.map(|(_, _, evaluated)| evaluated))
+}
+
+/// The private `xscale` of the function `nodes` names alone.
+fn scale_named(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Result<Option<Source>> {
+    let [Token::Cell(p)] = ctx.math_tokens(nodes)?.0[..] else {
+        return Ok(None);
+    };
+    let Some((p, ty)) = function_and_type(ctx, p)? else {
+        return Ok(None);
+    };
+    if !ty.prop_defs().iter().any(|d| d.name == "xscale") {
+        return Ok(None);
+    }
+    Ok(Some(Source::reference(ctx.with_prop(p, "xscale")?)))
 }
 
 /// The variables of the function `nodes` names alone, where its DoenetML
@@ -1369,11 +1423,33 @@ struct Evaluates {
     num_outputs: Wire,
 }
 
+impl Attrs {
+    /// Whether it may be evaluated symbolically: always but where
+    /// `symbolic` is written false. One a value gives decides as the
+    /// document runs ([`Self::symbolic_wire`], #5836).
+    fn may_be_symbolic(&self) -> bool {
+        !matches!(self.symbolic, Some(Source::Leaf(Leaf::Given(v, _))) if v == 0.0)
+    }
+
+    /// Its `symbolic`: as written, or the value that gives it.
+    fn symbolic_wire(&self) -> Wire {
+        match &self.symbolic {
+            Some(source) if !matches!(source, Source::Leaf(Leaf::Given(..))) => {
+                source.clone().into()
+            }
+            _ => Wire::constant(if self.may_be_symbolic() { 1.0 } else { 0.0 }),
+        }
+    }
+}
+
 impl Evaluates {
     fn of(attrs: &Attrs, symbolic: bool, eval: Port, n: usize, m: usize) -> Self {
         let at = Props::PORTS;
         Evaluates {
-            symbolic: Wire::constant(if symbolic { 1.0 } else { 0.0 }),
+            symbolic: match symbolic {
+                true => attrs.symbolic_wire(),
+                false => Wire::constant(0.0),
+            },
             symbolic_expr: if symbolic {
                 Wire::own(at.expr)
             } else {
@@ -1431,20 +1507,15 @@ struct Outputs {
 /// reference that may bring entries, its value's count at each moment, the
 /// one written being what it is planned with.
 fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, toks: &[Token]) -> Result<Outputs> {
-    let written = match attrs.numOutputs.clone()? {
-        m if m.is_nan() => None,
-        m => Some(m),
+    let written = match attrs.numOutputs.clone() {
+        Ok(m) if m.is_nan() => None,
+        Ok(m) => Some(m),
+        // From a value a reader can change: its formula's whatever it is,
+        // and an info at load ([`info_settings_from_input`], #5422).
+        Err(_) if ctx.attr_reads_an_input("numOutputs") => None,
+        Err(error) => return Err(error),
     };
-    let entries = vector_entries(toks);
-    // An entry that is a list's reference is each of its items.
-    let known = match &entries {
-        Some(entries) => !entries.iter().any(|entry| match entry[..] {
-            [Token::Cell(p)] => p == RefId::NONE || ctx.is_a_list_given(p),
-            _ => false,
-        }),
-        None => !(toks.iter()).any(|t| matches!(t, Token::Cell(_) | Token::Opaque(_))),
-    };
-    let own = entries.map_or(1, |entries| entries.len().max(1));
+    let (own, known) = formula_outputs(ctx, toks);
     if known {
         if let Some(m) = written {
             settled_count(ctx, "numOutputs", m, Wanted::Outputs(own), |m| m == own);
@@ -1460,6 +1531,33 @@ fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, toks: &[Token]) -> Resu
         planned: written.unwrap_or(own),
         live: true,
     })
+}
+
+/// How many outputs the formula `toks` gives as it is written, and whether
+/// no reference in it may bring others.
+pub(crate) fn formula_outputs(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> (usize, bool) {
+    // A formula in parentheses, as an evaluation inlined is, is that formula
+    // (#5834).
+    let mut toks = toks;
+    while let Some(inner) = crate::compile::ir::expr::unwrap_parens(toks)
+        && vector_entries(toks).is_some_and(|entries| entries.len() == 1)
+    {
+        toks = inner;
+    }
+    let entries = vector_entries(toks);
+    // An entry that is a list's reference is each of its items.
+    let known = match &entries {
+        Some(entries) => !entries.iter().any(|entry| match entry[..] {
+            [Token::Cell(p)] => p == RefId::NONE || ctx.is_a_list_given(p),
+            _ => false,
+        }),
+        // A tuple may be inside it, in a sum, or as the formula of a
+        // function it evaluates (#5834).
+        None => {
+            !(toks.iter()).any(|t| matches!(t, Token::Cell(_) | Token::Opaque(_) | Token::Comma))
+        }
+    };
+    (entries.map_or(1, |entries| entries.len().max(1)), known)
 }
 
 /// An info at load at each setting of a function that a reader can make
@@ -1666,8 +1764,30 @@ fn unapplied() -> Wire {
 
 /// Have each evaluation in the formula `toks` read as it applies its
 /// function ([`formula_math`]); whether there is one.
-pub(crate) fn read_as_applied(ctx: &mut PlanCtx<'_, '_>, toks: &mut [Token]) -> Result<bool> {
+///
+/// One in a `<math>` the formula holds (`<math>$$f(x)+1</math>`), which sets
+/// nothing of its own, is too, the math's own text in its place, in
+/// parentheses (function.domain, #4843).
+pub(crate) fn read_as_applied(ctx: &mut PlanCtx<'_, '_>, toks: &mut Vec<Token>) -> Result<bool> {
     let mut any = false;
+    let mut i = 0;
+    while i < toks.len() {
+        if let Token::Cell(p) = toks[i]
+            && let Some(nodes) = ctx.ref_plain_math(p)
+        {
+            let (mut own, _) = ctx.math_tokens(&nodes)?;
+            if read_as_applied(ctx, &mut own)? {
+                own.insert(0, Token::LParen);
+                own.push(Token::RParen);
+                let n = own.len();
+                toks.splice(i..=i, own);
+                any = true;
+                i += n;
+                continue;
+            }
+        }
+        i += 1;
+    }
     for tok in toks {
         if let Token::Cell(p) = tok
             && ctx.ref_prop_name(*p).is_none()
@@ -1685,7 +1805,7 @@ pub(crate) fn read_as_applied(ctx: &mut PlanCtx<'_, '_>, toks: &mut [Token]) -> 
 /// Whether formula `toks` is an ODE system's solution alone
 /// (`extend="$ode.numericalSolution"`, ADR 0118), which is evaluated as an
 /// interpolated function is, numerically.
-fn is_ode_solution(ctx: &PlanCtx<'_, '_>, toks: &[Token]) -> bool {
+pub(crate) fn is_ode_solution(ctx: &PlanCtx<'_, '_>, toks: &[Token]) -> bool {
     matches!(toks, [Token::Cell(p)]
         if ctx.ref_prop_name(*p).is_some_and(|prop| prop.starts_with("numericalSolution")))
 }
@@ -1717,6 +1837,22 @@ fn formula_math(
     Ok((id, any))
 }
 
+/// The `xScale` or the `yScale` `given` (its attribute and what it is given):
+/// 1 while that is no number (function.interpolated-shape, #5837); where none
+/// is, `otherwise`, else 1.
+fn scale(
+    wiring: &mut ElemWiring,
+    (a, given, otherwise): (crate::compile::ir::Attr, Option<Source>, Option<Source>),
+) -> Wire {
+    match Wire::attr(a, given) {
+        Some(given) => {
+            let given = wiring.hidden_wire(given);
+            Source::computed_k(OpSpec::NanTo, given, 1.0).into()
+        }
+        None => otherwise.map_or_else(|| Wire::constant(1.0), Wire::from),
+    }
+}
+
 /// [`plan`], once its formula's bindings are said.
 fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Result<ElemWiring> {
     let component_type = ctx.component_type();
@@ -1725,15 +1861,22 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let at = Props::PORTS;
     let mt = ctx.math_text(&nodes)?;
     let is_function = differentiated == Differentiated::No;
-    let xscale =
-        Wire::attr(attr::xscale, attrs.xscale.clone()).unwrap_or_else(|| Wire::constant(1.0));
-    let yscale =
-        Wire::attr(attr::yscale, attrs.yscale.clone()).unwrap_or_else(|| Wire::constant(1.0));
+    // A function made from a function seeks its extrema as far as that one
+    // does (#5349).
+    let named = match attrs.xscale {
+        None if is_function && !ctx.extends() => scale_named(ctx, &nodes)?,
+        _ => None,
+    };
+    let scales = [
+        (attr::xscale, attrs.xscale.clone(), named),
+        (attr::yscale, attrs.yscale.clone(), None),
+    ];
     // Given by points it passes through, maxima, minima or extrema: a
     // spline (ADR 0061).
     if is_function && is_interpolated(&attrs) {
         warn_formula_ignored(ctx, None, &attrs, &ctx.content_nodes_of(None));
-        let wiring = ElemWiring::with_list(component_type, 1);
+        let mut wiring = ElemWiring::with_list(component_type, 1);
+        let [xscale, yscale] = scales.map(|given| scale(&mut wiring, given));
         return plan_interpolated(ctx, wiring, attrs, xscale, yscale);
     }
     let domain_ports = [
@@ -1881,6 +2024,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     // it is no curve, below, else its one variable.
     let several = (is_function || of_formula) && (n > 1 || m > 1);
     let mut wiring = ElemWiring::with_list(component_type, if several { n } else { 1 });
+    let [xscale, yscale] = scales.map(|given| scale(&mut wiring, given));
     let f = one_piece(&mut wiring, eval_port, at.variable, domain_ports);
     let search = if numerically {
         Pieces::Piecewise
@@ -1968,7 +2112,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             at.domainMaxClosed,
         ];
         all.extend(ports);
-        let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, n, m);
+        let mut ev = Evaluates::of(&attrs, attrs.may_be_symbolic(), at.expr, n, m);
         if let Some(post) = live_substitute_post(ctx, &mut wiring, &attrs) {
             ev.substitute_post = post;
         }
@@ -2212,7 +2356,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         [at.xmin, at.xmax],
     );
     let [d0, d1, d2, d3] = parts.domain;
-    let symbolic = attrs.symbolic
+    let symbolic = attrs.may_be_symbolic()
         && !(applying.is_some() && {
             let (toks, _) = ctx.math_tokens(&nodes)?;
             is_ode_solution(ctx, &toks)
@@ -2226,6 +2370,11 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     }
     if let Some(applying) = applying {
         ev.eval_expr = applying.into();
+        // One evaluated numerically may be a tuple, as what it applies may
+        // give one: its value is math, a number or not (#5834).
+        if !attrs.may_be_symbolic() {
+            ev.symbolic_expr = Wire::own(at.expr);
+        }
     }
     let mut spline = [Wire::absent(), Wire::absent()];
     if let Some((_, parts, of)) = of_pieces {
@@ -2242,9 +2391,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     if let Some(of) = of_evaluated {
         // Its `symbolic` is that function's unless it writes its own, as
         // the current core's.
-        if attrs.symbolic {
+        if attrs.may_be_symbolic() {
             ev.symbolic_expr = of.symbolic_expr;
-            if ctx.record().written_bool(attr::symbolic).is_none()
+            if attrs.symbolic.is_none()
                 && let Some(symbolic) = of.symbolic
             {
                 ev.symbolic = symbolic.into();
@@ -2989,7 +3138,7 @@ fn plan_interpolated(
     if let Some(post) = live_substitute_post(ctx, &mut wiring, &attrs) {
         ev.substitute_post = post;
     }
-    ev.symbolic = Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 });
+    ev.symbolic = attrs.symbolic_wire();
     wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     wiring.set_planned(Planned {
         expr: Source::constant(crate::program::MISSING).into(),

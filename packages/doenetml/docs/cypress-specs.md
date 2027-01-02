@@ -335,8 +335,7 @@ reload/host cases, which move to family 7.
      - `tagSpecific/fractioninput.cy.js`: ported whole in `prototype/fractionInputTag.cy.js`
      - `tagSpecific/codeeditor.cy.js`: **ported** in `prototype/codeeditorTag.cy.js`. The
        results viewer's state is checked on what it draws (`#editor::p1`). Not ported: the
-       two cases skipped in the original, and the Comlink keystroke race. A self-reference
-       shows "Error: error", not a circular dependency: a known failure.
+       two cases skipped in the original, and the Comlink keystroke race.
    - Needs contract item 4 (inputs an answer creates for itself).
    - **Ported** in `prototype/textInputUiTag.cy.js` and `prototype/answerChecksTag.cy.js`: the
      cases of `tagSpecific/textinput.cy.js` and `tagSpecific/answer.cy.js` that run as written,
@@ -480,8 +479,8 @@ reload/host cases, which move to family 7.
      skipped in the original): their reload cases move the object with a real pointer drag,
      `dragInGraph` in `prototype/prototype.js`, and reload from the test page
      (`hostKeepsState`). `prototype/pointvectorlistsTag.cy.js` drags the list entries with
-     `dragInGraph` where the original called `callAction1`; the vector list's case is a known
-     failure (a vector list's copy draws as ＿). `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
+     `dragInGraph` where the original called `callAction1`, and finds a vector on the board as
+     a segment with an arrowhead, which is how this viewer draws one. `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
      - `tagSpecific/graph.cy.js`
      - `tagSpecific/legend.cy.js`
      - `tagSpecific/labelMask.cy.js`
@@ -501,9 +500,7 @@ reload/host cases, which move to family 7.
        in `prototype/mathTag.cy.js` and `prototype/textTag.cy.js`. A copy made by a macro is
        found by the id the prototype gives it, its parent's name and its place (`p1:1`), an
        author-visible difference from `DoenetViewer`. The texts and maths are dragged with
-       `dragInGraph`. Known failure: the anchor of a math's value drawn in a
-       graph, read through a collect of the graph, doesn't follow a drag. The math reload case
-       passes.
+       `dragInGraph`. The math reload case passes.
    - Errors: `errorsAndWarnings/errors.cy.js`
    - Text-only rendering specs (port only as smoke tests, since Vitest covers them):
    - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
@@ -553,8 +550,8 @@ reload/host cases, which move to family 7.
        `cells-attribute-ignored`, one at each ignored attribute; docs/tags/lineSegment.md,
        #4071), not the JS core's info doenet-i0001;
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
-       stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
-       the placement of an error in a graph).
+       stand for `graphicalDescendants`. The error of a tag not closed in a graph is looked for
+       after the graph: the core places it there, outside `#graph1-errors`.
      - `variantsSingle.cy.js` (`variants/specifysinglevariant.cy.js`): with state kept by the test page, a
        reload restores the attempt's variant. What each variant selected is read from what
        is drawn (a choice input's choices in the order shown, a selected value), not from
@@ -599,9 +596,8 @@ reload/host cases, which move to family 7.
 8. **Prefigure**, 33 tests, once the prototype has a prefigure graph renderer. The specs are
    mostly renderer-level and can move almost unchanged.
    - **Ported**, each load sent to the prototype: every spec of `prefigure/` but the opt-in
-     `prefigureLiveAccessibility.cy.js`, as `prototype/prefigure*.cy.js`. The prototype has
-     no PreFigure renderer (#2925), so each case that needs a build is a known failure; the
-     cases that check nothing is built or loaded pass.
+     `prefigureLiveAccessibility.cy.js`, as `prototype/prefigure*.cy.js`. Those that need the
+     real PreFigure runtime run with `RUN_LIVE_PREFIGURE_ACCESSIBILITY` only.
 
 **Ported after all**: `prototype/paginatorTag.cy.js` holds the 4 cases of
 `tagSpecific/paginator.cy.js` that aren't skipped. Its reads of state variables became
@@ -993,7 +989,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 |---|---|---|
 | reaches the core once its catalog has loaded | covered | `P/host-load.test.tsx:146` "go to the core beside the host's, and reload it when they arrive". End to end: `E/docViewerI18n.cy.js:112`. |
 | renders in English when nothing can load it | covered | `P/document-locale.widgets.test.tsx` (ported). |
-| loads the catalog a nested document declares | decision | A decided divergence, not a gap: a nested `<document>` whose `lang` differs from its parent's is refused with a compile-stage diagnostic, because the bridge sends one word table and the core's words would show in the wrong language (#4057, "Decided", orchestrator 2026-12-23 01:18; per-subtree words deferred past 0.8 unless the maintainer wants them). The port is the known failure `E/docViewerI18n.cy.js:388` "labels a nested document with its own language", whose marker still cites #2930 (CORE-REQUESTS row 54). |
+| loads the catalog a nested document declares | ported | `E/docViewerI18n.cy.js` "labels a nested document with its own language": a document in a document has its own language (#5574). |
 | keeps the reader's work when their language loads | covered | `E/docViewerI18n.cy.js:192` "retranslates in place when uiLocale changes" (typed answer survives), plus `P/host-load.test.tsx:137` (only content catalogs reach the core's reload key). |
 
 ## DoenetViewer.noRenderCoreWorker.cy.tsx (3)
@@ -1104,7 +1100,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
 | **total** | **153** | **130** | **0** | **16** | **1** | **6** |
 
-No case is left to port. The one `decision` is loadedLocale "loads the catalog a nested document declares", a decided divergence (#4057): its port is a known failure. It was counted as a blocked port, under #2930, until 2026-12-28.
+No case is left to port. loadedLocale's "loads the catalog a nested document declares" was a decided divergence (#4057) until a document in a document got its own language (#5574); its port passes.
 
 The `covered` column includes the "(partial)" cases; the tables above name what each one lacks.
 

@@ -161,10 +161,10 @@ spec! {
         expect { "a.credit" = 1, "a.numSubmissions" = 2 }
     }
 
-    // Only a literal is read, as on an answer: refused, not passed over.
-    case "a container's disableAfterCorrect written with a reference is refused" {
+    // Only a literal is read, as on an answer: an error at it.
+    case "a container's disableAfterCorrect written with a reference is an error at it" {
         doenet r#"<booleanInput name="g"/><section disableAfterCorrect="$g"><answer>x</answer></section>"#;
-        diagnostics ["cells-unsupported"]
+        diagnostics ["doenet-e0090"]
     }
 
     // answer.just-submitted: a response behind a branch not picked changes no
@@ -1050,9 +1050,12 @@ spec! {
         expect { "a.credit" = 0 }
     }
 
-    case "refused: a text in a math answer's award" {
-        doenet r#"<answer name="a"><mathInput/><award><text>x</text></award></answer>"#;
-        diagnostics["cells-unsupported"]
+    case "a text in a math answer's award is an error at it, and earns nothing (ANSWERS-1.3)" {
+        doenet r#"<answer name="a"><mathInput name="mi"/><award><text>x</text></award></answer>"#;
+        diagnostics["doenet-w0205"]
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.numSubmissions" = 1 }
     }
 
     case "an award extending one with a when is an error at it" {
@@ -1235,8 +1238,8 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: handGraded given by a reference" {
-        doenet r#"<boolean name="b"/><answer name="a" handGraded="$b"/>"#;
+    case "refused: handGraded given by a reference to what can change" {
+        doenet r#"<booleanInput name="b"><label>b</label></booleanInput><answer name="a" handGraded="$b"/>"#;
         diagnostics["doenet-e0090"]
     }
 
@@ -1909,7 +1912,7 @@ spec! {
         doenet r#"<document name="d"><section name="s" aggregateScores>
                   <answer><award><when><mathInput/> = 3</when></award></answer></section>
                   <answer name="b"><mathInput name="mi"/>3</answer></document>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-e0100"]
         expect { "s.creditAchieved" = 0, "d.creditAchieved" = 0 }
         request { "mi.expr" = "3" }
         act("b", "submitAnswer")
@@ -1980,5 +1983,16 @@ spec! {
         diagnostics[]
         act("a", "submitAnswer")
         expect { "a.credit" = 0 }
+    }
+
+    // answer.credit-formula (#5984): a credit written empty is 0.
+    case "an award with an empty credit gives none, with a warning at it" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award credit=""><when>$m = x</when></award></answer>
+                  <answer name="b"><mathInput name="n"/><award><when>$n = x</when></award></answer>"#;
+        diagnostics["doenet-e0072"]
+        request { "m.expr" = "x", "n.expr" = "x" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.creditAchieved" = 0, "b.creditAchieved" = 1 }
     }
 }

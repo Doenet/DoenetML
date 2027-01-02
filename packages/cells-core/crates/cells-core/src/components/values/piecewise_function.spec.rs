@@ -19,7 +19,7 @@ spec! {
                   <evaluate name="e3" function="$d" input="7"/>
                   <evaluate name="e4" function="$d" input="2"/>
                   <text name="o">$e1 $e2 $e3 $e4</text>"#;
-        expect { "o.value" = "4 4 NaN 4" }
+        expect { "o.value" = "4 4 ＿ 4" }
     }
 
     case "a step: each piece on its domain, the last everywhere else" {
@@ -130,7 +130,7 @@ spec! {
                   </piecewiseFunction>
                   <math name="a">$$f(-8)</math><math name="b">$$f(1)</math>
                   <number name="c">$$f(5)</number><evaluate name="d" function="$f" input="3"/>"#;
-        expect { "a.value" = -8, "b.value" = 0.25, "c.value" = f64::NAN, "d.value" = 2.25 }
+        expect { "a.value" = -8, "b.value" = 0.25, "c.value" = crate::program::MISSING, "d.value" = 2.25 }
     }
 
     // How it evaluates, its variables and label, as the current core's

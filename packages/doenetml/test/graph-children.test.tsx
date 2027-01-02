@@ -17,7 +17,11 @@ import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import JXG from "jsxgraph";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element, loadGraphRenderers } from "../src/renderers";
+import {
+    Element,
+    loadGraphRenderers,
+    loadPrefigureRenderers,
+} from "../src/renderers";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -147,6 +151,45 @@ describe("an error written in a graph", () => {
         expect(container.textContent).not.toMatch(/foo/);
         // After the graph's container, as its sibling.
         expect(container.nextElementSibling).toBe(errors);
+    });
+
+    test("in a shape or a value of the graph is drawn after it too", async () => {
+        const { host } = await draw(`<graph name="g">
+<line through="(1,2) (3,5)"><bad1/></line>
+<point>(1,2)<bad2/></point>
+<circle radius="2"><bad3/></circle>
+<group><line><bad4/></line></group>
+<math>x<bad5/></math>
+</graph>`);
+
+        const container = host.querySelector("#g-container")!;
+        const text = host.querySelector("#g-errors")?.textContent ?? "";
+        // Each once, in the order they are written.
+        expect(text.match(/<bad\d>/g)).toEqual(
+            [1, 2, 3, 4, 5].map((n) => `<bad${n}>`),
+        );
+        expect(container.textContent).not.toMatch(/bad/);
+    });
+
+    test("in the graph's description is drawn with the description only", async () => {
+        const { host } = await draw(`<graph name="g">
+<shortDescription>s</shortDescription><description><p>d<bad1/></p></description>
+</graph>`);
+        expect(host.textContent!.match(/<bad1>/g)).toHaveLength(1);
+        expect(host.querySelector("#g-errors")).toBeNull();
+    });
+
+    test("in a PreFigure graph is drawn after it", async () => {
+        await loadPrefigureRenderers();
+        const { host } = await draw(`<graph name="g" renderer="prefigure">
+<bad1/><point>(1,2)<bad2/></point>
+</graph>`);
+        const container = host.querySelector("#g-container")!;
+        expect(host.textContent!.match(/<bad\d>/g)).toEqual([
+            "<bad1>",
+            "<bad2>",
+        ]);
+        expect(container.textContent).not.toMatch(/bad/);
     });
 
     test("a graph with none makes no box for them", async () => {

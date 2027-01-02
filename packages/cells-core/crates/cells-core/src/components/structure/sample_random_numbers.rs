@@ -128,6 +128,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "sampleRandomNumbers",
         );
     }
+    crate::components::values::structural_sequence::exclude_info(ctx, &attrs.exclude, |_| false);
     plan_random_sampler!(ctx, attrs, n, live, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
 }
 

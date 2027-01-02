@@ -446,7 +446,8 @@ impl SourceReader<'_> {
     /// name a `<function>` with none of the attributes that make one other
     /// than a plain formula, symbolic, its variables written out, none a
     /// module's attribute, and its formula reading no element that may hold
-    /// more than a number ([`Self::reads_numbers`]). Any other evaluation
+    /// more than a number ([`Self::reads_numbers`]); and is not all a
+    /// point or a vector holds. Any other evaluation
     /// in a value position is
     /// built as an `<evaluate>`, its value read as a leaf: right for any
     /// function, so a plain one judged otherwise costs only a component.
@@ -471,6 +472,15 @@ impl SourceReader<'_> {
         for k in NodeId::below(d.len()) {
             if d.kind(k) != NodeKind::Element {
                 continue;
+            }
+            // The whole content of a point or a vector is the pair the
+            // evaluation gives, read as a reference to it is (#5958).
+            if matches!(d.str(k), "point" | "vector")
+                && d.children(k).contains(&n)
+                && (d.children(k).iter())
+                    .all(|&c| c == n || self.is_blank(c) || self.is_not_content(c))
+            {
+                return false;
             }
             // One written in a curve that gives its functions a variable is
             // in that one, which its tag doesn't tell (#5263).
@@ -563,7 +573,8 @@ impl SourceReader<'_> {
     }
 
     /// The element outlining built for node `n`, an element in a value
-    /// position in template `t`; none when it built none.
+    /// position in template `t`; none when it built none, or for an input,
+    /// which stands for no value there (REFERENCES-1.11).
     pub(in crate::compile) fn value_elem(&self, t: TemplateId, n: NodeId) -> Option<ElemId> {
         if self.dast.kind(n) != NodeKind::Element {
             return None;
@@ -571,7 +582,9 @@ impl SourceReader<'_> {
         self.outlined(t)
             .elems
             .iter()
-            .position(|el| el.node == n && !el.cloned && el.is_value())
+            .position(|el| {
+                el.node == n && !el.cloned && el.is_value() && !el.component_type.is_shown_input()
+            })
             .map(ElemId::from_index)
     }
 
@@ -591,13 +604,16 @@ impl SourceReader<'_> {
 
     /// Whether element `n` is notation whose LaTeX a `<math>` reads as math
     /// (an `<m>`, #3163): of a type with a `math` prop and no default one.
+    /// So is a number grouped for its reader (an `<intComma>`), the number
+    /// it groups and not its text with the commas in it (intComma.value).
     pub(in crate::compile) fn reads_as_its_math(&self, n: NodeId) -> bool {
         let d = self.dast;
         d.kind(n) == NodeKind::Element
             && ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
-                ty.def().default_prop.is_none()
-                    && ty.def().encloses.is_some()
-                    && ty.prop_index("math").is_some()
+                ty.def().flags.groups_a_number
+                    || ty.def().default_prop.is_none()
+                        && ty.def().encloses.is_some()
+                        && ty.prop_index("math").is_some()
             })
     }
 
@@ -634,6 +650,42 @@ impl SourceReader<'_> {
         })
     }
 
+    /// The plan of reference `n`, read as a value: of a group of one, what
+    /// that holds, or what the one reference in it names (LISTS-2.4), so
+    /// that the value's kind is known.
+    pub(in crate::compile) fn plan_read_ref(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+    ) -> Result<RefId> {
+        let named = self.plan_ref(ar, t, scope, n)?;
+        let p = self.through_groups_of_one(ar, t, named)?;
+        if p == named {
+            return Ok(p);
+        }
+        // Said of the group, which is what is written here.
+        let of = &ar.refs[named.index()];
+        let mut plan = ar.refs[p.index()].clone();
+        (plan.node, plan.display) = (of.node, of.display.clone());
+        // A select the group shows again, a setup beside what it picks:
+        // its one pick, as a reference to it names.
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Some(&Step::Elem(x)) = plan.steps.last()
+            && let Some((rt, _)) = self.static_target(ar, t, p)
+            && let Body::Choice(cid) = self.outlined(rt).elems[x.index()].body
+            && let def = self.choice(cid)
+            && !def.reactive
+            && def.num_to_select == Some(1)
+        {
+            let one = IndexPlan::constant(1);
+            plan.steps.push(Step::Item(Collection::Picks, one));
+        }
+        Ok(ar.push_ref(plan))
+    }
+
     /// The plan of node `n` read as a value: a `$ref`'s, or an element's
     /// in a value position (ADR 0113); an element outlining did not build
     /// is refused, naming `context`.
@@ -646,7 +698,7 @@ impl SourceReader<'_> {
         context: &str,
     ) -> Result<RefId> {
         if self.dast.kind(n) != NodeKind::Element {
-            let p = self.plan_ref(ar, t, scope, n)?;
+            let p = self.plan_read_ref(ar, t, scope, n)?;
             self.name_chosen(ar, t, p);
             return Ok(p);
         }
@@ -699,11 +751,13 @@ impl SourceReader<'_> {
     /// an input.
     pub(in crate::compile) fn input_in_value(&self, n: NodeId) -> Option<Error> {
         let d = self.dast;
-        let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input())?;
-        let parent = self.read_in(n).map_or("", |p| d.str(p));
+        let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_shown_input())?;
+        let parent = self
+            .read_in(n)
+            .map(|p| crate::compile::stages::lint::tag_written(d, p));
         Some(Error::InputNotShown {
             input: input.tag().into(),
-            tag: parent.into(),
+            tag: parent.unwrap_or_default(),
         })
     }
 
@@ -751,7 +805,10 @@ impl SourceReader<'_> {
             .copied()
             .filter(|&n| match d.kind(n) {
                 NodeKind::Element => {
-                    self.value_elem(t, n).is_some() || self.is_inlined_evaluation(n)
+                    self.value_elem(t, n).is_some()
+                        || self.is_inlined_evaluation(n)
+                        // An input, whose error is made where it is read.
+                        || ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
                 }
                 _ => !self.is_blank(n),
             })
@@ -818,6 +875,11 @@ impl SourceReader<'_> {
             }
             // An evaluation of a plain function is inlined (ADR 0088).
             if self.value_elem(t, n).is_none() && !self.is_inlined_evaluation(n) {
+                // An input is an error at it where the condition is read,
+                // and the answer stands, a question lost (#4818).
+                if self.input_in_value(n).is_some() {
+                    continue;
+                }
                 return Err(Error::Unsupported(format!(
                     "a <{}> inside a <when>",
                     d.str(n)
@@ -876,6 +938,8 @@ impl SourceReader<'_> {
                 || shows_notation(ty)
                 // An atom or an ion is its `math` (#5526).
                 || ty.def().flags.math_in_math
+                // A line, its equation (REFERENCES-2.2).
+                || ty.shows_equation()
                 // Built, of a plain function too: the value it is.
                 || self.dast.str(el.node) == "evaluate")
             // A group with no input in it is a value as what it holds is;

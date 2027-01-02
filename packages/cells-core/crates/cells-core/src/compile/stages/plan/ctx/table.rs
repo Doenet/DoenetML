@@ -88,6 +88,15 @@ impl PlanCtx<'_, '_> {
         let Some(nodes) = self.written_attr_nodes(name) else {
             return Ok(None);
         };
+        // A text that can't change and is none of the setting's words: a
+        // warning, as at any setting of words (ATTRIBUTES-1.4).
+        if let Some(words) = crate::components::containers::table_layout::setting_words(name)
+            && let Some(fixed) = self.attr_fixed_text(name)
+            && !crate::components::containers::table_layout::takes(name, &fixed)
+        {
+            let (message, args) = super::super::display::text_not_a_word(name, &fixed, words);
+            self.warn_at_attribute(name, "doenet-w0279", &message, &args);
+        }
         self.info_if_reader_can_unset(name);
         let children = ValueChildren {
             nodes: nodes.into(),
@@ -348,11 +357,55 @@ impl PlanCtx<'_, '_> {
         Some(table_read(wiring, TableRead::Reach { n }, nums).into())
     }
 
-    /// The text layout attribute `name` of the element, an `<sbsGroup>`,
-    /// holds ([`Self::text_of_attr`]); none where it is not written.
-    pub(crate) fn live_layout_text(&mut self, name: &str) -> Option<Source> {
-        self.written_attr_nodes(name)?;
-        Some(self.text_of_attr(self.t, self.e, name))
+    /// Layout attribute `name` of the element, a `<sideBySide>` or an
+    /// `<sbsGroup>`: as it writes it, else as the nearest of what it is made
+    /// from does (REFERENCES-1.5, COPIES-1.1).
+    pub(crate) fn own_layout(
+        &mut self,
+        name: &str,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<LayoutGiven>> {
+        if let Some(read) = self.layout_setting_read(name, wiring)? {
+            return Ok(Some(LayoutGiven::Read(read)));
+        }
+        Ok(match self.p.layout_written(self.t, self.e, name) {
+            None => None,
+            Some(Some(text)) => Some(LayoutGiven::Text(text)),
+            // What it is made from reads it, or passes on what that reads.
+            Some(None) => (self.elem().extend)
+                .zip(self.layout_read_at(name))
+                .map(|(p, at)| LayoutGiven::Read(Source::port_of(p, at))),
+        })
+    }
+
+    /// Layout attribute `name` of the `<sbsGroup>` the element, a
+    /// `<sideBySide>`, sits in ([`Self::own_layout`]): of a clone, the one
+    /// the clone sits in (INHERITANCE-1.7).
+    pub(crate) fn group_layout(&mut self, name: &str) -> Option<LayoutGiven> {
+        let ((t, e), placed) = self.p.sits(self.t, self.e);
+        let (gt, ge) = self.p.sbs_group_around(t, e)?;
+        if let Some(text) = self.p.layout_written(gt, ge, name)? {
+            return Some(LayoutGiven::Text(text));
+        }
+        let read = (self.p)
+            .ancestor_prop(
+                t,
+                e,
+                table_layout::shares_a_layout,
+                table_layout::read_prop(name)?,
+            )
+            .flatten()?;
+        if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = &read {
+            self.p.keep_placed(*p, placed);
+        }
+        Some(LayoutGiven::Read(read))
+    }
+
+    /// The port of the prop that holds what a reference in the element's
+    /// layout attribute `name` reads.
+    pub(crate) fn layout_read_at(&self, name: &str) -> Option<usize> {
+        self.component_type()
+            .prop_index(table_layout::read_prop(name)?)
     }
 
     /// The text attribute `name` of element `e` of template `t`, the
@@ -380,6 +433,30 @@ impl PlanCtx<'_, '_> {
         let ty = self.component_type();
         ty.prop_index(name)
             .is_some_and(|i| !crate::compile::unread_derived(ty.prop_defs()[i]))
+    }
+
+    /// Whether the document reads the element's prop `name` and may write
+    /// it too: an `<updateValue>` names one of it as its target, or an
+    /// input is bound to one.
+    pub(crate) fn writes_prop(&self, name: &str) -> bool {
+        use crate::dast::{NodeId, NodeKind, same_attr};
+        let d = self.p.rd.dast;
+        let names = |m: NodeId| {
+            d.kind(m) == NodeKind::Macro
+                && (d.macro_path(m).last())
+                    .is_some_and(|&part| same_attr(d.strings.get(part).trim(), name))
+        };
+        self.reads_prop(name)
+            && (NodeId::below(d.len()))
+                .filter(|&n| d.kind(n) == NodeKind::Element)
+                .any(|n| {
+                    d.attrs(n).any(|a| {
+                        ["target", "bindValueTo"]
+                            .iter()
+                            .any(|w| same_attr(w, d.attr_name(a)))
+                            && d.attr_children(a).iter().any(|&m| names(m))
+                    })
+                })
     }
 
     /// The furthest column a `<column>` of the tabular lands at, 0 with
@@ -551,6 +628,80 @@ impl PlanCtx<'_, '_> {
             node: NodeId::NONE,
         };
         Some(Source::reference(self.p.ar.push_ref(plan)))
+    }
+}
+
+/// What a layout attribute of a `<sideBySide>` or an `<sbsGroup>` holds.
+pub(crate) enum LayoutGiven {
+    /// The text written.
+    Text(String),
+    /// What the reference in it reads.
+    Read(Source),
+}
+
+impl LayoutGiven {
+    /// The text written; none for a reference.
+    pub(crate) fn text(self) -> Option<String> {
+        match self {
+            LayoutGiven::Text(text) => Some(text),
+            LayoutGiven::Read(_) => None,
+        }
+    }
+}
+
+/// The layout of side by sides that are made from others.
+impl Planning<'_> {
+    /// The `<sbsGroup>` whose layout `<sideBySide>` `e` of template `t`
+    /// falls back on: its nearest ancestor that is no other structure.
+    pub(in crate::compile::stages::plan) fn sbs_group_around(
+        &self,
+        mut t: TemplateId,
+        mut e: ElemId,
+    ) -> Option<(TemplateId, ElemId)> {
+        loop {
+            let (at, ae, row) = self.rd.enclosing_row(t, e)?;
+            if table_layout::shares_a_layout(row.component_type) {
+                return Some((at, ae));
+            }
+            row.component_type.structure_kind()?;
+            (t, e) = (at, ae);
+        }
+    }
+
+    /// Layout attribute `name` as the nearest of element `e` of template
+    /// `t` and what it is made from writes it, link by link: `Some(None)`
+    /// for one that holds a reference.
+    fn layout_written(&self, t: TemplateId, e: ElemId, name: &str) -> Option<Option<String>> {
+        (self.settings_writers(t, e).into_iter())
+            .find_map(|node| self.rd.dast.attr_peek(node, name))
+            .map(|a| self.rd.attr_text(a))
+    }
+
+    /// Whether `<sideBySide>` `e` of template `t`, made from what `p` names
+    /// with nothing of its own, is laid out where it stands and not as its
+    /// source is: one of the two is in an `<sbsGroup>` (INHERITANCE-1.7),
+    /// and that of `e` is not the other's again, in a copied container.
+    pub(in crate::compile::stages::plan) fn laid_out_where_it_stands(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> bool {
+        if !table_layout::lays_out_panels(self.rd.own_row(t, e).component_type)
+            || !self.extends_a_written_tag(t, p)
+        {
+            return false;
+        }
+        let Some((st, se)) = self.rd.static_target(&self.ar, t, p) else {
+            return false;
+        };
+        let (own, theirs) = (self.sbs_group_around(t, e), self.sbs_group_around(st, se));
+        let Some((gt, ge)) = own else {
+            return theirs.is_some();
+        };
+        let group = self.rd.own_row(gt, ge);
+        !(group.cloned
+            && (group.extend).and_then(|q| self.rd.static_target(&self.ar, gt, q)) == theirs)
     }
 }
 

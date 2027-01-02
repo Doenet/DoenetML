@@ -21,9 +21,11 @@ export interface CoreState {
     /**
      * `"document"` when `loadError` is the cause of a document that could
      * not be built (`isDocumentBuildError`): the page leads it with
-     * `core-start-failed-document`, as `DocViewer` does.
+     * `core-start-failed-document`, as `DocViewer` does. `"file"` when it
+     * says which file could not be loaded (`isMissingFileError`), which the
+     * page leads with `core-start-missing-file`.
      */
-    loadErrorKind: "document" | null;
+    loadErrorKind: "document" | "file" | null;
     /**
      * Set when the worker could not restore the saved state it was given
      * (`stateRestore`: another core or release wrote it, or the core could
@@ -33,6 +35,9 @@ export interface CoreState {
      * saved the work.
      */
     savedStateRefused: SavedStateRefused | null;
+    /** Whether a file the core needs is taking a while to download: the
+     * page says so, rather than stay blank (#6009). */
+    stillLoading: boolean;
 }
 
 // Define the initial state using that type
@@ -42,6 +47,7 @@ const initialState: CoreState = {
     loadError: null,
     loadErrorKind: null,
     savedStateRefused: null,
+    stillLoading: false,
 };
 
 const coreSlice = createSlice({
@@ -61,6 +67,13 @@ const coreSlice = createSlice({
         _setDocumentLoadError: (state, action: PayloadAction<string>) => {
             state.loadError = action.payload;
             state.loadErrorKind = "document";
+        },
+        _setMissingFileError: (state, action: PayloadAction<string>) => {
+            state.loadError = action.payload;
+            state.loadErrorKind = "file";
+        },
+        _setStillLoading: (state, action: PayloadAction<boolean>) => {
+            state.stillLoading = action.payload;
         },
         _setSavedStateRefused: (
             state,

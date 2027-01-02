@@ -51,7 +51,7 @@
     <men>a^2 + b^2 = c^2</men>
     <mdn>
         <mrow>x = 1</mrow>
-        <mrow numbered="false">y = 2</mrow>
+        <mrow number="false">y = 2</mrow>
     </mdn>
     <latex>\frac{1}{2}</latex>
 </section>
@@ -293,7 +293,7 @@
     $P1 $P2 $P3 $l1 $l2
     <lineSegment />
     <polygon name="poly" vertices="(0,0) (1,0) (0,1)" />
-    <list type="point" extend="$poly.vertices" />
+    <list extend="$poly.vertices" />
     <list type="vector">(1,2) <vector tail="(1,1)" head="(2,3)" /></list>
     <repeatForSequence name="r" from="1" to="3" valueName="v">
         <point>($v, $v)</point>

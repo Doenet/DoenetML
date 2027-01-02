@@ -15,8 +15,8 @@
 
 use crate::compile::api::*;
 use crate::compile::ir::ElemId;
-use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::{ComponentType, StructureKind};
 use crate::document::ActionView;
 use crate::error::{Error, Result};
 use crate::limits::byte;
@@ -112,7 +112,7 @@ component! {
     presentation { submitLabel }
     attributes {
         // The digits its credit shows where a reference reads it.
-        displayDigitsForCreditAchieved: Text,
+        displayDigitsForCreditAchieved: Written,
         matchPartial: Bool(true),
         shuffleOrder: Bool(true),
         allowMultipleMatches: Bool(false),
@@ -246,6 +246,26 @@ struct Item {
     elem: Option<ElemId>,
 }
 
+/// What a group, a repeat or a choice still holds among `reached`, where what
+/// it holds can't be written out (`dast/choice_repeats.rs`), are items a
+/// student would not see: an error, not a problem without them.
+pub(super) fn refuse_made_items(reached: &[Reached], item: &str) -> Result<()> {
+    let made = reached.iter().find(|r| match r.ty.structure_kind() {
+        Some(StructureKind::Repeat { .. } | StructureKind::Gate { .. }) => true,
+        Some(StructureKind::Transparent { choice }) => {
+            choice.is_some() || matches!(r.ty.tag(), "group" | "select")
+        }
+        None => false,
+    });
+    match made {
+        Some(r) => Err(Error::Unsupported(format!(
+            "a <{}> that gives a <{item}>",
+            r.ty.tag()
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// Its premises and responses, read through the `<match>`es; their correct
 /// matches; the orders they are shown in, drawn at load; the student's
 /// matches; and their credit.
@@ -253,6 +273,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let through = |ty| ty == ComponentType::Match;
     let reached = ctx.children_through(through);
+    refuse_made_items(&reached, "premise")?;
     let mut premises: Vec<Item> = Vec::new();
     let mut responses: Vec<Item> = Vec::new();
     // Each `<match>`, by place (the group its items name, from 1).
@@ -312,6 +333,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if m == 0 {
         ctx.warn("doenet-w0228", "A `<matching>` has no `<response>`.");
     }
+    say_premises_hidden(ctx, &premises, &reached);
 
     // A `<match>`'s response: its first; any other is a distractor.
     // One with more than one is a warning at that `<match>`
@@ -645,6 +667,44 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         submitLabel: submit_label,
     });
     Ok(wiring)
+}
+
+/// Says where every premise is hidden, so there is nothing to match: a
+/// warning at the matching where that is so for good, and an info at load
+/// where a reader can make it so (matching.diagnostics, DIAGNOSTICS-2.1,
+/// DIAGNOSTICS-2.9, #5869). Nothing where that isn't shown by the DoenetML, or
+/// how many premises there are isn't written (a repeat's).
+fn say_premises_hidden(ctx: &mut PlanCtx<'_, '_>, premises: &[Item], reached: &[Reached]) {
+    let holds_no_other = |ty| {
+        matches!(
+            ty,
+            ComponentType::Match | ComponentType::Label | ComponentType::ShortDescription
+        )
+    };
+    if premises.is_empty()
+        || reached
+            .iter()
+            .any(|r| r.ty.structure_kind().is_some() && !holds_no_other(r.ty))
+    {
+        return;
+    }
+    let inner: Vec<Inner> = premises.iter().map(|p| p.inner).collect();
+    match ctx.hidden_together(&inner) {
+        Together::Always => {
+            ctx.warn_with(
+                "doenet-w0241",
+                "Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.",
+                &[("component", "matching".to_string())],
+            );
+        }
+        Together::Sometimes => ctx.info_at_attribute(
+            None,
+            "cells-matching-premises-may-hide",
+            "Values that can change can hide every `<premise>` in this `<matching>`: while they are all hidden, the reader has nothing to match and can earn no credit.",
+            &[],
+        ),
+        Together::Unknown => {}
+    }
 }
 
 /// Whether a matching, a card sort or a pretzel takes no more

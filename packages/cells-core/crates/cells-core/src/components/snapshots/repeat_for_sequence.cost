@@ -13,9 +13,9 @@ it goes over the values of a sequence with its attributes: cells 77 · essential
 the count follows its inputs, a new iteration from the template: cells 38 · essential 8 · constant 26 · instrs 2 · components 10
 a coordinate that is the value reads only constants: a drag of it is dropped: cells 34 · essential 7 · constant 27 · instrs 0 · components 9
 a sequence of letters, less what it excludes: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
-a sequence of math steps symbolically: cells 36 · essential 0 · constant 36 · instrs 0 · components 8
+a sequence of math steps symbolically: cells 25 · essential 0 · constant 25 · instrs 0 · components 8
 a sequence of letters whose parameter follows a value is followed: cells 38 · essential 6 · constant 17 · instrs 13 · components 7
-a sequence of math whose parameter follows a value is followed: cells 40 · essential 7 · constant 23 · instrs 10 · components 7
+a sequence of math whose parameter follows a value is followed: cells 32 · essential 7 · constant 15 · instrs 10 · components 7
 a copy that writes another parameter goes over the values it makes: cells 42 · essential 6 · constant 23 · instrs 11 · components 12
 an exclude that follows a value is followed: cells 32 · essential 7 · constant 18 · instrs 7 · components 8
 type number, or one it does not allow, is numbers: cells 23 · essential 0 · constant 23 · instrs 0 · components 11

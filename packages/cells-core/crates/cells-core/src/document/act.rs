@@ -7,7 +7,8 @@
 //! `triggerWhen` went from false to true, and each whose `triggerWith`
 //! (or `triggerWhenObjectsClicked`, `...Focused`) names a component that
 //! acted in the tick, is pressed as a tick of its own, in document order,
-//! and so on from those, at most [`MAX_FOLLOW_UPS`] in all. A click or a
+//! and so on from those, at most [`MAX_FOLLOW_UPS`] in all, or as many as
+//! there are such buttons where that is more. A click or a
 //! focus of one gesture on several objects presses each once
 //! ([`Gesture`]).
 
@@ -69,10 +70,10 @@ pub struct ActionView<'d> {
     /// Every action carried out in this call, its own and those it called,
     /// with what each is to a component waiting on it.
     fired: &'d RefCell<Vec<(CompIdx, Event)>>,
-    /// The expressions the actions in this call ask for, each for a math
-    /// cell (ADR 0118): stored in the engine when the call is done, each
-    /// then a request for its handle.
-    math: &'d RefCell<Vec<(CellIdx, Expr)>>,
+    /// The expressions and texts the actions in this call ask for, each for
+    /// a math or a text cell (ADR 0118): stored when the call is done, each
+    /// then a request for its handle or its id.
+    math: &'d RefCell<Vec<(CellIdx, Made)>>,
     /// The components whose call the one they called refused
     /// ([`ActionDecl::only_if`]), with the action's name.
     refused: &'d RefCell<Vec<(CompIdx, &'static str)>>,
@@ -82,14 +83,20 @@ pub struct ActionView<'d> {
 /// expressions asked for, and the calls refused.
 type Collected = (
     RefCell<Vec<(CompIdx, Event)>>,
-    RefCell<Vec<(CellIdx, Expr)>>,
+    RefCell<Vec<(CellIdx, Made)>>,
     RefCell<Vec<(CompIdx, &'static str)>>,
 );
+
+/// What an action asks a cell to hold, before it is stored.
+enum Made {
+    Math(Expr),
+    Text(String),
+}
 
 /// Where an action call collects them.
 type Sinks<'a> = (
     &'a RefCell<Vec<(CompIdx, Event)>>,
-    &'a RefCell<Vec<(CellIdx, Expr)>>,
+    &'a RefCell<Vec<(CellIdx, Made)>>,
     &'a RefCell<Vec<(CompIdx, &'static str)>>,
 );
 
@@ -127,6 +134,16 @@ impl ActionView<'_> {
             .then(|| self.doc.math.engine.expr(crate::sym::Handle::from_value(v)))
     }
 
+    /// Whether `a` and `b`, values of math props or parsed, are the same
+    /// expression as written; no expression is a blank (INTERACTION-1.8).
+    pub(crate) fn same_math(&self, a: f64, b: f64) -> bool {
+        let blank = |v: f64| {
+            v.is_nan()
+                || *self.doc.math.engine.expr(crate::sym::Handle::from_value(v)) == Expr::Blank
+        };
+        a.to_bits() == b.to_bits() || (blank(a) && blank(b))
+    }
+
     /// A request for expression `e` on math prop `prop` of the component,
     /// which must be one an action may write, as [`Self::request`]'s: the
     /// expression is stored when the action is done (ADR 0118).
@@ -138,7 +155,14 @@ impl ActionView<'_> {
                 .is_input_prop(cells.len(), prop),
             "an action requests only what an action or a renderer may write"
         );
-        self.math.borrow_mut().push((cells[prop], e));
+        self.math.borrow_mut().push((cells[prop], Made::Math(e)));
+    }
+
+    /// A request for `text` on text prop `prop` of the component, as
+    /// [`Self::request_math`]'s.
+    pub(crate) fn request_text(&self, prop: usize, text: String) {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        self.math.borrow_mut().push((cell, Made::Text(text)));
     }
 
     /// In place of what `requests` ask of math prop `prop` of component
@@ -153,7 +177,7 @@ impl ActionView<'_> {
     ) {
         let cell = self.doc.comp_cells(comp)[prop];
         requests.retain(|r| r.cell != cell);
-        self.math.borrow_mut().push((cell, e));
+        self.math.borrow_mut().push((cell, Made::Math(e)));
     }
 
     /// A request for `value` on prop `prop` of the component, which must be
@@ -264,7 +288,16 @@ impl ActionView<'_> {
     pub fn mirror(&self, list: &str) -> Vec<Request> {
         use crate::program::VecOp;
         let doc = self.doc;
-        let cells = doc.prop_cells(self.comp, list).unwrap_or_default();
+        // Of a shape over a repeat's points, whose list is one value, each
+        // iteration's point's (#4852).
+        let cells = match doc.component_type(self.comp).def().item {
+            Some(item) => (self.children())
+                .filter(|&k| doc.component_type(k) == item.ty)
+                .filter_map(|k| Some([doc.prop_cells(k, "x")?, doc.prop_cells(k, "y")?]))
+                .flat_map(|[x, y]| [x[0], y[0]])
+                .collect(),
+            None => doc.prop_cells(self.comp, list).unwrap_or_default(),
+        };
         let value = |c: CellIdx| doc.cells[c.index()];
         if cells.is_empty() || cells.iter().any(|&c| !value(c).is_finite()) {
             return Vec::new();
@@ -464,13 +497,15 @@ impl ActionView<'_> {
     }
 
     /// The component its `target` names (a `Component` attribute), when
-    /// that resolved to one.
+    /// that resolved to one; of each case's, the one shown, and
+    /// none in a case that isn't, which the current core has not made.
     ///
     /// A bare reference to a button (`$ca`) is that button (ACTIONS-2.2),
     /// and has the target of the one it shows.
     pub fn target(&self) -> Option<CompIdx> {
         let shown = std::iter::successors(Some(self.comp), |&c| self.doc.referent(c));
-        shown.take(64).find_map(|c| self.doc.components.target(c))
+        let named = (shown.take(64)).find(|&c| self.doc.components.targets(c).next().is_some())?;
+        (self.doc.components.targets(named)).find(|&t| self.doc.shown_to_copy(t))
     }
 
     /// The requests `comp`'s action `name` makes, with no arguments: none
@@ -521,10 +556,9 @@ impl ActionView<'_> {
             .unwrap_or_default()
     }
 
-    /// The literal text of an attribute of the component's element (an
-    /// `actionName`); none for a copy, or one holding a reference.
-    pub fn attr_text(&self, name: &str) -> Option<String> {
-        self.doc.attr_text(self.comp, name)
+    /// [`Self::attr_through_of`] the component itself.
+    pub fn attr_through(&self, name: &str) -> Option<String> {
+        self.attr_through_of(self.comp, name)
     }
 
     /// Attribute `name` of component `comp` as written, else as the
@@ -582,6 +616,10 @@ impl Document {
         let requests = self.with_math(requests, math);
         let fired = fired.into_inner();
         let requests = self.counted_together(requests, &fired);
+        // What an input enters (`updateValue`), as a request from it is.
+        if self.component_type(comp).is_input() {
+            self.entered_in = self.sliders_bound_beside(comp);
+        }
         if let Some(edit) = self.edit_cell(comp)
             && requests.iter().any(|r| r.cell == edit)
         {
@@ -593,6 +631,7 @@ impl Document {
         let node = self.components.dast_node[comp.index()];
         self.in_gesture(comp, name, args);
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
+        self.entered_in.clear();
         self.gesture.now = false;
         out.refusals.extend(refusals);
         // An `<updateValue>` whose write its target can't take changes
@@ -698,7 +737,7 @@ impl Document {
     /// A tick, and its follow-ups (ADR 0042): each button the tick
     /// pressed, by a condition's rise or by acting on what it waits on
     /// (`fired`, the actions the tick carried out), pressed as a tick of
-    /// its own in document order, then theirs, at most `MAX_FOLLOW_UPS`.
+    /// its own in document order, then theirs, a bounded number.
     /// Their outcomes fold into the first's.
     pub(super) fn tick_and_follow(
         &mut self,
@@ -910,7 +949,9 @@ impl Document {
         let mut queue: VecDeque<Key> = self.follow_ups(&before, &fired).into();
         self.gesture.now = false;
         while let Some(key) = queue.pop_front() {
-            if out.follow_ups == MAX_FOLLOW_UPS {
+            // A chain in which each button is pressed once runs whole,
+            // however long; a loop stops (#3016).
+            if out.follow_ups as usize >= self.pressed.len().max(MAX_FOLLOW_UPS as usize) {
                 break;
             }
             let Some(c) = self.pressed.iter().copied().find(|&c| self.key(c) == key) else {
@@ -1133,7 +1174,7 @@ impl Document {
     }
 
     /// A component's key across rebuilds.
-    fn key(&self, c: CompIdx) -> Key {
+    pub(super) fn key(&self, c: CompIdx) -> Key {
         let scope = self.components.scope[c.index()];
         let (mut k, mut place, mut width) = (c, 0u64, 1u64);
         while self.components.dast_node[k.index()] == NodeId::NONE {
@@ -1353,19 +1394,19 @@ impl Document {
             .collect()
     }
 
-    /// `requests` and a request for each expression in `math`, stored in
-    /// the engine.
+    /// `requests` and a request for each expression and text in `math`,
+    /// stored.
     fn with_math(
         &mut self,
         mut requests: Vec<Request>,
-        math: RefCell<Vec<(CellIdx, Expr)>>,
+        math: RefCell<Vec<(CellIdx, Made)>>,
     ) -> Vec<Request> {
-        for (cell, e) in math.into_inner() {
-            let h = self.math.engine.store(e);
-            requests.push(Request {
-                cell,
-                value: h.to_value(),
-            });
+        for (cell, made) in math.into_inner() {
+            let value = match made {
+                Made::Math(e) => self.math.engine.store(e).to_value(),
+                Made::Text(text) => self.intern(&text),
+            };
+            requests.push(Request { cell, value });
         }
         requests
     }

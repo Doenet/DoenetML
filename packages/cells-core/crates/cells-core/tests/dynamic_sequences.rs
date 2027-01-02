@@ -218,9 +218,9 @@ fn a_math_input_in_a_list_is_one_entry() {
 fn a_point_list_over_a_functions_extrema_has_a_point_each() {
     let doc = load(
         r#"<function name="f">x^4-8x^2+8</function>
-           <p name="mn"><list type="point" name="l" extend="$f.minima"/></p>
-           <p name="gmin"><list type="point" name="g" extend="$f.globalMinimum"/></p>
-           <p name="gmax"><list type="point" name="h" extend="$f.globalMaximum"/></p>"#,
+           <p name="mn"><list name="l" extend="$f.minima"/></p>
+           <p name="gmin"><list name="g" extend="$f.globalMinimum"/></p>
+           <p name="gmax"><list type="point" name="h">$f.globalMaximum</list></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "mn"), "(-2, -8), (2, -8)");
@@ -258,7 +258,7 @@ fn a_clone_of_a_list_over_a_value_is_a_list_of_its_own() {
 
     let doc = load(
         r#"<function name="f">x^4-8x^2+8</function>
-           <section name="s"><p name="p"><list type="point" name="l" extend="$f.minima"/></p></section>
+           <section name="s"><p name="p"><list name="l" extend="$f.minima"/></p></section>
            <section name="s2" extend="$s"/>"#,
     )
     .unwrap();

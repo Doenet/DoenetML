@@ -253,11 +253,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "height=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
-    cells:
-        ref: "#4020"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "height=\"abc\""'
 ```
 
 ```yaml case
@@ -272,11 +267,6 @@ expectedFailures:
         fails:
             - 'after the load: renders s: width'
             - 'after the load: unexpected warning doenet-w0220 at "width=\"2em\""'
-    cells:
-        ref: "#4020"
-        reason: "2em is drawn 200% wide"
-        fails:
-            - 'after the load: renders s: width'
 ```
 
 ### spreadsheet.size-number: a least size or a number of fixed rows or columns that isn't whole is rounded; one below 0 is an error
@@ -1578,13 +1568,6 @@ expectedFailures:
             - "after step 1 (typeText): $t.evaluatedCellB1.text is"
             - "after step 1 (typeText): $t.evaluatedCellB2.text is"
             - 'after step 1 (typeText): unexpected error doenet-e0057 at "<spreadsheet name=\"t\" extend=\"$s\">'
-    cells:
-        ref: "#4026"
-        reason: "an extend that writes rows of its own has a grid of its own, so a shared cell's formula computes over the extend's grid, not the source's"
-        fails:
-            - "after the load: renders t: rows[1][2] is"
-            - "after the load: $t.evaluatedCellB1.text is"
-            - "after step 1 (typeText): $t.evaluatedCellB1.text is"
 ```
 
 ```yaml case

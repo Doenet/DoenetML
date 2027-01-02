@@ -200,8 +200,8 @@ fn a_name_inside_a_repeat_is_reached_only_through_it() {
         !ids.iter().any(|id| id == "line" || id == "item"),
         "{ids:?}"
     );
-    assert!(ids.iter().any(|id| id == "r:1"), "{ids:?}");
-    assert!(ids.iter().any(|id| id == "r:2"), "{ids:?}");
+    assert!(ids.iter().any(|id| id == "r:1.item"), "{ids:?}");
+    assert!(ids.iter().any(|id| id == "r:2.item"), "{ids:?}");
     assert_eq!(
         ids.iter().filter(|id| id.starts_with("_id_")).count(),
         2,
@@ -219,7 +219,7 @@ fn an_instance_keeps_its_id_when_its_repeat_has_one_iteration() {
     )
     .unwrap();
     let (_, root) = view(&doc, DisplayFlags::default());
-    assert_eq!(html_ids_of(&root, "math"), ["r:1"]);
+    assert_eq!(html_ids_of(&root, "math"), ["r:1.mi"]);
 }
 
 /// What a matching's items hold has an opaque id, not one counted in the
@@ -362,12 +362,12 @@ fn external_content_is_named_from_its_edge() {
     assert_eq!(html_ids_of(&root, "answer"), ["gradedApplet.cc.a"]);
 }
 
-/// An equation alone in its iteration is named in it, as on the current
-/// core: a link to it goes to `#r:2.eq` (#2934). Any other component alone
-/// in one is the iteration, `#Ps:2` (repeat.md), and what it holds is named
-/// from there, `r:2.a`, but for what a repeat in it makes.
+/// A component alone in its iteration is named in it, so that adding to the
+/// repeat breaks no link to it: `#r:2.eq`, `#Ps:2.P` (ref.link, #2934,
+/// #5970). What it holds is named from the iteration, `r:2.a`, but for what
+/// a repeat in it makes.
 #[test]
-fn an_equation_alone_in_its_iteration_has_its_own_name_after_it() {
+fn a_name_alone_in_its_iteration_comes_after_it() {
     let doc = load(
         r#"<repeatForSequence name="r" length="2"><men name="eq">x</men></repeatForSequence><mdn><repeat name="q" for="1 2"><mrow name="eq">x</mrow></repeat></mdn><repeat name="t" for="1 2"><repeat name="u" for="1 2"><p name="p"/></repeat></repeat><repeat name="g" for="1 2"><group name="h"><p name="a"/></group></repeat><graph><repeat name="Ps" for="1 2" valueName="v"><point name="P">($v, 1)</point></repeat></graph>"#,
     )
@@ -376,9 +376,9 @@ fn an_equation_alone_in_its_iteration_has_its_own_name_after_it() {
     let root = v.tree(&doc);
     for (path, id) in [
         ("r[2].eq", "r:2.eq"),
-        ("t[2].u[1].p", "t:2.u:1"),
+        ("t[2].u[1].p", "t:2.u:1.p"),
         ("g[2].a", "g:2.a"),
-        ("Ps[2].P", "Ps:2"),
+        ("Ps[2].P", "Ps:2.P"),
     ] {
         assert_eq!(html_id(&doc, &v, &root, path).as_deref(), Some(id));
     }

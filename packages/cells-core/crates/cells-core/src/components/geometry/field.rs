@@ -14,7 +14,7 @@ use crate::components::define::*;
 use crate::components::values::curve::{
     self as function, domain_of, formula_binds, n_variables, plan_domains,
 };
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, Wanted};
 use crate::program::Post;
 
 /// What a field is among the two, which its planner reads: how many
@@ -65,9 +65,15 @@ component! {
         domain: by_planner { rendered },
         // What its function is, for the renderer's `functionType`: 0 a
         // formula, 1 interpolated (through points, maxima, minima or
-        // extrema), 2 piecewise, none of which but a formula a field
-        // evaluates (CORE-REQUESTS row 194). The core's own.
+        // extrema), 2 piecewise (CORE-REQUESTS row 194). The core's own.
         functionKind: by_planner { private, rendered },
+        // What the renderer evaluates one that is no formula by, where the
+        // field names it (#5467): a piecewise function's pieces in its
+        // variable, an interpolated function's cubics between its knots.
+        evalExpr: by_planner { private, rendered },
+        variable: by_planner { private, rendered },
+        splineKnots: by_planner { private, rendered },
+        splineCoefficients: by_planner { private, rendered },
         dx: by_planner { rendered },
         dy: by_planner { rendered },
         xoffset: by_planner { rendered },
@@ -124,8 +130,14 @@ fn wrong_outputs_args(
 
 /// The props of a field's function: whether it has one, its expression,
 /// its variables, its inputs and outputs, its first input's domain, and
-/// its domain of every input, and its kind (`functionKind`).
-type FieldFunction = ([Wire; 5], [Wire; 4], Wire, Wire);
+/// its domain of every input, its kind (`functionKind`), and what one that
+/// is no formula is evaluated by (`evalExpr` and the three after it).
+type FieldFunction = ([Wire; 5], [Wire; 4], Wire, Wire, [Wire; 4]);
+
+/// What evaluates a formula: itself.
+fn by_formula() -> [Wire; 4] {
+    std::array::from_fn(|_| Wire::absent())
+}
 
 /// `functionKind`'s codes.
 const INTERPOLATED: f64 = 1.0;
@@ -170,26 +182,38 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
             ty.tag()
         )));
     }
-    let ([have, expr, variables, inputs, outputs], [d0, d1, d2, d3], domain, kind) =
-        match attrs.functions.as_slice() {
-            [] => {
-                ctx.warn_content_needed(
-                    "function",
-                    &format!(
-                        "`<{}>` has no function, so it draws nothing. Write one in it.",
-                        ty.tag()
-                    ),
-                );
-                no_function()
-            }
-            [member] => plan_function(ctx, &mut wiring, field, ty, member)?,
-            _ => {
-                return Err(Error::Unsupported(format!(
-                    "<{}> with several <function>s",
+    let (
+        [have, expr, variables, inputs, outputs],
+        [d0, d1, d2, d3],
+        domain,
+        kind,
+        [eval_expr, variable, knots, coefficients],
+    ) = match attrs.functions.as_slice() {
+        [] => {
+            ctx.warn_content_needed(
+                "function",
+                &format!(
+                    "`<{}>` has no function, so it draws nothing. Write one in it.",
                     ty.tag()
-                )));
+                ),
+            );
+            no_function()
+        }
+        // Of several the last is used (REFERENCES-1.7), with an info at
+        // each before it (slopeField.not-its-function, #5466).
+        [replaced @ .., member] => {
+            for other in replaced {
+                ctx.info_at_attribute_of(
+                    other.node,
+                    None,
+                    "cells-replaced-by-a-later-one",
+                    "This `<function>` isn't used: a later one written beside it replaces it.",
+                    &[("componentType", "function".to_string())],
+                );
             }
-        };
+            plan_function(ctx, &mut wiring, field, ty, member)?
+        }
+    };
     prefigure_warnings(ctx, attrs.functions.as_slice(), attrs.markLength.is_some());
     // A spacing of 0 or no number, and a length that is no number, read
     // as not written (#5234).
@@ -230,6 +254,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
         domainMaxClosed: d3,
         domain,
         functionKind: kind,
+        evalExpr: eval_expr,
+        variable,
+        splineKnots: knots,
+        splineCoefficients: coefficients,
         dx,
         dy,
         xoffset: number(attrs.xoffset, attr::xoffset, 0.0),
@@ -254,6 +282,7 @@ fn no_function() -> FieldFunction {
         function::whole_line(),
         Wire::absent(),
         Wire::constant(0.0),
+        by_formula(),
     )
 }
 
@@ -290,6 +319,7 @@ fn plan_function(
             function::whole_line(),
             Wire::absent(),
             Wire::constant(PIECEWISE),
+            by_formula(),
         ));
     }
     let (toks, _) = ctx.math_tokens(&nodes)?;
@@ -325,9 +355,25 @@ fn plan_function(
         } else {
             Wire::constant(f64::from(field.outputs == 1))
         };
+        let pieces = if named.plays(crate::components::Role::PiecewiseFunction) {
+            [prop("evalExpr")?, prop("variable")?]
+        } else {
+            [Wire::absent(), Wire::absent()]
+        };
+        let [eval_expr, variable] = pieces;
         let kind = super::region_between_curves::function_kind(ctx, wiring, p)?;
+        let mut spline = |name| {
+            (ctx.with_private_prop(p, named, name))
+                .map_or_else(Wire::absent, |q| Source::reference(q).into())
+        };
+        let by = [
+            eval_expr,
+            variable,
+            spline("splineKnots"),
+            spline("splineCoefficients"),
+        ];
         // One whose outputs nothing can change (DIAGNOSTICS-2.2, #5466).
-        if let Some(m) = ctx.ref_formula_outputs(p)
+        if let Some(m) = text_outputs(ctx, p)
             && m != field.outputs
         {
             warn_outputs(ctx, field, ty, m);
@@ -357,7 +403,13 @@ fn plan_function(
                 ],
             );
         }
-        return Ok(([have, expr, variables, inputs, outputs], domain, all, kind));
+        return Ok((
+            [have, expr, variables, inputs, outputs],
+            domain,
+            all,
+            kind,
+            by,
+        ));
     }
     // Given by points it passes through, maxima, minima or extrema: an
     // interpolated function of one input and one output, which a field
@@ -380,15 +432,29 @@ fn plan_function(
             function::whole_line(),
             Wire::absent(),
             Wire::constant(INTERPOLATED),
+            by_formula(),
         ));
     }
-    // Its outputs: its `numOutputs` where written, as a function's, else
-    // its formula's entries (`numOutputs="1"` over `(x, y)` its first).
-    let written_outputs = f.numOutputs.clone()?;
-    let m = if written_outputs >= 1.0 {
-        written_outputs.round() as usize
+    // Its outputs, as a function's: its formula's entries, a `numOutputs`
+    // of another count being an error at it, read as not written
+    // (function.outputs, #5968). It stands where a reference in the formula
+    // may bring others.
+    let written = f.numOutputs.clone()?;
+    let (own, known) = function::formula_outputs(ctx, &toks);
+    let m = if !known && written >= 1.0 {
+        written.round() as usize
     } else {
-        vector_entries(&toks).map_or(1, |entries| entries.len().max(1))
+        if !toks.is_empty() && !written.is_nan() && written != own as f64 {
+            let text = (ctx.attr_fixed_text_of(member.node, "numOutputs"))
+                .map_or_else(|| written.to_string(), |(t, _)| t.trim().to_string());
+            let error = Error::BadParameter {
+                attr: "numOutputs".into(),
+                text,
+                wanted: Wanted::Outputs(own),
+            };
+            ctx.error_at_member(member, &error);
+        }
+        own
     };
     if toks.is_empty() || m != field.outputs {
         if !toks.is_empty() {
@@ -443,7 +509,19 @@ fn plan_function(
         domain,
         all,
         Wire::constant(0.0),
+        by_formula(),
     ))
+}
+
+/// How many outputs the `<function>` reference `p` names has, where its
+/// formula is text alone, which nothing can change: the entries of the tuple
+/// it writes, else one. None for any other.
+fn text_outputs(ctx: &PlanCtx<'_, '_>, p: RefId) -> Option<usize> {
+    let own = ctx.ref_written_alone(p)
+        && ctx.ref_written_tag(p) == Some("function")
+        && ctx.ref_attr_written(p, "numOutputs") == Some(None);
+    let (text, _) = own.then(|| ctx.ref_written_content(p))??;
+    (!text.trim().is_empty()).then(|| crate::compile::tuple_dims(&text).unwrap_or(1))
 }
 
 /// The warning a function of `m` outputs gets, which the field can't use.
@@ -509,7 +587,7 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, functions: &[Member], mark_leng
         Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
         None => format!("<{}>", ty.tag()),
     };
-    let kind = functions.first().and_then(|member| {
+    let kind = functions.last().and_then(|member| {
         let f = function::Attrs::of(&member.record);
         if f.through.is_some() || f.minima.is_some() || f.maxima.is_some() || f.extrema.is_some() {
             return Some("interpolated");

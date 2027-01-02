@@ -233,8 +233,23 @@ fn one_choice(d: &Dast, c: NodeId, any: &mut bool, depth: usize) -> bool {
             _ => false,
         },
         (NodeKind::Element, "shuffle" | "sort" | "group") => choices_are_maths(d, c, any, depth),
+        // A bare reference to a choice adds none (choiceInput.choice-reference,
+        // #5866).
+        (NodeKind::Macro, _) => names_a_choice(d, c),
         _ => false,
     }
+}
+
+/// Whether reference `m` names choices alone: every element of its name one.
+fn names_a_choice(d: &Dast, m: NodeId) -> bool {
+    let Some(&name) = d.macro_path(m).last().filter(|_| !d.macro_has_index(m)) else {
+        return false;
+    };
+    let name = d.strings.get(name).trim();
+    let mut named = NodeId::below(d.len())
+        .filter(|&x| d.kind(x) == NodeKind::Element && written(d, x, "name") == Some(name))
+        .peekable();
+    named.peek().is_some() && named.all(|x| d.str(x) == "choice")
 }
 
 /// Whether `n`, a component or a reference to one, holds one math.
@@ -513,7 +528,7 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
 /// The base of the digits of `liveRanks`, one a choice, and the most
 /// choices whose digits a number holds exactly.
 pub(crate) const LIVE_RANK_BASE: f64 = 16.0;
-const MAX_LIVE_RANKS: usize = 13;
+pub(crate) const MAX_LIVE_RANKS: usize = 13;
 
 /// Whether a choice input of record `record` selects several and is
 /// bound to a value (choiceInput.bind): its choices read which are chosen
@@ -620,48 +635,46 @@ pub(crate) fn check_extend_settings(ctx: &mut PlanCtx<'_, '_>) -> Result<()> {
     let inline = is_inline(ctx);
     warn_label_position(ctx, inline);
     if inline && ctx.written_attr_nodes("inline").is_some() {
-        inline_shows(ctx)?;
+        // A dropdown shows its choices as text.
+        ctx.source_shows_no_input_in("choice")?;
     }
     Ok(())
-}
-
-/// The error of an inline copy or extend of a source with an input in a
-/// choice: a dropdown shows its choices as text (REFERENCES-1.11).
-fn inline_shows(ctx: &PlanCtx<'_, '_>) -> Result<()> {
-    match ctx.source_input_in("choice") {
-        Some(input) => Err(ctx.marked_here(Error::InputNotShown {
-            input,
-            tag: "choice".into(),
-        })),
-        None => Ok(()),
-    }
 }
 
 /// What starts a choice input chosen and is ignored, a warning at the
 /// attribute ignored (choiceInput.preselect, DIAGNOSTICS-2.8): with
 /// `bindValueTo`, its `preselectChoice` and every `preSelect`, as the
 /// binding decides; else a `preselectChoice` a `preSelect` wins over, and
-/// in an input that chooses one in written order, each `preSelect` after
-/// the first. A `preselectChoice` the DoenetML fixes at a place naming no
-/// choice does nothing, a warning too.
+/// in an input that chooses one, each `preSelect` after the first shown.
+/// Where a shuffle (of the places `at_random`) decides which that is, each
+/// of them: it differs by variant, and a diagnostic is the same in every
+/// variant (DIAGNOSTICS-1.1, #5973). `places` holds the choice at each other
+/// place. A `preselectChoice` the DoenetML fixes at a place naming no choice
+/// does nothing, a warning too.
 fn preselect_warnings(
     ctx: &mut PlanCtx<'_, '_>,
     attrs: &Attrs,
     choices: &[Inner],
     multiple: bool,
-    shuffled: bool,
+    (places, at_random): (&[usize], std::ops::Range<usize>),
 ) {
-    let pre: Vec<usize> = attrs
-        .choices
-        .iter()
-        .enumerate()
-        .filter(|(_, m)| super::choice::Attrs::of(&m.record).preSelect)
-        .map(|(j, _)| j)
+    let pre_selects = |j: usize| {
+        (attrs.choices.get(j)).is_some_and(|m| super::choice::Attrs::of(&m.record).preSelect)
+    };
+    let pre: Vec<usize> = (places.iter().map(|&k| k - 1))
+        .filter(|&j| pre_selects(j))
         .collect();
+    // A shuffle moves a choice only among its own places, so the places
+    // before them are shown first.
+    let drawn: Vec<usize> = (at_random.map(|k| places[k] - 1))
+        .filter(|&j| pre_selects(j))
+        .collect();
+    let by_shuffle = drawn.len() > 1 && drawn.contains(&pre[0]);
     let written = attrs.preselectChoice.is_some();
     let ignored_pre: &[usize] = match () {
         _ if attrs.bindValueTo.is_some() => &pre,
-        _ if multiple || shuffled || pre.is_empty() => &[],
+        _ if multiple || pre.is_empty() => &[],
+        _ if by_shuffle => &pre,
         _ => &pre[1..],
     };
     for &j in ignored_pre {
@@ -673,6 +686,8 @@ fn preselect_warnings(
                 "preSelect ignored: another choice starts chosen, or the choice input is bound",
                 &if attrs.bindValueTo.is_some() {
                     crate::diagnostics::ignored_beside("preSelect", "bindValueTo")
+                } else if by_shuffle && drawn.contains(&j) {
+                    crate::diagnostics::ignored("preSelect", "firstShown")
                 } else {
                     crate::diagnostics::ignored("preSelect", "alreadyChosen")
                 },
@@ -766,7 +781,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     warn_label_position(ctx, inline);
     if inline {
-        inline_shows(ctx)?;
+        // A dropdown shows its choices as text.
+        ctx.source_shows_no_input_in("choice")?;
     }
     let multiple = attrs.selectMultiple;
     if multiple && attrs.selectedIndex.is_some() {
@@ -838,13 +854,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let conditionals = ctx.choice_conditionals()?;
     let permuted = shuffled > 1 || !runs.is_empty() || !conditionals.is_empty();
+    // Each place's choice, but for the places a shuffle orders at load.
+    let mut places: Vec<usize> = (1..=n).collect();
+    let at_random = match runs.iter().find(|r| r.shuffle) {
+        Some(r) => r.start..r.end,
+        None => 0..shuffled,
+    };
     if !runs.is_empty() {
         if runs.iter().filter(|r| r.shuffle).count() > 1 {
             return Err(Error::Unsupported(
                 "more than one <shuffle> among the choices".into(),
             ));
         }
-        let mut places: Vec<usize> = (1..=n).collect();
         for r in runs.iter().filter(|r| !r.shuffle) {
             let Some(texts) = r.texts.iter().cloned().collect::<Option<Vec<String>>>() else {
                 return Err(Error::Unsupported(
@@ -1396,7 +1417,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .iter()
         .position(|m| super::choice::Attrs::of(&m.record).preSelect)
         .filter(|_| !permuted);
-    preselect_warnings(ctx, &attrs, &choices, multiple, permuted);
+    preselect_warnings(ctx, &attrs, &choices, multiple, (&places, at_random));
     // In a shuffled or sorted input, the first `preSelect` choice shown
     // (choiceInput.preselect): at each place, the place where the choice
     // shown there is written so, else past every place; the least, past
@@ -1599,6 +1620,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         .into(),
                 ));
             }
+            let of_input = chosen.is_some();
             let text = match chosen {
                 Some(chosen) => chosen,
                 None => crate::components::values::text::text_of(ctx, &mut wiring, p),
@@ -1613,6 +1635,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 OpSpec::Sym(crate::program::SymKind::TextItemsNamed {
                     n: byte(n),
                     ordered: permuted,
+                    chosen: of_input,
                 }),
                 args,
             )
@@ -1648,31 +1671,38 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // submitted one's (#2993). A copy whose choices are its referent's
     // has none to read; past what a join reads, none either.
     let (feedbacks, feedback_entries, num_feedbacks) = if own_choices && n <= 64 {
-        let each: Vec<Port> = choices
-            .iter()
-            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbacks)))
-            .collect();
         let counts: Vec<Port> = choices
             .iter()
             .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.numFeedbacks)))
             .collect();
-        let entries = if crate::compile::reads_name("feedbacks") {
+        // Told apart where the document reads them, and joined from those.
+        let (all, entries) = if crate::compile::reads_name("feedbacks") {
             let each: Vec<Port> = choices
                 .iter()
                 .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbackEntries)))
                 .collect();
-            Wire::from(Source::computed(
-                crate::program::texts::entries_joined(n),
-                each,
-            ))
+            (
+                Source::computed(
+                    crate::program::texts::words_joined(1),
+                    vec![Props::PORTS.feedbackEntries],
+                ),
+                Wire::from(Source::computed(
+                    crate::program::texts::entries_joined(n),
+                    each,
+                )),
+            )
         } else {
-            Wire::absent()
+            let each: Vec<Port> = choices
+                .iter()
+                .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbacks)))
+                .collect();
+            (
+                Source::computed(crate::program::texts::words_joined(n), each),
+                Wire::absent(),
+            )
         };
         (
-            Wire::from(Source::computed(
-                crate::program::texts::words_joined(n),
-                each,
-            )),
+            Wire::from(all),
             entries,
             Wire::from(Source::vector(
                 VecOp::Reduce {

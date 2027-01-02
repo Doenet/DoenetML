@@ -112,10 +112,10 @@ spec! {
         // (angle.overspecified, #4071).
         diagnostics["cells-attribute-ignored"]
         // A given third point is kept, whatever gives the measure.
-        expect { "t.points" = [2, 2, 2, 4, 4, 2] }
-        expect { "r.points" = [1, 0, 0, 0, 0, 1] }
+        expect { "t.x1" = 2, "t.y1" = 2, "t.x2" = 2, "t.y2" = 4, "t.x3" = 4, "t.y3" = 2 }
+        expect { "r.x1" = 1, "r.y1" = 0, "r.x2" = 0, "r.y2" = 0, "r.x3" = 0, "r.y3" = 1 }
         // One through point is the first, the vertex the origin.
-        expect { "one.points" = [0, 3, 0, 0, -1, 0] }
+        expect { "one.x1" = 0, "one.y1" = 3, "one.x2" = 0, "one.y2" = 0, "one.x3" = -1, "one.y3" = 0 }
     }
 
     case "along one line of a math value: at its point nearest the origin, following it" {

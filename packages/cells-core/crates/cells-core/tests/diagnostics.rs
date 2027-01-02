@@ -301,6 +301,28 @@ fn a_rebuild_keeps_the_boxes_and_adds_nothing() {
     assert_eq!(doc.diagnostics(), &before[..]);
 }
 
+/// The list alone, which an editor shows, is a load's in every way (ADR
+/// 0013): what can never work is an error in both (VALUES-1.4).
+#[test]
+fn the_list_alone_is_the_one_a_load_has() {
+    let mix = r#"<setup><point name="P" xs="1 2"/></setup><math>$P.xs + 1</math>"#;
+    for src in [
+        mix,
+        r#"<textInput name="t"/><answer><mathInput/><award>$t</award></answer>"#,
+        r#"<choiceInput name="c"><choice><math>(1,2)</math></choice><choice>cat</choice></choiceInput><point extend="$c.selectedValue"/>"#,
+        r#"<div name="q">Q<point>(1,2)<label>$c[1]</label></point></div><collect name="c" from="$w" componentType="div"/><section name="w"><div>$q</div></section>"#,
+        r#"<number name="n">0</number><graph fixed><point name="P" styleNumber="$n"/></graph>"#,
+        r#"<boolean name="b">false</boolean><section name="s" weight="3" aggregateScores="$b"><answer>x</answer></section>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(!doc.diagnostics().is_empty(), "{src}: nothing to compare");
+        assert_eq!(diagnose_src(src), doc.diagnostics(), "{src}");
+    }
+    let list = diagnose_src(mix);
+    let told = list.iter().find(|d| d.code == "doenet-w0203").unwrap();
+    assert_eq!(told.kind, DiagnosticKind::Error);
+}
+
 /// Every golden document and fixture: `diagnose` is the same list however
 /// many times it runs, and what each load at any seed reports, before and
 /// after its counts move, is within it.
@@ -685,12 +707,12 @@ fn several_type_failures_compile_twice() {
 fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
     let line = r#"<graph><line name="l">y = $b</line></graph>"#;
     for maths in [
-        r#"<point name="p"/><math name="b" createVectors="$p">2x + 1</math>"#,
-        r#"<point name="p"/><math name="a" createVectors="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
+        r#"<text name="p"/><math name="b" simplify="$p a">2x + 1</math>"#,
+        r#"<text name="p"/><math name="a" simplify="$p a">x</math><math name="b">2$a + x - x + 1</math>"#,
     ] {
         for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
             let (codes, plans) = error_codes_and_plans(&src);
-            assert_eq!(codes, ["doenet-e0090"], "{src}");
+            assert_eq!(codes, ["cells-unsupported"], "{src}");
             assert_eq!(plans, 1, "{src}");
             let doc = load(&src).unwrap();
             assert_eq!(doc.value("l", "slope"), None, "{src}");
@@ -1303,7 +1325,7 @@ fn rarely_seen_messages_send_their_values() {
             ],
         ),
         (
-            r#"<number name="k">2</number><section displayDigits="$k"><p>q</p></section>"#,
+            r#"<mathInput name="k" prefill="2"/><section displayDigits="$k"><p>q</p></section>"#,
             "cells-unsupported-attribute",
             &[
                 ("attribute", "displayDigits"),
@@ -1718,6 +1740,14 @@ fn an_index_a_fixed_value_gives_past_a_fixed_end_is_a_warning() {
             r#"<list name="l">1 2</list><number name="five">5</number><p><sort>$l[$five] 3 1</sort></p>"#
         ),
         ["cells-no-entry: '$l[$five]' names nothing: the index is past the end"]
+    );
+    // Of a repeat, a collect and a list of components too.
+    assert_eq!(
+        warned(
+            r#"<repeat name="r" for="1 2"><text name="k">k</text></repeat><group name="g"><text>a</text></group><collect name="c" from="$g" componentType="text"/><list name="l"><text>b</text><text>c</text></list><number name="n">3</number><number name="m">1</number><p>$r[$n] $r[$n].k $c[$n] $l[$n] $r[$m] $c[$m] $l[$m]</p>"#
+        ),
+        ["$r[$n]", "$r[$n].k", "$c[$n]", "$l[$n]"]
+            .map(|r| format!("cells-no-entry: '{r}' names nothing: the index is past the end"))
     );
     assert!(
         warned(r#"<list name="l">1 2</list><number name="two">2</number><p>$l[$two]</p>"#)

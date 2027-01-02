@@ -6,7 +6,7 @@ use super::polygon::{held_point, live_third};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::{SymKind, VecOp};
 
 component! {
@@ -90,26 +90,23 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     // A part read from what a reader enters can be no point, which leaves
-    // the ray blank: an info at it, at load (DIAGNOSTICS-2.9, #5180). An
-    // entry of a list (`$l[1]`) has its own (ADR 0137).
+    // the ray blank: an info at it, at load (DIAGNOSTICS-2.9, #5180).
     for name in ["endpoint", "through", "direction"] {
-        if ctx.attr_ref_written(name).is_some_and(|r| r.contains('[')) {
-            continue;
-        }
-        // What a case holds is no value a reader enters: that it may show
-        // none is told at the reference (VALUES-1.2).
-        if !ctx.position_reads_an_input(Some(name)) {
-            continue;
-        }
-        ctx.info_if_reader_decides(
-            name,
-            crate::diagnostics::Meanwhile::Blank,
-            &format!("`{name}` is read from what a reader enters: while that is no point, the ray is blank"),
-        );
+        super::info_if_position_from_input(ctx, Some(name));
     }
     let attrs = Attrs::of(ctx.record());
     let points = [attrs.endpoint, attrs.through, attrs.direction].map(|p| {
         p.map(|p| match p {
+            // A symbol or another math that is no point (`endpoint="B"`)
+            // keeps its math, and the ray isn't drawn (ray.not-numbers).
+            PointAttr::OtherDims(ref coords, Error::BadMath { .. })
+                if let [x @ Source::Flow(Flow::Symbol(_))] = &coords[..] =>
+            {
+                Ok(GivenPoint::Tuple([
+                    x.clone(),
+                    Source::constant(crate::program::WHOLE),
+                ]))
+            }
             PointAttr::OtherDims(coords, e) => match <[Source; 3]>::try_from(coords) {
                 Ok(three) => Ok(GivenPoint::Tuple3(three)),
                 Err(_) => Err(e),
@@ -124,10 +121,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let thirds = thirds(ctx, &mut wiring, &points)?;
     let mismatch = mismatch(ctx, &thirds);
     let point = |k: usize, a| points[k].as_ref().map(|p| Wire::point(p, a, 0));
+    // A direction written from the ray's own endpoint, or through point, the
+    // one of them written: that part as written, which doesn't depend on the
+    // direction, so no cycle, as a vector's displacement is (#5439).
+    let own = match &points[2] {
+        Some(GivenPoint::Ref(p)) => ctx.own_prop_named(*p),
+        _ => None,
+    };
+    let mut start = point(0, attr::endpoint);
+    let mut end = point(1, attr::through);
+    let mut offset = point(2, attr::direction);
+    let from = match own.as_deref() {
+        Some("endpoint") => Some(&mut start),
+        Some("through") if points[0].is_none() => Some(&mut end),
+        _ => None,
+    };
+    if let Some(Some(part)) = from {
+        let held = part.clone().map(|w| wiring.hidden_wire(w));
+        *part = held.map(Wire::own);
+        offset = Some(held.map(Wire::own));
+    }
     let given = PairGiven {
-        start: point(0, attr::endpoint),
-        end: point(1, attr::through),
-        offset: point(2, attr::direction),
+        start,
+        end,
+        offset,
         start_default: Wire::point_or_default(
             None,
             attr::endpoint,
@@ -159,6 +176,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "through",
         ),
     );
+    // Between two symbols the direction is the math of both, no pair.
+    let symbol = |k: usize| {
+        matches!(&points[k], Some(GivenPoint::Tuple([_, Source::Leaf(Leaf::Const(y))]))
+            if y.to_bits() == crate::program::WHOLE.to_bits())
+    };
+    if points[2].is_none() && symbol(0) && symbol(1) {
+        planned[5] = Source::constant(crate::program::WHOLE).into();
+    }
     // Two that disagree on their coordinates leave the third of the three
     // blank, and each given one as it is.
     if let Some((first, second)) = mismatch {

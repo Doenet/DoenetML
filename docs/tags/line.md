@@ -149,17 +149,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#5777"
-        reason: "an arity error in place of the line"
-        fails:
-            - 'after the load: renders l: it is not drawn'
-            - 'after the load: unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - 'after step 1 (typeMath): renders l: it is not drawn'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - 'after step 2 (typeMath): renders l: it is not drawn'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - 'after step 3 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -200,12 +189,6 @@ expectedFailures:
             - 'no info at "$k[1]"'
             - 'no info at "$k[2]"'
             - 'no info at "through=\"$k[1] $k[2]\""'
-    cells:
-        ref: "#5779"
-        reason: "no info at the indexes, only at through"
-        fails:
-            - 'no info at "$k[1]"'
-            - 'no info at "$k[2]"'
 ```
 
 ```yaml case
@@ -225,12 +208,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$k\""'
-    cells:
-        ref: "#5779"
-        reason: "the default line, with no diagnostic"
-        fails:
-            - 'after the load: renders l: points'
-            - 'after step 1 (typeMath): renders l: points'
 ```
 
 ```yaml case
@@ -250,15 +227,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$i\""'
-    cells:
-        ref: "#5779"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: renders l: it is not drawn'
-            - 'no info at "through=\"$i\""'
-            - 'after the load: unexpected error cells-unsupported at "<line name=\"l\" through=\"$i\"/>"'
-            - 'after step 1 (typeMath): renders l: it is not drawn'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<line name=\"l\" through=\"$i\"/>"'
 ```
 
 ### line.defaults: with fewer than two points, a slope or the origin fills in the rest
@@ -1310,11 +1278,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ## Outside a graph
@@ -2080,13 +2043,6 @@ doenetML: |
 expect: { references: [{ ref: $c.slope, value: 2 }, { ref: $c.yIntercept, value: 0 }] }
 steps:
     - { do: drag, name: p1, to: [2, 3], expect: { references: [{ ref: $c.slope, value: 3 }, { ref: $c.yIntercept, value: -3 }] } }
-expectedFailures:
-    cells:
-        ref: "#5795"
-        reason: "a warning that a drag of the line could not be taken"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<line name=\"c\" variables=\"u v\" equation=\"$l.coeffVar1 u + $l.coeffVar2 v + $l.coeff0 = 0\"/>"'
-            - 'after step 1 (drag): unexpected warning cells-request-reaches-its-source-twice at "<line name=\"c\" variables=\"u v\" equation=\"$l.coeffVar1 u + $l.coeffVar2 v + $l.coeff0 = 0\"/>"'
 ```
 
 ```yaml case
@@ -2109,12 +2065,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "slope=\"$s\""'
-            - 'no info at "parallelTo=\"$d\""'
-            - 'no info at "perpendicularTo=\"$e\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "parallelTo=\"$d\""'
             - 'no info at "perpendicularTo=\"$e\""'
 ```

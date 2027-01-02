@@ -51,6 +51,7 @@ mod walk;
 pub(crate) use cycles::{CycleFindings, check_component_orders, check_cycles};
 pub(crate) use define::define;
 pub(crate) use eval::{Constants, check_choices, check_sizes};
+pub(in crate::compile) use refuse::numbers_a_reader_makes;
 pub(in crate::compile) use refuse::refuse_warnings;
 pub(crate) use refuse::written_maths;
 pub(crate) use signature::sign;
@@ -416,6 +417,9 @@ pub(crate) struct Made {
     /// The component it belongs to without being its child: a stand-in's
     /// choice.
     pub(crate) owner: Option<Comp>,
+    /// The element whose `$ref` child it is, in its template; none for one
+    /// that stands in the template itself.
+    pub(crate) placed_in: Option<ElemId>,
     /// The collect it copies, whose gathered items are its children, as
     /// the build gives a copy of a collect copies of them (CORE-REQUESTS
     /// row 97).
@@ -467,11 +471,15 @@ pub(crate) struct TemplateGraph {
     /// written with, and the math's node: an error where that can't change,
     /// else an info (DIAGNOSTICS-2.7, #5341).
     pub(crate) past_written: Vec<(GraphNode, RefId)>,
+    /// Each of the plans' `written_ends`, by its index's node, with how many
+    /// entries there are and the nodes of a math named whole, which are to
+    /// be what nothing changes.
+    pub(crate) written_ends: Vec<(GraphNode, usize, Vec<GraphNode>, RefId)>,
     /// What each of the plans' `credit_refs` reads, with the reference's
     /// node.
     pub(crate) credits: Vec<(GraphNode, crate::dast::NodeId)>,
-    /// Each index a value gives (`$l[$k]`) into the entries a list has,
-    /// with how many it has and the node of its length where that can
+    /// Each index a value gives (`$l[$k]`) into the entries a list, a
+    /// repeat or a collect has, with how many it has and the node of its length where that can
     /// change: past the end, where the load fixes the index, a warning
     /// (DIAGNOSTICS-2.2, #5214).
     pub(crate) value_indexes: Vec<(GraphNode, usize, Option<GraphNode>, RefId)>,
@@ -496,6 +504,9 @@ pub(crate) struct TemplateGraph {
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
     pub(crate) displaced_cells: Vec<NodeId>,
+    /// Each math a collect of numbers gathers while its value is one
+    /// (VALUES-1.8): the collect's tag, and the node of that value.
+    pub(crate) maybe_numbers: Vec<(NodeId, GraphNode)>,
     /// The nodes whose plan gives a document constant if they are one.
     pub(crate) document: Vec<GraphNode>,
     /// The symbolic templates, by [`GraphOp::Template`].
@@ -828,7 +839,7 @@ pub(super) struct Stamp<'c> {
     pub(super) elem_children: FxMap<(TemplateId, ElemId), Vec<Comp>>,
     /// What each expanded collect gathered (its copies) and whether its
     /// count follows the counts of repeats.
-    pub(super) collected: FxMap<(TemplateId, ElemId), (Vec<Comp>, bool)>,
+    pub(super) collected: FxMap<(TemplateId, ElemId), Gathered>,
     /// Whether every collect has gathered.
     pub(super) collects_done: bool,
     /// The copies of a type with a list that wait for the collects: of an
@@ -938,6 +949,94 @@ pub(super) struct Stamp<'c> {
     pub(super) items: Items,
 }
 
+/// Where a component a collect gathers can come among all it gathers, from
+/// the cases and the iterations before it.
+#[derive(Clone, Copy)]
+pub(super) struct Place {
+    /// How many at least come before it.
+    least: usize,
+    /// How many at most do; None where iterations make as many as they do.
+    most: Option<usize>,
+}
+
+impl Place {
+    /// Whether it always has `at` before it.
+    fn is_at(self, at: usize) -> bool {
+        self.least == at && self.most == Some(at)
+    }
+
+    /// Whether it can have `at` before it.
+    pub(super) fn can_be(self, at: usize) -> bool {
+        self.least <= at && self.most.is_none_or(|most| at <= most)
+    }
+}
+
+/// What a collect gathers, as it is found.
+#[derive(Default)]
+pub(super) struct Gathering {
+    pub(super) found: Vec<Comp>,
+    /// Where each of `found` can come.
+    pub(super) places: Vec<Place>,
+    /// The cases what it gathers sits in, by whether each is shown.
+    pub(super) gates: Vec<GraphNode>,
+    /// The counts of what an indexed reference it gathers indexes.
+    pub(super) counts: Vec<GraphNode>,
+    /// How many every build has gathered so far, at least.
+    pub(super) sure: usize,
+    /// Whether a build may have more so far than were found, or in another
+    /// order: after iterations or picks.
+    pub(super) any_order: bool,
+}
+
+impl Gathering {
+    pub(super) fn take(&mut self, k: Comp) {
+        self.places.push(Place {
+            least: self.sure,
+            most: (!self.any_order).then_some(self.found.len()),
+        });
+        self.found.push(k);
+        self.sure += 1;
+    }
+
+    pub(super) fn gate(&mut self, shown: GraphNode) {
+        if !self.gates.contains(&shown) {
+            self.gates.push(shown);
+        }
+    }
+}
+
+/// What a collect gathered.
+#[derive(Clone)]
+pub(super) struct Gathered {
+    pub(super) copies: Vec<Comp>,
+    /// Where each of `copies` can come.
+    pub(super) places: Vec<Place>,
+    /// Whether how many it gathers follows a count or a case.
+    pub(super) follows: bool,
+}
+
+impl Gathered {
+    /// Whether every build gathers each of `copies`, in order.
+    pub(super) fn fixed(&self) -> bool {
+        !self.follows && (self.places.iter().enumerate()).all(|(i, p)| p.is_at(i))
+    }
+}
+
+/// How many of a component's children in the graph a build has.
+pub(super) enum Held {
+    All,
+    /// One iteration, standing for at least this many.
+    Iterations(usize),
+    /// Cases, no more than one of them shown, and always one if `one_shown`.
+    Cases {
+        one_shown: bool,
+    },
+    /// The options of a select, in the order picked.
+    Picks,
+    /// What another collect gathers, as many as it does.
+    Unknown,
+}
+
 /// What a walk names by an iteration's position among things written one by
 /// one (a collect's), where one iteration stands for all.
 #[derive(Default)]
@@ -992,6 +1091,14 @@ impl<'c> Stamp<'c> {
             if row.node.is_none() && row.component_type == ComponentType::repeat_over_picks() {
                 return "<select>".to_string();
             }
+        }
+        // What stands for the cases of a conditional is the first's, to an
+        // author.
+        if let Comp::Made(w) = c
+            && let MadeKind::StandIn { members } = &self.g.made[w as usize].kind
+            && let Some(&first) = members.first()
+        {
+            return self.comp_label(first);
         }
         format!(
             "<{}>#{}",
@@ -1506,6 +1613,7 @@ impl<'c> Stamp<'c> {
             kind,
             children: Vec::new(),
             owner: None,
+            placed_in: None,
             gathers_of: None,
         });
         m
@@ -1552,20 +1660,21 @@ impl<'c> Stamp<'c> {
                 {
                     self.point_lists.push((t, e))
                 }
-                Body::Plain => self.ref_children_of(t, &row.children),
+                Body::Plain => self.ref_children_of(t, Some(e), &row.children),
             }
         }
-        self.ref_children_of(t, &tpl.children);
+        self.ref_children_of(t, None, &tpl.children);
         // The reference sites that stand in the template, in no element's
         // children: placed as its `$ref` children are, so one that cannot
         // be built is boxed as one written there would be (ADR 0120).
         let sites: Vec<Child> = tpl.sites.iter().map(|s| s.child.clone()).collect();
-        self.ref_children_of(t, &sites);
+        self.ref_children_of(t, None, &sites);
     }
 
-    /// The `$ref` children among `children` of template `t`: each a
-    /// component placed once its reference resolves, or a box.
-    fn ref_children_of(&mut self, t: TemplateId, children: &[Child]) {
+    /// The `$ref` children among `children` of template `t`, those of its
+    /// element `of` or its own: each a component placed once its reference
+    /// resolves, or a box.
+    fn ref_children_of(&mut self, t: TemplateId, of: Option<ElemId>, children: &[Child]) {
         for child in children {
             let Child::Macro(id) = child else { continue };
             let tpl = &self.c.plans.templates[t.index()];
@@ -1576,6 +1685,7 @@ impl<'c> Stamp<'c> {
                 RefChildPlan::Boxed | RefChildPlan::Unplanned => (Role::Refused.ty(), true),
             };
             let m = self.make(component_type, t, 0, MadeKind::Alias);
+            self.g.made[m as usize].placed_in = of;
             self.ref_children.insert((t, *id), m);
             if let RefChildPlan::Ref(p) = tpl.tables.ref_child_plans[id.index()]
                 && self.c.plans.refs[p.index()].names_a_math(self.c.dast)
@@ -1737,9 +1847,7 @@ impl<'c> Stamp<'c> {
             return None;
         };
         let def = &self.c.plans.choices[cid.index()];
-        // One with no else shows nothing at times, which no value stands
-        // for.
-        if !def.reactive || !def.conditions.contains(&None) {
+        if !def.reactive || def.branches.iter().any(|&b| self.c.text_beside_shown(b)) {
             return None;
         }
         if let Some(&w) = self.case_stand_ins.get(&cid) {
@@ -1769,6 +1877,19 @@ impl<'c> Stamp<'c> {
         });
         self.case_stand_ins.insert(cid, w);
         w.map(Comp::Made)
+    }
+
+    /// The choice of conditional content `c` with no else, as a build's.
+    pub(super) fn shown_gate(&mut self, c: Comp) -> Option<GraphNode> {
+        let Comp::Elem(t, e) = c else { return None };
+        let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
+            return None;
+        };
+        if !self.c.plans.choices[cid.index()].may_show_none() {
+            return None;
+        }
+        let choice = self.component_type(c).choice_prop()?;
+        Some(self.g.port(t, e, choice))
     }
 
     /// The sources of stand-in `w`: each port chooses among its members'
@@ -1807,7 +1928,15 @@ impl<'c> Stamp<'c> {
         let hides: Vec<usize> = (self.shape(Comp::Made(w)).hide_slots(n_public))
             .skip(1)
             .collect();
+        // Where its rows were dragged, kept by none of them.
+        let no_anchors = (ty.prop_index("rowAnchors"))
+            .filter(|_| members.iter().all(|&m| self.keeps_no_anchors(m)));
         for port in 0..n_public {
+            if Some(port) == no_anchors {
+                let (s, missing) = (self.slot(Comp::Made(w), port), self.missing());
+                self.set(s, Def::Alias(missing));
+                continue;
+            }
             let branch: Vec<GraphNode> = members
                 .iter()
                 .map(|&m| {
@@ -2234,6 +2363,9 @@ impl<'c> Stamp<'c> {
                         }
                         inputs.push(input);
                     }
+                    if spec.joins_truths() {
+                        self.g.author_ops.push(from);
+                    }
                     Def::op(GraphOp::Spec(**spec), inputs)
                 }
                 Flow::VecOut(head, k) => Def::VecOut(self.g.port(t, e, head.index()), *k),
@@ -2430,7 +2562,9 @@ impl<'c> Stamp<'c> {
                 };
                 if let Some(expr) = one {
                     let k = self.constant(f64::from(j) + 1.0);
-                    let s = self.op(t, OpSpec::Sym(SymKind::CoordEntry), vec![expr, k]);
+                    let point = (self.c.plans.templates[t.index()].row(e).component_type)
+                        .is_made_of_points();
+                    let s = self.op(t, OpSpec::Sym(SymKind::CoordEntry { point }), vec![expr, k]);
                     self.label(s, expr, &label);
                     // Its number, or the symbol that shows it, as the build
                     // reads it.
@@ -2928,12 +3062,13 @@ impl<'c> Stamp<'c> {
         self.child_comps(t, &self.c.plans.templates[t.index()].children)
     }
 
-    /// The components template `t` holds as a wrapper: its children, a
-    /// setup aside (LISTS-2.4).
+    /// The components template `t` holds as a wrapper: its children, but
+    /// those not counted (LISTS-2.4).
     pub(super) fn wrapped(&self, t: TemplateId) -> Vec<Comp> {
-        let mut all = self.root_children(t);
-        all.retain(|&c| !self.component_type(c).is_aside());
-        all
+        let tpl = &self.c.plans.templates[t.index()];
+        let mut counted = tpl.children.clone();
+        counted.retain(|c| !self.c.plans.uncounted(t, c));
+        self.child_comps(t, &counted)
     }
 
     /// Whether the wrapper `c`, a case of it for a conditional, holds text,
@@ -2948,21 +3083,49 @@ impl<'c> Stamp<'c> {
             )
         };
         match row.body {
-            Body::Choice(cid) => (plans.choices[cid.index()].branches.iter())
-                .any(|b| text(&plans.templates[b.index()].children)),
+            Body::Choice(cid) => {
+                (plans.choices[cid.index()].branches.iter()).any(|&b| self.c.text_beside_shown(b))
+            }
             _ => text(&row.children),
         }
     }
 
-    /// Component `c`'s children but the setups, which are no components of
-    /// a wrapper (LISTS-2.4).
+    /// Component `c`'s children but those not counted among a wrapper's
+    /// components (LISTS-2.4).
     pub(super) fn shown_children(&self, c: Comp) -> Vec<Comp> {
+        if let Comp::Elem(t, e) = c {
+            let tpl = &self.c.plans.templates[t.index()];
+            let row = tpl.row(e);
+            match row.body {
+                Body::Repeat { template } => return self.wrapped(template),
+                Body::Plain
+                    if !row.component_type.holds_list_points()
+                        && !self.elem_children.contains_key(&(t, e)) =>
+                {
+                    let mut counted = row.children.clone();
+                    counted.retain(|k| {
+                        !matches!(k, Child::Elem(x) if tpl.row(*x).is_value())
+                            && !self.c.plans.uncounted(t, k)
+                    });
+                    return self.child_comps(t, &counted);
+                }
+                _ => {}
+            }
+        }
         let mut all = self.children(c);
         all.retain(|&k| !self.component_type(k).is_aside());
+        // A select of several options picks as many, of one option too.
+        if let (&[one], Comp::Elem(t, e)) = (&all[..], c)
+            && let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body
+            && let def = &self.c.plans.choices[cid.index()]
+            && !def.reactive
+            && def.num_to_select.is_none_or(|n| n > 1)
+        {
+            all.push(one);
+        }
         all
     }
 
-    /// The components among `children` of template `t`.
     fn child_comps(&self, t: TemplateId, children: &[Child]) -> Vec<Comp> {
         children
             .iter()
@@ -3060,7 +3223,7 @@ impl<'c> Stamp<'c> {
                         SymKind::Entry
                         | SymKind::EntryInside { .. }
                         | SymKind::ListItem
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         // A math's `vector` is math, as the build has it
                         // (#3444).
                         | SymKind::EntriesVector

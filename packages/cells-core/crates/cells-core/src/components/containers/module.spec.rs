@@ -226,6 +226,19 @@ spec! {
         expect { "m2.P.x" = 4, "m.P.x" = 3 }
     }
 
+    // The value an input is bound to is no entry: no info (#5761).
+    case "a number, from a math an input is bound to" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><number name="x">3</number></moduleAttributes>
+                    <number name="n">$x</number>
+                  </module>
+                  <math name="v">4</math><mathInput name="mi" bindValueTo="$v" />
+                  <module copy="$m" x="-$v" name="m2" />"#;
+        expect { "m2.n.value" = -4 }
+        request { "mi.expr" = "7" }
+        expect { "m2.n.value" = -7 }
+    }
+
     // An extend shows the same module, so it can't change an attribute
     // the module declares: an error, and the extend is boxed
     // (REFERENCES-1.9).

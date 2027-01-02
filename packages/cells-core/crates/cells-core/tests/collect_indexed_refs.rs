@@ -67,7 +67,8 @@ fn a_coordinate_and_an_entry_of_a_math_are_maths() {
     let setup = r#"<point name="P">(1,2)</point><point name="Q">(a,b)</point><math name="m">(3,4)</math><circle name="C" center="(6,7)"/>"#;
     let refs = "$P.x $Q.x $P[2] $m[2] $C.center.x";
     assert_eq!(gathered(setup, refs, "math"), "1, a, 2, 4, 6|5");
-    assert_eq!(gathered(setup, refs, "number"), "|0");
+    // Each that is a number is one too (VALUES-1.8).
+    assert_eq!(gathered(setup, refs, "number"), "1, 2, 4, 6|4");
 }
 
 #[test]

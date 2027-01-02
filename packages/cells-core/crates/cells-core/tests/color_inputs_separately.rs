@@ -67,7 +67,7 @@ fn an_answer_colors_its_inputs_separately() {
         r#"<mathInput name="m"/><answer colorInputsSeparately="$m"><award><when>$m = x</when></award></answer>"#,
     );
     assert!(
-        code == "cells-unsupported" && m.contains("colorInputsSeparately"),
+        code == "doenet-e0090" && m.contains("colorInputsSeparately"),
         "{m}"
     );
 }

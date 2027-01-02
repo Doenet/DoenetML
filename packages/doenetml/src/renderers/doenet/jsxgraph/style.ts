@@ -1,3 +1,4 @@
+import { layerChanged } from "./painting-order";
 import type * as JSG from "jsxgraph";
 import { indicatorFace, isOff, type Sides } from "./off-graph";
 import { getOrInjectPattern } from "./fill-pattern";
@@ -287,6 +288,31 @@ export function handleAttributes(darkMode: boolean): Record<string, unknown> {
     };
 }
 
+/** The handles that show though the pointer isn't on them. */
+const shownHandles = new WeakSet<JSG.GeometryElement>();
+
+/** Show `handles` while the pointer is on `o`, or the keyboard's focus, so
+ * a student sees what of it can be dragged, as `DoenetViewer` shows a
+ * shape's vertices. `redraw` draws the element in its style again. */
+export function showHandlesOver(
+    o: JSG.GeometryElement,
+    handles: JSG.GeometryElement[],
+    redraw: () => void,
+) {
+    const show = () => {
+        handles.forEach((h) => shownHandles.add(h));
+        redraw();
+    };
+    const hide = () => {
+        handles.forEach((h) => shownHandles.delete(h));
+        redraw();
+    };
+    o.on("over", show);
+    o.on("out", hide);
+    o.on("hit", show);
+    o.on("keyfocusout", hide);
+}
+
 /** What each channel of an object's attributes (its stroke, its fill, its
  * marker) was last set to, so they are set only when they change. */
 const lastSet = new WeakMap<object, Map<string, string>>();
@@ -379,7 +405,10 @@ export function applyStyle(
         }
     }
     for (const o of targets.handles ?? []) {
-        setAttributes(o, "handle", handleAttributes(darkMode));
+        setAttributes(o, "handle", {
+            ...handleAttributes(darkMode),
+            ...(shownHandles.has(o) && { fillColor: handleColor(darkMode) }),
+        });
     }
     if (targets.markers?.length) {
         const marker = markerAttributes(style, darkMode, false);
@@ -484,6 +513,9 @@ function setLayers(targets: StyleTargets, layer: number) {
         const current = o.getAttribute("layer");
         if (typeof current !== "number") continue;
         const wanted = boardLayer(10 * layer + (((current % 10) + 10) % 10));
-        if (current !== wanted) o.setAttribute({ layer: wanted });
+        if (current !== wanted) {
+            o.setAttribute({ layer: wanted });
+            layerChanged(o.board);
+        }
     }
 }

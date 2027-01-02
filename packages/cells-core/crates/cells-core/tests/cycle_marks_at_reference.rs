@@ -101,3 +101,49 @@ fn a_setting_reading_its_own_inside_a_container_whose_setting_does_is_marked_too
         ]
     );
 }
+
+/// So it is where a reference on the way is refused for what it is: an index
+/// into the collect or its extend, or one a `<text>` can't show (#5547).
+#[test]
+fn a_collect_read_by_a_refused_reference_is_an_error_at_each_on_the_loop() {
+    let errors = |src: &str| {
+        let doc = load(src).unwrap();
+        let mut at: Vec<String> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .map(|d| d.message.clone())
+            .collect();
+        at.sort();
+        at
+    };
+    let all = |src: &str, marks: &[&str]| {
+        let found = errors(src);
+        assert_eq!(found.len(), marks.len(), "{found:?}");
+        for m in marks {
+            assert!(found.iter().any(|e| e.contains(m)), "{m}: {found:?}");
+        }
+    };
+    all(
+        r#"<div name="q">Q<point>(1,2)<label>$c[1]</label></point></div><collect name="c" from="$w" componentType="div"/><section name="w"><div>$q</div></section>"#,
+        &["$c[1]", "$w", "$q"],
+    );
+    all(
+        r#"<div name="q">Q<point>(1,2)<label>$c</label></point></div><section name="v"><div>$q</div></section><section name="w"><collect from="$v" componentType="div"/></section><collect name="c" from="$w" componentType="div"/>"#,
+        &["$c", "$w", "$v", "$q"],
+    );
+    all(
+        r#"<div name="q">Q<point>(1,2)<label>$d[1]</label></point></div><section name="w"><div>$q</div></section><collect name="c" from="$w" componentType="div"/><collect name="d" extend="$c"/>"#,
+        &["$d[1]", "$c", "$w", "$q"],
+    );
+    // What it doesn't gather is on no loop: the one error there is.
+    all(
+        r#"<section name="w"><div>x</div><p><text>$c</text></p></section><collect name="c" from="$w" componentType="div"/>"#,
+        &["$c"],
+    );
+    // Nor is what goes through a tag with an error of its own.
+    all(
+        r#"<div name="u">U<point>(1,2)<label>$c</label></point></div><sort name="w"><div>$u</div><div>b</div></sort><collect name="c" from="$w" componentType="div"/>"#,
+        &["sort"],
+    );
+}

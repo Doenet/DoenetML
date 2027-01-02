@@ -11,6 +11,7 @@
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { shownItems } from "./items";
 import { CellsTable, NONE } from "./table";
+import type { NestedWords } from "./words";
 
 /** One entry of the core's diagnostics list (ADR 0013). */
 type Diagnostic = {
@@ -141,6 +142,22 @@ export class CellsBridge {
     /** The document's words in its language, by tag (`CellsWords.bridge`),
      * which the core's view is given. Empty in English. */
     words: Readonly<Record<string, string>> = {};
+    /** Those of the languages of the documents in it (`nestedWords`). */
+    nestedWords: NestedWords | undefined;
+    /** What the core's view is given of them, as JSON. */
+    get nestedViewWords(): string | undefined {
+        return (
+            this.nestedWords &&
+            JSON.stringify(
+                Object.fromEntries(
+                    Object.entries(this.nestedWords).map(([lang, w]) => [
+                        lang,
+                        w.bridge,
+                    ]),
+                ),
+            )
+        );
+    }
     /** The host's `autoSubmit` flag, with which the core submits answers
      * in the tick that changes their responses. */
     autoSubmit = false;

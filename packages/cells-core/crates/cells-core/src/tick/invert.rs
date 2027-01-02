@@ -27,9 +27,10 @@ type HashMap<K, V> = std::collections::HashMap<K, V, BuildHasherDefault<IndexHas
 type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<IndexHasher>>;
 
 use crate::index::CellIdx;
+use crate::order::InOrder;
 use crate::program::Produced;
 use crate::program::{InstrIdx, Program, SymRun};
-use crate::program::{Op, RigidOpts, SymKind, TextRead, VecOp, shape_pivot};
+use crate::program::{Op, PairBy, RigidOpts, SymKind, TextRead, VecOp, shape_pivot};
 use crate::sym::{Handle, math_ops};
 use crate::tick::Request;
 use crate::tick::rigid::{Drag, same};
@@ -349,7 +350,7 @@ impl RequestEngine<'_> {
                             | SymKind::Coordinate
                             | SymKind::EntryNumber
                             | SymKind::Entry
-                            | SymKind::CoordEntry
+                            | SymKind::CoordEntry { .. }
                     )
                 ) && program.operands_at(start, 1).first() == Some(&cell)
             }
@@ -453,8 +454,21 @@ impl RequestEngine<'_> {
             return;
         }
         // Of two writes of one change, the first is kept (INTERACTION-2.4).
-        if !self.builds_on && self.outranked(cell) {
-            return;
+        if !self.builds_on {
+            // They disagree here as they would at a value of its own.
+            if let Some(&other) = self.pending.get(&cell)
+                && self
+                    .pending_rank
+                    .get(&cell)
+                    .is_some_and(|&r| r != self.rank)
+                && !same_write(other, value)
+                && !self.same_math(cell, other, value)
+            {
+                self.inversion.conflicting = true;
+            }
+            if self.outranked(cell) {
+                return;
+            }
         }
         self.pending.insert(cell, value);
         self.origin.insert(cell, origin);
@@ -671,16 +685,7 @@ impl RequestEngine<'_> {
                     self.inversion.dropped.push(origin);
                     return;
                 }
-                for p in pts {
-                    for (cell, value) in p.cells.into_iter().zip(p.values) {
-                        if top {
-                            self.asked();
-                            self.push_asked(cell, value, origin);
-                        } else {
-                            self.push(cell, value, origin);
-                        }
-                    }
-                }
+                self.push_coordinates(pts, origin, top, first_wins);
                 return;
             }
             let mut shift: Option<(f64, f64)> = None;
@@ -691,6 +696,11 @@ impl RequestEngine<'_> {
                 let (sx, sy) = (rx - p.values[0], ry - p.values[1]);
                 if sx.abs() > REALIZED_TOL || sy.abs() > REALIZED_TOL {
                     n_held += 1;
+                    // One asked where it is, that what the others write moves
+                    // (the opposite corner of a rectangle whose corners read
+                    // one value, the head of a vector given by its
+                    // displacement), is held back by nothing: no shift.
+                    consistent &= !at_rest(self.cells, p);
                     match shift {
                         None => shift = Some((sx, sy)),
                         Some((px, py))
@@ -725,15 +735,40 @@ impl RequestEngine<'_> {
         }
         // A point's coordinates asked at the top rank as requests of their
         // own, its x before its y; from an inverse, at the inverse's rank.
-        for p in pts {
-            for (cell, value) in p.cells.into_iter().zip(p.values) {
-                if top {
-                    self.asked();
-                    self.push_asked(cell, value, origin);
-                } else {
-                    self.push(cell, value, origin);
-                }
+        self.push_coordinates(pts, origin, top, first_wins);
+    }
+
+    /// The coordinates of `pts` pushed, in their order; where `first_wins`,
+    /// each a write of its own, those that stay as they are after those
+    /// that change: a corner that moves writes the value both corners read,
+    /// not the one that stays (INTERACTION-2.4).
+    fn push_coordinates(
+        &mut self,
+        pts: Vec<PointRequest>,
+        origin: Request,
+        top: bool,
+        first_wins: bool,
+    ) {
+        let mut coords: Vec<(CellIdx, f64)> = pts
+            .into_iter()
+            .flat_map(|p| p.cells.into_iter().zip(p.values))
+            .collect();
+        if top {
+            for (cell, value) in coords {
+                self.asked();
+                self.push_asked(cell, value, origin);
             }
+            return;
+        }
+        if first_wins {
+            coords
+                .as_mut_slice()
+                .order_by_key(|&(cell, value)| self.cells.get(cell.index()) == Some(&value));
+            self.make_ranks(coords.len() as u32);
+        }
+        for (cell, value) in coords {
+            self.push(cell, value, origin);
+            self.rank += u32::from(first_wins);
         }
     }
 
@@ -1308,7 +1343,7 @@ impl RequestEngine<'_> {
                     kind,
                     SymKind::Entry
                         | SymKind::EntryInside { .. }
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         | SymKind::ListItem
                 ))
             && (links.is_empty()
@@ -1350,8 +1385,14 @@ impl RequestEngine<'_> {
         for (at, &(kind, _, k)) in links.iter().enumerate().rev() {
             // A coordinate of arithmetic on tuples is one of the tuple it
             // gives, which the write replaces it with (#5745).
-            if kind == SymKind::CoordEntry {
+            if let SymKind::CoordEntry { point } = kind {
                 h = engine.as_tuple(h);
+                // A shape's point that is none yet, a number or a blank,
+                // takes the coordinates written as one (#5965).
+                if point && !engine.has_entries(h) && engine.is_coordinates(h) {
+                    let blank = engine.blank();
+                    h = engine.tuple(&[blank, blank]);
+                }
             }
             held.push((kind, k, h));
             if at > 0 {
@@ -1359,7 +1400,9 @@ impl RequestEngine<'_> {
                     SymKind::EntriesList => math_ops::entries_list(engine, h),
                     SymKind::EntriesVector => math_ops::entries_vector(engine, h),
                     SymKind::AsMatrix => engine.as_matrix(h),
-                    SymKind::MatrixLines { cols } => engine.matrix_lines(h, cols),
+                    SymKind::MatrixLines { cols, matrices } => {
+                        engine.matrix_lines(h, cols, matrices)
+                    }
                     SymKind::ListItem => engine.list_item(h, k)?,
                     SymKind::EntryInside { coordinate: true } => engine.coordinate(h, k)?,
                     _ => engine.entry(h, k)?,
@@ -1372,7 +1415,7 @@ impl RequestEngine<'_> {
                 d = match kind {
                     SymKind::EntriesList => math_ops::with_entries_list(engine, h, d)?,
                     SymKind::EntriesVector => math_ops::with_entries_vector(engine, h, d)?,
-                    SymKind::MatrixLines { cols } => engine.with_matrix_lines(h, d, cols)?,
+                    SymKind::MatrixLines { cols, .. } => engine.with_matrix_lines(h, d, cols)?,
                     _ => engine.with_matrix(h, d)?,
                 };
                 continue;
@@ -1380,7 +1423,7 @@ impl RequestEngine<'_> {
             let none = match kind {
                 // A coordinate of what has none is refused as it is written.
                 SymKind::EntryInside { coordinate } => !coordinate && engine.is_scalar_value(h),
-                SymKind::CoordEntry => !engine.is_coordinates(h),
+                SymKind::CoordEntry { .. } => !engine.is_coordinates(h),
                 _ => false,
             };
             // Arithmetic on tuples written to an entry that is a tuple
@@ -1467,7 +1510,7 @@ impl RequestEngine<'_> {
                 Some(
                     SymKind::Entry
                         | SymKind::EntryInside { .. }
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         | SymKind::ListItem
                 )
             );
@@ -1484,6 +1527,12 @@ impl RequestEngine<'_> {
     /// Whether the inverse of `op` writes a value's entries, each on its
     /// own, in their order.
     fn writes_by_entry(&self, op: Op) -> bool {
+        // A place, then a size or another place (a rectangle's): the first
+        // wins where both write one value (INTERACTION-2.4). A vector's
+        // displacement is what its tail's write leaves of its head's.
+        if let Op::Vec(_, _, v, _) = op {
+            return matches!(self.program.vecs.get(v.index()), Some(VecOp::Pair { by, .. }) if !matches!(by, PairBy::Offset | PairBy::Back));
+        }
         match self.sym_kind(op) {
             Some(
                 SymKind::Tuple { .. }
@@ -1503,13 +1552,14 @@ impl RequestEngine<'_> {
     /// so far leave in its inputs ([`Self::value_after`]).
     fn builds_on(&self, op: Op) -> bool {
         match op {
-            Op::Vec(..) => true,
+            // A place and a size are writes of their own: the first wins.
+            Op::Vec(..) => !self.writes_by_entry(op),
             Op::Sym(..) => matches!(
                 self.sym_kind(op),
                 Some(
                     SymKind::Entry
                         | SymKind::EntryInside { .. }
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         | SymKind::ListItem
                         | SymKind::PointInSpace
                         | SymKind::EntriesList
@@ -1824,7 +1874,8 @@ impl RequestEngine<'_> {
                         SymKind::TextItemsNamed { .. }
                     ) =>
                 {
-                    let SymKind::TextItemsNamed { n, ordered } = self.program.syms[s.index()].kind
+                    let SymKind::TextItemsNamed { n, ordered, chosen } =
+                        self.program.syms[s.index()].kind
                     else {
                         unreachable!("matched above")
                     };
@@ -1855,6 +1906,10 @@ impl RequestEngine<'_> {
                         })
                         .flatten();
                     match (named, self.sym.texts.as_mut()) {
+                        (Some(named), _) if named.is_empty() && chosen => {
+                            produced.write(inputs[0], crate::program::MISSING);
+                            true
+                        }
                         (Some(named), Some(texts)) => {
                             let joined = texts.intern(&named.join(", "));
                             produced.write(inputs[0], joined);
@@ -1895,15 +1950,16 @@ impl RequestEngine<'_> {
                             (inputs[2 * n..].iter())
                                 .position(|&c| self.value_after(c) == (i + 1) as f64)
                         };
-                        crate::order::InOrder::order_by_key(named.as_mut_slice(), |&i| place(i));
+                        named.as_mut_slice().order_by_key(|&i| place(i));
                     }
+                    let lands = !named.is_empty() || crate::program::is_missing(d);
                     for (i, &rank) in inputs[..n].iter().enumerate() {
                         let at = named.iter().position(|&k| k == i);
-                        if !named.is_empty() {
+                        if lands {
                             produced.write(rank, at.map_or(0.0, |k| (k + 1) as f64));
                         }
                     }
-                    !named.is_empty()
+                    lands
                 }
                 // A list of texts joined from others: each the items where
                 // it stands, for as many as it holds (ACTIONS-1.4).
@@ -2714,6 +2770,7 @@ impl RequestEngine<'_> {
                         self.program.syms[s.index()].kind,
                         SymKind::Normalize { .. }
                             | SymKind::NormalizeBy { .. }
+                            | SymKind::SimplifyAssuming { .. }
                             | SymKind::MathOnBlank
                             | SymKind::TextOnBlank
                             | SymKind::EmptyIfMissing { text: false }
@@ -3265,7 +3322,7 @@ impl RequestEngine<'_> {
                             let (h, d) = (Handle::from_value(h), Handle::from_value(d));
                             let engine = &mut *self.sym.engine;
                             match kind {
-                                SymKind::MatrixLines { cols } => {
+                                SymKind::MatrixLines { cols, .. } => {
                                     engine.with_matrix_lines(h, d, cols)
                                 }
                                 _ => engine.with_matrix(h, d),
@@ -3290,6 +3347,7 @@ impl RequestEngine<'_> {
                         cols,
                         lines,
                         width,
+                        sized,
                     } = self.program.syms[s.index()].kind =>
                 {
                     let n = crate::program::OpSpec::Sym(kind).arity();
@@ -3302,6 +3360,7 @@ impl RequestEngine<'_> {
                         engine,
                         by,
                         (rows, cols),
+                        sized.then(|| (value(n - 2), value(n - 1))),
                         (lines, width),
                         &value,
                     );
@@ -3328,7 +3387,7 @@ impl RequestEngine<'_> {
                         self.program.syms[s.index()].kind,
                         SymKind::Entry
                             | SymKind::EntryInside { .. }
-                            | SymKind::CoordEntry
+                            | SymKind::CoordEntry { .. }
                             | SymKind::ListItem
                     ) =>
                 {
@@ -3387,17 +3446,27 @@ impl RequestEngine<'_> {
                 self.rank += u32::from(by_entry);
             }
             self.builds_on = false;
-            // A rectangle's corners, or a corner and its center, and the
-            // points a circle goes through take the first write where
-            // theirs disagree, as the points a reader drags do
+            // A rectangle's corners, or a corner and its center, a circle's
+            // center and point, and the points it goes through take the first
+            // write where theirs disagree, as the points a reader drags do
             // (INTERACTION-2.4, #4845): no inverse need land them where
             // asked.
             let first_wins = matches!(ins.op, Op::Vec(_, _, v, _)
             if matches!(
                 self.program.vecs.get(v.index()),
-                Some(VecOp::Pair { .. } | VecOp::CirclePoints { .. })
+                Some(
+                    VecOp::Pair { .. }
+                        | VecOp::CirclePoints { .. }
+                        | VecOp::CircleCenterPoint
+                        | VecOp::CircleTwoPointsRadius
+                )
             ));
-            let groups = std::mem::take(&mut produced.groups);
+            let mut groups = std::mem::take(&mut produced.groups);
+            if first_wins && groups.len() > 1 {
+                groups
+                    .as_mut_slice()
+                    .order_by_key(|g| g.iter().all(|p| at_rest(self.cells, p)));
+            }
             for g in groups {
                 self.push_group(g, origin, false, first_wins);
             }

@@ -110,17 +110,17 @@ fn a_numbered_ode_system_counts_among_the_equations() {
 }
 
 /// Whether an `<odeSystem>` is numbered decides what the equations after
-/// it count: a reference there is refused, loudly.
+/// it count: a reference to what can change is an error there.
 #[test]
 fn an_ode_system_s_number_must_be_a_literal() {
     let doc = load(
-        r#"<boolean name="b">true</boolean><odeSystem name="o" number="$b"><rightHandSide>x</rightHandSide></odeSystem>"#,
+        r#"<booleanInput name="b"/><odeSystem name="o" number="$b"><rightHandSide>x</rightHandSide></odeSystem>"#,
     )
     .unwrap();
     assert!(
         doc.diagnostics().iter().any(|d| d
             .message
-            .contains("'number' on an <odeSystem> must be a literal")),
+            .contains("`number` can't be written with a reference")),
         "{:?}",
         doc.diagnostics()
     );

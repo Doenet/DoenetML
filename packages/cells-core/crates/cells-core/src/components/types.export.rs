@@ -366,7 +366,7 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
     let boolean = |default: bool| json!({ "name": name, "type": "boolean", "defaultValue": default, "values": ["true", "false"] });
     match kind {
         Some(AttrKind::Flag { default } | AttrKind::Bool { default }) => boolean(default),
-        Some(AttrKind::LiteralFlag | AttrKind::On) => boolean(false),
+        Some(AttrKind::LiteralFlag | AttrKind::On | AttrKind::OnOrRef) => boolean(false),
         Some(AttrKind::Number { default } | AttrKind::Literal { default }) => {
             json!({ "name": name, "type": "number", "defaultValue": default })
         }
@@ -435,6 +435,9 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     }
     for p in t.prop_defs() {
         match p.from {
+            // What an action keeps is no attribute of its own (an answer's
+            // `numSubmissions`).
+            PropFrom::Attribute if p.written_by_action && p.attr.is_none() => {}
             PropFrom::Attribute => {
                 add(p.attr.unwrap_or(p.name), None);
             }

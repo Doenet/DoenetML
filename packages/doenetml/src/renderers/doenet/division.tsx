@@ -18,6 +18,7 @@ import { ClickToToggle, DisclosureButton } from "./_disclosure";
 
 import "@doenet/doenetml-editor/styles/renderers/section.css";
 import { useCoreAction } from "./_core-action";
+import { DrawnDisabledContext } from "../../viewer/waiting-for-saved-work";
 import { useTextRendererStyle } from "../../utils/use-renderer-style";
 import type { ResolvedStyleDefinition } from "@doenet/utils";
 
@@ -262,6 +263,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     const level = Math.min(Math.max(node.data.props.divisionDepth ?? 1, 0), 5);
     const Heading = `h${level + 1}` as "h1";
 
+    const held = React.useContext(DrawnDisabledContext);
     // Its title, else nothing for a list item (its number says it), else
     // its name and number ("Section 1").
     const headingText: React.ReactNode = titled ? (
@@ -366,7 +368,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
         borderTopRightRadius: "var(--mainBorderRadius)",
         ...(collapsible
             ? {
-                  cursor: "pointer",
+                  cursor: held ? "not-allowed" : "pointer",
                   borderBottom: open ? "var(--mainBorder)" : "none",
               }
             : { borderBottom: "var(--mainBorder)" }),

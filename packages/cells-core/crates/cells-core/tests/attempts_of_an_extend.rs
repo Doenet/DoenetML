@@ -1,6 +1,8 @@
 //! An extend of an answer counts its attempts as its source does; where
 //! another `maxNumAttempts` applies at the extend than at its source, it
-//! would silently stop at its source's, so it is refused (#3221).
+//! stops at that one (`an_answer_in_another_section_s_attempts.rs`), but
+//! where more than the limit decides when either stops, as its section's
+//! check work, it is refused (#3221).
 
 mod common;
 
@@ -10,9 +12,9 @@ const ANSWER: &str =
     r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>"#;
 
 #[test]
-fn an_extend_in_a_section_with_another_max_num_attempts_is_refused() {
+fn one_under_a_section_s_own_check_work_is_refused() {
     let doc = load(&format!(
-        r#"<section maxNumAttempts="1">{ANSWER}</section><section maxNumAttempts="3"><answer name="e" extend="$a"/></section>"#
+        r#"<section maxNumAttempts="1">{ANSWER}</section><section maxNumAttempts="3" sectionWideCheckWork><answer name="e" extend="$a"/></section>"#
     ))
     .unwrap();
     assert!(

@@ -65,16 +65,7 @@ impl Planning<'_> {
     /// The one repeat-like element with a body of its own that `<group>`
     /// `g` of template `t` holds, beside blank text and a `<setup>`.
     pub(super) fn group_of_one_repeat(&self, t: TemplateId, g: ElemId) -> Option<ElemId> {
-        let mut one = None;
-        for c in &self.rd.referent_row(t, g).children {
-            match *c {
-                Child::Text(s) if self.rd.dast.strings.get(s).trim().is_empty() => {}
-                Child::Elem(x) if self.rd.referent_row(t, x).component_type.tag() == "setup" => {}
-                Child::Elem(x) if one.is_none() => one = Some(x),
-                _ => return None,
-            }
-        }
-        let x = one?;
+        let x = (self.rd).lone_elem(t, &self.rd.referent_row(t, g).children)?;
         let ty = self.rd.referent_row(t, x).component_type;
         let has_body = self.rd.one_per_iteration(t, x).is_some()
             || (self.rd.body_rows(t, x))
@@ -114,13 +105,8 @@ impl Planning<'_> {
     /// component by component (#3825). One holding one component stands
     /// for it.
     fn refuse_group_of_several(&self, rt: TemplateId, g: ElemId) -> Result<()> {
-        let held = (self.rd.referent_row(rt, g).children.iter())
-            .filter(|c| match **c {
-                Child::Text(_) => false,
-                Child::Elem(x) => self.rd.referent_row(rt, x).component_type.tag() != "setup",
-                Child::Macro(_) => true,
-            })
-            .count();
+        let held = (self.rd).beside_text(rt, &self.rd.referent_row(rt, g).children);
+        let held = held.count();
         if held > 1 {
             return Err(Error::Unsupported(
                 "<repeat for> of a <group> holding several values: it is one item, which this core doesn't make yet (#3825)"

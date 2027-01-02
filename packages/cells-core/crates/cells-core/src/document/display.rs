@@ -6,6 +6,7 @@
 //! the core composes (`rendered_text`) rounds by them.
 
 use super::*;
+use crate::compile::ir::{ElemId, TemplateId};
 use crate::components::values::over_value::is_over_value;
 use crate::components::{Machinery, Role};
 use crate::sym::Display;
@@ -52,17 +53,24 @@ impl Settings {
 /// (INHERITANCE-1.5, #3214): the build, the template graph and the view each
 /// read what is around a component here.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct ContainerSettings(pub(crate) HashMap<NodeId, Settings>);
+pub(crate) struct ContainerSettings {
+    /// What each says.
+    pub(crate) said: HashMap<NodeId, Settings>,
+    /// The containers that read one from a number the DoenetML writes
+    /// (`displayDigits="$k"`), by node and attribute, and that number: it
+    /// is refused where something changes the number.
+    pub(crate) read: Vec<(NodeId, String, (TemplateId, ElemId))>,
+}
 
 impl ContainerSettings {
     /// What the containers with nodes `around`, nearest first, say; none
     /// where they write none.
     pub(crate) fn of(&self, around: impl IntoIterator<Item = NodeId>) -> Option<Settings> {
-        if self.0.is_empty() {
+        if self.said.is_empty() {
             return None;
         }
         let said = (around.into_iter())
-            .filter_map(|n| self.0.get(&n))
+            .filter_map(|n| self.said.get(&n))
             .fold(Settings::NONE, |s, outer| s.or(outer));
         (!said.is_none()).then_some(said)
     }
@@ -117,7 +125,22 @@ impl Document {
             d.digits = 14.0;
             d.decimals = Display::default().decimals;
         }
+        // Of a copy of a credit, the component it is of, which has a
+        // setting for it, not its others' (answer.credit-display).
+        let credited = chain.iter().find_map(|at| {
+            let name = self.components.prop_of.get(at)?;
+            (crate::components::CREDITS.contains(&&**name))
+                .then(|| self.components.settings_from.get(at).copied())?
+        });
         for &at in &chain {
+            if Some(at) == credited
+                && let Some(digits) =
+                    self.own_setting(at, "displayDigitsForCreditAchieved", 1.0, &mut reads)
+            {
+                d.digits = digits;
+                d.decimals = f64::NEG_INFINITY;
+                break;
+            }
             let digits = self
                 .own_setting(at, SETTINGS[0], 1.0, &mut reads)
                 .filter(|&v| !(takes && self.is_type_default(at, SETTINGS[0], v)));
@@ -135,12 +158,14 @@ impl Document {
                 // What it writes, a literal or the echo's cell where a
                 // reference planned it, else 10, the attribute's default.
                 const NAME: &str = "displayDigitsForResponses";
-                let written = self
-                    .attr_text(answer, NAME)
-                    .and_then(|text| text.trim().parse::<f64>().ok())
-                    .filter(|v| v.is_finite());
-                let digits = written
-                    .or_else(|| self.own_setting(answer, NAME, 1.0, &mut reads))
+                // A copied answer's are its source's where it writes none.
+                let digits = std::iter::successors(Some(answer), |&c| self.referent(c))
+                    .find_map(|answer| {
+                        self.attr_text(answer, NAME)
+                            .and_then(|text| text.trim().parse::<f64>().ok())
+                            .filter(|v| v.is_finite())
+                            .or_else(|| self.own_setting(answer, NAME, 1.0, &mut reads))
+                    })
                     .unwrap_or(10.0);
                 d.digits = digits;
                 d.decimals = f64::NEG_INFINITY;
@@ -657,11 +682,7 @@ impl Document {
     /// items of; None for any other component.
     pub(crate) fn input_items(&self, c: CompIdx) -> Option<CellIdx> {
         let ty = self.component_type(c);
-        if ty.tag() != "mathInput"
-            || self
-                .input_attr(c, "list")
-                .is_none_or(|v| v.trim().eq_ignore_ascii_case("false"))
-        {
+        if ty.tag() != "mathInput" || !self.says_list(c) {
             return None;
         }
         self.comp_cells(c).get(ty.prop_index("numItems")?).copied()
@@ -758,18 +779,20 @@ impl Document {
                 == Some(v)
     }
 
-    /// Whether `cell`, prop `pi` of `k`, is its referent's, where `k` is
-    /// what a collect gathered or is made from it: its source gives that
+    /// Whether `cell`, prop `name` of `k`, is its referent's, where `k` is
+    /// what a collect gathered, as it is or as a math of a number
+    /// (VALUES-1.8), or is made from it: its source gives that
     /// setting, after the collect does (LISTS-1.5, #3851), not `k`.
     /// What stands for whichever an index chooses gives none of its own.
-    fn shares_gathered(&self, k: CompIdx, pi: usize, cell: CellIdx) -> bool {
+    fn shares_gathered(&self, k: CompIdx, name: &str, cell: CellIdx) -> bool {
         if self.components.chosen.contains_key(&k) {
             return true;
         }
         let bits = |c: CellIdx| self.cells[c.index()].to_bits();
         let same = self.referent(k).is_some_and(|of| {
-            self.component_type(of) == self.component_type(k)
-                && self.comp_cells(of).get(pi).is_some_and(|&theirs| {
+            let pi = self.component_type(of).prop_index(name);
+            pi.and_then(|pi| self.comp_cells(of).get(pi))
+                .is_some_and(|&theirs| {
                     // A constant may have a cell each.
                     let constant = theirs.index().max(cell.index()) < self.n_const;
                     theirs == cell || constant && bits(theirs) == bits(cell)
@@ -805,7 +828,7 @@ impl Document {
         {
             reads.push(cell);
             let v = self.cells[cell.index()];
-            if !v.is_nan() && !self.shares_gathered(k, pi, cell) {
+            if !v.is_nan() && !self.shares_gathered(k, name, cell) {
                 return Some(v);
             }
         } else if let Some(cell) = self.echo_cell(k, name) {

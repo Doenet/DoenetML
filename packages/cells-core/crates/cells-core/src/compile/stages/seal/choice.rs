@@ -135,16 +135,9 @@ impl Seal<'_> {
                             .branches
                             .iter()
                             .map(|&b| {
-                                let mut comps = self.templates[b.index()]
-                                    .children
-                                    .iter()
-                                    .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
-                                match (comps.next(), comps.next()) {
-                                    // A group of one is its component
-                                    // (LISTS-2.4).
-                                    (Some(&Child::Elem(x)), None) => Some(self.group_one(b, x)),
-                                    _ => None,
-                                }
+                                // A group of one is its component
+                                // (LISTS-2.4).
+                                Some(self.group_one(b, self.one_beside_text(b)?))
                             })
                             .collect();
                         let joined = per_branch.as_ref().and_then(|elems| {
@@ -443,9 +436,8 @@ impl Seal<'_> {
             for c in &self.templates[t.index()].elems[x.index()].children {
                 match *c {
                     Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                    Child::Elem(y)
-                        if self.view(t).row(y).component_type.tag() == "setup"
-                            || self.view(t).row(y).node == NodeId::NONE => {}
+                    ref c if self.uncounted(t, c) => {}
+                    Child::Elem(y) if self.view(t).row(y).node == NodeId::NONE => {}
                     Child::Elem(y) if one.is_none() => one = Some(y),
                     _ => return (t, x),
                 }
@@ -466,25 +458,41 @@ impl Seal<'_> {
             if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
                 break;
             }
-            let mut comps = self.templates[t.index()].elems[x.index()]
-                .children
-                .iter()
-                .filter(|c| match c {
-                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                    c => !self.aside(t, c),
-                });
-            match (comps.next(), comps.next()) {
-                (Some(&Child::Elem(y)), None) => x = y,
-                _ => break,
+            let children = &self.templates[t.index()].elems[x.index()].children;
+            match held::lone_elem(self.components(t, children)) {
+                Some(y) => x = y,
+                None => break,
             }
         }
         x
     }
 
-    /// Whether child `c` in template `t` is a setup, which is no component
-    /// of a wrapper (LISTS-2.4).
-    fn aside(&self, t: TemplateId, c: &Child) -> bool {
-        matches!(c, Child::Elem(x) if self.view(t).row(*x).component_type.is_aside())
+    /// Whether child `c` in template `t` isn't counted among a wrapper's
+    /// components (LISTS-2.4): a setup, and [`Settled::uncounted`].
+    pub(super) fn uncounted(&self, t: TemplateId, c: &Child) -> bool {
+        let node = match c {
+            Child::Text(_) => return false,
+            Child::Elem(x) if self.view(t).row(*x).component_type.is_aside() => return true,
+            Child::Elem(x) if self.settled.uncounted_refs.contains(&(t, *x)) => return true,
+            Child::Elem(x) => self.view(t).row(*x).node,
+            Child::Macro(id) => self.templates[t.index()].ref_children[id.index()].node,
+        };
+        self.settled.uncounted.nodes.contains(&node)
+    }
+
+    /// The components among `children` of template `t` ([`held`]).
+    fn components<'c>(
+        &self,
+        t: TemplateId,
+        children: &'c [Child],
+    ) -> impl Iterator<Item = &'c Child> {
+        held::components(self.dast, children, move |c| self.uncounted(t, c))
+    }
+
+    /// The one element template `b` holds, whatever text is beside it.
+    fn one_beside_text(&self, b: TemplateId) -> Option<ElemId> {
+        let children = &self.templates[b.index()].children;
+        held::lone_elem(held::beside_text(children, |c| self.uncounted(b, c)))
     }
 
     /// The element a plain `<group>` `x` of template `t` names by its one
@@ -494,16 +502,8 @@ impl Seal<'_> {
         if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
             return None;
         }
-        let mut one = None;
-        for c in &self.templates[t.index()].elems[x.index()].children {
-            match *c {
-                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                Child::Elem(y) if self.view(t).row(y).component_type.tag() == "setup" => {}
-                ref c if one.is_none() => one = Some(c.clone()),
-                _ => return None,
-            }
-        }
-        match one? {
+        let children = &self.templates[t.index()].elems[x.index()].children;
+        match *held::lone(self.components(t, children))? {
             Child::Macro(id) => self.macro_elem(t, id),
             // A group of one component, a copy made for a `$ref`
             // (`<group>$g</group>`) included.
@@ -629,16 +629,7 @@ impl Seal<'_> {
                 .entry_by_type(literal("type").as_deref())
                 .and_then(crate::components::entry_item_type);
         }
-        let one = |b: TemplateId| {
-            let mut comps = self.templates[b.index()]
-                .children
-                .iter()
-                .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
-            match (comps.next(), comps.next()) {
-                (Some(&Child::Elem(y)), None) => Some(self.stand_type(b, y)),
-                _ => None,
-            }
-        };
+        let one = |b: TemplateId| Some(self.stand_type(b, self.one_beside_text(b)?));
         match row.body {
             Body::Repeat { template } => one(template),
             Body::Choice(c) => {
@@ -731,17 +722,8 @@ impl Seal<'_> {
         if let Some(x) = self.one_child(b) {
             return Some(self.stands_for(b, x));
         }
-        let mut comps = self.templates[b.index()]
-            .children
-            .iter()
-            .filter(|c| match c {
-                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                c => !self.aside(b, c),
-            });
-        match (comps.next(), comps.next()) {
-            (Some(&Child::Elem(x)), None) => Some((b, self.group_one(b, x))),
-            _ => None,
-        }
+        let x = held::lone_elem(self.components(b, &self.templates[b.index()].children))?;
+        Some((b, self.group_one(b, x)))
     }
 
     /// The choice branch `b` holds as its one component, named or not,
@@ -892,18 +874,27 @@ impl Seal<'_> {
         elems: &[ElemId],
         blank: bool,
     ) -> bool {
-        if ty.default_sel() != Some(PropSel::At(PropAt::List)) {
-            return false;
+        // A sequence counted when compiled beside one counted when built.
+        let shown = self.lists_shown(branches, elems);
+        let any = |is: fn(ComponentType) -> bool| {
+            (shown.iter()).any(|&(b, x)| is(self.view(b).row(x).component_type))
+        };
+        if any(crate::components::values::sequence::is_static_sequence)
+            && any(ComponentType::counts_sequence_when_built)
+        {
+            return true;
         }
         // Capped ones: the stand-in's length is the shown one's.
         if ty.live_len().is_some() {
             return false;
         }
+        if ty.default_sel() != Some(PropSel::At(PropAt::List)) {
+            return false;
+        }
         // Each member a list of its own, written in the branch, or an
         // extend of one: one that stands for a list (a group, a choice) is
         // read through, as is.
-        let lens: Option<Vec<usize>> = self
-            .lists_shown(branches, elems)
+        let lens: Option<Vec<usize>> = shown
             .into_iter()
             .map(|(b, x)| {
                 let &(b, x) = self.list_chain(b, x).last()?;
@@ -1000,8 +991,14 @@ impl Seal<'_> {
         for (b, x) in self.lists_shown(branches, elems) {
             for (t, x) in self.list_chain(b, x) {
                 let row = self.view(t).row(x);
+                // One with a live length already.
+                if row.component_type.live_len().is_some()
+                    || row.component_type.counts_sequence_when_built()
+                {
+                    continue;
+                }
                 if row.node == NodeId::NONE
-                    || crate::components::values::list::capped_of(row.component_type).is_none()
+                    || !crate::components::values::list::can_be_live(row.component_type)
                 {
                     return Vec::new();
                 }
@@ -1111,9 +1108,8 @@ impl Seal<'_> {
         for c in &self.templates[b.index()].children {
             match *c {
                 Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                Child::Elem(y)
-                    if self.view(b).row(y).component_type.tag() == "setup"
-                        || self.view(b).row(y).node == NodeId::NONE => {}
+                ref c if self.uncounted(b, c) => {}
+                Child::Elem(y) if self.view(b).row(y).node == NodeId::NONE => {}
                 Child::Elem(y) if one.is_none() => one = Some(y),
                 _ => return None,
             }
@@ -1178,8 +1174,8 @@ impl Seal<'_> {
     }
 
     /// Whether each reference that reads interface name `name` of choice
-    /// `cid` whole is in an attribute that names what its element waits on
-    /// (`triggerWith="$a"`).
+    /// `cid` whole is in an attribute linked to what each case holds of it
+    /// (`triggerWith="$a"`, `target="$a"`, `to="$cc.b"`).
     fn only_waited_on(&self, cid: ChoiceId, name: &str) -> bool {
         let d = self.dast;
         (self.ar.refs.iter())
@@ -1197,7 +1193,7 @@ impl Seal<'_> {
                     return false;
                 };
                 ty.def().attributes.iter().any(|decl| {
-                    matches!(decl.kind, crate::components::AttrKind::After(_))
+                    decl.links_each_case()
                         && (d.attr_peek(at, decl.name))
                             .is_some_and(|a| d.attr_children(a).contains(&mark))
                 })
@@ -1269,8 +1265,14 @@ impl Seal<'_> {
         };
         let def = &self.choices[cid.index()];
         let mut in_error = false;
+        let mut items = Vec::new();
         for &b in &def.branches {
-            in_error |= self.collect_or_collection(b, hit(b)?, name, 0)?;
+            in_error |= self.collect_or_collection(b, hit(b)?, name, 0, &mut items)?;
+        }
+        // Items that can be told, of types that don't join, are an error of
+        // their own.
+        if !items.is_empty() {
+            crate::components::types::join(&items)?;
         }
         in_error.then(|| self.reference_using(cid, name)).flatten()
     }
@@ -1278,13 +1280,15 @@ impl Seal<'_> {
     /// What element `x` of template `b`, named `name` in a branch, is to
     /// [`Self::boxed_in_a_branch`]: Some(true) a collect in error, or an
     /// unnamed choice holding one beside collections; Some(false) a
-    /// collection, or such a choice of collections; None anything else.
+    /// collection, or such a choice of collections; None anything else. Adds
+    /// to `items` the type of the items of each, where it can be told.
     fn collect_or_collection(
         &self,
         b: TemplateId,
         x: ElemId,
         name: &str,
         depth: u32,
+        items: &mut Vec<ComponentType>,
     ) -> Option<bool> {
         if self.collect_in_error(b, x) {
             return Some(true);
@@ -1299,11 +1303,100 @@ impl Seal<'_> {
                 let NameHit::One(z) = self.names.at(ib, ROOT_SCOPE, name) else {
                     return None;
                 };
-                in_error |= self.collect_or_collection(ib, z, name, depth + 1)?;
+                in_error |= self.collect_or_collection(ib, z, name, depth + 1, items)?;
             }
             return Some(in_error);
         }
-        self.collection_item(b, x).map(|_| false)
+        if let Some(item) = self.collection_item(b, x) {
+            items.push(item);
+            return Some(false);
+        }
+        if !self.gathers_what_is_in_error(b, x, 8) {
+            return None;
+        }
+        // The type a repeat writes is its items', whatever it reads.
+        if matches!(row.body, Body::Repeat { .. })
+            && row.node != NodeId::NONE
+            && let Some(a) = self.dast.attr_peek(row.node, "type")
+            && let &[n] = self.dast.attr_children(a)
+            && self.dast.kind(n) == NodeKind::Text
+            && let Some(item) = ComponentType::from_tag(self.dast.str(n).trim())
+        {
+            items.push(item);
+        }
+        Some(true)
+    }
+
+    /// Whether element `x` of template `t`, a group, a repeat or a select,
+    /// reads what is in error, in its content or in an attribute: a collect
+    /// with no `componentType`, or one in another such element (`<repeat
+    /// for="$q">`, `<group>$gq</group>`). What it holds can't be told then,
+    /// that error the one cause (DIAGNOSTICS-2.4, #4671).
+    fn gathers_what_is_in_error(&self, t: TemplateId, x: ElemId, depth: u32) -> bool {
+        let row = self.view(t).row(x);
+        if self.collect_in_error(t, x) {
+            return true;
+        }
+        let gathers = match row.body {
+            Body::Plain => row.component_type.plays(Role::Group),
+            _ => true,
+        };
+        if depth == 0 || !gathers {
+            return false;
+        }
+        let of_child = |t: TemplateId, c: &Child| match *c {
+            Child::Text(_) => false,
+            Child::Elem(y) => self.gathers_what_is_in_error(t, y, depth - 1),
+            Child::Macro(id) => match self.tables[t.index()].ref_child_plans[id.index()] {
+                RefChildPlan::Ref(p) => self.names_what_is_in_error(t, p, depth),
+                _ => false,
+            },
+        };
+        let of_template =
+            |b: TemplateId| (self.templates[b.index()].children.iter()).any(|c| of_child(b, c));
+        let held = match row.body {
+            Body::Repeat { template } => of_template(template),
+            Body::Choice(c) => (self.choices[c.index()].branches.iter()).any(|&b| of_template(b)),
+            _ => false,
+        };
+        if held
+            || (self.templates[t.index()].elems[x.index()].children.iter()).any(|c| of_child(t, c))
+        {
+            return true;
+        }
+        if row.node == NodeId::NONE || self.dast.kind(row.node) != NodeKind::Element {
+            return false;
+        }
+        let d = self.dast;
+        let read: Vec<NodeId> = (d.attrs(row.node))
+            .flat_map(|a| d.attr_children(a).iter().copied())
+            .filter(|&n| d.kind(n) == NodeKind::Macro)
+            .collect();
+        !read.is_empty()
+            && (self.ar.refs.iter().enumerate())
+                .filter(|(_, plan)| read.contains(&plan.node))
+                .any(|(i, _)| self.names_what_is_in_error(t, RefId::from_index(i), depth))
+    }
+
+    /// Whether reference `p`, written in template `t`, names what
+    /// [`Self::gathers_what_is_in_error`] finds in error, or an entry of a
+    /// collect that is, which names nothing.
+    fn names_what_is_in_error(&self, t: TemplateId, p: RefId, depth: u32) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let mut at = t;
+        for _ in 0..plan.hops {
+            match self.templates[at.index()].parent {
+                Some((up, _)) => at = up,
+                None => return false,
+            }
+        }
+        match plan.steps.last() {
+            Some(Step::Nothing) => true,
+            Some(&Step::Elem(y)) if plan.steps.len() == 1 => {
+                self.gathers_what_is_in_error(at, y, depth.saturating_sub(1))
+            }
+            _ => false,
+        }
     }
 
     /// Whether element `x` of template `b` is a collect in error for want

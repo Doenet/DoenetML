@@ -31,7 +31,13 @@
         },
         "lock-0edc1aab2b": {
             "origin": "cypress/accessibility/darkModeRendererAccessibility.cy.js:109",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:slider",
+                    "issue": 2997,
+                    "note": "accepted: the new viewer's slider says its value as shown (aria-valuetext) and isn't called invalid where the browser rounds its first value below `from` (aria-invalid=false)"
+                }
+            ]
         },
         "lock-10a1145285": {
             "origin": "cypress/accessibility/darkModeVisibilityRegressions.cy.js:38",
@@ -180,7 +186,13 @@
         },
         "lock-587ada930e": {
             "origin": "docs/reference/callAction.mdx:492",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:slider",
+                    "issue": 2997,
+                    "note": "accepted: the new viewer's slider says its value as shown (aria-valuetext) and isn't called invalid where the browser rounds its first value below `from` (aria-invalid=false)"
+                }
+            ]
         },
         "lock-5a4e2fa472": {
             "origin": "cypress/tagSpecific/legend.cy.js:1036",
@@ -216,7 +228,13 @@
         },
         "lock-5f9749096f": {
             "origin": "docs/reference/group.mdx:62",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:point",
+                    "issue": 5750,
+                    "note": "accepted: a point in a graph leaves an empty span where it is written, by which what a graph draws later is painted in order"
+                }
+            ]
         },
         "lock-629d0cf3c2": {
             "origin": "principles/interaction.md:2427",
@@ -267,6 +285,11 @@
                     "diff": "dom:codeEditor",
                     "issue": 2923,
                     "note": "CI only: the code editor's own viewer (div.doenet-viewer, div[role=status], div.doenet-document) is drawn in one core and not yet in the other when the snapshot is taken; identical in local lock runs"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 5898,
+                    "note": "accepted: renderedName, an attribute removed in 0.8, is an error at the code editor"
                 },
                 {
                     "diff": "dom:p",
@@ -417,7 +440,23 @@
         },
         "lock-ba7f4cd260": {
             "origin": "docs/reference/column_matrix.mdx:70",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:math",
+                    "issue": 3495,
+                    "note": "accepted: a matrix's row or column is a vector (matrix.properties)"
+                },
+                {
+                    "diff": "dom:matrix",
+                    "issue": 3495,
+                    "note": "accepted: a matrix's row or column is a vector (matrix.properties)"
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3495,
+                    "note": "accepted: a matrix's row or column is a vector (matrix.properties)"
+                }
+            ]
         },
         "lock-d06ca38859": {
             "origin": "docs/reference/equilibriumCurve.mdx:23",
@@ -430,6 +469,11 @@
         "lock-e6bfd15899": {
             "origin": "docs/reference/group.mdx:21",
             "known": [
+                {
+                    "diff": "dom:point",
+                    "issue": 5750,
+                    "note": "accepted: a point in a graph leaves an empty span where it is written, by which what a graph draws later is painted in order"
+                },
                 {
                     "diff": "pixels",
                     "issue": 3960

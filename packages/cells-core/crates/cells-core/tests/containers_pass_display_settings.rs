@@ -67,6 +67,37 @@ fn a_text_of_it_is_as_it_shows() {
     );
 }
 
+/// A text of a repeat's value shows as the value does, by what the repeat or
+/// a container around it writes.
+#[test]
+fn a_text_of_a_repeats_value_is_as_it_shows() {
+    let body = "$v <text>$v</text> <text>$v.</text>";
+    for repeat in [
+        r#"<repeat for="1.23456789" valueName="v""#,
+        r#"<repeatForSequence from="1.23456789" length="1" valueName="v""#,
+        r#"<repeatForSequence type="math" from="1.23456789" length="1" valueName="v""#,
+    ] {
+        let end = if repeat.contains("Sequence") {
+            "repeatForSequence"
+        } else {
+            "repeat"
+        };
+        for source in [
+            format!(r#"{repeat} displayDigits="5">{body}</{end}>"#),
+            format!(r#"<div displayDigits="5">{repeat}>{body}</{end}></div>"#),
+            format!(r#"<div displayDecimals="1">{repeat} displayDigits="5">{body}</{end}></div>"#),
+        ] {
+            assert_eq!(shown(&source), "1.2346 1.2346 1.2346.", "{source}");
+        }
+        let usual = format!("{repeat}>{body}</{end}>");
+        assert_eq!(shown(&usual), "1.23 1.23 1.23.", "{usual}");
+    }
+    let named = format!(
+        r#"<repeatForSequence length="1" displayDigits="5">{N} $n.text <text>$n</text></repeatForSequence>"#
+    );
+    assert_eq!(shown(&named), "3.1416 3.1416 3.1416");
+}
+
 #[test]
 fn what_is_written_on_it_or_its_source_wins() {
     assert_eq!(
@@ -99,10 +130,14 @@ fn a_reference_takes_its_own_containers_not_its_sources() {
     );
 }
 
-/// One a value gives is refused in words, never left out in silence.
+/// One a value that can change gives is refused in words, never left out in
+/// silence.
 #[test]
 fn one_a_value_gives_is_refused() {
-    let doc = load(r#"<number name="k">4</number><p name="p" displayDigits="$k">$k</p>"#).unwrap();
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-    assert_eq!(codes, ["cells-unsupported-attribute"]);
+    let doc = load(
+        r#"<mathInput name="k" prefill="4"/><p name="p" displayDigits="$k"><number>3.14159</number></p>"#,
+    )
+    .unwrap();
+    let refused = (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported-attribute");
+    assert!(refused, "{:?}", doc.diagnostics());
 }

@@ -23,14 +23,14 @@ component! {
         hide: display,
         // The word it is shown with, `true` or `false`, in the document's
         // language (boolean.text, #3535, #3537).
-        text: computed(OpSpec::Sym(crate::program::SymKind::BooleanWord { local: true }), [value]) { text },
+        text: computed(OpSpec::Sym(crate::program::SymKind::BooleanWord { local: Some(0) }), [value]) { text },
         // Attributes read back as the current core shows them (ADR 0124).
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),
         simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),
-        allowedErrorInNumbers: echo("0"),
+        allowedErrorInNumbers: echo("1e-12"),
         includeErrorInNumberExponents: echo("false"),
         allowedErrorIsAbsolute: echo("false"),
         numSignErrorsMatched: echo("0"),
@@ -58,6 +58,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .as_ref()
         .filter(|t| *t != "group" && *t != "evaluate")
     {
+        // An input has no value: an error at it (REFERENCES-1.11).
+        if let Some(error) = ctx.input_as_content() {
+            return Err(error);
+        }
         // A value alone that is not true or false is a type mix (VALUES-1.4), reported, and false (VALUES-1.3).
         let lone = ctx.lone_element(&children.nodes);
         let kind = match lone.as_deref() {

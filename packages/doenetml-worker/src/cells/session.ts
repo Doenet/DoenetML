@@ -8,6 +8,7 @@
  * (`./worker.ts`) serves the renderer through one.
  */
 import type { LocaleData } from "@doenet/i18n";
+import { missingFileError } from "../missingFileError";
 import { resolveWasmInput } from "../wasmLoading";
 import { CELLS_WASM_FILE_NAME } from "../../../doenetml-core/src/cells/bridge/loadCellsCore";
 import type { DastRoot } from "@doenet/parser";
@@ -104,7 +105,11 @@ export function theCore(): Promise<CellsCoreHandle> {
     // the worker's script, found as the Rust core's is
     // (`../wasmLoading.ts`), when nothing loaded it first.
     return (handlePromise ??= cellsCoreHandle(
-        async () => providedModule ?? resolveWasmInput(CELLS_WASM_FILE_NAME),
+        async () =>
+            providedModule ??
+            resolveWasmInput(CELLS_WASM_FILE_NAME).catch((e) => {
+                throw missingFileError(e);
+            }),
     ));
 }
 
@@ -132,9 +137,12 @@ export type RefusalNote = {
 };
 
 /** A renderer action's response from the cells worker: the worker
- * interface's, with what the call refused. */
+ * interface's, with what the call refused, and how long until the document
+ * next needs the time (`DocumentClock`), in ms, null for not at all: the
+ * viewer calls `advanceClock` then. */
 export type CellsActionResponse = ActionResponse & {
     refusedRequests?: RefusalNote[];
+    wakeIn?: number | null;
 };
 
 /** A call's changes to the tree as a renderer action's updates, in the

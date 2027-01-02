@@ -5,12 +5,14 @@
 use crate::order::InOrder as _;
 use serde_json::Value;
 
+use super::elements::{Props, props};
 use super::inputs::{choice_source, selected_index_places, shown_items};
-use super::read::{children_of_type, prop_cell};
+use super::math::displayed_held_latex;
+use super::read::{Reader, children_of_type, prop_cell};
 use crate::components::ResponseKind;
 use crate::dast::NodeId;
 use crate::document::{CellIdx, Child, CompIdx, Document};
-use crate::program::ValueType;
+use crate::program::{SymKind, ValueType};
 
 /// What a missing value shows as.
 const BLANK: &str = "\u{ff3f}";
@@ -463,6 +465,80 @@ impl Document {
             .map_or_else(|| self.rendered_text(choice), str::to_string);
         Some((text.clone().into(), text))
     }
+}
+
+/// What each response shows in the text `k` of an answer's whole record of
+/// several (`$a.currentResponses`): its renderer and that one's props, in
+/// the order the text joins them. None for any other component, and for a
+/// record showing nothing.
+pub(super) fn record_entries(r: &mut Reader<'_>, k: CompIdx) -> Option<Vec<(&'static str, Props)>> {
+    let doc = r.doc;
+    let name = doc.components.prop_of.get(&k)?;
+    if !matches!(&**name, "currentResponses" | "submittedResponses")
+        || doc.component_type(k).tag() != "text"
+        || doc.components.dast_node[k.index()] != NodeId::NONE
+        || r.text(k, "value").is_empty()
+    {
+        return None;
+    }
+    let made_by = |cell: CellIdx| {
+        let instr = doc.program.producer_of(cell)?;
+        doc.program
+            .sym_kind(&doc.program.instrs[instr.index()].op)
+            .zip(Some(doc.program.needs(cell).inputs().collect::<Vec<_>>()))
+    };
+    // What was submitted is chosen once something is.
+    let value = prop_cell(doc, k, "value")?;
+    let joined = match made_by(value) {
+        Some(_) => value,
+        None => doc.program.needs(value).inputs().last()?,
+    };
+    let Some((
+        SymKind::Join {
+            booleans: false, ..
+        },
+        entries,
+    )) = made_by(joined)
+    else {
+        return None;
+    };
+    let answer = *doc.components.settings_from.get(&k)?;
+    let held: Vec<CellIdx> = (doc.answer_responses(answer).into_iter())
+        .flat_map(|(live, submitted)| [live, submitted])
+        .collect();
+    let mut out = Vec::new();
+    for entry in entries {
+        // A math is joined as its text to some digits, a boolean as its word.
+        let of = match made_by(entry) {
+            _ if held.contains(&entry) => entry,
+            Some((SymKind::MathText { number, .. }, inputs)) => inputs[usize::from(number)],
+            Some((SymKind::Join { booleans: true, .. }, inputs)) if inputs.len() == 1 => inputs[0],
+            _ => entry,
+        };
+        out.push(match doc.value_types[of.index()] {
+            ValueType::Text => {
+                let shown = if r.missing_cell(of) {
+                    BLANK.into()
+                } else {
+                    doc.text_of(r.cell(of)).unwrap_or_default().to_string()
+                };
+                ("text", props([("value", shown.into())]))
+            }
+            ValueType::Number if matches!(made_by(entry), Some((SymKind::Join { .. }, _))) => {
+                let shown = match r.cell(of) {
+                    v if crate::program::is_missing(v) => BLANK.into(),
+                    v => (v == 1.0).into(),
+                };
+                ("boolean", props([("value", shown)]))
+            }
+            _ => {
+                let latex = displayed_held_latex(r, k, of);
+                let inline = ("renderMode", "inline".into());
+                ("math", props([("latex", latex.into()), inline]))
+            }
+        });
+    }
+    Some(out)
 }
 
 /// A point's tree as that core holds one: a vector, not a tuple.

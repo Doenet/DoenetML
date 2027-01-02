@@ -22,10 +22,10 @@ pub struct Engine {
     exprs: Vec<Expr>,
     /// Cell leaves of each expression used as a template, (cell, is math),
     /// found on first use.
-    leaves: HashMap<Handle, Vec<(u32, bool)>>,
+    leaves: crate::fx::HashMap<Handle, Vec<(u32, bool)>>,
     /// The handle of each stored expression by its hash, the first stored
     /// when two collide.
-    index: HashMap<u64, Handle>,
+    index: crate::fx::HashMap<u64, Handle>,
     hasher: RandomState,
     parser: TextToAst,
     eq: EqOptions,
@@ -36,9 +36,6 @@ pub struct Engine {
     wide_kinds: Vec<crate::program::texts::Kinds>,
     /// What reclaims the handles nothing holds (ADR 0142).
     reclaim: Reclaim,
-    /// The words for true and false in the document's language, where that
-    /// isn't English (#3537).
-    boolean_words: Option<std::sync::Arc<[String; 2]>>,
     /// The words a piecewise expression's cases are written with, `if`,
     /// `or` and `otherwise`, in the document's language, where that isn't
     /// English (#5573).
@@ -97,7 +94,6 @@ impl Clone for Engine {
             odes: self.odes.clone(),
             wide_kinds: self.wide_kinds.clone(),
             reclaim: self.reclaim.clone(),
-            boolean_words: self.boolean_words.clone(),
             piecewise_words: self.piecewise_words.clone(),
             words: self.words.clone(),
         }
@@ -242,8 +238,11 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
             return evaluate_to_constant(&me::substitute(&plain, &dollar));
         }
     }
-    if let Some(snapped) = snapped(e, &HashMap::new()) {
+    if let Some(snapped) = snapped(e, &HashMap::new(), false) {
         return evaluate_to_constant(&snapped);
+    }
+    if names_capital_e(e) {
+        return None;
     }
     if exp_below_floor(e) {
         me::evaluate_fast_f64(e, &HashMap::new())
@@ -252,8 +251,31 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
     }
 }
 
-/// Whether `e` applies `floor` or `ceil`.
-fn rounds(e: &Expr) -> bool {
+/// Whether `e` names the letter `E`, which has no numerical value
+/// (math.scientific-notation, #4833), though the engine reads it as `e`.
+fn names_capital_e(e: &Expr) -> bool {
+    match e {
+        Expr::Sym(s) => *s == me::Sym::new("E"),
+        Expr::Num(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Apply(_, xs) | Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) => {
+            xs.iter().any(names_capital_e)
+        }
+        Expr::Div(a, b) | Expr::Pow(a, b) => names_capital_e(a) || names_capital_e(b),
+        Expr::Neg(x) => names_capital_e(x),
+        _ => e.children().into_iter().any(names_capital_e),
+    }
+}
+
+/// Whether `e` applies a function [`snapped`] may work out, by its `exact`.
+/// By hand for the common shapes, which allocate nothing: every constant
+/// the core folds is walked.
+fn works_out(e: &Expr, exact: bool) -> bool {
+    let go = |e: &Expr| works_out(e, exact);
     match e {
         Expr::Num(_)
         | Expr::Sym(_)
@@ -262,55 +284,249 @@ fn rounds(e: &Expr) -> bool {
         | Expr::RootOf { .. }
         | Expr::Blank
         | Expr::Ldots => false,
-        Expr::Apply(f, xs) => is_floor_or_ceil(f) || xs.iter().any(rounds),
-        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) => xs.iter().any(rounds),
-        Expr::Div(a, b) | Expr::Pow(a, b) => rounds(a) || rounds(b),
-        Expr::Neg(x) => rounds(x),
-        _ => e.children().into_iter().any(rounds),
+        Expr::Apply(f, xs) => {
+            let here = match Snapped::named(f) {
+                Some(Snapped::Floor | Snapped::Ceil) => true,
+                Some(Snapped::Round) => exact || xs.len() == 2,
+                Some(Snapped::Count) => xs.iter().any(is_one_argument),
+                Some(_) => exact,
+                None => false,
+            };
+            here || xs.iter().any(go)
+        }
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) => xs.iter().any(go),
+        Expr::Div(a, b) | Expr::Pow(a, b) => go(a) || go(b),
+        Expr::Neg(x) => go(x),
+        _ => e.children().into_iter().any(go),
     }
 }
 
-fn is_floor_or_ceil(f: &Expr) -> bool {
-    matches!(f, Expr::Sym(s) if *s == me::Sym::new("floor") || *s == me::Sym::new("ceil"))
+thread_local! {
+    /// The names of the functions of [`Snapped`]: the engine numbers names
+    /// thread by thread.
+    static SNAPPED: [(me::Sym, Snapped); 8] = [
+        ("floor", Snapped::Floor),
+        ("ceil", Snapped::Ceil),
+        ("round", Snapped::Round),
+        ("count", Snapped::Count),
+        ("min", Snapped::Min),
+        ("max", Snapped::Max),
+        ("abs", Snapped::Abs),
+        ("sign", Snapped::Sign),
+    ]
+    .map(|(name, f)| (me::Sym::new(name), f));
 }
 
-/// `e` with each `floor` and `ceil` of a value within roundoff of a whole
-/// number as that number (`floor(0.29*100)` is 29), as
-/// [`crate::program::snap_to_integer`] takes one (math.functions, #4736),
-/// the symbols of `at` at their values. None where there is no such one.
-fn snapped(e: &Expr, at: &HashMap<String, f64>) -> Option<Expr> {
-    fn snap(e: &mut Expr, at: &HashMap<String, f64>) -> bool {
+/// A function [`snapped`] works out.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Snapped {
+    Floor,
+    Ceil,
+    Round,
+    Count,
+    Min,
+    Max,
+    Abs,
+    Sign,
+}
+
+impl Snapped {
+    /// The one `f` is the name of.
+    fn named(f: &Expr) -> Option<Snapped> {
+        let Expr::Sym(s) = f else { return None };
+        SNAPPED.with(|names| names.iter().find(|(name, _)| name == s).map(|&(_, f)| f))
+    }
+
+    /// This function of `xs`, whose values are `v`: of exact numbers, where
+    /// it is exact (`floor(pi)` is 3, `max(pi, 3)` is π), else None. One so
+    /// near a whole number, or near another, that roundoff would decide is
+    /// left as written.
+    fn of_exact(self, xs: &[Expr], v: &[f64]) -> Option<Expr> {
+        const NEAR: f64 = 1e-12;
+        let apart = |a: f64, b: f64| (a - b).abs() > NEAR * a.abs().max(b.abs()).max(1.0);
+        // The engine works out one of numbers itself.
+        if v.iter().any(|v| !v.is_finite()) || xs.iter().all(|x| matches!(x, Expr::Num(_))) {
+            return None;
+        }
+        let whole =
+            |v: f64, to: f64| (apart(v, v.round()) && v.abs() < 1.0 / NEAR).then(|| number(to));
+        match (self, xs, v) {
+            (Snapped::Floor, _, &[v]) => whole(v, v.floor()),
+            (Snapped::Ceil, _, &[v]) => whole(v, v.ceil()),
+            (Snapped::Round, _, &[v]) => {
+                apart((v - v.floor()).abs(), 0.5).then(|| number(v.round() + 0.0))
+            }
+            (Snapped::Abs, [x], &[v]) if apart(v, 0.0) => Some(match x {
+                _ if v > 0.0 => x.clone(),
+                Expr::Neg(x) => (**x).clone(),
+                x => Expr::Neg(Box::new(x.clone())),
+            }),
+            (Snapped::Sign, _, &[v]) if apart(v, 0.0) => Some(number(v.signum())),
+            (Snapped::Min | Snapped::Max, [_, _, ..], v) => {
+                let before = |a: f64, b: f64| if self == Snapped::Min { a < b } else { a > b };
+                let at = (0..v.len()).reduce(|a, b| if before(v[b], v[a]) { b } else { a })?;
+                let alone = (0..v.len()).all(|i| i == at || xs[i] == xs[at] || apart(v[i], v[at]));
+                alone.then(|| xs[at].clone())
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Whether `e` has entries but is one argument of a function: a tuple or an
+/// array (LISTS-1.7).
+fn is_one_argument(e: &Expr) -> bool {
+    use me::expr::SeqKind as K;
+    matches!(e, Expr::Seq(k, _) if !matches!(k, K::List | K::Set))
+}
+
+/// `e` with what a full simplify works out and the engine leaves
+/// ([`snapped`], [`super::matrices::multiplied`]); None where it has none.
+fn to_simplify(e: &Expr) -> Option<Expr> {
+    let snapped = snapped(e, &HashMap::new(), true);
+    super::matrices::multiplied(snapped.as_ref().unwrap_or(e)).or(snapped)
+}
+
+/// `e` with what the engine leaves of a value worked out ([`snapped`]).
+pub(super) fn worked_out(e: &Expr) -> Option<Expr> {
+    snapped(e, &HashMap::new(), false)
+}
+
+/// `e` with what the engine leaves, or works out otherwise, worked out, the
+/// symbols of `at` at their values (math.functions); None where there is
+/// nothing such:
+///
+/// - each `floor` and `ceil` of a value within roundoff of a whole number
+///   as that number (`floor(0.29*100)` is 29), as
+///   [`crate::program::snap_to_integer`] takes one (#4736);
+/// - each `round` to a number of decimal places (#4832);
+/// - each `count` with a tuple among its arguments, one each (#4837);
+/// - where `exact`, as for a full simplify, each function of exact numbers
+///   whose value is exact ([`Snapped::of_exact`], #4835).
+fn snapped(e: &Expr, at: &HashMap<String, f64>, exact: bool) -> Option<Expr> {
+    fn of(f: &Expr, xs: &[Expr], at: &HashMap<String, f64>, exact: bool) -> Option<Expr> {
+        let f = Snapped::named(f)?;
+        let value = |x: &Expr| match names_capital_e(x) && !at.contains_key("E") {
+            true => f64::NAN,
+            false => real(me::evaluate_fast_f64(x, at)),
+        };
+        match (f, xs) {
+            (Snapped::Count, xs) if xs.iter().any(is_one_argument) => {
+                return Some(number(xs.len() as f64));
+            }
+            (Snapped::Round, [x, n]) => {
+                let (v, n) = (value(x), value(n));
+                let n = Some(n).filter(|n| n.is_finite() && n.fract() == 0.0)?;
+                // An exact number that is no fraction is not replaced.
+                return v
+                    .is_finite()
+                    .then(|| number(crate::program::round_to_decimals(v, n)));
+            }
+            (Snapped::Floor | Snapped::Ceil, [x]) => {
+                let v = value(x);
+                let whole = crate::program::snap_to_integer(v, |_| f64::NAN);
+                if !whole.is_nan() && whole != v {
+                    return Some(number(whole));
+                }
+            }
+            _ => {}
+        }
+        if !exact {
+            return None;
+        }
+        f.of_exact(xs, &xs.iter().map(value).collect::<Vec<_>>())
+    }
+    fn snap(e: &mut Expr, at: &HashMap<String, f64>, exact: bool) -> bool {
         // Every one is walked, the inner ones first.
-        let all = |xs: &mut Vec<Expr>| xs.iter_mut().fold(false, |any, x| snap(x, at) | any);
+        let go = |x: &mut Expr| snap(x, at, exact);
+        let all = |xs: &mut Vec<Expr>| xs.iter_mut().fold(false, |any, x| go(x) | any);
         match e {
             Expr::Apply(f, xs) => {
                 let any = all(xs);
-                if let [x] = xs.as_slice()
-                    && is_floor_or_ceil(f)
-                {
-                    let v = real(me::evaluate_fast_f64(x, at));
-                    let whole = crate::program::snap_to_integer(v, |_| f64::NAN);
-                    if !whole.is_nan() && whole != v {
-                        *e = number(whole);
-                        return true;
+                match of(f, xs, at, exact) {
+                    Some(worked) => {
+                        *e = worked;
+                        true
                     }
+                    None => any,
                 }
-                any
             }
             Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::And(xs) | Expr::Or(xs) => {
                 all(xs)
             }
             Expr::Relation { operands, .. } => all(operands),
-            Expr::Div(a, b) | Expr::Pow(a, b) | Expr::Index(a, b) => snap(a, at) | snap(b, at),
-            Expr::Neg(x) | Expr::Not(x) => snap(x, at),
+            Expr::Div(a, b) | Expr::Pow(a, b) | Expr::Index(a, b) => go(a) | go(b),
+            Expr::Neg(x) | Expr::Not(x) => go(x),
             _ => false,
         }
     }
-    if !rounds(e) {
+    if !works_out(e, exact) {
         return None;
     }
     let mut out = e.clone();
-    snap(&mut out, at).then_some(out)
+    snap(&mut out, at, exact).then_some(out)
+}
+
+/// Makes each product and quotient in `e` that a factor 0 makes 0 that 0,
+/// and drops a 0 from each sum. One holding a blank or an infinity isn't
+/// known to be 0, so it stays.
+fn drop_zeros(e: &mut Expr) {
+    fn unknown(e: &Expr) -> bool {
+        let here = match e {
+            Expr::Blank
+            | Expr::Const(me::MathConst::Inf | me::MathConst::NegInf | me::MathConst::NaN) => true,
+            Expr::Num(n) => !n.to_f64().is_finite(),
+            _ => false,
+        };
+        here || e.children().into_iter().any(unknown)
+    }
+    let zero = |e: &Expr| matches!(e, Expr::Num(n) if n.to_f64() == 0.0);
+    let is_zero = match e {
+        Expr::Add(xs) => {
+            xs.iter_mut().for_each(drop_zeros);
+            xs.retain(|x| !zero(x));
+            if let [_] = xs.as_slice() {
+                let only = xs.swap_remove(0);
+                *e = only;
+                return;
+            }
+            xs.is_empty()
+        }
+        Expr::Mul(xs) => {
+            xs.iter_mut().for_each(drop_zeros);
+            xs.iter().any(zero) && !xs.iter().any(unknown)
+        }
+        Expr::Div(a, b) => {
+            drop_zeros(a);
+            drop_zeros(b);
+            zero(a) && !zero(b) && !unknown(b)
+        }
+        Expr::Neg(x) => {
+            drop_zeros(x);
+            zero(x)
+        }
+        Expr::Seq(_, xs) | Expr::Apply(_, xs) | Expr::And(xs) | Expr::Or(xs) => {
+            xs.iter_mut().for_each(drop_zeros);
+            false
+        }
+        Expr::Relation { operands, .. } => {
+            operands.iter_mut().for_each(drop_zeros);
+            false
+        }
+        Expr::Pow(a, b) | Expr::Index(a, b) => {
+            drop_zeros(a);
+            drop_zeros(b);
+            false
+        }
+        Expr::Not(x) => {
+            drop_zeros(x);
+            false
+        }
+        _ => false,
+    };
+    if is_zero {
+        *e = number(0.0);
+    }
 }
 
 /// What [`Engine::instantiate`] puts for [`crate::program::WHOLE`], until
@@ -537,15 +753,26 @@ fn input_math(engine: &mut Engine, x: f64) -> Handle {
 
 impl MatrixFit {
     /// Of the operator whose inputs `value` gives, by position, for a
-    /// matrix of `asked` rows and columns, each 0 where not written.
+    /// matrix of `written` rows and columns, each 0 where not written, or of
+    /// as many as the values `asked` say: one that is no size a matrix has
+    /// is as if not written.
     pub fn of(
         engine: &mut Engine,
         by: MatrixBy,
-        asked: (u32, u32),
+        written: (u32, u32),
+        asked: Option<(f64, f64)>,
         (lines, width): (u32, u32),
         value: &dyn Fn(usize) -> f64,
     ) -> MatrixFit {
-        let own = (asked.0.max(1), asked.1.max(1));
+        let own = (written.0.max(1), written.1.max(1));
+        let asked = asked.map_or(written, |(rows, cols)| {
+            let size = |v: f64| {
+                let n = crate::program::js_round(v);
+                let takes = (1.0..=crate::limits::MAX_MATRIX_ENTRIES as f64).contains(&n);
+                if takes { n as u32 } else { 0 }
+            };
+            (size(rows), size(cols))
+        });
         let mut fit = MatrixFit {
             by,
             lines: Vec::new(),
@@ -614,18 +841,10 @@ impl MatrixFit {
 }
 
 impl Engine {
-    /// Take the words of a document whose language isn't English: its words
-    /// for true and false (`boolean-true`, `boolean-false`), each English
-    /// where the host gives none.
+    /// Take the words of a document whose language isn't English, or of one
+    /// that holds a document whose language is its own.
     pub fn set_words(&mut self, words: &crate::Words) {
         let word = |id| words.get(id).map(str::to_string);
-        let (yes, no) = (word("boolean-true"), word("boolean-false"));
-        self.boolean_words = (yes.is_some() || no.is_some()).then(|| {
-            std::sync::Arc::new([
-                no.unwrap_or_else(|| "false".to_string()),
-                yes.unwrap_or_else(|| "true".to_string()),
-            ])
-        });
         self.words = (!words.is_empty()).then(|| std::sync::Arc::new(words.clone()));
         // A piecewise function's cases (`piecewise-condition-*`, #5573).
         let cases = [
@@ -645,19 +864,16 @@ impl Engine {
     }
 
     /// The word for `value`: DoenetML's, `true` or `false`, or with `local`
-    /// the one of the document's language.
-    pub fn boolean_word(&self, value: bool, local: bool) -> &str {
-        match self.boolean_words.as_deref() {
-            Some([no, yes]) if local => {
-                if value {
-                    yes
-                } else {
-                    no
-                }
-            }
-            _ if value => "true",
-            _ => "false",
-        }
+    /// the one of that document's language (`boolean-true`,
+    /// `boolean-false`), English where the host gives none.
+    pub fn boolean_word(&self, value: bool, local: Option<u16>) -> &str {
+        let (id, english) = match value {
+            true => ("boolean-true", "true"),
+            false => ("boolean-false", "false"),
+        };
+        (local.zip(self.words.as_deref()))
+            .and_then(|(language, words)| words.at(language).get(id))
+            .unwrap_or(english)
     }
 
     /// What `text` says, by either word of [`Self::boolean_word`], in any
@@ -665,7 +881,7 @@ impl Engine {
     pub fn boolean_of_word(&self, text: &str) -> Option<bool> {
         let text = text.trim().to_lowercase();
         [true, false].into_iter().find(|&value| {
-            [false, true]
+            [None, Some(0)]
                 .iter()
                 .any(|&local| self.boolean_word(value, local).to_lowercase() == text)
         })
@@ -680,14 +896,13 @@ impl Engine {
         Engine {
             // [`too_long`], in no index: `push` never finds it.
             exprs: vec![Expr::Blank],
-            leaves: HashMap::new(),
-            index: HashMap::new(),
+            leaves: Default::default(),
+            index: Default::default(),
             hasher: RandomState::new(),
             parser: parser(),
             eq: EqOptions::default(),
             odes: super::ode::Cache::default(),
             wide_kinds: Vec::new(),
-            boolean_words: None,
             piecewise_words: None,
             words: None,
             reclaim: Reclaim {
@@ -1434,7 +1649,7 @@ impl Engine {
         use crate::program::SimplifyLevel as L;
         let e = &self.exprs[h.index()];
         let e = match level {
-            L::Numbers => me::evaluate_numbers(e),
+            L::Numbers => super::matrices::left_whole(e, me::evaluate_numbers),
             L::NumbersPreserveOrder => me::evaluate_numbers_preserve_order(e),
             L::NormalizeOrder => me::default_order(e),
         };
@@ -1768,33 +1983,35 @@ impl Engine {
     }
 
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
-    /// each a matrix of one row; with `cols`, of its columns, each a matrix
-    /// of one column: a matrix's `rows` and `columns` (CORE-REQUESTS row
-    /// 73).
-    pub fn matrix_lines(&mut self, h: Handle, cols: bool) -> Handle {
+    /// each a vector of its entries; with `cols`, of its columns, each one
+    /// too: a matrix's `rows` and `columns` (math.entries, #3495). With
+    /// `matrices`, each is a matrix of that one row or column.
+    pub fn matrix_lines(&mut self, h: Handle, cols: bool, matrices: bool) -> Handle {
         let m = self.as_matrix(h);
         let lines = match &self.exprs[m.index()] {
             Expr::Matrix(m) => {
                 let (r, c) = (m.rows(), m.cols());
                 let at = |i: u32, j: u32| m.entries()[(i * c + j) as usize].clone();
-                if cols {
-                    (0..c)
-                        .map(|j| me::Mat::new(r, 1, (0..r).map(|i| at(i, j)).collect()))
-                        .collect::<Vec<_>>()
+                let lines: Vec<Vec<Expr>> = if cols {
+                    (0..c).map(|j| (0..r).map(|i| at(i, j)).collect()).collect()
                 } else {
-                    (0..r)
-                        .map(|i| me::Mat::new(1, c, (0..c).map(|j| at(i, j)).collect()))
-                        .collect()
-                }
+                    (0..r).map(|i| (0..c).map(|j| at(i, j)).collect()).collect()
+                };
+                lines
             }
             _ => Vec::new(),
         };
+        let line = |line: Vec<Expr>| {
+            let n = line.len() as u32;
+            let (rows, columns) = if cols { (n, 1) } else { (1, n) };
+            match me::Mat::new(rows, columns, line.clone()) {
+                Some(m) if matrices => Expr::Matrix(m),
+                _ => Expr::Seq(me::expr::SeqKind::Vector, line),
+            }
+        };
         let e = Expr::Seq(
             me::expr::SeqKind::List,
-            lines
-                .into_iter()
-                .map(|l| l.map(Expr::Matrix).unwrap_or(Expr::Blank))
-                .collect(),
+            lines.into_iter().map(line).collect(),
         );
         self.push(e)
     }
@@ -2688,12 +2905,13 @@ impl Engine {
                 self.num(v)
             };
         }
-        // A sum of none is 0; another reduction of none the blank.
+        // A sum of none is 0 and a product 1 (sum.md, product.md); another
+        // reduction of none the blank.
         if n == 0 {
-            return if op == Reduction::Sum {
-                self.num(0.0)
-            } else {
-                self.push(Expr::Blank)
+            return match op {
+                Reduction::Sum => self.num(0.0),
+                Reduction::Product => self.num(1.0),
+                _ => self.push(Expr::Blank),
             };
         }
         // One item has no sample variance (variance.md).
@@ -3000,7 +3218,7 @@ impl Engine {
     /// `h` simplified.
     pub fn simplify(&mut self, h: Handle) -> Handle {
         let e = &self.exprs[h.index()];
-        let e = me::simplify(snapped(e, &HashMap::new()).as_ref().unwrap_or(e));
+        let e = me::simplify(to_simplify(e).as_ref().unwrap_or(e));
         self.push(e)
     }
 
@@ -3023,7 +3241,7 @@ impl Engine {
             }
         }
         let e = &self.exprs[h.index()];
-        let e = snapped(e, &HashMap::new()).unwrap_or_else(|| e.clone());
+        let e = to_simplify(e).unwrap_or_else(|| e.clone());
         let e = if expand { me::expand(&e) } else { e };
         let e = me::simplify_with(&e, &set);
         self.push(e)
@@ -3031,7 +3249,8 @@ impl Engine {
 
     /// `h` expanded; it does not simplify first.
     pub fn expand(&mut self, h: Handle) -> Handle {
-        let e = me::expand(&self.exprs[h.index()]);
+        let e = &self.exprs[h.index()];
+        let e = me::expand(super::matrices::multiplied(e).as_ref().unwrap_or(e));
         self.push(e)
     }
 
@@ -3164,23 +3383,23 @@ impl Engine {
             Some(e) => self.push(e),
             None => h,
         };
+        // Arithmetic on tuples is the tuple it gives (#5834).
+        let h = self.as_tuple(h);
         let at = |e: &Expr| {
             if has_blank(e) {
-                f64::NAN
+                // Computed from a blank, a blank (VALUES-2.3).
+                Expr::Blank
             } else {
-                real(me::evaluate_fast_f64(
-                    snapped(e, &b).as_ref().unwrap_or(e),
+                number(real(me::evaluate_fast_f64(
+                    snapped(e, &b, false).as_ref().unwrap_or(e),
                     &b,
-                ))
+                )))
             }
         };
         let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
         let e = match Self::entries_of(&flat) {
-            Some(xs) => Expr::Seq(
-                me::expr::SeqKind::Vector,
-                xs.iter().map(|x| number(at(x))).collect(),
-            ),
-            None => number(at(&flat)),
+            Some(xs) => Expr::Seq(me::expr::SeqKind::Vector, xs.iter().map(at).collect()),
+            None => at(&flat),
         };
         self.push(e)
     }
@@ -3808,10 +4027,13 @@ impl Engine {
     }
 
     /// `h` with its numbers folded, in the order written, and each one of
-    /// magnitude below `threshold` made 0 (`<setSmallToZero>`).
+    /// magnitude below `threshold` made 0 (`<setSmallToZero>`), a term that
+    /// is then 0 dropped from its sum (`setSmallToZero.threshold`, #5248).
     pub fn small_to_zero(&mut self, h: Handle, threshold: f64) -> Handle {
         let e = me::evaluate_numbers_preserve_order(&self.exprs[h.index()]);
-        self.push(me::set_small_zero(&e, threshold))
+        let mut e = me::set_small_zero(&e, threshold);
+        drop_zeros(&mut e);
+        self.push(e)
     }
 
     /// The value at `t` of the ODE system's solution `h` is a marker of
@@ -3885,6 +4107,15 @@ impl Engine {
         super::extrema::real_at(&e, &mut HashMap::new(), var, x)
     }
 
+    /// The value `v` of a function as math: the blank where it has none
+    /// ([`crate::program::MISSING`]), else the number.
+    pub(crate) fn value(&mut self, v: f64) -> Handle {
+        match crate::program::is_missing(v) {
+            true => self.blank(),
+            false => self.num(v),
+        }
+    }
+
     /// Evaluate to a real number with `var` bound; any other free symbol
     /// gives NaN. An ODE system's solution (ADR 0118) is its value at
     /// `var`'s.
@@ -3914,7 +4145,7 @@ impl Engine {
             return crate::program::MISSING;
         }
         // A piecewise function's cases (ADR 0104): the formula of the row
-        // whose condition holds at `var`, NaN where none does, as a
+        // whose condition holds at `var`, a blank where none does, as a
         // function outside its domain is.
         if let Ok(row) = super::piecewise::chosen(&self.exprs[h.index()], var) {
             return match row {
@@ -3922,6 +4153,8 @@ impl Engine {
                     let formula = self.push(formula.clone());
                     self.evaluate(formula, var)
                 }
+                // No row holds at a number: the blank (#5268).
+                None if var.is_some_and(|(_, x)| !x.is_nan()) => crate::program::MISSING,
                 None => f64::NAN,
             };
         }
@@ -3932,10 +4165,15 @@ impl Engine {
             return crate::program::MISSING;
         }
         match var {
+            // The engine cancels `x/x` before it reads `x`.
+            Some(at) if has_zero_over_zero(e, at) => f64::NAN,
             Some((name, x)) => {
                 let mut b = HashMap::with_capacity(1);
                 b.insert(name.to_string(), x);
-                let snapped = snapped(e, &b);
+                if names_capital_e(e) && name != "E" {
+                    return f64::NAN;
+                }
+                let snapped = snapped(e, &b, false);
                 let e = snapped.as_ref().unwrap_or(e);
                 let mut v = [real(me::evaluate_fast_f64(e, &b))];
                 self.real_where_nan(h, name, &[x], &mut v);
@@ -4914,6 +5152,14 @@ fn or_f64(v: f64, e: &Expr, var: Option<(&str, f64)>) -> f64 {
     } else {
         v
     }
+}
+
+/// Whether a quotient in `e` is `0/0` at the value `at` gives its variable,
+/// which has no value (VALUES-2.3, #5288).
+fn has_zero_over_zero(e: &Expr, at: (&str, f64)) -> bool {
+    let zero = |e: &Expr| super::workarounds::evaluate_f64(e, Some(at)) == 0.0;
+    matches!(e, Expr::Div(a, b) if zero(b) && zero(a))
+        || e.children().into_iter().any(|e| has_zero_over_zero(e, at))
 }
 
 fn real(c: Option<num_complex::Complex64>) -> f64 {

@@ -919,6 +919,11 @@ impl<'s, 'a> Types<'s, 'a> {
         };
         cells.at.iter().all(|&(ct, ce, pi)| {
             let ty = self.row(ct, ce).component_type;
+            // So a list written whole, one math of its entries (#4273).
+            if crate::components::values::over_value::is_over_value(ty) {
+                let held = ty.prop_defs().get(pi).map(|def| def.name);
+                return held.is_some() && held == ty.default_prop();
+            }
             ty.default_prop().is_none()
                 && ty.prop_defs().get(pi).is_some_and(|def| {
                     matches!(
@@ -1045,7 +1050,15 @@ impl<'s, 'a> Types<'s, 'a> {
                         _ => shape,
                     };
                     self.leaf_shapes.insert(p, shape);
-                    cells.types.contains(&PortType::Text)
+                    // A list of texts is each the expression it writes
+                    // (#4279); not yet one of a length the tick finds (the
+                    // choices a reader picks), nor in math lowered to
+                    // numbers.
+                    let each_read = shaped
+                        && matches!(shape, LeafShape::List { .. })
+                        && (self.seal.ar.refs[p.index()].prop)
+                            .is_none_or(|rp| rp.of.lists_items() || rp.of.lists_entries());
+                    !each_read && cells.types.contains(&PortType::Text)
                 }
                 // One text is the expression or the number it writes.
                 None => {
@@ -1269,6 +1282,28 @@ impl<'s, 'a> Types<'s, 'a> {
             .is_some_and(|ports| is(self.seal.ar.refs[p.index()].prop, ports))
     }
 
+    /// What a prop of such an item holds, by the math's own declaration,
+    /// where `p` names one that is no number: its `expr` a math, its `text`
+    /// a text.
+    fn row_math_prop(&self, t: TemplateId, p: RefId) -> Option<PortType> {
+        let ty = *self.to_math_rows.get(&(t, p))?;
+        let (expr, _) = ty.math_ports()?;
+        match self.seal.ar.refs[p.index()].prop?.sel_on(ty)? {
+            PropSel::At(PropAt::Position(i)) if i == expr => Some(PortType::Math),
+            PropSel::At(PropAt::Position(i)) => ty
+                .prop_type(ty.prop_defs().get(i)?.name)
+                .and_then(|held| held.held_as_text())
+                .filter(|&text| text)
+                .map(|_| PortType::Text),
+            PropSel::Derived { op, .. } => match crate::components::derived::holds(op) {
+                2 => Some(PortType::Text),
+                1 => Some(PortType::Math),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     /// Whether `p` names such an item's value, which stands for its `expr`.
     fn reads_row_math(&self, t: TemplateId, p: RefId) -> bool {
         self.names_row_math(t, p, |rp, (expr, value)| match rp.map(|rp| rp.sel) {
@@ -1287,9 +1322,7 @@ impl<'s, 'a> Types<'s, 'a> {
         check: bool,
     ) -> std::result::Result<Cells, Failure> {
         let Target { at, lands } = self.walk(t, p);
-        let to_rows = self.names_row_math(t, p, |rp, (expr, _)| {
-            rp.is_some_and(|rp| rp.sel == PropSel::At(PropAt::Position(expr)))
-        });
+        let to_rows = self.row_math_prop(t, p);
         let plan = &self.seal.ar.refs[p.index()];
         let mut cells = Cells {
             plan: p,
@@ -1361,16 +1394,16 @@ impl<'s, 'a> Types<'s, 'a> {
             }
             Walk::Missing => {
                 cells.lands = false;
-                if to_rows {
-                    cells.types = vec![PortType::Math];
+                if let Some(held) = to_rows {
+                    cells.types = vec![held];
                 } else if self.reads_row_math(t, p) {
                     cells.types = vec![PortType::Num];
                 }
                 return Ok(cells);
             }
         };
-        if to_rows {
-            cells.types = vec![PortType::Math];
+        if let Some(held) = to_rows {
+            cells.types = vec![held];
         }
         for (k, (ct, ce)) in cands.into_iter().enumerate() {
             // A group of one collection read as a value is that collection
@@ -1666,10 +1699,10 @@ impl<'s, 'a> Types<'s, 'a> {
         bt: TemplateId,
         children: &[Child],
     ) -> Option<(TemplateId, ElemId)> {
-        // A setup is no component of what holds it (LISTS-2.4).
+        // A setup is no component of what holds it, nor is what holds
+        // nothing (LISTS-2.4).
         let mut children = children.to_vec();
-        children
-            .retain(|c| !matches!(c, Child::Elem(e) if self.row(bt, *e).component_type.is_aside()));
+        children.retain(|c| !self.seal.uncounted(bt, c));
         let roots: Vec<ElemId> = children
             .iter()
             .filter_map(|c| match c {
@@ -1833,7 +1866,10 @@ impl<'s, 'a> Types<'s, 'a> {
                             }
                             (
                                 Step::Item(Collection::Gathered, _),
-                                Body::Collect { component_type },
+                                Body::Collect {
+                                    component_type,
+                                    numbers,
+                                },
                             ) => {
                                 let (items, varies) = self.collected(ct, ce, *component_type);
                                 if self.math_rows.contains(&(ct, ce)) {
@@ -1843,8 +1879,9 @@ impl<'s, 'a> Types<'s, 'a> {
                                 // Gathered where none comes and goes, in
                                 // order: a constant index names one of them
                                 // (#4120, #4850).
+                                let made = self.math_rows.contains(&(ct, ce)) || *numbers;
                                 let one = match step {
-                                    Step::Item(_, index) if !varies => index
+                                    Step::Item(_, index) if !varies && !made => index
                                         .constant_value()
                                         .and_then(|k| usize::try_from(k).ok())
                                         .filter(|&k| k >= 1)
@@ -2050,6 +2087,13 @@ impl<'s, 'a> Types<'s, 'a> {
                         *varies |= in_repeat;
                         continue;
                     }
+                    if row.component_type.gathered_by(component_type) {
+                        // A number a collect of maths gathers, or a value a
+                        // tag computes: a `<math>` the build makes.
+                        *rows = true;
+                        *varies |= in_repeat;
+                        continue;
+                    }
                     *rows |= row.component_type.rows_gathered_as_math(component_type)
                         && (row.children.is_empty()
                             || row.children.iter().any(|c| {
@@ -2068,7 +2112,7 @@ impl<'s, 'a> Types<'s, 'a> {
                         && let plan = &self.seal.ar.refs[p.index()]
                         && (plan.prop.is_some() || !plan.entries.is_empty())
                     {
-                        *rows |= Role::MathValue.ty().gathered_as_math(component_type);
+                        *rows |= Role::MathValue.ty().gathered_by(component_type);
                         *varies |= in_repeat;
                     }
                     if let RefChildPlan::Ref(p) = tpl.tables.ref_child_plans[id.index()]
@@ -2080,10 +2124,9 @@ impl<'s, 'a> Types<'s, 'a> {
                                 out.push((ct, ce));
                                 *varies |= in_repeat;
                             }
-                            *rows |= self
-                                .row(ct, ce)
-                                .component_type
-                                .rows_gathered_as_math(component_type);
+                            let ty = self.row(ct, ce).component_type;
+                            *rows |= ty != component_type && ty.gathered_by(component_type)
+                                || ty.rows_gathered_as_math(component_type);
                         }
                     }
                 }
@@ -2135,7 +2178,9 @@ impl<'s, 'a> Types<'s, 'a> {
                     self.gather(b, None, component_type, varying, out, varies, rows, seen);
                 }
             }
-            Body::Collect { component_type: ct } => {
+            Body::Collect {
+                component_type: ct, ..
+            } => {
                 // Its children are copies of what it gathered.
                 if ct == component_type && seen.insert((t, k)) {
                     let (items, v) = self.collected(t, k, ct);
@@ -2168,7 +2213,7 @@ impl<'s, 'a> Types<'s, 'a> {
         for t in self.seal.template_ids() {
             for e in ElemId::below(self.seal.view(t).elems.len()) {
                 let tpl = self.seal.view(t);
-                let Body::Collect { component_type } = tpl.row(e).body else {
+                let Body::Collect { component_type, .. } = tpl.row(e).body else {
                     continue;
                 };
                 if tpl.is_box(e) {

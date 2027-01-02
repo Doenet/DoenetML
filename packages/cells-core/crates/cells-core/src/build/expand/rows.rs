@@ -600,10 +600,7 @@ impl<'c> Builder<'c> {
     /// component where the list keeps it (LISTS-1.4, #5799).
     fn operand_anchors(&mut self, comp: CompIdx, scope: ScopeId, elems: &[(u32, EntryOf)]) {
         let ty = self.components.component_type[comp.index()];
-        let Some(kept) = ty.prop_index("rowAnchors") else {
-            return;
-        };
-        if self.planned_const(comp, kept) {
+        if ty.prop_index("rowAnchors").is_none() || self.keeps_no_anchors(comp) {
             return;
         }
         let shape = self.components.shape(comp);
@@ -710,6 +707,11 @@ impl<'c> Builder<'c> {
             Ok((named, None)) => named,
             // An entry of a list (`$l[2]`).
             Ok((Resolved::Comp(list), Some(rp))) => {
+                // A credit, which shows by a setting of its own.
+                if rp.of.credit_digits(rp.sel).is_some() {
+                    self.components.settings_from.entry(row).or_insert(list);
+                    self.components.prop_of.insert(row, rp.name());
+                }
                 if let Some(j) = self.entry_named(rp.sel, p) {
                     self.components.row_of_entry.insert(row, (list, j));
                     if let Some(of) = self.row_at(list, j) {
@@ -814,6 +816,27 @@ impl<'c> Builder<'c> {
         )
     }
 
+    /// Whether `c` keeps where none of its rows was dragged
+    /// (`rowAnchors`): a list or a sort no graph draws (#4378), a copy of
+    /// one, or a stand-in for such alone.
+    pub(super) fn keeps_no_anchors(&self, c: CompIdx) -> bool {
+        let Some(pi) = self.components.component_type[c.index()].prop_index("rowAnchors") else {
+            return true;
+        };
+        if self.planned_const(c, pi) {
+            return true;
+        }
+        if let Some(members) = self.stand_ins.get(&c) {
+            return members.iter().all(|&m| self.keeps_no_anchors(m));
+        }
+        let of = self.components.referent[c.index()];
+        if of != CompIdx::NONE && of != c {
+            return self.keeps_no_anchors(of);
+        }
+        matches!(self.sources[self.slot(c, pi).index()], BuiltSource::Alias(at)
+            if Some(at) == self.missing)
+    }
+
     /// Port `pi` of `c`: its slot, or the constant planned for it where a
     /// pruned build gives the constant no slot (ADR 0126, decision 3).
     pub(in crate::build) fn slot_or_const(&mut self, c: CompIdx, pi: usize) -> Option<SlotId> {
@@ -907,7 +930,7 @@ impl<'c> Builder<'c> {
                 list_ty.prop_index("rowAnchors"),
                 row.prop_index("anchorX"),
                 row.prop_index("anchorY"),
-            ) && !self.planned_const(comp, list)
+            ) && !self.keeps_no_anchors(comp)
             {
                 // Keyed by the operand the row shows, its place in
                 // `componentOrder`, so a dragged row's anchor follows its
@@ -1031,7 +1054,7 @@ impl<'c> Builder<'c> {
                         let (two, none) = (self.const_slot(2.0), self.missing_slot());
                         let magnitude = OpSpec::Vec(crate::program::VecOp::Magnitude);
                         self.op_source(magnitude, &[two, x, y, none, none])
-                    } else if let Some(v) = row.point_row_default(pi) {
+                    } else if let Some(v) = row.point_row_default(list_ty, pi) {
                         BuiltSource::Const(v)
                     } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
                         // Of no component: at the origin (graph.anchor).
@@ -1071,17 +1094,28 @@ impl<'c> Builder<'c> {
         index: &IndexPlan,
         scope: ScopeId,
     ) -> Option<CompIdx> {
-        let ty = self.components.component_type[c.index()];
-        ty.entry_row()?;
-        if prop.map(|p| p.sel) != Some(PropSel::At(PropAt::List)) || index.is_dynamic() {
+        if index.is_dynamic() {
             return None;
         }
-        let k = self.index_value(index, scope);
-        let (s, n) = (
-            self.components.child_start[c.index()] as usize,
-            self.components.child_count[c.index()] as usize,
-        );
-        let j = usize::try_from(k).ok().filter(|&k| (1..=n).contains(&k))?;
-        self.components.child_list[s + j - 1].as_comp()
+        let rows = self.entry_rows_of(c, prop)?;
+        let k = usize::try_from(self.index_value(index, scope)).ok()?;
+        rows.get(k.checked_sub(1)?).copied().flatten()
+    }
+
+    /// The rows the entries of prop `prop` of component `c` are, in order,
+    /// when `c` has rows and the prop is its list.
+    pub(in crate::build) fn entry_rows_of(
+        &self,
+        c: CompIdx,
+        prop: Option<RefProp>,
+    ) -> Option<Vec<Option<CompIdx>>> {
+        self.components.component_type[c.index()].entry_row()?;
+        if prop.map(|p| p.sel) != Some(PropSel::At(PropAt::List)) {
+            return None;
+        }
+        let s = self.components.child_start[c.index()] as usize;
+        let n = self.components.child_count[c.index()] as usize;
+        let rows = &self.components.child_list[s..s + n];
+        Some(rows.iter().map(|k| k.as_comp()).collect())
     }
 }

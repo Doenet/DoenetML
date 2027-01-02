@@ -2,7 +2,7 @@ in a math, everywhere, nested: cells 17 · essential 0 · constant 17 · instrs 
 a match that is a number is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 simplify, and parameters that follow values: cells 53 · essential 21 · constant 18 · instrs 14 · components 7
 without a match or a replacement, an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 4
-a blank replacement takes the match's place: cells 34 · essential 7 · constant 19 · instrs 8 · components 4
+a blank replacement takes the match's place: cells 28 · essential 7 · constant 13 · instrs 8 · components 4
 a request writes the math back: cells 58 · essential 26 · constant 14 · instrs 18 · components 7
 in a text, by each setting: cells 21 · essential 0 · constant 21 · instrs 0 · components 6
 its settings follow what a reference names: cells 30 · essential 6 · constant 18 · instrs 6 · components 8

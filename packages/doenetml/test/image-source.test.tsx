@@ -71,7 +71,7 @@ const SOURCE = `
 test("a doenet: source is an image of Doenet's media library", async () => {
     await open(SOURCE);
     expect(container.querySelector("img#lib")?.getAttribute("src")).toBe(
-        "https://doenet.org/api/media/abc123",
+        "https://media.doenet.org/images/abc123",
     );
     expect(container.querySelector("img#legacy")).toBeNull();
     // As the current viewer: a box holding its short description.

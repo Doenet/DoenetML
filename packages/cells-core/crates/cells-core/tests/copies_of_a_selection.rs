@@ -67,3 +67,20 @@ fn a_copy_of_a_selection_of_one_has_no_count_and_one_entry() {
     );
     assert_eq!(errors, ["doenet-e0106"]);
 }
+
+/// A copy of a select that asks for more than its options, writing a count
+/// it can pick, picks, and only the source is in error (#5079).
+#[test]
+fn a_copy_that_writes_its_own_count_of_a_select_in_error_picks() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<select name="s" numToSelect="3"><option><text>a</text></option></select>
+           <p name="q">[<select copy="$s" numToSelect="1"/>] [<select copy="$s"/>]</p>"#,
+    )
+    .unwrap();
+    let q = doc.resolve_path("q").unwrap();
+    assert_eq!(doc.rendered_text(q), "[a] []");
+    let errors = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .count();
+    assert_eq!(errors, 1);
+}

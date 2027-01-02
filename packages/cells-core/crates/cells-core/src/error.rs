@@ -114,14 +114,18 @@ pub enum Error {
     /// An `extend` of a value writes children: the value is made from its
     /// content, so new content would make a different value, which an
     /// extend, the same thing again, can't be (REFERENCES-1.9).
-    #[error(
-        "this extend of '{referent}' has content of its own, but an extend is the same <{tag}> again, and one made with other content would be another; remove the content, or use copy to make a new <{tag}> from '{referent}'"
-    )]
+    #[error("{}", match written {
+        Some(written) => format!("Children written inside an `extend` of a `<{tag}>` would change what it holds, but an extend is the same `<{tag}>` as `{referent}`. To make a new `<{tag}>` from `{referent}` and more, write `<{tag}>{referent}{written}</{tag}>`."),
+        None => format!("this extend of '{referent}' has content of its own, but an extend is the same <{tag}> again, and one made with other content would be another; remove the content, or use copy to make a new <{tag}> from '{referent}'"),
+    })]
     ExtendChildrenChangeContent {
         /// The referent, as written.
         referent: String,
         /// The extend's tag.
         tag: String,
+        /// What is written in it, where it is text and references, which
+        /// a new value may hold beside the referent.
+        written: Option<String>,
     },
     /// An `extend` writes only a `<label>`, a `<shortDescription>` or a
     /// `<description>` that its tag takes no such child for: it can't be
@@ -334,9 +338,7 @@ pub enum Error {
     /// An element's `extend` names a component of another type that the
     /// build cannot make one of the element's type: a conversion REFERENCES-2.2
     /// allows that it does not run yet, or a pair only the build sees.
-    #[error(
-        "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, and this core cannot make one of it yet"
-    )]
+    #[error("{}", not_made_from(referent, referent_type, component_type))]
     ExtendTypeMismatch {
         /// The `extend` reference.
         referent: String,
@@ -597,6 +599,17 @@ pub enum Error {
         /// Its text, as written.
         text: String,
     },
+    /// A side by side's width or margin that is no percentage, a length
+    /// included: read as not written (`sideBySide.widths`, #5284).
+    #[error(
+        "{attr}=\"{text}\" is no percentage: {attr} takes percentages, such as `40%`, so the tag is made as if {attr} were not written"
+    )]
+    BadPercentage {
+        /// The attribute.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+    },
     /// Values depend on each other in a loop, at load or in a later build.
     #[error("Circular dependency involving component '{0}'.")]
     Cycle(String),
@@ -759,7 +772,7 @@ pub enum Error {
         error: Box<Error>,
     },
     /// A `<collect>`'s `componentType` is not a known tag.
-    #[error("<collect> componentType '{0}' is not a known tag")]
+    #[error("{}", collect_type_unknown(.0))]
     BadCollectType(String),
     /// A `<collect>` lacks its `from` reference or its `componentType`.
     #[error("A `<collect>` needs a `from` reference and a `componentType`.")]
@@ -859,7 +872,8 @@ pub enum Error {
     /// reads its children as values (`doenet-e0100`, REFERENCES-1.11): an
     /// input is shown where it is written. The item shows the blank.
     #[error(
-        "This `<{input}>` is an input, which is shown where it is written, but the `<{tag}>` it is written in doesn't show its children. Write the `<{input}>` outside the `<{tag}>` with a name, such as `<{input} name=\"x\"/>`, and put `$x`, its value, in the `<{tag}>`."
+        "This `<{input}>` is an input, which is shown where it is written, but the `<{tag}>` it is written in {}. Write the `<{input}>` outside the `<{tag}>` with a name, such as `<{input} name=\"x\"/>`, and put `$x`, its value, in the `<{tag}>`.",
+        input_unusable(tag).1
     )]
     InputNotShown {
         /// The input's tag.
@@ -870,7 +884,8 @@ pub enum Error {
     /// A `copy` read as a value whose source holds an input (`doenet-e0100`,
     /// REFERENCES-1.11, COPIES-1.1): the input is a new one written there.
     #[error(
-        "This `<{copy_tag} {attribute}>` pastes its source's `<{input}>` here as a new input, which is shown where it is written, but the `<{tag}>` it is in doesn't show its children. To use the input's value there, put a reference to the input, such as `$x` for a `<{input} name=\"x\"/>`, in place of the copy."
+        "This `<{copy_tag} {attribute}>` pastes its source's `<{input}>` here as a new input, which is shown where it is written, but the `<{tag}>` it is in {}. To use the input's value there, put a reference to the input, such as `$x` for a `<{input} name=\"x\"/>`, in place of the copy.",
+        input_unusable(tag).1
     )]
     PastedInputNotShown {
         /// The input's tag.
@@ -1053,8 +1068,9 @@ pub enum Error {
     TooLarge(String),
     /// A graph's minimum and maximum written equal, on axis `x`, `y` or
     /// `both`: no range to draw, an error at the graph, a box in its place
-    /// (graph.crossed-bounds, DIAGNOSTICS-2.1, #4079).
-    #[error("this `<graph>`'s {} equal: there is no range to draw", match *.0 { "x" => "`xMin` and `xMax` are", "y" => "`yMin` and `yMax` are", _ => "`xMin` and `xMax`, and its `yMin` and `yMax`, are" })]
+    /// (graph.crossed-bounds, DIAGNOSTICS-2.1, #4079). Or a
+    /// `<subsetOfRealsInput>`'s ends, for `line`.
+    #[error("{} equal: there is {} to draw", match *.0 { "line" => "this input's `xMin` and `xMax` are", "x" => "this `<graph>`'s `xMin` and `xMax` are", "y" => "this `<graph>`'s `yMin` and `yMax` are", _ => "this `<graph>`'s `xMin` and `xMax`, and its `yMin` and `yMax`, are" }, if *.0 == "line" { "no line" } else { "no range" })]
     GraphBoundsEqual(&'static str),
     /// A build after the load hit an error the load's checks should have caught
     /// (a core bug).
@@ -1380,6 +1396,27 @@ impl std::fmt::Display for Wanted {
     }
 }
 
+/// Why an input in `<tag>` can't be used (`doenet-e0100`,
+/// REFERENCES-1.11): the branch of the catalog entry's `reason`, and its
+/// words. Only an inline choice input's `<choice>` shows none.
+pub(crate) fn input_unusable(tag: &str) -> (&'static str, &'static str) {
+    match tag {
+        "label" | "title" | "shortDescription" => (
+            "names",
+            "names something in a few words, so an input in it has no meaning",
+        ),
+        "ref" => (
+            "link",
+            "is the text of a link, clicked as a whole, so an input in it can't be used",
+        ),
+        "choice" => (
+            "choice",
+            "is a choice of an inline `<choiceInput>`, shown as text in its menu, so it can't show an input",
+        ),
+        _ => ("notShown", "doesn't show its children"),
+    }
+}
+
 /// What [`Error::ChoiceNotConstant`] says, boxed to keep [`enum@Error`] small.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceNotConstant {
@@ -1424,6 +1461,33 @@ fn choice_not_constant(c: &ChoiceNotConstant) -> String {
             "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
         ),
     }
+}
+
+/// Why a `<made>` can't be made from `$referent`, a `<from>`, and what to
+/// write (DIAGNOSTICS-2.3): a group or a paragraph is no kind of value, so
+/// it holds the reference.
+fn not_made_from(referent: &str, from: &str, made: &str) -> String {
+    use crate::components::ComponentType;
+    use crate::components::types::TypeKind;
+    let of = |ty: ComponentType, kind| ty.typing().is_some_and(|t| t.kind == kind);
+    let value = ComponentType::from_tag(from).is_some_and(|t| of(t, TypeKind::Value));
+    let holds = match ComponentType::from_tag(made) {
+        Some(ty) if ty.plays(crate::components::Role::Group) => {
+            format!(" To put it in a group, write `<{made}>${referent}</{made}>`.")
+        }
+        Some(ty) if value && crate::components::has_no_place_in_a_graph(ty) => {
+            format!(" To show it in one, write `<{made}>${referent}</{made}>`.")
+        }
+        Some(ty) if of(ty, TypeKind::Content) => String::new(),
+        _ => {
+            return format!(
+                "cannot extend a <{from}> (extend=\"${referent}\") as a <{made}>: a <{from}> is not a <{made}>, and this core cannot make one of it yet"
+            );
+        }
+    };
+    format!(
+        "A `<{made}>` can't be made from `${referent}`, a `<{from}>`: a `<{from}>` keeps its kind when a tag is made from it.{holds} To show it as it is, write `${referent}`."
+    )
 }
 
 /// Reference `written` before its last index.
@@ -1487,6 +1551,21 @@ fn names_nothing(name: &str, prop: &str) -> String {
         format!(", so `${name}.{prop}` names nothing")
     } else {
         String::new()
+    }
+}
+
+/// The tag meant by `written`, no type a collect gathers.
+pub(crate) fn collect_type_meant(written: &str) -> Option<&'static str> {
+    written.eq_ignore_ascii_case("integer").then_some("number")
+}
+
+/// The message of [`Error::BadCollectType`] for `written`.
+fn collect_type_unknown(written: &str) -> String {
+    match collect_type_meant(written) {
+        Some(meant) => format!(
+            "A `<collect>` gathers no `{written}`s: write `componentType=\"{meant}\"`. Integers, numbers and maths are one type."
+        ),
+        None => format!("<collect> componentType '{written}' is not a known tag"),
     }
 }
 

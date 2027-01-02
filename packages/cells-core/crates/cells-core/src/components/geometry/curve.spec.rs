@@ -346,12 +346,12 @@ spec! {
         expect { "t.value" = "(1, 1) (1, 1) (1, 1) (1, 0) 2" }
     }
 
-    case "a pointNumber a reader decides is refused" {
+    case "a pointNumber a reader decides is followed" {
         doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
-                  <graph><curve through="(1,2) (3,4)"><bezierControls><controlVectors name="v" pointNumber="$n">(1,0)</controlVectors></bezierControls></curve>
-                  <curve through="(1,2) (3,4)"><bezierControls><controlVectors pointNumber="$n">(1,0)</controlVectors></bezierControls></curve></graph>"#;
-        diagnostics["cells-unsupported", "cells-unsupported"]
-        expect { "n.value" = 2 }
+                  <graph><curve name="c" through="(1,2) (3,4)"><bezierControls><controlVectors name="v" pointNumber="$n">(1,0)</controlVectors></bezierControls></curve>
+                  <curve through="(1,2) (3,4)"><bezierControls><controlVectors pointNumber="$n">(1,0)</controlVectors></bezierControls></curve></graph>
+                  <text name="t">$c.controlVectors[2][1] $v.pointNumber</text>"#;
+        expect { "t.value" = "(1, 0) 2" }
     }
 
     // Its form and its tension from other values (#3010): each as if it

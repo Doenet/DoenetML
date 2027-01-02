@@ -6,6 +6,7 @@ import { useGraphObjects } from "./jsxgraph/use-graph-objects";
 import { look } from "./jsxgraph/look";
 import type { StyleProps } from "./jsxgraph/style";
 import {
+    EvaluatedDefinition,
     FieldData,
     FieldDefinition,
     FieldSampling,
@@ -20,7 +21,7 @@ type FieldData_ = {
         haveFunction: boolean;
         /** The field's function, one definition per output: a slope
          * field's one, a vector field's two. */
-        fDefinitions: FieldDefinition[];
+        fDefinitions: (FieldDefinition | EvaluatedDefinition)[];
         dx: number;
         dy: number;
         xoffset: number;
@@ -79,7 +80,7 @@ export const FieldInGraph: BasicComponent<FieldData_> = ({ node }) => {
         (curve as unknown as { fullUpdate(): void }).fullUpdate();
     };
 
-    useGraphObjects(board, props, {
+    const anchor = useGraphObjects(board, props, {
         ready: (p) => p.haveFunction && Array.isArray(p.fDefinitions),
         create: (board) => {
             const curve: JSG.Curve = board.create("curve", [[], []], {
@@ -112,7 +113,8 @@ export const FieldInGraph: BasicComponent<FieldData_> = ({ node }) => {
             curveRef.current = null;
         };
     }, [board]);
-    return null;
+    // Its anchor: the board draws the rest.
+    return <span ref={anchor} />;
 };
 
 /** The marks for the board's current view. */

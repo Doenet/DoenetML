@@ -267,18 +267,6 @@ steps:
     - { do: setBoolean, name: b2, value: false, expect: {} }
     - { do: setBoolean, name: b3, value: false, expect: { showsOf: [{ name: p, shows: "4 5 6|x y z|false false false" }] } }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "bound to a blank, or an error"
-        fails:
-            - 'after the load: p shows'
-            - 'no warning at "bindValueTo=\"\""'
-            - 'no warning at "bindValueTo=\"$e\""'
-            - 'unexpected error cells-bad-attribute-value at "bindValueTo=\"\""'
-            - 'unexpected error doenet-w0203 at "$e"'
-            - 'unexpected error cells-no-default-prop at "<textInput name=\"t2\" prefill=\"a\" bindValueTo=\"$e\"/>"'
-            - 'unexpected error cells-no-default-prop at "<textInput name=\"t3\" prefill=\"a\">$e</textInput>"'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
     js:
         ref: "#5970"
         reason: "the prefill isn't used, a boolean input's included, and no warning"
@@ -306,15 +294,6 @@ steps:
     - { do: typeMath, name: m1, value: "8", expect: { showsOf: [{ name: p, shows: 8 8|8 }] } }
     - { do: setBoolean, name: c, value: false, expect: { showsOf: [{ name: p, shows: 5 6|8 }] } }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "bound to a blank while nothing is shown"
-        fails:
-            - 'after the load: p shows'
-            - 'no info at "bindValueTo=\"$cc\""'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 5 (setBoolean): p shows'
     js:
         ref: "#5970, #3949"
         reason: "the prefill isn't used, and the entry is lost once the conditional has shown something; no info"
@@ -831,13 +810,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949, #3178"
-        reason: "no info at load where a reader could cause it, and no warning at an input that can never write"
-        fails:
-            - 'no info at "radians=\"$r\""'
-            - 'no info at "degrees=\"$d\""'
-            - 'no warning at "<mathInput name=\"i5\" bindValueTo=\"$t\"/>"'
-    cells:
-        ref: "#5180, #3178"
         reason: "no info at load where a reader could cause it, and no warning at an input that can never write"
         fails:
             - 'no info at "radians=\"$r\""'
@@ -1936,22 +1908,12 @@ expectedFailures:
             - 'no info at "$m2"'
     cells:
         ref: "#4273, #5180"
-        reason: "an input bound to a list of a conditional, named or written there, doesn't write to the list its case shows; a list in a conditional in a list takes no other count; no info at load where a reader could cause it"
+        reason: "a list written in a conditional in a list takes no other count"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
             - "after step 9 (typeMath): shows"
             - "after step 10 (typeMath): shows"
             - "after step 11 (reload): shows"
             - "after step 12 (typeMath): shows"
-            - "after step 13 (typeMath): shows"
-            - "after step 14 (typeMath): shows"
 ```
 
 ```yaml case
@@ -6611,11 +6573,6 @@ expectedFailures:
         reason: "no warning at the binding of a formula with nothing to write"
         fails:
             - 'no warning at "<mathInput name=\"ei\"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding of a formula with nothing to write"
-        fails:
-            - 'no warning at "<mathInput name=\"ei\"'
 ```
 
 ```yaml case
@@ -6774,13 +6731,6 @@ steps:
     - { do: typeMath, name: mi, value: "(5,7)", expect: { showsOf: [{ name: p, shows: '5 (5, 7)|1 (1, \frac{1}{2})|1 (1, \frac{1}{2})' }] } }
     - { do: typeMath, name: ki, value: "(6,8)", expect: { showsOf: [{ name: p, shows: '5 (5, 7)|6 (6, 8)|1 (1, \frac{1}{2})' }] } }
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: '5 (5, 7)|6 (6, 8)|3 (3, 4)' }] } }
-expectedFailures:
-    cells:
-        ref: "#5597"
-        reason: "typing into the LaTeX one snaps back"
-        fails:
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 3 (drag): p shows'
 ```
 
 ```yaml case
@@ -6833,11 +6783,6 @@ expectedFailures:
             - 'after step 1 (typeText): ti shows'
             - 'after step 2 (typeText): p shows'
             - 'after step 2 (typeText): ti shows'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding that can never write"
-        fails:
-            - 'no warning at "<textInput name=\"ti\">$t</textInput>"'
 ```
 
 ```yaml case
@@ -7323,11 +7268,6 @@ expectedFailures:
         reason: "no warning at a binding that can never write"
         fails:
             - 'no warning at "<mathInput name=\"mi\"><math name=\"m\">($e) + x</math></mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding that can never write, where a list has no items"
-        fails:
-            - 'no warning at "<mathInput name=\"mi\"><math name=\"m\">($e) + x</math></mathInput>"'
 ```
 
 ```yaml case
@@ -7393,14 +7333,6 @@ expectedFailures:
         fails:
             - "after step 1 (setBoolean): shows"
             - "after step 2 (setBoolean): shows"
-    cells:
-        ref: "#3208"
-        reason: "neither runs backward: the input snaps back, with a warning"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
-            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"ai\">$x</booleanInput>"'
-            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$y</booleanInput>"'
 ```
 
 ```yaml case
@@ -7415,12 +7347,6 @@ expectedFailures:
         reason: "the input snaps back"
         fails:
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3208"
-        reason: "the input snaps back, with a warning"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>"'
 ```
 
 ```yaml case
@@ -7431,11 +7357,6 @@ steps:
     - { do: setBoolean, name: bi, value: true, expect: { shows: "true true [true]" } }
 expectedFailures:
     js:
-        ref: "#3208"
-        reason: "the input snaps back"
-        fails:
-            - "after step 1 (setBoolean): shows"
-    cells:
         ref: "#3208"
         reason: "the input snaps back"
         fails:
@@ -8140,12 +8061,6 @@ expect: { references: [{ ref: $r.through, value: "(1,2)" }] }
 steps:
     - { do: drag, name: r, to: [[1, 1], [2, 4]], expect: { references: [{ ref: $r.through, value: "(1,2)" }, { ref: $r.endpoint, value: "(x,0)" }] } }
     - { do: drag, name: c, to: [3, 3], expect: { references: [{ ref: "$c.throughPoints[1]", value: "(1,2)" }, { ref: $c.center, value: "(x,0)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5438"
-        reason: "the ray's other point moves"
-        fails:
-            - "after step 1 (drag): $r.through"
 ```
 
 ```yaml case
@@ -9904,11 +9819,6 @@ expectedFailures:
         reason: "n takes 3.7 and keeps it; the slider snaps only what it shows"
         fails:
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#3220"
-        reason: "n takes 3.7 and keeps it; a request names the value written, not which of the inputs bound to it was typed in, which decides whether the slider snaps it"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -10145,15 +10055,6 @@ expect: { renders: { r: { vertices: [[1, 1.5], [2, 1.5], [2, 4.5], [1, 4.5]] } }
 steps:
     - { do: drag, name: r, part: 3, to: [4, 6], expect: { renders: { r: { vertices: [[1, 1.5], [4, 1.5], [4, 4.5], [1, 4.5]] } }, showsOf: [{ name: p, shows: "3" }] } }
     - { do: drag, name: r, part: 1, to: [0, 2], expect: { renders: { r: { vertices: [[0, 2], [4, 2], [4, 6], [0, 6]] } }, showsOf: [{ name: p, shows: "4" }] } }
-expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "the height is written before the corner"
-        fails:
-            - 'after step 1 (drag): p shows'
-            - 'after step 1 (drag): renders r: vertices'
-            - 'after step 2 (drag): p shows'
-            - 'after step 2 (drag): renders r: vertices'
 ```
 
 ### INTERACTION-2.5: an object is attracted when its distance is at most the threshold
@@ -11384,12 +11285,6 @@ expectedFailures:
             - "after step 1 (drag): q shows"
             - "after step 2 (drag): q shows"
             - "after step 3 (drag): r shows"
-    cells:
-        ref: "#5697"
-        reason: "an empty threshold of an attractToAngles attracts nothing, with no warning"
-        fails:
-            - "after the load: p shows"
-            - 'no warning at "threshold=\"\""'
 ```
 
 ```yaml case

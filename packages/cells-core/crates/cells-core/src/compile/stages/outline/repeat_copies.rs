@@ -92,6 +92,14 @@ impl Outlining<'_> {
         let p = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, scope, m)
             .ok();
+        // A sequence that is all an iteration holds (`$r[$n]`) is that one,
+        // as by its name (#3794).
+        let p = p.map(|p| match self.ar.refs[p.index()].steps.last() {
+            Some(Step::Iter(ip)) if ip.is_dynamic() => {
+                Reader::new(self.dast, &self.settled).sequence_of_an_iteration(&mut self.ar, t, p)
+            }
+            _ => p,
+        });
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
@@ -108,7 +116,13 @@ impl Outlining<'_> {
             let (rt, re) = if has_index {
                 self.rd()
                     .one_option_target(&self.ar, p)
-                    .or_else(|| self.in_made_iteration(t, p))?
+                    .or_else(|| self.in_made_iteration(t, p))
+                    // A sequence's items are as many as there are now,
+                    // whichever iteration the index names.
+                    .or_else(|| {
+                        self.repeat_in_iteration(t, p)
+                            .filter(|&(rt, re)| self.derived(rt, re))
+                    })?
             } else {
                 self.rd().static_target(&self.ar, t, p)?
             };
@@ -146,6 +160,10 @@ impl Outlining<'_> {
                 self.ar.truncate_refs(n);
                 return None;
             }
+        }
+        if has_index {
+            let rd = Reader::new(self.dast, &self.settled);
+            rd.info_index_from_input(&mut self.ar, t, scope, p, m);
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
         self.work.to_plan.push((t, e));
@@ -373,6 +391,18 @@ impl Outlining<'_> {
         })
     }
 
+    /// Whether element `e` of template `t`, with no name, is all that a
+    /// `<group>` named in `names` holds, or a group all of that one holds:
+    /// the group stands for it (LISTS-2.4, #4896).
+    fn alone_in_a_group_named(&self, t: TemplateId, e: ElemId, names: &HashSet<StrId>) -> bool {
+        let elems = &self.outlined(t).elems;
+        elems[e.index()].name == StrId::NONE
+            && ElemId::below(elems.len()).any(|g| {
+                names.contains(&elems[g.index()].name)
+                    && self.rd().stands_in_element(t, g) == Some(e)
+            })
+    }
+
     /// The element [`Self::wrap_indexed_refs`] makes for `$ref` child `id`
     /// of template `t`, or None where it makes none.
     fn indexed_ref(
@@ -393,9 +423,11 @@ impl Outlining<'_> {
             || self.boxes.prior.contains(&m)
             || !matches!(of.body, Body::Repeat { .. } | Body::Choice(_))
             || !(indexed
-                || (in_a_function || whole.contains(&of.name))
-                    && matches!(of.body, Body::Choice(c)
-                        if self.settled.choices[c.index()].reactive))
+                || matches!(of.body, Body::Choice(c)
+                    if self.settled.choices[c.index()].reactive)
+                    && (in_a_function
+                        || whole.contains(&of.name)
+                        || self.alone_in_a_group_named(pt, pe, whole)))
             || self
                 .outlined(t)
                 .sites
@@ -571,7 +603,7 @@ impl Outlining<'_> {
     /// Whether element `e` of template `t` is a repeat a copy rebuilds: one
     /// with a body written in its DoenetML, written or itself rebuilt, and
     /// not boxed.
-    fn rebuilds(&self, t: TemplateId, e: ElemId) -> bool {
+    pub(super) fn rebuilds(&self, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
         // Written, or rebuilt from what is written (a repeat in a copy
@@ -595,15 +627,20 @@ impl Outlining<'_> {
             && !self.tables[t.index()].is_box(e)
     }
 
+    /// Give `<functionIterates>` `e` of template `t` its body: one hidden
+    /// tuple per iteration, planned with the element
+    /// (`plan_function_iterates`); it is element 0 of the body.
+    pub(super) fn add_iterates_body(&mut self, t: TemplateId, e: ElemId) {
+        let sub = self.push_template(Some((t, e)));
+        let it = self.add_synthetic(sub, Role::Item.ty(), StrId::NONE);
+        self.outlined_mut(sub).children = vec![Child::Elem(it)];
+        self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
+    }
+
     /// The repeat node element `e` of template `t` is built from: its
     /// source when it is rebuilt, else its own.
     pub(super) fn source_node(&self, t: TemplateId, e: ElemId) -> NodeId {
-        let el = &self.outlined(t).elems[e.index()];
-        if el.source() != NodeId::NONE {
-            el.source()
-        } else {
-            el.node
-        }
+        self.outlined(t).elems[e.index()].made_from()
     }
 
     /// Give copy `e` of template `t` its body: the referent's children
@@ -687,7 +724,7 @@ impl Outlining<'_> {
                             .resolve_prop(d.strings.get(path[1]))
                             .is_some()
                 };
-                Reader::new(d, &self.settled)
+                let p = Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, name_scope, m)
                     .map_err(|e| {
                         if (past_choice || of_a_pick)
@@ -722,7 +759,17 @@ impl Outlining<'_> {
                         } else {
                             not_a_repeat()
                         }
-                    })?
+                    })?;
+                // In an iteration an input names (`$outer[$k].inner`), there
+                // may be none (DIAGNOSTICS-2.9, #5180).
+                Reader::new(d, &self.settled).info_index_from_input(
+                    &mut self.ar,
+                    t,
+                    name_scope,
+                    p,
+                    m,
+                );
+                p
             }
         };
         let plan = &self.ar.refs[p.index()];
@@ -1173,7 +1220,11 @@ pub(super) fn extend_changes_content(
             mark: m,
             error: Box::new(Error::UnknownName(d.macro_display(m))),
         }));
-        errors.push(Error::ExtendChildrenChangeContent { referent, tag });
+        errors.push(Error::ExtendChildrenChangeContent {
+            referent,
+            tag,
+            written: None,
+        });
     }
     match errors.len() {
         0 => Ok(()),

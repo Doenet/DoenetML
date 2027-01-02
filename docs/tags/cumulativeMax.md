@@ -47,11 +47,6 @@ expectedFailures:
         reason: "exact values are left unevaluated"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4236"
-        reason: "exact values are left unevaluated"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -66,11 +61,6 @@ doenetML: <p><cumulativeMax>3 1 x</cumulativeMax></p>
 expect: { shows: "3, 3, \\operatorname{max}( 3, 1, x )" }
 expectedFailures:
     js:
-        ref: "#4236"
-        reason: "they are left unevaluated too"
-        fails:
-            - 'after the load: shows'
-    cells:
         ref: "#4236"
         reason: "they are left unevaluated too"
         fails:

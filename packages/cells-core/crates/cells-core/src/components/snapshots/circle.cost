@@ -6,8 +6,8 @@ the graph controls' radius field: a request on the radius: cells 26 · essential
 the radius field of a circle through two points: cells 30 · essential 8 · constant 19 · instrs 1 · components 5
 center from a point, radius from an input: cells 50 · essential 19 · constant 22 · instrs 9 · components 7
 center and a through point: cells 42 · essential 14 · constant 22 · instrs 4 · components 6
-one through point: the circle sits on it: cells 39 · essential 13 · constant 21 · instrs 5 · components 4
-one through point and a radius: cells 27 · essential 7 · constant 18 · instrs 2 · components 3
+one through point: the circle sits on it: cells 40 · essential 13 · constant 21 · instrs 5 · components 4
+one through point and a radius: cells 28 · essential 7 · constant 18 · instrs 2 · components 3
 two through points: cells 30 · essential 8 · constant 19 · instrs 1 · components 5
 two through points and a radius: the center on the left of p1 to p2: cells 31 · essential 9 · constant 19 · instrs 2 · components 5
 three through points: dragged rigidly, scaled about the center: cells 44 · essential 16 · constant 22 · instrs 4 · components 7

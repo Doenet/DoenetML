@@ -13,3 +13,5 @@ a label child: cells 19 · essential 2 · constant 12 · instrs 5 · components 
 in a math, it is its subset: cells 28 · essential 4 · constant 12 · instrs 12 · components 5
 a prefill written empty is read as not written, with a warning: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
 a prefill that is no set, and an end that is no number, read as not written: cells 47 · essential 10 · constant 12 · instrs 25 · components 6
+reversed ends, and a point held between them: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
+ends a reader could reverse: cells 32 · essential 9 · constant 14 · instrs 9 · components 3

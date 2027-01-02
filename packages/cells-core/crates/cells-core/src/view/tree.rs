@@ -68,7 +68,7 @@ impl View {
             doc,
             self.ids.clone(),
             self.html_id_of.clone(),
-            self.words.clone(),
+            self.words_at(doc, c),
         );
         r.shows_correctness = self.flags.show_correctness;
         r.in_graph = in_graph;
@@ -80,7 +80,8 @@ impl View {
             let found = self
                 .diagnostics
                 .iter()
-                .position(|d| d.kind == DiagnosticKind::Error && d.node == Some(node));
+                .position(|d| d.kind == DiagnosticKind::Error && d.node == Some(node))
+                .or_else(|| doc.error_inside(node));
             let message = found.map(|i| self.diagnostics[i].message.clone());
             // A box made for a parser error keeps its children and shows
             // them (ADR 0096). One with no error of its own shows no
@@ -321,7 +322,13 @@ impl View {
             {
                 continue;
             }
-            if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {
+            // A group, a repeat, a selection or a conditional is looked
+            // through: what it puts in the list is filtered the same way
+            // (#5633).
+            if as_list
+                && !matches!(child, Child::Component(k) if is_list_item(doc, k)
+                    || doc.component_type(k).structure_kind().is_some())
+            {
                 continue;
             }
             // A graph draws no slider, which keeps its value, nor text, a
@@ -331,7 +338,7 @@ impl View {
                 && match child {
                     Child::Component(k) => {
                         is_tag(doc, k, "slider")
-                            || crate::components::has_no_place_in_a_graph(doc.component_type(k))
+                            || crate::components::not_drawn_in_a_graph(doc.component_type(k))
                     }
                     Child::Text(text) => !text.trim().is_empty(),
                 }
@@ -599,7 +606,9 @@ impl View {
             out.push(element_ref(id));
             return;
         }
-        if is(ty, TRANSPARENT)
+        let transparent =
+            is(ty, TRANSPARENT) || doc.checks_nothing(k) && r.num(k, "handGraded") == 0.0;
+        if transparent
             && !feedback
             && !(tag == "label" && (graph_label || labels_nothing(doc, owner)))
         {
@@ -626,9 +635,116 @@ impl View {
             out.push(ApiChild::Text(doc.rendered_text(k)));
             return;
         }
+        if !child_in_graph(doc, owner, r.in_graph)
+            && !in_a_label(doc, k)
+            && self.feedback_boxes(r, k, out)
+        {
+            return;
+        }
+        if self.each_response(r, k, out) {
+            return;
+        }
         if let Some(id) = self.id_of(k) {
             out.push(element_ref(id));
         }
+    }
+
+    /// A reference to a feedback or to several (`$w.feedback`,
+    /// `$a.feedbacks`), into `out`: a box for each one given, as a
+    /// `<feedback>` is drawn, and nothing while none of several is (#5936).
+    /// Returns false for any other reference, and for a single feedback not
+    /// given, which is drawn as its blank. The boxes are of no component, so
+    /// their ids are kept by the reference's and their place.
+    fn feedback_boxes(&mut self, r: &mut Reader<'_>, k: CompIdx, out: &mut Vec<ApiChild>) -> bool {
+        let doc = r.doc;
+        let written = doc.components.dast_node[k.index()] != crate::dast::NodeId::NONE;
+        let (false, Some(name), Some(of)) =
+            (written, doc.components.prop_of.get(&k), self.id_of(k))
+        else {
+            return false;
+        };
+        if doc.component_type(k).tag() != "text"
+            || !crate::components::derived::is_feedback_prop(name)
+        {
+            return false;
+        }
+        // One not given is the blank, as any value a reader decides.
+        if r.missing(k, "value") {
+            return false;
+        }
+        let shown = r.text(k, "value");
+        // Several are told apart by the entries their text joins.
+        let entries = (name == "feedbacks")
+            .then(|| doc.components.settings_from.get(&k).copied())
+            .flatten()
+            .filter(|&a| prop_cell(doc, a, "feedbackEntries").is_some())
+            .filter(|&a| !r.missing(a, "feedbackEntries"))
+            .map(|a| r.text(a, "feedbackEntries"))
+            .filter(|t| !t.is_empty());
+        let texts = entries.as_deref().unwrap_or(&shown);
+        let sep = crate::program::texts::Sep::Entries.as_str();
+        for (i, text) in texts.split(sep).filter(|t| !t.is_empty()).enumerate() {
+            let heading = r.word("feedback", "Feedback");
+            out.push(self.made_element(
+                format!("feedback:{of}:{i}"),
+                "feedback",
+                dast_node_of(doc, k),
+                super::elements::props([("heading", heading.into())]),
+                vec![ApiChild::Text(text.to_string())],
+            ));
+        }
+        true
+    }
+
+    /// An element of no component, of type `tag`, whose id is kept by `key`.
+    fn made_element(
+        &mut self,
+        key: String,
+        tag: &str,
+        node: Option<u32>,
+        properties: Props,
+        children: Vec<ApiChild>,
+    ) -> ApiChild {
+        let id = self.id_for_key(key);
+        let element = Element::Component {
+            id,
+            html_id: Some(format!("_id_{id}")),
+            node,
+            properties,
+            editable_properties: Vec::new(),
+            children,
+            component_type: tag.to_string(),
+        };
+        if self.sent.get(&id) != Some(&element) {
+            self.note_before(id);
+            self.sent.insert(id, element);
+        }
+        element_ref(id)
+    }
+
+    /// A reference to an answer's whole record of several responses
+    /// (`$a.currentResponses`), into `out`: each drawn as what it is, a
+    /// math typeset (TYPES-2.2), and a comma between. Returns false for any
+    /// other reference, and for a record showing nothing.
+    fn each_response(&mut self, r: &mut Reader<'_>, k: CompIdx, out: &mut Vec<ApiChild>) -> bool {
+        let doc = r.doc;
+        let (Some(entries), Some(of)) = (super::submission::record_entries(r, k), self.id_of(k))
+        else {
+            return false;
+        };
+        for (i, (tag, properties)) in entries.into_iter().enumerate() {
+            if i > 0 {
+                out.push(ApiChild::Text(", ".into()));
+            }
+            out.push(self.made_element(
+                format!("response:{of}:{i}"),
+                tag,
+                dast_node_of(doc, k),
+                properties,
+                Vec::new(),
+            ));
+        }
+        true
     }
 
     /// The children of `k` in the order it shows them: a `<sort>` or
@@ -721,7 +837,13 @@ impl View {
         let mut items: Vec<Vec<ApiChild>> = Vec::new();
         // Empty spans before the first item.
         let mut lead: Vec<ApiChild> = Vec::new();
-        let children = self.in_order(r, k);
+        let children = match doc
+            .component_type(k)
+            .plays(crate::components::Role::ItemList)
+        {
+            true => doc.listed_children(k),
+            false => self.in_order(r, k),
+        };
         // Where each iteration's children are a run of the same length,
         // text included, each run is one item, as the core's text has it
         // (`iteration_chunks`): text has no scope of its own.
@@ -933,7 +1055,7 @@ impl View {
 /// The length of each iteration's run of children, when every
 /// iteration's children (text and components) are one run of the same
 /// length, in order: the core's `iteration_chunks`. None otherwise.
-fn iteration_chunks(doc: &Document, children: &[Child<'_>]) -> Option<usize> {
+pub(super) fn iteration_chunks(doc: &Document, children: &[Child<'_>]) -> Option<usize> {
     let scope_of = |ch: &Child<'_>| match ch {
         Child::Component(c) => Some(doc.components.scope[c.index()]),
         Child::Text(_) => None,

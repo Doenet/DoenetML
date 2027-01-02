@@ -227,7 +227,7 @@ spec! {
         doenet r#"<graph name="g">
                     <point name="a">(1,2)</point><point name="b">(4,7)</point>
                     <line name="l" through="$a $b"/>
-                    <list type="point" extend="$l.points" name="Ps"/>
+                    <list extend="$l.points" name="Ps"/>
                   </graph>"#;
         expect { "l.slope" = 5.0 / 3.0, "l.yIntercept" = 1.0 / 3.0, "l.xIntercept" = -0.2 }
         // A drag of one of the line's own points moves that point only.

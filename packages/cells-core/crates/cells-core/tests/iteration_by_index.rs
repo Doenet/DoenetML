@@ -75,18 +75,19 @@ fn a_group_of_a_shuffle_s_item_is_the_one_it_puts_there() {
 
 /// A bare `$r[$n]` whose iterations hold a list of values shows the
 /// iteration the index names, as a group extending it does; while it
-/// names none it shows nothing (#3794).
+/// names none it is a blank, and the info is there beside text too (#3794).
 #[test]
 fn a_bare_reference_to_an_iteration_by_an_index_follows_it() {
     let mut doc = load(
-        r#"<mathInput name="n" prefill="2"/><repeat name="r" for="1 2" valueName="v"><sequence from="1" to="$v"/></repeat><p name="pr">$r[$n]</p>"#,
+        r#"<mathInput name="n" prefill="2"/><repeat name="r" for="1 2" valueName="v"><sequence from="1" to="$v"/></repeat><p name="pr">$r[$n]</p><p name="pt">|$r[$n]</p>"#,
     )
     .unwrap();
-    assert_eq!(codes(&doc), ["doenet-i0054"]);
+    assert_eq!(codes(&doc), ["doenet-i0054", "doenet-i0054"]);
     assert_eq!(text(&doc, "pr"), "1, 2");
-    for (typed, shows) in [("1", "1"), ("3", ""), ("2", "1, 2")] {
+    for (typed, shows) in [("1", "1"), ("3", "＿"), ("2", "1, 2")] {
         type_into(&mut doc, "n", typed);
         assert_eq!(text(&doc, "pr"), shows, "n = {typed}");
+        assert_eq!(text(&doc, "pt"), format!("|{shows}"), "n = {typed}");
     }
 }
 

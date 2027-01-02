@@ -79,7 +79,7 @@ component! {
     // A point constrained to it goes to its nearest point (ADR 0100).
     constrain_target { ports: [a, b, c], shape: Parabola }
     attributes {
-        through: PlanarPoints,
+        through: PlanarPoints(3),
         vertex: Point,
         draggable: Flag(true),
         // Read back as written (their echoes); drawn as a function's
@@ -154,7 +154,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // (parabola.vertex, DIAGNOSTICS-2.1, #5247). They stay its through
     // points, which a reader can still name and move.
     let most = if vertex.is_some() { 1 } else { 3 };
-    if through.len() > most {
+    // Points of a repeat whose count a value gives, each there or not.
+    let live = (through.iter()).any(|p| matches!(p, GivenPoint::Iteration(_)));
+    if through.len() > most && !live {
         let message = if vertex.is_some() {
             format!(
                 "A `<parabola>` with a vertex goes through one more point, and this one is given {}: only the first is used.",
@@ -232,8 +234,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             None => {}
         }
-        for p in &through_ports[..used] {
-            args.extend(*p);
+        if live {
+            let own = match args[1..] {
+                [x, y] => [x, y],
+                _ => [0, 1].map(|_| wiring.hidden(Source::constant(0.0))),
+            };
+            args.extend(points_there(ctx, &mut wiring, &through, used, own)?);
+        } else {
+            args.extend(through_ports[..used].iter().flatten());
         }
         let op = VecOp::Parabola {
             through: byte(used),
@@ -281,6 +289,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         equation,
     });
     Ok(wiring)
+}
+
+/// The first `used` of `through`, one that isn't there at one that is, or at
+/// `own` where none is: points that coincide count once.
+fn points_there(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    through: &[GivenPoint],
+    used: usize,
+    own: [Port; 2],
+) -> Result<Vec<Port>> {
+    let mut points: Vec<[Port; 2]> = wiring.items().take(used).collect();
+    let mut picks = Vec::with_capacity(used);
+    for p in &through[..used] {
+        picks.push(match p {
+            GivenPoint::Iteration(r) => Some(super::line::pick_of_iteration(ctx, wiring, *r)?),
+            _ => None,
+        });
+    }
+    let mut or = |k: usize, other: [Port; 2], p: [Port; 2]| match picks[k] {
+        Some(pick) => [0, 1].map(|j| wiring.hidden(super::line::or_given(pick, other[j], p[j]))),
+        None => p,
+    };
+    points[0] = (0..used).rev().fold(own, |at, k| or(k, at, points[k]));
+    for k in 1..used {
+        points[k] = or(k, points[k - 1], points[k]);
+    }
+    Ok(points.into_iter().flatten().collect())
 }
 
 #[cfg(all(test, feature = "testing"))]

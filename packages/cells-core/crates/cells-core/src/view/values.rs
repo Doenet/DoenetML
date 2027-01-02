@@ -139,6 +139,25 @@ const NUMBER_TYPES: &[&str] = &[
     "convertSetToList",
 ];
 
+/// The text of the `<latex>` `c` that holds text alone, or nothing, where a
+/// change may have been made to it: None for any other component, and where
+/// the load keeps no value of it, which is then as written (#5506).
+pub(crate) fn changed_latex(r: &mut Reader<'_>, c: CompIdx) -> Option<String> {
+    let doc = r.doc;
+    if doc.component_type(c).tag() != "latex" {
+        return None;
+    }
+    let mut written = doc.children(c);
+    if !matches!(
+        (written.next(), written.next()),
+        (Some(Child::Text(_)) | None, None)
+    ) {
+        return None;
+    }
+    r.kept_prop(c, "value")?;
+    Some(r.text(c, "value").trim().to_string())
+}
+
 impl Reader<'_> {
     /// The number-display settings of `c` (ADR 0071, ADR 0107), the cells
     /// the core read for them recorded.
@@ -326,7 +345,8 @@ impl Reader<'_> {
             return super::math::displayed_held_latex(self, c, cell);
         }
         if matches!(tag, "function" | "piecewiseFunction" | "derivative") {
-            let Some(cell) = prop_cell(doc, c, "expr") else {
+            let drawn = prop_cell(doc, c, "drawn").or_else(|| prop_cell(doc, c, "expr"));
+            let Some(cell) = drawn else {
                 return BLANK.into();
             };
             if self.cell(cell).is_nan() {
@@ -366,8 +386,9 @@ impl Reader<'_> {
         if matches!(tag, "pluralize" | "intComma" | "text" | "textInput") {
             return self.text(c, "value");
         }
-        // A boolean goes in as its value, `true` or `false` (#4030).
-        if tag == "boolean" && prop_cell(doc, c, "value").is_some() {
+        // A boolean goes in as its value, `true` or `false`, and so does a
+        // boolean input (#4030).
+        if matches!(tag, "boolean" | "booleanInput") && prop_cell(doc, c, "value").is_some() {
             if self.missing(c, "value") {
                 return BLANK.into();
             }
@@ -407,30 +428,13 @@ impl Reader<'_> {
     /// two values side by side a space apart.
     pub(crate) fn children_latex(&mut self, c: CompIdx, separator: &str) -> String {
         let doc = self.doc;
+        // A `<latex>` written to since holds its text, not the one it is
+        // written with (#5506).
+        if let Some(text) = changed_latex(self, c) {
+            return text;
+        }
         if separator == " " {
-            let mut out = String::new();
-            let mut after_value = false;
-            for child in doc.children(c) {
-                match child {
-                    Child::Text(t) => {
-                        out.push_str(t);
-                        after_value = false;
-                    }
-                    Child::Component(k) => {
-                        let latex = self.child_latex(k);
-                        let latex = latex.trim();
-                        if latex.is_empty() {
-                            continue;
-                        }
-                        if after_value {
-                            out.push(' ');
-                        }
-                        out.push_str(latex);
-                        after_value = true;
-                    }
-                }
-            }
-            return out.trim().to_string();
+            return self.pieces_latex(doc.children(c));
         }
         // A capped list's rows past its live length are none of its items
         // (ADR 0041 decision 2, ADR 0129): `<m>$l</m>`, `<m>$ci</m>`.
@@ -440,16 +444,45 @@ impl Reader<'_> {
             .and_then(|pi| doc.comp_cells(c).get(pi).copied())
             .map_or(usize::MAX, |cell| self.cell(cell).max(0.0) as usize);
         let children = super::tree::components_in_order(self, c, doc.children(c).collect());
-        let pieces: Vec<String> = children
-            .into_iter()
-            .take(live)
-            .map(|child| match child {
-                Child::Text(t) => t.trim().to_string(),
-                Child::Component(k) => self.child_latex(k).trim().to_string(),
-            })
+        // An iteration or a pick is one item, whatever it holds
+        // (LISTS-1.1), as in text.
+        let by_scope = is(doc.component_type(c), super::kinds::PER_SCOPE);
+        let chunk = (by_scope.then(|| super::tree::iteration_chunks(doc, &children)))
+            .flatten()
+            .unwrap_or(1);
+        let pieces: Vec<String> = (children.chunks(chunk).take(live))
+            .map(|item| self.pieces_latex(item.iter().copied()))
             .filter(|p| !p.is_empty())
             .collect();
         pieces.join(separator)
+    }
+
+    /// The LaTeX of `children` in a row: a text as written, a space between
+    /// two values side by side.
+    fn pieces_latex<'c>(&mut self, children: impl IntoIterator<Item = Child<'c>>) -> String {
+        let mut out = String::new();
+        let mut after_value = false;
+        for child in children {
+            match child {
+                Child::Text(t) => {
+                    out.push_str(t);
+                    after_value = false;
+                }
+                Child::Component(k) => {
+                    let latex = self.child_latex(k);
+                    let latex = latex.trim();
+                    if latex.is_empty() {
+                        continue;
+                    }
+                    if after_value {
+                        out.push(' ');
+                    }
+                    out.push_str(latex);
+                    after_value = true;
+                }
+            }
+        }
+        out.trim().to_string()
     }
 
     /// An `<m>`'s LaTeX with a slot, `\doenetInputSlot{id}`, where each
@@ -502,6 +535,13 @@ impl Reader<'_> {
     /// reference to an input (`$mi`) shows its value, blank or not.
     fn child_latex(&mut self, k: CompIdx) -> String {
         let doc = self.doc;
+        // A case not chosen shows nothing (CHOICES-1.3), nor does a
+        // `<setup>`.
+        if is_tag(doc, k, "case") && self.num(k, "active") != 1.0
+            || is(doc.component_type(k), super::kinds::OMITTED)
+        {
+            return String::new();
+        }
         // A choice input written there is its selected choices, as the
         // current core writes one (`embeddedChildContent`), or a blank
         // when none is (CORE-REQUESTS row 162): not its choices.

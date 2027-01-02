@@ -122,6 +122,10 @@ pub(crate) enum SymText {
     Piece(RefId),
     /// Text the compile spelled already (a condition's operand).
     Spelled(String),
+    /// Spelled text with no reference, its decimals held exactly and not as
+    /// the floats a tree holds: a side of a comparison that allows less
+    /// than roundoff (`allowedErrorInNumbers="0"`, `boolean.allowed-error`).
+    Exact(String),
     /// Spelled text read with options (a math list's entry mixing text
     /// and references, read as its list's `functionSymbols` and
     /// `referencesAreFunctionSymbols` say, #2986): the references named
@@ -136,6 +140,7 @@ impl SymText {
         match self {
             SymText::Nodes { plans, .. } => plans.to_vec(),
             SymText::Leaf(p) | SymText::Piece(p) => vec![*p],
+            SymText::Exact(_) => Vec::new(),
             SymText::Spelled(text) | SymText::SpelledAs(text, _) => text
                 .split(|c: char| !c.is_ascii_alphanumeric())
                 .filter_map(|w| w.strip_prefix("cellN").or_else(|| w.strip_prefix("cellM")))
@@ -170,7 +175,9 @@ impl SymText {
                 text
             }
             SymText::Leaf(p) | SymText::Piece(p) => leaf(*p),
-            SymText::Spelled(text) | SymText::SpelledAs(text, _) => text.clone(),
+            SymText::Spelled(text) | SymText::Exact(text) | SymText::SpelledAs(text, _) => {
+                text.clone()
+            }
         }
     }
 
@@ -208,6 +215,9 @@ impl SymText {
         dast: &Dast,
         engine: &mut crate::sym::Engine,
     ) -> std::result::Result<crate::sym::Tree<L>, String> {
+        if let SymText::Exact(text) = self {
+            return Err(format!("'{text}' is read as a constant alone"));
+        }
         engine.parse_tree_as(&self.spell(dast), self.opts().as_deref())
     }
 

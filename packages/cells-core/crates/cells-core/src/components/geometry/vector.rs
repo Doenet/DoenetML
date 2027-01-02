@@ -61,7 +61,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        addControls: echo_choice(&["displacement", "headandtail=headAndTail", "headonly=headOnly", "tailonly=tailOnly", "none", "true=displacement", "false=none"]),
+        addControls: echo_choice(&["displacement", "headandtail", "headonly", "tailonly", "none", "true=displacement", "false=none"]),
         // Whether it shows as ⟨1, 2⟩, a 0/1 cell that may be bound
         // (#3428).
         displayWithAngleBrackets: by_planner { rendered, boolean },
@@ -346,7 +346,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Named::Content,
         )
     } else if let Some(nodes) = &attrs.children {
-        content = lone_cell(ctx, nodes);
+        content = lone_cell(ctx, nodes).map(|p| super::case_shown(ctx, p));
         if let Some(p) = content {
             super::point::referent_not_coordinates(ctx, ComponentType::Vector, None, p)?;
         }
@@ -369,7 +369,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 let x = made_from.unwrap_or(Source::coord(p, 0));
                 vec![x, Source::coord(p, 1)]
             }
-            _ => ctx.coords(nodes)?,
+            _ => ctx.coords(nodes)?.0,
         };
         (
             Some(super::point::given_coords(coords, |j| {

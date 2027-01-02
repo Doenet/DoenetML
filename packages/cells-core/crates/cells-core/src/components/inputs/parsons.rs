@@ -244,6 +244,7 @@ struct BlockInfo {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let reached = ctx.children_through(|ty| ty == ComponentType::AnyOrder);
+    super::matching::refuse_made_items(&reached, "block")?;
     // Each warning about one block or one `<anyOrder>` is at it
     // (parsons.diagnostics, #5243).
     for r in reached

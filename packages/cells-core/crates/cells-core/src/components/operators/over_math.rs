@@ -15,6 +15,7 @@ use crate::compile::api::{
     ChildValue, ElemWiring, ExprId, Flow, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren,
     ValueKind, Wire,
 };
+use crate::components::{AttrDecl, AttrKind, ComponentType};
 use crate::error::{Error, Result};
 use crate::program::Post;
 
@@ -54,6 +55,13 @@ impl Kind {
     }
 }
 
+/// Whether setting `decl` of a `ty` is a `simplify` its planner reads as
+/// written, which a reference gives all the same: what it says is done to
+/// the expression planned without it (`PlanCtx::done_while`).
+pub(crate) fn simplifies_after(ty: ComponentType, decl: &AttrDecl) -> bool {
+    decl.name == "simplify" && matches!(decl.kind, AttrKind::Text) && ty.expression_prop().is_some()
+}
+
 /// How an operator over math simplifies its expression, from its
 /// `simplify` (read by [`simplify_of`]) and `expand`, as a `<math>`'s do.
 pub(crate) fn simplify_post(simplify: crate::program::Simplify, expand: bool) -> Post {
@@ -83,45 +91,6 @@ pub(crate) fn done_after(
     )
 }
 
-/// [`done_after`], with its `assumptions` (ADR 0102), as a `<math>`'s:
-/// where it simplifies fully and writes some, its value, made vectors and
-/// intervals first, is simplified under them, as the current core's
-/// `normalizeMathExpression` does. `expr` is a math cell. Also the prop
-/// they read back as, made only where read.
-pub(crate) fn done_after_assuming(
-    ctx: &mut PlanCtx<'_, '_>,
-    wiring: &mut ElemWiring,
-    expr: Wire,
-    simplify: Option<&str>,
-    expand: bool,
-    shapes: (bool, bool),
-    assumptions: Option<&[crate::dast::NodeId]>,
-) -> Result<(Wire, Wire)> {
-    let assumed = match assumptions {
-        Some(nodes) => Some(Source::sym_expr(attr_math(ctx, nodes)?, Post::None)),
-        None => None,
-    };
-    let prop = match (&assumed, ctx.reads_prop("assumptions")) {
-        (_, false) => Wire::absent(),
-        (Some(a), true) => a.clone().into(),
-        (None, true) => Wire::missing(),
-    };
-    let full = simplify_of(ctx, simplify) == crate::program::Simplify::Full;
-    let expr = match assumed {
-        Some(a) if full => {
-            let shaped = done_after(ctx, wiring, expr, None, false, shapes);
-            let held = wiring.hidden_wire(shaped);
-            let a = wiring.hidden(a);
-            Wire::computed(
-                crate::program::OpSpec::Sym(crate::program::SymKind::SimplifyAssuming { expand }),
-                vec![held, a],
-            )
-        }
-        _ => done_after(ctx, wiring, expr, simplify, expand, shapes),
-    };
-    Ok((expr, prop))
-}
-
 /// Whether an operator writes `createVectors` or `createIntervals` on.
 fn shapes_written(ctx: &PlanCtx<'_, '_>) -> (bool, bool) {
     let flag = |name: &str| {
@@ -149,14 +118,6 @@ pub(super) fn refuse_shapes(ctx: &mut PlanCtx<'_, '_>) {
 /// An operator's expression as math text, with what is done to it.
 pub(crate) type Held = (ExprId, Post);
 
-/// An operator's `assumptions` as written, whether it simplifies fully,
-/// and its `expand`: what [`assuming`] takes.
-pub(crate) struct Assume<'a> {
-    pub(crate) assumptions: Option<&'a [crate::dast::NodeId]>,
-    pub(crate) full: bool,
-    pub(crate) expand: bool,
-}
-
 /// The math an attribute written as `nodes` says (`assumptions`,
 /// `valueOnBlank`), read as the element reads its own text: with `splitSymbols="false"`, `xy` is one symbol
 /// (ATTRIBUTES-1.1, #4428).
@@ -168,9 +129,10 @@ pub(crate) fn attr_math(
     ctx.math_read_with(nodes, opts)
 }
 
-/// Its `assumptions` (ADR 0102), as a `<math>`'s: its expression `expr`
-/// simplified under them where it simplifies fully, as the current core's
-/// operators normalize their value (`normalizeMathExpression`), and the
+/// The `assumptions` (ADR 0102) of an element that is a math, no operator
+/// (an interval, a matrix), as a `<math>`'s: its expression `expr`
+/// simplified under them where it simplifies fully, as the current core
+/// normalizes its value (`normalizeMathExpression`), and the
 /// prop they read back as, what is written, else the blank, made only
 /// where read (ADR 0127). `full` is its expression, with what is done to
 /// it, where it simplifies fully: held as math, so it is symbolic then,
@@ -214,8 +176,9 @@ pub(crate) fn names_live_items(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api
 
 /// The list of the items of `pieces`, an operator's operands with a
 /// collection among them whose count only the run knows: each item of the
-/// collection, and each other operand, is one (LISTS-2.5). None where no
-/// such collection is among them.
+/// collection, and each other operand, is one (LISTS-2.5). So is each of a
+/// value that is a list of its own (a `<convertSetToList>`'s, #4705). None
+/// where no such collection is among them.
 pub(crate) fn joined_items(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -226,7 +189,9 @@ pub(crate) fn joined_items(
     const JOINED: usize = 64;
     let live: Vec<bool> = pieces
         .iter()
-        .map(|piece| matches!(*piece, ListEntry::Ref(p) if names_live_items(ctx, p)))
+        .map(|piece| {
+            matches!(*piece, ListEntry::Ref(p) if names_live_items(ctx, p) || ctx.is_a_list_valued_math(p))
+        })
         .collect();
     if !live.contains(&true) {
         return Ok(None);
@@ -270,15 +235,14 @@ pub(crate) fn joined_items(
 }
 
 /// What an operator writes of its value, done to it after its reduction:
-/// its `simplify`, its `expand` and its `assumptions`.
-pub(crate) struct After<'a> {
+/// its `simplify` and its `expand`.
+pub(crate) struct After {
     pub(crate) kind: Kind,
     pub(crate) simplify: crate::program::Simplify,
     pub(crate) expand: bool,
-    pub(crate) assumptions: Option<&'a [crate::dast::NodeId]>,
 }
 
-/// The `expr`, `value` and `assumptions` of the reduction `op` of
+/// The `expr` and `value` of the reduction `op` of
 /// `pieces`, operands with a collection among them whose count only the
 /// run knows (`<sum>$r <number>6</number></sum>`): each of its items is
 /// an operand (LISTS-2.5), so the operands are joined into the list of
@@ -290,9 +254,9 @@ pub(crate) fn reduced_join(
     pieces: &[ListEntry],
     op: crate::program::Reduction,
     population: bool,
-    after: &After<'_>,
-) -> Result<Option<[Wire; 3]>> {
-    use crate::program::{OpSpec, Simplify, SymKind};
+    after: &After,
+) -> Result<Option<[Wire; 2]>> {
+    use crate::program::{OpSpec, SymKind};
     // One repeat or collect alone is its value, reduced as it is; one
     // capped list is joined too, so that with no entries for now, a blank,
     // it holds none.
@@ -306,36 +270,15 @@ pub(crate) fn reduced_join(
     };
     refuse_shapes(ctx);
     let post = reduce_post(op, population, simplify_post(after.simplify, after.expand));
-    let reduced = || Source::computed(OpSpec::Sym(SymKind::Normalize { post }), vec![joined]);
-    let (_, assumptions) = assuming(
-        ctx,
-        wiring,
-        after.assumptions,
-        None,
-        after.expand,
-        Wire::absent(),
-    )?;
-    let result = match after.assumptions {
-        Some(nodes) if after.simplify == Simplify::Full => {
-            let held = wiring.hidden(reduced());
-            let assumed = wiring.hidden(Source::sym_expr(ctx.lenient_math(nodes)?, Post::None));
-            Source::computed(
-                OpSpec::Sym(SymKind::SimplifyAssuming {
-                    expand: after.expand,
-                }),
-                vec![held, assumed],
-            )
-        }
-        _ => reduced(),
-    };
-    let held = wiring.hidden(result);
+    let reduced = Source::computed(OpSpec::Sym(SymKind::Normalize { post }), vec![joined]);
+    let held = wiring.hidden(reduced);
     let expr = match after.kind {
         // Over numbers alone, as a median is: no expression to show.
         Kind::Numeric => Wire::absent(),
         _ => Wire::own(held),
     };
     let value = Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![held]);
-    Ok(Some([expr, value, assumptions]))
+    Ok(Some([expr, value]))
 }
 
 /// `value`: an `Evaluate` of `expr` when the element is symbolic, else
@@ -383,6 +326,38 @@ pub(crate) fn gives_math_read(ty: crate::components::ComponentType) -> bool {
             | T::Ceil
             | T::Round
             | T::SetSmallToZero
+            | T::Sum
+            | T::Product
+            | T::Mean
+            | T::Median
+            | T::Min
+            | T::Max
+            | T::Mod
+            | T::Gcd
+            | T::Lcm
+            | T::Count
+            | T::Variance
+            | T::StandardDeviation
+    )
+}
+
+/// Whether `ty` is a tag that computes with maths, which has no
+/// `functionSymbols` or `assumptions` in 0.8 (`removed-in-0.8.md`, #5898):
+/// one written on it is an error there, and read by nothing.
+pub(crate) fn computes_with_maths(ty: crate::components::ComponentType) -> bool {
+    use crate::components::ComponentType as T;
+    matches!(
+        ty,
+        T::Abs
+            | T::Sign
+            | T::Floor
+            | T::Ceil
+            | T::Round
+            | T::SetSmallToZero
+            | T::ClampNumber
+            | T::WrapNumberPeriodic
+            | T::ConvertSetToList
+            | T::ExtractMath
             | T::Sum
             | T::Product
             | T::Mean
@@ -486,6 +461,9 @@ pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result
     // A boolean is no math: a blank in its place, as in a list of maths
     // (LISTS-2.5, #4234). The numbers' operands warn of it.
     let blank = ListEntry::Text(0, String::new());
+    if let ListEntry::Ref(p) = *entry {
+        ctx.refuse_label_item(p)?;
+    }
     let read = match ctx.entry_kind(entry) {
         Some(ValueKind::Boolean) => &blank,
         // Nor is a label (#4976).
@@ -746,9 +724,11 @@ pub(crate) fn reading(
     // it is written in says.
     let text = |name: &str| ctx.operator_attr_text(name);
     let opts = crate::sym::ParseOpts {
-        latex: ctx
-            .written_attr_text("format")
-            .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
+        // No attribute of a `<wrapNumberPeriodic>` (#5898).
+        latex: ctx.component_type() != crate::components::ComponentType::WrapNumberPeriodic
+            && ctx
+                .written_attr_text("format")
+                .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
         no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
         function_symbols: text("functionSymbols").map(|s| {
             s.split(|c: char| c.is_whitespace() || c == ',')
@@ -776,20 +756,11 @@ pub(crate) fn plan_one_input(
     at: [Port; 2],
     numeric: impl FnOnce(Port) -> Wire,
     post: Option<Post>,
-    assume: Assume<'_>,
-    public: impl FnOnce(&mut ElemWiring, [Wire; 4]),
+    public: impl FnOnce(&mut ElemWiring, [Wire; 3]),
 ) -> Result<ElemWiring> {
     let [operand_at, expr_at] = at;
     let (operand, expr, symbolic, number) = one_input(ctx, children, post)?;
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let (expr, assumptions) = assuming(
-        ctx,
-        &mut wiring,
-        assume.assumptions,
-        symbolic.filter(|_| assume.full),
-        assume.expand,
-        expr,
-    )?;
     // Its value's tuples made vectors, its pairs intervals, after the
     // operator, as the current core's (#2866): where it is math, its
     // operand no number (a number holds no tuple, so a literal one takes
@@ -806,6 +777,6 @@ pub(crate) fn plan_one_input(
         _ => expr,
     };
     let value = value(&mut wiring, expr_at, numeric(operand_at));
-    public(&mut wiring, [operand, expr, value, assumptions]);
+    public(&mut wiring, [operand, expr, value]);
     Ok(wiring)
 }

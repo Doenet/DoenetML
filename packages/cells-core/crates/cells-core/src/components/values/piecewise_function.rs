@@ -5,6 +5,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::OrRef;
 use crate::components::define::*;
+use crate::components::operators::sort::MAX_LIVE_ITEMS;
 use crate::components::values::curve::{self, graph_range, plan_domain};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind, VecOp};
@@ -28,8 +29,11 @@ component! {
     roles: [PiecewiseFunction],
     default_prop: expr,
     props {
-        // Rendered: a renderer writes it in math notation (`<me>$f</me>`).
-        expr: by_planner { expr_of: expr, rendered },
+        expr: by_planner { expr_of: expr },
+        // Its formula as drawn, in math notation (`<me>$f</me>`): `expr`,
+        // but for a piece with no formula a blank on its line, where the
+        // whole `expr` is one (`SymKind::PiecewiseDrawn`, #4828).
+        drawn: by_planner { private, rendered },
         // The math cell holding its variable's symbol.
         variable: by_planner,
         domainMin: by_planner,
@@ -114,9 +118,6 @@ component! {
         // shows its pieces as written, so they change no value of it.
         simplify: TextOrRef,
         expand: Bool(false),
-        // The slopes at its through points, which it has none of: the
-        // current core's takes it and changes nothing (#2866).
-        throughSlopes: Entries,
         // Whether a point constrained to it goes to the nearest point of its
         // graph, rather than the one over it.
         nearestPointAsCurve: LiteralFlag,
@@ -165,18 +166,22 @@ fn prop_there(
 }
 
 /// Prop `name` of the first of `pieces` that is there: the first, unless
-/// it may not be (one in a case, #5210).
+/// it may not be (one in a case, #5210); `otherwise` while none is, as
+/// where none is written. `None` of no pieces.
 fn first_there(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     pieces: &[HeldFunction],
     name: &'static str,
+    otherwise: Source,
 ) -> Result<Option<Source>> {
-    let n = match pieces.iter().position(|piece| !comes_and_goes(piece)) {
-        Some(k) => k + 1,
-        None => pieces.len(),
+    if pieces.is_empty() {
+        return Ok(None);
+    }
+    let (n, mut first) = match pieces.iter().position(|piece| !comes_and_goes(piece)) {
+        Some(k) => (k + 1, None),
+        None => (pieces.len(), Some(otherwise)),
     };
-    let mut first: Option<Source> = None;
     for piece in pieces[..n].iter().rev() {
         let Some(own) = prop_there(ctx, wiring, piece, name)? else {
             continue;
@@ -204,6 +209,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     let mut pieces = Vec::new();
     let children = ctx.functions_held()?;
+    for &count in children.iter().flat_map(|piece| &piece.counts) {
+        let count = wiring.hidden(Source::reference(count));
+        wiring.caps(count, ctx.live_cap_from(LIVE_PIECES), MAX_LIVE_ITEMS);
+    }
     // Its variable: the one `variables` names, else its first piece's,
     // else `x` (ADR 0104).
     let (name, written) = if attrs.variables.is_empty() {
@@ -215,11 +224,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .into_iter()
         .next()
         .flatten();
-    let num_outputs = match first_there(ctx, &mut wiring, &children, "numOutputs")? {
-        Some(n) => Wire::from(n),
-        None => Wire::constant(1.0),
-    };
-    let first_variable = first_there(ctx, &mut wiring, &children, "variable")?;
+    let one = Source::constant(1.0);
+    let num_outputs = first_there(ctx, &mut wiring, &children, "numOutputs", one.clone())?;
+    let num_outputs = Wire::from(num_outputs.unwrap_or(one));
+    let x = ctx.symbol("x");
+    let first_variable = first_there(ctx, &mut wiring, &children, "variable", x)?;
     let variable = match (written, first_variable) {
         (Some(v), _) => Some(v.wire),
         (None, Some(first)) => Some(Wire::from(first)),
@@ -232,6 +241,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Whether each piece is a piecewise function, whose pieces its extrema
     // search in its place (`Pieces::Nested`).
     let mut nested = Vec::new();
+    // The `xScale` each piece writes, which its own search goes by, unless
+    // the whole writes one (#5349).
+    let whole = Wire::attr(attr::xscale, attrs.xscale);
+    let mut scales: Vec<Option<Source>> = Vec::new();
     // The ends of each piece's domain, where one is a letter: the line of
     // the cases it has holds them as written (#5272).
     let mut letters: Vec<Option<[Port; 4]>> = Vec::new();
@@ -245,6 +258,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             [lo, hi, lo_in, hi_in]
         }));
         nested.push(piece.ty == ComponentType::PiecewiseFunction);
+        scales.push(prop_there(ctx, &mut wiring, piece, "xscale")?);
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
             let port = prop_there(ctx, &mut wiring, piece, name)?
                 .ok_or_else(|| Error::Unsupported(format!("a <{}> as a piece", piece.ty.tag())))?;
@@ -262,6 +276,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .all(|name| ty.prop_index(name).is_some())
     {
         nested.push(ty == ComponentType::PiecewiseFunction);
+        let scale = ty.prop_index("xscale").is_some();
+        scales.push(match scale {
+            true => Some(Source::reference(ctx.with_prop(p, "xscale")?)),
+            false => None,
+        });
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
             let r = ctx.with_prop(p, name)?;
             let port = wiring.hidden(Source::reference(r));
@@ -279,7 +298,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let mut cases = vec![at.variable];
     cases.extend(pieces.iter().copied());
-    let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), cases.clone());
     let (own, _) = cases[1..].as_chunks_mut::<{ crate::program::PIECE_CELLS }>();
     for (piece, ends) in own.iter_mut().zip(&letters) {
         if let Some(ends) = ends {
@@ -294,27 +312,50 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ComponentType::ClampFunction | ComponentType::WrapFunctionPeriodic
         )
     };
+    let mut shown = cases.clone();
+    for (k, piece) in children.iter().enumerate() {
+        if operator(piece.ty) {
+            shown[1 + k * crate::program::PIECE_CELLS] = wiring.hidden_wire(Wire::missing());
+        }
+    }
+    let drawn = Wire::computed(OpSpec::Sym(SymKind::PiecewiseDrawn), shown);
     let expr = if children.iter().any(|piece| operator(piece.ty)) {
         Wire::missing()
     } else {
         Wire::computed(OpSpec::Sym(SymKind::PiecewiseCases), cases)
     };
-    let xscale = Wire::attr(attr::xscale, attrs.xscale).unwrap_or_else(|| Wire::constant(1.0));
+    let of_whole = whole.is_some();
+    let xscale = whole.unwrap_or_else(|| Wire::constant(1.0));
     let mut f = vec![
         at.domainMin,
         at.domainMax,
         at.domainMinClosed,
         at.domainMaxClosed,
     ];
-    for (piece, &nested) in pieces
+    let mut with_scales = vec![at.variable];
+    for ((piece, &nested), scale) in pieces
         .as_chunks::<{ crate::program::PIECE_CELLS }>()
         .0
         .iter()
         .zip(&nested)
+        .zip(scales)
     {
         f.extend_from_slice(piece);
-        f.push(wiring.hidden_wire(Wire::constant(if nested { 1.0 } else { 0.0 })));
+        with_scales.extend_from_slice(piece);
+        // One that is a piecewise function gives each piece's own, in its
+        // `evalExpr`, unless the whole writes one.
+        let scale = match scale.filter(|_| !of_whole) {
+            Some(_) if nested => wiring.hidden(Source::constant(f64::NEG_INFINITY)),
+            Some(scale) => wiring.hidden(scale),
+            None => at.xscale,
+        };
+        with_scales.push(scale);
+        f.push(match nested && of_whole {
+            true => wiring.hidden(Source::computed_k(OpSpec::Mul, scale, -1.0)),
+            false => scale,
+        });
     }
+    let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), with_scales);
     let extrema = curve::plan_extrema(
         &mut wiring,
         at.xscale,
@@ -363,6 +404,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     wiring.set_planned(Planned {
         expr,
+        drawn,
         variable,
         domainMin: d0,
         domainMax: d1,

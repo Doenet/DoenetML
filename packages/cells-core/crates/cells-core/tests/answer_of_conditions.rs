@@ -36,11 +36,10 @@ fn a_text_answer_of_conditions_adds_no_input() {
             doc.act(a, "submitAnswer", &[]);
             assert_eq!(doc.value("n", "value"), Some(credit), "{source}");
         }
-        // One `<when>` that is all its content records none.
-        let records = answer.contains("<award");
+        // One `<when>` that is all its content is an award's condition
+        // (answer.when-condition), whose references it records.
         let p = doc.resolve_path("p").unwrap();
-        let shown = if records { "yellow" } else { "＿" };
-        assert_eq!(doc.rendered_text(p), shown, "{source}");
+        assert_eq!(doc.rendered_text(p), "yellow", "{source}");
     }
 }
 

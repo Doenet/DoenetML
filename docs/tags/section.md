@@ -558,12 +558,6 @@ doenetML: |
     <problems name="s"><group><definition><p>d</p></definition></group><page><example><p>e</p></example></page><cascade><theorem><p>t</p></theorem></cascade><problem name="z"><p>a</p></problem></problems>
     <p name="p">$z.sectionNumber</p>
 expect: { showsOf: [{ name: s, shows: d e t a }, { name: p, shows: "4" }] }
-expectedFailures:
-    cells:
-        ref: "#5633"
-        reason: "what a group puts in the list is not shown"
-        fails:
-            - 's shows'
 ```
 
 ```yaml case
@@ -623,12 +617,6 @@ name: problems that a repeat, a select, a conditional or a group makes are items
 doenetML: |
     <problems name="s"><repeatForSequence to="2"><problem><p>x</p></problem></repeatForSequence><select><option><problem><p>s</p></problem></option></select><conditionalContent condition="true"><problem><p>c</p></problem></conditionalContent><group><problem><p>g</p></problem></group><problem name="p"><p>y</p></problem></problems>
 expect: { showsOf: [{ name: s, shows: x x s c g y }], renders: { p: { heading: "6." } } }
-expectedFailures:
-    cells:
-        ref: "#5633"
-        reason: "only the problem written in the list is shown"
-        fails:
-            - 's shows'
 ```
 
 ```yaml case

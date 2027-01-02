@@ -350,10 +350,12 @@ pub(super) fn plan_as(
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
-    // A type planned as this one but a point (an endpoint, an equilibrium
-    // point) has two coordinates (#2989), its `z` the blank its planner
-    // gives it.
-    let any_dims = component_type == ComponentType::Point;
+    // An endpoint, planned as this one, has two coordinates (#2989), its
+    // `z` the blank its planner gives it.
+    let any_dims = matches!(
+        component_type,
+        ComponentType::Point | ComponentType::EquilibriumPoint
+    );
     // What gives every coordinate, as the current core reads them:
     // `coords`, else `xs`, else the content, which a copy then shares;
     // `x`, `y` and `z` override each. A point has as many coordinates as
@@ -377,6 +379,7 @@ pub(super) fn plan_as(
         },
         _ => None,
     };
+    let lone = lone.map(|p| super::case_shown(ctx, p));
     let follows = match lone {
         Some(p)
             if any_dims
@@ -422,6 +425,8 @@ pub(super) fn plan_as(
     // Content that isn't coordinates (`[5,6]`) is said once, by its
     // `doenet-i0053`: no warning that attributes override it (#4853).
     let mut not_coords = false;
+    // The maths arithmetic in the content reads as pairs.
+    let mut summed = Vec::new();
     let base: Option<Vec<Wire>> = if let Some(p) = held {
         Some(vec![Source::coord(p, 0).into(), Source::coord(p, 1).into()])
     } else if let Some(coords) = attrs.coords {
@@ -525,7 +530,8 @@ pub(super) fn plan_as(
             }
             out
         } else if any_dims {
-            let coords = ctx.coords(nodes)?;
+            let (coords, pairs) = ctx.coords(nodes)?;
+            summed = pairs;
             ctx.warn_of_missing_operand(nodes);
             coords
         } else {
@@ -740,6 +746,20 @@ pub(super) fn plan_as(
         }
         _ => num_dimensions,
     };
+    // Content that is arithmetic over a math a value gives (`(1,2)+$i`):
+    // the blank while that math is no pair (VALUES-2.3, #5868).
+    let num_dimensions = if summed.is_empty() || last_given > 0 {
+        num_dimensions
+    } else {
+        let mut all = wiring.hidden(Source::constant(1.0));
+        for p in summed {
+            let dims = wiring.hidden(Source::dims(p));
+            let pair = wiring.hidden(Source::computed_k(OpSpec::Eq, dims, 2.0));
+            all = wiring.hidden(Source::computed(OpSpec::Mul, vec![all, pair]));
+        }
+        let count = wiring.hidden(Source::computed_k(OpSpec::Mul, all, 2.0));
+        Source::computed_k(OpSpec::ZeroTo, count, crate::program::MISSING).into()
+    };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
     // Or a condition (`hide="not $b"`, ATTRIBUTES-1.3).
@@ -814,8 +834,8 @@ pub(super) fn plan_as(
         own.into_iter()
             .enumerate()
             // A type planned as this one without a label position, a label
-            // or a third coordinate of its own (an equilibrium point, an
-            // endpoint) has its own props there.
+            // or a third coordinate of its own (an endpoint) has its own
+            // props there.
             .filter(|&(i, _)| {
                 (i != Props::AT.labelPosition
                     || component_type.prop_index("labelPosition") == Some(i))
@@ -1654,8 +1674,23 @@ impl Program {
                 match center {
                     Some(center) => {
                         let center = center.point()?;
+                        let mut read = false;
                         for j in 0..2 {
-                            self.args.push(Arg::Own(wiring.hidden(center.coord(j))));
+                            let coord = center.coord(j);
+                            read |= ctx.input_read_by(&coord).is_some();
+                            self.args.push(Arg::Own(wiring.hidden(coord)));
+                        }
+                        // Without one, its point isn't held (DIAGNOSTICS-2.9,
+                        // #5180). One an extend shares is its source's to tell.
+                        if read && ctx.content_nodes_of(None).contains(&c.node) {
+                            let tag = c.component_type.tag();
+                            ctx.info_at_attribute_of(
+                                c.node,
+                                Some("center"),
+                                "cells-constraint-center-from-input",
+                                &format!("`center` is read from what a reader enters: while that isn't coordinates, this `<{tag}>` does nothing."),
+                                &[("componentType", tag.to_string())],
+                            );
                         }
                     }
                     None => {
@@ -1996,7 +2031,9 @@ fn graph_props<const N: usize>(ctx: &mut PlanCtx<'_, '_>, names: [&str; N]) -> O
 /// text evaluated, or a reference read as a number (a list's, one per
 /// entry). A piece of text that is no math (the `/` of `3 pi / 4`, which
 /// is 3, π and 4) is dropped, with `doenet-w0222`; one with no numerical
-/// value is NaN, which the constraint skips.
+/// value is NaN, which the constraint skips, with that warning where it is
+/// written so (`t`, #4612), and an info where a reader can enter it
+/// (#2962).
 fn angles(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -2006,7 +2043,16 @@ fn angles(
     let tag = member.component_type.tag();
     let mut out = Vec::new();
     let mut dropped = Vec::new();
+    let mut entered = false;
     for entry in ctx.list_entries(children, f64::INFINITY)? {
+        if let ListEntry::Text(_, text) = &entry
+            && !text.trim().is_empty()
+            && ctx.entry_math(&entry).is_some()
+            && !crate::compile::constant_math(text).is_some_and(f64::is_finite)
+            && crate::sym::Engine::new().number_of_text(text).is_nan()
+        {
+            dropped.push(format!("`{}`", text.trim()));
+        }
         let source = match &entry {
             ListEntry::Ref(p) => ctx.entry_number(wiring, *p),
             _ => match ctx.entry_math(&entry) {
@@ -2021,7 +2067,21 @@ fn angles(
                 }
             },
         };
+        entered |= match &entry {
+            ListEntry::Ref(p) => ctx.input_read_by(&Source::reference(*p)).is_some(),
+            _ => ctx.input_read_by(&source).is_some(),
+        };
         out.push(Arg::Own(wiring.hidden(source)));
+    }
+    // One an extend shares is its source's to tell.
+    if entered && ctx.content_nodes_of(None).contains(&member.node) {
+        ctx.info_at_attribute_of(
+            member.node,
+            None,
+            "cells-constraint-angle-from-input",
+            &format!("An angle of this `<{tag}>` is read from what a reader enters: while that isn't a number, it is ignored."),
+            &[("componentType", tag.to_string())],
+        );
     }
     if !dropped.is_empty() {
         let (one, verb) = if dropped.len() == 1 {
@@ -2191,7 +2251,9 @@ fn nearest_as_curve(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
         _ => None,
     };
     let written = match ty {
-        ComponentType::Curve | ComponentType::EquilibriumCurve => {
+        ComponentType::Curve
+        | ComponentType::CurveThroughLive
+        | ComponentType::EquilibriumCurve => {
             let attrs = plain::Attrs::of(&record);
             match (&attrs.nearestPointAsCurve, attrs.functions.first()) {
                 (None, Some(member)) => of_function(member.component_type, &member.record),
@@ -2293,7 +2355,12 @@ fn on_graph(
     let mut ends = [None; 2];
     if matches!(
         ctx.target_record(p)?,
-        Some((ComponentType::Curve | ComponentType::EquilibriumCurve, _))
+        Some((
+            ComponentType::Curve
+                | ComponentType::CurveThroughLive
+                | ComponentType::EquilibriumCurve,
+            _
+        ))
     ) {
         for (end, name) in ends.iter_mut().zip(["parMin", "parMax"]) {
             if ctx.target_writes_number(p, name) {
@@ -2473,6 +2540,15 @@ fn on_spline(
         };
         sides.push(side);
     }
+    // Of points a value counts, the first `n`, those past the count none of
+    // the spline's (#5262).
+    let live = ty.live_len().and_then(|i| {
+        let count = ctx.with_private_prop(p, ty, ty.prop_defs()[i].name)?;
+        Some(wiring.hidden(Source::reference(count)))
+    });
+    if let Some(live) = live {
+        wiring.caps(live, n, super::curve::MOST_LIVE);
+    }
     for k in 0..n {
         let points = [
             GivenPoint::Item(through, k),
@@ -2484,7 +2560,10 @@ fn on_spline(
                 args.push(Arg::Own(wiring.hidden(at.coord(j))));
             }
         }
-        args.push(Arg::Const(crate::program::bezier_controls::BOTH));
+        args.push(match live {
+            None => Arg::Const(crate::program::bezier_controls::BOTH),
+            Some(live) => Arg::Own(super::curve::within_live(wiring, k, live)),
+        });
     }
     let flags = ["extrapolateBackward", "extrapolateForward"];
     for name in flags {

@@ -721,11 +721,6 @@ expectedFailures:
             - 'after the load (variant 1): no warning at "preSelect"'
             - 'after the load (variant 2): no warning at "preSelect"'
             - 'after the load (variant 3): no warning at "preSelect"'
-    cells:
-        ref: "#5180"
-        reason: "which preSelect is ignored follows the order drawn at the load, and there is no warning (the choice made is right)"
-        fails:
-            - 'no warning at "preSelect"'
 ```
 
 ```yaml case
@@ -925,12 +920,6 @@ expectedFailures:
         ref: "#5965"
         reason: "unchoosing everything is refused, and unchoosing one of two is undone"
         fails:
-            - "after step"
-    cells:
-        ref: "#5965"
-        reason: "a choice input bound to another with selectMultiple is refused"
-        fails:
-            - "after the load"
             - "after step"
 ```
 
@@ -1524,11 +1513,6 @@ doenetML: |
     <p name="p">$a.text|$b.text|$ci.choiceTexts</p>
 expect: { showsOf: [{ name: p, shows: "one two|T four|one two, T four" }] }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "the footnote's text is counted"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#5970"
         reason: "the footnote's text is counted"

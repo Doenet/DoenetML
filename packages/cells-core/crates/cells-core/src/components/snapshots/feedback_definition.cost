@@ -1,8 +1,8 @@
 an award's codes read the definitions around it, and its answer the first awarded: cells 93 · essential 21 · constant 28 · instrs 42 · components 16
 a section's definition is over its document's, and a code none defines shows nothing: cells 77 · essential 22 · constant 26 · instrs 27 · components 15
 feedbackText is shown after the codes' feedback: cells 59 · essential 18 · constant 20 · instrs 20 · components 7
-refused: a definition given by a reference: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
-feedback given by a reference warns, shows none, and the answer is graded: cells 60 · essential 18 · constant 21 · instrs 20 · components 8
+refused: a definition given by a reference to what can change: cells 20 · essential 6 · constant 11 · instrs 3 · components 4
+feedback text given by a reference is shown, and codes an input gives warn and show none: cells 71 · essential 24 · constant 23 · instrs 23 · components 9
 an answer of many awards, few of them with feedback: cells 449 · essential 135 · constant 98 · instrs 215 · components 85
 the most awards with feedback an answer joins: cells 439 · essential 132 · constant 96 · instrs 210 · components 83
 an answer of more awards with feedback shows none: cells 449 · essential 135 · constant 98 · instrs 215 · components 85

@@ -2270,15 +2270,6 @@ expectedFailures:
             - "after step 1 (click): p shows"
             - "after step 2 (click): p shows"
             - "after step 3 (click): p shows"
-    cells:
-        ref: "#5831"
-        reason: "no error, and a click writes both values"
-        fails:
-            - 'no error at "newValue=\"1, 2\""'
-            - 'no error at "newValue=\"4, 5\""'
-            - "after step 1 (click): p shows"
-            - "after step 2 (click): p shows"
-            - "after step 3 (click): p shows"
 ```
 
 ```yaml case
@@ -2295,13 +2286,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\" target=\"$m\" newValue=\"x+)\"/>"'
-    cells:
-        ref: "#3190"
-        reason: "a warning, and the button stays"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\" target=\"$m\" newValue=\"x+)\"/>"'
-            - "after the load: unexpected warning cells-bad-math"
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole
@@ -3468,14 +3452,6 @@ steps:
     - { do: typeMath, name: mi, value: "5,6,7,8", expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8|1, 2|1, 2" }] } }
     - { do: typeMath, name: mi, value: "1,2,3", expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8|1, 2|1, 2" }] } }
     - { do: typeMath, name: mi2, value: "5,6,7", expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8|5, 6, 7|5, 6, 7" }] } }
-expectedFailures:
-    cells:
-        ref: "#4973"
-        reason: "the source's entries keep their values"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 3 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -3486,12 +3462,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1, 2|1, 2, 3, 4" }] }
 steps:
     - { do: click, name: u4, expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8" }] } }
-expectedFailures:
-    cells:
-        ref: "#4973"
-        reason: "the source's entries keep their values"
-        fails:
-            - 'after step 1 (click): p shows'
 ```
 
 ```yaml case
@@ -3564,14 +3534,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"u\" target=\"$l\" newValue=\"1 () 3\"/>"'
             - 'after the load: no error at "<updateValue name=\"v\" target=\"$l\" newValue=\"1,,3\"/>"'
             - 'after the load: no error at "<updateValue name=\"w\" target=\"$l\" newValue=\"1 x 3\"/>"'
-    cells:
-        ref: "#5688"
-        reason: "each is a button, whose click changes nothing, or drops the empty entry"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<updateValue name=\"u\" target=\"$l\" newValue=\"1 () 3\"/>"'
-            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l\" newValue=\"1,,3\"/>"'
-            - 'after the load: no error at "<updateValue name=\"w\" target=\"$l\" newValue=\"1 x 3\"/>"'
 ```
 
 ```yaml case
@@ -3598,11 +3560,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
             - "after step 1 (click): p shows"
             - "after step 3 (click): p shows"
-    cells:
-        ref: "#5179"
-        reason: "the info comes with a click that is refused, not at load"
-        fails:
-            - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
 ```
 
 ```yaml case
@@ -3615,12 +3572,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1, 2, 3; 3" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, ＿, 3; 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5689"
-        reason: "the empty entry is dropped"
-        fails:
-            - "after step 1 (click): p shows"
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares
@@ -3708,14 +3659,6 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): unexpected error doenet-e0004 at "value=\"4 5\""'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
-    cells:
-        ref: "#2690"
-        reason: "a list has no append action: an error at actionName, an error box in place of the button"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0102 at "actionName=\"append\""'
-            - "after step 1 (click): shows"
-            - "after step 1 (click): unexpected error doenet-w0102 at \"actionName=\\\"append\\\"\""
 ```
 
 ```yaml case
@@ -4372,12 +4315,6 @@ expectedFailures:
             - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
             - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
             - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"d\" target=\"$k[1][5]\" newValue=\"7\"/>"'
-    cells:
-        ref: "#5214, #5180"
-        reason: "no diagnostic at load where a number gives the index or an input the entry, only an info at the action once it is clicked"
-        fails:
-            - 'no warning at "$l[1][$n]"'
-            - 'no info at "$k[1][5]"'
 ```
 
 ```yaml case
@@ -4549,12 +4486,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
     - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "70" }] } }
-expectedFailures:
-    cells:
-        ref: "#3016"
-        reason: "the chain stops at 65 actions, with no diagnostic"
-        fails:
-            - 'after step 1 (click): p shows'
 ```
 
 ### ACTIONS-2.2: `$uv` is the same button; an `extend` or `copy` is a new button with no triggers

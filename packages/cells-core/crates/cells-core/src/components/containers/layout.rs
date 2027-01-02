@@ -16,8 +16,6 @@
 //! sections around it.
 
 use crate::components::{ComponentDef, ComponentType};
-use crate::dast::{Dast, NodeId, NodeKind};
-use crate::diagnostics::Sink;
 
 /// The definition of `<table>`.
 mod table {
@@ -187,6 +185,7 @@ pub(crate) fn counted_name(
 
 /// The definition of `<sbsGroup>`.
 mod sbs_group {
+    use super::super::side_by_side;
     use super::super::table_layout::{
         fit_panels, margins_written, valigns_written, widths_written,
     };
@@ -234,83 +233,53 @@ mod sbs_group {
         let ty = ComponentType::SbsGroup;
         let count = ctx.most_held_by(ComponentType::SideBySide);
         let mut wiring = ElemWiring::with_list(ty, count.unwrap_or(0));
-        let mut live = false;
-        let mut read = |name: &str| {
-            let text = ctx.layout_setting_read(name, &mut wiring)?;
-            live |= text.is_some();
-            Ok::<_, crate::error::Error>(text.map_or_else(Wire::absent, Wire::from))
-        };
-        let (widths_read, width_read) = (read("widths")?, read("width")?);
-        let (margins_read, valigns_read) = (read("margins")?, read("vAligns")?);
-        let valign_read = read("vAlign")?;
+        let own = side_by_side::own_layout(ctx, &mut wiring)?;
+        let reads = side_by_side::read_props(&own);
         let Some(n) = count else {
-            wiring.set_planned(Planned {
-                widthsRead: widths_read,
-                widthRead: width_read,
-                marginsRead: margins_read,
-                vAlignsRead: valigns_read,
-                vAlignRead: valign_read,
-                margin1: Wire::absent(),
-                margin2: Wire::absent(),
-                gapWidth: Wire::absent(),
-            });
+            wiring.set_planned(planned(reads, [(); 3].map(|()| Wire::absent())));
             return Ok(wiring);
         };
-        if live {
-            let own = super::super::side_by_side::LAYOUT
-                .map(|name| ctx.live_layout_text(name).unwrap_or_else(Source::absent));
-            let none = own.iter().map(|_| Source::absent()).collect::<Vec<_>>();
-            let [margin1, margin2, gap] =
-                super::super::side_by_side::live_layout(ctx, &mut wiring, n, own, none)?;
-            wiring.set_planned(Planned {
-                widthsRead: widths_read,
-                widthRead: width_read,
-                marginsRead: margins_read,
-                vAlignsRead: valigns_read,
-                vAlignRead: valign_read,
-                margin1,
-                margin2,
-                gapWidth: gap,
-            });
+        if (own.iter()).any(|given| matches!(given, Some(LayoutGiven::Read(_)))) {
+            let own = side_by_side::own_texts(ctx, own);
+            let none = own.each_ref().map(|_| Source::absent());
+            let edges = side_by_side::live_layout(ctx, &mut wiring, n, None, own, none)?;
+            wiring.set_planned(planned(reads, edges));
             return Ok(wiring);
         }
-        let written = |name: &str| ctx.written_attr_text(name);
-        let widths: Vec<Option<f64>> =
-            widths_written(written("widths").as_deref(), written("width").as_deref(), n)
-                .into_iter()
-                .map(Option::flatten)
-                .collect();
-        let margins =
-            margins_written(written("margins").as_deref()).unwrap_or_else(|| vec![None, None]);
-        let valigns = valigns_written(
-            written("valigns").as_deref(),
-            written("valign").as_deref(),
-            n,
-        );
+        let [widths, width, margins, valigns, valign] = own.map(|g| g.and_then(LayoutGiven::text));
+        let widths: Vec<Option<f64>> = widths_written(widths.as_deref(), width.as_deref(), n)
+            .into_iter()
+            .map(Option::flatten)
+            .collect();
+        let margins = margins_written(margins.as_deref()).unwrap_or_else(|| vec![None, None]);
+        let valigns = valigns_written(valigns.as_deref(), valign.as_deref(), n);
         let (widths, margins, gap) = fit_panels(n, &widths, &margins);
         wiring.set_sequence("widths", widths.into_iter().map(Wire::constant).collect());
         let valigns = valigns
             .iter()
-            .map(|v| {
-                super::super::side_by_side::fixed_text(
-                    ctx,
-                    &mut wiring,
-                    v.as_deref().unwrap_or("top"),
-                )
-            })
+            .map(|v| side_by_side::fixed_text(ctx, &mut wiring, v.as_deref().unwrap_or("top")))
             .collect();
         wiring.set_sequence("vAligns", valigns);
-        wiring.set_planned(Planned {
-            widthsRead: widths_read,
-            widthRead: width_read,
-            marginsRead: margins_read,
-            vAlignsRead: valigns_read,
-            vAlignRead: valign_read,
-            margin1: Wire::constant(margins[0]),
-            margin2: Wire::constant(margins[1]),
-            gapWidth: Wire::constant(gap),
-        });
+        let edges = [margins[0], margins[1], gap].map(Wire::constant);
+        wiring.set_planned(planned(reads, edges));
         Ok(wiring)
+    }
+
+    /// Its planned props: the texts of its attributes written with a
+    /// reference, its two margins and its gap.
+    fn planned(reads: [Wire; 5], edges: [Wire; 3]) -> Planned {
+        let [widths, width, margins, valigns, valign] = reads;
+        let [margin1, margin2, gap] = edges;
+        Planned {
+            widthsRead: widths,
+            widthRead: width,
+            marginsRead: margins,
+            vAlignsRead: valigns,
+            vAlignRead: valign,
+            margin1,
+            margin2,
+            gapWidth: gap,
+        }
     }
 }
 
@@ -367,16 +336,7 @@ mod col {
                 wanted: crate::error::Wanted::Place,
             });
         }
-        // A width that can't be read is an error at it (#5092).
-        if let Some(text) = ctx.written_attr_text("width")
-            && !text.trim().is_empty()
-            && !table_layout::takes("width", &text)
-        {
-            ctx.error_not_boxing(&crate::error::Error::BadSize {
-                attr: "width".into(),
-                text: text.trim().into(),
-            });
-        }
+        table_layout::refuse_unreadable_size(ctx, "width");
         let mut wiring = ElemWiring::of(ctx.component_type());
         // Not read: not made (ADR 0127).
         let width = if !ctx.reads_prop("width") {
@@ -384,7 +344,7 @@ mod col {
         } else if let Some(live) = ctx.live_own(&mut wiring, "width", TableRead::Size) {
             live
         } else {
-            table_layout::written_size(ctx, "width")?
+            table_layout::written_size(ctx, "width")
                 .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
         };
         let own = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &str, read| {
@@ -441,14 +401,15 @@ mod latex {
         /// A snippet of LaTeX: its text as written, and the LaTeX of the
         /// values inside it.
         tags: ["latex"],
-        flags: [container],
+        flags: [container, text_drawn],
         default_prop: math,
         props {
             // Its LaTeX, read back (`$l.value`, `$l.text`, `$l.latex`):
             // its children's, a text as written and a value's LaTeX, as
             // an `<m>`'s; made only where it or what is made of it is read
-            // (ADR 0127, the planner's).
-            value: by_planner { text },
+            // (ADR 0127, the planner's). Drawn, where a change may be made
+            // to it (#5506).
+            value: by_planner { text, rendered },
             // That LaTeX read as math, and its number, as a `<text
             // isLatex>`'s; how many characters, words and list items it has.
             math: by_planner { derived, expr_of: math },
@@ -491,13 +452,36 @@ mod latex {
         "numListItems",
     ];
 
+    /// The one part `latex` joins, where it joins one: the value it holds,
+    /// which a change is passed on to (INTERACTION-2.2).
+    fn alone(latex: Source) -> Source {
+        match latex {
+            Source::Flow(Flow::Op(spec, args))
+                if args.len() == 1 && matches!(*spec, OpSpec::Sym(SymKind::JoinWith { .. })) =>
+            {
+                Source::Flow(Flow::Alias(args[0]))
+            }
+            latex => latex,
+        }
+    }
+
     /// Its LaTeX, where a reference reads it or what is made of it.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
         let value = if OF_VALUE.iter().any(|n| ctx.reads_prop(n)) {
-            match ctx.notation_latex(&mut wiring, None)? {
-                Some((latex, _)) => latex.into(),
-                None => Wire::absent(),
+            // Text alone, or nothing, is its own, which a change is made
+            // to, as a `<text>`'s is (latex.change, INTERACTION-1.2).
+            let content = ctx.content_nodes_of(None);
+            let own = match content.is_empty() && !ctx.extends() && !ctx.is_copy() {
+                true => Some(ctx.intern("")),
+                false => ctx.sole_literal_trimmed(),
+            };
+            match own {
+                Some(text) => Wire::given_text(GivenId::Children(0), text),
+                None => match ctx.notation_latex(&mut wiring, None)? {
+                    Some((latex, _)) => alone(latex).into(),
+                    None => Wire::absent(),
+                },
             }
         } else {
             Wire::absent()
@@ -669,67 +653,20 @@ pub(crate) fn places_in_a_sheet(component_type: ComponentType, attr: &str) -> bo
 }
 /// `<latex>`.
 pub(crate) const LATEX: ComponentDef = latex::DEFINITION;
+
+/// The LaTeX, a text, of the `<latex>` reference `p` names whole; None for
+/// anything else.
+pub(crate) fn text_of_latex(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    p: crate::compile::api::RefId,
+) -> Option<crate::compile::api::RefId> {
+    (ctx.ref_elem_type(p) == Some(ComponentType::Latex))
+        .then(|| ctx.with_prop(p, "value").ok())
+        .flatten()
+}
+
 /// `<xLabel>` and `<yLabel>`.
 pub(crate) const AXIS_LABEL: ComponentDef = axis_label::DEFINITION;
-
-/// A side-by-side's or an sbsGroup's sizes written in absolute units
-/// (`100px`, or a number with none): the current core reads them as
-/// relative, with a warning each for the widths and for the margins, as
-/// the renderer here reads them (ADR 0089).
-pub(crate) fn absolute_sizes(d: &Dast, el: NodeId, component_type: ComponentType, out: &mut Sink) {
-    if !matches!(
-        component_type,
-        ComponentType::SideBySide | ComponentType::SbsGroup
-    ) {
-        return;
-    }
-    // The sizes an attribute writes, each whether it is absolute; none
-    // when it holds a reference, which the unread check refuses.
-    let absolute = |names: &[&str], at_most: usize| {
-        names.iter().any(|name| {
-            let Some(a) = d.attr_peek(el, name) else {
-                return false;
-            };
-            let kids = d.attr_children(a);
-            if kids.iter().any(|&c| d.kind(c) != NodeKind::Text) {
-                return false;
-            }
-            let text: String = kids.iter().map(|&c| d.str(c)).collect();
-            text.split(|c: char| c.is_whitespace() || c == ',')
-                .filter(|size| !size.is_empty())
-                .take(at_most)
-                .any(|size| size_is_absolute(size) == Some(true))
-        })
-    };
-    let tag = component_type.tag();
-    if absolute(&["widths", "width"], usize::MAX) {
-        out.warning(
-            "doenet-w0018",
-            Some(el),
-            format!("`<{tag}>` is not implemented for absolute measurements. Setting widths to relative."),
-        )
-        .args(vec![("component", tag.to_string())]);
-    }
-    if absolute(&["margins"], 2) {
-        out.warning(
-            "doenet-w0019",
-            Some(el),
-            format!("`<{tag}>` is not implemented for absolute measurements. Setting margins to relative."),
-        )
-        .args(vec![("component", tag.to_string())]);
-    }
-}
-
-/// Whether a size as written (`40%`, `2em`, `100px`, `100`) is absolute:
-/// any unit but `%` and `em`, or none. `None` when it is no size.
-fn size_is_absolute(size: &str) -> Option<bool> {
-    let digits = size
-        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
-        .unwrap_or(size.len());
-    size[..digits].parse::<f64>().ok()?;
-    let unit = size[digits..].trim();
-    Some(!(unit == "%" || unit == "em"))
-}
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "layout.spec.rs"]
@@ -774,7 +711,8 @@ mod tests {
     }
 
     /// The layout attributes are presentation (ADR 0089): accepted as
-    /// written, for the renderer.
+    /// written, for the renderer, but a `width` beside `widths` and a
+    /// `vAlign` beside `vAligns`, which do nothing (sideBySide.widths).
     #[test]
     fn layout_attributes_are_presentation() {
         let doc = load(
@@ -789,22 +727,28 @@ mod tests {
                </tabular>"#,
         )
         .unwrap();
-        let found: Vec<_> = doc.diagnostics().iter().map(|d| &d.message).collect();
-        assert!(found.is_empty(), "{found:?}");
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .map(|d| (d.code, d.attribute.as_deref()))
+            .collect();
+        let ignored = |a| ("cells-attribute-ignored", Some(a));
+        let each = [ignored("vAlign"), ignored("width")];
+        assert_eq!(found, [each, each].concat());
     }
 
-    /// A size in absolute units is read as relative, with a warning, as
-    /// the current core reads it.
+    /// A size in absolute units is an error at it, on either tag
+    /// (`sideBySide.widths`, #5284).
     #[test]
-    fn absolute_sizes_warn() {
+    fn absolute_sizes_are_errors() {
         let doc = load(r#"<sideBySide width="100px" margins="1px"><p>a</p><p>b</p></sideBySide>"#)
             .unwrap();
         let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-        assert_eq!(codes, ["doenet-w0018", "doenet-w0019"]);
+        assert_eq!(codes, ["cells-bad-size", "cells-bad-size"]);
         let doc =
             load(r#"<sbsGroup widths="40% 2em"><sideBySide><p>a</p></sideBySide></sbsGroup>"#)
                 .unwrap();
-        assert!(doc.diagnostics().is_empty());
+        // An em is a length too (#4020).
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["cells-bad-size"]);
     }
 
     #[test]

@@ -3033,6 +3033,14 @@ bin-counts-values-not-numeric =
 bin-counts-cut-points-decreasing =
     Each `bins` cut point must be a number at least as large as the one before it, but one is not a number or is smaller than its predecessor, so no counts were produced.
 
+# An info. `bins` is an attribute name and stays in English.
+bin-counts-items-outside =
+    An item outside the `bins` cut points is in no bin, so it is not counted.
+
+# `<summaryStatistics>` is a tag name and stays in English.
+statistics-item-left-out =
+    `<summaryStatistics>` leaves out an item that is not a finite number.
+
 ## Charts
 
 # Raised by `<chart type="bar">` when a value is not a finite number, so it gets
@@ -3952,6 +3960,14 @@ circle-through-points-in-a-line =
 function-formula-ignored =
     The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.
 
+# What is written in a `<curve>` and does nothing there. $reason is
+# `controls` for a `<bezierControls>` in a curve with no `through`, and
+# `function` for a function or a formula in one with `through`.
+curve-content-ignored = { $reason ->
+        [controls] `<bezierControls>` is ignored: it shapes a curve that goes through points, and this `<curve>` has no `through`. Remove it, or write `through`.
+       *[function] This function or formula is ignored: `through` gives the points of this `<curve>`. Remove it, or remove `through`.
+    }
+
 line-through-one-point-twice =
     The two points this `<line>` goes through are the same point, so they do not make a line.
 
@@ -4141,6 +4157,9 @@ collect-gathers-nothing =
        *[holdsNone] This `<collect>` gathers nothing: `{ $reference }` holds no `<{ $componentType }>`.
     }
 
+collect-numbers-may-change =
+    A reader can change whether a math here is a number. This `<collect>` gathers it only while it is one.
+
 # $componentType is `constrainTo` or another tag that holds an object a point
 # is kept on; `$line` is an example name.
 constraint-has-no-object =
@@ -4169,10 +4188,12 @@ attribute-does-nothing =
         [ratio] The `{ $attribute }` attribute is ignored: with `identicalAxisScales` and this `aspectRatio`, the range must be longer. Leave out one of the four bounds, or the `aspectRatio`.
         [maths] The `{ $attribute }` attribute is ignored, because maths have no order to sort them by.
         [award] The `{ $attribute }` attribute is ignored: this choice's `<answer>` has an `<award>`, which gives the credit.
+        [problem] The `{ $attribute }` attribute is ignored: this `<answer>` holds only a `<parsons>`, which has no type.
         [graphInGraph] The `{ $attribute }` attribute is ignored, because a graph in a graph is drawn on the outer graph's axes.
         [set] The `{ $attribute }` attribute is ignored, because a set's elements have no positions.
         [ordered] The `{ $attribute }` attribute is ignored: without `matchPartial`, nothing compared here is unordered.
         [alreadyChosen] The `{ $attribute }` attribute is ignored, because another choice already starts chosen.
+        [firstShown] Of several choices with `{ $attribute }`, only the first one shown starts chosen, which the shuffle decides.
         [overspecified] The `{ $attribute }` attribute is ignored, because the `from`, `to` and `step` written already say which values the sequence has.
         [coordinates] The `{ $attribute }` attribute is ignored, because { $attributes } give every coordinate it lists.
         [sized] The `{ $attribute }` attribute is ignored, because the points written already place and size the polygon.
@@ -4278,7 +4299,8 @@ random-numbers-range-empty =
 choice-parameter-may-change =
     `{ $attribute }` of `<{ $componentType }>` reads `{ $reference }`, which may change after the document loads. What a random selection chooses from must come from what the author wrote.
 
-# $axes says which bounds: `x`, `y` or `both`. $bounds is `equal` for an
+# $axes says which bounds: `x`, `y` or `both` of a graph, or `line` for the
+# ends of a `<subsetOfRealsInput>`'s number line. $bounds is `equal` for an
 # error, where a minimum equals its maximum and there is no range to draw,
 # and `reversed` for an info, where a minimum is greater than its maximum
 # and the axis is drawn reversed.
@@ -4287,11 +4309,13 @@ graph-bounds-cross =
         [equal] { $axes ->
             [x] This `<graph>`'s `xMin` and `xMax` are equal: there is no range to draw.
             [y] This `<graph>`'s `yMin` and `yMax` are equal: there is no range to draw.
+            [line] This input's `xMin` and `xMax` are equal: there is no line to draw.
            *[both] This `<graph>`'s `xMin` and `xMax`, and its `yMin` and `yMax`, are equal: there is no range to draw.
         }
        *[reversed] { $axes ->
             [x] This `<graph>`'s `xMin` is greater than its `xMax`, so its x-axis is drawn reversed.
             [y] This `<graph>`'s `yMin` is greater than its `yMax`, so its y-axis is drawn reversed.
+            [line] This input's `xMin` is greater than its `xMax`, so its line is drawn reversed.
            *[both] This `<graph>`'s `xMin` is greater than its `xMax`, and its `yMin` greater than its `yMax`, so both axes are drawn reversed.
         }
     }
@@ -4303,6 +4327,15 @@ position-from-input =
         [content] This `<{ $componentType }>`'s position is read from what a reader enters: while that isn't coordinates, it isn't drawn.
        *[other] `{ $attribute }` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` isn't drawn.
     }
+
+# $componentType is `constrainToAngles` or `attractToAngles`. `center` is an
+# attribute name and stays in English.
+constraint-center-from-input =
+    `center` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` does nothing.
+
+# $componentType is `constrainToAngles` or `attractToAngles`.
+constraint-angle-from-input =
+    An angle of this `<{ $componentType }>` is read from what a reader enters: while that isn't a number, it is ignored.
 
 # $componentType is `line` or `circle`: a reader can drag the points it
 # goes through to where they make none (two at one place, three in a line).
@@ -4335,9 +4368,17 @@ input-may-be-held = This input changes nothing while the graph's `fixAxes` holds
 # A <bestFitLine>'s data read a point a coordinate of which a reader enters.
 fit-data-from-input = `data` is read from what a reader enters. While a point there has a coordinate that is no number, it is left out of the fit.
 
+# A best-fit line's `variables` names an input. $reference is the input's
+# reference, DoenetML, which stays in English.
+fit-variables-from-input = `variables` is read from `{ $reference }`, which a reader enters: while what they enter is not a symbol, the line's equation has its usual variable, `x` or `y`, in its place
+
 # An <intersection> of the objects of a repeat or a collect, whose number
 # a value a reader sets decides: it has points only while there are two.
 intersection-objects-vary = How many objects this intersection holds can change: while it is not two, it has no points.
+
+# A <matching> each of whose premises has a `hide` that a value a reader can
+# change decides, or is hidden already.
+matching-premises-may-hide = Values that can change can hide every `<premise>` in this `<matching>`: while they are all hidden, the reader has nothing to match and can earn no credit.
 
 # A circle's radius reads its own center or through points, which a reader
 # can drag; $through is `true` where it has points to go through.
@@ -4380,6 +4421,7 @@ graph-bounds-may-cross =
     { $axes ->
         [x] A reader can set this `<graph>`'s `xMin` or `xMax`: while `xMin` is greater than `xMax`, the x-axis is drawn reversed, and while they are equal, the graph can't be drawn.
         [y] A reader can set this `<graph>`'s `yMin` or `yMax`: while `yMin` is greater than `yMax`, the y-axis is drawn reversed, and while they are equal, the graph can't be drawn.
+        [line] A reader can set this input's `xMin` or `xMax`: while `xMin` is greater than `xMax`, its line is drawn reversed, and while they are equal, the line can't be drawn.
        *[both] A reader can set this `<graph>`'s bounds: while a minimum is greater than its maximum, that axis is drawn reversed, and while they are equal, the graph can't be drawn.
     }
 
@@ -4387,7 +4429,7 @@ graph-bounds-may-cross =
 # may be no point of the plane: while it is none, the anchor keeps none. An
 # info at load (DIAGNOSTICS-2.9). `anchor` is DoenetML and stays in English.
 anchor-may-be-no-point =
-    `anchor` is read from what a reader enters. While that is no point, the anchor keeps none.
+    `anchor` is read from what a reader enters. While that is no point, the anchor stays at the last point entered, or at (0,0) before any.
 
 # What a <$componentType> constraint (a `<constrainTo>`) constrains to is
 # made by a repeat whose count a reader enters; while it makes none, the
@@ -4408,12 +4450,14 @@ replaced-by-a-later-one =
 
 # $attribute is read from an input, which can hold anything. $default is the
 # value used when $hasDefault is `true`; `blank` when the result is a blank;
-# `unwritten` when it is read as not written; otherwise a style gives it.
+# `unwritten` when it is read as not written; `nothingLeftOut` of a list of
+# values to leave out (`exclude`); otherwise a style gives it.
 attribute-default-while-unusable =
     { $hasDefault ->
         [true] `{ $attribute }` is read from what a reader enters. While that is no value it takes, `{ $default }` is used.
         [blank] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the result is a blank, `＿`.
         [unwritten] `{ $attribute }` is read from what a reader enters. While that is no value it takes, it is read as not written.
+        [nothingLeftOut] `{ $attribute }` is read from what a reader enters. What they enter that is none of the values leaves nothing out.
         [kept] `{ $attribute }` is read from what a reader enters. While that is blank, nothing is replaced.
         [blankEach] `{ $attribute }` is read from what a reader enters. While that is blank, each match is replaced with a blank, `＿`.
         [deleted] `{ $attribute }` is read from what a reader enters. While that is blank, each match is deleted.
@@ -4490,7 +4534,9 @@ answer-inside-math =
 
 # $componentType is an action's tag, such as `updateValue`. $reason says why it
 # can never act, each its own situation: `fixed`, nothing its target reaches can
-# change; `several`, its target $target holds several components, and
+# change; `noValue`, the list's action $action needs the attribute `value`;
+# `takesNoValue`, $action takes none;
+# `several`, its target $target holds several components, and
 # $suggestion, when $hasSuggestion is `true`, names one; `ordered`, its target
 # is a `<{ $targetType }>`, which orders other values; `dimension`, the new
 # value has $found coordinates and the target $expected; `maxNumber`,
@@ -4500,6 +4546,8 @@ answer-inside-math =
 # new value's entry $entry has $found; `noSuchChoice`, $value
 # is the text of no choice; `refused`, the target has `$attribute="false"`;
 # `newValueBlank`, the newValue is a blank and the target a number;
+# `entryNumber`, entry $entry of the newValue is a blank or is no number and
+# the target $target a list of numbers;
 # `styleNumberZero`, the newValue is 0 and the target a style number that
 # can't be 0; `newValueTuple`, the newValue $value is one tuple and the
 # target $target a list of coordinates; `newValueOneCoordinate`, the newValue
@@ -4514,11 +4562,14 @@ action-can-never-act =
            *[other] This `<{ $componentType }>` can never act: its target `{ $target }` holds several components, and an action changes one. Give the one to change a name, and use that name.
         }
         [noTarget] This `<{ $componentType }>` can never act: it has no `target`. Write the value it changes as its `target`.
+        [noValue] This `<{ $componentType }>` can never act: `{ $action }` adds to the list what its `value` gives, and it has no `value`.
+        [takesNoValue] This `<{ $componentType }>` can never act: `{ $action }` takes no `value`. Leave the `value` out.
         [ordered] This `<{ $componentType }>` can never act: the values of a `<{ $targetType }>` can't be changed as a whole. Change what it orders instead.
         [newValueBoolean] This `<{ $componentType }>` can never act: its `newValue` is true or false, and its target holds a number or math. Write a `newValue` of the target's type.
         [targetBoolean] This `<{ $componentType }>` can never act: its target holds true or false, and its `newValue` is a number, math or text. Write a `newValue` of the target's type.
         [newValuePoint] This `<{ $componentType }>` can never act: its `newValue` is a point, and its target holds a number. Write a `newValue` of the target's type.
         [newValueBlank] This `<{ $componentType }>` can never act: its `newValue` is a blank, and its target holds a number. Write a number as its `newValue`.
+        [entryNumber] This `<{ $componentType }>` can never act: entry { $entry } of its `newValue` is not a number, and its target, `{ $target }`, is a list of numbers. Write a number as each entry.
         [newValueList] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is a list, and its target, `{ $target }`, is one point. Write one of them, as in `{ $value }[1]`.
         [dimension] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
             [one] { $found } coordinate
@@ -4589,6 +4640,9 @@ best-fit-line-data-point-left-out =
     A point in `{ $attribute }` with a coordinate that is not a number is left out of the fit.
 
 # $reference is a value, such as `$m`.
+matrix-input-size-controls-not-drawn =
+    This `<matrixInput>` is bound to `{ $reference }`, whose size can't change, so its size controls aren't drawn. Write `showSizeControls="false"` to say so.
+
 matrix-input-size-from-input =
     This `<mathInput>` is bound to `{ $reference }`, which keeps its size: what a reader enters of another size changes nothing.
 
@@ -4709,13 +4763,14 @@ ode-system-no-equation =
 
 # $componentType is a tag name, such as `slopeField`; it stays in English. The
 # tag is given less than it needs, which $needs says: a function, two maths, two
-# objects, items to compute from, or an equation.
+# objects, items to compute from, a value among its items, or an equation.
 component-needs-content =
     { $needs ->
         [function] `<{ $componentType }>` has no function, so it draws nothing. Write one in it.
         [twoMaths] `<{ $componentType }>` compares two maths, and this one has another number of them, so it is false. Write two in it.
         [twoObjects] `<{ $componentType }>` is of two objects, and this one has fewer, so it has no points. Write or refer to two in it.
-        [items] `<{ $componentType }>` has no items, so its count is 0 and its other statistics are blank. Write its data in it.
+        [items] `<{ $componentType }>` has no items, so its count and its sum are 0 and its other statistics are blank. Write its data in it.
+        [values] Each item of this `<{ $componentType }>` is a blank, so it is a blank too. Write a value in one.
        *[equation] `<{ $componentType }>` has no equation, so it has no solutions. Write one in it.
     }
 
@@ -4728,7 +4783,8 @@ region-between-curves-needs-two-functions =
 operator-items-may-be-none =
     { $gives ->
         [position] What `<{ $component }>` looks through is read from what a reader enters. While it holds no items, `<{ $component }>` gives 0.
-        [statistics] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, its count is 0 and its other statistics are blank.
+        [blankItems] What `<{ $component }>` looks through is read from what a reader enters. While each of its items is blank, `<{ $component }>` is a blank.
+        [statistics] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, its count and its sum are 0 and its other statistics are blank.
        *[blank] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, `<{ $component }>` is a blank.
     }
 
@@ -4777,6 +4833,17 @@ ionic-compound-charges-same-sign =
 ionic-compound-may-be-none =
     The charges of these two are read from what a reader enters. While they aren't one positive and one negative, this `<{ $componentType }>` is shown as invalid.
 
+# What is written on one tag and isn't used. $reason is `angleContent`, an
+# `<angle>`'s content beside $attribute (`radians` or `degrees`), which gives
+# its measure; `licenseVersion`, an `<image>`'s, whose licenses have no
+# versions; or `licenseUrl`, an `<image>`'s with no `licenseName`.
+written-but-not-used =
+    { $reason ->
+        [angleContent] The content of this `<angle>` isn't used, because `{ $attribute }` gives its measure. Remove the content or `{ $attribute }`.
+        [licenseVersion] The `licenseVersion` attribute is ignored, because no license in `licenseCodes` is a Creative Commons one, which has versions.
+       *[licenseUrl] The `licenseUrl` attribute is ignored, because it is the address of a license that isn't named. Write its `licenseName` too.
+    }
+
 start-open-may-be-ignored =
     `collapsible` is read from what a reader enters. While it is false, `startOpen` is ignored and the content is shown.
 
@@ -4792,3 +4859,6 @@ list-draws-only-items =
 # points sorted. $value is the number as written; $component the tag.
 sort-by-no-coordinate =
     `sortByComponent="{ $value }"` names no coordinate of a point, so the `<{ $component }>` keeps its items in the order written: write 1 or 2.
+
+pretzel-given-answer-deprecated =
+    `<givenAnswer>` in a `<problem>` of a `<pretzel>` is deprecated; use `<answer>` instead.

@@ -253,7 +253,7 @@ impl<'c> Builder<'c> {
                     }
                     return Ok(bound(slot, true));
                 }
-                let mut slots = self.math_refs(plan, scope)?;
+                let mut slots = self.resolve_ref(plan, scope, None)?;
                 slots.truncate(shape.cells_read(slots.len()));
                 // A reference that names nothing, or a list of none, is the
                 // missing value: the blank; but in brackets, what they make
@@ -268,11 +268,8 @@ impl<'c> Builder<'c> {
                 let cells = slots
                     .into_iter()
                     .map(|s| {
-                        let math = self.math_target(s);
-                        match math.or_else(|| self.lowered_form(s, scope)) {
-                            Some(m) => bound(m, true),
-                            None => bound(s, false),
-                        }
+                        let (slot, math) = self.entry_leaf(plan, s, scope);
+                        bound(slot, math)
                     })
                     .collect();
                 Ok(match shape.tree(cells) {
@@ -484,36 +481,34 @@ impl<'c> Builder<'c> {
         }
     }
 
-    fn math_refs(&mut self, plan: RefId, scope: ScopeId) -> Result<Vec<SlotId>> {
-        let slots = self.resolve_ref(plan, scope, None)?;
-        if slots.iter().any(|&s| self.value_type(s) == ValueType::Text) {
-            let display = self.compiled.ref_display(plan);
-            return Err(Error::UnsupportedFor {
-                reason: "textInMath",
-                message: format!("a text value (${display}) inside math"),
-            });
-        }
-        Ok(slots)
-    }
-
     /// The slot a `$ref` inside symbolic math names, and whether it holds
     /// an expression (then the slot is the referent's math cell). A text
     /// is the expression it writes, parsed in the tick (REFERENCES-2.2, ADR 0064
     /// §3), as the template graph binds it.
     fn leaf_slot(&mut self, plan: RefId, scope: ScopeId) -> Result<(SlotId, bool)> {
         let slot = self.one_ref(plan, scope)?;
+        Ok(self.entry_leaf(plan, slot, scope))
+    }
+
+    /// [`Self::leaf_slot`] of `slot`, which reference `plan` names: itself,
+    /// or an entry of the list it names in brackets (LISTS-2.9, #4279).
+    fn entry_leaf(&mut self, plan: RefId, slot: SlotId, scope: ScopeId) -> (SlotId, bool) {
         if self.value_type(slot) == ValueType::Text {
             let parse = self.compiled.plans.parse_of_text(plan);
             let parsed = self.op_slot(parse, &[slot], scope);
-            return Ok((parsed, true));
+            // An operator over it (the tuple of a list alone in brackets)
+            // takes it as the math it is.
+            self.derived.insert(parsed, ValueType::Math);
+            self.typed_slots.push((parsed, ValueType::Math));
+            return (parsed, true);
         }
         if let Some(m) = self.math_target(slot) {
-            return Ok((m, true));
+            return (m, true);
         }
-        Ok(match self.lowered_form(slot, scope) {
+        match self.lowered_form(slot, scope) {
             Some(m) => (m, true),
             None => (slot, false),
-        })
+        }
     }
 
     /// A lowered math whose `expr` or `value` is `slot`, as math that
@@ -561,9 +556,10 @@ impl<'c> Builder<'c> {
             return form;
         }
         let ty = self.components.component_type[comp.index()];
-        let entry = crate::components::values::math::form_ports(ty).is_some()
-            && self.slots().port_of(comp, slot) >= ty.prop_defs().len()
-            && self.value_type(slot) == ValueType::Number;
+        let pi = self.slots().port_of(comp, slot);
+        let entry = crate::components::values::math::form_ports(ty).is_some_and(|[value, ..]| {
+            pi >= ty.prop_defs().len() || pi == value && !self.is_symbolic(comp)
+        }) && self.value_type(slot) == ValueType::Number;
         entry.then(|| {
             self.op_slot(
                 crate::components::values::math::NUMBER_AS_MATH,
@@ -857,7 +853,7 @@ impl<'c> Builder<'c> {
                     SymKind::Entry
                         | SymKind::EntryInside { .. }
                         | SymKind::ListItem
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. }
                 ))

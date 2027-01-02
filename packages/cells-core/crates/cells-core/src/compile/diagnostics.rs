@@ -164,6 +164,10 @@ fn shown_label(label: &str) -> String {
 /// [`ignored`], [`ignored_beside`] and [`past_the`] fill.
 pub(crate) const IGNORED: &str = "cells-attribute-ignored";
 
+/// What is written and isn't used for a reason of the one tag it is on, a
+/// warning (DIAGNOSTICS-2.1): its entry's `reason` says which.
+pub(crate) const UNUSED: &str = "cells-not-used";
+
 /// The values of [`IGNORED`]'s entry for attribute `attr`, ignored for
 /// `reason`, one of the entry's.
 pub(crate) fn ignored(attr: &str, reason: &str) -> Vec<(&'static str, String)> {
@@ -204,6 +208,8 @@ pub(crate) enum Meanwhile<'a> {
     Blank,
     /// It is read as not written.
     Unwritten,
+    /// What of it is no value leaves nothing out (an `exclude`, #5973).
+    NothingLeftOut,
     /// What a `<substitute>` makes while it is blank: `"kept"`, nothing
     /// replaced; `"blankEach"`, each match a blank; `"deleted"`, each
     /// match deleted; `"betweenLetters"`, the replacement between letters.
@@ -217,6 +223,7 @@ pub(crate) fn meanwhile_args(attr: &str, meanwhile: Meanwhile<'_>) -> Vec<(&'sta
         Meanwhile::Default(v) => ("true", v),
         Meanwhile::Blank => ("blank", ""),
         Meanwhile::Unwritten => ("unwritten", ""),
+        Meanwhile::NothingLeftOut => ("nothingLeftOut", ""),
         Meanwhile::Substitute(what) => (what, ""),
     };
     vec![
@@ -729,6 +736,7 @@ impl Error {
             Error::AttributeWrittenAsReference { attr }
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
+            | Error::BadPercentage { attr, .. }
             | Error::BadNumber { attr, .. }
             | Error::BadParameter { attr, .. }
             | Error::BadStyleValue { attr, .. }
@@ -999,10 +1007,15 @@ impl Error {
                 ("expected", expected.to_string()),
                 ("got", got.to_string()),
             ]),
-            Error::BadCollectType(tag) => Vec::from([
-                ("component", tag.clone()),
-                ("hasSuggestion", "false".to_string()),
-            ]),
+            Error::BadCollectType(tag) => {
+                let meant = crate::error::collect_type_meant(tag);
+                let mut args = Vec::from([
+                    ("component", tag.clone()),
+                    ("hasSuggestion", meant.is_some().to_string()),
+                ]);
+                args.extend(meant.map(|meant| ("suggestion", meant.to_string())));
+                args
+            }
             Error::TypeChainSeveral { types, .. } => Vec::from([("types", types.clone())]),
             Error::ListOfLists => Vec::from([("reason", "group".to_string())]),
             Error::CaseOfSeveral => Vec::from([("reason", "case".to_string())]),
@@ -1041,13 +1054,12 @@ impl Error {
                 ("itemCount", count.to_string()),
                 ("firstType", first.clone()),
             ]),
-            // The cells core's message is the entry's plain one: an input
-            // written, not copied, in a tag that doesn't show its children.
+            // An input written, not copied.
             Error::InputNotShown { input, tag } => Vec::from([
                 ("input", input.clone()),
                 ("tag", tag.clone()),
                 ("copied", "no".to_string()),
-                ("reason", "other".to_string()),
+                ("reason", crate::error::input_unusable(tag).0.to_string()),
             ]),
             Error::PastedInputNotShown {
                 input,
@@ -1060,7 +1072,7 @@ impl Error {
                 ("copied", "yes".to_string()),
                 ("copyTag", copy_tag.clone()),
                 ("copyAttribute", (*attribute).to_string()),
-                ("reason", pasted_reason(tag).to_string()),
+                ("reason", crate::error::input_unusable(tag).0.to_string()),
             ]),
             Error::UnsupportedTag(tag) => Vec::from([
                 ("componentType", tag.clone()),
@@ -1117,6 +1129,16 @@ impl Error {
                 ("source", shown_label(referent)),
                 ("attribute", attr.clone()),
             ]),
+            Error::ExtendChildrenChangeContent {
+                referent,
+                tag,
+                written: Some(written),
+            } => Vec::from([
+                ("componentType", tag.clone()),
+                ("kind", "value".to_string()),
+                ("source", referent.clone()),
+                ("written", written.clone()),
+            ]),
             Error::ExtendPresentationNotTaken {
                 referent,
                 tag,
@@ -1154,7 +1176,9 @@ impl Error {
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
             ]),
-            Error::BadNumber { attr, text } | Error::BadSize { attr, text } => {
+            Error::BadNumber { attr, text }
+            | Error::BadSize { attr, text }
+            | Error::BadPercentage { attr, text } => {
                 Vec::from([("attribute", attr.clone()), ("value", text.clone())])
             }
             Error::BadValue { attr, text } => Vec::from([
@@ -1365,7 +1389,7 @@ impl Error {
             BadKeyword { .. } => "cells-bad-keyword",
             NoElement { .. } => "cells-no-element",
             EmptyAttribute { .. } => "doenet-e0072",
-            BadSize { .. } => "cells-bad-size",
+            BadSize { .. } | BadPercentage { .. } => "cells-bad-size",
             // As the current core words it, but an error (DIAGNOSTICS-2.8).
             BadNumber { .. } => "doenet-i0051",
             SliderEmptyRange { .. } => "cells-slider-empty-range",
@@ -1556,15 +1580,6 @@ pub(crate) fn list_mix_args(
         ("suggestType", "other".to_string()),
         ("wrap", "other".to_string()),
     ]
-}
-
-/// Why a tag shows no input (`$reason` of `input-written-where-not-shown`).
-fn pasted_reason(tag: &str) -> &'static str {
-    match tag {
-        "label" | "title" | "shortDescription" => "names",
-        "ref" => "link",
-        _ => "notShown",
-    }
 }
 
 #[cfg(test)]

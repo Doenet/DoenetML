@@ -18,6 +18,8 @@ use crate::tick::eval::{DirtyClosure, Recompute};
 use crate::tick::{Request, TickOutcome};
 
 mod act;
+mod anchors;
+pub(crate) use anchors::LAST_ANCHOR;
 mod cascade;
 mod clock;
 mod copies;
@@ -49,7 +51,7 @@ pub(crate) use act::NO_EDIT;
 pub use cascade::Revealed;
 pub use error_boxes::{BoxPlace, ErrorBox};
 pub use list_items::LeadChild;
-pub use load::{LoadOptions, LoadTimings};
+pub use load::{HostSource, LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
 pub(crate) use table::ChosenSettings;
 pub use table::{Child, ComponentTable};
@@ -95,6 +97,10 @@ pub struct Document {
     /// follow-ups may change a response, whose submission is nested in it,
     /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
     auto_submitted: Option<u32>,
+    /// While a reader's entry in an input is carried out, the sliders bound
+    /// to something else, with what that is before it
+    /// (`sliders_bound_beside`).
+    entered_in: Vec<(act::Key, f64)>,
     /// The input a reader last typed in without entering it, by key: while
     /// it is in sight its edit may go on (SAVING-2.4).
     editing: Option<act::Key>,
@@ -162,6 +168,9 @@ pub struct Built {
     /// What each answer's credit depends on, which clears its
     /// `justSubmitted` (ADR 0097), made on first use.
     watches: std::sync::OnceLock<Vec<just_submitted::Watch>>,
+    /// Each coordinate kept of the last point an anchor was at, with the
+    /// one shown (`Document::keep_anchors`), made on first use.
+    kept_anchors: std::sync::OnceLock<Vec<(CellIdx, CellIdx)>>,
     /// The answer whose credit each input shows (`Document::input_answer`),
     /// by input, made on first use.
     input_answers: std::sync::OnceLock<Vec<Option<CompIdx>>>,
@@ -191,6 +200,9 @@ pub struct Loaded {
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
+    /// The answers left with nothing to check by an error of the author's
+    /// ([`Plans::unscored`](crate::compile::ir::Plans)), sorted.
+    pub(crate) unscored: Arc<[crate::dast::NodeId]>,
     /// Each input written elsewhere with `forAnswer` and the answer it
     /// names (answer.for-answer), by node.
     pub(crate) for_answers: Arc<[(crate::dast::NodeId, crate::dast::NodeId)]>,
@@ -229,6 +241,9 @@ pub struct Loaded {
     /// The elements that are copies cut from their referents (`copy`,
     /// `copyWithState`), in node order.
     pub(crate) unlinked: Arc<[NodeId]>,
+    /// The sliders with a `bindValueTo` that names a component, and that
+    /// component ([`Dast::bound_sliders`](crate::dast::Dast)).
+    pub(crate) bound_sliders: Arc<[(NodeId, NodeId)]>,
     /// The elements made from a reference in error (`extend` or `copy`),
     /// in node order: one boxed for it shows the blank, not a box, and the
     /// reference's error box follows it (DIAGNOSTICS-2.7, #4900).
@@ -292,6 +307,7 @@ impl Built {
             live,
             pressed: Vec::new(),
             watches: std::sync::OnceLock::new(),
+            kept_anchors: std::sync::OnceLock::new(),
             input_answers: std::sync::OnceLock::new(),
             edit_inputs: std::sync::OnceLock::new(),
         };
@@ -379,6 +395,11 @@ impl Loaded {
             given_settings: compiled.plans.given_settings.clone(),
             container_settings: compiled.plans.container_settings.clone(),
             list_answers: compiled.plans.list_answers.clone(),
+            unscored: {
+                let mut unscored: Vec<_> = compiled.plans.unscored.iter().copied().collect();
+                crate::order::InOrder::order(&mut unscored[..]);
+                unscored.into()
+            },
             for_answers: compiled.plans.for_answers.clone(),
             keys: compiled.plans.keys.clone(),
             structural_depth: compiled.plans.structural_depth,
@@ -402,6 +423,7 @@ impl Loaded {
                         && (compiled.dast.copy_kind(n)).is_some_and(|kind| kind.unlinked())
                 })
                 .collect(),
+            bound_sliders: compiled.dast.bound_sliders(),
             written: Arc::new(
                 NodeId::below(compiled.dast.len())
                     .map(|n| compiled.dast.str_id(n))
@@ -461,6 +483,7 @@ impl Document {
             read_only: false,
             auto_submit: false,
             auto_submitted: None,
+            entered_in: Vec::new(),
             editing: None,
             gesture: act::Gesture::default(),
             submitters: Default::default(),
@@ -739,14 +762,17 @@ impl Document {
         .find_map(|c| self.attr_text(c, name))
     }
 
+    /// Whether input `input`, or else what it extends, is written to hold a
+    /// list (`<mathInput list>`).
+    pub(crate) fn says_list(&self, input: CompIdx) -> bool {
+        (self.input_attr(input, "list")).is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+    }
+
     /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
     /// list>` or an extend of one, or the input an answer whose content is a list made
     /// (ANSWERS-1.8).
     pub fn takes_list(&self, input: CompIdx) -> bool {
-        if self
-            .input_attr(input, "list")
-            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
-        {
+        if self.says_list(input) {
             return true;
         }
         // A copy's input is its referent's again (ADR 0056): the answer

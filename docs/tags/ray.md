@@ -173,15 +173,6 @@ expect:
     renders:
         a: { endpoint: [0, 0], through: [3, 4] }
         b: { endpoint: [3, 4], through: [6, 8] }
-expectedFailures:
-    cells:
-        ref: "#5439"
-        reason: "a dependency cycle at each reference"
-        fails:
-            - "after the load: renders a: it is not drawn"
-            - "after the load: renders b: it is not drawn"
-            - 'after the load: unexpected error doenet-e0005 at "$a.through"'
-            - 'after the load: unexpected error doenet-e0005 at "$b.endpoint"'
 ```
 
 ```yaml case
@@ -255,12 +246,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$k[2]"'
-            - 'no info at "through=\"$k[2]\""'
-    cells:
-        ref: "#5779"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$k[2]"'
@@ -389,14 +374,6 @@ doenetML: <graph><ray name="r" endpoint="B" through="A"/></graph><p name="p">$r.
 expect:
     shows: "[graph: ray] B, A"
     renders: { r: { endpoint: [null], through: [null] } }
-expectedFailures:
-    cells:
-        ref: "#5440"
-        reason: "an error at the whole tag"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders r: it is not drawn"
-            - 'after the load: unexpected error cells-bad-math at "<ray name=\"r\" endpoint=\"B\" through=\"A\"/>"'
 ```
 
 ### ray.empty-attribute: an empty part is as if not written
@@ -811,13 +788,6 @@ steps:
       name: A
       to: [2, 2]
       expect: { renders: { r: { endpoint: [0, 0], through: [2, 2] } } }
-expectedFailures:
-    cells:
-        ref: "#5438"
-        reason: "the other point moves"
-        fails:
-            - "after step 1 (drag): renders r: through"
-            - "after step 1 (drag): renders A: coords"
 ```
 
 ```yaml case

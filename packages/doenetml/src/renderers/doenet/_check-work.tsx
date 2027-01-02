@@ -15,6 +15,7 @@ import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { suffixedId } from "../utils";
 import { useContentT, type Translator } from "../../i18n";
 // `DoenetViewer`'s own stylesheet for the button, so the two can't drift.
+import { DrawnDisabledContext } from "../../viewer/waiting-for-saved-work";
 import "@doenet/doenetml-editor/styles/renderers/utils/checkWork.css";
 import { useCoreAction } from "./_core-action";
 
@@ -202,7 +203,10 @@ export function CheckWorkButton({
     // is the document's word (`submitLabel`), and what it says afterwards
     // answers to the same language, as in `DoenetViewer` (`useContentT`).
     const t = useContentT();
-    const buttonDisabled = Boolean(disabled) || noAttemptsLeft(numAttemptsLeft);
+    // A section's and the document's are given no `disabled`.
+    const drawnDisabled = React.useContext(DrawnDisabledContext);
+    const buttonDisabled =
+        Boolean(disabled) || drawnDisabled || noAttemptsLeft(numAttemptsLeft);
 
     let kind: string;
     let icon: React.ReactNode;

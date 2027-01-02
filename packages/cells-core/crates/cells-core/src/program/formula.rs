@@ -15,7 +15,7 @@
 //! ([`Sep::Record`](super::texts::Sep::Record), [`Sep::Unit`](super::texts::Sep::Unit)),
 //! so a row and the grid are each a join of at most so many inputs.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use crate::fmath;
 
@@ -40,7 +40,7 @@ pub(crate) fn evaluated(grid: &str, row: usize, col: usize) -> String {
         .collect();
     let mut sheet = Sheet {
         rows: &rows,
-        memo: HashMap::new(),
+        memo: HashMap::default(),
         busy: Vec::new(),
     };
     let text = sheet.text(row, col);

@@ -45,28 +45,4 @@ export const CRASH_KNOWN: Record<string, Known> = {
         environment(
             "jsdom has no blob URLs, and the URL.createObjectURL that Vitest 4 gives it can't read jsdom's Blob (no `_buffer` in it): the code editor's language worker is made from one",
         ),
-    "console: Encountered two children with the same key, `…`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could ch":
-        {
-            seen: "always",
-            reason: "#5316: the core sends an item twice for a list written in a sort by a property; the renderer keys each child by the id the core gives it",
-            only: [
-                "docs/principles/lists.md: a list written in a sort of objects by a property, or in a list the sort reads, is its items, sorted with those beside it",
-            ],
-        },
-    "core: Error: The cells core stopped: panicked at crates/cells-core/src/build/expand/aggregate.rs:N:N:":
-        {
-            seen: "always",
-            reason: "#5987: a polygon with a label, its vertices a repeat of two points",
-            only: [
-                "docs/tags/polygon.md: a polygon with a label whose vertices are two points from each iteration of a repeat",
-            ],
-        },
-    "core: Error: The cells core stopped: panicked at crates/cells-core/src/compile/stages/plan/copies.rs:N:N:":
-        {
-            seen: "always",
-            reason: "#5178: a list copied in what a button adds to a section that is extended",
-            only: [
-                "docs/tags/callAction.md: a copy of a list added to a section an extend shows keeps its values when an action changes the list",
-            ],
-        },
 };

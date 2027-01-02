@@ -41,7 +41,7 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node, htmlId }) => {
     const send = useCoreAction("vector", node.data.id);
     const id = node.data.id;
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ numericalEndpoints }) => isPoints(numericalEndpoints, 2),
         create: (board, { headDraggable, tailDraggable }, resync) => {
@@ -102,5 +102,5 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node, htmlId }) => {
         label: { of: (made) => made.arrow, kind: "line", color: LINE_COLOR },
     });
     // Its anchor, as in production: the board draws the rest.
-    return <span id={htmlId} />;
+    return <span id={htmlId} ref={anchor} />;
 };

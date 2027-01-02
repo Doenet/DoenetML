@@ -152,7 +152,7 @@ fn a_line_through_symbolic_points_has_its_equation() {
     ] {
         let doc = load(&format!(
             r#"<setup><point name="A">(1,2)</point></setup><line name="l" {line}/>
-            <p name="p">$l.equation | $l.slope | $l.xIntercept | $l.yIntercept | $l.coeffvar1 | $l.coeffvar2 | $l.coeff0</p>"#
+            <p name="p">$l.equation | $l.slope | $l.xIntercept | $l.yIntercept | $l.coeffVar1 | $l.coeffVar2 | $l.coeff0</p>"#
         ))
         .unwrap();
         assert_eq!(text(&doc, "p"), shown, "{line}");

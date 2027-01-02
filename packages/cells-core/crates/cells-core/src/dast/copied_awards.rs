@@ -28,10 +28,6 @@ pub(super) struct CopiedAward {
 }
 
 impl Dast {
-    pub(crate) fn has_copied_awards(&self) -> bool {
-        !self.copied_awards().is_empty()
-    }
-
     pub(super) fn copied_awards(&self) -> Vec<CopiedAward> {
         let copies: Vec<(NodeId, AttrId)> = (self.elements())
             .filter(|&n| self.str(n) == "award")
@@ -55,12 +51,10 @@ impl Dast {
         let named = self.named_elements();
         (copies.into_iter())
             .filter_map(|(copy, a)| {
-                // With content of its own, the award is no plain copy.
-                let bare = self.children(copy).iter().all(|&k| self.is_space(k));
                 let &[m] = self.attr_children(a) else {
                     return None;
                 };
-                if !bare || self.kind(m) != NodeKind::Macro {
+                if self.kind(m) != NodeKind::Macro {
                     return None;
                 }
                 let (award, within) = self.award_at(m, &named)?;
@@ -160,9 +154,21 @@ impl Copier<'_> {
                 attrs.push((d.attr_name_id(a), kids));
             }
         }
-        let kids: Vec<NodeId> = (d.children(c.award).iter())
-            .map(|&k| self.node(k, &there, false))
-            .collect();
+        let held = |n: NodeId| {
+            let kids = d.children(n).iter().copied();
+            kids.filter(|&k| !d.is_space(k)).collect::<Vec<_>>()
+        };
+        // Content of its own is beside its source's, but that a condition
+        // alone there is not compared beside it (COPIES-1.1, #3705).
+        let condition = matches!(held(c.award)[..], [k] if d.str(k) == "when");
+        let own = !held(c.copy).is_empty();
+        let mut kids: Vec<NodeId> = Vec::new();
+        if !(own && condition) {
+            kids.extend((d.children(c.award).iter()).map(|&k| self.node(k, &there, false)));
+        }
+        if own {
+            kids.extend((d.children(c.copy).iter()).map(|&k| self.node(k, &Iteration::NONE, true)));
+        }
         let written = self.b.element(d.str_id(c.copy), attrs, &kids);
         self.wrote(written, c.copy)
     }

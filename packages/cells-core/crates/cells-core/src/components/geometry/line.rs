@@ -185,6 +185,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
     super::info_if_position_from_input(ctx, Some("through"));
     super::info_if_position_from_input(ctx, Some("equation"));
+    super::info_if_position_from_input(ctx, Some("parallelTo"));
+    super::info_if_position_from_input(ctx, Some("perpendicularTo"));
     super::info_if_position_from_input(ctx, None);
 
     let draggable = Attrs::of(ctx.record()).draggable;
@@ -670,8 +672,9 @@ pub(super) fn plan_as(
     } else {
         // The line's points are the through points (or essential
         // defaults) themselves; a whole-line drag is a point group.
-        let [x1, y1] = Wire::point_or_default(through.first(), attr::through, 0, first_default);
-        let [x2, y2] = Wire::point_or_default(through.get(1), attr::through, 1, second_default);
+        let (p, q) = (through.first(), through.get(1));
+        let [x1, y1] = end_or_default(ctx, &mut wiring, p, attr::through, 0, first_default)?;
+        let [x2, y2] = end_or_default(ctx, &mut wiring, q, attr::through, 1, second_default)?;
         [x1, y1, x2, y2, Wire::constant(0.0)]
     };
     // slope, intercepts and coefficients from the two points, as the
@@ -765,6 +768,53 @@ pub(super) fn plan_as(
         .chain(extra),
     );
     Ok((wiring, rise))
+}
+
+/// The coordinates of end `k` of a line or a segment: of the point `p` that
+/// `attr` gives, else `default`'s, state. One an iteration of a repeat gives is
+/// the default's while there is no such iteration (LISTS-2.2, #5777).
+pub(super) fn end_or_default(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: Option<&GivenPoint>,
+    attr: Attr,
+    k: usize,
+    default: DefaultPoint,
+) -> Result<[Wire; 2]> {
+    let Some(GivenPoint::Iteration(r)) = p else {
+        return Ok(Wire::point_or_default(p, attr, k, default));
+    };
+    let pick = pick_of_iteration(ctx, wiring, *r)?;
+    let own = Wire::point_or_default(None, attr, k, default).map(|w| wiring.hidden_wire(w));
+    let given = [0, 1].map(|j| wiring.hidden(Source::coord(*r, j)));
+    Ok([0, 1].map(|j| or_given(pick, own[j], given[j]).into()))
+}
+
+/// 2 while the iteration whose point `r` names is there, else 1.
+pub(super) fn pick_of_iteration(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    r: RefId,
+) -> Result<Port> {
+    // A point there has a number of coordinates, and nothing has none.
+    // An entry of a list input is a blank while there are fewer (#5779).
+    if ctx.ref_kind(r) == Some(ValueKind::Math) {
+        let entry = wiring.hidden(Source::reference(r));
+        let blank = OpSpec::Sym(SymKind::IsBlank { matrix: false });
+        let blank = wiring.hidden(Source::computed(blank, vec![entry]));
+        return Ok(wiring.hidden(Source::op(
+            OpSpec::Sub,
+            vec![Arg::Const(2.0), Arg::Own(blank)],
+        )));
+    }
+    let dims = wiring.hidden(Source::reference(ctx.with_prop(r, "numDimensions")?));
+    let there = wiring.hidden(Source::computed(OpSpec::Truthy, vec![dims]));
+    Ok(wiring.hidden(Source::computed_k(OpSpec::Add, there, 1.0)))
+}
+
+/// `given` where `pick` ([`pick_of_iteration`]) is 2, else `own`.
+pub(super) fn or_given(pick: Port, own: Port, given: Port) -> Source {
+    Source::vector(VecOp::Choose { n: 2 }, vec![pick, own, given])
 }
 
 /// The third coordinate of the direction `p` gives a line, and, where a

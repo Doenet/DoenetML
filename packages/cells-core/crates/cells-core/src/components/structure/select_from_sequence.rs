@@ -852,6 +852,7 @@ fn plan_typed_live(
         let count = wiring.hidden(count);
         let whole = wiring.hidden(Source::computed(OpSpec::Round, vec![count]));
         wiring.set_live(whole);
+        wiring.caps(whole, n, super::select_random_numbers::DRAWS_AT_ONCE);
         whole
     });
     let entries = match kind {

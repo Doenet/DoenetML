@@ -342,11 +342,6 @@ expectedFailures:
         reason: "one error box for the two errors of a tag that isn't made"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "one error box for the two errors of a tag that isn't made"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

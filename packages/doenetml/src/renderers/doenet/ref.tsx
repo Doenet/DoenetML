@@ -16,6 +16,8 @@ type RefData = {
         targetId?: number | null;
         /** Drawn as a button rather than a link (#3350). */
         createButton?: boolean;
+        /** A button that can't be pressed; a link stays one. */
+        disabled?: boolean;
         /** What it shows when it has no content. */
         linkText?: string;
         /** The activity a `doenet:` address names, and what follows it
@@ -73,8 +75,8 @@ function scrollTo(
 /**
  * Ref renders its children as a link: to a web address, or to the element
  * it names, which a click scrolls into view. With `createButton` it is a
- * button that goes there, as `DoenetViewer`'s: a web address opens in a
- * new tab. In another ref it is only its text, in a span: HTML allows no
+ * button that goes there. An address outside the page opens in a new tab,
+ * as `DoenetViewer`'s. In another ref it is only its text, in a span: HTML allows no
  * link or button in one, and a click goes where the outer ref does.
  */
 export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
@@ -87,6 +89,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
         url: webUrl,
         targetId,
         createButton,
+        disabled,
         activityId,
         activityUrlPostfix,
         linkText,
@@ -119,6 +122,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
                     type="button"
                     className="button ref-button"
                     id={`${htmlId}_button`}
+                    disabled={disabled}
                     onClick={() => {
                         if (target != null) {
                             scrollTo(target, requestScrollTo);
@@ -150,14 +154,19 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
             </a>
         );
     }
+    // What leads nowhere, its target not shown now, is its text: a link to
+    // `#` would take the reader to the page's top (ref.link, #5973).
+    if (!url) {
+        return <span id={htmlId}>{children}</span>;
+    }
     return (
         <a
             style={LINK_STYLE}
             id={htmlId}
-            // One whose target isn't there goes to the page's top, as
-            // DoenetViewer's: without an address it is no link to a keyboard.
-            href={url || "#"}
-            target={activityId ? "_blank" : undefined}
+            href={url}
+            // In a new tab, as DoenetViewer's: in this one it would take
+            // the reader away from their work.
+            target={!url.startsWith("#") ? "_blank" : undefined}
         >
             {children}
         </a>

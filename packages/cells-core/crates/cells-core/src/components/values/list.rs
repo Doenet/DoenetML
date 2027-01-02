@@ -88,28 +88,9 @@ pub(crate) fn retired(tag: &str) -> Option<&'static str> {
         .map(|&(_, w)| w)
 }
 
-/// The typed list a `<collect>` whose `componentType` is `tag`, a tag
-/// `<list>` replaced, gathers (`collect.component-type`, #4804): each
-/// `<list>` of that type is one item. `None` for any other tag.
-pub(crate) fn gathered_by_tag(tag: &str) -> Option<ComponentType> {
-    gathered_tags().find(|&(t, _)| t == tag).map(|(_, ty)| ty)
-}
-
-/// The tags [`gathered_by_tag`] takes, each with its list.
-pub(crate) fn gathered_tags() -> impl Iterator<Item = (&'static str, ComponentType)> {
-    RETIRED.iter().filter_map(|&(tag, _)| {
-        TYPES
-            .iter()
-            .find_map(|&(_, ty)| ty.filter(|ty| ty.def().tags.contains(&tag)))
-            .map(|ty| (tag, ty))
-    })
-}
-
-/// Whether `ty` is a list an author would call a `listed`, laid out another
-/// way (over one value, or of a length a value gives), which a collect of
-/// `listed` can't gather beside the others.
-pub(crate) fn laid_out_otherwise(ty: ComponentType, listed: ComponentType) -> bool {
-    ty != listed && is_settled_list(listed) && ty.def().tags.first() == listed.def().tags.first()
+/// Whether `tag`, in any case, is a typed list's that `<list>` replaced.
+pub(crate) fn was_typed_list(tag: &str) -> bool {
+    RETIRED.iter().any(|(t, _)| t.eq_ignore_ascii_case(tag))
 }
 
 /// Whether a child of tag `tag` written directly in a `<list>` is left
@@ -492,7 +473,13 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
             )),
         });
     }
-    let entry = crate::components::types::join(items).ok_or_else(|| {
+    // A `<latex>` is a text, its LaTeX, whatever math it writes (#5594).
+    let of = |&t: &ComponentType| match is_a_text(t) {
+        true => ComponentType::Text,
+        false => t,
+    };
+    let joined: Vec<ComponentType> = items.iter().map(of).collect();
+    let entry = crate::components::types::join(&joined).ok_or_else(|| {
         let mut tags: Vec<&str> = items.iter().map(|t| t.tag()).collect();
         tags.dedup();
         // The first two types, in the order written.
@@ -512,6 +499,20 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     out.ty = of_entry(entry).unwrap_or(ComponentType::ItemList);
     out.item = (out.ty == ComponentType::ItemList).then_some(entry);
     Ok(out)
+}
+
+/// Whether a component of type `ty` is content that has a value to read
+/// too (an `<m>`, a `<label>`).
+pub(crate) fn content_with_a_value(ty: ComponentType) -> bool {
+    (ty.typing()).is_some_and(|t| {
+        t.kind == crate::components::types::TypeKind::Content && t.stands_in.is_some()
+    })
+}
+
+/// Whether a component of type `ty` is a text among a list's items, though
+/// it is a math to what reads it: a `<latex>` (LISTS-2.5, #5594).
+pub(crate) fn is_a_text(ty: ComponentType) -> bool {
+    ty == ComponentType::Latex
 }
 
 /// Whether an item of type `ty`, though its value is a math, is an object
@@ -736,10 +737,31 @@ fn holds_components_of(ty: ComponentType) -> bool {
         && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
 }
 
+/// Whether the next compile can give a list of type `ty` a live length
+/// (ADR 0143): one with a capped list, or a sequence, whose count then is
+/// one that follows a value.
+pub(crate) fn can_be_live(ty: ComponentType) -> bool {
+    capped_of(ty).is_some() || super::sequence::is_static_sequence(ty)
+}
+
 /// The capped list of typed list `ty` (ADR 0129, amended): a typed list
 /// holding a collection whose count is a cell lists its items as the
 /// live entries of one. None for a type that has none.
 pub(crate) fn capped_of(ty: ComponentType) -> Option<ComponentType> {
+    capped_types()
+        .find(|(of, _)| of.ty() == ty)
+        .map(|(_, capped)| capped.ty())
+}
+
+/// The typed list capped list `ty` is the capped one of ([`capped_of`]).
+pub(crate) fn uncapped_of(ty: ComponentType) -> Option<ComponentType> {
+    capped_types()
+        .find(|(_, capped)| capped.ty() == ty)
+        .map(|(of, _)| of.ty())
+}
+
+/// Each typed list and its capped one.
+fn capped_types() -> impl Iterator<Item = (crate::components::Role, crate::components::Role)> {
     [
         (
             crate::components::Role::NumberValues,
@@ -763,8 +785,6 @@ pub(crate) fn capped_of(ty: ComponentType) -> Option<ComponentType> {
         ),
     ]
     .into_iter()
-    .find(|(of, _)| of.ty() == ty)
-    .map(|(_, capped)| capped.ty())
 }
 
 /// The typed list whose entries are of type `entry`, or of a type it is
@@ -828,6 +848,14 @@ pub(crate) fn hint(text: &str) -> Option<Hint> {
 /// ignored when it is split: its separators split it wherever they are
 /// (LISTS-1.6, `doenet-i0058`).
 pub(crate) fn split_pieces(text: &str) -> Vec<String> {
+    let mut pieces = split_entries(text);
+    pieces.retain(|p| !p.is_empty());
+    pieces
+}
+
+/// The entries `text` has as a list's text: as [`split_pieces`], each
+/// comma separating two, an empty one a blank (LISTS-1.6).
+pub(crate) fn split_entries(text: &str) -> Vec<String> {
     let balanced = brackets_balance(text.chars());
     let at_top = |sep: &dyn Fn(char) -> bool| {
         let (mut out, mut piece, mut depth) = (Vec::new(), String::new(), 0i32);
@@ -857,7 +885,7 @@ pub(crate) fn split_pieces(text: &str) -> Vec<String> {
     pieces
         .into_iter()
         .map(|p| p.trim().to_string())
-        .filter(|p| !p.is_empty())
+        .filter(|p| commas || !p.is_empty())
         .collect()
 }
 

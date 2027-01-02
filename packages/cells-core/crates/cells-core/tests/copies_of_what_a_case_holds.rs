@@ -136,13 +136,13 @@ fn a_tag_with_children_is_the_component_each_option_holds() {
 }
 
 /// Where the cases write different attributes, and no property says all that
-/// one does (the half of an axis drawn), the one tag can't have each's:
+/// one does (a graph's `size`), the one tag can't have each's:
 /// refused, not drawn as one component in another. (One a property gives is
 /// read from the one shown, `tests/case_copies.rs`.)
 #[test]
 fn cases_that_write_different_attributes_are_refused() {
     let doc = load(
-        r#"<select name="s"><option><graph name="t" displayXAxis="positiveOnly"/></option><option><graph name="t"/></option></select>
+        r#"<select name="s"><option><graph name="t" size="small"/></option><option><graph name="t"/></option></select>
         <graph extend="$s.t"><point/></graph>"#,
     )
     .unwrap();

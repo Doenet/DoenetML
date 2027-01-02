@@ -72,6 +72,12 @@ pub struct ComponentTable {
     /// the number display settings of what it is of and none of its other
     /// attributes (PROPERTIES-1.1).
     pub(crate) of_property: crate::fx::HashSet<CompIdx>,
+    /// The places of a spreadsheet's grid whose cell an extend with rows of
+    /// its own shares with its source (spreadsheet.extend, #4026).
+    pub(crate) shared_places: crate::fx::HashSet<CompIdx>,
+    /// The component a tag is made from as another type, whose style it has
+    /// (`<number extend="$m"/>`, INHERITANCE-1.5).
+    pub made_as_another: crate::fx::HashMap<CompIdx, CompIdx>,
     /// Those of `settings_from` that hold an input whole as their content
     /// (`<math>$v</math>`, `$v` an item of a repeat over inputs): they take
     /// the settings it writes, not its type's own defaults (#3630).
@@ -191,29 +197,35 @@ impl ComponentTable {
             .map(|&(_, _, t)| t)
     }
 
-    /// The component `c`'s `target` names: what its type's `Component`
-    /// attribute resolved to (ADR 0040).
-    pub fn target(&self, c: CompIdx) -> Option<CompIdx> {
-        let ty = self.component_type[c.index()];
-        let attr = ty
-            .def()
-            .attributes
-            .iter()
-            .position(|a| a.kind == crate::components::AttrKind::Component)?;
-        self.linked(c, attr as u16).next()
+    /// The components `c`'s `target` names: what its type's `Component`
+    /// attribute resolved to (ADR 0040), one, or each case's of an action
+    /// every case declares (#3840).
+    pub fn targets(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        let attributes = self.component_type[c.index()].def().attributes;
+        let attr =
+            (attributes.iter()).position(|a| a.kind == crate::components::AttrKind::Component);
+        attr.into_iter()
+            .flat_map(move |attr| self.linked(c, attr as u16))
     }
 
     /// The component `c`'s `Link` attribute names, resolved in its scope:
     /// a `<ref to="$sec">`'s target, the component its `linkText` reads
     /// (#2947); none for a link written as text.
     pub fn link_target(&self, c: CompIdx) -> Option<CompIdx> {
+        self.link_targets(c).next()
+    }
+
+    /// The components `c`'s `Link` attribute names: one, or of a name in the
+    /// cases of a conditional, each case's (`to="$cc.b"`).
+    pub(crate) fn link_targets(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
         let ty = self.component_type[c.index()];
         let attr = ty
             .def()
             .attributes
             .iter()
-            .position(|a| a.kind == crate::components::AttrKind::Link)?;
-        self.linked(c, attr as u16).next()
+            .position(|a| a.kind == crate::components::AttrKind::Link);
+        attr.into_iter()
+            .flat_map(move |attr| self.linked(c, attr as u16))
     }
 
     /// The cell indices of component `c`'s props, in prop order
@@ -377,7 +389,9 @@ impl ComponentTable {
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
+            + self.made_as_another.capacity() * 8
             + self.of_property.capacity() * 4
+            + self.shared_places.capacity() * 4
             + self.holds_input.capacity() * 4
             + self.unscored.capacity() * 4
             + self.hidden_with.capacity() * 12
@@ -463,18 +477,36 @@ impl Built {
         (p != CompIdx::NONE).then_some(p)
     }
 
-    /// The children of component `c`, in order.
+    /// The children of component `c`, in order, as they are shown: what an
+    /// option or a case holds as written, not the value the normalizer
+    /// writes of it beside (`dast/mixed_cases.rs`).
     pub fn children(&self, c: CompIdx) -> impl Iterator<Item = Child<'_>> + '_ {
-        let (s, n) = (
-            self.components.child_start[c.index()] as usize,
-            self.components.child_count[c.index()] as usize,
-        );
-        self.components.child_list[s..s + n]
-            .iter()
+        let list = self.child_entries(c);
+        let parts = |k: usize| self.parts_held(list.get(k)?.as_comp()?);
+        (0..list.len())
+            .filter(move |&k| k == 0 || parts(k - 1).is_none())
+            .flat_map(move |k| parts(k).unwrap_or(&list[k..=k]))
             .map(move |&e| match e.as_comp() {
                 Some(k) => Child::Component(k),
                 None => Child::Text(self.strings.get(e.as_text().unwrap())),
             })
+    }
+
+    fn child_entries(&self, c: CompIdx) -> &[ChildEntry] {
+        let (s, n) = (
+            self.components.child_start[c.index()] as usize,
+            self.components.child_count[c.index()] as usize,
+        );
+        &self.components.child_list[s..s + n]
+    }
+
+    /// What the `<_parts>` in setup `k` holds; None for any other component.
+    fn parts_held(&self, k: CompIdx) -> Option<&[ChildEntry]> {
+        if !self.component_type(k).is_defined_not_shown() {
+            return None;
+        }
+        let parts = self.child_entries(k).first()?.as_comp()?;
+        (self.component_type(parts).gathered_as_parts()).then(|| self.child_entries(parts))
     }
 
     /// Cells of the single-cell props of `c`: its type table's, in
@@ -689,6 +721,16 @@ impl Built {
         }
     }
 
+    /// Whether a consumer's request on prop `prop` of `comp` moves one part
+    /// of it, one with a flag of its own ([`drag_part`](Self::drag_part)) or
+    /// one that holds others where they are when it moves alone (a ray's
+    /// endpoint): a drag of several is of the whole, which one that can't
+    /// move keeps where it was (INTERACTION-1.4, #5438).
+    pub fn is_drag_part(&self, comp: CompIdx, prop: &str, item: bool) -> bool {
+        self.drag_part(comp, prop, item).is_some()
+            || (self.component_type(comp).def().drag.anchors.iter()).any(|&(part, _)| part == prop)
+    }
+
     /// The 0/1 flag of `comp` that says whether a consumer's request on its
     /// prop `prop` may move it (ADR 0070, ADR 0120), as the current core's
     /// move actions read them: a part moved alone (`alone`, the only part of
@@ -776,7 +818,21 @@ impl Document {
         held(expr).or_else(|| held(self.component_type(c).prop_index("written")?))
     }
 
-    /// The cell of the `text` component `c` draws in place of the one text
+    /// The text component `c` draws though nothing is written in it, one
+    /// written to it since (a `<latex/>` an input is bound to, #5506).
+    pub(crate) fn drawn_in_empty(&self, c: CompIdx) -> Option<CellIdx> {
+        let ty = self.component_type(c);
+        if !ty.def().flags.text_drawn
+            || ty.prop_index(ty.drawn_text_prop()) != ty.prop_index("value")
+            || self.children(c).next().is_some()
+        {
+            return None;
+        }
+        let cell = *self.comp_cells(c).get(ty.prop_index("value")?)?;
+        self.is_essential(cell).then_some(cell)
+    }
+
+    /// The cell of the text component `c` draws in place of the one text
     /// written in it, where a change can be written to it
     /// ([`Flags::text_drawn`](crate::components::Flags::text_drawn)).
     pub(crate) fn drawn_text(&self, c: CompIdx) -> Option<CellIdx> {
@@ -791,15 +847,23 @@ impl Document {
         ) {
             return None;
         }
-        let cell = *self.comp_cells(c).get(ty.prop_index("text")?)?;
+        let cell = *self
+            .comp_cells(c)
+            .get(ty.prop_index(ty.drawn_text_prop())?)?;
         self.is_essential(cell).then_some(cell)
     }
 
     /// The children of `k`, one run per iteration, where it is a repeat
     /// whose iterations each hold as many: what a shuffle of components
-    /// moves whole, an iteration one item (LISTS-2.5, #3163). None for
-    /// anything else.
+    /// moves whole, an iteration one item (LISTS-2.5, #3163). A select's, one
+    /// run per pick, each of one component (#5316). None for anything else.
     pub(crate) fn iteration_runs(&self, k: CompIdx) -> Option<Vec<Vec<Child<'_>>>> {
+        if self.component_type(k).chooses_at_load() {
+            let picks = self
+                .children(k)
+                .filter(|c| matches!(c, Child::Component(_)));
+            return Some(picks.map(|c| vec![c]).collect());
+        }
         let Some(crate::components::StructureKind::Repeat { count }) =
             self.component_type(k).structure_kind()
         else {
@@ -818,6 +882,33 @@ impl Document {
             return None;
         }
         Some(kids.chunks(kids.len() / n).map(<[_]>::to_vec).collect())
+    }
+
+    /// The children of `c`, each a part of what it shows: in a list of
+    /// components, where a select is, its picks, each an item as
+    /// `numItems` counts them (LISTS-2.5), where each is one component.
+    pub(crate) fn listed_children(&self, c: CompIdx) -> Vec<Child<'_>> {
+        let list = self
+            .component_type(c)
+            .plays(crate::components::Role::ItemList);
+        let mut out = Vec::new();
+        for child in self.children(c) {
+            if let Child::Component(k) = child
+                && list
+                && self.component_type(k).chooses_at_load()
+                && !crate::view::read::hides(self, k)
+            {
+                let mut picks: Vec<_> = self.component_children(k).collect();
+                let scopes = picks.len();
+                picks.dedup_by_key(|p| self.components.scope[p.index()]);
+                if picks.len() == scopes {
+                    out.extend(picks.into_iter().map(Child::Component));
+                    continue;
+                }
+            }
+            out.push(child);
+        }
+        out
     }
 
     /// The text a component shows, as the current core's `text` state
@@ -1056,6 +1147,10 @@ impl Document {
         }
         let shown =
             |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value_of(c, cell));
+        if let Some(cell) = self.drawn_in_empty(c) {
+            out.push_str(self.text_of(self.cells[cell.index()]).unwrap_or_default());
+            return;
+        }
         match ty.text_kind() {
             // A line is its equation in text (REFERENCES-2.2, #5187).
             None if ty.shows_equation() => {
@@ -1393,7 +1488,7 @@ impl Document {
         }
         let mut parts: Vec<String> = Vec::new();
         let mut block = false;
-        for ch in self.children(c) {
+        for ch in self.listed_children(c) {
             parts.push(match ch {
                 Child::Text(t) => t.to_string(),
                 Child::Component(k)
@@ -1454,6 +1549,9 @@ impl Document {
                 // A value its `hide` hides is not in its parent's text
                 // (ADR 0071).
                 Child::Component(k) if self.hidden_value(k) => {}
+                // A footnote is a note on the text, not in it
+                // (footnote.marker).
+                Child::Component(k) if self.component_type(k).is_a_note() => {}
                 Child::Component(k) => self.push_text(k, out),
             }
         }

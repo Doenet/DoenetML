@@ -314,7 +314,12 @@ impl Chem {
 /// Runs `f` over its inputs `v`: a number, a string id it interns, or an
 /// expression handle, as [`Chem::makes_text`] and [`Chem::makes_math`]
 /// say. Without the document's strings, a text is missing.
-pub(crate) fn run(f: Chem, engine: &mut Engine, texts: Option<&mut Texts>, v: &[f64]) -> f64 {
+pub(crate) fn run(
+    (f, language): (Chem, u16),
+    engine: &mut Engine,
+    texts: Option<&mut Texts>,
+    v: &[f64],
+) -> f64 {
     let text_of = |texts: &Option<&mut Texts>, x: f64| -> Option<String> {
         if is_missing(x) {
             return None;
@@ -322,7 +327,7 @@ pub(crate) fn run(f: Chem, engine: &mut Engine, texts: Option<&mut Texts>, v: &[
         texts.as_deref().and_then(|t| t.get(x)).map(str::to_string)
     };
     let words = engine.words();
-    let local = Local(words.as_deref());
+    let local = Local(words.as_deref().map(|w| w.at(language)));
     let made: Made = match f {
         Chem::NumberOfSymbol => {
             return text_of(&texts, v[0]).map_or(f64::NAN, |s| number_of_symbol(&s));

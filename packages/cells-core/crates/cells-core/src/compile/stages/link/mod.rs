@@ -19,7 +19,7 @@
 //! function that makes it.
 
 mod fit;
-pub(in crate::compile) mod unread;
+pub(crate) mod unread;
 
 use crate::compile::*;
 
@@ -102,7 +102,13 @@ impl Linking<'_, '_> {
                 {
                     // A container shows a box among what it holds: its text
                     // (`$p.text`) reads that one as missing.
-                    Err(Error::BoxedReferent(_)) if self.reads_within(t, e, p) => {}
+                    // So does one that shows a property of a box elsewhere
+                    // (`<p>$m.text</p>`), or a value read from one: that
+                    // reference is a blank (DIAGNOSTICS-2.5).
+                    Err(Error::BoxedReferent(_))
+                        if self.reads_within(t, e, p)
+                            || self.shows(t, e, p)
+                            || self.repeats_a_blank(t, e, p) => {}
                     Err(error @ Error::BoxedReferent(_)) => {
                         self.boxes.box_in_place(
                             &self.rd.settled().templates,
@@ -122,6 +128,42 @@ impl Linking<'_, '_> {
                 return Ok(());
             }
         }
+    }
+
+    /// Whether reference `p` is written among the content of `e`, a
+    /// container or a value (`<text>$m</text>`).
+    fn shows(&self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let el = self.rd.elem(t, e);
+        let (d, node) = (self.rd.dast, self.ar.refs[p.index()].node);
+        let value = matches!(
+            crate::components::PropType::Is(el.component_type).value_kind(),
+            Some(
+                read::values::ValueKind::Text
+                    | read::values::ValueKind::Math
+                    | read::values::ValueKind::Number
+                    | read::values::ValueKind::Boolean
+            )
+        );
+        (el.component_type.container() || value)
+            && el.node != NodeId::NONE
+            && node != NodeId::NONE
+            && d.children(el.node).contains(&node)
+    }
+
+    /// Whether `e` is a repeat over one math or number in error, `p` to it:
+    /// one iteration, whose value is the blank (DIAGNOSTICS-2.5, #3311).
+    fn repeats_a_blank(&self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        use read::values::ValueKind;
+        matches!(self.rd.elem(t, e).body, Body::Repeat { .. })
+            && self.ar.refs[p.index()].prop.is_none()
+            && self
+                .rd
+                .static_target(self.ar, t, p)
+                .is_some_and(|(rt, re)| {
+                    let ty = self.rd.elem(rt, re).component_type;
+                    let kind = crate::components::PropType::Is(ty).value_kind();
+                    matches!(kind, Some(ValueKind::Math | ValueKind::Number))
+                })
     }
 
     /// Whether container `e` reads by `p` a component it holds.
@@ -317,12 +359,16 @@ fn math_text(
                 Some(Source::Flow(Flow::MathHandle(..) | Flow::Alias(Arg::Elem(..)))) => {
                     Some((None, expr))
                 }
-                // A math whose `simplify` is a reference holds its text
-                // under the simplify (`SymKind::NormalizeBy`).
+                // A math whose `simplify` is a reference, or which
+                // simplifies under its `assumptions`, holds its text under
+                // the simplify.
                 Some(Source::Flow(Flow::Op(op, args)))
                     if matches!(
                         **op,
-                        crate::compile::OpSpec::Sym(crate::program::SymKind::NormalizeBy { .. })
+                        crate::compile::OpSpec::Sym(
+                            crate::program::SymKind::NormalizeBy { .. }
+                                | crate::program::SymKind::SimplifyAssuming { .. }
+                        )
                     ) =>
                 {
                     match args.first() {

@@ -76,12 +76,6 @@ steps:
 name: what draws nothing at the start of a div is passed over
 doenetML: <ol><li name="a"><div><animateFromSequence target="$P.x" from="1" to="5"/><graph><point name="P">(1,2)</point></graph></div></li></ol>
 expect: { renders: { a: { markerAt: top } } }
-expectedFailures:
-    cells:
-        ref: "#5808"
-        reason: "the number is as if the animateFromSequence were drawn"
-        fails:
-            - 'after the load: renders a: markerAt'
 ```
 
 ```yaml case

@@ -744,6 +744,17 @@ impl Defined {
                     GraphOp::Spec(OpSpec::RSub) => {
                         Some((OpSpec::SubBoth, op.inputs()[1], op.inputs()[0]))
                     }
+                    // Two changeable booleans compared, or joined
+                    // (`$a and $b`, #3208).
+                    GraphOp::Spec(OpSpec::SameTruth) => {
+                        Some((OpSpec::Eq, op.inputs()[0], op.inputs()[1]))
+                    }
+                    GraphOp::Spec(OpSpec::And) => {
+                        Some((OpSpec::AndBoth, op.inputs()[0], op.inputs()[1]))
+                    }
+                    GraphOp::Spec(OpSpec::Or) => {
+                        Some((OpSpec::OrBoth, op.inputs()[0], op.inputs()[1]))
+                    }
                     GraphOp::Spec(OpSpec::Mul) => {
                         Some((OpSpec::MulBoth, op.inputs()[0], op.inputs()[1]))
                     }

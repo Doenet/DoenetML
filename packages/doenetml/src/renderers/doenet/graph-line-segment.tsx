@@ -45,7 +45,7 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
     const send = useCoreAction("lineSegment", node.data.id);
     const id = node.data.id;
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ numericalEndpoints }) => isPoints(numericalEndpoints, 2),
         create: (board, _props, resync) => {
@@ -116,5 +116,5 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
         label: { of: (made) => made.segment, kind: "line", color: LINE_COLOR },
     });
     // Its anchor, as in production: the board draws the rest.
-    return <span id={htmlId} />;
+    return <span id={htmlId} ref={anchor} />;
 };

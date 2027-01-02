@@ -146,6 +146,12 @@ impl crate::components::ComponentType {
         matches!(self, T::Sort | T::Shuffle)
     }
 
+    /// Whether this type is no list itself, and has the entries a list made
+    /// from it holds (LISTS-1.8): a sequence's, a sort's or a shuffle's.
+    pub(crate) fn is_listed(self) -> bool {
+        self.is_sequence() || self.reads_literals_as_math()
+    }
+
     /// Whether this type puts its operands in an order drawn, comparing
     /// none: a `<shuffle>`'s, which moves a group of several whole where a
     /// sort can't compare one (LISTS-2.5, #3163).
@@ -287,7 +293,8 @@ fn component_operands(
                 written.extend(its);
             }
             // A collect written in it: the components it gathers, each an
-            // operand (LISTS-2.5, #5528).
+            // operand (LISTS-2.5, #5528). So is the one a group or a
+            // conditional holds, which a shuffle draws whole (#5316).
             ListPiece::Element(p) if let Some(items) = ctx.gathered_item_refs(*p) => {
                 written.extend(items)
             }
@@ -319,7 +326,7 @@ fn component_operands(
         .then(|| {
             let mut types: Vec<ComponentType> = written
                 .iter()
-                .map(|&p| ctx.reference_type(p).ok().flatten())
+                .map(|&p| (ctx.reference_type(p).ok().flatten()).or_else(|| ctx.ref_elem_type(p)))
                 .collect::<Option<_>>()?;
             for ty in said.iter().flatten() {
                 types.push(ComponentType::from_tag(ty)?);
@@ -354,6 +361,16 @@ fn component_operands(
         }
     }
     let by_prop = item.is_some();
+    // Vectors alone, each drawn with its tail where it is (#5818), ordered
+    // by a coordinate as points are.
+    let vectors = !by_prop && !text && !written.is_empty() && {
+        let mut all = true;
+        for &p in &written {
+            all = all && operand_type(ctx, p)? == Some(ComponentType::Vector);
+        }
+        all
+    };
+    let vectors = vectors && ctx.keeps_item_whole(written[0], ComponentType::Vector);
     let mut refs = Vec::with_capacity(written.len());
     // The tags of those with a value, and of content, where both are there.
     let mut values: Vec<&'static str> = Vec::new();
@@ -364,7 +381,17 @@ fn component_operands(
             refs.push(*p);
             continue;
         }
-        let ty = ctx.reference_type(*p)?;
+        let ty = match ctx.reference_type(*p) {
+            // One in error is of no type: a blank among the values.
+            Err(Error::BoxedReferent(_)) => None,
+            // What a conditional holds is of the type its cases share.
+            found => found?.or_else(|| ctx.ref_elem_type(*p)),
+        };
+        // A `<latex>` is a text, its LaTeX (LISTS-2.5, #5594).
+        if ty.is_some_and(crate::components::values::list::is_a_text) {
+            values.push("text");
+            continue;
+        }
         // Content is no value though it has one to read (an `<m>`'s math).
         let is_content = ty.is_some_and(is_content);
         if is_content {
@@ -379,7 +406,7 @@ fn component_operands(
                 // An object read elsewhere as its entries (a polygon's
                 // vertices) is one component in a shuffle, which compares
                 // nothing (LISTS-2.5, #5769).
-                && (ty.list_entry().is_none() || drawn)
+                && (ty.list_entry().is_none() || drawn || ty.is_function())
         });
         // Compared by a prop (`sortByProp`), an object read elsewhere as
         // its entries (a rectangle's vertices) is one too: its prop is
@@ -397,10 +424,18 @@ fn component_operands(
                 && ty.is_some_and(|ty| ty.choice_prop().is_some() && ty != ComponentType::Group));
         // A group of several is one component, kept whole (LISTS-2.5), and
         // so is one of a `<p>` or a `<feedback>` alone (#3767).
-        let kept = drawn && ty == Some(ComponentType::Group) && ctx.names_group_kept(*p);
+        let kept = drawn
+            && ty == Some(ComponentType::Group)
+            && ctx.keeps_item_whole(*p, ComponentType::Group);
         if kept
+            || vectors
             || by_its_prop
-            || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none())
+            || component
+                && (is_content
+                    // A function is an object too, whatever its formula
+                    // is read as (LISTS-2.5, #5639).
+                    || ty.is_some_and(ComponentType::is_function)
+                    || ctx.entry_kind(&ListEntry::Ref(*p)).is_none())
         {
             // An object beside content is two types (LISTS-2.5, #5764).
             if component
@@ -519,7 +554,11 @@ fn objects_of_one_tag(
         if ctx.is_nothing(*p) {
             continue;
         }
-        let found = ctx.reference_type(*p)?;
+        let found = match ctx.reference_type(*p) {
+            // One in error is of no type: a blank among the others.
+            Err(Error::BoxedReferent(_)) => continue,
+            found => found?,
+        };
         match found.and_then(object_tag) {
             Some(t) => {
                 if !tags.contains(&t) {
@@ -566,6 +605,15 @@ fn objects_of_one_tag(
         return Err(needs_a_prop(ty));
     }
     Ok(())
+}
+
+/// The type of operand `p`; none where it names a component in error, which
+/// is a blank among the values, as in a list (DIAGNOSTICS-2.5, #5190).
+fn operand_type(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<ComponentType>> {
+    match ctx.reference_type(p) {
+        Err(Error::BoxedReferent(_)) => Ok(None),
+        found => found,
+    }
 }
 
 /// The error of a `ty` of components without `sortByProp`.
@@ -619,7 +667,18 @@ fn wire_components(
             .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), None, name))
             .collect::<Result<_>>()?,
         (false, None) => {
-            return Err(needs_a_prop(ty));
+            let tail = by_tail(how.sortVectorsBy.as_deref());
+            let mut keys = Vec::with_capacity(refs.len());
+            for &p in refs {
+                if ctx.reference_type(p)? != Some(ComponentType::Vector) {
+                    return Err(needs_a_prop(ty));
+                }
+                let head = ctx.with_prop(p, "displacement")?;
+                let xy = [0, 1].map(|j| wiring.hidden(Source::coord(head, j)));
+                let key = point_key(ctx, &mut wiring, Some(p), &xy, &how.sortByComponent, tail);
+                keys.push(key.unwrap_or_else(|| wiring.hidden(Source::constant(NO_VALUE))));
+            }
+            keys
         }
     };
     if refs.len() > crate::limits::MAX_VEC_IN - 1 {
@@ -656,6 +715,12 @@ pub(crate) struct How {
     pub(crate) sortVectorsBy: Option<String>,
     pub(crate) sortByProp: Option<String>,
     pub(crate) children: Vec<ListPiece>,
+}
+
+/// Whether `sortVectorsBy` as `written` orders vectors by their tails, not
+/// by their displacements.
+fn by_tail(written: Option<&str>) -> bool {
+    written.is_some_and(|s| s.trim().eq_ignore_ascii_case("tail"))
 }
 
 /// What a type ordering its operands lists.
@@ -823,10 +888,7 @@ pub(crate) fn wire_order(
     }
     let holds = holds_through_drags(out != Out::Sorted, &how.children);
     let by_component = how.sortByComponent;
-    let by_tail = how
-        .sortVectorsBy
-        .as_deref()
-        .is_some_and(|s| s.trim().eq_ignore_ascii_case("tail"));
+    let by_tail = by_tail(how.sortVectorsBy.as_deref());
     let by_prop = how
         .sortByProp
         .as_deref()
@@ -889,7 +951,7 @@ pub(crate) fn wire_order(
     if out == Out::Indices && by_prop.is_none() {
         for e in &entries {
             if let ListEntry::Ref(p) = e
-                && ctx.reference_type(*p)?.is_some_and(is_content)
+                && operand_type(ctx, *p)?.is_some_and(is_content)
             {
                 return Err(needs_a_prop(ty));
             }
@@ -1012,8 +1074,10 @@ pub(crate) fn wire_order(
         _ => ElemWiring::with_list(ty, n),
     };
     if let Some(name) = &by_prop {
-        prop_names_nothing(ctx, &ops, name);
-        prop_in_another_case(ctx, &ops, name);
+        // One not used has no advice on its case.
+        if !prop_names_nothing(ctx, &ops, name) {
+            prop_in_another_case(ctx, &ops, name);
+        }
     }
     let mut live_len = Wire::constant(n as f64);
     if n > 0 {
@@ -1278,6 +1342,10 @@ fn dims_of(ctx: &mut PlanCtx<'_, '_>, o: &Operand) -> Option<usize> {
     let ListEntry::Ref(p) = o.entry else {
         return None;
     };
+    // An entry of a list of points too, which names no element.
+    if ctx.names_three(p) {
+        return Some(3);
+    }
     let ty = ctx.reference_type(p).ok().flatten()?;
     ctx.referent_dims(p, ty)
 }
@@ -1425,6 +1493,11 @@ pub(crate) fn mode_of(ty: ComponentType, ops: &[Operand]) -> Result<Mode> {
     let has = |k: ValueKind| ops.iter().any(|o| o.kind == k);
     Ok(if has(ValueKind::Point) {
         if !ops.iter().all(|o| o.kind == ValueKind::Point) {
+            // An item in error has that error alone (DIAGNOSTICS-2.4): it
+            // is no point to put a blank in place of.
+            if ops.iter().any(|o| o.blank) {
+                return Err(Error::BoxedReferent(ty.tag().into()));
+            }
             return Err(Error::Unsupported(format!(
                 "points or vectors among other values in a <{}>: its entries are one kind",
                 ty.tag()
@@ -1490,6 +1563,17 @@ pub(crate) fn pieces_of(
     }
 }
 
+/// Entry `e`, read as the value it is among others: a `<latex>` as its
+/// LaTeX, a text (LISTS-2.5, #5594).
+fn as_listed(ctx: &mut PlanCtx<'_, '_>, e: ListEntry) -> ListEntry {
+    match e {
+        ListEntry::Ref(p) if matches!(ctx.reference_type(p), Ok(Some(ComponentType::Latex))) => {
+            ListEntry::Ref(ctx.with_prop(p, "value").unwrap_or(p))
+        }
+        e => e,
+    }
+}
+
 /// Each entry with what it is, as far as the records tell: a piece of
 /// text as `pieces` reads it; a reference as its referent's type says, a
 /// vector its displacement (a point), one they do not tell a number, as
@@ -1502,6 +1586,7 @@ pub(crate) fn operands_of(
     let tag = ctx.component_type().tag();
     let mut ops = Vec::with_capacity(entries.len());
     for e in entries {
+        let e = as_listed(ctx, e);
         let kind = match &e {
             ListEntry::Text(..) => match pieces {
                 Pieces::Number => ValueKind::Number,
@@ -1541,12 +1626,26 @@ pub(crate) fn operands_of(
             },
             ListEntry::Math(_) => ValueKind::Math,
         };
-        let blank = matches!(&e, ListEntry::Ref(p) if ctx.is_nothing(*p));
+        // One that names a component in error is a blank too (#5190).
+        let boxed = matches!(&e, ListEntry::Ref(p)
+            if matches!(ctx.reference_type(*p), Err(Error::BoxedReferent(_))));
+        let blank = boxed || matches!(&e, ListEntry::Ref(p) if ctx.is_nothing(*p));
         ops.push(Operand {
             entry: e,
             kind,
             blank,
         });
+    }
+    // More maths than an operator compares, each a number a collect of
+    // numbers gathers (VALUES-1.8): the numbers they are, as many as those.
+    let number = |o: &Operand| match &o.entry {
+        ListEntry::Ref(p) if o.kind == ValueKind::Math => ctx.names_gathered_number(*p),
+        _ => o.kind == ValueKind::Number,
+    };
+    if ops.len() >= crate::limits::MAX_VEC_IN && ops.iter().all(number) {
+        for o in &mut ops {
+            o.kind = ValueKind::Number;
+        }
     }
     Ok(ops)
 }
@@ -1613,7 +1712,9 @@ fn prop_key(
     let ListEntry::Ref(p) = *e else {
         return missing(wiring);
     };
-    if let Some(v) = ctx.ref_of_elem(p) {
+    // What a conditional holds, kept whole, has its cases' props.
+    let held = || kind.is_none().then_some(p);
+    if let Some(v) = ctx.ref_of_elem(p).or_else(held) {
         return match ctx.ref_prop(v, name) {
             // A point that is a blank, of an empty input, is one coordinate
             // (#3444).
@@ -1732,9 +1833,9 @@ fn case_warning(ctx: &mut PlanCtx<'_, '_>, canon: &str, name: &str) {
 /// `doenet-w0198`, an error at `sortByProp="name"` (DIAGNOSTICS-2.7), when
 /// no operand has a prop so called: they keep the order written. An operand
 /// that is an entry has the props of its kind's component; one whose
-/// component isn't known is taken to have it.
-fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
-    let mut first = None;
+/// component isn't known is taken to have it. Whether it said anything.
+fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) -> bool {
+    let (mut first, mut some) = (None, false);
     for o in ops {
         let elem = match o.entry {
             ListEntry::Ref(p) => ctx.ref_of_elem(p),
@@ -1752,14 +1853,21 @@ fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
                 .iter()
                 .any(|d| d.name.eq_ignore_ascii_case(name)),
         };
-        if has {
-            return;
+        some |= has;
+        if !has {
+            first = first.or(ty);
         }
-        first = first.or(ty);
     }
-    if let Some(item) = first {
+    let Some(item) = first else { return false };
+    if !some {
         names_no_prop(ctx, item, name);
+        return true;
     }
+    // One that only some of the items have orders none of them, which the
+    // others still make sense of: a warning (sort.objects, #5855).
+    let (message, args) = no_prop_of(ctx, item, name);
+    ctx.warn_at_attribute("sortByProp", "doenet-w0198", &message, &args);
+    true
 }
 
 /// Whether a component of type `ty` has a prop `name`, in any letter case.
@@ -1773,20 +1881,28 @@ fn has_prop(ty: ComponentType, name: &str) -> bool {
 
 /// The error at `sortByProp="name"` that a `<item>` has no such property.
 fn names_no_prop(ctx: &mut PlanCtx<'_, '_>, item: ComponentType, name: &str) {
+    let (message, args) = no_prop_of(ctx, item, name);
+    ctx.unusable_parameters("doenet-w0198", Some("sortByProp"), &message, &args);
+}
+
+/// The message and values of `doenet-w0198`, for a `<item>`.
+fn no_prop_of(
+    ctx: &PlanCtx<'_, '_>,
+    item: ComponentType,
+    name: &str,
+) -> (String, [(&'static str, String); 4]) {
     let (component, item) = (ctx.component_type().tag(), item.tag());
-    ctx.unusable_parameters(
-        "doenet-w0198",
-        Some("sortByProp"),
-        &format!(
+    (
+        format!(
             "`sortByProp=\"{name}\"` names no property of a `<{item}>`, so the `<{component}>` can't compare its items by it."
         ),
-        &[
+        [
             ("component", component.to_string()),
             ("property", name.to_string()),
             ("item", item.to_string()),
             ("hasSuggestion", "false".to_string()),
         ],
-    );
+    )
 }
 
 /// A port per operand, holding the kind `mode` reads: a piece of text a

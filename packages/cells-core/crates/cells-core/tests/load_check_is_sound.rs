@@ -191,6 +191,25 @@ const STRUCTURE_VALUES: &[(&str, &str)] = &[
 /// a list type.
 const CONSTRUCTS: &[(&str, &str)] = &[
     (
+        "points beside a list of them a value counts",
+        r#"<numberInput name="n" value="2"/><mathInput name="i" list prefill="(1,2),(3,4)"/><function name="f">x^3-$n x</function>
+        <repeatForSequence name="r" length="$n" valueName="v"><point name="Q">($v,2)</point></repeatForSequence>
+        <setup><list name="l" type="point">$i (5,5) $f.extrema</list></setup>
+        <graph name="g"><point name="A">(1,1)</point><point name="B">($n,3)</point></graph><collect name="c" componentType="point" from="$g"/>
+        <graph><polygon vertices="$i (5,5)"/><polyline vertices="$l (8,8)"/><polygon vertices="$r (5,5) $r"/></graph>
+        <graph><curve through="$f.maxima $f.minima"/><curve through="$r (7,7)"/><curve through="$l"/><curve through="$c"/></graph>"#,
+    ),
+    (
+        "held by a value where it is placed",
+        r#"<numberInput name="n" value="2"/><booleanInput name="b"/>
+        <graph name="g"><point name="A">($n,1)</point><repeatForSequence name="r" length="$n" indexName="i"><point name="Q">($i,2)</point></repeatForSequence></graph>
+        <collect name="c" componentType="point" from="$g"/>
+        <graph fixed="$b">$A $c[2] $r[1].Q <group fixLocation="$b">$A</group></graph>
+        <graph fixed="$n=2" fixLocation="$b">$A $c $r $r[2].Q</graph>
+        <repeatForSequence length="$n" valueName="v"><graph fixed="$v=2">$A</graph></repeatForSequence>
+        <graph fixed="$b">$c</graph>"#,
+    ),
+    (
         "neighbors",
         r#"<numberInput name="n" value="3"/>
         <repeatForSequence name="r" length="$n" indexName="i">
@@ -282,7 +301,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         "point-list",
         r#"<graph>
           <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
-          <list type="point" name="l" extend="$pg.vertices"/>
+          <list name="l" extend="$pg.vertices"/>
           <point name="q">($l[2].x, 3)</point>
         </graph>"#,
     ),
@@ -304,9 +323,9 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         "list-points",
         r#"<graph>
           <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
-          <list type="point" name="l" extend="$pg.vertices"/>
+          <list name="l" extend="$pg.vertices"/>
           <point name="q" extend="$l[3]"/>
-          <list type="point" name="m" extend="$l"/>
+          <list name="m" extend="$l"/>
         </graph>
         <number name="j">$q.y</number>"#,
     ),
@@ -512,7 +531,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         r#"<mathInput name="mi" prefill="1, x, 3"/><numberInput name="k" value="2"/>
         <list name="ml">$mi</list><list type="number" name="nl">$mi</list>
         <function name="f">x^4-8x^2+$k</function>
-        <graph><list type="point" name="pl" extend="$f.minima"/><point extend="$pl[1]"/></graph>
+        <graph><list name="pl" extend="$f.minima"/><point extend="$pl[1]"/></graph>
         <repeatForSequence name="r" length="$k" indexName="i">
           <list name="il">$mi</list>
         </repeatForSequence>

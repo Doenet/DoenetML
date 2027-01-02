@@ -1463,25 +1463,6 @@ expect:
             kind: chart
             boxes: [{ outliers: [] }]
             spoken: ["1: minimum 2e-16, first quartile 2e-16, median 2e-16, third quartile 2.5e-16, maximum 3e-16"]
-expectedFailures:
-    js:
-        ref: "#1895"
-        reason: "quartiles closer than a rounding error come out wrong, so a value is drawn as an outlier"
-        fails:
-            - 'after the load: renders b: boxes[1].outliers is [1.0000000000001], expected []'
-            - 'after the load: renders d: boxes[1].outliers is [1e-16], expected []'
-            - 'after the load: renders d: spoken is'
-            - 'after the load: renders e: boxes[1].outliers is [3e-16,2e-16,2e-16], expected []'
-            - 'after the load: renders e: spoken is'
-    cells:
-        ref: "#1895"
-        reason: "quartiles closer than a rounding error come out wrong, so a value is drawn as an outlier"
-        fails:
-            - 'after the load: renders b: boxes[1].outliers is [1.0000000000001], expected []'
-            - 'after the load: renders d: boxes[1].outliers is [1e-16], expected []'
-            - 'after the load: renders d: spoken is'
-            - 'after the load: renders e: boxes[1].outliers is [3e-16,2e-16,2e-16], expected []'
-            - 'after the load: renders e: spoken is'
 ```
 
 ```yaml case

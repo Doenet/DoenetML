@@ -51,6 +51,8 @@ impl SourceReader<'_> {
         path: &[usize],
         depth: usize,
     ) -> Option<usize> {
+        // What is made from another may be simplified, where that isn't.
+        let as_written = depth == 0 && (self.elem(t, e).cloned || self.elem(t, e).extend.is_none());
         let (t, e) = self.written_as(ar, t, e);
         let el = self.elem(t, e);
         if el.node != NodeId::NONE && el.component_type.tag() == "matrix" {
@@ -71,7 +73,95 @@ impl SourceReader<'_> {
         {
             return self.entries_of_named(ar, t, e, m, path, depth);
         }
+        if path.is_empty()
+            && (self.computes_one_value(ar, (t, e), children, depth)
+                || as_written && self.is_an_operation(el.node))
+        {
+            return Some(0);
+        }
         self.entries_in_text(children, path)
+    }
+
+    /// Whether the `<math>` at `node` writes an operation outside brackets
+    /// (`2$t`, `(1,2)+(3,4)`, `sin($n)`), which has no entries whatever its
+    /// operands are (#5378): terms, calls and factors joined by `+`, `-`,
+    /// `*` or `/`. Not one simplified or expanded, which may come to a
+    /// tuple, nor one holding any other notation (a power, a transpose, a
+    /// relation), nor a list's.
+    pub(super) fn is_an_operation(&self, node: NodeId) -> bool {
+        let d = self.dast;
+        if [
+            "simplify",
+            "expand",
+            "format",
+            "createVectors",
+            "createIntervals",
+        ]
+        .iter()
+        .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return false;
+        }
+        // Each bracketed group, reference, word and number is a part.
+        let (mut depth, mut parts, mut in_word) = (0usize, 0, false);
+        for &n in d.children(node) {
+            if d.is_macro(n) {
+                in_word = false;
+                parts += usize::from(depth == 0);
+                continue;
+            }
+            if d.kind(n) != NodeKind::Text {
+                return false;
+            }
+            for c in d.str(n).chars() {
+                let word = c.is_ascii_alphanumeric() || c == '.';
+                match c {
+                    '(' => {
+                        parts += usize::from(depth == 0);
+                        depth += 1;
+                    }
+                    ')' if depth > 0 => depth -= 1,
+                    _ if depth > 0 => {}
+                    _ if word => parts += usize::from(!in_word),
+                    '+' | '-' | '*' | '/' | ' ' | '\n' | '\t' => {}
+                    _ => return false,
+                }
+                in_word = word && depth == 0;
+            }
+        }
+        depth == 0 && parts > 1
+    }
+
+    /// Whether `nodes`, the content of math `at`, compute one value from
+    /// references to single ones (`$n+1`): no brackets or commas beside
+    /// them, and each written with no entries, or a math a reader enters,
+    /// which the graph tells may change (#5378).
+    fn computes_one_value(
+        &self,
+        ar: &Arenas,
+        (t, e): (TemplateId, ElemId),
+        nodes: &[NodeId],
+        depth: usize,
+    ) -> bool {
+        let d = self.dast;
+        let mut named = false;
+        nodes.iter().all(|&n| match d.kind(n) {
+            NodeKind::Text => !d
+                .str(n)
+                .contains(['(', ')', '[', ']', '{', '}', '⟨', '⟩', '|', ',', '\\']),
+            NodeKind::Macro if d.is_macro(n) => {
+                named = true;
+                self.entries_of_named(ar, t, e, n, &[], depth) == Some(0)
+                    || matches!(d.macro_path(n), [_])
+                        && !d.macro_has_index(n)
+                        && self
+                            .source_named(t, self.elem(t, e).name_scope, n)
+                            .is_some_and(|(of, _)| {
+                                d.str(of) == "mathInput" && d.says_list(of) != Some(true)
+                            })
+            }
+            _ => false,
+        }) && named
     }
 
     /// [`Self::written_entries_at`] of math `e` of template `t` made of
@@ -323,16 +413,29 @@ impl SourceReader<'_> {
         self.literal_sequence_run(row).map(|(_, _, n)| n)
     }
 
+    /// [`Self::literal_sequence_count`] of the sequence written at `n`,
+    /// which is made from no other.
+    pub(in crate::compile) fn sequence_written(&self, n: NodeId) -> Option<usize> {
+        let made = self.dast.copy_kind(n).is_some();
+        let (_, _, count) = (!made).then(|| self.sequence_run(|_| n))??;
+        (count >= 0.0 && count.is_finite()).then_some(count as usize)
+    }
+
     /// Its first value, its step and how many it has, where
     /// [`Self::literal_sequence_count`] is known: of letters, their numbers.
     pub(in crate::compile) fn literal_sequence_run(&self, row: &Elem) -> Option<(f64, f64, f64)> {
+        self.sequence_run(|name| row.attr_node(self.dast, name))
+    }
+
+    /// The same of the sequence whose attributes are each written at `at`.
+    fn sequence_run(&self, at: impl Fn(&str) -> NodeId) -> Option<(f64, f64, f64)> {
         let d = self.dast;
         let letters = d
-            .attr_peek(row.attr_node(d, "type"), "type")
+            .attr_peek(at("type"), "type")
             .and_then(|a| self.attr_text(a))
             .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("letters"));
         let number = |name: &str| -> Option<Option<f64>> {
-            match d.attr_peek(row.attr_node(d, name), name) {
+            match d.attr_peek(at(name), name) {
                 None => Some(None),
                 Some(a) => {
                     let text = self.attr_text(a)?;
@@ -344,7 +447,7 @@ impl SourceReader<'_> {
                 }
             }
         };
-        let written = |name: &str| d.attr_peek(row.attr_node(d, name), name).is_some();
+        let written = |name: &str| d.attr_peek(at(name), name).is_some();
         if written("exclude")
             // Letters round their step, and drop a length no whole step
             // makes (`letter_run`).
@@ -466,6 +569,16 @@ impl SourceReader<'_> {
         scope: ElemId,
         a: crate::dast::AttrId,
     ) -> Option<f64> {
+        self.known_number_at(t, scope, a).map(|(v, _)| v)
+    }
+
+    /// [`Self::known_number`], and the component written with it.
+    pub(in crate::compile) fn known_number_at(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        a: crate::dast::AttrId,
+    ) -> Option<(f64, (TemplateId, ElemId))> {
         let d = self.dast;
         let &[m] = d.attr_children(a) else {
             return None;
@@ -490,7 +603,8 @@ impl SourceReader<'_> {
         let text: String = (d.children(node).iter())
             .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
             .collect::<Option<String>>()?;
-        text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+        let value = text.trim().parse::<f64>().ok().filter(|v| v.is_finite())?;
+        Some((value, (at, x)))
     }
 
     /// The component the reference `m` names, read from `scope`, and the

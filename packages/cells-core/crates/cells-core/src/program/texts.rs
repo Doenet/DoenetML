@@ -510,7 +510,8 @@ pub(crate) fn join_listed<T: AsRef<str>>(parts: &[T], out: &mut String) {
 
 /// The texts of `n` inputs (at most 64) joined by spaces, those that are
 /// empty left out ([`Sep::Words`]): an answer's or a choice input's
-/// feedbacks (#2993).
+/// feedbacks (#2993). One that is itself a text of entries
+/// ([`entries_joined`]) gives each of them.
 pub(crate) fn words_joined(n: usize) -> super::OpSpec {
     super::OpSpec::Sym(super::SymKind::JoinWith {
         n: u8::try_from(n).expect("a join reads at most 64 inputs"),
@@ -593,7 +594,9 @@ pub(crate) enum FindKey {
 
 impl TextFind {
     /// The 1-based position among `words` (no key: no value, passed
-    /// over) it finds, input 0 the target when it takes one; 0 for none.
+    /// over) it finds, input 0 the target when it takes one; 0 for none,
+    /// and the blank for the least or the greatest of words none of which
+    /// has a value (argMin.blank-items, #2768).
     pub(crate) fn position(self, words: &[Option<FindKey>]) -> f64 {
         match self {
             TextFind::Least | TextFind::Greatest => {
@@ -609,7 +612,11 @@ impl TextFind {
                         best = Some((k, w));
                     }
                 }
-                best.map_or(0.0, |(k, _)| (k + 1) as f64)
+                match best {
+                    Some((k, _)) => (k + 1) as f64,
+                    None if words.is_empty() => 0.0,
+                    None => super::MISSING,
+                }
             }
             TextFind::Equal => match words.split_first() {
                 Some((Some(target), xs)) => xs

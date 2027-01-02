@@ -19,7 +19,6 @@ fn infos(src: &str) -> Vec<(String, Option<String>)> {
     doc.diagnostics()
         .iter()
         .filter(|d| d.kind == DiagnosticKind::Info && d.attribute.as_deref() == Some("styleNumber"))
-        .filter(|d| d.code != "doenet-i0067")
         .map(|d| {
             let using = d
                 .message
@@ -37,6 +36,24 @@ fn i0048(using: &str) -> (String, Option<String>) {
 
 fn unwritten() -> (String, Option<String>) {
     ("cells-setting-default".into(), None)
+}
+
+/// A `styleNumber` on an object drawn as text says nothing of itself; one
+/// a reader can make 0 has its info there too (#5961).
+#[test]
+fn a_style_on_an_object_drawn_as_text_is_reported_as_anywhere() {
+    for tag in ["point", "vector", "line", "angle", "function", "parabola"] {
+        assert_eq!(infos(&format!(r#"<p><{tag} styleNumber="3"/></p>"#)), []);
+        assert_eq!(
+            infos(&format!(
+                r#"<mathInput name="n" prefill="2"/><p><{tag} styleNumber="$n"/></p>"#
+            )),
+            [i0048("1")],
+            "{tag}"
+        );
+    }
+    let zero = load(r#"<p><point styleNumber="0">(1,2)</point></p>"#).unwrap();
+    assert!(zero.diagnostics().iter().any(|d| d.code == "doenet-e0108"));
 }
 
 #[test]

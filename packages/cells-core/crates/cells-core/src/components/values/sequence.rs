@@ -203,7 +203,7 @@ fn count(record: &Record) -> Option<usize> {
 
 /// Its entries: constants the planner counts from its literal parameters,
 /// numbers, or strings or expressions shown, which no request passes;
-/// numbers given, which a request writes, with `fixed="false"`.
+/// each given, which a request writes, with `fixed="false"`.
 /// Whether `ty` is a static sequence, every parameter written as a
 /// literal, so its count is known from what is written.
 pub(crate) fn is_static_sequence(ty: ComponentType) -> bool {
@@ -213,12 +213,10 @@ pub(crate) fn is_static_sequence(ty: ComponentType) -> bool {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let hide = Wire::scalar(attrs.hide.clone(), GivenId::Attr(attr::hide, 0));
-    // With `fixed="false"` written on it, its numbers take a write, as
-    // the current core's do (#3799): each a value given, kept through a
-    // reload, which a generated sequence otherwise holds.
-    let writable = ctx
-        .written_attr_text("fixed")
-        .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"));
+    // With `fixed="false"` written on it or a container of it, its entries
+    // take a write (INHERITANCE-2.3, #3799, #5863): each a value given, kept
+    // through a reload, which a generated sequence otherwise holds.
+    let writable = ctx.inherited_flag("fixed") == Some(false);
     let mut wiring = match values(attrs)? {
         Values::Numbers(values) => {
             let mut wiring = ElemWiring::with_list(ctx.component_type(), values.len());
@@ -246,12 +244,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let numbers = run.interned(ctx)?;
             let mut wiring =
                 ElemWiring::with_entries(ctx.component_type(), numbers.len(), EntryKind::Text);
-            wiring.set_entries(
-                numbers
-                    .into_iter()
-                    .map(|v| run.constant(v).into())
-                    .collect(),
-            );
+            let entries = (numbers.into_iter().enumerate())
+                .map(|(k, v)| {
+                    if !writable {
+                        return run.constant(v).into();
+                    }
+                    let text = ctx.intern(&run.text(v));
+                    let given = Wire::given_text(GivenId::Children(k as u32), text);
+                    Wire::own(wiring.hidden_wire(given))
+                })
+                .collect();
+            wiring.set_entries(entries);
             wiring
         }
         Values::Math(values) => {
@@ -259,7 +262,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ElemWiring::with_entries(ctx.component_type(), values.len(), EntryKind::Math);
             let entries = values
                 .into_iter()
-                .map(|t| Wire::own(math_port(&mut wiring, t)))
+                .enumerate()
+                .map(|(k, t)| {
+                    Wire::own(if writable {
+                        let id = GivenId::Children(k as u32);
+                        wiring.hidden_wire(Wire::given_math(id, Some(t)))
+                    } else {
+                        math_port(&mut wiring, t)
+                    })
+                })
                 .collect();
             wiring.set_entries(entries);
             wiring

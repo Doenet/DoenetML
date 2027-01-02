@@ -173,8 +173,8 @@ const VARIES: &str = "cells-intersection-objects-vary";
 const VARIES_MESSAGE: &str =
     "How many objects this intersection holds can change: while it is not two, it has no points.";
 
-/// The objects reference `r` names: the components of a group, of a
-/// repeat or of a collect, or the one it names.
+/// The objects reference `r` names: the components of a group, of a list,
+/// of a repeat or of a collect, or the one it names.
 fn objects_of(ctx: &mut PlanCtx<'_, '_>, r: RefId) -> Result<Vec<Object>> {
     let one = |r, within, ty| Object::One { r, within, ty };
     if ctx.reference_type(r)?.is_some_and(is_figure) {
@@ -190,6 +190,17 @@ fn objects_of(ctx: &mut PlanCtx<'_, '_>, r: RefId) -> Result<Vec<Object>> {
             Some(choice) => Object::AtTimes { r, ty, choice },
             None => one(r, None, Some(ty)),
         }]);
+    }
+    // A group's or a list's, each of which may be one of its own.
+    if let Some(held) = ctx.components_held(r) {
+        let mut objects = Vec::new();
+        for q in held {
+            objects.extend(objects_of(ctx, q)?.into_iter().map(|object| match object {
+                Object::One { r: q, ty, .. } => one(q, Some(r), ty),
+                other => other,
+            }));
+        }
+        return Ok(objects);
     }
     if let Some((n, _)) = ctx.held_by_group(r) {
         return Ok((1..=n)

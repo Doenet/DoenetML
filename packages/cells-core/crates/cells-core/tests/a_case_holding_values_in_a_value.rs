@@ -135,3 +135,38 @@ fn a_name_in_a_case_still_names_it() {
     );
     both(&format!("<number>{named}</number> $z"), "4 1", "8 8");
 }
+
+#[test]
+fn a_text_is_the_case_shown_of_a_conditional_in_a_case() {
+    let text = |held: &str| format!("<text>{held}</text>");
+    let inner = r#"<conditionalContent><case condition="$n > 5">big</case><else>small $n</else></conditionalContent>"#;
+    both(&text(&cases(inner, "none")), "small 4", "none");
+    both(
+        &text(&format!(
+            "It is {}.",
+            cases(&format!("very {inner}"), "none")
+        )),
+        "It is very small 4.",
+        "It is none.",
+    );
+    // The words in a case, or a value, and one that shows nothing.
+    let deep = cases(&cases("<number>$n+1</number>", "x"), &at_times("y"));
+    both(&text(&format!("[{deep}]")), "[5]", "[]");
+}
+
+/// A list in a case beside brackets is its items there, as one written in
+/// them is (LISTS-2.9, #3796).
+#[test]
+fn a_list_in_a_case_is_its_items_in_brackets() {
+    let list = "<list>1 2</list>";
+    both(
+        &format!("<math>{{{}}}</math>", cases(list, "4")),
+        "{1, 2}",
+        "{4}",
+    );
+    both(
+        &format!("<math>(0, {})</math>", cases(list, "<math>x</math>")),
+        "(0, 1, 2)",
+        "(0, x)",
+    );
+}

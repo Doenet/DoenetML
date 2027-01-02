@@ -93,6 +93,22 @@ enum Kid {
     Repeat(Unrolled),
 }
 
+/// What an element of `tag` holds that a repeat or a group in it may give,
+/// as written there: a choice input's choices, a problem's blocks (#4925),
+/// a card sort's cards and a matching's premises and responses, each as many
+/// as the DoenetML gives when it loads.
+fn items_of(tag: &str) -> Option<&'static [&'static str]> {
+    Some(match tag {
+        "choiceInput" => &["choice"],
+        "parsons" | "anyOrder" => &["block"],
+        "cardSort" => &["card", "pile"],
+        "pile" => &["card"],
+        "matching" => &["match", "premise", "response"],
+        "match" => &["premise", "response"],
+        _ => return None,
+    })
+}
+
 /// The most choices written out: past it the repeat stays one, refused.
 const MOST: usize = 1000;
 
@@ -119,45 +135,35 @@ impl Dast {
             .map(|&(_, r)| r)
     }
 
-    /// Whether some choice input holds a repeat to write out.
-    pub(crate) fn has_choice_repeats(&self) -> bool {
-        !self.choice_repeats().is_empty()
-    }
-
-    /// Each element that holds repeats to write out, with its children:
-    /// a `<choiceInput>`'s of choices, and a `<parsons>`' of blocks, its
-    /// `<anyOrder>`s' too (#4925), as a problem has as many blocks as its
-    /// DoenetML gives when it loads.
+    /// Each element that holds repeats to write out ([`items_of`]), with its
+    /// children.
     fn choice_repeats(&self) -> Vec<(NodeId, Vec<Kid>)> {
         let mut out = Vec::new();
         for n in NodeId::below(self.len()) {
-            if self.kind(n) != NodeKind::Element {
-                continue;
-            }
-            match self.str(n) {
-                "choiceInput" => self.repeats_in(n, "choice", &mut out),
-                "parsons" => self.repeats_in(n, "block", &mut out),
-                _ => {}
+            if self.kind(n) == NodeKind::Element
+                && let Some(items) = items_of(self.str(n))
+            {
+                self.repeats_in(n, items, &mut out);
             }
         }
         out
     }
 
-    fn repeats_in(&self, n: NodeId, tag: &str, out: &mut Vec<(NodeId, Vec<Kid>)>) {
+    fn repeats_in(&self, n: NodeId, items: &[&str], out: &mut Vec<(NodeId, Vec<Kid>)>) {
         let mut kids = Vec::new();
-        let ungroup = matches!(self.str(n), "choiceInput" | "parsons");
-        if self.kids_in(n, tag, ungroup, &mut kids, out) {
+        let ungroup = items_of(self.str(n)).is_some();
+        if self.kids_in(n, items, ungroup, &mut kids, out) {
             out.push((n, kids));
         }
     }
 
-    /// Adds what `n` holds to `kids`: a repeat of `<tag>`s written out
+    /// Adds what `n` holds to `kids`: a repeat of `items` written out
     /// and, where `ungroup`, what a `<group>` holds in its place
     /// (PLACEMENT-1.2). Whether there is one of either.
     fn kids_in(
         &self,
         n: NodeId,
-        tag: &str,
+        items: &[&str],
         ungroup: bool,
         kids: &mut Vec<Kid>,
         out: &mut Vec<(NodeId, Vec<Kid>)>,
@@ -167,14 +173,15 @@ impl Dast {
             if self.kind(k) == NodeKind::Element {
                 match self.str(k) {
                     "group" if ungroup && self.is_only_its_children(k) => {
-                        self.kids_in(k, tag, true, kids, out);
+                        self.kids_in(k, items, true, kids, out);
                         found = true;
                         continue;
                     }
-                    "shuffle" | "sort" | "group" if tag == "choice" => self.repeats_in(k, tag, out),
-                    "anyOrder" if tag == "block" => self.repeats_in(k, tag, out),
+                    "shuffle" | "sort" | "group" if items == ["choice"] => {
+                        self.repeats_in(k, items, out)
+                    }
                     "repeat" | "repeatForSequence" => {
-                        if let Some(r) = self.unrolled(k, tag) {
+                        if let Some(r) = self.unrolled(k, items) {
                             found = true;
                             kids.push(Kid::Repeat(r));
                             continue;
@@ -189,7 +196,7 @@ impl Dast {
     }
 
     /// Whether group `n` has no attribute but a name no reference reads.
-    fn is_only_its_children(&self, n: NodeId) -> bool {
+    pub(super) fn is_only_its_children(&self, n: NodeId) -> bool {
         self.attrs(n).all(|a| {
             self.attr_name(a).eq_ignore_ascii_case("name")
                 && self
@@ -206,10 +213,27 @@ impl Dast {
             .collect()
     }
 
-    /// Repeat `n`'s choices (its `<tag>`s) and values, when both are written in it and
+    /// Repeat `n`'s choices (its `items`) and values, when both are written in it and
     /// nothing else is: no name that is read, by which an iteration could
     /// be, and nothing a copy could not hold.
-    pub(super) fn unrolled(&self, n: NodeId, tag: &str) -> Option<Unrolled> {
+    pub(super) fn unrolled(&self, n: NodeId, items: &[&str]) -> Option<Unrolled> {
+        let values = match self.str(n) == "repeatForSequence" {
+            true => self.numbers(n)?,
+            false => self.pieces(n)?,
+        };
+        self.unrolled_over(n, items, values)
+    }
+
+    /// How many choices repeat `n` holds, where over the entries of the list
+    /// `m` names it could be written out.
+    pub(super) fn choices_over(&self, n: NodeId, m: NodeId) -> Option<usize> {
+        let over = self.unrolled_over(n, &["choice"], vec![Value::Entry(m, 1)])?;
+        Some(over.choices.len())
+    }
+
+    /// Repeat `n`'s choices over `values`, its others being as
+    /// [`Self::unrolled`] says.
+    fn unrolled_over(&self, n: NodeId, items: &[&str], values: Vec<Value>) -> Option<Unrolled> {
         let sequence = self.str(n) == "repeatForSequence";
         let (mut value_name, mut index_name) = (None, None);
         for a in self.attrs(n) {
@@ -220,25 +244,18 @@ impl Dast {
             match self.attr_name(a).to_ascii_lowercase().as_str() {
                 "valuename" => value_name = Some(named()?),
                 "indexname" => index_name = Some(named()?),
-                "name"
-                    if self
-                        .literal(self.attr_children(a))
-                        .is_some_and(|name| !self.mentions_part(name.trim())) => {}
+                "name" if self.is_unread_name(a) => {}
                 "for" | "type" if !sequence => {}
                 "from" | "to" | "step" | "length" if sequence => {}
                 "type" if self.literal(self.attr_children(a))?.trim() == "number" => {}
                 _ => return None,
             }
         }
-        let values = match sequence {
-            true => self.numbers(n)?,
-            false => self.pieces(n)?,
-        };
         let mut choices = Vec::new();
         for &k in self.children(n) {
             match self.kind(k) {
                 NodeKind::Text if self.str(k).trim().is_empty() => {}
-                NodeKind::Element if self.str(k) == tag => choices.push(k),
+                NodeKind::Element if items.contains(&self.str(k)) => choices.push(k),
                 // The parser's own, for the names in the repeat.
                 NodeKind::Element if self.str(k) == "_repeatSetup" => {}
                 _ => return None,
@@ -302,6 +319,9 @@ impl Dast {
         };
         if self.macro_has_index(m) {
             return None;
+        }
+        if let Some(most) = self.live_choice_count(name) {
+            return Some(1..=most);
         }
         let name = self.strings.get(name).trim();
         let elements = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
@@ -541,10 +561,34 @@ impl Dast {
     /// answer with content beside its awards ([`Dast::answer_runs`]). The
     /// version hash stays the document's.
     pub(crate) fn write_choice_repeats(&mut self) {
-        // First, so that an award copied is one of its answer's.
+        // First, so that what a copy adds to is told from what it adds.
+        let added_to = self.runs_added_to();
+        if !added_to.is_empty() {
+            self.write_again(&mut |w| added_to.iter().for_each(|runs| w.answer_of_runs(runs)));
+        }
+        // Then, so that what it is made of is written as any answer's is.
+        let copies = self.copied_answers();
+        if !copies.is_empty() {
+            self.write_again(&mut |w| w.copied_answers(&copies));
+        }
+        // Then, so that an award copied is one of its answer's.
         let copies = self.copied_awards();
         if !copies.is_empty() {
             self.write_again(&mut |w| w.copied_awards(&copies));
+        }
+        // Then, so that an award's content is told from the rest.
+        let strays = self.award_strays();
+        if !strays.is_empty() {
+            self.write_again(&mut |w| w.award_strays(&strays));
+        }
+        let options = self.indexed_options();
+        if !options.is_empty() {
+            self.write_again(&mut |w| w.indexed_options(&options));
+        }
+        // Then, as the awards it writes are in cases.
+        let conditions = self.cases_of_conditions();
+        if !conditions.is_empty() {
+            self.write_again(&mut |w| conditions.iter().for_each(|c| w.conditions_in_cases(c)));
         }
         // Then, so that an answer's content is told from its awards.
         let held = self.held_awards();
@@ -556,16 +600,45 @@ impl Dast {
                 }
             });
         }
+        let words = self.answers_of_words();
+        if !words.is_empty() {
+            self.write_again(&mut |w| w.answers_of_words(&words));
+        }
+        let lists = self.answer_lists();
+        if !lists.is_empty() {
+            self.write_again(&mut |w| w.answer_lists(&lists));
+        }
+        let live = self.live_choices();
+        if !live.is_empty() {
+            self.write_again(&mut |w| w.live_choices(&live));
+        }
         let found = self.choice_repeats();
         let maths = self.math_cases();
         let runs = self.answer_runs();
         if !(found.is_empty() && maths.is_empty() && runs.is_empty()) {
             self.write_repeats_and_cases(&found, &maths, &runs);
         }
+        // Then, as the awards an answer's content is written as are there.
+        let held = self.held_inputs();
+        if !held.is_empty() {
+            self.write_again(&mut |w| {
+                for (k, held) in held.iter().enumerate() {
+                    w.compare_with_held(held, k);
+                }
+            });
+        }
         // Last, so that a math's cases are as they are written again.
         let kept = self.no_cases();
         if !kept.is_empty() {
             self.write_again(&mut |w| kept.iter().for_each(|c| w.keeps_entry(c)));
+        }
+        let points = self.shown_points();
+        if !points.is_empty() {
+            self.write_again(&mut |w| {
+                for (k, point) in points.iter().enumerate() {
+                    w.point_as_repeat(point, k);
+                }
+            });
         }
     }
 
@@ -651,8 +724,19 @@ impl Copier<'_> {
                 index: r.index_name.map(|name| (name, (k + 1) as f64)),
                 within: Vec::new(),
             };
+            let live = match value {
+                Value::Entry(list, k) => {
+                    let name = self.d.macro_path(list)[0];
+                    (self.d.live_choice_count(name)).map(|_| (list, name, k))
+                }
+                _ => None,
+            };
             for &c in &r.choices {
-                written.push(self.node(c, &it, false));
+                let choice = self.node(c, &it, false);
+                written.push(match live {
+                    Some((list, name, k)) => self.choice_while(choice, list, name, k),
+                    None => choice,
+                });
             }
         }
     }

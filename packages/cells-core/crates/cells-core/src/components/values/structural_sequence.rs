@@ -78,6 +78,18 @@ component! {
     planner: Plan(plan),
 }
 
+/// The number that `text`, a literal entry of an `exclude`, is, or the value
+/// of its constant math. A word, or a lone sign, is none, an error at the
+/// attribute: `$a - $b` is three entries (LISTS-1.6, DIAGNOSTICS-2.8).
+pub(crate) fn excluded_number(text: &str) -> Result<f64> {
+    (text.trim().parse().ok())
+        .or_else(|| crate::compile::constant_math(text).filter(|v| !v.is_nan()))
+        .ok_or_else(|| {
+            let (attr, text) = ("exclude".to_string(), text.to_string());
+            Error::BadValue { attr, text }.at_attr("exclude")
+        })
+}
+
 /// Its exclude slots, in order.
 fn excludes() -> [Port; MAX_EXCLUDE] {
     let at = Props::PORTS;
@@ -174,33 +186,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // Each reference to a static sequence among the excludes is its
     // entries (ADR 0041, decision 9).
-    let exclude: Vec<Source> = ctx
-        .list_entries(attrs.exclude, f64::INFINITY)?
+    let entries = ctx.list_entries(attrs.exclude, f64::INFINITY)?;
+    let exclude = entries
         .into_iter()
-        .map(|entry| match entry {
-            // A letter's number; a reference to a text, its letters'
-            // number in the tick (`SymKind::LetterNumber`).
-            ListEntry::Text(_, text) if letters => {
-                // Text that is no letters excludes nothing.
-                letters_to_number(&text).map_or_else(Source::absent, Source::constant)
-            }
-            ListEntry::Ref(p) if letters => Source::reference(p),
-            ListEntry::Math(_) if letters => Source::absent(),
-            ListEntry::Text(_, text) => match text.parse::<f64>() {
-                Ok(v) => Source::given(v),
-                Err(_) => match ctx.entry_math(&ListEntry::Text(0, text)) {
-                    Some(id) => Source::math(id),
-                    None => Source::absent(),
+        .map(|entry| {
+            Ok(match entry {
+                // A letter's number; a reference to a text, its letters'
+                // number in the tick (`SymKind::LetterNumber`).
+                ListEntry::Text(_, text) if letters => {
+                    // Text that is no letters excludes nothing.
+                    letters_to_number(&text).map_or_else(Source::absent, Source::constant)
+                }
+                ListEntry::Ref(p) if letters => Source::reference(p),
+                ListEntry::Math(_) if letters => Source::absent(),
+                ListEntry::Text(_, text) => Source::given(excluded_number(&text)?),
+                ListEntry::Math(id) => Source::math(id),
+                // A label is no number (REFERENCES-2.2, #4976).
+                ListEntry::Ref(p) => match ctx.blank_label(p) {
+                    true => Source::absent(),
+                    false => Source::reference(p),
                 },
-            },
-            ListEntry::Math(id) => Source::math(id),
-            // A label is no number (REFERENCES-2.2, #4976).
-            ListEntry::Ref(p) => match ctx.blank_label(p) {
-                true => Source::absent(),
-                false => Source::reference(p),
-            },
+            })
         })
-        .collect();
+        .collect::<Result<Vec<Source>>>()?;
     if exclude.len() > MAX_EXCLUDE {
         return Err(Error::Unsupported(format!(
             "<sequence> whose count follows a value, excluding more than {MAX_EXCLUDE} values"
@@ -212,6 +220,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
         _ => None,
     };
+    let fixed = (!letters && given.iter().flatten().all(|s| known(s).is_some())).then(|| {
+        let [from, to, step, length] = given.each_ref().map(|s| s.as_ref().and_then(known));
+        crate::program::sequence_parameters(from, to, step, length)
+    });
+    exclude_info(ctx, &exclude, |v| {
+        fixed.flatten().is_some_and(|(from, step, n)| {
+            let k = (v - from) / step;
+            (k - k.round()).abs() < 1e-9 && k.round() >= 0.0 && k.round() < n
+        })
+    });
     let known_count = (given.iter().flatten().all(|s| known(s).is_some()) && exclude.is_empty())
         .then(|| {
             let [from, to, step, length] = given.each_ref().map(|s| s.as_ref().and_then(known));
@@ -413,6 +431,36 @@ pub(crate) fn may_empty(ctx: &mut PlanCtx<'_, '_>, name: &str, tag: &str) {
     );
 }
 
+/// The info at an `exclude` read from what a reader enters, which leaves
+/// nothing out while that is none of the values (sequence.exclude,
+/// DIAGNOSTICS-2.9, #5973): at the load and kept. None where every value the
+/// reader can give `valid` takes, a slider's. `entries` are what it lists.
+pub(crate) fn exclude_info(
+    ctx: &mut PlanCtx<'_, '_>,
+    entries: &[Source],
+    valid: impl Fn(f64) -> bool + Copy,
+) {
+    if ctx.written_attr_nodes("exclude").is_none() {
+        return;
+    }
+    let mut through = false;
+    let may = entries.iter().any(|s| {
+        through |= matches!(s, Source::Flow(_)) && ctx.input_read_by(s).is_none();
+        ctx.input_may_leave_invalid(s, valid).is_some()
+    });
+    if may || through && ctx.attr_reads_an_input("exclude") {
+        ctx.info_at_attribute(
+            Some("exclude"),
+            "cells-setting-default",
+            "`exclude` is read from what a reader enters. What they enter that is none of the values leaves nothing out.",
+            &crate::compile::diagnostics::meanwhile_args(
+                "exclude",
+                crate::compile::diagnostics::Meanwhile::NothingLeftOut,
+            ),
+        );
+    }
+}
+
 fn letters_case(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Option<bool> {
     let Some(source) = attrs.from.as_ref().or(attrs.to.as_ref()) else {
         return Some(true);
@@ -511,6 +559,7 @@ fn plan_maths(ctx: &mut PlanCtx<'_, '_>, mut attrs: Attrs) -> Result<ElemWiring>
                 }),
         })
         .collect();
+    exclude_info(ctx, &exclude, |_| false);
     if exclude.len() > MAX_EXCLUDE {
         return Err(Error::Unsupported(format!(
             "<sequence type=\"math\"> whose count follows a value, excluding more than {MAX_EXCLUDE} values"

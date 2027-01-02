@@ -10,8 +10,9 @@ import { sliderLabels, textSliderLabels } from "./_slider-labels";
 import { suffixedId } from "../utils";
 import { sizeToCSS } from "../../utils/size-to-css";
 
-/** A size as the core sends it: pixels, or a percentage. */
-type Size = { size: number; isAbsolute: boolean };
+/** A size as the core sends it: pixels, a multiple of the font size (`unit`
+ * "em"), or a percentage. */
+type Size = { size: number; isAbsolute: boolean; unit?: string };
 import { useT } from "../../i18n";
 import { useCoreAction } from "./_core-action";
 import { asText } from "./_view-values";
@@ -371,6 +372,11 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     list={ticksId}
                     disabled={disabled}
                     {...ariaProps(labelProps)}
+                    // The value as shown: the browser would read out its
+                    // own, of 15 digits, which may also round to just under
+                    // `min` (from `-2pi`), and is then called invalid.
+                    aria-valuetext={shownText}
+                    aria-invalid={false}
                     onChange={(e) => change(moveTo(Number(e.target.value)))}
                     onMouseDown={() => (held.current = true)}
                     onPointerDown={() => (held.current = true)}

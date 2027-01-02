@@ -50,7 +50,12 @@ impl<'c> Builder<'c> {
                 if let Some(expr) = one {
                     self.coord_maths.insert((p, scope), expr);
                     let k = self.const_slot(f64::from(j) + 1.0);
-                    let s = self.op_slot(OpSpec::Sym(SymKind::CoordEntry), &[expr, k], scope);
+                    let point = component_type.is_made_of_points();
+                    let s = self.op_slot(
+                        OpSpec::Sym(SymKind::CoordEntry { point }),
+                        &[expr, k],
+                        scope,
+                    );
                     self.typed_slots.push((s, ValueType::Math));
                     // Its number, or the symbol that shows it (`(a, 2)`).
                     return Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[s], scope));
@@ -580,8 +585,9 @@ impl<'c> Builder<'c> {
             Resolved::Comp(c) => Ok(c),
             Resolved::Iter(repeat, s) => {
                 let mut comps = self.iteration_components(repeat, s);
-                // A setup is no component of a wrapper (LISTS-2.4).
-                comps.retain(|&c| !self.components.component_type[c.index()].is_aside());
+                // A setup is no component of a wrapper, nor is what
+                // holds nothing (LISTS-2.4).
+                comps.retain(|&c| !self.uncounted(c));
                 if let [one] = comps[..] {
                     // A pick that is a group of one, beside options of its
                     // component's type, stands for that component (#3668),
@@ -1169,7 +1175,7 @@ impl<'c> Builder<'c> {
             let setting = match shows_by {
                 Some(c) => {
                     let ty = self.components.component_type[c.index()];
-                    match ty.prop_index(name) {
+                    match ty.setting_of(name, prop.map(|rp| rp.sel)) {
                         Some(pi) => (pi < self.slots().n_public(c)).then(|| self.slot(c, pi)),
                         None => match crate::components::derived::display_echo(ty, name) {
                             Some(op) => {
@@ -1346,6 +1352,21 @@ impl<'c> Builder<'c> {
             self.typed_slots.push((slot, ValueType::Text));
             return Ok(vec![slot]);
         }
+        // The tag a component is written as (PROPERTIES-2.3); what reaches
+        // no element is written as none.
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op)
+                == Some(crate::components::derived::Up::Written)
+        {
+            let Resolved::Comp(c) = target else {
+                return Ok(vec![self.missing_slot()]);
+            };
+            let slot = self.written_slot(c, scope);
+            self.derived.insert(slot, ValueType::Text);
+            self.typed_slots.push((slot, ValueType::Text));
+            return Ok(vec![slot]);
+        }
         // A derived prop read up the tree: `hidden`, or the `disabled` of
         // a type with no flag (ADR 0133).
         if let Some(RefProp { sel, .. }) = prop
@@ -1413,6 +1434,13 @@ impl<'c> Builder<'c> {
                 return Ok(slots);
             }
             let spec = crate::components::derived::indexed_spec(op, entries.len());
+            let spec = match (&target, self.engine.words().filter(|w| w.has_nested())) {
+                (&Resolved::Comp(c), Some(w)) => match self.words_place(c, &w) {
+                    0 => spec,
+                    place => spec.in_language(place),
+                },
+                _ => spec,
+            };
             let slot = self.op_slot(spec, &inputs, scope);
             let held = match crate::components::derived::holds(op) {
                 2 => ValueType::Text,
@@ -1705,7 +1733,7 @@ impl Builder<'_> {
         while let Some(x) = here {
             let ty = self.components.component_type[x.index()];
             match up {
-                Up::Style(_) => unreachable!("a style prop is no walk up the tree"),
+                Up::Style(_) | Up::Written => unreachable!("no walk up the tree"),
                 Up::Hidden => {
                     if let Some(pi) = ty.prop_index("hide") {
                         match self.const_of(x, pi) {
@@ -1740,6 +1768,33 @@ impl Builder<'_> {
             });
         }
         acc.unwrap_or_else(|| self.const_slot(0.0))
+    }
+
+    /// The DoenetML component `c` is written as (PROPERTIES-2.3): its own
+    /// tag, that of the component it is a clone of where it is one, and the
+    /// empty text for one the author didn't write.
+    fn written_slot(&mut self, c: CompIdx, scope: ScopeId) -> SlotId {
+        let dast = self.compiled.dast;
+        let ty = self.components.component_type[c.index()];
+        let instance = (self.comp_instance.get(c.index()))
+            .filter(|i| **i != InstanceId::NONE)
+            .and_then(|i| self.instances.get(i.index()));
+        let node = match self.components.dast_node[c.index()] {
+            NodeId::NONE => instance
+                .and_then(|i| self.compiled.plans.written_as.get(&(i.template, i.elem)))
+                .copied(),
+            node => Some(node),
+        };
+        let text = node.map_or_else(String::new, |n| crate::compile::written_doenetml(dast, n));
+        let list = self.style_texts.len() as u32;
+        self.style_texts
+            .push(crate::style::describe::StyleTexts::fixed(ty, text));
+        let input = self.const_slot(0.0);
+        self.op_slot(
+            OpSpec::Sym(crate::program::SymKind::StyleText { list }),
+            &[input],
+            scope,
+        )
     }
 
     /// `style` of component `c` (ADR 0126, decision 2): a `StyleText`
@@ -1821,13 +1876,49 @@ impl Builder<'_> {
             None
         });
         let list = self.style_texts.len() as u32;
+        let localized = self.engine.words().and_then(|w| {
+            let place = self.words_place(c, &w);
+            w.at(place).describes().then_some(place)
+        });
         self.style_texts
-            .push(StyleTexts::of(&tables, table, over, style, ty));
+            .push(StyleTexts::of(&tables, table, over, style, ty, localized));
         self.op_slot(
             OpSpec::Sym(crate::program::SymKind::StyleText { list }),
             &inputs,
             scope,
         )
+    }
+
+    /// Which of the host's `words` are in the language of the document
+    /// component `c` is in ([`crate::Words::at`], #5574).
+    pub(in crate::build) fn words_place(&self, c: CompIdx, words: &crate::Words) -> u16 {
+        if !words.has_nested() {
+            return 0;
+        }
+        let dast = self.compiled.dast;
+        let mut at = c;
+        loop {
+            let up = self.components.parent[at.index()];
+            if up == CompIdx::NONE {
+                return 0;
+            }
+            if self.components.component_type[at.index()].plays(Role::Root) {
+                // Its own `lang`, else that of what it copies or extends.
+                let mut k = at;
+                while k != CompIdx::NONE {
+                    let node = self.components.dast_node[k.index()];
+                    let lang = (node != NodeId::NONE)
+                        .then(|| dast.word(node, "lang"))
+                        .flatten()
+                        .filter(|l| !l.trim().is_empty());
+                    if let Some(lang) = lang {
+                        return words.place_of(lang);
+                    }
+                    k = self.components.referent[k.index()];
+                }
+            }
+            at = up;
+        }
     }
 
     /// The items of list of components `c` (LISTS-2.5), in order: its

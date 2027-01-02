@@ -64,6 +64,10 @@ const NOT_PLACED = new Set([
     // What a `<callAction actionName="addChildren">` adds to its target
     // (ADR 0138): made by the action, never written.
     "_addedChildren",
+    // What an option or a case holds as written, kept beside the one value
+    // a reader of the whole takes: made by the core as it loads
+    // (`dast/mixed_cases.rs`).
+    "_parts",
     "constrainTo",
     "constrainToGrid",
     "attractTo",

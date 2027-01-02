@@ -118,6 +118,42 @@ describe("initMathEngine", () => {
         expect(glueInit).not.toHaveBeenCalled();
     });
 
+    it("asks for the .wasm in the package only from Vite's cache of dependencies", async () => {
+        const { wasmBesideViteCache } = await import("./mathWasm");
+        const wasm =
+            "math-expressions/vendor/wasm-web/math_expressions_wasm_bg.wasm";
+        for (const [chunk, expected] of [
+            [
+                "http://localhost:5173/node_modules/.vite/deps/@doenet_doenetml.js?v=1a2b3c4d",
+                `http://localhost:5173/node_modules/${wasm}`,
+            ],
+            [
+                "http://localhost:5173/sub/node_modules/.vite/deps/chunk-ABC.js",
+                `http://localhost:5173/sub/node_modules/${wasm}`,
+            ],
+            [
+                "http://localhost:5173/node_modules/.vite/deps_temp_1/chunk-ABC.js",
+                `http://localhost:5173/node_modules/${wasm}`,
+            ],
+            ["https://school.example/assets/index-ABC.js", undefined],
+            ["https://school.example/deps/index-ABC.js", undefined],
+        ] as const) {
+            expect(wasmBesideViteCache(chunk), chunk).toBe(expected);
+        }
+    });
+
+    it("names the file that could not be loaded, and tries no other place outside Vite's cache", async () => {
+        const { initMathEngine, glueInit } = await loadWith({
+            peer: { setWasmModule: vi.fn() },
+            glueInit: () => Promise.reject(new Error("HTTP 404")),
+        });
+        await expect(initMathEngine()).rejects.toMatchObject({
+            name: "DoenetMissingFileError",
+            message: "math_expressions_wasm_bg.wasm: HTTP 404",
+        });
+        expect(glueInit).toHaveBeenCalledTimes(1);
+    });
+
     it("lets a later caller retry after a failed instantiation", async () => {
         const setWasmModule = vi.fn();
         let attempt = 0;

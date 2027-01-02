@@ -233,18 +233,15 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             super::graph::flag_or(r.doc, c, name, fallback).into(),
         );
     }
+    use crate::components::containers::table_layout::{Size, parse_size};
     // Its width as its renderer draws it (`sizeToCSS`), 300 pixels unless
     // written as a length or a percentage (slider.drawn).
     let width = r
         .doc
         .attr_through(c, "width")
-        .and_then(|text| crate::components::inputs::text_input::read_size(&text))
-        .filter(|&(_, unit)| unit != "em")
-        .unwrap_or((300.0, "px"));
-    out.insert(
-        "width".into(),
-        serde_json::json!({ "size": width.0, "isAbsolute": width.1 == "px" }),
-    );
+        .and_then(|text| parse_size(&text))
+        .unwrap_or(Size::pixels(300.0));
+    out.insert("width".into(), super::layout::size_json(width));
     out
 }
 
@@ -274,6 +271,17 @@ fn as_typed(latex: &str) -> String {
         }
     }
     out
+}
+
+/// The least width of a math input's box that the size `text` says, as its
+/// renderer takes it: a number of pixels, or a multiple of the font size as
+/// written (`10em`). None for one that is neither (#2995, #5192).
+pub(super) fn least_width(text: &str) -> Option<Value> {
+    match crate::components::inputs::text_input::read_size(text)? {
+        (w, "px") => Some(w.into()),
+        (_, "em") => Some(text.trim().into()),
+        _ => None,
+    }
 }
 
 /// What the student typed comes back as the expression the core parsed
@@ -457,12 +465,11 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("immediateValueLatex", latex.into()),
         ("rawRendererValue", raw.into()),
     ]);
-    // The least width of its box, in pixels, as its renderer draws it
-    // (mathInput.min-width); one in em, which it can't draw, is not sent.
+    // The least width of its box (mathInput.min-width).
     if prop_cell(r.doc, c, "minWidth").is_some() {
         let text = r.text(c, "minWidth");
-        if let Some((w, "px")) = crate::components::inputs::text_input::read_size(&text) {
-            out.insert("minWidth".into(), w.into());
+        if let Some(width) = least_width(&text) {
+            out.insert("minWidth".into(), width);
         }
     }
     // Its own written flag, else its parent's (an answer's), as the
@@ -518,18 +525,11 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     presentation(r, c, &mut out);
     let expanded = r.num(c, "expanded") == 1.0;
     out.insert("expanded".into(), expanded.into());
-    // Each size as its renderer draws it (`sizeToCSS`): a number of
-    // pixels, a percentage, or a multiple of the font size, sent with its
-    // unit (`em`), which is no share of the space available.
+    // Each size as its renderer draws it.
     for name in ["width", "height"] {
         let text = r.text(c, name);
-        let size = crate::components::inputs::text_input::read_size(&text).map(|(v, unit)| {
-            if unit == "em" {
-                serde_json::json!({ "size": v, "isAbsolute": true, "unit": "em" })
-            } else {
-                serde_json::json!({ "size": v, "isAbsolute": unit == "px" })
-            }
-        });
+        let size = crate::components::containers::table_layout::parse_size(&text)
+            .map(super::layout::size_json);
         if let Some(size) = size {
             out.insert(name.into(), size);
         }
@@ -1261,7 +1261,10 @@ fn label_piece(r: &mut Reader<'_>, k: CompIdx) -> String {
         && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
         && !r.cell(cell).is_nan()
     {
-        format!("\\({}\\)", r.held_latex(cell))
+        // By its display settings, as it is drawn on its own (`$r.length`
+        // is 3.16, not every digit of it).
+        let latex = super::math::displayed_held_latex(r, k, cell);
+        format!("\\({latex}\\)")
     } else {
         record_all(r, k);
         doc.rendered_text(k)

@@ -36,28 +36,22 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: echo("true"),
-        // What a full simplify of its value assumes, as written, else the
-        // blank, as a `<math>`'s (ADR 0102); made only where read.
-        assumptions: by_planner { derived, expr_of: assumptions },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),        ..anchor
     }
     attributes {
         // How its value is typeset, as a `<math>`'s.
-        renderMode: Choice(&["inline", "display"]),
+        renderMode: ChoiceOrRef(&["inline", "display"]),
         // How its text is read, as a `<math>`'s (ADR 0083, 0104), as the current
         // core's.
         format: Text,
         splitSymbols: Bool(true),
-        functionSymbols: Text,
         parseScientificNotation: Bool(false),
         // Done to its value after the operator, as the current core's
         // (#2866).
         simplify: Text,
-        expand: On,
+        expand: OnOrRef,
         createVectors: On,
         createIntervals: On,
-        // What a full simplify of its value assumes (ADR 0102).
-        assumptions: Math,
     }
     children: Value,
     planner: Plan(plan),
@@ -88,25 +82,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let expr = match held {
         Some(held) => {
             let list = Wire::computed(OpSpec::Sym(SymKind::SetToList), vec![held]);
-            over_math::done_after_assuming(
+            over_math::done_after(
                 ctx,
                 &mut wiring,
                 list,
                 attrs.simplify.as_deref(),
                 attrs.expand,
                 (attrs.createVectors, attrs.createIntervals),
-                attrs.assumptions.as_deref(),
-            )?
+            )
         }
-        None => (Wire::absent(), Wire::absent()),
+        None => Wire::absent(),
     };
-    let (expr, assumptions) = expr;
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());
     wiring.set_planned(Planned {
         expr,
         value,
         unordered: Wire::constant(1.0),
-        assumptions,
     });
     Ok(wiring)
 }

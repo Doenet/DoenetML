@@ -23,7 +23,8 @@
  * signature no longer found, or not in each case its `only` names, as its
  * `seen` says (unless `CRASH_ONLY` or `CRASH_SHARD` narrows the run). The
  * fuzz takes about half an hour; `CRASH_SHARD=<i>/<n>` splits it over
- * processes. Slow, so it is in the `prop-audit` project: `npm run
+ * processes. `CRASH_STRICT` draws under React's StrictMode, which runs every
+ * effect twice, as in a host's development build. Slow, so it is in the `prop-audit` project: `npm run
  * test:prop-audit`. `AUDIT_WRITE=<file>` writes what it found there as JSON.
  */
 import "../src/index";
@@ -177,6 +178,7 @@ test("no renderer throws on the spec, the docs examples or odd attributes", asyn
             );
         }
     };
+    const Mode = process.env.CRASH_STRICT ? React.StrictMode : React.Fragment;
     let drawn = 0;
     for (const [index, c] of cases.entries()) {
         if (index % shards !== shard) continue;
@@ -225,21 +227,24 @@ test("no renderer throws on the spec, the docs examples or odd attributes", asyn
         try {
             await act(async () => {
                 root.render(
-                    <Provider store={pageStore as any}>
-                        {flat.children
-                            .filter(
-                                (child: any) =>
-                                    typeof child === "object" && "id" in child,
-                            )
-                            .map((child: any) => (
-                                <Element
-                                    key={child.id}
-                                    id={child.id}
-                                    ancestors=""
-                                    annotation="original"
-                                />
-                            ))}
-                    </Provider>,
+                    <Mode>
+                        <Provider store={pageStore as any}>
+                            {flat.children
+                                .filter(
+                                    (child: any) =>
+                                        typeof child === "object" &&
+                                        "id" in child,
+                                )
+                                .map((child: any) => (
+                                    <Element
+                                        key={child.id}
+                                        id={child.id}
+                                        ancestors=""
+                                        annotation="original"
+                                    />
+                                ))}
+                        </Provider>
+                    </Mode>,
                 );
             });
             // What an effect does once the first draw is on the page.

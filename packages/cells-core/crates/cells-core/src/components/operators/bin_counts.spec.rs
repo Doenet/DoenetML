@@ -19,7 +19,7 @@ spec! {
                   <binCounts name="b" bins="$edges">$v</binCounts>
                   <sum name="sum">$b</sum>
                   <list type="number" name="all">$b</list>"#;
-        expect { "sum.value" = 6, "all.numbers" = [2, 1, 3] }
+        expect { "sum.value" = 6, "all.numItems" = 3, "all.number1" = 2, "all.number2" = 1, "all.number3" = 3 }
     }
 
     case "right-closed bins, the first closed at its lower cut point" {
@@ -28,7 +28,10 @@ spec! {
     }
 
     case "bare math is read as numbers, and values outside every bin are not counted" {
-        doenet r#"<binCounts name="b" bins="0 1 2">-1 0 1/2 1 3/2 2 5</binCounts>"#;
+        doenet r#"<binCounts name="b" bins="0 1 2">-1 0 1/2 1 3/2 2 5</binCounts>
+                  <binCounts bins="0 1 2"><number>1</number><number>3</number></binCounts>"#;
+        // One for plain text, and one at an item (#5981).
+        diagnostics["cells-outside-cut-points", "cells-outside-cut-points"]
         expect { "b.numbers" = [2, 3] }
     }
 
@@ -49,24 +52,27 @@ spec! {
     case "recounts when a value changes" {
         doenet r#"<numberInput name="a" value="0.5"><label>a</label></numberInput>
                   <binCounts name="b" bins="0 1 2">$a 1.5</binCounts>"#;
+        diagnostics ["doenet-w0140"]
         expect { "b.numbers" = [1, 1] }
         request { "a.value" = 1.25 }
         expect { "b.numbers" = [0, 2] }
     }
 
-    case "cut points that come not to ascend make every count missing" {
+    // None, as with none written (#5180): it had two missing ones.
+    case "cut points that come not to ascend have no counts" {
         doenet r#"<numberInput name="c" value="1"><label>c</label></numberInput>
                   <binCounts name="b" bins="0 $c 2">0.5 1.5</binCounts>
                   <isNumber name="first">$b[1]</isNumber>"#;
+        diagnostics["cells-parameter-may-empty", "doenet-i0054"]
         expect { "b.numbers" = [1, 1], "first.value" = 1 }
         request { "c.value" = 3 }
-        expect { "b.numComponents" = 2, "first.value" = 0 }
+        expect { "b.numComponents" = 0, "first.value" = 0 }
     }
 
-    case "omitting bins gives no counts" {
+    // An error at the tag, boxing it (DIAGNOSTICS-2.1, #5235).
+    case "omitting bins is an error" {
         doenet r#"<binCounts name="b">1 2</binCounts>"#;
-        expect { "b.numComponents" = 0 }
-        diagnostics["doenet-w0138"]
+        diagnostics["cells-missing-attribute"]
     }
 
     case "fewer than two cut points gives no counts" {
@@ -97,19 +103,18 @@ spec! {
         doenet r#"<list type="number" name="edges">-3 -1 1 3</list>
                   <binCounts name="h" bins="$edges">-2 0 0.5 2 2.5</binCounts>
                   <binCounts name="d" bins="3 1">1</binCounts>
-                  <binCounts name="e">1</binCounts>
-                  <text name="t">$h.binEdges|$h.binEdges[2]|[$d.binEdges]|[$e.binEdges]</text>"#;
-        expect { "t.value" = "-3, -1, 1, 3|-1|[3, 1]|[]" }
-        diagnostics["doenet-w0141", "doenet-w0138"]
+                  <text name="t">$h.binEdges|$h.binEdges[2]|[$d.binEdges]</text>"#;
+        expect { "t.value" = "-3, -1, 1, 3|-1|[3, 1]" }
+        diagnostics["doenet-w0141"]
     }
 
     // Bins written that describe none are an error at `bins`, with no
-    // counts; none written, a warning (DIAGNOSTICS-2.8, #5234).
+    // counts (DIAGNOSTICS-2.8, #5234).
     case "bins that aren't cut points are an error at them" {
         doenet r#"<binCounts name="a" bins="5">1 2</binCounts><binCounts name="b" bins="0 5 2">1 3 4</binCounts>
-                  <binCounts name="c" bins="1 x 5">0 0</binCounts><binCounts name="d">1</binCounts>
-                  <text name="t">$a|$b|$c|$d</text>"#;
-        diagnostics["doenet-w0139", "doenet-w0141", "doenet-w0141", "doenet-w0138"]
-        expect { "t.value" = "|||" }
+                  <binCounts name="c" bins="1 x 5">0 0</binCounts>
+                  <text name="t">$a|$b|$c</text>"#;
+        diagnostics["doenet-w0139", "doenet-w0141", "doenet-w0141"]
+        expect { "t.value" = "||" }
     }
 }

@@ -102,6 +102,63 @@ export function narrowToOpeningTag(
     };
 }
 
+/** The core's code for an entry or an operand that is half an expression
+ * (`<list>3 / 4</list>`), which it names in the argument `text`. */
+const HALF_EXPRESSION = "cells-missing-operand";
+
+/**
+ * Where entry `text` stands in the text written in `element`, the `nth`
+ * from 0 of those alike: among spaces and commas, as a list splits its text
+ * (LISTS-1.6). None where the text is all there is, or is not in the source as
+ * it is read (a character reference in it).
+ */
+function entryPosition(
+    element: any,
+    text: string,
+    nth: number,
+    source: string | undefined,
+): Position | undefined {
+    if (source === undefined || element?.type !== "element") return undefined;
+    const children: any[] = element.children ?? [];
+    // What is all that is written in the tag is the tag's own (`<math>8/</math>`).
+    if (children.length === 1 && children[0].value?.trim() === text) {
+        return undefined;
+    }
+    for (const child of children) {
+        const start = child?.position?.start;
+        if (child?.type !== "text" || typeof start?.offset !== "number") {
+            continue;
+        }
+        const value: string = child.value;
+        if (!source.startsWith(value, start.offset)) continue;
+        for (
+            let at = value.indexOf(text);
+            at !== -1;
+            at = value.indexOf(text, at + 1)
+        ) {
+            const beside = [value[at - 1], value[at + text.length]];
+            if (beside.some((c) => c !== undefined && !/[\s,]/.test(c))) {
+                continue;
+            }
+            if (nth-- > 0) continue;
+            const before = value.slice(0, at).split("\n");
+            const line = start.line + before.length - 1;
+            const column =
+                before[before.length - 1].length +
+                (before.length === 1 ? start.column : 1);
+            return {
+                start: { line, column, offset: start.offset + at },
+                end: {
+                    line,
+                    column: column + text.length,
+                    offset: start.offset + at + text.length,
+                },
+            };
+        }
+    }
+    return undefined;
+}
+
 import { dastNodes } from "./dastNodes";
 export { dastNodes };
 
@@ -117,6 +174,8 @@ export function cellsDiagnosticRecord(
     source: string | undefined,
     args: CellsDiagnosticArgs | undefined = d.args,
     message: string = d.message,
+    /** How many before it say the same of the same node. */
+    nth = 0,
 ): DiagnosticRecord {
     const record: any = { type: d.kind, message };
     if (d.code !== PARSE_ERROR_UNCODED) record.code = d.code;
@@ -128,7 +187,9 @@ export function cellsDiagnosticRecord(
     let position: Position | undefined =
         (d.attribute !== undefined
             ? attributePosition(element, d.attribute)
-            : undefined) ?? element?.position;
+            : d.code === HALF_EXPRESSION && typeof d.args?.text === "string"
+              ? entryPosition(element, d.args.text, nth, source)
+              : undefined) ?? element?.position;
     if (d.kind === "accessibility") {
         position = narrowToOpeningTag(position, source);
     }
@@ -155,8 +216,28 @@ export function cellsDiagnosticRecords(
     const nodes = dastNodes(dast);
     const at = (r: DiagnosticRecord) =>
         r.position?.start.offset ?? Number.POSITIVE_INFINITY;
+    const seen = new Map<string, number>();
+    const nth = (d: CellsDiagnostic) => {
+        const key = JSON.stringify([d.node, d.code, d.message]);
+        const before = seen.get(key) ?? 0;
+        seen.set(key, before + 1);
+        return before;
+    };
     return list
-        .map((d, i) => [cellsDiagnosticRecord(d, nodes, source), i] as const)
+        .map(
+            (d, i) =>
+                [
+                    cellsDiagnosticRecord(
+                        d,
+                        nodes,
+                        source,
+                        d.args,
+                        d.message,
+                        nth(d),
+                    ),
+                    i,
+                ] as const,
+        )
         .sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1])
         .map(([r]) => r);
 }

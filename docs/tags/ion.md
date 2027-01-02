@@ -458,13 +458,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "symbol=\"$ti\""'
-    cells:
-        ref: "#5524"
-        reason: "atomicNumber is NaN, and there is no info at load (#5180)"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 2 (typeText): p shows'
-            - 'no info at "symbol=\"$ti\""'
 ```
 
 ## In an answer

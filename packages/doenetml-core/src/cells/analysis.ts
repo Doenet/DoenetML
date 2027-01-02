@@ -27,6 +27,7 @@ import type {
     SourceNodeIdx,
 } from "../index";
 import type { CellsCoreHandle } from "./core";
+import { coreStopped } from "./handle";
 
 export class CellsAnalysis implements DocumentAnalysis {
     readonly _core: CellsCoreHandle;
@@ -150,10 +151,7 @@ export class CellsAnalysis implements DocumentAnalysis {
             return call();
         } catch (err) {
             const panic = this._core.takePanicMessage();
-            if (
-                panic !== undefined ||
-                err instanceof WebAssembly.RuntimeError
-            ) {
+            if (coreStopped(err, panic)) {
                 this._analysis = undefined;
                 this._core.reset();
                 throw Error(

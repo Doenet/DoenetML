@@ -81,16 +81,6 @@ expect:
     showsOf: [{ name: p, shows: "b|a" }, { name: q, shows: "[]" }]
     diagnostics: [{ level: warning, marks: 'condition=""' }, { level: warning, marks: 'condition=" "' }]
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "an error, and nothing of the conditional is drawn"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: no warning at "condition=\"\""'
-            - 'after the load: no warning at "condition=\" \""'
-            - 'after the load: unexpected error cells-bad-math at "<conditionalContent><case condition=\"\">a</case><else>b</else></conditionalContent>"'
-            - 'after the load: unexpected error cells-bad-math at "<conditionalContent condition=\" \">c</conditionalContent>"'
     js:
         ref: "#5984"
         reason: "no warning"

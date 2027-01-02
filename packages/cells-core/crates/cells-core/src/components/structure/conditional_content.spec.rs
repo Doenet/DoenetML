@@ -428,4 +428,12 @@ spec! {
         request { "b.value" = 0 }
         expect { "e.v.value" = 2, "c.v.value" = 1 }
     }
+
+    // conditionalContent.empty-condition (#5984)
+    case "an empty condition is false, with a warning at it" {
+        doenet r#"<text name="t"><conditionalContent><case condition="">a</case><else>b</else></conditionalContent></text>
+                  <text name="u">[<conditionalContent condition=" ">c</conditionalContent>]</text>"#;
+        diagnostics["doenet-e0072", "doenet-e0072"]
+        expect { "t.value" = "b", "u.value" = "[]" }
+    }
 }

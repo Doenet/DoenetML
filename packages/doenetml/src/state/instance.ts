@@ -7,6 +7,7 @@ import type { DiagnosticFormatter } from "@doenet/i18n";
 import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import type { HostSettings } from "../host";
 import { defaultHost, flushPendingStateReport } from "../host";
+import type { HandshakeBudget } from "./boot";
 
 /** The cells core's worker, wrapped in Comlink. */
 export type CoreWorker = Comlink.Remote<DoenetCoreWorker>;
@@ -29,6 +30,12 @@ export type DoenetInstance = {
     styleOverrides?: ReaderStyleOverrides | null;
     /** The core's worker, once a load has started one (`_loadWorker`). */
     worker?: CoreWorker;
+    /** Whether `worker` is still to be given the wasm the page compiles
+     * (`_loadWorker`). */
+    workerWantsWasm?: boolean;
+    /** The budget of the handshake running now: what downloads for it is
+     * waited for outside it (`../boot`). */
+    handshakeBudget?: HandshakeBudget;
     /** Ends the worker's core, and its thread unless other documents share
      * it; `suspectWedge` when the core stopped answering. None for a worker
      * this did not start. */
@@ -52,13 +59,10 @@ export type DoenetInstance = {
          * worker refused the state it gave (`"refused"`), which each load
          * finds again, or it is loading a state it may yet refuse
          * (`"loading"`, `endLoadingHold`), or the host was asked for the
-         * saved work and has not answered (`"asking"`, #5943), nor in the
-         * time it has, and the reader has done nothing to report
-         * (`"untouched"`, `noteReaderAction`). */
+         * saved work and has not answered (`"asking"`, #5943), or the reader
+         * started without it and has done nothing yet (`"untouched"`,
+         * `startWithoutSavedWork`). */
         reason: StateSaveHoldReason;
-        /** Called once this hold has ended or changed its reason: what
-         * waits for the host's answer (`whenHostAnswered`). */
-        ended?: () => void;
     };
     /**
      * Counts the loads started (`setSourceAndStartWorker`). A load holds
@@ -68,11 +72,17 @@ export type DoenetInstance = {
      * dropped, so it cannot overwrite the newer load's.
      */
     loadGeneration: number;
-    /** The load a reader has done something in (`noteReaderAction`). */
+    /** Whether the document can't be changed yet, as the host may still
+     * answer with the saved work (`useSpliceSavedState`, #5943). */
+    waitingForSavedWork?: boolean;
+    /** The load a reader has done something in (`takesAction`). */
     readerActedIn?: number;
     /** Called once when the load running now is overtaken
      * (`startNewLoad`): what is waiting on its worker gives up. */
     onLoadOvertaken?: Set<() => void>;
+    /** Cancels the timer that next tells the document the time
+     * (`keepClock`). */
+    cancelClock?: () => void;
     /** The source the latest load started with (`setSourceAndStartWorker`),
      * which a failed load's empty diagnostics are of (`failLoad`). */
     loadSource?: string;
@@ -108,6 +118,7 @@ export function createDoenetInstance(
 export function startNewLoad(instance: DoenetInstance): number {
     const waiting = instance.onLoadOvertaken;
     instance.onLoadOvertaken = undefined;
+    instance.cancelClock?.();
     instance.loadGeneration++;
     waiting?.forEach((giveUp) => giveUp());
     return instance.loadGeneration;

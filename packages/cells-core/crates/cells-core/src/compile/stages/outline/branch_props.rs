@@ -174,11 +174,11 @@ impl Outlining<'_> {
             return;
         }
         let d = self.dast;
-        // The names read bare in a math, with where each is first.
+        // The names read bare in a math or a number, with where each is first.
         let mut bare: Vec<(Box<str>, NodeId)> = Vec::new();
         for k in 0..d.len() {
             let n = NodeId::from_index(k);
-            if d.kind(n) != NodeKind::Element || d.str(n) != "math" {
+            if d.kind(n) != NodeKind::Element || !matches!(d.str(n), "math" | "number") {
                 continue;
             }
             for &c in d.children(n) {
@@ -197,10 +197,9 @@ impl Outlining<'_> {
         if bare.is_empty() && self.settled.word_cases.is_empty() {
             return;
         }
-        let (Some(math), Some(text)) = (
-            ComponentType::from_tag("math"),
-            ComponentType::from_tag("text"),
-        ) else {
+        let [Some(math), Some(text), Some(latex)] =
+            ["math", "text", "latex"].map(ComponentType::from_tag)
+        else {
             return;
         };
         for c in from..self.settled.choices.len() {
@@ -230,11 +229,19 @@ impl Outlining<'_> {
                 .map(|&b| {
                     let x = self.rd().one_elem(b)?;
                     let ty = self.outlined(b).elems[x.index()].component_type;
-                    (ty == math || ty == text).then_some(x)
+                    (ty == math || ty == text || ty == latex).then_some(x)
                 })
                 .collect();
             let Some(xs) = xs else { continue };
-            if !words && self.rd().branches_type(&branches).is_some() {
+            // A latex and a text are one type, a text, which isn't read as
+            // the math the latex is (#5615).
+            let types: Vec<_> = (branches.iter().zip(&xs))
+                .map(|(&b, x)| self.outlined(b).elems[x.index()].component_type)
+                .collect();
+            if !words
+                && !crate::components::types::latex_among_texts(&types)
+                && self.rd().branches_type(&branches).is_some()
+            {
                 continue;
             }
             let given: Vec<Given> = xs
@@ -245,7 +252,8 @@ impl Outlining<'_> {
                     let ty = self.outlined(b).elems[x.index()].component_type;
                     let prop = (ty == text)
                         .then(|| ty.default_sel().map(|sel| RefProp::of(ty, sel)))
-                        .flatten();
+                        .flatten()
+                        .or_else(|| (ty == latex).then(|| RefProp::named(ty, "math")).flatten());
                     let p = self.ar.push_ref(RefPlan {
                         then: None,
                         hops: 0,
@@ -262,6 +270,129 @@ impl Outlining<'_> {
             self.make_in_branches(&branches, &given, math, id, m);
             self.settled.case_maths.insert(cid, id);
         }
+    }
+
+    /// Make, for the conditionals from `from` on that a tag is made from
+    /// and that hold nothing in a case, or only what is in error, while the
+    /// others each hold one component, of types that join: in each of those
+    /// an element extending it, and in that one a blank, which the tag
+    /// extends through the case shown (LISTS-2.4, #5009). An input is of
+    /// its value's type beside another case's math, or a case in error, for
+    /// a tag that is no input (REFERENCES-2.2).
+    pub(super) fn make_case_ones(&mut self, from: usize) {
+        let d = self.dast;
+        for c in from..self.settled.choices.len() {
+            let cid = ChoiceId::from_index(c);
+            let at = self.settled.choices[c].at;
+            if self.tables[at.0.index()].is_box(at.1) || self.case_ones_of(cid).is_none() {
+                continue;
+            }
+            // Where a tag is made from it, the first such reference.
+            let name = self.settled.templates[at.0.index()].elems[at.1.index()].name;
+            let made_from = |m: &NodeId| {
+                name != StrId::NONE
+                    && d.kind(*m) == NodeKind::Macro
+                    && !d.macro_has_index(*m)
+                    && (d.macro_path(*m).last())
+                        .is_some_and(|&n| d.strings.get(n).trim() == d.strings.get(name).trim())
+            };
+            let made: Vec<(NodeId, NodeId)> = (NodeId::below(d.len()))
+                .filter(|&n| d.kind(n) == NodeKind::Element && d.copy_kind(n).is_some())
+                .filter_map(|n| {
+                    (d.attrs(n)
+                        .filter(|&a| crate::dast::is_extend_attr(d.attr_name(a))))
+                    .find_map(|a| d.attr_children(a).iter().copied().find(made_from))
+                    .map(|m| (n, m))
+                })
+                .collect();
+            let Some(&(_, m)) = made.first() else {
+                continue;
+            };
+            let an_input = |&(n, _): &(NodeId, NodeId)| {
+                ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+            };
+            self.make_case_one(cid, m, !made.iter().any(an_input));
+        }
+    }
+
+    /// The one component of each case of conditional `cid` and its type,
+    /// None for a case that holds nothing or only what is in error; None
+    /// where no case is either, and the cases' components are of types that
+    /// join, or none is an input: what [`Self::make_case_ones`] makes
+    /// nothing for.
+    fn case_ones_of(&self, cid: ChoiceId) -> Option<Vec<Option<(ElemId, ComponentType)>>> {
+        let (rd, def) = (self.rd(), &self.settled.choices[cid.index()]);
+        if !def.reactive {
+            return None;
+        }
+        let decides = |b: TemplateId| !rd.shows_nothing(b) && !rd.holds_only_an_error(b);
+        let deciding: Vec<TemplateId> = (def.branches.iter().copied())
+            .filter(|&b| decides(b))
+            .collect();
+        let joined = rd.branches_type(&deciding).is_some();
+        let all = deciding.len() == def.branches.len();
+        if deciding.is_empty() || all && joined {
+            return None;
+        }
+        let ones: Vec<Option<(ElemId, ComponentType)>> = (def.branches.iter())
+            .map(|b| {
+                if !deciding.contains(b) {
+                    return Some(None);
+                }
+                let x = rd.one_elem(*b)?;
+                let x = rd.stands_in_element(*b, x).unwrap_or(x);
+                Some(Some((x, rd.elem_author_type(*b, x)?)))
+            })
+            .collect::<Option<_>>()?;
+        let an_input = ones.iter().flatten().any(|(_, ty)| ty.is_input());
+        (an_input || joined && !all).then_some(ones)
+    }
+
+    /// Make the component a tag is made from in each case of conditional
+    /// `cid`, for reference `m` ([`Self::make_case_ones`]), an input's its
+    /// value where `by_value`.
+    pub(super) fn make_case_one(&mut self, cid: ChoiceId, m: NodeId, by_value: bool) {
+        let Some(ones) = self.case_ones_of(cid) else {
+            return;
+        };
+        let read = |ty: ComponentType| -> Option<(ComponentType, Option<RefProp>)> {
+            if !by_value || !ty.is_input() {
+                return Some((ty, None));
+            }
+            let value = RefProp::named(ty, ty.default_prop()?)?;
+            match ty.sel_type(value.sel)? {
+                PropType::Is(of) => Some((of, Some(value))),
+                _ => None,
+            }
+        };
+        let types: Option<Vec<ComponentType>> = (ones.iter().flatten())
+            .map(|&(_, ty)| Some(read(ty)?.0))
+            .collect();
+        let joined = types.and_then(|types| crate::components::types::join(&types));
+        let Some(ty) = joined.filter(|ty| !ty.container()) else {
+            return;
+        };
+        let given: Vec<Given> = (ones.into_iter())
+            .map(|one| {
+                let Some((x, (ty, prop))) = one.and_then(|(x, ty)| Some((x, read(ty)?))) else {
+                    return Given::Nothing;
+                };
+                let p = self.ar.push_ref(RefPlan {
+                    then: None,
+                    hops: 0,
+                    steps: vec![Step::Elem(x)],
+                    prop,
+                    entries: Vec::new(),
+                    display: RefDisplay::Written,
+                    node: m,
+                });
+                Given::Is(p, ty)
+            })
+            .collect();
+        let branches = self.settled.choices[cid.index()].branches.clone();
+        let id = self.made_name(".=one".into());
+        self.make_in_branches(&branches, &given, ty, id, m);
+        self.settled.case_ones.insert(cid, id);
     }
 
     /// Name, in each case or option of the choices from `from` on, the title,
@@ -723,11 +854,12 @@ impl Outlining<'_> {
         let made = std::mem::take(&mut self.settled.case_lists);
         #[allow(clippy::iter_over_hash_type, reason = "each is kept or not")]
         for ((cid, path), id) in made {
-            let kept = match path.is_empty() {
-                // What the cases hold: lists of values of types that join.
-                true => self.rd().lists_of_one_type(cid, id),
-                false => self.rd().iface_collection(cid, &path).is_some(),
-            };
+            // What the cases hold: lists of values of types that join, or of
+            // points. A sort's item is no type until what it orders settles.
+            let held = [id];
+            let of = if path.is_empty() { &held[..] } else { &path };
+            let kept = self.rd().iface_collection(cid, of).is_some()
+                || self.rd().lists_of_one_type(cid, id);
             if kept {
                 self.settled.case_lists.insert((cid, path), id);
             } else if path.is_empty() {
@@ -899,11 +1031,12 @@ impl Outlining<'_> {
         let d = self.dast;
         let branches = self.settled.choices[cid.index()].branches.clone();
         // A `<list>` is of a type only once the lists settle.
+        let ty = |b: TemplateId, x: ElemId| self.outlined(b).elems[x.index()].component_type;
         let all = branches.iter().all(|&b| {
             matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
                 if self.rd().collection_item(b, x).is_some()
-                    || crate::components::values::list::is_list(
-                        self.outlined(b).elems[x.index()].component_type))
+                    || crate::components::values::list::is_list(ty(b, x))
+                    || ty(b, x).is_listed())
         });
         // Points a repeat makes beside a list of points: lists of two types.
         let of = |b: TemplateId| match self.rd().iface_hit(b, &path) {
@@ -920,7 +1053,8 @@ impl Outlining<'_> {
         let structural = copied
             || branches.iter().any(|&b| {
                 matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
-                if !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
+                if ty(b, x).is_listed()
+                    || !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
             });
         let list = d.case_lists().and_then(|made| {
             made.lists.iter().find(|(names, _)| {
@@ -1111,6 +1245,11 @@ impl Outlining<'_> {
                         {
                             self.make_branch_item(cid, Box::new([]), scope, m, i, expr, &rest);
                         }
+                        // And one into an iteration that is a conditional
+                        // showing lists of points (#4584).
+                        if self.rd().shows_lists_of_points(cid) && self.is_an_iteration(at, id) {
+                            self.make_branch_item(cid, Box::new([]), scope, m, i, expr, &rest);
+                        }
                         continue;
                     }
                     let own = el.name != StrId::NONE
@@ -1165,6 +1304,18 @@ impl Outlining<'_> {
             }
         }
         out
+    }
+
+    /// Whether element `e` of template `t` is all that an iteration of the
+    /// repeat named `id` holds.
+    fn is_an_iteration(&self, (t, e): (TemplateId, ElemId), id: NameId) -> bool {
+        self.rd().only_elem(t) == Some(e)
+            && self.outlined(t).parent.is_some_and(|(rt, re)| {
+                let repeat = &self.outlined(rt).elems[re.index()];
+                matches!(repeat.body, Body::Repeat { .. })
+                    && repeat.name != StrId::NONE
+                    && self.settled.names.id_of(self.dast, repeat.name) == Some(id)
+            })
     }
 
     /// Make the clones of each copied group interface path `path` names in

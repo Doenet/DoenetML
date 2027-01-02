@@ -621,7 +621,7 @@ spec! {
                     </section></conditionalContent>
                     <answer>z</answer>
                   </problem>"#;
-        diagnostics []
+        diagnostics ["doenet-w0254", "doenet-w0254"]
         request { "pr.cc.s.t.m.expr" = "x" }
         act("pr.cc.s.t.a", "submitAnswer")
         // One answer of four.
@@ -645,7 +645,7 @@ spec! {
     case "an extend of a section takes its aggregateScores by a reference" {
         doenet r#"<booleanInput name="on"/><section name="s" weight="3" aggregateScores="$on"><answer>x</answer></section>
                   <section name="u" extend="$s"/><section name="w" extend="$s" weight="2"/>"#;
-        diagnostics []
+        diagnostics ["doenet-w0254"]
         expect { "u.weight" = 0, "w.weight" = 0 }
         request { "on.value" = 1 }
         expect { "u.weight" = 3, "w.weight" = 2, "u.aggregateScores" = 1 }
@@ -655,7 +655,7 @@ spec! {
         doenet r#"<setup><boolean name="b">false</boolean></setup><booleanInput name="i"/>
                   <section aggregateScores="$b" weight="2"/><p aggregateScores="$b" weight="2"/>
                   <section aggregateScores="$i" weight="2"/><section aggregateScores="$b"/>"#;
-        diagnostics["doenet-w0254", "doenet-w0254"]
+        diagnostics["doenet-w0254", "doenet-w0254", "doenet-w0254"]
     }
 
     // Whether its heading bar shows credit: its own, else the nearest

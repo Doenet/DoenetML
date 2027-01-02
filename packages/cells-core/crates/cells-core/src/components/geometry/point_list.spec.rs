@@ -125,11 +125,13 @@ spec! {
     case "an extend of a repeat of points is over them: an entry's drag writes the repeat's point (ADR 0091)" {
         doenet r#"<graph>
                     <repeat name="r" for="1 2 3" valueName="v"><point name="P">(0, 1)</point></repeat>
-                    <list type="point" name="vs" extend="$r"/>
-                  </graph>"#;
-        expect { "vs.numPoints" = 3, "vs[3].coords" = (0, 1) }
-        request { "vs[2].x" = 5, "vs[2].y" = 4 }
-        expect { "r[2].P.coords" = (5, 4), "r[1].P.coords" = (0, 1) }
+                    <list name="vs" extend="$r"/>
+                  </graph>
+                  <mathInput name="ix" bindValueTo="$vs[2].x"/><mathInput name="iy" bindValueTo="$vs[2].y"/>
+                  <text name="t">$vs.numItems; $vs[3]; $vs</text>"#;
+        expect { "t.value" = "3; (0, 1); (0, 1), (0, 1), (0, 1)" }
+        request { "ix.expr" = "5", "iy.expr" = "4" }
+        expect { "r[2].P.coords" = (5, 4), "r[1].P.coords" = (0, 1), "t.value" = "3; (0, 1); (0, 1), (5, 4), (0, 1)" }
     }
 
     case "a list of points among an operator's operands is its points" {

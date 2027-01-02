@@ -1,5 +1,5 @@
-its interval and function: cells 436 · essential 4 · constant 228 · instrs 5 · components 4
+its interval and function: cells 436 · essential 4 · constant 28 · instrs 6 · components 4
 no function is an error: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
-a point held in it, or left alone: cells 478 · essential 16 · constant 232 · instrs 28 · components 8
-below the axis: cells 445 · essential 6 · constant 228 · instrs 11 · components 5
-a point held in its interior: cells 647 · essential 6 · constant 230 · instrs 12 · components 6
+a point held in it, or left alone: cells 478 · essential 16 · constant 32 · instrs 29 · components 8
+below the axis: cells 445 · essential 6 · constant 28 · instrs 12 · components 5
+a point held in its interior: cells 647 · essential 6 · constant 30 · instrs 13 · components 6

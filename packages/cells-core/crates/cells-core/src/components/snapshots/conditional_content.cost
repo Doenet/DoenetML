@@ -4,7 +4,7 @@ a request through it lands on the active case, which keeps it: cells 37 · essen
 a request cannot choose a case: cells 28 · essential 7 · constant 14 · instrs 7 · components 8
 a condition on it is one case; none holding, nothing is chosen: cells 12 · essential 1 · constant 8 · instrs 3 · components 5
 a feedback shows while its condition holds: cells 33 · essential 7 · constant 16 · instrs 10 · components 5
-conditions read connectives, parentheses and entities: cells 58 · essential 4 · constant 20 · instrs 34 · components 16
+conditions read connectives, parentheses and entities: cells 49 · essential 4 · constant 19 · instrs 26 · components 16
 a condition may read another choice's names: cells 30 · essential 1 · constant 15 · instrs 14 · components 15
 a condition reading its own names is a cycle: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 texts are chosen as numbers are: cells 24 · essential 3 · constant 14 · instrs 7 · components 9
@@ -29,6 +29,7 @@ a path inside an interface name follows the branch: cells 60 · essential 19 · 
 a boolean drives its choice: cells 15 · essential 1 · constant 10 · instrs 4 · components 7
 a condition reads another choice's interface read outside too: cells 62 · essential 13 · constant 26 · instrs 23 · components 19
 a name through a boxed choice is the missing value: cells 23 · essential 6 · constant 13 · instrs 4 · components 5
-a prop of an answer or a paragraph in a case is read through the interface: cells 87 · essential 18 · constant 23 · instrs 44 · components 14
+a prop of an answer or a paragraph in a case is read through the interface: cells 88 · essential 18 · constant 23 · instrs 45 · components 14
 a name in every case of an unnamed conditional in a case is read through both: cells 34 · essential 3 · constant 20 · instrs 11 · components 14
 an extend of a paragraph every case names follows the case; a copy holds it: cells 47 · essential 4 · constant 35 · instrs 8 · components 25
+an empty condition is false, with a warning at it: cells 29 · essential 0 · constant 29 · instrs 0 · components 8

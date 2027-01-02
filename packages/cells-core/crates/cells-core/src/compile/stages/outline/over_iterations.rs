@@ -62,7 +62,10 @@ impl Outlining<'_> {
                 break;
             }
         }
-        if done.values().any(|&over| over) {
+        done.retain(|&(t, e), over| {
+            *over && matches!(self.outlined(t).elems[e.index()].body, Body::Repeat { .. })
+        });
+        if !done.is_empty() {
             self.aim_extends_at_iterations(&done);
         }
     }
@@ -120,6 +123,15 @@ impl Outlining<'_> {
         // again through its own reference is a cycle, which the check
         // reports of the static shape.
         done.insert((t, e), false);
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        if let Some(over) = ty.over_iterations().filter(|o| o.def().item.is_none()) {
+            let live = self.gives_live_points(t, e, over, done);
+            if live {
+                self.make_over_iterations(t, e, over);
+                done.insert((t, e), true);
+            }
+            return live;
+        }
         let over = self.over_iteration_source(t, e).and_then(|p| {
             let (st, se) = self.rd().static_target(&self.ar, t, p)?;
             // Another shape's vertices (`vertices="$pl.vertices"`): that
@@ -149,7 +161,7 @@ impl Outlining<'_> {
             // action decides (#3847): a point per component gathered. One
             // counted by its source leaves the static shape, which reads
             // each (`SourceReader::collect_points`).
-            if let Body::Collect { component_type } = self.outlined(st).elems[se.index()].body {
+            if let Body::Collect { component_type, .. } = self.outlined(st).elems[se.index()].body {
                 let rd = Reader::new(self.dast, &self.settled);
                 return (component_type == item
                     && rd.gathered_count(&mut self.ar, st, se).is_none())
@@ -170,6 +182,85 @@ impl Outlining<'_> {
         self.make_over_iterations(t, e, over);
         done.insert((t, e), true);
         true
+    }
+
+    /// Whether curve `e` of template `t` goes through points whose count a
+    /// value gives (#5262): a repeat's, a list's or a collect's, named last
+    /// in its `through`, alone or after points the DoenetML counts; or
+    /// extends one that does, writing no `through` of its own.
+    fn gives_live_points(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        over: ComponentType,
+        done: &mut HashMap<(TemplateId, ElemId), bool>,
+    ) -> bool {
+        if self.tables[t.index()].is_box(e) {
+            return false;
+        }
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, name_scope, extend) = (el.node, el.name_scope, el.extend);
+        if node == NodeId::NONE {
+            return false;
+        }
+        let d = self.dast;
+        let Some(a) = d.attr_peek(node, "through") else {
+            return extend.is_some_and(|p| {
+                let Some((st, se)) = self.rd().static_target(&self.ar, t, p) else {
+                    return false;
+                };
+                let source = self.outlined(st).elems[se.index()].component_type;
+                self.ar.refs[p.index()].prop.is_none()
+                    && (source == over
+                        || source.over_iterations() == Some(over)
+                            && self.settle_over_iteration(st, se, done))
+            });
+        };
+        let kids = d.attr_children(a).iter().rev();
+        let last = kids
+            .copied()
+            .find(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+        let Some(m) = last.filter(|&m| d.kind(m) == NodeKind::Macro) else {
+            return false;
+        };
+        let rd = Reader::new(self.dast, &self.settled);
+        let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
+            return false;
+        };
+        // A list of a repeat's points, settled first.
+        if let Some((st, se)) = rd.static_target(&self.ar, t, p)
+            && (self.outlined(st).elems[se.index()].component_type)
+                .over_iterations()
+                .is_some()
+        {
+            self.settle_over_iteration(st, se, done);
+        }
+        let rd = Reader::new(self.dast, &self.settled);
+        let live = rd.names_live_points(&self.ar, t, p)
+            || rd.names_points_as_math(&self.ar, t, p)
+            || rd.names_repeat_of_points(&self.ar, t, p)
+                && rd.repeat_iteration_points(&mut self.ar, t, p).is_none()
+            // Of several points an iteration, each in turn (#4852).
+            || rd.names_repeat_of_several_points(&mut self.ar, t, p)
+            // One counted by its source is read as the points it gathers.
+            || matches!(
+                rd.collect_points(&mut self.ar, t, p, node),
+                crate::compile::read::CollectPoints::Live
+            ) && (rd.static_target(&self.ar, t, p))
+                .is_some_and(|(st, se)| rd.gathered_count(&mut self.ar, st, se).is_none())
+            // A shape's over a repeat's points.
+            || rd.names_a_shapes_vertices(&self.ar, t, p)
+                && (rd.static_target(&self.ar, t, p)).is_some_and(|(st, se)| {
+                    let body = &self.outlined(st).elems[se.index()].body;
+                    matches!(body, Body::Repeat { .. })
+                });
+
+        let boxed = (self.rd().static_target(&self.ar, t, p))
+            .is_some_and(|(st, se)| self.tables[st.index()].is_box(se));
+        if live && !boxed {
+            crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        }
+        live && !boxed
     }
 
     /// The one reference shape `e` of template `t` reads its vertices
@@ -227,17 +318,16 @@ impl Outlining<'_> {
     }
 
     /// Make element `e` of template `t` a shape over a repeat's points of
-    /// type `over`, with a body holding its item, a point.
+    /// type `over`, with a body holding its item, a point; a curve, which
+    /// has none, with a list of a live length.
     fn make_over_iterations(&mut self, t: TemplateId, e: ElemId, over: ComponentType) {
         let el = &mut self.outlined_mut(t).elems[e.index()];
         el.component_type = over;
         el.planned_as = over;
+        let Some(item) = over.def().item.map(|i| i.ty) else {
+            return;
+        };
         let sub = self.push_template(Some((t, e)));
-        let item = over
-            .def()
-            .item
-            .expect("a shape over iterations has an item")
-            .ty;
         let it = self.add_synthetic(sub, item, StrId::NONE);
         self.outlined_mut(sub).children = vec![Child::Elem(it)];
         self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };

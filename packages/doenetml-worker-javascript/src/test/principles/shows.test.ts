@@ -290,6 +290,25 @@ describe("shows", () => {
                 }),
             ),
         ).toBe("Rate x^2");
+        // With the element it names, its markup (inheritance.md, "the label
+        // of an input, a point, a button, a slider and an answer…").
+        const marked = flat({
+            name: "div",
+            children: [
+                {
+                    name: "slider",
+                    props: { label: "S “D”", labelElementId: 2 },
+                },
+            ],
+        });
+        marked.elements[2] = {
+            type: "element",
+            name: "label",
+            attributes: {},
+            children: ["S ", "<D>"],
+            data: { id: 2 },
+        } as (typeof marked.elements)[number];
+        expect(shows(marked)).toBe("S <D>");
         // Drawn as written when it isn't said to hold math; no label.
         expect(
             shows(

@@ -535,7 +535,8 @@ fn nearest(t: f64, ops: &[f64], p: [f64; 2], [sx, sy]: [f64; 2]) -> Option<[f64;
                     continue;
                 };
                 let q = [x * sx, y * sy];
-                let d2 = (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2);
+                // Measured as the point on the side is, in the scales (#5778).
+                let d2 = ((p[0] - q[0]) / sx).powi(2) + ((p[1] - q[1]) / sy).powi(2);
                 if best.is_none_or(|(_, b)| d2 < b) {
                     best = Some((q, d2));
                 }

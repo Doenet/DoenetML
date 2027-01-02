@@ -40,9 +40,8 @@ afterAll(async () => {
     }
 });
 
-/** Draw `shape` alone in a graph; the visibility of its vertices'
- * handles, in order. */
-async function handles(shape: string): Promise<boolean[]> {
+/** Draw `shape` alone in a graph: its JSXGraph polygon. */
+async function draw(shape: string): Promise<any> {
     const store = createDoenetStore();
     store.instance.worker = new CellsCoreWorker() as any;
     await store.dispatch(
@@ -72,10 +71,16 @@ async function handles(shape: string): Promise<boolean[]> {
         );
         expect(polygon).toBeTruthy();
     });
-    return polygon.vertices
-        .slice(0, polygon.vertices.length - 1)
-        .map((v: any) => v.visProp.visible !== false);
+    return polygon;
 }
+
+/** Its vertices, the closing one left out. */
+const verticesOf = (polygon: any): any[] =>
+    polygon.vertices.slice(0, polygon.vertices.length - 1);
+
+/** The visibility of the handles of `shape`'s vertices, in order. */
+const handles = async (shape: string): Promise<boolean[]> =>
+    verticesOf(await draw(shape)).map((v) => v.visProp.visible !== false);
 
 describe("a polygon's vertex handles", () => {
     it("are on every vertex of a polygon whose vertices move", async () => {
@@ -104,5 +109,21 @@ describe("a polygon's vertex handles", () => {
                 `<polygon vertices="(-6,2) (-3,-2) (3,5)" verticesDraggable="false" />`,
             ),
         ).toEqual([false, false, false]);
+    });
+
+    it.each([
+        ["over", "out"],
+        ["hit", "keyfocusout"],
+    ])("show on %s the shape, until %s", async (on, off) => {
+        const polygon = await draw(
+            `<polygon vertices="(-6,2) (-3,-2) (3,5)" />`,
+        );
+        const fills = () =>
+            verticesOf(polygon).map((v) => v.visProp.fillcolor !== "none");
+        expect(fills()).toEqual([false, false, false]);
+        act(() => polygon.triggerEventHandlers([on], [new Event(on)]));
+        expect(fills()).toEqual([true, true, true]);
+        act(() => polygon.triggerEventHandlers([off], [new Event(off)]));
+        expect(fills()).toEqual([false, false, false]);
     });
 });

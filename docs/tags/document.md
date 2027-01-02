@@ -74,17 +74,6 @@ doenetML: |
     <document name="d" lang="es" sectionWideCheckWork><answer name="a">1</answer><document name="i" lang="de" sectionWideCheckWork><answer name="b">1</answer></document><document name="j"/><document name="k" lang=""/>
     <p name="p">$d.locale|$i.locale|$j.locale|$k.locale</p><p name="q">$d.submitLabel|$a.submitLabel|$i.submitLabel|$b.submitLabel</p></document>
 expect: { showsOf: [{ name: p, shows: es|de|es|es }, { name: q, shows: Revisar|Revisar|Prüfen|Prüfen }] }
-expectedFailures:
-    cells:
-        ref: "#5574"
-        reason: "the inner document is refused, and one with no lang has no locale"
-        fails:
-            - 'p shows'
-            - 'q shows'
-            - 'unexpected error cells-unsupported at "<document name=\"i\" lang=\"de\" sectionWideCheckWork><answer name=\"b\">1</answer></document>"'
-            - 'unexpected error doenet-e0106 at "$j.locale"'
-            - 'unexpected error doenet-e0106 at "$k.locale"'
-            - 'unexpected error doenet-e0104 at "$b.submitLabel"'
 ```
 
 ### document.marked-language: a document in another language than what is around it is marked as in that language
@@ -103,38 +92,12 @@ steps:
     - do: load
       doenetML: '<document name="d"><document name="a" lang="es-MX"/><document name="b" lang="fr"/></document>'
       expect: { renders: { d: { markedLang: null }, a: { markedLang: null }, b: { markedLang: fr } } }
-expectedFailures:
-    cells:
-        ref: "#5574"
-        reason: "a document in a document with a lang is refused, and one with none is drawn as a span"
-        fails:
-            - 'after the load: renders d: markedLang'
-            - 'after the load: renders a: a <span> has no markedLang'
-            - 'after the load: renders b: an error has no markedLang'
-            - 'after the load: renders c: a <span> has no markedLang'
-            - 'after the load: renders e: an error has no markedLang'
-            - 'after the load: renders f: it does not resolve (notFound)'
-            - 'after the load: renders g: it does not resolve (notFound)'
-            - 'after the load: unexpected error cells-unsupported at "<document name=\"b\" lang=\"de\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<document name=\"e\" lang=\"de\"><document name=\"f\"/><document name=\"g\" lang=\"fr\"/></document>"'
-            - 'after step 1 (load): renders d: markedLang'
-            - 'after step 1 (load): renders a: an error has no markedLang'
-            - 'after step 1 (load): renders b: an error has no markedLang'
-            - 'after step 1 (load): unexpected error cells-unsupported at "<document name=\"a\" lang=\"es-MX\"/>"'
-            - 'after step 1 (load): unexpected error cells-unsupported at "<document name=\"b\" lang=\"fr\"/>"'
 ```
 
 ```yaml case
 name: a document in a document that writes English, in one with no language, isn't marked
 doenetML: <document name="d"><document name="a" lang="en"/></document>
 expect: { renders: { a: { markedLang: null } } }
-expectedFailures:
-    cells:
-        ref: "#5574"
-        reason: "it is refused"
-        fails:
-            - 'after the load: renders a: an error has no markedLang'
-            - 'after the load: unexpected error cells-unsupported at "<document name=\"a\" lang=\"en\"/>"'
 ```
 
 ## Credit

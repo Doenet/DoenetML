@@ -14,6 +14,7 @@ pub(crate) mod extrema;
 pub(crate) mod interpolate;
 pub(crate) mod latex_input;
 pub(crate) mod linear;
+pub(crate) mod matrices;
 pub(crate) mod ode;
 pub(crate) mod parse_opts;
 pub(crate) mod piecewise;
@@ -34,7 +35,7 @@ pub(crate) mod solve;
 /// `MATH_BLANK_LATEX`: what an empty input written inside it shows.
 pub(crate) const MATH_BLANK_LATEX: &str = "\\underline{\\hspace{2em}}";
 
-pub use compare::{CompareOpts, SetRel};
+pub use compare::{CompareOpts, SetRel, error_bits};
 pub use display::Display;
 pub use engine::{Engine, LineMath};
 pub use extract::Extract;

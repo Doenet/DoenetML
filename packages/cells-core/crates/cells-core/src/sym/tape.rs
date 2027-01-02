@@ -206,27 +206,19 @@ impl Tape {
     }
 }
 
-/// `b^e`, with integer exponents by repeated multiplication and the real odd
-/// root of a negative base, as `x^(1/3)` is evaluated numerically.
+/// `b^e`, with integer exponents by repeated multiplication, and the real
+/// odd root of a negative base, as a value is computed
+/// ([`math_pow`](crate::program::math_pow)): what has no value has none to
+/// the power 0 either (#5840).
 #[inline]
 fn pow(b: f64, e: f64) -> f64 {
     if e == 2.0 {
         b * b
-    } else if e.fract() == 0.0 && e.abs() <= 16.0 {
+    } else if e.fract() == 0.0 && e.abs() <= 16.0 && !b.is_nan() {
         b.powi(e as i32)
-    } else if b < 0.0 && odd_denominator(e) {
-        -fmath::powf(-b, e)
     } else {
-        fmath::powf(b, e)
+        crate::program::math_pow(b, e)
     }
-}
-
-/// Whether `e` is `p/q` with `q` odd and small (1/3, 2/5, ...).
-fn odd_denominator(e: f64) -> bool {
-    (1..=15).step_by(2).skip(1).any(|q: i32| {
-        let p = e * q as f64;
-        (p - p.round()).abs() < 1e-12 && (p.round() as i64) % 2 != 0
-    })
 }
 
 #[cfg(test)]
@@ -255,6 +247,13 @@ mod tests {
         let s = sample("sin(x)^2 + cos(x)^2", &[], &[0.3, 1.7]);
         assert!(s.iter().all(|v| (v - 1.0).abs() < 1e-12));
         assert!(sample("x + y", &[], &[1.0])[0].is_nan());
+        // A power is a value's: a negative number's real odd root, and no
+        // value to the power 0 (#5840).
+        let s = sample("x^(2/3)", &[], &[-8.0, 8.0]);
+        assert!(s.iter().all(|v| (v - 4.0).abs() < 1e-12), "{s:?}");
+        assert!((sample("x^(1/3)", &[], &[-8.0])[0] + 2.0).abs() < 1e-12);
+        let s = sample("sqrt(x)^0", &[], &[-1.0, 4.0]);
+        assert!(s[0].is_nan() && s[1] == 1.0, "{s:?}");
     }
 
     #[test]

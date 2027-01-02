@@ -274,7 +274,6 @@ impl SourceReader<'_> {
                     || self.settled.answer_ref_kind.get(&(t, e)) == Some(&ValueKind::Text)
             }
         };
-        self.reject_compare_attrs(el, "answer")?;
         Ok(text)
     }
 
@@ -437,10 +436,14 @@ impl SourceReader<'_> {
             !t.eq_ignore_ascii_case("false")
         }) == Some(true);
         // What only a `<math>` that is the content writes: its `format`
-        // and `functionSymbols` (#4484).
+        // and `functionSymbols` (#4484). On an answer or an award they are
+        // attributes it doesn't have, an error at them, and its input
+        // doesn't read by them either.
         let text = |name: &str| {
-            writes(name)
-                .and_then(|el| self.dast.attr(el, name))
+            els.iter()
+                .copied()
+                .filter(|&el| !matches!(self.dast.str(el), "answer" | "award"))
+                .find_map(|el| self.dast.attr(el, name))
                 .and_then(|a| self.attr_text(a))
         };
         let latex = text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
@@ -579,16 +582,14 @@ impl SourceReader<'_> {
 
     /// Whether answer `el` colors each input by its own credit
     /// (`colorInputsSeparately`, ADR 0077): a literal flag, false
-    /// without one.
+    /// without one; one written with a reference is read as not written,
+    /// with an error at it (the planner's).
     pub(in crate::compile) fn color_inputs_separately(&self, el: NodeId) -> Result<bool> {
         let Some(a) = self.dast.attr(el, "colorInputsSeparately") else {
             return Ok(false);
         };
         let Some(text) = self.attr_text(a) else {
-            return Err(Error::Unsupported(
-                "<answer colorInputsSeparately> written with a reference: only a literal is modelled"
-                    .into(),
-            ));
+            return Ok(false);
         };
         match text.trim().to_ascii_lowercase().as_str() {
             "" | "true" => Ok(true),
@@ -667,23 +668,6 @@ impl SourceReader<'_> {
         Some((ElemId::from_index(k), elems[k].component_type))
     }
 
-    /// Attributes of an answer or award that change how responses compare
-    /// and are not modelled: refused, never ignored.
-    fn reject_compare_attrs(&self, el: NodeId, tag: &str) -> Result<()> {
-        const OUT_OF_SCOPE: &[&str] = &[
-            "nSignErrorsMatched",
-            // The math library's periodic-set comparison takes no minimum
-            // number of matches (#3411).
-            "nPeriodicSetMatchesRequired",
-        ];
-        for &name in OUT_OF_SCOPE {
-            if self.dast.attr(el, name).is_some() {
-                return Err(Error::Unsupported(format!("<{tag} {name}>")));
-            }
-        }
-        Ok(())
-    }
-
     pub(in crate::compile) fn award_form(
         &self,
         ar: &Arenas,
@@ -726,7 +710,6 @@ impl SourceReader<'_> {
             }
             let own_content =
                 !self.elem_children(t, a).is_empty() || !self.content_nodes(el).is_empty();
-            self.reject_compare_attrs(el, "award")?;
             let base = self.award_form_within(ar, t, r, depth + 1)?;
             let mut based_on = vec![base.el];
             based_on.extend(base.based_on);
@@ -750,7 +733,6 @@ impl SourceReader<'_> {
                 ..base
             });
         }
-        self.reject_compare_attrs(el, "award")?;
         self.written_award_form(t, a, el)
     }
 
@@ -830,6 +812,8 @@ impl SourceReader<'_> {
                 {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // No part of it, as in an answer.
+                _ if ty.tag() == "setup" => {}
                 // One boxed as an error: the error is at it.
                 _ if ty.plays(Role::Refused) => {
                     let of = self.outlined(t).elems[k.index()].written();
@@ -1661,13 +1645,3 @@ impl SourceReader<'_> {
 /// ([`SourceReader::iteration_record`]): by repeat, its count and its inputs'
 /// responses, each with whether it is a boolean's.
 pub(in crate::compile) type IterationRecord = Vec<(ElemId, usize, Vec<(ElemId, bool)>)>;
-
-/// Whether an input of type `ty` is a response of a value it records at a
-/// submission, not of a response kind (a `<parsons>`'s solution order,
-/// `valueToRecordOnSubmit`, #5244).
-pub(in crate::compile) fn records_on_submit(ty: ComponentType) -> bool {
-    ty.response().is_none()
-        && ty
-            .resolve_prop(ty.canonical_prop("valueToRecordOnSubmit"))
-            .is_some()
-}

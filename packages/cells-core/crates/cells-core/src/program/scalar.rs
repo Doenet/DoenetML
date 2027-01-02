@@ -41,6 +41,22 @@ pub fn js_round(x: f64) -> f64 {
 /// Relative tolerance of `Eq`, so `0.1 + 0.2 = 0.3` holds in a condition.
 pub const EQ_TOL: f64 = 1e-12;
 
+/// Whether `a` and `b` are one number but for roundoff, a relative
+/// `EQ_TOL` (`boolean.allowed-error`). Two whole numbers have none, and are
+/// one only where they are the same, as far as a float tells whole numbers
+/// apart. An infinity is only itself: the error scaled by it would take in
+/// every number.
+#[inline(always)]
+pub fn same_number(a: f64, b: f64) -> bool {
+    const TOLD_APART: f64 = (1_u64 << 53) as f64;
+    a == b || {
+        let size = a.abs().max(b.abs());
+        size.is_finite()
+            && (a - b).abs() <= (EQ_TOL + f64::EPSILON) * size
+            && !(size < TOLD_APART && a.fract() == 0.0 && b.fract() == 0.0)
+    }
+}
+
 /// The missing value (ADR 0046): what a reference that names nothing
 /// holds, and what a value computed from one is. A NaN with a payload of
 /// its own, so it is not a number, never equals anything, and is told
@@ -263,8 +279,16 @@ pub(crate) fn modulo(a: f64, b: f64) -> f64 {
 /// (`evaluate_to_constant`): an indeterminate form (`0^0`, `∞^0`, `1^∞`)
 /// is NaN where `f64::powf` gives 1 (ADR 0083), and a negative base to a
 /// power `p/q` with `q` odd and small is the real root (`(-8)^(1/3)` is
-/// -2, `(-27)^(-2/3)` is 1/9), as the sampled tape's power is.
+/// -2, `(-27)^(-2/3)` is 1/9), as the sampled tape's power is. What has no
+/// value has none to any power, and 1 to the power of it has none
+/// (VALUES-2.3, #5840), where `f64::powf` gives 1.
 pub(crate) fn math_pow(a: f64, b: f64) -> f64 {
+    if a.is_nan() {
+        return a;
+    }
+    if b.is_nan() {
+        return b;
+    }
     let indeterminate =
         (b == 0.0 && (a == 0.0 || a.is_infinite())) || (a.abs() == 1.0 && b.is_infinite());
     if indeterminate {
@@ -446,6 +470,21 @@ scalar_ops! {
             .then_some((A, b / d)),
         range: b.over(a),
     }
+    /// What is left of `a` after `b`: `a - b`, no less than 0, as a count
+    /// of attempts left. Nothing writes to it.
+    Left(a, b) {
+        eval: nan_max(a - b, 0.0),
+        drops,
+        range: a.corners(b, |x, y| nan_max(x - y, 0.0)),
+    }
+    /// Whether credit `b` is all that `a`, the factor it was earned at,
+    /// allows, and not 0: whether an answer with it is correct.
+    Correct(a, b) {
+        missing: reads,
+        eval: bit(b > 0.0 && a <= b),
+        drops,
+        range: Range::UNIT,
+    }
     /// NaN if either argument is NaN (unlike `f64::min`).
     Min(a, b) {
         eval: nan_min(a, b),
@@ -622,12 +661,10 @@ scalar_ops! {
         drops,
         range: Range::UNIT,
     }
-    /// Equal within a relative error of `EQ_TOL`; an infinity equals only
-    /// itself (the error scaled by it would take in every number).
+    /// The same number but for roundoff ([`same_number`]).
     Eq(a, b) {
         missing: reads,
-        eval: bit(a == b
-            || (a.is_finite() && b.is_finite() && (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()))),
+        eval: bit(same_number(a, b)),
         drops,
         range: Range::UNIT,
     }
@@ -636,9 +673,7 @@ scalar_ops! {
     /// row 39).
     Same(a, b) {
         missing: reads,
-        eval: bit((a.is_nan() && b.is_nan())
-            || a == b
-            || (a.is_finite() && b.is_finite() && (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()))),
+        eval: bit((a.is_nan() && b.is_nan()) || same_number(a, b)),
         drops,
         range: Range::UNIT,
     }
@@ -647,6 +682,47 @@ scalar_ops! {
         // Logic is two-valued (VALUES-1.3): a blank does not hold.
         missing: reads,
         eval: bit(holds(a)),
+        drops,
+        range: Range::UNIT,
+    }
+    /// 1 when `a` and `b` are both true or both false, 0 when either is
+    /// blank, which equals nothing: a boolean compared with another
+    /// (`$b = false`). With `b` fixed it is `a` or `not a`, so a request
+    /// writes `a` (INTERACTION-2.2, #3208).
+    SameTruth(a, b) {
+        missing: reads,
+        eval: bit(!a.is_nan() && !b.is_nan() && holds(a) == holds(b)),
+        exact |d| (!d.is_nan() && !b.is_nan()).then(|| (A, bit(holds(d) == holds(b)))),
+        range: Range::UNIT,
+    }
+    /// 1 when both hold: `a`, where `b` is fixed and true, so a request
+    /// writes `a` then (INTERACTION-2.2, #3208).
+    And(a, b) {
+        missing: reads,
+        eval: bit(holds(a) && holds(b)),
+        exact |d| (holds(b) && !d.is_nan()).then(|| (A, bit(holds(d)))),
+        range: Range::UNIT,
+    }
+    /// `a and b` with no way back: both change, or one is a written
+    /// `false`. As [`Op::AddBoth`].
+    AndBoth(a, b) {
+        missing: reads,
+        eval: bit(holds(a) && holds(b)),
+        drops,
+        range: Range::UNIT,
+    }
+    /// 1 when either holds: `a`, where `b` is fixed and false, as
+    /// [`Op::And`].
+    Or(a, b) {
+        missing: reads,
+        eval: bit(holds(a) || holds(b)),
+        exact |d| (!holds(b) && !d.is_nan()).then(|| (A, bit(holds(d)))),
+        range: Range::UNIT,
+    }
+    /// `a or b` with no way back, as [`Op::AndBoth`].
+    OrBoth(a, b) {
+        missing: reads,
+        eval: bit(holds(a) || holds(b)),
         drops,
         range: Range::UNIT,
     }

@@ -354,12 +354,6 @@ expect:
 name: a sortByProp that only some items have, in its case or another, keeps the order written, with a warning at it
 doenetML: <p><sort sortByProp="unordered"><math>4</math><number>3</number></sort>|<sort sortByProp="UNORDERED"><math>4</math><number>3</number></sort></p>
 expect: { shows: "4, 3|4, 3", diagnostics: [{ level: warning, marks: sortByProp="unordered" }, { level: warning, marks: sortByProp="UNORDERED" }] }
-expectedFailures:
-    cells:
-        ref: "#5855"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "sortByProp=\"unordered\""'
 ```
 
 ```yaml case

@@ -70,13 +70,6 @@ expectedFailures:
             - 'after the load: no error at "<row>$k 1</row>"'
             - 'after the load: no error at "<column>$k 1</column>"'
             - "after the load: unexpected warning doenet-w0107"
-    cells:
-        ref: "#4976"
-        reason: "the error is at the reference, not at the row or column"
-        fails:
-            - 'after the load: no error at "<row>$k 1</row>"'
-            - 'after the load: no error at "<column>$k 1</column>"'
-            - 'after the load: unexpected error doenet-w0203 at "$k"'
 ```
 
 ```yaml case
@@ -192,13 +185,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$r"'
             - 'after the load: unexpected warning doenet-w0107 at "<matrix>$r<row>3 4</row></matrix>"'
-    cells:
-        ref: "#5861"
-        reason: "an error in place of the first matrix, and no warning at the second"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$r"'
-            - 'after the load: unexpected error cells-no-default-prop at "<matrix><setup><row name=\"s\">1 2</row></setup>$s</matrix>"'
 ```
 
 ### matrix.size: `numRows` and `numColumns` are its size, whatever is written in it
@@ -294,20 +280,6 @@ expectedFailures:
         fails:
             - 'no info at "numRows=\"$r\""'
             - 'no info at "numColumns=\"$c\""'
-    cells:
-        ref: "#2965, #5180"
-        reason: "a size from a reference is refused; no info at load where a reader could cause it"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'no info at "numRows=\"$r\""'
-            - 'no info at "numColumns=\"$c\""'
-            - 'unexpected error cells-unsupported at "<matrix name=\"A\" numRows=\"$r\" numColumns=\"$c\"><row>a b c</row><row>d e f</row></matrix>"'
-            - 'unexpected error cells-unsupported at "<matrix numRows=\"$r\" numColumns=\"$c\"><column>a d</column><column>b e</column><column>c f</column></matrix>"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -427,14 +399,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: unexpected error  at "$A.rows.numItems": Cannot read properties of undefined (reading ''defaultValue'')'
             - 'after the load: unexpected error  at "$A.columns.numItems": Cannot read properties of undefined (reading ''defaultValue'')'
-    cells:
-        ref: "#3495"
-        reason: "an entry of one is a matrix, not a vector, and numItems after either is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'unexpected error cells-path-too-deep at "$A.rows.numItems"'
-            - 'unexpected error cells-path-too-deep at "$A.columns.numItems"'
 ```
 
 ```yaml case

@@ -2,6 +2,7 @@ import * as Comlink from "comlink";
 import { type RefusalNote, refusalNotes } from "../../refusal-notes";
 import { cidFromText } from "@doenet/utils";
 import { createLoggingAsyncThunk } from "../../hooks";
+import type { ActionResponse } from "@doenet/doenetml-worker-rust";
 import type {
     CoreAction,
     DoenetCoreWorker,
@@ -29,14 +30,14 @@ import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
     endLoadingHold,
     holdStateSaves,
-    noteReaderAction,
+    takesAction,
     receiveStateReport,
     releaseStateSaveHold,
     requestSolutionView,
     sendEvent,
 } from "../../../host";
 import { lazyRenderersSettled } from "../../../renderers/lazy-renderers";
-import { isDocumentBuildError } from "../../boot";
+import { isDocumentBuildError, isMissingFileError } from "../../boot";
 
 /** The attempt a document loads as, and the state saved from it. */
 export type Attempt = {
@@ -101,10 +102,14 @@ export function failLoad(
                 ? _coreReducerActions._setDocumentLoadError(
                       loadErrorMessage(error),
                   )
-                : _coreReducerActions._setLoadError(loadErrorMessage(error)),
+                : isMissingFileError(error)
+                  ? _coreReducerActions._setMissingFileError(
+                        loadErrorMessage(error),
+                    )
+                  : _coreReducerActions._setLoadError(loadErrorMessage(error)),
         );
     }
-    if (instance.startFailureReportedFor === instance.loadGeneration) return;
+    if (loadFailed(instance)) return;
     instance.startFailureReportedFor = instance.loadGeneration;
     if (instance.loadSource !== undefined) {
         try {
@@ -115,6 +120,11 @@ export function failLoad(
     }
     const { activityId, docId } = instance.host;
     instance.host.coreStartFailedCallback?.({ activityId, docId });
+}
+
+/** Whether the document last asked for could not be loaded. */
+function loadFailed(instance: DoenetInstance): boolean {
+    return instance.startFailureReportedFor === instance.loadGeneration;
 }
 
 /** Clear a failure as a reload starts, and tell the host, as `DoenetViewer`
@@ -181,29 +191,109 @@ function savedStateOutcome(
     );
 }
 
+/** The cells worker's response to a call (`CellsActionResponse`), not in the
+ * shared worker interface. */
+type Updates = ActionResponse & {
+    refusedRequests?: RefusalNote[];
+    wakeIn?: number | null;
+};
+
+/** Put what a call changed in the store. */
+function takeUpdates(
+    dispatch: (action: any) => unknown,
+    instance: DoenetInstance,
+    updates: Updates,
+) {
+    // An action that changed nothing on screen (an Enter that committed
+    // what the core already had) is no store update: every rendered
+    // element's selector would run for nothing.
+    if (Object.keys(updates.payload).length > 0) {
+        dispatch(_dastReducerActions.processElementUpdates(updates.payload));
+    }
+    // What it refused, told at the element for a moment, and kept nowhere
+    // (ADR 0120 step D).
+    const refused = updates.refusedRequests;
+    if (refused?.length) refusalNotes(instance).show(refused);
+    keepClock(dispatch, instance, updates);
+}
+
+/** How long a document that waits for the saved work is left before it is
+ * asked again whether it may run, in ms. */
+const CLOCK_HELD_MS = 100;
+
+/**
+ * Tell the document the time once `wakeIn` ms have passed, and go on as each
+ * answer says, so that its animations run whether or not they are drawn
+ * (ADR 0116): one may be hidden, in a closed hint or on another page. The
+ * core says with each answer when it next needs the time (`wakeIn`), null
+ * for not at all; an answer without it says nothing of the time. The next
+ * step waits for the answer to the last, so steps never queue up. None while
+ * the document waits for the saved work.
+ */
+function keepClock(
+    dispatch: (action: any) => unknown,
+    instance: DoenetInstance,
+    { wakeIn }: { wakeIn?: number | null },
+) {
+    if (wakeIn === undefined) return;
+    instance.cancelClock?.();
+    if (wakeIn === null) return;
+    const generation = instance.loadGeneration;
+    const timer = setTimeout(async () => {
+        instance.cancelClock = undefined;
+        const worker = instance.worker as unknown as
+            { advanceClock?: () => Promise<Updates> } | undefined;
+        if (!worker?.advanceClock || isStaleLoad(instance, generation)) return;
+        if (!takesAction(instance, "advanceAnimation")) {
+            keepClock(dispatch, instance, { wakeIn: CLOCK_HELD_MS });
+            return;
+        }
+        try {
+            const updates = await worker.advanceClock();
+            if (isStaleLoad(instance, generation)) return;
+            takeUpdates(dispatch, instance, updates);
+        } catch (e) {
+            if (isStaleLoad(instance, generation)) return;
+            enterErrorState(dispatch, instance);
+            console.warn("Error while telling the document the time", e);
+        }
+    }, wakeIn);
+    instance.cancelClock = () => {
+        clearTimeout(timer);
+        instance.cancelClock = undefined;
+    };
+}
+
 export const coreThunks = {
     /**
      * Create the document's instance of the DoenetCore webworker, unless it
-     * has one. No initialization is done.
+     * has one, and give it its wasm. No initialization is done.
      */
     _loadWorker: createLoggingAsyncThunk(
         "core/loadWorker",
         async (_: void, { extra: instance }) => {
-            if (instance.worker) {
-                // There's already a worker loaded
-                return;
+            if (!instance.worker) {
+                const { worker, terminate, takesWasm } =
+                    createWrappedCoreWorker();
+                instance.worker = worker;
+                instance.terminate = terminate;
+                instance.workerWantsWasm = takesWasm;
             }
-            const { worker, terminate, dedicated } = createWrappedCoreWorker();
-            instance.worker = worker;
-            instance.terminate = terminate;
-            // A worker of the document's own takes the wasm the page compiled
-            // once for all its documents (about 9 MB a worker saved), before
-            // its core starts; on any failure it fetches its own.
-            if (dedicated) {
+            // It takes the wasm the page compiled once for all its documents
+            // (about 9 MB a worker saved), before its core starts; on any
+            // failure it fetches its own. A load that overtakes another may
+            // find the worker still waiting for it. A worker the host lends
+            // does as the host has it.
+            if (instance.workerWantsWasm) {
+                const { worker } = instance;
                 await shareCompiledWasm(
                     worker,
                     doenetGlobalConfig.doenetCellsWasmUrl,
+                    instance.handshakeBudget?.whileDownloading,
                 );
+                if (instance.worker === worker) {
+                    instance.workerWantsWasm = false;
+                }
             }
         },
     ),
@@ -308,7 +398,7 @@ export const coreThunks = {
                 );
                 await worker.setEventSender(
                     Comlink.proxy((event: unknown) =>
-                        sendEvent(instance.host, event),
+                        sendEvent(instance.host, eventWithCid(event, cid)),
                     ),
                 );
                 await worker.setSolutionViewRequester(
@@ -377,6 +467,7 @@ export const coreThunks = {
             // Restored, or none to restore (#5943).
             endLoadingHold(instance);
             dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
+            keepClock(dispatch, instance, { wakeIn: 0 });
             await dispatch(
                 coreThunks._reportLoad({
                     diagnostics: flatDast.diagnostics ?? [],
@@ -460,6 +551,11 @@ export const coreThunks = {
                 console.warn(new Error("No worker loaded"));
                 return;
             }
+            // The worker may still hold the document before the one that
+            // failed to load, whose elements say they are out of view as
+            // they go.
+            if (loadFailed(instance)) return;
+            if (!takesAction(instance, action.actionName)) return;
 
             const generation = instance.loadGeneration;
             try {
@@ -469,7 +565,6 @@ export const coreThunks = {
                 // waiting on it takes the new document's values, and an
                 // answer that comes anyway is dropped, as a stale load's is.
                 const { overtaken, cancel } = whenLoadOvertaken(instance);
-                noteReaderAction(instance, action.actionName);
                 const updates = await Promise.race([
                     worker.dispatchAction(action),
                     overtaken.then(() => undefined),
@@ -480,21 +575,7 @@ export const coreThunks = {
                 ) {
                     return;
                 }
-                // An action that changed nothing on screen (an Enter that
-                // committed what the core already had) is no store update:
-                // every rendered element's selector would run for nothing.
-                if (Object.keys(updates.payload).length > 0) {
-                    dispatch(
-                        _dastReducerActions.processElementUpdates(
-                            updates.payload,
-                        ),
-                    );
-                }
-                // What it refused, told at the element for a moment, and
-                // kept nowhere (the cells worker's response; ADR 0120 step D).
-                const refused = (updates as { refusedRequests?: RefusalNote[] })
-                    .refusedRequests;
-                if (refused?.length) refusalNotes(instance).show(refused);
+                takeUpdates(dispatch, instance, updates);
             } catch (e) {
                 enterErrorState(dispatch, instance);
                 console.warn("Error while dispatching action", e);
@@ -574,12 +655,12 @@ export const coreThunks = {
                     );
                 });
             if (worker == null || documentId === undefined) return false;
+            if (!takesAction(instance, "submitAllAnswers")) return false;
             const generation = instance.loadGeneration;
             try {
                 // As an action's (`dispatchAction`): a load started meanwhile
                 // gives up on the answer, and the host is told so.
                 const { overtaken, cancel } = whenLoadOvertaken(instance);
-                noteReaderAction(instance, "submitAllAnswers");
                 const updates = await Promise.race([
                     worker.dispatchAction({
                         component: "document",
@@ -602,6 +683,7 @@ export const coreThunks = {
                         ),
                     );
                 }
+                keepClock(dispatch, instance, updates as Updates);
             } catch (e) {
                 enterErrorState(dispatch, instance);
                 console.warn("Error while submitting all answers", e);
@@ -654,7 +736,8 @@ async function refreshDiagnostics(
         !instance.host.setDiagnosticsCallback ||
         !instance.diagnosticsSent ||
         // The worker has been ended (`terminateWorker`) since the action.
-        instance.worker !== worker
+        instance.worker !== worker ||
+        loadFailed(instance)
     ) {
         return;
     }
@@ -669,10 +752,21 @@ async function refreshDiagnostics(
     // The worker answers in order, so these are at least as new as any
     // sent since they were asked for.
     const sent = instance.diagnosticsSent;
-    if (isStaleLoad(instance, generation) || !sent) return;
+    if (isStaleLoad(instance, generation) || loadFailed(instance) || !sent) {
+        return;
+    }
     const json = JSON.stringify(diagnostics);
     if (json === sent.json) return;
     sendDiagnostics(instance, diagnostics, sent.source);
+}
+
+/** `event` with the `cid` of its document's source, which the worker, not
+ * given it, leaves null: a host tells by it which version of a document an
+ * event is of. */
+function eventWithCid(event: unknown, cid: string | undefined): unknown {
+    return cid === undefined || event == null || typeof event !== "object"
+        ? event
+        : { ...event, cid };
 }
 
 /** `report` with `cid` inside its state. */

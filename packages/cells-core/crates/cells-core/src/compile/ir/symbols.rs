@@ -55,6 +55,7 @@ impl Plans {
                         | VecOp::Centroid { .. }
                         | VecOp::SegmentMeasures
                         | VecOp::CircleCenterPoint
+                        | VecOp::CircleTwoPointsRadius
                         | VecOp::Magnitude,
                     ) => args.len(),
                     // The point constrained, which it leaves where it is no

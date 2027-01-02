@@ -150,13 +150,6 @@ doenetML: |
     <p name="p">$o.numRows $q.numRows $r.numRows <boolean>$o = $d</boolean> <boolean>$q = $d</boolean> <boolean>$r = $s</boolean></p>
 expect: { showsOf: [{ name: p, shows: "2 2 3 true true true" }] }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "it has no bindValueTo, and its child is ignored"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0004 at "bindValueTo=\"$d\""'
-            - 'after the load: unexpected error doenet-e0004 at "bindValueTo=\"$s\""'
     js:
         ref: "#5984"
         reason: "it has no bindValueTo, and its child is refused"
@@ -237,12 +230,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no warning at "prefill=\"(u) (d)\""'
             - 'after the load: no warning at "prefillLabel=\"a\""'
-    cells:
-        ref: "#4827"
-        reason: "ignored, but with no warning"
-        fails:
-            - 'after the load: no warning at "prefill=\"(u) (d)\""'
-            - 'after the load: no warning at "prefillLabel=\"a\""'
 ```
 
 ### orbitalDiagramInput.placement: one in a `<p>` is drawn, with a warning, and one where a value is read is an error
@@ -274,13 +261,6 @@ doenetML: <p name="p">[<math><orbitalDiagramInput/></math>]</p>
 expect:
     showsOf: [{ name: p, shows: "[⟦⟧]" }]
     diagnostics: [{ level: error, marks: <orbitalDiagramInput/> }]
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<orbitalDiagramInput/>"'
 ```
 
 ## Open items

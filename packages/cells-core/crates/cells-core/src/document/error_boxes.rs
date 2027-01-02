@@ -41,7 +41,7 @@ pub(crate) enum Cause {
     MadeChild,
     /// Something in this `<option>` of a `<select>`: its box where the
     /// option was written when the select didn't pick it (CHOICES-2.8).
-    InOption(NodeId),
+    InOption,
     /// Anything else.
     Other,
 }
@@ -56,6 +56,10 @@ pub struct ErrorBox {
     pub at: CompIdx,
     /// In place of `at`, or after it.
     pub place: BoxPlace,
+    /// Whether it goes beside an `_error` component that stands for
+    /// another error of the same tag, which is shown too.
+    #[serde(skip)]
+    pub(crate) beside: bool,
 }
 
 impl Document {
@@ -130,6 +134,14 @@ impl Document {
             }
             false
         };
+        // The error each shown box stands for: the first at its own tag,
+        // whose message it says, else the first inside it.
+        let mut stands: HashMap<NodeId, usize> = HashMap::default();
+        for (i, chain, _) in chains.iter() {
+            if let Some(&node) = chain.first() {
+                stands.entry(node).or_insert(*i);
+            }
+        }
         let mut out = Vec::new();
         for (i, chain, cause) in chains.iter() {
             if chain.is_empty() {
@@ -141,7 +153,43 @@ impl Document {
             // before its owner instead, unless its owner is a box too
             // (#4943).
             let inside = if *cause == Cause::MadeChild { 1 } else { 0 };
-            if chain.iter().skip(inside).any(|&a| shown_box(a)) {
+            if let Some(&boxed) = chain.iter().skip(inside).find(|&&a| shown_box(a)) {
+                // One error is one box (DIAGNOSTICS-1.2): a tag not made
+                // for two errors shows two, the others after its own, an
+                // extend that would change what it makes among them
+                // (REFERENCES-1.9, #5968).
+                let stands = *stands.entry(boxed).or_insert(*i);
+                // One in a math or a number that is an entry of a list of
+                // values: after the list, which draws its entries
+                // (DIAGNOSTICS-2.5, #5255).
+                if stands == *i && chain.first() == Some(&boxed) {
+                    for &c in by_node.get(&boxed).into_iter().flatten() {
+                        if rendered[c.index()]
+                            && let Some(at) = self.list_of_the_entry_around(c)
+                            && rendered[at.index()]
+                        {
+                            out.push(ErrorBox {
+                                diagnostic: *i,
+                                at,
+                                place: BoxPlace::After,
+                                beside: false,
+                            });
+                        }
+                    }
+                }
+                if stands != *i {
+                    for &c in by_node.get(&boxed).into_iter().flatten() {
+                        if rendered[c.index()] && self.component_type(c).plays(Role::Refused) {
+                            let (at, place) = self.move_out(c, BoxPlace::After, &rendered);
+                            out.push(ErrorBox {
+                                diagnostic: *i,
+                                at,
+                                place,
+                                beside: true,
+                            });
+                        }
+                    }
+                }
                 continue;
             }
             // The component made for the cause, else for the nearest
@@ -242,11 +290,11 @@ impl Document {
                 // In an option a select didn't pick, written before every
                 // option it picked: before the select, where the option
                 // was written (CHOICES-2.8). Nodes number in source order.
-                let place = match *cause {
-                    Cause::InOption(option)
-                        if k > 0
-                            && chain.get(k - 1) == Some(&option)
-                            && place == BoxPlace::After
+                let place = match (cause, k.checked_sub(1).and_then(|k| chain.get(k))) {
+                    // The option of this select, whichever one further in
+                    // the error is written in.
+                    (Cause::InOption, Some(&option))
+                        if place == BoxPlace::After
                             && self.component_type(c).tag() == "select"
                             && self.component_children(c).all(|p| {
                                 let node = self.components.dast_node[p.index()];
@@ -263,6 +311,7 @@ impl Document {
                     diagnostic: *i,
                     at,
                     place,
+                    beside: false,
                 };
                 // Iterations a box moves out of to one place share it.
                 if !out.contains(&error_box) {
@@ -273,6 +322,37 @@ impl Document {
         out
     }
 
+    /// The list of values that has as an entry the math or the number
+    /// component `c` is written in; None for any other.
+    fn list_of_the_entry_around(&self, c: CompIdx) -> Option<CompIdx> {
+        let mut up = self.parent(c);
+        while let Some(p) = up {
+            up = self.parent(p);
+            let value = matches!(
+                self.component_type(p).text_kind(),
+                Some(TextKind::Math(..) | TextKind::Number(_))
+            );
+            if value {
+                return up.filter(|&l| self.component_type(l).list_entry().is_some());
+            }
+        }
+        None
+    }
+
+    /// The error the box of `node` shows where none is at the tag itself:
+    /// the first in its attributes or content that no box inside it shows.
+    pub(crate) fn error_inside(&self, node: NodeId) -> Option<usize> {
+        let boxed = |a: &NodeId| {
+            CompIdx::below(self.n_components()).any(|c| {
+                self.components.dast_node[c.index()] == *a
+                    && self.component_type(c).plays(Role::Refused)
+            })
+        };
+        (self.loaded.error_chains.iter())
+            .find(|(_, chain, _)| chain.iter().find(|a| boxed(a)) == Some(&node))
+            .map(|(i, ..)| *i)
+    }
+
     /// Whether component `c` is a box made for a tag made from a reference
     /// in error, which shows the blank (DIAGNOSTICS-2.7, #4900).
     pub(crate) fn made_blank(&self, c: CompIdx) -> bool {
@@ -280,6 +360,21 @@ impl Document {
             && (self.loaded.made_from_error)
                 .binary_search(&self.components.dast_node[c.index()])
                 .is_ok()
+    }
+
+    /// Whether `c` is an `<answer>`, or made from one, left with nothing to
+    /// check by an error of the author's (an unknown tag for its award), so
+    /// that it can never be graded: it has no button to submit it with, and
+    /// shows what it holds (#5979).
+    pub(crate) fn checks_nothing(&self, c: CompIdx) -> bool {
+        !self.loaded.unscored.is_empty()
+            && self.component_type(c).tag() == "answer"
+            && std::iter::successors(Some(c), |&k| self.referent(k))
+                .take(64)
+                .any(|k| {
+                    let node = self.components.dast_node[k.index()];
+                    !node.is_none() && self.loaded.unscored.binary_search(&node).is_ok()
+                })
     }
 
     /// Whether each component is shown now: rendered or drawn as its value,
@@ -488,12 +583,12 @@ pub(crate) fn error_chains(
                 })
             {
                 Cause::MadeChild
-            } else if let Some(w) = chain.windows(2).find(|w| {
+            } else if chain.windows(2).any(|w| {
                 dast.kind(w[0]) == NodeKind::Element
                     && dast.str(w[0]) == "option"
                     && dast.str(w[1]) == "select"
             }) {
-                Cause::InOption(w[0])
+                Cause::InOption
             } else {
                 Cause::Other
             };
@@ -565,6 +660,14 @@ fn node_parents(dast: &Dast) -> Vec<NodeId> {
         // Those of an attribute read as not written for a type mix in it.
         for &(k, _) in dast.mixed_in().iter().filter(|&&(_, of)| of == n) {
             add(k, &mut stack);
+        }
+        // And of an `extend` or `copy` that calls a function at nothing.
+        for &(_, a, _) in (dast.rejected().iter())
+            .filter(|&&(of, _, why)| of == n && why == crate::dast::Rejected::NoInputs)
+        {
+            for &k in dast.attr_children(a) {
+                add(k, &mut stack);
+            }
         }
         if dast.kind(n) == NodeKind::Macro {
             for part in dast.macro_parts(n) {

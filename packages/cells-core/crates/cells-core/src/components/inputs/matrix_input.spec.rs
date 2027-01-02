@@ -37,9 +37,9 @@ spec! {
                   <math name="r" extend="$mi.rows[2]"/><math name="c" extend="$mi.columns[1]"/>"#;
         // A reader can resize it: an info at load (DIAGNOSTICS-2.9, #5180).
         diagnostics["doenet-i0054"]
-        expect { "r.expr" = "[[0, 0]]", "c.expr" = "[[0], [0]]" }
+        expect { "r.expr" = "(0, 0)", "c.expr" = "(0, 0)" }
         request { "mi[2][1][1].expr" = "b" }
-        expect { "r.expr" = "[[b, 0]]", "c.expr" = "[[0], [b]]" }
+        expect { "r.expr" = "(b, 0)", "c.expr" = "(0, b)" }
     }
 
     // As the current core's `accumulatedComponents` does.
@@ -72,6 +72,7 @@ spec! {
     case "a size that follows an input, which a resize writes" {
         doenet r#"<mathInput name="n"/>
                   <matrixInput name="mi" prefill="(a,b)^T" numRows="$n" numColumns="2"/>"#;
+        diagnostics ["cells-setting-default"]
         expect { "mi.numRows" = 0 }
         request { "mi.numRows" = 2 }
         expect { "n.value" = 2, "mi.expr" = "[[a, b], [＿, ＿]]" }
@@ -95,6 +96,7 @@ spec! {
                   <matrix name="A2" extend="$A.value"/>
                   <matrixInput name="mi" bindValueTo="$A"/>
                   <matrixInput name="mi2" bindValueTo="$A2"/>"#;
+        diagnostics["cells-matrix-size-controls", "cells-matrix-size-controls"]
         expect { "mi.expr" = "[[a, b], [c, d]]" }
         request { "mi[1][1][2].expr" = "x" }
         expect { "A.expr" = "[[a, x], [c, d]]", "A2.expr" = "[[a, x], [c, d]]" }
@@ -280,9 +282,11 @@ spec! {
         diagnostics["cells-unsupported", "cells-unsupported"]
     }
 
-    // A container copy holds no clone of a repeat-like type.
-    case "a copyWithState of a container holding one is refused" {
-        doenet r#"<group name="g"><matrixInput name="mi"/></group><group copyWithState="$g"/>"#;
-        diagnostics["cells-uncopyable-type"]
+    // Its boxes start as those of its source, and are its own (COPIES-1.2).
+    case "a copyWithState of a container holding one has its entries" {
+        doenet r#"<group name="g"><matrixInput name="mi" numRows="2" prefill="(1,2)"/></group>
+            <group name="h" copyWithState="$g"/><math name="m">$h.mi</math>"#;
+        diagnostics[]
+        expect { "m.expr" = "[[1], [2]]" }
     }
 }

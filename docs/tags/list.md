@@ -697,12 +697,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0058 at "<textList name=\"tl\">a) apple, b) banana</textList>"'
             - 'after the load: unexpected warning doenet-i0058 at "<mathList name=\"ml\">f(a, b</mathList>"'
             - 'after the load: unexpected warning doenet-i0058 at "<tupleList name=\"tp\">(1, 2) (3, 4</tupleList>"'
-    cells:
-        ref: "#4691"
-        reason: "the info of a textList names it <list>"
-        fails:
-            - 'after the load: no info at "<textList name=\"tl\">a) apple, b) banana</textList>"'
-            - 'after the load: unexpected info doenet-i0058 at "<textList name=\"tl\">a) apple, b) banana</textList>"'
 ```
 
 ```yaml case
@@ -991,13 +985,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "maxNumber=\"\""'
-    cells:
-        ref: "#4379"
-        reason: "an empty maxNumber is an error at the tag (cells-bad-attribute-value), with an error box in the list's place"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "maxNumber=\"\""'
-            - "after the load: unexpected error cells-bad-attribute-value at \"maxNumber=\\\"\\\"\""
 ```
 
 ```yaml case
@@ -1052,12 +1039,5 @@ expectedFailures:
         ref: "#3949"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5412"
-        reason: "the tags are all kept whatever n is, and there is no info at load (#5180)"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 2 (typeMath): p shows'
             - 'no info at "maxNumber=\"$n\""'
 ```

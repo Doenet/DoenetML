@@ -316,6 +316,42 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// Whether `c` keeps where none of its rows was dragged, as the
+    /// build's [`keeps_no_anchors`](crate::build) has it (#4378).
+    pub(super) fn keeps_no_anchors(&self, c: Comp) -> bool {
+        let Some(pi) = self.component_type(c).prop_index("rowAnchors") else {
+            return true;
+        };
+        let mut at = self.slot(c, pi);
+        loop {
+            match self.g.nodes[at.index()] {
+                Node {
+                    template,
+                    kind: NodeKind::Port { elem, port },
+                } => {
+                    let plan = self.c.plans.templates[template.index()].plan(elem);
+                    let own = plan.props.get(port as usize);
+                    if matches!(own, Some(Source::Leaf(Leaf::Const(_)))) {
+                        return true;
+                    }
+                }
+                Node {
+                    kind: NodeKind::Made { made, .. },
+                    ..
+                } => {
+                    if let MadeKind::StandIn { members } = &self.g.made[made as usize].kind {
+                        return members.iter().all(|&m| self.keeps_no_anchors(m));
+                    }
+                }
+                _ => {}
+            }
+            match self.g.defs[at.index()] {
+                Def::Alias(next) if next != at => at = next,
+                _ => return Some(at) == self.missing,
+            }
+        }
+    }
+
     /// The rows of list `e` of template `t`, a sort or a shuffle a graph
     /// draws: each at the anchor of the operand its order puts there, as
     /// the build has it (#5799).
@@ -323,10 +359,9 @@ impl<'c> Stamp<'c> {
         let c = self.c;
         let list = Comp::Elem(t, e);
         let plan = c.plans.templates[t.index()].plan(e);
-        let Some(kept) = self.component_type(list).prop_index("rowAnchors") else {
-            return;
-        };
-        if matches!(plan.props.get(kept), Some(Source::Leaf(Leaf::Const(_)))) {
+        if (self.component_type(list).prop_index("rowAnchors")).is_none()
+            || self.keeps_no_anchors(list)
+        {
             return;
         }
         let Some(rows) = self.elem_children.get(&(t, e)).cloned() else {
@@ -812,13 +847,8 @@ impl<'c> Stamp<'c> {
                 list_ty.prop_index("rowAnchors"),
                 row.prop_index("anchorX"),
                 row.prop_index("anchorY"),
-            ) && !matches!(
-                c,
-                Comp::Elem(pt, pe) if matches!(
-                    self.c.plans.templates[pt.index()].plan(pe).props.get(list),
-                    Some(Source::Leaf(Leaf::Const(_)))
-                )
-            ) {
+            ) && !self.keeps_no_anchors(c)
+            {
                 let operand = shape
                     .sequence_position("componentOrder")
                     .map(|i| shape.sequence_slots(n, i))
@@ -929,7 +959,7 @@ impl<'c> Stamp<'c> {
                     let (two, none) = (self.constant(2.0), self.missing());
                     let magnitude = OpSpec::Vec(crate::program::VecOp::Magnitude);
                     Def::op(GraphOp::Spec(magnitude), vec![two, x, y, none, none])
-                } else if let Some(v) = row.point_row_default(pi) {
+                } else if let Some(v) = row.point_row_default(list_ty, pi) {
                     Def::Const(Known::of(v))
                 } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
                     // Of no component: at the origin, as the build's.

@@ -398,10 +398,15 @@ fn assuming(
     let mut wiring = wiring_with(ty, n);
     let assumed = crate::components::operators::over_math::attr_math(ctx, nodes)?;
     let assumed = wiring.hidden(Source::sym_expr(assumed, Post::None));
-    let held = wiring.hidden(Source::sym_expr(
-        id,
-        Post::None.with_shapes(shapes.0, shapes.1),
-    ));
+    // One that reads nothing is held as state, which a write sets.
+    let post = Post::None.with_shapes(shapes.0, shapes.1);
+    let held = match ctx.expr_reads_nothing(id) {
+        true => {
+            let made = Source::math_handle(id, post);
+            wiring.hidden_wire(Wire::given_as(GivenId::Children(0), made))
+        }
+        false => wiring.hidden(Source::sym_expr(id, written_through(ctx, id, post))),
+    };
     wiring.set_planned(Planned {
         assumptions: Wire::absent(),
         functionSymbols: Wire::absent(),
@@ -534,18 +539,61 @@ pub(crate) fn told_word(
 
 /// Math `expr` simplified as `level`, the reference its element's
 /// `simplify` is written as, says as the document runs (ATTRIBUTES-1.2,
-/// #5710, #5362).
+/// #5710, #5362), under its `assumptions` while that is fully.
 pub(crate) fn simplified_by(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     expr: Wire,
     level: RefId,
     expand: bool,
-) -> Wire {
+    assumptions: Option<&[crate::dast::NodeId]>,
+) -> Result<Wire> {
     let level = word_of(ctx, wiring, "simplify", level, SIMPLIFY);
-    let inputs = vec![wiring.hidden_wire(expr), wiring.hidden(level)];
+    let (expr, level) = (wiring.hidden_wire(expr), wiring.hidden(level));
+    let assumed = match assumptions {
+        Some(nodes) => Some(assumed(ctx, wiring, nodes)?),
+        None => None,
+    };
+    Ok(leveled(ctx, wiring, expr, level, expand, assumed).into())
+}
+
+/// What an `assumptions` written as `nodes` says, as a port.
+fn assumed(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+) -> Result<Port> {
+    let id = crate::components::operators::over_math::attr_math(ctx, nodes)?;
+    Ok(wiring.hidden(Source::sym_expr(id, Post::None)))
+}
+
+/// Math `made` simplified as the text `level` says as the document runs,
+/// expanded too if `expand`; under what `assumed` holds while it says to
+/// simplify fully, the only level that assumes (ADR 0102).
+fn leveled(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    made: Port,
+    level: Port,
+    expand: bool,
+    assumed: Option<Port>,
+) -> Source {
     let to = crate::program::NormalizeFor::Math;
-    Wire::computed(OpSpec::Sym(SymKind::NormalizeBy { expand, to }), inputs)
+    let by = OpSpec::Sym(SymKind::NormalizeBy { expand, to });
+    let plain = Source::computed(by, vec![made, level]);
+    let Some(assumed) = assumed else {
+        return plain;
+    };
+    let full = ctx.intern("full");
+    let full = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(full))));
+    let is_full = OpSpec::Sym(SymKind::TextPlace { n: 1 });
+    let is_full = wiring.hidden(Source::computed(is_full, vec![level, full]));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, is_full, 1.0));
+    let assuming = OpSpec::Sym(SymKind::SimplifyAssuming { expand });
+    let assuming = Source::computed(assuming, vec![made, assumed]);
+    let sides = [plain, assuming].map(|side| wiring.hidden(side));
+    let choose = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
+    Source::computed(choose, vec![pick, sides[0], sides[1]])
 }
 
 /// A value of another type in setting `attr` of words: an error at the
@@ -857,7 +905,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     // DIAGNOSTICS-2.8).
     let attrs = Attrs::of(ctx.record());
     let expand = written_flag(&attrs.expand);
-    let live_expand = live_flag(ctx, &attrs.expand);
+    // Read as the document runs where a write may change it
+    // (`target="$m.expand"`, #4554): what it holds, as written to start.
+    let live_expand = live_flag(ctx, &attrs.expand).or_else(|| {
+        (!coords && ctx.writes_prop("expand")).then(|| Source::own(Props::PORTS.expand))
+    });
     if let Some(OrRef::Ref(p)) = attrs.renderMode {
         told_word(ctx, "renderMode", p, &["inline", "display"]);
     }
@@ -888,6 +940,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
         None => level_post(simplify, expand)?,
     };
     let mut wiring = planned_math(ctx, ty, coords, &attrs, post)?;
+    // Held as state, which a write may set, as `simplify`'s text is. One
+    // made from another with none written has what that one says.
+    if matches!(&live_expand, Some(Source::Flow(Flow::Alias(Arg::Own(_)))))
+        && (ctx.written_attr_source("expand").is_some() || ctx.extended_value().is_none())
+    {
+        let held = Source::given(f64::from(u8::from(expand)));
+        wiring.replace(Props::PORTS.expand, held);
+    }
     // A `simplify` that is a reference: the expression as written,
     // simplified as the text it names says as the document runs.
     // A copy of a math's value with content of its own and no simplify
@@ -909,6 +969,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     let level_of = match (&attrs.simplify, copied_level) {
         (Some(OrRef::Ref(p)), _) => Some(Err(*p)),
         (_, Some(level)) => Some(Ok(level)),
+        // A write may change it too, as `expand`.
+        _ if !coords && ctx.writes_prop("simplify") => Some(Ok(Source::own(Props::PORTS.simplify))),
         _ if live_expand.is_some() => {
             let level = ctx.intern(simplify.unwrap_or("none"));
             Some(Ok(Source::Leaf(Leaf::GivenText(Some(level)))))
@@ -917,9 +979,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     };
     if let Some(level_of) = level_of {
         let at = Props::PORTS;
-        // Saved and shared as what the children give, as a simplified
-        // math's text is (#4325).
-        let made = match wiring.take(at.expr) {
+        // One number holds itself, and only what it shows is made by the
+        // level.
+        let mut port = at.expr;
+        let mut made = wiring.take(at.expr);
+        if let Source::Flow(Flow::MathHandle(id, _)) = made
+            && is_literal(ctx, id)
+        {
+            port = at.written;
+            wiring.replace(at.expr, made);
+            made = Source::own(literal_held(&mut wiring));
+        }
+        let made = match made {
             // An expression even where it computes a number: how far it is
             // simplified shows (`$k+1`, #5710).
             Source::Flow(Flow::MathHandle(id, post)) => {
@@ -927,12 +998,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
                 // state.
                 let made = match ctx.expr_reads_nothing(id) {
                     true => Source::math_handle(id, post),
-                    false => Source::sym_expr(id, post),
+                    false => Source::sym_expr(id, written_through(ctx, id, post)),
                 };
                 wiring.hidden_wire(Wire::given_as(GivenId::Children(0), made))
             }
             made => wiring.hidden(made),
         };
+        let own_level =
+            matches!(&level_of, Ok(Source::Flow(Flow::Alias(Arg::Own(p)))) if *p == at.simplify);
         let level = match level_of {
             // One that names nothing is the missing text, a text as the
             // level is (#5398's screening found it held as a number).
@@ -941,25 +1014,29 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             Ok(level) => level,
         };
         let level = wiring.hidden(level);
-        // Read back as the text it names.
-        wiring.replace(at.simplify, Source::own(level));
-        let leveled = |expand: bool| {
-            let to = crate::program::NormalizeFor::Math;
-            let by = OpSpec::Sym(SymKind::NormalizeBy { expand, to });
-            Source::computed(by, vec![made, level])
+        // Read back as the text it names, unless it is what it holds.
+        if !own_level {
+            wiring.replace(at.simplify, Source::own(level));
+        }
+        let assumed = match &attrs.assumptions {
+            Some(nodes) => Some(assumed(ctx, &mut wiring, nodes)?),
+            None => None,
         };
         let expr = match live_expand {
             // Expanded while the value `expand` names is true (#5710).
             Some(on) => {
                 let on = wiring.hidden(on);
                 let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
-                let sides = [false, true].map(|expand| wiring.hidden(leveled(expand)));
+                let sides = [false, true].map(|expand| {
+                    let side = leveled(ctx, &mut wiring, made, level, expand, assumed);
+                    wiring.hidden(side)
+                });
                 let choose = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
                 Source::computed(choose, vec![pick, sides[0], sides[1]])
             }
-            None => leveled(expand),
+            None => leveled(ctx, &mut wiring, made, level, expand, assumed),
         };
-        wiring.replace(at.expr, expr);
+        wiring.replace(port, expr);
     }
     if ctx.reads_prop("assumptions") {
         let assumed = match &attrs.assumptions {
@@ -1048,8 +1125,9 @@ fn one_expression(
         written_simplify(attrs).and_then(crate::program::simplify_level),
         Some(crate::program::Simplify::Full)
     );
+    let literal = is_literal(ctx, id);
     let mut wiring = match &attrs.assumptions {
-        Some(nodes) if full => {
+        Some(nodes) if full && !literal => {
             assuming(ctx, ty, id, nodes, written_flag(&attrs.expand), shapes, n)?
         }
         _ => wiring_of_entries(ty, id, post.with_shapes(shapes.0, shapes.1), n),
@@ -1062,26 +1140,22 @@ fn one_expression(
     let whole = post.with_shapes(shapes.0, shapes.1);
     let reread = whole != Post::None
         && !(coords && post == Post::None && !attrs.createIntervals)
-        && attrs.assumptions.is_none()
+        && (attrs.assumptions.is_none() || literal)
         && ctx.expr_reads_nothing(id);
-    let literal = ctx.source_text(&Source::math(id)).is_some_and(|t| {
-        crate::compile::ir::expr::number_as_math(t.trim()).is_some_and(f64::is_finite)
-    });
     // One number, simplified or expanded: its state is the number,
     // which may be written a math that is none (ADR 0139), and what
     // it shows is that simplified.
     if reread && literal {
-        let written = Props::PORTS.written;
-        let form = wiring.take(written);
-        let form = wiring.hidden(form);
-        let shown = wiring.hidden(Source::computed(
-            OpSpec::Sym(SymKind::NumberAsWritten { symbolic: true }),
-            vec![Props::PORTS.value, form, form],
-        ));
-        wiring.replace(
-            written,
-            Source::computed(OpSpec::Sym(SymKind::Normalize { post: whole }), vec![shown]),
-        );
+        let shown = literal_held(&mut wiring);
+        let made = match &attrs.assumptions {
+            Some(nodes) if full => {
+                let expand = written_flag(&attrs.expand);
+                let given = vec![shown, assumed(ctx, &mut wiring, nodes)?];
+                Source::computed(OpSpec::Sym(SymKind::SimplifyAssuming { expand }), given)
+            }
+            _ => Source::computed(OpSpec::Sym(SymKind::Normalize { post: whole }), vec![shown]),
+        };
+        wiring.replace(Props::PORTS.written, made);
     }
     if reread && !literal {
         // Saved and shared as what the children give (#4325).
@@ -1106,6 +1180,41 @@ fn one_expression(
         Some(nodes) => on_blank(ctx, wiring, id, nodes),
         None => Ok(wiring),
     }
+}
+
+/// `post`, of math `id` held under what simplifies it: what is written to
+/// one value's reference goes through to the value, as it does under a
+/// `simplify` of its own ([`Post::writes_through`]).
+fn written_through(ctx: &PlanCtx<'_, '_>, id: ExprId, post: Post) -> Post {
+    match post {
+        Post::None if ctx.is_one_value(id) => Post::Shapes {
+            vectors: false,
+            intervals: false,
+            simplify: false,
+            expand: false,
+        },
+        post => post,
+    }
+}
+
+/// Whether math text `id` is one number as written, whose math has no
+/// expression: its state is the number (#3646).
+fn is_literal(ctx: &PlanCtx<'_, '_>, id: ExprId) -> bool {
+    ctx.source_text(&Source::math(id)).is_some_and(|t| {
+        crate::compile::ir::expr::number_as_math(t.trim()).is_some_and(f64::is_finite)
+    })
+}
+
+/// What a math written as one number holds, as a math: the number, or the
+/// math written in its place (ADR 0139). What it shows, `written`, is to
+/// be made of it.
+fn literal_held(wiring: &mut ElemWiring) -> Port {
+    let form = wiring.take(Props::PORTS.written);
+    let form = wiring.hidden(form);
+    wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::NumberAsWritten { symbolic: true }),
+        vec![Props::PORTS.value, form, form],
+    ))
 }
 
 /// Whether a `<number>`, node `n` of `d`, leaves out its child `c`: a

@@ -119,3 +119,6 @@ packages/cells-core/fixtures/*
 # The cells core has a `build/` module and a committed Cargo.lock.
 !packages/cells-core/crates/cells-core/src/build/
 !packages/cells-core/Cargo.lock
+
+# packages/cells-core/scripts/test-all.mjs writes it and removes it
+packages/cells-core/crates/cells-core/tests/zz_all

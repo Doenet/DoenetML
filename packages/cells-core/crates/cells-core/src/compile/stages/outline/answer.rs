@@ -52,11 +52,34 @@ impl Outlining<'_> {
         }
     }
 
+    /// The clones of answers, in the order they were made.
+    pub(super) fn answer_clones(&self) -> Vec<(TemplateId, ElemId)> {
+        self.work
+            .to_plan
+            .iter()
+            .copied()
+            .filter(|&(t, e)| {
+                let el = &self.outlined(t).elems[e.index()];
+                el.cloned && el.component_type.def().machinery == Some(Machinery::Answer)
+            })
+            .collect()
+    }
+
     /// Marks what each copied answer compares with as its original's is:
     /// read as a value, never drawn, which would show the reader the answer.
     /// The clones are made before the originals' children are marked.
     pub(super) fn mark_compared_clones(&mut self) {
-        let of = |at: &(TemplateId, ElemId)| self.work.clones.of.get(at).map(|&(of, _)| of);
+        // A conditional or a select is rebuilt in a copy, no clone: its
+        // original is in the copy's map.
+        let clones = &self.work.clones;
+        let of = |at: &(TemplateId, ElemId)| match clones.of.get(at) {
+            Some(&(of, _)) => Some(of),
+            None => {
+                let map = clones.maps.get(&(at.0, *clones.rebuilt.get(at)?))?;
+                let (&r, _) = map.elems.iter().find(|&(_, &c)| c == at.1)?;
+                Some((map.from, r))
+            }
+        };
         let mut compared = Vec::new();
         for t in TemplateId::below(self.settled.templates.len()) {
             for el in &self.outlined(t).elems {
@@ -80,7 +103,7 @@ impl Outlining<'_> {
     }
 
     /// The children outlining made for each answer (its responses, an
-    /// implicit input), cloned into every clone of it a copy made, which
+    /// implicit input), cloned into each of `clones` of it a copy made, which
     /// was cloned before they were: an unlinked copy's (#4073), so
     /// planning, which plans the clone as its original and remaps what that
     /// writes, gives each to the clone's own, and the clone grades its own
@@ -89,17 +112,7 @@ impl Outlining<'_> {
     /// row 75).
     /// Clones of clones in the order they were made, so a clone's original
     /// has its own first.
-    pub(super) fn clone_answer_children(&mut self) {
-        let clones: Vec<(TemplateId, ElemId)> = self
-            .work
-            .to_plan
-            .iter()
-            .copied()
-            .filter(|&(t, e)| {
-                let el = &self.outlined(t).elems[e.index()];
-                el.cloned && el.component_type.def().machinery == Some(Machinery::Answer)
-            })
-            .collect();
+    pub(super) fn clone_answer_children(&mut self, clones: Vec<(TemplateId, ElemId)>) {
         for (t, ne) in clones {
             // A clone boxed already (one in a copy of what holds the copy,
             // a cycle: CORE-REQUESTS row 200) is planned as nothing, so
@@ -118,6 +131,8 @@ impl Outlining<'_> {
                 continue;
             };
             let path = map.path;
+            self.clone_iteration_responses(t, ne);
+            let map = &self.work.clones.maps[&(t, root)];
             // A linked clone, the same answer again, aliases its original's
             // responses: only the input it shows is cloned.
             let unlinked = map.unlinked;
@@ -211,6 +226,36 @@ impl Outlining<'_> {
         }
     }
 
+    /// A response for each input in a repeat in `ne`, a copy of an answer,
+    /// as its original has one in each iteration: the repeat was outlined
+    /// again in the copy, and what the copy's awards read of it is read at
+    /// the same places as in the original.
+    pub(super) fn clone_iteration_responses(&mut self, t: TemplateId, ne: ElemId) {
+        let Some(&((ft, a), root)) = self.work.clones.of.get(&(t, ne)) else {
+            return;
+        };
+        let Some(map) = self.work.clones.maps.get(&(t, root)).filter(|m| m.unlinked) else {
+            return;
+        };
+        let body = |(t, e): (TemplateId, ElemId)| match self.outlined(t).elems[e.index()].body {
+            Body::Repeat { template } => Some(template),
+            _ => None,
+        };
+        let repeats: Vec<(TemplateId, TemplateId)> = (self.rd().elem_children(ft, a).into_iter())
+            .filter_map(|k| Some((body((ft, k))?, body((t, *map.elems.get(&k)?))?)))
+            .collect();
+        for (from, to) in repeats {
+            let written = self.outlined(to).elems.len();
+            for x in ElemId::below(written) {
+                let same = self.outlined(from).elems.get(x.index()).map(|el| el.node)
+                    == Some(self.outlined(to).elems[x.index()].node);
+                if same && self.settled.iteration_responses.contains_key(&(from, x)) {
+                    self.add_iteration_response(to, x, (t, ne));
+                }
+            }
+        }
+    }
+
     /// A response for each input written in answer `e` of template `t`
     /// that has none yet, where it makes responses (ANSWERS-1.2): every
     /// input written in an answer is one of its responses, reached by its
@@ -236,12 +281,13 @@ impl Outlining<'_> {
             }
         }
         // An answer that makes no response reads its input itself, its own
-        // response that input's. A choice input its awards' `<when>`s
-        // decide on is a response, whose submitted text says whether a
-        // choice was made (ANSWERS-1.9, #3754).
+        // response that input's. A choice input of an answer with
+        // an award, whose `<when>` decides on it, is a response, whose
+        // submitted text says whether a choice was made (ANSWERS-1.9,
+        // #3754).
         let kids = self.rd().elem_children(t, e);
         let row = |k: ElemId| &self.outlined(t).elems[k.index()];
-        let choice_by_whens = matches!(
+        let choice_by_awards = matches!(
             &kids
                 .iter()
                 .copied()
@@ -249,14 +295,8 @@ impl Outlining<'_> {
                     && row(k).component_type.response().is_some())
                 .collect::<Vec<_>>()[..],
             [ci] if matches!(row(*ci).component_type.response(), Some(ResponseKind::Index(_)))
-        ) && kids.iter().any(|&a| {
-            row(a).component_type.plays(Role::Award)
-                && self
-                    .rd()
-                    .elem_children(t, a)
-                    .iter()
-                    .any(|&w| row(w).component_type.plays(Role::When))
-        });
+        ) && (kids.iter())
+            .any(|&a| row(a).component_type.plays(Role::Award));
         let mut inputs: Vec<ElemId> = Vec::new();
         for k in self.rd().elem_children(t, e) {
             let el = &self.outlined(t).elems[k.index()];
@@ -277,7 +317,7 @@ impl Outlining<'_> {
                 .color_inputs_separately(self.outlined(t).elems[e.index()].node)
                 .unwrap_or(false);
         if self.rd().answer_responses_of(t, e).is_empty()
-            && !choice_by_whens
+            && !choice_by_awards
             && !boxes_apart
             && inputs.len() < 2
         {
@@ -311,7 +351,7 @@ impl Outlining<'_> {
             // A choice input's `forAnswer` makes it an input of the answer
             // as any other's does, so the award reading it colors it (#2995,
             // #3879); its response is the text of the choice chosen (#4604).
-            let recorder = crate::compile::read::records_on_submit(el.component_type);
+            let recorder = el.component_type.records_on_submit();
             if node == NodeId::NONE
                 || el.cloned
                 || !recorder
@@ -515,6 +555,64 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// The value recorder `x` (a `<parsons>`) records at a submission, as a
+    /// response, with where it is written.
+    fn held_recorder(&mut self, t: TemplateId, x: ElemId) -> Option<(NodeId, Held)> {
+        let el = &self.outlined(t).elems[x.index()];
+        let (ty, node) = (el.component_type, el.written());
+        let tag = self.dast.str(node).to_string();
+        let p = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x)],
+            RefProp::named(ty, ty.canonical_prop("valueToRecordOnSubmit")),
+            RefDisplay::Spelled(format!("(the <{tag}> it records)").into()),
+        ));
+        let key = (self.rd().considered_key(&self.ar, t, p))
+            .or_else(|| self.rd().entries_key(&self.ar, t, p))?;
+        Some((node, Held::Value(key, p)))
+    }
+
+    /// Holds what each `<parsons>` in text, boolean or choice answer `e`, or naming
+    /// it with `forAnswer`, records, beside the input the answer compares
+    /// (ANSWERS-1.2): those outside it first, then in the order written.
+    fn hold_recorders(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        keys: &mut Vec<(InputKey, ElemId)>,
+        values: &mut Vec<(ValueKey, ElemId)>,
+    ) {
+        let mut recorders = (self.settled.for_answer_recorders.get(&(t, e)))
+            .cloned()
+            .unwrap_or_default();
+        let outside = recorders.len();
+        let mut own = None;
+        for k in self.rd().elem_children(t, e) {
+            let el = &self.outlined(t).elems[k.index()];
+            if el.component_type.records_on_submit() {
+                recorders.push(k);
+            } else if own.is_none() && el.component_type.response().is_some() {
+                own = Some((el.written(), Held::Input((0, k))));
+            }
+        }
+        if recorders.is_empty() {
+            return;
+        }
+        let mut held = Vec::new();
+        for (i, x) in recorders.into_iter().enumerate() {
+            if i == outside {
+                held.extend(own.take());
+            }
+            held.extend(self.held_recorder(t, x));
+        }
+        held.extend(own);
+        let inside = outside.min(held.len());
+        held[inside..].order_by_key(|&(at, _)| at.index());
+        for (_, one) in held {
+            self.hold_response(t, e, one, keys, values);
+        }
+    }
+
     /// The input or the value reference `m` names, as a response.
     fn held_by(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Result<Option<Held>> {
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
@@ -649,6 +747,18 @@ impl Outlining<'_> {
         }
     }
 
+    /// Whether an input is written in answer `e`, as planning finds it: a
+    /// child, or in the content of one (`<p>Name: <textInput/></p>`).
+    fn holds_an_input(&self, t: TemplateId, e: ElemId) -> bool {
+        self.rd().elem_children(t, e).into_iter().any(|k| {
+            let ty = self.outlined(t).elems[k.index()].component_type;
+            ty.response().is_some()
+                || !ty.plays(Role::Award)
+                    && !self.rd().is_answer_value_child(t, k)
+                    && (self.rd().inputs_inside(t, k)).is_some_and(|inside| !inside.is_empty())
+        })
+    }
+
     /// Add answer `e`'s synthetic children. Stops early where the answer's
     /// planner would refuse it.
     fn add_answer_children_of(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -669,6 +779,7 @@ impl Outlining<'_> {
                 .plays(Role::ImplicitChoiceInput)
                 && self.outlined(t).elems[k.index()].written() == NodeId::NONE
         }) {
+            self.hold_recorders(t, e, &mut Vec::new(), &mut Vec::new());
             return Ok(());
         }
         self.settle_award_sources(t, e);
@@ -694,12 +805,7 @@ impl Outlining<'_> {
         // A boolean answer with no input of its own checks one it makes
         // (ADR 0077).
         if !conditions_alone && self.rd().answer_is_boolean(t, e, el) {
-            let has_input = self.rd().elem_children(t, e).into_iter().any(|k| {
-                self.outlined(t).elems[k.index()]
-                    .component_type
-                    .response()
-                    .is_some()
-            });
+            let has_input = self.holds_an_input(t, e);
             if !has_input {
                 self.add_implicit_input(t, e, Role::ImplicitBooleanInput);
             }
@@ -711,17 +817,13 @@ impl Outlining<'_> {
                     self.mark_award_values(t, a);
                 }
             }
+            self.hold_recorders(t, e, &mut Vec::new(), &mut Vec::new());
             return Ok(());
         }
         // A text answer with no input of its own types into one it makes
         // (ADR 0067).
         if text_answer && !conditions_alone {
-            let has_input = self.rd().elem_children(t, e).into_iter().any(|k| {
-                self.outlined(t).elems[k.index()]
-                    .component_type
-                    .response()
-                    .is_some()
-            });
+            let has_input = self.holds_an_input(t, e);
             if !has_input {
                 self.add_implicit_input(t, e, Role::ImplicitTextInput);
             }
@@ -746,6 +848,7 @@ impl Outlining<'_> {
             }
             let (mut keys, mut values) = (Vec::new(), Vec::new());
             self.hold_named_in_content(t, e, &forms, &mut keys, &mut values)?;
+            self.hold_recorders(t, e, &mut keys, &mut values);
             return Ok(());
         }
         let mut inputs = Vec::new();
@@ -784,7 +887,7 @@ impl Outlining<'_> {
                 // An input whose response is a value it records at a
                 // submission (a `<parsons>`'s `valueToRecordOnSubmit`, its
                 // solution order, #5244): a response of that value.
-                ty if crate::compile::read::records_on_submit(ty) => recorders.push(k),
+                ty if ty.records_on_submit() => recorders.push(k),
                 // A child boxed as an error (an unknown tag, NAMES-1.1): the
                 // error is at it, as at an award boxed for how it is made.
                 ty if ty.plays(Role::Refused) => boxed_awards = true,
@@ -798,6 +901,7 @@ impl Outlining<'_> {
             }
         }
         if choice_inputs > 0 && inputs.len() == choice_inputs {
+            self.hold_recorders(t, e, &mut Vec::new(), &mut Vec::new());
             return Ok(());
         }
         // Those outside it naming it with `forAnswer`, first, in document
@@ -1250,21 +1354,7 @@ impl Outlining<'_> {
             }
         }
         for &x in &recorders {
-            let el = &self.outlined(t).elems[x.index()];
-            let ty = el.component_type;
-            let tag = d.str(el.written()).to_string();
-            let node = el.written();
-            let p = self.ar.push_ref(RefPlan::made(
-                0,
-                vec![Step::Elem(x)],
-                RefProp::named(ty, ty.canonical_prop("valueToRecordOnSubmit")),
-                RefDisplay::Spelled(format!("(the <{tag}> it records)").into()),
-            ));
-            if let Some(key) = (self.rd().considered_key(&self.ar, t, p))
-                .or_else(|| self.rd().entries_key(&self.ar, t, p))
-            {
-                held.push((node, Held::Value(key, p)));
-            }
+            held.extend(self.held_recorder(t, x));
         }
         if placeless && types.iter().any(|&ty| ty != types[0]) {
             self.settled.undecided_responses.insert((t, e), ());
@@ -1398,8 +1488,9 @@ impl Outlining<'_> {
             .any(|&(_, p)| self.rd().input_named(&self.ar, t, p).is_some());
         let mut values: Vec<(ValueKey, ElemId)> = Vec::new();
         // An input written in it is a response beside what it considers,
+        // or a `<parsons>` in it records (#5244),
         // whether its awards name it or not (ANSWERS-1.2).
-        if !considered.is_empty() {
+        if !(considered.is_empty() && recorders.is_empty()) {
             for &k in &inputs {
                 let row = &self.outlined(t).elems[k.index()];
                 if row.written() != NodeId::NONE && row.component_type.response().is_some() {
@@ -1530,6 +1621,22 @@ impl Outlining<'_> {
                 }
             }
         }
+        // The condition of a group an award names (`<award>$g</award>`)
+        // reads its values live: each is a response all the same.
+        if !any_response {
+            for form in forms.iter().filter(|f| f.when.is_none()) {
+                let rd = Reader::new(self.dast, &self.settled);
+                let Some(w) = rd.content_group_when(&mut self.ar, t, form.e, &form.nodes) else {
+                    continue;
+                };
+                let macros = rd.when_macros(t, w, self.outlined(t).elems[w.index()].written());
+                for (m, scope) in macros {
+                    if let Some(one) = self.held_by(t, scope, m)? {
+                        self.hold_response(t, e, one, &mut keys, &mut values);
+                    }
+                }
+            }
+        }
         // An input `<considerAsResponses>` names is a response all the
         // same, after those its whens read; so is one `referencesAreResponses`
         // names that a when reads through an attribute (a `<math
@@ -1598,7 +1705,17 @@ impl Outlining<'_> {
     /// own would be compared with, and no input: awards, each a condition
     /// (`<when>`), or one `<when>` that is all its content (#3667).
     fn conditions_alone(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<bool> {
-        if self.dast.attr(el, "response").is_some() || self.rd().hand_graded(el)? {
+        if self.dast.attr(el, "response").is_some() {
+            return Ok(false);
+        }
+        // A `<parsons>`, in it or naming it, is its input (#5244).
+        let recorded = self.rd().has_for_answer_recorder(t, e)
+            || self.rd().elem_children(t, e).into_iter().any(|k| {
+                self.outlined(t).elems[k.index()]
+                    .component_type
+                    .records_on_submit()
+            });
+        if !recorded && self.rd().hand_graded(el)? {
             return Ok(false);
         }
         let (mut awards, mut whens) = (0, Vec::new());
@@ -1610,6 +1727,8 @@ impl Outlining<'_> {
             }
             if ty.plays(Role::When) {
                 whens.push(node);
+            } else if ty.records_on_submit() {
+                // Read by no content, only a `<when>`.
             } else if node != NodeId::NONE
                 && ty.plays(Role::Award)
                 && !self.made_by_reference(node)
@@ -1624,7 +1743,8 @@ impl Outlining<'_> {
         }
         let content = self.rd().answer_content(t, e, el);
         let no_more = |&n: &NodeId| self.rd().is_blank(n) || whens.contains(&n);
-        Ok(content.iter().all(no_more) && (awards == 0) == (whens.len() == 1) && whens.len() <= 1)
+        // One holding nothing has no input either: it earns nothing.
+        Ok(content.iter().all(no_more) && (awards == 0 || whens.is_empty()) && whens.len() <= 1)
     }
 
     /// Whether award `a` is a condition: a `<when>`, its own or a group's

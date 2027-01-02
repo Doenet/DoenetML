@@ -4,9 +4,7 @@
 //! as the curve is described, from what its samples are computed of, and
 //! only for the steps that a smooth curve would not take.
 
-use crate::document::{CellIdx, Document};
-use crate::program::{DOMAIN_CELLS, Op, PIECE_CELLS, SAMPLES, SymKind, eval_function, sample_at};
-use crate::sym::Engine;
+use super::sampler::Sampler;
 
 /// How often a step is halved: to the last bits of an x.
 const ROUNDS: usize = 50;
@@ -23,6 +21,9 @@ pub(crate) struct Break {
     /// The sample it comes after.
     pub(crate) after: usize,
     pub(crate) ends: [Option<[f64; 2]>; 2],
+    /// The x nearest the break that the curve runs off to infinity at,
+    /// before it and after it.
+    pub(crate) runs: [Option<f64>; 2],
 }
 
 /// One end of the step being halved, `noted` its value after [`NOTED`]
@@ -157,13 +158,15 @@ pub(crate) fn breaks(
     for step in steps {
         let i = step.after;
         let settled = |e: End| e.y.is_finite() && (e.y - e.noted).abs() <= shows / 2.0;
-        // Both ends of a jump, or it is a pole.
-        if step.both() && !step.ends.iter().all(|&e| settled(e)) {
-            continue;
-        }
+        let mut runs = step
+            .ends
+            .map(|e| (e.y.is_finite() && !settled(e)).then_some(e.x));
         let mut ends = step.ends.map(|e| settled(e).then_some([e.x, e.y]));
         for (end, k) in ends.iter_mut().zip([i, i + 1]) {
             *end = end.filter(|p| p[0] != xs[k]);
+        }
+        for (run, k) in runs.iter_mut().zip([i, i + 1]) {
+            *run = run.filter(|&x| x != xs[k]);
         }
         match found.last_mut() {
             // The end and the beginning around a gap in one step.
@@ -171,105 +174,33 @@ pub(crate) fn breaks(
                 for (into, end) in b.ends.iter_mut().zip(ends) {
                     *into = into.or(end);
                 }
+                for (into, run) in b.runs.iter_mut().zip(runs) {
+                    *into = into.or(run);
+                }
             }
-            _ => found.push(Break { after: i, ends }),
+            _ => found.push(Break {
+                after: i,
+                ends,
+                runs,
+            }),
         }
     }
     found
 }
 
-/// The breaks of the curve whose samples, over the range `range`, begin at
-/// `samples` and are `ys`, and the cells they are found from; none where
-/// what computes them is not a function of x (a parabola's are smooth).
+/// The breaks of the curve that `sampler` computes, whose samples are `ys`
+/// at `xs`; none where it has none, and for a parabola's, which are smooth.
 pub(crate) fn of_curve(
-    doc: &Document,
-    samples: CellIdx,
-    range: [f64; 2],
+    sampler: &mut Sampler<'_>,
+    xs: &[f64],
     ys: &[f64],
     height: f64,
-) -> (Vec<Break>, Vec<CellIdx>) {
-    let none = (Vec::new(), Vec::new());
-    let program = &doc.program;
-    let Some(ins) = program
-        .producer_of(samples)
-        .and_then(|i| program.instrs.get(i.index()))
-        .filter(|ins| ins.out == samples)
-    else {
-        return none;
-    };
-    let Op::Sym(_, _, sym, _) = ins.op else {
-        return none;
-    };
-    let inputs = &program.operands[ins.op.operand_range()];
-    let xs: Vec<f64> = (0..SAMPLES)
-        .map(|i| sample_at(range[0], range[1], i))
-        .collect();
-    let mut vals: Vec<f64> = inputs.iter().map(|c| doc.cells[c.index()]).collect();
-    // The function again in an engine of its own: evaluating makes
-    // expressions, and a view changes nothing of the document. Made only
-    // where a step is halved.
-    let mut own: Option<Engine> = None;
-    let copied = |own: &mut Option<Engine>, vals: &mut [f64], maths: &[usize]| {
-        let own = own.insert(Engine::new());
-        for &k in maths {
-            if let Some(h) = crate::program::handle(vals[k]) {
-                vals[k] = own.store(doc.math.engine.expr(h).clone()).to_value();
-            }
-        }
-    };
-    let is_ode = |v: f64| {
-        crate::program::handle(v)
-            .is_some_and(|h| crate::sym::ode::of(doc.math.engine.expr(h)).is_some())
-    };
-    let found = match program.syms[sym.index()].kind {
-        SymKind::SampleTape { tape } => {
-            let params = &vals[2..];
-            let mut stack = Vec::new();
-            breaks(&xs, ys, height, |at| {
-                let mut out = vec![f64::NAN; at.len()];
-                program.tapes[tape.index()].eval_many(params, at, &mut out, &mut stack);
-                out
-            })
-        }
-        // A solution of differential equations is continuous.
-        SymKind::Sample if !is_ode(vals[0]) => breaks(&xs, ys, height, |at| {
-            if own.is_none() {
-                copied(&mut own, &mut vals, &[0]);
-            }
-            let mut out = vec![f64::NAN; at.len()];
-            if let (Some(engine), Some(h)) = (&mut own, crate::program::handle(vals[0])) {
-                engine.evaluate_many(h, "x", at, &mut out);
-            }
-            out
-        }),
-        SymKind::SampleFunction => {
-            let pieces = 2 + DOMAIN_CELLS;
-            let maths: Vec<usize> = (pieces..vals.len())
-                .step_by(PIECE_CELLS)
-                .flat_map(|k| [k, k + 1])
-                .collect();
-            if maths.iter().any(|&k| is_ode(vals[k])) {
-                return none;
-            }
-            breaks(&xs, ys, height, |at| {
-                if own.is_none() {
-                    copied(&mut own, &mut vals, &maths);
-                }
-                let mut out = vec![f64::NAN; at.len()];
-                if let Some(engine) = &mut own {
-                    eval_function(engine, &vals[2..], at, &mut out);
-                }
-                out
-            })
-        }
-        _ => return none,
-    };
-    let from = if found.is_empty() {
-        Vec::new()
-    } else {
-        inputs.to_vec()
-    };
-    (found, from)
+) -> Vec<Break> {
+    // A solution of differential equations is continuous.
+    if sampler.ode {
+        return Vec::new();
+    }
+    breaks(xs, ys, height, |at| sampler.at(at))
 }
 
 #[cfg(test)]

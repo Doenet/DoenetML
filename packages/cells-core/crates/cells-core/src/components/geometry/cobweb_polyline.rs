@@ -711,7 +711,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_sequence("iterateValues", iterates);
     let n1 = wiring.hidden(Source::computed_k(OpSpec::Add, live, 1.0));
     let halved = wiring.hidden(Source::computed_k(OpSpec::Mul, n1, 0.5));
-    let n_iterates = Wire::computed(OpSpec::Ceil, vec![halved]);
+    let counted = wiring.hidden(Source::computed(OpSpec::Ceil, vec![halved]));
+    // None with no vertex (#5569).
+    let some = wiring.hidden(Source::computed(OpSpec::Truthy, vec![live]));
+    let n_iterates = Wire::computed(OpSpec::Mul, vec![counted, some]);
 
     // A row past the live length hides, and every row with the cobweb.
     let author_hide = match ctx.condition_attr_nodes("hide") {

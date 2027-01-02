@@ -79,22 +79,17 @@ fn an_iteration_of_a_list_shows_all_of_it() {
 }
 
 #[test]
-fn a_gathered_list_shows_as_long_as_it_is() {
+fn a_list_of_a_repeat_shows_as_long_as_it_is() {
     for (ty, one, two, first, second) in [
-        ("numberList", "1 2", "3 4 5", "1, 2", "3, 4, 5"),
-        ("mathList", "x 2 y", "z", "x, 2, y", "z"),
-        ("textList", "a b", "c", "a, b", "c"),
-        ("booleanList", "true", "false true", "true", "false, true"),
-        (
-            "pointList",
-            "(1,2) (3,4)",
-            "(5,6)",
-            "(1, 2), (3, 4)",
-            "(5, 6)",
-        ),
+        ("number", "1 2", "3 4 5", "1, 2", "3, 4, 5"),
+        ("math", "x 2 y", "z", "x, 2, y", "z"),
+        ("text", "a b", "c", "a, b", "c"),
+        ("boolean", "true", "false true", "true", "false, true"),
+        ("point", "(1,2) (3,4)", "(5,6)", "(1, 2), (3, 4)", "(5, 6)"),
     ] {
+        let [n, m] = [one, two].map(|l| l.split(' ').count());
         let items = format!(
-            r#"<group name="g"><{ty}>{one}</{ty}><{ty}>{two}</{ty}></group><collect name="x" componentType="{ty}" from="$g"/>"#
+            r#"<setup><list type="{ty}" name="e">{one} {two}</list></setup><repeat name="x" for="0 1" valueName="k"><list type="{ty}"><repeatForSequence from="{n}*$k+1" length="{n}+({m}-{n})*$k" valueName="v"><{ty} extend="$e[$v]"/></repeatForSequence></list></repeat>"#
         );
         assert_eq!(
             shows(&items, "$x[$i]", &["1", "2", "3", "1"]),

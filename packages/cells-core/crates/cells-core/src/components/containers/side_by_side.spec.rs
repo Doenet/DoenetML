@@ -1,8 +1,7 @@
 //! `<sideBySide>`: its children in columns. Its `width`, `widths`,
 //! `margins`, `valign` and `valigns` are presentation (ADR 0089): the
 //! renderer resolves them from the attributes as written, so a reference
-//! in one is refused, and a size in absolute units is read as relative,
-//! with the current core's warning.
+//! in one is refused, and a size in absolute units is an error.
 
 use crate::program::MISSING as M;
 use crate::spec;
@@ -15,6 +14,8 @@ spec! {
                     <p><numberInput name="k" value="2"><label>k</label></numberInput></p>
                     <p><number name="d">2$k</number></p>
                   </sideBySide>"#;
+        // `width` and `vAlign` do nothing beside the plural ones (#5984).
+        diagnostics["cells-attribute-ignored", "cells-attribute-ignored"]
         expect { "d.value" = 4 }
         request { "k.value" = 5 }
         expect { "d.value" = 10 }
@@ -27,21 +28,25 @@ spec! {
         diagnostics["cells-side-by-side-not-a-block"]
     }
 
-    case "a size in em is relative" {
-        doenet r#"<sideBySide widths="20em 10em" margins="1em"><p>a</p><p><number name="n">1</number></p></sideBySide>"#;
-        expect { "n.value" = 1 }
+    // An em is a length, a multiple of the font size (#4020).
+    case "a size in em is a length, so an error" {
+        doenet r#"<sideBySide name="s" widths="20em 10em" margins="1em"><p>a</p><p>b</p></sideBySide>"#;
+        expect { "s.widths" = [50, 50], "s.margins" = [0, 0] }
+        diagnostics["cells-bad-size", "cells-bad-size"]
     }
 
-    case "absolute sizes are read as relative, with a warning" {
-        doenet r#"<sideBySide width="100px" margins="1px"><p>a</p><p><number name="n">1</number></p></sideBySide>"#;
-        expect { "n.value" = 1 }
-        diagnostics["doenet-w0018", "doenet-w0019"]
+    // Its sizes are percentages: a length is an error at it, read as not
+    // written (`sideBySide.widths`, #5284).
+    case "absolute sizes are errors, read as not written" {
+        doenet r#"<sideBySide name="s" width="100px" margins="1px"><p>a</p><p>b</p></sideBySide>"#;
+        expect { "s.widths" = [50, 50], "s.margins" = [0, 0] }
+        diagnostics["cells-bad-size", "cells-bad-size"]
     }
 
     case "a width with no unit is absolute" {
-        doenet r#"<sideBySide widths="30 70"><p>a</p><p><number name="n">1</number></p></sideBySide>"#;
-        expect { "n.value" = 1 }
-        diagnostics["doenet-w0018"]
+        doenet r#"<sideBySide name="s" widths="30 70"><p>a</p><p>b</p></sideBySide>"#;
+        expect { "s.widths" = [50, 50] }
+        diagnostics["cells-bad-size"]
     }
 
     // Written with a reference, its layout follows it (ATTRIBUTES-1.3,
@@ -115,6 +120,34 @@ spec! {
                   <sideBySide name="f"><p>e</p><feedback condition="false"><p>f</p></feedback></sideBySide>
                   <text name="t">$g.widths | $g.vAligns | $r.widths | $c.widths | $f.widths</text>"#;
         expect { "t.value" = "50, 50 | top, top | 50, 50 | 10, 20, 30, 40 | 50, 50" }
+    }
+
+    // Where it stands decides its group, in an extend, a copy and what is
+    // copied whole (INHERITANCE-1.7), a reference in either's attribute too
+    // (ATTRIBUTES-1.3, #5752).
+    case "one made from another follows the reference its source or the group it is in writes" {
+        doenet r#"<slider name="n" from="0" to="50" initialValue="30"/><slider name="m" from="0" to="50" initialValue="10"/>
+                  <sbsGroup name="g" width="$n%"><sideBySide name="s"><p>a</p><p>b</p></sideBySide><sideBySide name="u" margins="$m%"><p>c</p><p>d</p></sideBySide></sbsGroup>
+                  <sideBySide name="e" extend="$g.u"/><sideBySide name="c" copy="$g.u"/>
+                  <sbsGroup name="h" extend="$g" margins="$(m)% 2%"/><sbsGroup name="k" copy="$g" vAlign="bottom"/>
+                  <section name="x"><sbsGroup width="$m%"><sideBySide name="s" extend="$g.s"/></sbsGroup></section><section name="y" copy="$x"/><section name="z" extend="$x"/>
+                  <text name="t">$e.widths, $e.margins | $c.widths, $c.margins</text>
+                  <text name="th">$h.widths, $h.margins | $h.s.widths, $h.s.margins | $h.u.widths, $h.u.margins</text>
+                  <text name="tk">$k.widths, $k.vAligns | $k.s.widths, $k.s.vAligns | $k.u.margins</text>
+                  <text name="tx">$x.s.widths | $y.s.widths | $z.s.widths</text>"#;
+        expect {
+            "t.value" = "30, 30, 10, 10 | 30, 30, 10, 10",
+            "th.value" = "30, 30, 10, 2 | 30, 30, 10, 2 | 30, 30, 10, 10",
+            "tk.value" = "30, 30, bottom, bottom | 30, 30, bottom, bottom | 10, 10",
+            "tx.value" = "10, 10 | 10, 10 | 10, 10"
+        }
+        request { "n.value" = 20, "m.value" = 5 }
+        expect {
+            "t.value" = "40, 40, 5, 5 | 40, 40, 5, 5",
+            "th.value" = "20, 20, 5, 2 | 20, 20, 5, 2 | 20, 20, 5, 5",
+            "tk.value" = "20, 20, bottom, bottom | 20, 20, bottom, bottom | 5, 5",
+            "tx.value" = "5, 5 | 5, 5 | 5, 5"
+        }
     }
 
     // A reader's change to the layout is refused (ATTRIBUTES-2.1).

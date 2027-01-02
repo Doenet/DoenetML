@@ -10,7 +10,6 @@
  * Comlink messages; the cells worker doesn't use them.
  */
 import { cesc } from "@doenet/utils";
-import { knownFailure } from "./prototype";
 
 describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
     beforeEach(() => {
@@ -341,75 +340,67 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.get(cesc("#editor::alert")).should("not.exist");
     });
 
-    knownFailure(
-        "#2934",
-        'a text that refers to itself shows "Error: error", where the JS core names a circular dependency (CORE-REQUESTS row 80)',
-        "recover from invalid doenetML",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        doenetML: `
+    it("recover from invalid doenetML", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
         <codeEditor showResults name="editor" />
     
         <p name="p1">$editor.value</p>
         `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#p1").should("have.text", "");
-
-            cy.log("type text in editor");
-            cy.get("#editor" + " .cm-activeLine").invoke(
-                "text",
-                '<p name="p1">Hello!</p>',
+                },
+                "*",
             );
+        });
 
-            cy.get("#editor" + " .cm-content").type("{end}{enter}");
+        cy.get("#p1").should("have.text", "");
 
-            cy.wait(500);
+        cy.log("type text in editor");
+        cy.get("#editor" + " .cm-activeLine").invoke(
+            "text",
+            '<p name="p1">Hello!</p>',
+        );
 
-            cy.get(`[data-test="Viewer Update Button"]`).click();
+        cy.get("#editor" + " .cm-content").type("{end}{enter}");
 
-            cy.get("#p1").should("have.text", '<p name="p1">Hello!</p>\n');
-            cy.get(cesc("#editor::p1")).should("have.text", "Hello!");
+        cy.wait(500);
 
-            cy.get("#editor" + " .cm-activeLine").type("{ctrl+end}");
+        cy.get(`[data-test="Viewer Update Button"]`).click();
 
-            cy.get("#editor" + " .cm-activeLine").invoke(
-                "text",
-                "<text name='ti'>$ti</text>",
-            );
+        cy.get("#p1").should("have.text", '<p name="p1">Hello!</p>\n');
+        cy.get(cesc("#editor::p1")).should("have.text", "Hello!");
 
-            cy.get(`[data-test="Viewer Update Button"]`).click();
+        cy.get("#editor" + " .cm-activeLine").type("{ctrl+end}");
 
-            cy.get("#p1").should(
-                "have.text",
-                "<p name=\"p1\">Hello!</p>\n<text name='ti'>$ti</text>",
-            );
+        cy.get("#editor" + " .cm-activeLine").invoke(
+            "text",
+            "<text name='ti'>$ti</text>",
+        );
 
-            cy.get("#editor-viewer").should(
-                "contain.text",
-                "Circular dependency",
-            );
+        cy.get(`[data-test="Viewer Update Button"]`).click();
 
-            cy.get("#editor" + " .cm-activeLine").invoke(
-                "text",
-                "<text name='ti'>Bye</text>",
-            );
+        cy.get("#p1").should(
+            "have.text",
+            "<p name=\"p1\">Hello!</p>\n<text name='ti'>$ti</text>",
+        );
 
-            cy.get(`[data-test="Viewer Update Button"]`).click();
+        cy.get("#editor-viewer").should("contain.text", "Circular dependency");
 
-            cy.get("#p1").should(
-                "have.text",
-                "<p name=\"p1\">Hello!</p>\n<text name='ti'>Bye</text>",
-            );
-            cy.get(cesc("#editor::p1")).should("have.text", "Hello!");
-            cy.get(cesc("#editor::ti")).should("have.text", "Bye");
-        },
-    );
+        cy.get("#editor" + " .cm-activeLine").invoke(
+            "text",
+            "<text name='ti'>Bye</text>",
+        );
+
+        cy.get(`[data-test="Viewer Update Button"]`).click();
+
+        cy.get("#p1").should(
+            "have.text",
+            "<p name=\"p1\">Hello!</p>\n<text name='ti'>Bye</text>",
+        );
+        cy.get(cesc("#editor::p1")).should("have.text", "Hello!");
+        cy.get(cesc("#editor::ti")).should("have.text", "Bye");
+    });
 
     it("Multiple code editors", () => {
         cy.window().then(async (win) => {

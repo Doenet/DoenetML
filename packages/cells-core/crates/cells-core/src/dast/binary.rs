@@ -71,6 +71,7 @@ impl Dast {
             rare: None,
             sites: Vec::new(),
             document: None,
+            written: None,
         };
         let mut dast = dast;
         // An optional last section: the elements another document gave

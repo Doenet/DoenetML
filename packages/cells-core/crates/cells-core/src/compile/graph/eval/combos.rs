@@ -728,17 +728,7 @@ impl Constants<'_, '_> {
             let held = sequence_count(0.0, 1.0, self.least(&steps));
             return (held - left_out as f64 >= drawn).then_some(false);
         };
-        let count = self.sum_of(node, budget)?;
-        let endless = count.terms.iter().any(
-            |&(t, _)| matches!(t, Term::Iteration(t) if self.iteration(t).as_point().is_none()),
-        );
-        let greatest = -self.least(&count.times(-1.0));
-        if !count.is_whole()
-            || self.least(&count) < 0.0
-            || !(greatest <= most || greatest == f64::INFINITY && endless)
-        {
-            return None;
-        }
+        let (count, endless) = self.count_held(node, most)?;
         // Drawn again, one is enough.
         let count = match drawn > 1.0 {
             true => count,
@@ -747,7 +737,28 @@ impl Constants<'_, '_> {
         let spare = steps.plus(&count.times(-1.0));
         let held = self.least(&spare) + 1.0 - left_out as f64;
         // A step floating point leaves just short of whole is whole.
-        (held >= -1e-9).then_some(greatest == f64::INFINITY)
+        (held >= -1e-9).then_some(endless)
+    }
+
+    /// The count node `node` is, and whether it has no end: an index of a
+    /// repeat an input lengthens. None where it may be no whole number from
+    /// 0, or more than `most` otherwise.
+    fn count_held(&mut self, node: GraphNode, most: f64) -> Option<(Sum, bool)> {
+        let count = self.sum_of(node, &mut 1_000)?;
+        let greatest = -self.least(&count.times(-1.0));
+        let endless = greatest == f64::INFINITY
+            && count.terms.iter().any(
+                |&(t, _)| matches!(t, Term::Iteration(t) if self.iteration(t).as_point().is_none()),
+            );
+        (count.is_whole() && self.least(&count) >= 0.0 && (greatest <= most || endless))
+            .then_some((count, endless))
+    }
+
+    /// Whether the count node `node` is has no end ([`count_held`]).
+    ///
+    /// [`count_held`]: Self::count_held
+    pub(super) fn count_is_endless(&mut self, node: GraphNode) -> bool {
+        matches!(self.count_held(node, 0.0), Some((_, true)))
     }
 }
 

@@ -57,7 +57,7 @@ impl Built {
     }
 
     /// The gate cell of each case around `c`, from the nearest.
-    pub(super) fn gates_around(&self, c: CompIdx) -> impl Iterator<Item = CellIdx> + '_ {
+    pub(crate) fn gates_around(&self, c: CompIdx) -> impl Iterator<Item = CellIdx> + '_ {
         std::iter::successors(self.parent(c), |&p| self.parent(p)).filter_map(|p| {
             let active = self.component_type(p).gate_prop()?;
             Some(self.comp_cells(p)[active])
@@ -66,12 +66,12 @@ impl Built {
 }
 
 impl Document {
-    /// Whether copy `c` is shown, for making it: no case around it is
+    /// Whether copy `c` is shown, for making it, or what a button acts on: no case around it is
     /// closed. A case whose gate nothing reads, of a conditional a copy
     /// holds and shows nowhere (`hold_case`), has no value, and closes
     /// nothing: that conditional shows the case it holds through the
     /// copy, which makes it (COPIES-1.1, #3840).
-    fn shown_to_copy(&self, c: CompIdx) -> bool {
+    pub(super) fn shown_to_copy(&self, c: CompIdx) -> bool {
         let mut at = self.parent(c);
         while let Some(p) = at {
             if let Some(active) = self.component_type(p).gate_prop() {

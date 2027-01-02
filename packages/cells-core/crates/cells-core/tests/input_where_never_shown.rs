@@ -83,9 +83,49 @@ fn an_inline_copy_of_a_source_with_an_input_in_a_choice_is_an_error_at_it() {
 }
 
 #[test]
-fn a_copy_of_an_answer_of_choices_that_writes_choices_is_refused() {
-    // Once a core bug; refused loudly at the copy (#5386).
-    let src = r#"<answer name="a0" inline><choice credit="1">a</choice></answer><answer copy="$a0"><choice>b</choice></answer>"#;
+fn a_copy_of_an_answer_with_a_choice_input_that_writes_choices_is_refused() {
+    // Once a core bug; refused loudly at the copy (#5386). One of an answer
+    // of `<choice>`s has them: `a_copy_of_an_answer_that_adds_choices`.
+    let src = r#"<answer name="a0" inline><choiceInput><choice credit="1">a</choice></choiceInput></answer><answer copy="$a0"><choice>b</choice></answer>"#;
     let codes: Vec<_> = errors(src).iter().map(|d| d.code).collect();
     assert_eq!(codes, ["cells-unsupported"]);
+}
+
+#[test]
+fn an_input_where_its_value_is_read_is_the_one_error() {
+    for (src, want) in [
+        (
+            r#"<p><tally><group><mathInput/></group></tally><math><select><option><textInput/></option></select></math></p>"#,
+            vec!["<mathInput> in <tally>", "<textInput> in <math>"],
+        ),
+        (
+            r#"<p><matrixInput><mathInput/></matrixInput><collect componentType="math"><slider/></collect></p>"#,
+            vec!["<mathInput> in <matrixInput>", "<slider> in <collect>"],
+        ),
+        (
+            r#"<math name="m">1</math><p><math extend="$m"><mathInput/></math><math><orbitalDiagramInput/></math></p>"#,
+            vec!["<mathInput> in <math>", "<orbitalDiagramInput> in <math>"],
+        ),
+        // Shown where it is written.
+        (
+            r#"<p><group><mathInput/></group></p><setup><mathInput/></setup>"#,
+            vec![],
+        ),
+    ] {
+        let got = quoted(src);
+        let got: Vec<&str> = got.iter().map(|(q, _)| q.as_str()).collect();
+        assert_eq!(got, want, "{src}");
+    }
+}
+
+#[test]
+fn an_extend_with_an_input_and_more_suggests_the_value_without_it() {
+    let found = errors(r#"<math name="m">1</math><p><math extend="$m"><slider/> + 1</math></p>"#);
+    let codes: Vec<_> = found.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0100", "doenet-e0057"]);
+    assert!(
+        found[1].message.contains("`<math>$m + 1</math>`"),
+        "{}",
+        found[1].message
+    );
 }

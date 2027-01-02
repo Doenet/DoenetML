@@ -6,10 +6,11 @@ a line and a circle: two points, one where tangent: cells 65 · essential 17 · 
 two circles: none when they share a center: cells 49 · essential 10 · constant 29 · instrs 6 · components 9
 two polygons: the edges' crossings, each once: cells 136 · essential 14 · constant 78 · instrs 17 · components 17
 a polygon and a circle: cells 85 · essential 13 · constant 49 · instrs 10 · components 11
-a line and a regular polygon (CORE-REQUESTS row 231): cells 80 · essential 9 · constant 44 · instrs 11 · components 11
-a regular polygon through whose vertices a line goes, with a circle, and with another: cells 271 · essential 23 · constant 138 · instrs 45 · components 40
+a line and a regular polygon (CORE-REQUESTS row 231): cells 83 · essential 9 · constant 47 · instrs 11 · components 11
+a regular polygon through whose vertices a line goes, with a circle, and with another: cells 278 · essential 23 · constant 144 · instrs 46 · components 40
 a polyline and a circle, and a polyline and a line: its last vertex is not joined to its first (CORE-REQUESTS row 231): cells 105 · essential 20 · constant 51 · instrs 15 · components 14
 one item or none: nothing: cells 27 · essential 8 · constant 19 · instrs 0 · components 5
 figures written in it, not named: cells 107 · essential 18 · constant 38 · instrs 25 · components 15
 three lines: a warning: cells 35 · essential 16 · constant 19 · instrs 0 · components 6
 a point: a warning: cells 31 · essential 10 · constant 21 · instrs 0 · components 5
+the object of each of two groups or lists, and the two of a list: cells 96 · essential 28 · constant 46 · instrs 14 · components 25

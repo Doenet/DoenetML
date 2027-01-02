@@ -129,6 +129,9 @@ pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 7] = [
     ("constraintUsed", Some(0.0)),
 ];
 
+/// The names a credit has, an answer's or a container's of them.
+pub(crate) const CREDITS: [&str; 3] = ["credit", "creditAchieved", "percentCreditAchieved"];
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -349,6 +352,7 @@ component_types! {
     Error => containers::error::DEFINITION,
     Hint => containers::hint::DEFINITION,
     Setup => containers::setup::DEFINITION,
+    Parts => containers::parts::DEFINITION,
     LooseOption => containers::loose_option::DEFINITION,
     StickyGroup => containers::sticky_group::DEFINITION,
     Function => values::curve::TAGS["function"],
@@ -561,6 +565,8 @@ component_types! {
     PolylineOverIterations => geometry::over_iterations::polyline::DEFINITION,
     /// A `<polygon>` whose vertices are a repeat's points (ADR 0075).
     PolygonOverIterations => geometry::over_iterations::polygon::DEFINITION,
+    /// A `<curve>` through points whose count a value gives (#5262).
+    CurveThroughLive => geometry::curve::THROUGH_LIVE,
     /// `<sortIndices>`: the positions of its operands in sorted order.
     SortIndices => operators::sort_indices::DEFINITION,
     /// `<binCounts>`: how many operands fall in each bin (ADR 0078).
@@ -996,6 +1002,14 @@ impl ComponentType {
         if self.list().is_some_and(|l| l.unnamed.contains(&name)) {
             return None;
         }
+        // One the type spells in another case (`circumradius`, whose
+        // property is `circumRadius`) is the core's own spelling, which an
+        // author's reference doesn't name (NAMES-2.2, #5344).
+        if (self.def().alternate_names.iter())
+            .any(|(from, to)| *to == name && *from != name && from.eq_ignore_ascii_case(name))
+        {
+            return None;
+        }
         let name = self.canonical_prop(name);
         self.resolve_prop(name)
             .filter(|&sel| !self.is_its_own_entries(name, sel))
@@ -1284,11 +1298,20 @@ impl ComponentType {
     /// `creditAchieved` or `percentCreditAchieved`.
     pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
         let digits = self.prop_index("displayDigitsForCreditAchieved")?;
-        ["credit", "creditAchieved", "percentCreditAchieved"]
+        CREDITS
             .iter()
             .filter_map(|n| self.prop_index(n))
             .any(|i| sel == PropSel::At(PropAt::Position(i)))
             .then_some(digits)
+    }
+
+    /// Where a component of the type holds display setting `name` of its
+    /// property at `sel`: a credit's digits are a setting of their own.
+    pub fn setting_of(self, name: &str, sel: Option<PropSel>) -> Option<usize> {
+        let credit = sel
+            .filter(|_| name == "displayDigits")
+            .and_then(|sel| self.credit_digits(sel));
+        credit.or_else(|| self.prop_index(name))
     }
 
     /// Whether the prop at `sel` is one its element types
@@ -1515,6 +1538,21 @@ impl ComponentType {
     /// Whether the type's given list holds points, two cells an entry.
     pub fn lists_points(self) -> bool {
         self.list_width() == 2
+    }
+
+    /// [`Self::lists_points`], of a type an author writes it as too: a list
+    /// of points over a repeat's, whose points are its iterations'.
+    pub(crate) fn is_a_list_of_points(self) -> bool {
+        self.lists_points()
+            || matches!(self.type_decl(), TypeDecl::Presents(x)
+                if x.lists_points() && !self.is_over_value())
+    }
+
+    /// Whether the type is a list of points over a value, one math that
+    /// holds them.
+    pub(crate) fn is_over_a_value_of_points(self) -> bool {
+        self.is_over_value()
+            && matches!(self.type_decl(), TypeDecl::Presents(x) if x.lists_points())
     }
 
     /// The attribute that gives the type's list its points, and the most
@@ -1824,13 +1862,14 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is an output of a component of this type drawn in
-    /// text as its value ([`Flags::value_in_text`]): its default prop, or
-    /// a line's equation.
+    /// text as its value ([`Flags::value_in_text`]): its formula
+    /// as drawn (`drawn`, a piecewise function's), its default prop, or a
+    /// line's equation.
     pub fn is_value_prop(self, pi: usize) -> bool {
         self.def().flags.value_in_text
             && self
-                .default_prop()
-                .and_then(|n| self.prop_index(n))
+                .prop_index("drawn")
+                .or_else(|| self.default_prop().and_then(|n| self.prop_index(n)))
                 .or_else(|| self.prop_index("equation"))
                 == Some(pi)
     }
@@ -1912,6 +1951,10 @@ impl ComponentType {
             return Some(SentIfGiven::Unless(0.0));
         }
         if self.prop_index("componentMissing") == Some(pi) {
+            return Some(SentIfGiven::Unless(0.0));
+        }
+        // A ref drawn as a button is one that can't be pressed (#3350).
+        if self == ComponentType::Ref && self.hold_prop(DISABLED) == Some(pi) {
             return Some(SentIfGiven::Unless(0.0));
         }
         self.anchor_props()?;
@@ -1999,11 +2042,45 @@ impl ComponentType {
             || self.sheet_hold(pi)
     }
 
+    /// Whether it is a repeat, which draws what it holds once an iteration
+    /// in what holds it.
+    pub(crate) fn repeats_values(self) -> bool {
+        matches!(self.tag(), "repeat" | "repeatForSequence")
+    }
+
+    /// Whether what it holds is drawn in what holds it, and once: a group,
+    /// a conditional and a case of one, not a repeat.
+    pub(crate) fn holds_values_once(self) -> bool {
+        self.plays(Role::Group) || self.plays(Role::Conditional) || self.plays(Role::Case)
+    }
+
     /// Whether a point its props give is a part of its shape (a circle's
     /// center), whose blank coordinates show, and not an entry or a value
     /// that may be no point, which is the blank then (VALUES-1.3, #4592).
     pub(crate) fn gives_its_own_points(self) -> bool {
         self.is_graphical() && !values::list::is_settled_list(self)
+    }
+
+    /// Whether it is a shape its points make, where a number a reader enters
+    /// for one is no point (polygon.vertex-not-a-point, #5965).
+    pub(crate) fn is_made_of_points(self) -> bool {
+        use ComponentType as C;
+        matches!(
+            self,
+            C::Polygon
+                | C::Polyline
+                | C::Triangle
+                | C::RegularPolygon
+                | C::Rectangle
+                | C::Line
+                | C::LineSegment
+                | C::EquilibriumLine
+                | C::EquilibriumCurve
+                | C::Curve
+                | C::Circle
+                | C::Ray
+                | C::Angle
+        )
     }
 
     /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
@@ -2168,6 +2245,18 @@ impl ComponentType {
         self.def().default_prop
     }
 
+    /// Whether it is a note on the text it is written in, no part of that
+    /// text (a footnote, footnote.marker).
+    pub(crate) fn is_a_note(self) -> bool {
+        (self.def().counted).is_some_and(|c| matches!(c.counter, Counter::Footnotes))
+    }
+
+    /// The prop a container of this type draws in place of the one text
+    /// written in it ([`Flags::text_drawn`]).
+    pub(crate) fn drawn_text_prop(self) -> &'static str {
+        self.prop_index("text").map_or("value", |_| "text")
+    }
+
     /// The prop of this type that prop `name` of `as_type`, the type a
     /// bare reference to it reads as, aliases (ADR 0025): this type's
     /// default prop for `as_type`'s (a choice input's `selectedValue` for
@@ -2308,6 +2397,11 @@ impl ComponentType {
             .filter(|&pi| !self.disabled_is_flag() || self.is_read_by_action_prop(pi))
     }
 
+    /// Whether its renderer draws nothing: it is rendered for its clock.
+    pub(crate) fn draws_nothing(self) -> bool {
+        self == ComponentType::AnimateFromSequence
+    }
+
     /// Whether a renderer draws the type's `disabled` flag (ADR 0122):
     /// what a reader works, but not a type that declares a `disabled` of
     /// its own. A container's is what it passes on, which nothing draws.
@@ -2390,10 +2484,15 @@ impl ComponentType {
         self.entry_ports().len() == 2 && self.prop_index("headX").is_none()
     }
 
-    /// What a row made for a point written as coordinates has for prop
-    /// `pi`, a setting; none for any other prop or type.
-    pub(crate) fn point_row_default(self, pi: usize) -> Option<f64> {
+    /// What a row made for a point of list `list` written as coordinates
+    /// has for prop `pi`, a setting; none for any other prop or type. One of
+    /// a list that computes its points can't be dragged
+    /// (intersection.not-draggable, #5459).
+    pub(crate) fn point_row_default(self, list: ComponentType, pi: usize) -> Option<f64> {
         let name = self.prop_defs()[pi].name;
+        if name == "draggable" && self.is_point_row() && list.computes_points() {
+            return Some(0.0);
+        }
         let of = POINT_ROW_SETTINGS.iter().find(|(n, _)| *n == name);
         of.filter(|_| self.is_point_row())?.1
     }
@@ -2404,10 +2503,10 @@ impl ComponentType {
     /// name, fixed, else the type's default, never the missing value
     /// (#4176). None for another list, or a prop no default stands for.
     pub(crate) fn made_row_prop(self, list: ComponentType, pi: usize) -> Option<MadeRowProp> {
+        let def = &self.prop_defs()[pi];
         if !list.computes_entries() {
             return None;
         }
-        let def = &self.prop_defs()[pi];
         let name = def.name;
         if crate::components::values::DISPLAY_SETTINGS.contains(&name) {
             return Some(match list.prop_index(name) {
@@ -2428,6 +2527,22 @@ impl ComponentType {
             PropFrom::Hold | PropFrom::Anchor { .. } => Some(MadeRowProp::Const(def.default)),
             _ => None,
         }
+    }
+
+    /// Whether its list is of points it computes from others, which no
+    /// reader moves (an `<intersection>`'s).
+    fn computes_points(self) -> bool {
+        self.list().is_some_and(|list| {
+            !list.interactive
+                && matches!(
+                    list.points,
+                    ListPoints::Given {
+                        attribute: None,
+                        entry: EntryKind::Point,
+                        ..
+                    }
+                )
+        })
     }
 
     /// Whether the entries of a list of this type are an operator's
@@ -2634,6 +2749,13 @@ impl ComponentType {
         !self.is_defined_not_shown() && self.def().machinery != Some(Machinery::OverIterations)
     }
 
+    /// Whether a `<collect>` gathers from it, in a setup, in place of the
+    /// value right after that setup, which is written of what it holds (a
+    /// `<_parts>`).
+    pub fn gathered_as_parts(self) -> bool {
+        self == ComponentType::Parts
+    }
+
     /// Whether what it holds is defined there and shown only elsewhere (a
     /// `<setup>`): it takes no number among what is shown (PROPERTIES-2.4).
     pub fn is_defined_not_shown(self) -> bool {
@@ -2755,6 +2877,12 @@ impl ComponentType {
         self.prop_defs().get(pi)?.expr
     }
 
+    /// The prop of the expression its value stands for, if it has one.
+    pub(crate) fn expression_prop(self) -> Option<usize> {
+        let value = self.expr_of(self.prop_index(self.default_prop()?)?)?;
+        Some(usize::from(value.at))
+    }
+
     /// The expression a box of a grid stands for (ADR 0045): the prop its
     /// default prop stands for, or the default prop itself.
     /// With `immediate`, what is being typed in it (#5820).
@@ -2790,6 +2918,16 @@ impl ComponentType {
                     | ComponentType::Slider
                     | ComponentType::ItemSlider
                     | ComponentType::TextSlider
+            )
+    }
+
+    /// [`Self::is_input`], or an input whose value is a set or a diagram:
+    /// what a tag that reads its children can't read (REFERENCES-1.11).
+    pub fn is_shown_input(self) -> bool {
+        self.is_input()
+            || matches!(
+                self,
+                ComponentType::SubsetOfRealsInput | ComponentType::OrbitalDiagramInput
             )
     }
 
@@ -2944,7 +3082,12 @@ impl ComponentType {
     /// Whether a `<function>` written in an element of the type is its
     /// graph's, or one of its coordinates.
     pub fn draws_functions_written_in_it(self) -> bool {
-        matches!(self, ComponentType::Curve | ComponentType::EquilibriumCurve)
+        matches!(
+            self,
+            ComponentType::Curve
+                | ComponentType::CurveThroughLive
+                | ComponentType::EquilibriumCurve
+        )
     }
 
     /// Whether an element of the type is `holder`'s to read: `holder` owns
@@ -3105,6 +3248,20 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
+/// Whether attribute `attr` of `<tag>` is one that is true or false, or one
+/// of words.
+pub(crate) fn attr_is_setting(tag: &str, attr: &str) -> bool {
+    attr_is_boolean(tag, attr)
+        || attr.eq_ignore_ascii_case("addControls")
+        // Bound to nothing then (INTERACTION-1.1).
+        || (attr.eq_ignore_ascii_case("bindValueTo")
+            && matches!(tag, "mathInput" | "textInput" | "booleanInput"))
+        || ComponentType::from_tag(tag).is_some_and(|ty| {
+            (ty.prop_defs().iter())
+                .any(|d| d.choices.is_some() && d.attr_name().eq_ignore_ascii_case(attr))
+        })
+}
+
 /// Whether attribute `attr` of a `<tag>` takes true or false.
 pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
     use crate::compile::api::ValueKind as K;
@@ -3116,7 +3273,11 @@ pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
         // One echoed as its own name has no definition here (a text's
         // `draggable`).
         let kind = ty.prop_type(def.map_or(attr, |d| d.name));
-        matches!(kind, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean))
+        // A literal flag is one whatever a prop of its name holds (a math
+        // input's `list`, where `$mi.list` is the list of its maths).
+        ty.def().attributes.iter().any(|a| {
+            matches!(a.kind, AttrKind::LiteralFlag) && crate::dast::same_attr(attr, a.name)
+        }) || matches!(kind, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean))
     })
 }
 
@@ -3146,10 +3307,15 @@ pub(crate) fn attr_is_read(tag: &str, attr: &str) -> bool {
 }
 
 /// Whether a component of type `ty` is one a graph has no place for, a
-/// paragraph or a division: it isn't drawn there, with a warning at the
-/// graph (graph.children, #4061).
+/// paragraph or a division (graph.children, #4061).
 pub(crate) fn has_no_place_in_a_graph(ty: ComponentType) -> bool {
     matches!(ty.tag(), "p" | "div") || ty.def().list_item == Some(ListItemRole::Section)
+}
+
+/// Whether a graph doesn't draw a component of type `ty` written in it: a
+/// paragraph, a division, or DoenetML shown as text (graph.children).
+pub(crate) fn not_drawn_in_a_graph(ty: ComponentType) -> bool {
+    has_no_place_in_a_graph(ty) || ty.def().flags.shows_source
 }
 
 /// Whether attribute `attr` of a `<tag>` is a boolean one read by its
@@ -3159,8 +3325,10 @@ pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
     !attr.eq_ignore_ascii_case("hide")
         && ComponentType::from_tag(tag).is_some_and(|ty| {
             ty.def().attributes.iter().any(|a| {
-                matches!(a.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-                    && crate::dast::same_attr(attr, a.name)
+                matches!(
+                    a.kind,
+                    AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+                ) && crate::dast::same_attr(attr, a.name)
             })
         })
 }
@@ -3188,6 +3356,9 @@ pub(crate) fn attr_takes_text_or_list(tag: &str, attr: &str) -> bool {
                         a.kind,
                         AttrKind::Content | AttrKind::Entries | AttrKind::Scalars
                     )
+                    // What an `<indexOf>` looks for may be of any type.
+                    || a.name == "target" && matches!(a.kind, AttrKind::Scalar)
+                        && crate::dast::same_attr(attr, a.name)
             })
     })
 }
@@ -3203,6 +3374,10 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
     };
+    // An input bound to nothing (INTERACTION-1.1, #5970).
+    if quoted && attr.eq_ignore_ascii_case("bindValueTo") && ty.is_input() {
+        return true;
+    }
     // A style's number and its settings, on what they style (#4229) and in
     // the style's own definition (#4199). A palette's name reads its own.
     if attr.eq_ignore_ascii_case("styleNumber")
@@ -3216,7 +3391,11 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         && (attr.eq_ignore_ascii_case("isResponse")
             || attr.eq_ignore_ascii_case("convertBoolean")
             || attr.eq_ignore_ascii_case("hide")
+            // A number of no prop, as the tag is never a component (#5697).
+            || (ty == ComponentType::AttractToAngles && attr.eq_ignore_ascii_case("threshold"))
             || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
+            // Bare it is a medium grid; empty, none is asked for (#5656).
+            || (ty == ComponentType::Graph && attr.eq_ignore_ascii_case("grid"))
             // The one set or diagram it starts with, unlike a text or a
             // math input's, which an empty one is a value of (#5755).
             || (matches!(
@@ -3252,6 +3431,14 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         return matches!(t.value_kind(), Some(K::Number))
             || (quoted && t.value_kind() == Some(K::Boolean));
     }
+    // How many of its items a list shows (`maxNumber=""`, #4379): read from
+    // a value, or a number alone on a `<list>` before it is settled.
+    if (ty.def().attributes.iter()).any(|a| {
+        a.name.eq_ignore_ascii_case(attr)
+            && (matches!(a.kind, AttrKind::Limit) || a.name == "maxNumber")
+    }) {
+        return true;
+    }
     // A random selection's count and the range it selects from, numbers
     // it reads at load: written empty, read as not written, with a
     // warning at it (DIAGNOSTICS-2.8, #5400).
@@ -3283,19 +3470,15 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         Some(_) => return false,
         None => match ty.combined_names().find(|n| n.eq_ignore_ascii_case(attr)) {
             Some(n) => n,
-            // One another prop's name stands for (a regular polygon's
-            // `radius`, its circumradius, #4169).
-            None => match (ty.def().attributes.iter())
-                .any(|a| a.name.eq_ignore_ascii_case(attr))
-                .then(|| {
-                    ty.alternate_names()
-                        .find(|(from, _)| from.eq_ignore_ascii_case(attr))
-                })
-                .flatten()
-            {
-                Some((_, to)) => to,
-                None => return false,
-            },
+            // One no prop shows as it is written: a number all the same
+            // (a regular polygon's `radius`, #4169). An `<indexOf>`'s targets
+            // are a list, which an empty one is of none (indexOf.targets).
+            None => {
+                return !attr.eq_ignore_ascii_case("target")
+                    && ty.def().attributes.iter().any(|a| {
+                        a.name.eq_ignore_ascii_case(attr) && matches!(a.kind, AttrKind::Scalar)
+                    });
+            }
         },
     };
     match ty.prop_type(name) {
@@ -3828,7 +4011,7 @@ mod tests {
         // catalog message takes a list (CORE-REQUESTS row 153).
         // `written_as_value` and `notation_math`: an `<m>` written in a
         // math or a list of maths is read as its math (#3163).
-        // `names_group_kept`: a shuffle keeps a group of several
+        // `keeps_item_whole`: a shuffle keeps a group of several
         // whole, one operand (#3163).
         // `group_of_several`: a group of several written with text and
         // elements alone is its content in a text or a boolean (#3015).
@@ -4252,7 +4435,7 @@ mod tests {
         // written while that shows nothing (#5716).
         // `word_shown`: an attribute of words that names a conditional reads
         // the word its case shows (#5713).
-        // `empty_with_no_case`: a `<text>` of a conditional that shows no case
+        // `or_with_no_case`: a `<text>` of a conditional that shows no case
         // is empty, not a blank (VALUES-1.7).
         // `placed_lines` and `placed_entries`: a matrix's rows and columns
         // are placed through a group, a select or a conditional (#5381).
@@ -4265,10 +4448,10 @@ mod tests {
         // `child_subject` and `warn_at_child_about`: a curve's label that
         // PreFigure leaves out is a warning at the `<label>`, named by the
         // curve (#5666).
-        // `shows_a_property_directly`: a graph keeps where its values are
+        // `keeps_a_value_s_place`: a graph keeps where its values are
         // drawn only when a reference makes one in it (#2934).
-        // `warn_content_needed` and `ref_formula_outputs`: a tag given less
-        // than it needs, and a field's function by reference (#5461, #5466).
+        // `warn_content_needed`: a tag given less than it needs (#5461).
+        // `ref_plain_math`: a `<math>` in a function's formula (#4843).
         // `called_by_an_action`: a component an action calls can change though
         // no graph draws it (#5341).
         // `half_expression`: an operand that is half an expression keeps its
@@ -4307,14 +4490,24 @@ mod tests {
         // helper of one tag that needs nothing private of `PlanCtx` is a
         // function in that tag's file instead. Don't raise the limit: raising
         // it is the maintainer's decision, which the tip-health stream asks
-        // for.
-        const PLAN_CTX_METHODS: usize = 448;
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
-        let text = std::fs::read_to_string(path).unwrap();
-        let n = text
-            .lines()
-            .filter(|l| l.starts_with(concat!("    pub(crate) ", "fn ")))
-            .count();
+        // for. On 2027-01-01 the maintainer set it to 500, counting `ctx.rs`
+        // and the files of `ctx/` together: a method moved there counts too.
+        const PLAN_CTX_METHODS: usize = 500;
+        let plan = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan");
+        let mut paths = vec![plan.join("ctx.rs"), plan.join("ctx")];
+        let mut n = 0;
+        while let Some(path) = paths.pop() {
+            if path.is_dir() {
+                let entries = std::fs::read_dir(path).unwrap();
+                paths.extend(entries.map(|e| e.unwrap().path()));
+                continue;
+            }
+            n += std::fs::read_to_string(path)
+                .unwrap()
+                .lines()
+                .filter(|l| l.starts_with(concat!("    pub(crate) ", "fn ")))
+                .count();
+        }
         assert!(
             n <= PLAN_CTX_METHODS,
             "`PlanCtx` has {n} methods for planners, over the limit of {PLAN_CTX_METHODS}. \

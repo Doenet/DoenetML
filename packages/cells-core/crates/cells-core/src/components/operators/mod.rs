@@ -57,8 +57,8 @@ pub(crate) mod split;
 pub(crate) mod substitute;
 
 use crate::compile::api::{
-    Arg, ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren,
-    ValueKind, Wire,
+    Arg, ChildValue, ElemWiring, GivenId, ListEntry, ListPiece, PieceFrag, PlanCtx, Port, Source,
+    Token, ValueChildren, ValueKind, Wire,
 };
 use crate::error::{Error, Result};
 use crate::limits::MAX_VEC_IN;
@@ -146,6 +146,11 @@ pub(crate) fn operands_up_to(
             ctx.component_type().tag(),
             max
         )));
+    }
+    for piece in &pieces {
+        if let (ListEntry::Ref(p), false) = (piece, matches!(kind, PieceKind::Boolean)) {
+            ctx.refuse_label_item(*p)?;
+        }
     }
     pieces
         .into_iter()
@@ -244,6 +249,48 @@ pub(crate) fn operands_up_to(
             Ok(wiring.hidden_wire(wire))
         })
         .collect()
+}
+
+/// A piece of booleans, one of text that compares or negates (`1 < 2`,
+/// `!true`) as the math text it is, read as a condition ([`conditions`]).
+pub(crate) fn condition_piece(piece: ListPiece) -> ListPiece {
+    match piece {
+        ListPiece::Text(text)
+            if text.contains(char::is_alphanumeric)
+                && text.contains(['<', '>', '=', '≠', '≤', '≥', '!']) =>
+        {
+            ListPiece::Math(vec![PieceFrag::Text(text)])
+        }
+        other => other,
+    }
+}
+
+/// The condition each piece of `pieces` written as math text is (`$x = 3`,
+/// LISTS-1.6, #4726), as in a `<boolean>`, in a hidden port of `wiring`.
+pub(crate) fn conditions(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[ListPiece],
+) -> Result<Vec<Port>> {
+    let mut out = Vec::new();
+    for piece in pieces {
+        let ListPiece::Math(frags) = piece else {
+            continue;
+        };
+        let mut toks = Vec::new();
+        for frag in frags {
+            match frag {
+                PieceFrag::Text(text) => crate::compile::ir::expr::tokenize(text, &mut toks)
+                    .map_err(|reason| Error::BadMath {
+                        text: text.clone(),
+                        reason,
+                    })?,
+                PieceFrag::Ref(p) => toks.push(Token::Cell(*p)),
+            }
+        }
+        out.push(ctx.condition_of_tokens(&toks, wiring)?);
+    }
+    Ok(out)
 }
 
 /// The most operands [`reduce`] reduces: a chunk of them per input of
@@ -471,26 +518,20 @@ pub(crate) mod abs {
             // Whether its value is compared in any order, as a `<math>`'s: as
             // written, else a sole reference child's (ADR 0104).
             unordered: display,
-            // What a full simplify of its value assumes, as written, else
-            // the blank, as a `<math>`'s (ADR 0102); made only where read.
-            assumptions: by_planner { derived, expr_of: assumptions },
             ..anchor
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
-            renderMode: Choice(&["inline", "display"]),
+            renderMode: ChoiceOrRef(&["inline", "display"]),
             unordered: Flag(false),
             // How its text is read, as a `<math>`'s (ADR 0083, 0104).
             format: Text,
             splitSymbols: Bool(true),
-            functionSymbols: Text,
             parseScientificNotation: Bool(false),
             // Done to its value after the operator, as a `<math>`'s: a
             // simplify one of its levels (ADR 0095).
             simplify: Text,
-            expand: On,
-            // What a full simplify of its value assumes (ADR 0102).
-            assumptions: Math,
+            expand: OnOrRef,
             // Its value's tuples made vectors, its pairs intervals, after
             // the operator, as the current core's (#2866).
             createVectors: On,
@@ -521,17 +562,11 @@ pub(crate) mod abs {
             [at.operand, at.expr],
             |x| Wire::computed(op, vec![x]),
             Some(post.then(simplify, attrs.expand)),
-            over_math::Assume {
-                assumptions: attrs.assumptions.as_deref(),
-                full: simplify == crate::program::Simplify::Full,
-                expand: attrs.expand,
-            },
-            |w, [operand, expr, value, assumptions]| {
+            |w, [operand, expr, value]| {
                 w.set_planned(Planned {
                     operand,
                     expr,
                     value,
-                    assumptions,
                 })
             },
         )
@@ -575,27 +610,21 @@ pub(crate) mod set_small_to_zero {
             // written, else a sole reference child's (ADR 0104).
             unordered: display,
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
-            // What a full simplify of its value assumes, as written, else
-            // the blank, as a `<math>`'s (ADR 0102); made only where read.
-            assumptions: by_planner { derived, expr_of: assumptions },
             ..anchor
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
-            renderMode: Choice(&["inline", "display"]),
+            renderMode: ChoiceOrRef(&["inline", "display"]),
             unordered: Flag(false),
             // How its text is read, as a `<math>`'s (ADR 0083, 0104).
             format: Text,
             splitSymbols: Bool(true),
-            functionSymbols: Text,
             parseScientificNotation: Bool(false),
             // Done to its value after the operator, as a `<math>`'s: a
             // simplify one of its levels (ADR 0095).
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             threshold: Scalar,
-            // What a full simplify of its value assumes (ADR 0102).
-            assumptions: Math,
             // Its value's tuples made vectors, its pairs intervals, after
             // the operator, as the current core's (#2866).
             createVectors: On,
@@ -627,18 +656,12 @@ pub(crate) mod set_small_to_zero {
             [at.operand, at.expr],
             |x| Wire::computed(OpSpec::SmallToZero, vec![x, at.threshold]),
             post.map(|p| p.then(simplify, attrs.expand)),
-            over_math::Assume {
-                assumptions: attrs.assumptions.as_deref(),
-                full: simplify == crate::program::Simplify::Full,
-                expand: attrs.expand,
-            },
-            |w, [operand, expr, value, assumptions]| {
+            |w, [operand, expr, value]| {
                 w.set_planned(Planned {
                     operand,
                     expr,
                     threshold,
                     value,
-                    assumptions,
                 })
             },
         )
@@ -664,7 +687,6 @@ pub(crate) mod wrap_number_periodic {
             // current core's (a math there, #2866).
             asMath: computed(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: false, symbolic: false }), [value]) { private },
             // Attributes read back as the current core shows them (ADR 0124).
-            format: echo_choice(&["text", "latex"]),
             simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             expand: echo("false"),
             renderMode: echo_choice(&["inline", "display"]),
@@ -687,19 +709,17 @@ pub(crate) mod wrap_number_periodic {
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
-            renderMode: Choice(&["inline", "display"]),
+            renderMode: ChoiceOrRef(&["inline", "display"]),
             unordered: Flag(false),
             // How its text is read, as a `<math>`'s (ADR 0104):
             // `parseScientificNotation` reads `1E3` as one number. The
             // others change no number (a symbol in it is NaN however it
             // is read): accepted and read back, as the current core's
-            // (#2866). `format="latex"` reads its text as LaTeX.
-            format: Text,
+            // (#2866).
             parseScientificNotation: Bool(false),
             splitSymbols: Bool(true),
-            functionSymbols: Text,
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             createVectors: On,
             createIntervals: On,
         }

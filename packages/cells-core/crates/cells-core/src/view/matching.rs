@@ -128,8 +128,17 @@ pub(crate) fn shown_children<'d>(r: &mut Reader<'d>, c: CompIdx) -> Vec<Child<'d
     s.premises
         .into_iter()
         .chain(s.responses)
+        .filter(|&k| !item_hidden(r, c, k))
         .map(Child::Component)
         .collect()
+}
+
+/// Whether item `k` of `c` is hidden, by its own `hide` or that of a
+/// `<pile>` it is in.
+fn item_hidden(r: &mut Reader<'_>, c: CompIdx, k: CompIdx) -> bool {
+    let doc = r.doc;
+    std::iter::successors(Some(k), |&x| doc.parent(x).filter(|&p| p != c))
+        .any(|x| hidden_by_hide(r, x))
 }
 
 pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -144,7 +153,7 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         let mut indices = Vec::with_capacity(items.len());
         let mut active = Vec::new();
         for (slot, &k) in items.iter().enumerate() {
-            if hidden_by_hide(r, k) {
+            if item_hidden(r, c, k) {
                 indices.push(-1);
             } else {
                 indices.push(next);
@@ -159,15 +168,7 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Each item's text with its white space collapsed to single spaces and
     // trimmed, as the current core's `clean`.
     let text = |r: &mut Reader<'_>, items: &[CompIdx]| -> Vec<String> {
-        items
-            .iter()
-            .map(|&k| {
-                slot_text(r.doc, k)
-                    .split_whitespace()
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .collect()
+        items.iter().map(|&k| item_text(r.doc, k)).collect()
     };
     let premise_texts = text(r, &s.premises);
     let response_texts = text(r, &s.responses);
@@ -324,6 +325,14 @@ fn check_work(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     for name in ["forceFullCheckWorkButton", "forceSmallCheckWorkButton"] {
         out.insert(name.into(), flag(doc, c, name).into());
     }
+}
+
+/// [`slot_text`], its white space collapsed to single spaces and trimmed.
+pub(super) fn item_text(doc: &crate::document::Document, k: CompIdx) -> String {
+    slot_text(doc, k)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// An item's text as its slot names it: its text, an `<m>` among its

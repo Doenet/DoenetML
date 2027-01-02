@@ -1752,12 +1752,6 @@ expectedFailures:
             - 'after the load: no warning at "grid=\"$t\""'
             - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"\"/>"'
             - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"$t\"/>"'
-    cells:
-        ref: "#5656"
-        reason: "an empty grid is a medium one, with no warning"
-        fails:
-            - "after the load: renders g1: grid"
-            - 'after the load: no warning at "grid=\"\""'
 ```
 
 ```yaml case
@@ -2148,11 +2142,6 @@ expectedFailures:
         fails:
             - 'after the load: renders g: width'
             - 'after the load: unexpected warning doenet-w0219 at "width=\"0.5em\""'
-    cells:
-        ref: "#4020"
-        reason: "it is drawn at the default width"
-        fails:
-            - 'after the load: renders g: width'
 ```
 
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up
@@ -2599,14 +2588,6 @@ doenetML: |
 expect:
     shows: "[graph: math] [graph: math]"
     renders: { g: { kind: prefigure, draws: [{ kind: text, at: [0, 0] }] } }
-expectedFailures:
-    cells:
-        ref: "#5979"
-        reason: "another point is drawn"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: renders g: draws[1].kind is'
-            - 'after the load: renders g: draws[1].at is'
 ```
 
 ```yaml case
@@ -5230,11 +5211,6 @@ expect:
         - { level: warning, marks: 'renderer="doenet"' }
 expectedFailures:
     js:
-        ref: "#5651"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "renderer=\"doenet\""'
-    cells:
         ref: "#5651"
         reason: "no warning"
         fails:

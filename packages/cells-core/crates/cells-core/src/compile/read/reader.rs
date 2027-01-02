@@ -80,11 +80,20 @@ pub(in crate::compile) struct Arenas {
     /// written with, by node: each an error where nothing changes the math
     /// (DIAGNOSTICS-2.7, #5341).
     pub(in crate::compile) past_written: crate::fx::HashSet<NodeId>,
+    /// The references whose last index a value gives (`$l[1][$n]`), by
+    /// node, with how many entries what it indexes is written with, and
+    /// whether that is a math named whole, which something may change: past
+    /// them, where the load fixes the index, a warning (DIAGNOSTICS-2.2,
+    /// #5214).
+    pub(in crate::compile) written_ends: HashMap<NodeId, (usize, bool)>,
     /// The references that are the whole of a `credit`, by node, with the
     /// element it is written on, and whether it names a text (#5410).
     pub(in crate::compile) credit_refs: HashMap<NodeId, (NodeId, bool)>,
     /// Those of them an earlier compile found nothing gives an entry.
     pub(in crate::compile) never_given: crate::fx::HashSet<NodeId>,
+    /// The maths that arithmetic over pairs read as pairs, whose value may
+    /// be one or none, in the order read (`(1,2)+$i`, #5868).
+    pub(in crate::compile) read_as_pairs: Vec<RefId>,
     /// The elements an action calls (`<callAction target="$P">`), by node:
     /// NONE for one no reference shows (#5341).
     pub(in crate::compile) called: crate::fx::HashSet<NodeId>,
@@ -200,8 +209,9 @@ pub(in crate::compile) struct Arenas {
     /// props through a choice's interface, never through a stand-in.
     pub(in crate::compile) evaluated: bool,
     /// Whether the reference names what its element waits on
-    /// (`triggerWith="$a"`): an action named in every case is no stand-in
-    /// there, but each case's (#3163).
+    /// (`triggerWith="$a"`), acts on (a `<callAction>`'s `target`) or leads
+    /// to (`<ref to="$a">`): what is named in every case is no stand-in
+    /// there, but each case's (#3163, #3840, #5973).
     pub(in crate::compile) waited_on: bool,
     /// The functions an evaluation names, each read by its props alone: the
     /// plan of the whole one makes no stand-in for it (ADR 0143).
@@ -369,9 +379,11 @@ impl<'a> Reader<'a> {
 
     /// The attribute of the component shown that `p` names
     /// ([`Self::attrs_of_cases`]), as `e` has it: a copy's own value, which
-    /// starts there.
+    /// starts there, where no reference gives it.
     pub(in crate::compile) fn shown_attr(&self, t: TemplateId, e: ElemId, p: RefId) -> Source {
-        match self.outlined(t).elems[e.index()].copy.unlinked() {
+        let own = self.outlined(t).elems[e.index()].copy.unlinked()
+            && !self.settled.attrs_by_reference.contains(&p);
+        match own {
             true => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, Sel::Whole)))),
             false => Source::reference(p),
         }
@@ -538,6 +550,27 @@ impl<'a> SourceReader<'a> {
         r: ElemId,
     ) -> Option<&'a [RefId]> {
         self.settled.entry_responses.get(&(t, r)).map(Vec::as_slice)
+    }
+
+    /// How many choices choice input `x` of template `t`, one selecting
+    /// several, has, where the document reads what an answer records
+    /// by name: its response keeps the text of each chosen as an entry of
+    /// its own (`$a.submittedResponses.ci[2]`, #3706).
+    pub(in crate::compile) fn recorded_choices(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        x: ElemId,
+    ) -> Option<usize> {
+        let read = ["submittedResponses", "currentResponses"];
+        if !read.iter().any(|name| self.dast.mentions_part(name)) || !self.chooses_several(ar, t, x)
+        {
+            return None;
+        }
+        let choice =
+            |&k: &ElemId| (self.outlined(t).elems[k.index()].component_type).plays(Role::Choice);
+        let n = self.elem_children(t, x).into_iter().filter(choice).count();
+        (1..=crate::limits::MAX_VEC_IN).contains(&n).then_some(n)
     }
 
     /// The references to a spreadsheet's places read as points that list

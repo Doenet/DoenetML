@@ -66,11 +66,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected info doenet-i0053 at "<number><intComma>12345</intComma></number>"'
-    cells:
-        ref: "#4652"
-        reason: "the number reads the text with its commas, so it has no value"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### intComma.language: the grouping follows the document's language

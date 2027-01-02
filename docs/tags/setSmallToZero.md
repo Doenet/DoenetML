@@ -46,12 +46,6 @@ name: a term that becomes 0 is dropped
 doenetML: |
     <p><setSmallToZero threshold="0.1">0.05 x + 0.2</setSmallToZero>; <setSmallToZero>x + 10^(-20) y + 3</setSmallToZero></p>
 expect: { shows: "0.2; x + 3" }
-expectedFailures:
-    cells:
-        ref: "#5248"
-        reason: "the term stays, as 0 x"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

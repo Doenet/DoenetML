@@ -8,3 +8,4 @@ follows its operands: cells 35 · essential 7 · constant 12 · instrs 16 · com
 which statistics show: the default, a selection unioned, in order: cells 60 · essential 0 · constant 60 · instrs 0 · components 5
 its statistics to display read back: cells 39 · essential 0 · constant 39 · instrs 0 · components 4
 a name that is no statistic is an error at the attribute: cells 49 · essential 0 · constant 49 · instrs 0 · components 5
+the sum and the count of no numbers are 0: cells 33 · essential 0 · constant 33 · instrs 0 · components 3

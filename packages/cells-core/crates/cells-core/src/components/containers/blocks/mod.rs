@@ -338,7 +338,7 @@ pub(crate) mod proof {
         }
         attributes {
             // The digits its credit shows where a reference reads it.
-            displayDigitsForCreditAchieved: Text,
+            displayDigitsForCreditAchieved: Written,
             collapsible: Flag(true),
             startOpen: Flag(false),
             // Which words its untitled heading shows (ADR 0058), and the

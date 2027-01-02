@@ -305,8 +305,8 @@ A `numToSelect` that is no literal is held in a list of 32 (`MAX_PICKS`)
 until the check finds that it can be more: the element is then compiled
 again (`LiveNeeds`) to hold the most it can be, up to the 255 one draw makes
 (`DRAWS_AT_ONCE`), past which it is an error as before. One an index with no
-end gives (`numToSelect="$i"` in a repeat an input lengthens) holds 255. Not
-done: an iteration that selects more, the 256th here, shows blanks.
+end gives (`numToSelect="$i"` in a repeat an input lengthens) holds 255, and a
+change to an iteration that selects more, the 256th here, is refused.
 
 Whether such a selection can always be made is told by how its parameters
 differ (`Constants::surely_holds`, CHOICES-2.5, #5395): each a sum of the

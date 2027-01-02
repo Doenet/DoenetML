@@ -347,6 +347,15 @@ fn fit_tags(have: ComponentType, want: ComponentType) -> Fit {
     }
 }
 
+/// What a collect gathers: what a component of it is taken for
+/// ([`ComponentType::gathered_by`]), and with `numbers` a math only while its
+/// value is a number (VALUES-1.8).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Wanted {
+    pub ty: ComponentType,
+    pub numbers: bool,
+}
+
 impl ComponentType {
     /// The row an entry of this list type is made as, from `row`, the
     /// one its entry's cell gives: a number entry of a list its type
@@ -358,19 +367,99 @@ impl ComponentType {
             && matches!(self.type_decl(), TypeDecl::ListOf(ComponentType::Math))
     }
 
-    /// Whether a component of this type is a math an entry of a list, or a
-    /// reference, shows, where a `<collect>` gathers `wanted`, a `<math>`
-    /// (`collect.list-entries`, #3849).
-    pub fn gathered_as_math(self, wanted: ComponentType) -> bool {
-        wanted == ComponentType::Math && self.plays(crate::components::Role::MathValue)
+    /// The value type a `<collect>` takes a component of this type for: a
+    /// math, a number, a text or a boolean, one written as such or computed
+    /// (a `<sum>`, an `<and>`; `collect.component-type`). None for an
+    /// object, a list, or a value with a type of its own (an interval).
+    fn gathered_value(self) -> Option<ComponentType> {
+        use ComponentType::*;
+        if self.plays(crate::components::Role::MathValue) {
+            return Some(Math);
+        }
+        if matches!(
+            self,
+            Matrix | Interval | SubsetOfReals | Coords | When | RightHandSide | ComponentSize
+        ) || self.typing()?.kind != TypeKind::Value
+        {
+            return None;
+        }
+        let all = supertypes(self);
+        [Number, Math, Text, Boolean]
+            .into_iter()
+            .find(|ty| all.contains(ty))
     }
 
     /// Whether a `<collect>` of `wanted` gathers a component of this type:
-    /// one of the tag, a math as [`Self::gathered_as_math`] says, or one of
-    /// a tag built on it, an object that declares it is one (a
-    /// `<triangle>` is a `<polygon>`, `collect.component-type`, #3846).
+    /// one of the tag, a value of its type ([`Self::gathered_value`]), every
+    /// number being a math, or one of a tag built on it, an object that
+    /// declares it is one (a `<triangle>` is a `<polygon>`,
+    /// `collect.component-type`, #3846).
     pub fn gathered_by(self, wanted: ComponentType) -> bool {
-        self == wanted || self.gathered_as_math(wanted) || self.built_on(wanted)
+        self == wanted
+            || self.built_on(wanted)
+            || matches!(
+                wanted,
+                ComponentType::Math | ComponentType::Text | ComponentType::Boolean
+            ) && self
+                .gathered_value()
+                .is_some_and(|v| v == wanted || is_a(v, wanted))
+    }
+
+    /// What a collect of `componentType` this type gathers, and what its
+    /// items are: a collect of numbers, maths while they are numbers. None
+    /// for an integer, which is a number, no type of its own (VALUES-1.8).
+    pub(crate) fn wanted_by_collect(self) -> Option<Wanted> {
+        let numbers = self == ComponentType::Number;
+        (self != ComponentType::Integer).then_some(Wanted {
+            ty: if numbers { ComponentType::Math } else { self },
+            numbers,
+        })
+    }
+
+    /// Whether the source says a written component of this type is one a
+    /// collect of `wanted` gathers: a number is a math, and whether a math
+    /// is a number its value says (VALUES-1.8).
+    pub(crate) fn surely_gathered_by(self, wanted: Wanted) -> bool {
+        match self {
+            ComponentType::Math if wanted.numbers => false,
+            ComponentType::Number | ComponentType::Integer => {
+                matches!(wanted.ty, ComponentType::Math | ComponentType::Number)
+            }
+            _ => self == wanted.ty || self.built_on(wanted.ty),
+        }
+    }
+
+    /// The `type`s of a list whose entries a collect of this type gathers:
+    /// numbers are maths too (VALUES-1.8).
+    pub(crate) fn list_types_gathered(self) -> impl Iterator<Item = &'static str> {
+        [self.tag()]
+            .into_iter()
+            .chain((self == ComponentType::Math).then_some("number"))
+    }
+
+    /// Whether a component of this type is a number whatever its value is,
+    /// which a collect of numbers always gathers (VALUES-1.8).
+    pub fn is_always_number(self) -> bool {
+        self.gathered_value() == Some(ComponentType::Number)
+    }
+
+    /// What a collect of numbers gathers where nothing it may gather is a
+    /// math.
+    pub(crate) const NUMBER_GATHERED: ComponentType = ComponentType::Number;
+
+    /// Of what a collect of numbers may gather of a component of this type,
+    /// whether it is a number whatever its value; None for a type it gathers
+    /// nothing of.
+    pub(crate) fn gathered_surely_a_number(self) -> Option<bool> {
+        // A list may be of maths.
+        if self.lists_entries()
+            || self.entry_row().is_some()
+            || crate::components::values::list::is_list(self)
+        {
+            return Some(false);
+        }
+        self.gathered_by(ComponentType::Math)
+            .then(|| self.is_always_number())
     }
 
     /// Whether a `<collect>` of `wanted` gathers a `<p>` for each item of a
@@ -394,12 +483,10 @@ impl ComponentType {
             && supertypes(self).contains(&base)
     }
 
-    /// Whether the made rows of a list of this type are maths a `<collect>`
-    /// of `wanted` gathers ([`Self::gathered_as_math`]).
+    /// Whether the made rows of a list of this type are values a `<collect>`
+    /// of maths gathers, each made a `<math>` ([`Self::gathered_by`]).
     pub fn rows_gathered_as_math(self, wanted: ComponentType) -> bool {
-        self.entry_row().is_some_and(|row| {
-            row.gathered_as_math(wanted) || (wanted == ComponentType::Math && self.row_as_math(row))
-        })
+        wanted == ComponentType::Math && self.entry_row().is_some_and(|row| row.gathered_by(wanted))
     }
 
     /// The positions of a math type's `expr` and of the `value` that
@@ -593,6 +680,7 @@ impl ComponentType {
             OverValueVectorList => Presents(VectorList),
             PolylineOverIterations => Presents(Polyline),
             PolygonOverIterations => Presents(Polygon),
+            CurveThroughLive => Presents(Curve),
             PointListOverIterations => Presents(PointList),
             BoundMatrixInput => Presents(MatrixInput),
             StructuralSequence | StructuralLetterSequence | StructuralMathSequence => {
@@ -616,8 +704,9 @@ impl ComponentType {
             // A label has its text to show (REFERENCES-2.2), as a short
             // description does (#2866), and a title read as a prop of what it
             // titles (`$h.title`, REFERENCES-1.7), and an axis label read as
-            // its graph's (`$g.xLabel`, #3000).
-            Label | ShortDescription | Title | AxisLabel => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // its graph's (`$g.xLabel`, #3000), and a `<displayDoenetML>` the
+            // DoenetML it shows (#5594).
+            Label | ShortDescription | Title | AxisLabel | DisplayDoenetML => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
                 ty: Text,
             })),
@@ -662,6 +751,7 @@ impl ComponentType {
             | Error
             | Hint
             | Setup
+            | Parts
             | LooseOption
             | StyleDefinition
             | StylePalette
@@ -738,8 +828,6 @@ impl ComponentType {
             // Placeholder text, content: its items are `<text>`s, but
             // like a repeat's they are no list's entries (ADR 0119).
             | Lorem => TypeDecl::Named(Typing::of(Content)),
-            // markup-text group: a value of text (ADR 0119).
-            DisplayDoenetML => value(&[Text]),
             ComponentSize => value(&[Number]),
 
             // parsons group
@@ -816,6 +904,16 @@ impl ComponentType {
         }
     }
 
+    /// Whether an input of this type is a response of a value it records at
+    /// a submission, not of a response kind (a `<parsons>`'s solution order,
+    /// `valueToRecordOnSubmit`, #5244).
+    pub(crate) fn records_on_submit(self) -> bool {
+        self.response().is_none()
+            && self
+                .resolve_prop(self.canonical_prop("valueToRecordOnSubmit"))
+                .is_some()
+    }
+
     /// Whether the type has no value of its own and shows its equation (a
     /// `<line>`): a math read of a bare reference to one is that equation
     /// (REFERENCES-2.2).
@@ -858,12 +956,24 @@ mod tests;
 /// The type of a composite whose branches may be any of `types` (ADR 0076
 /// §5): the one type every branch *is a*, if there is one. A number beside
 /// a math is a math; a point beside a vector is no type, though each
-/// converts to the other.
+/// converts to the other. A latex beside texts is a text, its LaTeX
+/// (CHOICES-1.5, #5615).
 pub fn join(types: &[ComponentType]) -> Option<ComponentType> {
+    use ComponentType as C;
     let (&first, rest) = types.split_first()?;
     supertypes(first)
         .into_iter()
         .find(|&s| rest.iter().all(|&t| is_a(t, s)))
+        .or_else(|| {
+            let all = types.iter().all(|&t| t == C::Latex || is_a(t, C::Text));
+            (all && latex_among_texts(types)).then_some(C::Text)
+        })
+}
+
+/// Whether some of `types` are a latex and some a text: one type, a text,
+/// where the latex is its LaTeX and no math (CHOICES-1.5, #5615).
+pub fn latex_among_texts(types: &[ComponentType]) -> bool {
+    types.contains(&ComponentType::Latex) && types.iter().any(|&t| is_a(t, ComponentType::Text))
 }
 
 /// The type lists of these types join at by their items, where it is no

@@ -36,6 +36,22 @@ function flushUntilStored(id, text) {
     });
 }
 
+/**
+ * Wait until the host has answered the activity's request for its saved work.
+ * Until then its input may be disabled, and is not drawn so at once, so an
+ * enabled input alone doesn't say that it takes typing (#5943).
+ */
+function waitForHostAnswer(id) {
+    cy.window().then((win) => {
+        cy.wrap(null, { timeout: 30_000 }).should(() => {
+            expect(
+                win.__hostLog.some((e) => e.startsWith(`answered:${id}:`)),
+                `the host answered ${id}: ${JSON.stringify(win.__hostLog)}`,
+            ).to.eq(true);
+        });
+    });
+}
+
 describe(
     "activity coordinator beside a host persistence layer",
     { tags: ["@group1"], retries: 1 },
@@ -49,6 +65,7 @@ describe(
             cy.visit("/coordination-persistence-page.html");
 
             assertActivityRenders("#act1", "One typed:");
+            waitForHostAnswer("act1");
             typeIntoActivity("#act1", "saved by the host");
             assertActivityRenders("#act1", "One typed: saved by the host");
             flushUntilStored("act1", "saved by the host");
@@ -69,6 +86,42 @@ describe(
             });
         });
 
+        it("restores the host's work on a page that wrongly says it has no server", () => {
+            cy.viewport(1000, 660);
+            cy.visit("/coordination-persistence-page.html");
+            assertActivityRenders("#act1", "One typed:");
+            waitForHostAnswer("act1");
+            typeIntoActivity("#act1", "saved by the host");
+            flushUntilStored("act1", "saved by the host");
+
+            // The same page with `data-no-backend`: the coordinator says at
+            // once that nothing is saved, and the host answers after it.
+            cy.intercept("/coordination-persistence-page.html*", (req) =>
+                req.continue((res) => {
+                    res.body = res.body
+                        .replace(
+                            'data-max-live-viewers="1"',
+                            'data-max-live-viewers="1" data-no-backend="true"',
+                        )
+                        .replace("__hostDelayMs = 400", "__hostDelayMs = 2000");
+                }),
+            ).as("page");
+            cy.visit("/coordination-persistence-page.html?set");
+            cy.wait("@page");
+            cy.get("script[data-no-backend]").should("exist");
+            assertActivityRenders("#act1", "One typed: saved by the host");
+            cy.window().then((win) => {
+                // Nothing was reported before the host had answered.
+                const log = win.__hostLog;
+                const answered = log.indexOf("answered:act1:state");
+                expect(answered, JSON.stringify(log)).to.be.gte(0);
+                expect(log.slice(0, answered)).not.to.include("save:act1");
+                expect(JSON.stringify(win.__hostStore().act1)).to.contain(
+                    "saved by the host",
+                );
+            });
+        });
+
         it("keeps the reader's in-session work when the host answers with older state", () => {
             cy.viewport(1000, 660);
             cy.visit("/coordination-persistence-page.html");
@@ -76,6 +129,7 @@ describe(
             assertActivityRenders("#act1", "One typed:");
 
             // Round one reaches the host's store.
+            waitForHostAnswer("act1");
             typeIntoActivity("#act1", "round one");
             assertActivityRenders("#act1", "One typed: round one");
             flushUntilStored("act1", "round one");

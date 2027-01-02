@@ -12,7 +12,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::limits::byte;
-use crate::program::{OpSpec, Post, Scan, VecOp};
+use crate::program::{OpSpec, Post, Reduction, Scan, VecOp};
 
 component! {
     /// A running reduction of its operands as a list, each tag with its own
@@ -110,6 +110,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
             Kind::Numeric => None,
             _ => Some(over_math::operand_exprs(ctx, &pieces)?),
         };
+        // A point among them is no number: its entries stay expressions.
+        let with_point = (pieces.iter()).any(|p| ctx.entry_kind(p) == Some(ValueKind::Point));
         let maths = exprs.is_some()
             && (pieces.iter()).any(|p| ctx.entry_kind(p) != Some(ValueKind::Number));
         let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
@@ -121,6 +123,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
         let mut entries: Vec<Wire> = (0..n)
             .map(|k| match &exprs {
                 None => Wire::own(numbers[k]),
+                // The least or greatest of the items so far, compared by
+                // value, exact values included, as a `<min>` or `<max>` of
+                // them is (LISTS-2.5, #4236).
+                Some(exprs)
+                    if let Some(op) = extreme(scan)
+                        && k > 0
+                        && kind == Kind::ByOperands
+                        && !with_point =>
+                {
+                    let id = ctx.operator_expr(exprs, |texts| texts[..=k].join(", "));
+                    let post = over_math::reduce_post(op, false, Post::None);
+                    let expr = wiring.hidden_wire(kind.expr(Some(id), post));
+                    Source::held_of(expr, numbers[k]).into()
+                }
                 Some(exprs) => {
                     let id = ctx.operator_expr(exprs, |texts| spelled(scan, texts, k));
                     let read = match scan {
@@ -147,11 +163,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
             let cap = ctx.live_cap();
             let mut live = live_count(&mut wiring, cap, n_pieces - cap, &counts);
             if scan == Scan::Differences {
-                // One fewer than its live operands, none for none.
-                let one = wiring.hidden(Source::constant(1.0));
-                let zero = wiring.hidden(Source::constant(0.0));
-                let less = wiring.hidden(Source::computed(OpSpec::Sub, vec![live, one]));
-                live = wiring.hidden(Source::computed(OpSpec::Max, vec![zero, less]));
+                live = one_fewer(&mut wiring, live);
             }
             // Past them nothing, not a sum of maths with a blank in it: a
             // sum of numbers is blank there already.
@@ -178,6 +190,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
         numComponents: live_len,
     });
     Ok(wiring)
+}
+
+/// One fewer than `live` operands, none for none.
+pub(super) fn one_fewer(wiring: &mut ElemWiring, live: Port) -> Port {
+    let one = wiring.hidden(Source::constant(1.0));
+    let zero = wiring.hidden(Source::constant(0.0));
+    let less = wiring.hidden(Source::computed(OpSpec::Sub, vec![live, one]));
+    wiring.hidden(Source::computed(OpSpec::Max, vec![zero, less]))
+}
+
+/// The reduction each entry of `scan` is of the items so far, where it is
+/// one of them.
+fn extreme(scan: Scan) -> Option<Reduction> {
+    match scan {
+        Scan::Min => Some(Reduction::Min),
+        Scan::Max => Some(Reduction::Max),
+        _ => None,
+    }
 }
 
 /// Entry `k` of `scan` over operands spelled `texts`, as the current core

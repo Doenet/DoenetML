@@ -36,7 +36,7 @@ component! {
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         showCoordsWhenDragging: echo("true"),
         hideOffGraphIndicator: echo("false"),
-        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true=both", "false=none"]),
+        addControls: echo_choice(&["both", "none", "xonly", "yonly", "true=both", "false=none"]),
         controlOrder: echo("0"),
         // Its coordinates: two, as it has only `x` and `y`. Rendered: the
         // view reads it for its coordinates' LaTeX, which blanks a point

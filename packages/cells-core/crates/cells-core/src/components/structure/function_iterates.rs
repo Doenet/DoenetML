@@ -131,7 +131,7 @@ pub(crate) mod shown {
     component! {
         /// The iterates, made for `$fi.iterates` and its kin.
         tags: ["_iterates"],
-        flags: [internal, copyable],
+        flags: [internal, copyable, derived_items],
         roles: [Iterates],
         structure: Repeat { count: numComponents },
         item: MathValue(item),

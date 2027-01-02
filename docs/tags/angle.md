@@ -843,16 +843,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "through=\"$pts\""'
-    cells:
-        ref: "#5456, #5180"
-        reason: "no angle, with an error at it, and no info at load where a reader could cause it"
-        fails:
-            - 'after the load: p shows'
-            - 'no info at "through=\"$pts\""'
-            - 'after step 2 (typeMath): p shows'
-            - 'after the load: unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
 ```
 
 ```yaml case
@@ -1342,12 +1332,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "<angle name=\"a\" radians=\"2\">1</angle>"'
             - 'after the load: no warning at "<angle name=\"b\" degrees=\"90\">1</angle>"'
-    cells:
-        ref: "#5483"
-        reason: "no warning at the content that is ignored"
-        fails:
-            - 'after the load: no warning at "<angle name=\"a\" radians=\"2\">1</angle>"'
-            - 'after the load: no warning at "<angle name=\"b\" degrees=\"90\">1</angle>"'
 ```
 
 ```yaml case
@@ -1775,13 +1759,6 @@ expect:
     diagnostics:
         - { level: error, marks: $a.vertex }
         - { level: error, marks: $a.points }
-expectedFailures:
-    cells:
-        ref: "#5471"
-        reason: "its points are numbers, not an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a.points"'
 ```
 
 ### angle.change: a change to its measure goes to what the measure is written in
@@ -1861,12 +1838,6 @@ steps:
     - { do: typeMath, name: wr, value: "2", expect: { references: [{ ref: $w.radians, value: 2 }] } }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at an input that can never write"
-        fails:
-            - 'no warning at "<mathInput name=\"td\">$t.degrees</mathInput>"'
-            - 'no warning at "<mathInput name=\"ur\">$u.radians</mathInput>"'
-    cells:
         ref: "#3178"
         reason: "no warning at an input that can never write"
         fails:

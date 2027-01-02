@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDoenetStore } from "../src/state/store";
 import { dastActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
+import { getComponent } from "../src/renderers/get-component";
 import { defaultFlags } from "../src/DoenetML";
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
@@ -130,5 +131,28 @@ describe("an orbital diagram input", () => {
 
         await click(button("removerow"));
         await vi.waitFor(() => expect(props().rows).toHaveLength(1));
+    });
+
+    it("can't have its text typed in when it is fixed (#5826)", async () => {
+        const text = () => host.querySelector("input")!;
+        expect(text().readOnly).toBe(false);
+        const { elements } = store.getState().dast.flatDastRoot as any;
+        const node = elements.find(
+            (e: any) => e?.name === "orbitalDiagramInput",
+        );
+        const { component: Input } = getComponent(node);
+        const fixed = {
+            ...node,
+            data: { ...node.data, props: { ...props(), fixed: true } },
+        };
+        await act(async () => {
+            root.render(
+                <Provider store={store}>
+                    <Input node={fixed} htmlId="od" ancestors="" />
+                </Provider>,
+            );
+        });
+        expect(text().readOnly).toBe(true);
+        expect(host.querySelector("[id^='orbitaladdrow']")).toBeNull();
     });
 });

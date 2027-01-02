@@ -1187,7 +1187,7 @@ pub(crate) fn check_choices(
             node: super::cycles::written_around(c, g, super::Comp::Elem(t, e))
                 .filter(|&n| c.dast.str(n) != "document"),
         };
-        match check_sequence(g, k, c, t, e) {
+        let checked = match check_sequence(g, k, c, t, e) {
             // What it avoids, checked over every combination, where it
             // fails at one (#5394).
             Ok(()) => match sequence_combinations(g, k, c, t, e, true) {
@@ -1229,8 +1229,19 @@ pub(crate) fn check_choices(
             }
             Err(error) => Err(error),
         }
-        .and_then(|()| check_letters(g, k, c, t, e))
-        .map_err(fail)?;
+        .and_then(|()| check_letters(g, k, c, t, e));
+        // Whatever its values, one in no form a parameter takes is the
+        // error (CHOICES-2.6, #5397).
+        let checked = match checked {
+            Ok(()) | Err(Error::ChoiceDomain { .. } | Error::SelectTooFewValues { .. })
+                if !tpl.tables.is_box(e)
+                    && let Some(error) = changed_pick_read(c, row.node) =>
+            {
+                Err(error)
+            }
+            checked => checked,
+        };
+        checked.map_err(fail)?;
         let tag = match node {
             Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
             _ => row.component_type.tag(),
@@ -1372,11 +1383,38 @@ fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledR
             continue;
         }
         warned.push(node);
-        let error = Error::IndexPastEnd(c.dast.macro_written(node));
-        let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
-        w.args = crate::compile::diagnostics::texts(error.args());
-        k.warnings.push(w);
+        k.warnings.push(past_end(c, node));
     }
+    // Into the entries a math, or an item of a list, is written with.
+    let reached = match g.written_ends.is_empty() {
+        true => return,
+        false => k.d.reached(g, c),
+    };
+    for (index, n, whole, p) in &g.written_ends {
+        let node = c.plans.refs[p.index()].node;
+        if !k.is_constant(*index)
+            || !c.dast.is_macro(node)
+            || warned.contains(&node)
+            || whole.iter().any(|&math| k.changes_from(math, &reached))
+        {
+            continue;
+        }
+        let Some(at) = k.range(*index).as_point() else {
+            continue;
+        };
+        if at.is_finite() && at.fract() == 0.0 && !(1.0..=*n as f64).contains(&at) {
+            warned.push(node);
+            k.warnings.push(past_end(c, node));
+        }
+    }
+}
+
+/// The warning at reference `node`, whose index is past the end.
+fn past_end(c: CompiledRef<'_>, node: NodeId) -> Diagnostic {
+    let error = Error::IndexPastEnd(c.dast.macro_written(node));
+    let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
+    w.args = crate::compile::diagnostics::texts(error.args());
+    w
 }
 
 /// An info at reference `p`, whose index is a value the variant draws,
@@ -1509,7 +1547,11 @@ fn check_draw_indexes(
         if !k.is_constant(live) && at as f64 > least_count(k, live, 0) {
             let m = c.plans.refs[p.index()].node;
             // An index the author wrote, not an entry a planner splices.
-            if !m.is_none() && c.dast.is_macro(m) && c.dast.macro_has_index(m) {
+            if !m.is_none()
+                && c.dast.is_macro(m)
+                && c.dast.macro_has_index(m)
+                && c.dast.live_choice_macro(m).is_none()
+            {
                 let written = c.dast.macro_written(m);
                 let message = format!(
                     "'${written}' names nothing while what it indexes has fewer than {at}, and a reader can change how many it has: it shows a blank then"
@@ -1557,7 +1599,7 @@ fn check_draw_indexes(
     }
     for (p, at, of, has) in past {
         let node = c.plans.refs[p.index()].node;
-        if node.is_none() || of.is_none() {
+        if node.is_none() || of.is_none() || c.dast.live_choice_macro(node).is_some() {
             continue;
         }
         let written = c.dast.macro_written(node);
@@ -1859,32 +1901,92 @@ fn unanalysable_in(
     }
     let macros = nodes.iter().filter(|&&n| d.kind(n) == NodeKind::Macro);
     macros.copied().find_map(|m| {
-        let [name] = d.macro_path(m) else { return None };
-        let name = d.strings.get(*name).trim();
-        let mut named = NodeId::below(d.len()).filter(|&n| {
-            d.kind(n) == NodeKind::Element
-                && (d.attr_peek(n, "name"))
-                    .is_some_and(|a| d.content_written(d.attr_children(a)) == name)
-        });
-        // The one component of that name: of several, which it reads is
-        // the scopes' to say.
-        let (Some(at), None) = (named.next(), named.next()) else {
-            return None;
-        };
+        let at = named_alone(c, m)?;
         let tag = d.str(at);
         if !matches!(tag, "number" | "integer" | "math") {
             return None;
         }
         let held = d.children(at);
-        // An attribute that changes its value takes it out of the forms.
-        let changed = ["valueOnNaN", "simplify"]
-            .iter()
-            .any(|a| d.attr_peek(at, a).is_some());
-        let (part, within) = unanalysable_in(c, held, depth + 1)
-            .or_else(|| (changed && reads(held)).then(|| (d.content_written(held), None)))?;
+        let (part, within) = unanalysable_in(c, held, depth + 1).or_else(|| {
+            (changes_its_value(c, at) && reads(held)).then(|| (d.content_written(held), None))
+        })?;
         let here = || (format!("${}", d.macro_written(m)), tag.to_string());
         Some((part, Some(within.unwrap_or_else(here))))
     })
+}
+
+/// The error of the first parameter of the selection at `node` that reads a
+/// `<number valueOnNaN>` or a `<math simplify>` of another selection's
+/// value, which is no form a parameter takes (CHOICES-2.6, #5397).
+fn changed_pick_read(c: CompiledRef<'_>, node: NodeId) -> Option<Error> {
+    let d = c.dast;
+    if node.is_none()
+        || d.kind(node) != crate::dast::NodeKind::Element
+        || !d.str(node).starts_with("select")
+    {
+        return None;
+    }
+    let params = ["numToSelect", "from", "to", "step", "length", "exclude"];
+    let attr = params.into_iter().find(|name| {
+        (d.attr_peek(node, name)).is_some_and(|a| reads_changed_pick(c, d.attr_children(a), 0))
+    })?;
+    Some(not_analysable(c, node, d.str(node), attr))
+}
+
+/// Whether a reference in `nodes` names a number or a math that changes a
+/// selection's value by an attribute of its own, or holds one that does.
+fn reads_changed_pick(c: CompiledRef<'_>, nodes: &[NodeId], depth: u32) -> bool {
+    let d = c.dast;
+    depth <= 16
+        && named_in(c, nodes).any(|at| {
+            matches!(d.str(at), "number" | "integer" | "math")
+                && (changes_its_value(c, at) && reads_pick_in(c, d.children(at), 0)
+                    || reads_changed_pick(c, d.children(at), depth + 1))
+        })
+}
+
+/// Whether a reference in `nodes` names a selection, alone or through the
+/// numbers and maths it is written in.
+fn reads_pick_in(c: CompiledRef<'_>, nodes: &[NodeId], depth: u32) -> bool {
+    let d = c.dast;
+    depth <= 16
+        && named_in(c, nodes).any(|at| {
+            let tag = d.str(at);
+            tag.starts_with("select")
+                || matches!(tag, "number" | "integer" | "math")
+                    && reads_pick_in(c, d.children(at), depth + 1)
+        })
+}
+
+/// The components the references directly in `nodes` name, each the one of
+/// its name: of several, which it reads is the scopes' to say.
+fn named_in<'a>(c: CompiledRef<'a>, nodes: &'a [NodeId]) -> impl Iterator<Item = NodeId> + 'a {
+    use crate::dast::NodeKind;
+    let d = c.dast;
+    let macros = nodes.iter().filter(move |&&n| d.kind(n) == NodeKind::Macro);
+    macros.filter_map(move |&m| named_alone(c, m))
+}
+
+/// The one component of the name reference `m` is, where it is a name only.
+fn named_alone(c: CompiledRef<'_>, m: NodeId) -> Option<NodeId> {
+    let d = c.dast;
+    let [name] = d.macro_path(m) else { return None };
+    let name = d.strings.get(*name).trim();
+    let mut named = NodeId::below(d.len()).filter(|&n| {
+        d.kind(n) == crate::dast::NodeKind::Element
+            && (d.attr_peek(n, "name"))
+                .is_some_and(|a| d.content_written(d.attr_children(a)) == name)
+    });
+    match (named.next(), named.next()) {
+        (Some(at), None) => Some(at),
+        _ => None,
+    }
+}
+
+/// Whether the number or math at `at` has an attribute that changes its
+/// value, which takes it out of the forms of a parameter.
+fn changes_its_value(c: CompiledRef<'_>, at: NodeId) -> bool {
+    (["valueOnNaN", "simplify"].iter()).any(|a| c.dast.attr_peek(at, a).is_some())
 }
 
 /// Whether what `node` draws from is written as letters or math (its
@@ -2360,6 +2462,14 @@ fn check_sequence(
                 // A range a little wide of whole numbers, as an operator's
                 // round-off makes it, holds the whole numbers in it.
                 Range::Span(lo, hi) if lo > -1e-6 && hi < n as f64 + 1e-6 => (hi + 1e-6).floor(),
+                // With no end, of values that can always be drawn: as many
+                // as one draws, and a change to more is refused.
+                _ if need <= 1.0 && k.count_is_endless(ports[ports.len() - 1]) => {
+                    if usize::from(n) < DRAWS_AT_ONCE && may_grow(c, node, DRAWS_AT_ONCE as f64) {
+                        return Err(Error::MoreItems(vec![(node, DRAWS_AT_ONCE as u32)]));
+                    }
+                    f64::from(n)
+                }
                 // A reference there that names nothing is the mistake: its
                 // error, at it, says so (DIAGNOSTICS-2.7, #5398).
                 _ if let Some(error) = names_nothing_in(c, node, "numToSelect") => {
@@ -3335,6 +3445,38 @@ fn check_select(
     }
     if !def.weights_at.is_empty() {
         k.weights.push((cid, weights.clone()));
+    }
+    // Options that name variants are all picked in the variants they name,
+    // so the count has to be how many name each, whatever it is drawn as
+    // (CHOICES-2.5, #5394). A literal one is checked with the variants.
+    for variant in def.for_variants.iter().flatten() {
+        // One that names it twice is picked twice in it.
+        let options = (def.for_variants.iter().flatten()).filter(|&name| name == variant);
+        let options = options.count();
+        let exact = match r.as_point() {
+            Some(_) => r,
+            None => k.range_over_combinations(port).unwrap_or(r),
+        };
+        match exact.as_point() {
+            Some(v) if v == options as f64 => {}
+            Some(_) => {
+                return Err(Error::SelectVariantOptionCount {
+                    variant: variant.clone(),
+                    options,
+                    num_to_select: num,
+                });
+            }
+            None => {
+                return Err(domain(
+                    format!(
+                        "it has {options} options for the variant `{variant}`, and its numToSelect (\"{}\") is {}",
+                        attr_text(c, node, "numToSelect"),
+                        show(exact)
+                    ),
+                    None,
+                ));
+            }
+        }
     }
     // Whether the select can draw its picks is a fact about the source,
     // checked here and not when drawing, which a select in a repeat does

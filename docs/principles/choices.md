@@ -266,11 +266,6 @@ steps:
               - { ref: $b.mean, value: 2 }
               - { ref: $b.variance, value: 0 }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "exclude=\"$e\""'
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
@@ -587,11 +582,6 @@ expectedFailures:
             - 'after the load: no error at "standardDeviations=\"0 $m\""'
             - 'after the load: no error at "weights=\"1 $m\""'
             - 'after the load: no error at "logStandardDeviation=\"$sd\""'
-    cells:
-        ref: "#3075"
-        reason: "one error box for the errors of a selection that isn't made, however many they are"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -644,11 +634,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "numToSelect=\"$n\""'
-    cells:
-        ref: "#3075"
-        reason: "one error box for the two errors of a selection that isn't made"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -882,12 +867,6 @@ expect:
         - { level: warning, marks: 'mean="$ml[1].anchor"' }
         - { level: warning, marks: 'mean="$n3.anchor"' }
         - { level: warning, marks: 'mean="$inner.anchor"' }
-expectedFailures:
-    cells:
-        ref: "#4378"
-        reason: "an error at a property of a list's entry"
-        fails:
-            - 'after the load: unexpected error cells-path-too-deep at "$ml[1].anchor"'
 ```
 
 ```yaml case
@@ -1594,7 +1573,7 @@ expectedFailures:
             - 'after the load: no error at "$f[9995]"'
     cells:
         ref: "#4348"
-        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is, so $f holds one entry fewer and $f[9995] is a blank with no error"
+        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is, and an index past the end of a sequence of more than 1000 values is a blank with no error"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$f[9995]"'
@@ -2292,13 +2271,6 @@ expect:
         - { level: error, marks: '<select numToSelect="$n"><option selectForVariants="a b">u</option><option selectForVariants="a b">v</option></select>' }
         - { level: error, marks: '<select numToSelect="$n"><option selectForVariants="a">w</option></select>' }
         - { level: error, marks: '<select numToSelect="$z"><option selectForVariants="a">x</option><option selectForVariants="b">y</option></select>' }
-expectedFailures:
-    cells:
-        ref: "#5394"
-        reason: "no error for the two whose count doesn't match the options"
-        fails:
-            - 'no error at "<select numToSelect=\"$n\"><option selectForVariants=\"a b\">u</option><option selectForVariants=\"a b\">v</option></select>"'
-            - 'no error at "<select numToSelect=\"$z\"><option selectForVariants=\"a\">x</option><option selectForVariants=\"b\">y</option></select>"'
 ```
 
 ```yaml case
@@ -2312,13 +2284,6 @@ expect:
     showsOf: [{ name: p, shows: "A ⟦⟧ B" }, { name: q, shows: "C ＿ D" }]
     diagnostics:
         - { level: error, marks: '<select name="s"><option copy="$g[$k]"/><option selectForVariants="b">z</option></select>' }
-expectedFailures:
-    cells:
-        ref: "#5403"
-        reason: "errors at the collect and at the option's selectForVariants too"
-        fails:
-            - 'unexpected error cells-unsupported-attribute at "selectForVariants=\"a\""'
-            - 'unexpected error doenet-w0073 at "componentType=\"option\""'
 ```
 
 ```yaml case
@@ -2330,16 +2295,6 @@ variants: [1, 2, 3]
 expect:
     showsOf: [{ name: p, shows: "A x B" }]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#5403"
-        reason: "the select and the collect are refused"
-        fails:
-            - 'after the load (variant 1): p shows'
-            - 'after the load (variant 2): p shows'
-            - 'after the load (variant 3): p shows'
-            - 'unexpected error doenet-w0073 at "componentType=\"option\""'
-            - 'unexpected error cells-unsupported at "<select><option copy=\"$g[$k]\"/><option>x</option></select>"'
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check
@@ -2448,13 +2403,6 @@ expect:
     diagnostics:
         - { level: error, marks: 'to="$m"', quotes: ["$m"] }
         - { level: error, marks: 'to="$s"', quotes: ["$s"] }
-expectedFailures:
-    cells:
-        ref: "#5397"
-        reason: "the number is read, and the error is at the whole tag"
-        fails:
-            - 'after the load: no error at "to=\"$m\"" quoting ["$m"]'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -5261,16 +5209,9 @@ expectedFailures:
             - 'after step 3 (load): unexpected error doenet-e0005 at "<option copy=\"$k\"/>"'
     cells:
         ref: "#3894"
-        reason: "a branch that copies the one it is in is an error, but the whole choice is drawn as error boxes, and an index after $outer.cc or an extend of $outer reads none of it"
+        reason: "the error in the option not picked shows its box where the option was written, as DIAGNOSTICS-2.5 says: the last step's `shows` leaves it out"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$outer.cc[1]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): unexpected error doenet-w0104 at "$outer.cc[1]"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error doenet-e0065 at "<math extend=\"$outer\"/>"'
             - 'after step 3 (load): shows'
-            - 'after step 3 (load): unexpected error cells-unsupported at "<math extend=\"$outer\"/>"'
 ```
 
 ```yaml case
@@ -7699,18 +7640,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'unexpected error doenet-e0094 at "$x"'
             - 'after step 1 (setBoolean): p shows'
-    cells:
-        ref: "#5615"
-        reason: "two types: an error at each"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'unexpected error doenet-e0094 at "$x"'
-            - 'unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): r shows'
 ```
 
 ```yaml case
@@ -8270,17 +8199,6 @@ expect:
         - { level: error, marks: 'input="$none 4"' }
         - { level: error, marks: "$$h($gr)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$$f($none, 4)"'
-            - 'after the load: no error at "input=\"$none 4\""'
-            - 'after the load: no error at "$$h($gr)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($none, 4)"'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$h($gr)"'
     js:
         ref: "#3311, #5981"
         reason: "a warning, with no error box; a wrong number of arguments is a warning, with no error box"
@@ -9137,15 +9055,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<boolean>'
-    cells:
-        ref: "#5217"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): p shows'
-            - 'no info at "<boolean>'
-            - 'unexpected error cells-unsupported at "<boolean>'
 ```
 
 ```yaml case
@@ -9157,12 +9066,6 @@ expect:
     diagnostics: [{ level: info, marks: $s.x }]
 expectedFailures:
     js:
-        ref: "#2854"
-        reason: "no info at the reference"
-        fails:
-            - 'after the load (variant 1): no info at "$s.x"'
-            - 'after the load (variant 2): no info at "$s.x"'
-    cells:
         ref: "#2854"
         reason: "no info at the reference"
         fails:
@@ -10348,13 +10251,6 @@ principle: DIAGNOSTICS-2.7
 name: a select extending what names nothing adds no variants, and is one error at the reference
 doenetML: <select extend="$nothing"/><p name="p"><select>u v w</select></p>
 expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: $nothing }] }
-expectedFailures:
-    cells:
-        ref: "#5060"
-        reason: "the select is also refused, and there are 100 variants"
-        fails:
-            - "after the load: the variants are named"
-            - 'after the load: unexpected error cells-banned at "<select extend='
 ```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them

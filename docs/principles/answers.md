@@ -1968,11 +1968,6 @@ expectedFailures:
             - 'no error at "<answer name=\"a\">Is it <booleanInput name=\"bi\"/></answer>"'
             - "after step 1 (submit): shows"
             - "after step 3 (submit): shows"
-    cells:
-        ref: "#5964"
-        reason: "the words are false, so an input left alone earns the credit"
-        fails:
-            - "after step 1 (submit): shows"
 ```
 
 ```yaml case
@@ -2181,18 +2176,6 @@ expectedFailures:
             - "after step 2 (submit): p shows"
             - "after step 3 (submit): p shows"
             - "after step 4 (submit): p shows"
-    cells:
-        ref: "#3221"
-        reason: "the extend stops at its source's section's maxNumAttempts, not at its own section's"
-        fails:
-            - "after the load: p shows"
-            - "after step 2 (submit): p shows"
-            - "after step 3 (submit): p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
-            - 'after step 2 (submit): unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
-            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -2506,11 +2489,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (setBoolean): no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\"><answer>x</answer></section>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\"><answer>x</answer></section>"'
 ```
 
 ```yaml case
@@ -5351,12 +5329,6 @@ expect:
         - { level: error, marks: <Award name="aw2" copy="$aw"/>, code: doenet-e0002 }
         - { level: error, marks: <Award name="aw3" extend="$aw"/>, code: doenet-e0002 }
         - { level: error, marks: <Award name="aw4" copyWithState="$aw"/>, code: doenet-e0002 }
-expectedFailures:
-    cells:
-        ref: "#5979"
-        reason: "an answer whose awards are all unknown tags has a button, which can't do anything"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5577,14 +5549,6 @@ expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
     - { do: typeMath, name: mi, value: "y", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#5078"
-        reason: "the whole answer is refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve'
 ```
 
 ---

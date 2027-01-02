@@ -76,3 +76,54 @@ fn a_change_to_an_entrys_own_flag_is_refused() {
         }
     }
 }
+
+/// So is one of a tag made from an entry that is a component or a
+/// reference written in the list, or from a sort's: it is held as that is,
+/// which the change doesn't reach.
+#[test]
+fn a_change_to_the_flag_of_a_tag_made_from_an_entry_written_as_a_component() {
+    for (setup, entry) in [
+        (r#"<math>1</math> <math>2</math>"#, "$l[2]"),
+        (r#"<math>1</math> $A"#, "$l[2]"),
+        (r#"<math>1</math> $A"#, "$s[1]"),
+    ] {
+        let got = after_set(
+            &format!(
+                r#"<setup><math name="A">5</math><list type="math" name="l">{setup}</list><sort name="s">$l[1] $l[2]</sort></setup>
+<math extend="{entry}" name="r"/> <booleanInput name="i" bindValueTo="$r.fixed"/><p name="q">$r.fixed $A.fixed $i</p>"#
+            ),
+            "i",
+            1.0,
+        );
+        assert_eq!(
+            got,
+            ["false false false", "false false false"],
+            "{setup} {entry}"
+        );
+    }
+}
+
+/// A tag made from an entry a value's index names (`$l[$i]`) is held as the
+/// one it names now is, and one from an entry of a list of components,
+/// references and words as what is written there is (INHERITANCE-1.6,
+/// #3844).
+#[test]
+fn a_tag_made_from_an_entry_is_held_as_that_entry() {
+    for mut doc in {
+        let src = r#"<setup><text name="P" fixed>a</text><list type="text" name="l">$P <text>b</text> c <text fixed>d</text></list>
+<list type="math" name="m"><math fixed>1</math><math>2</math></list></setup><mathInput name="i" prefill="1"/>
+<text name="e" extend="$l[$i]"/><text name="f" extend="$l[1]"/><text name="g" extend="$l[2]"/><text name="h" extend="$l[3]"/><text name="k" extend="$l[4]"/>
+<math name="n" extend="$m[$i]"/><booleanInput name="b" bindValueTo="$n.fixed"/>
+<p name="q">$e.fixed $f.fixed $g.fixed $h.fixed $k.fixed $n.fixed</p>"#;
+        [load(src).unwrap(), load_unpruned(src).unwrap()]
+    } {
+        assert_eq!(text(&doc, "q"), "true true false false true true");
+        set_unchecked(&mut doc, "b", "value", 0.0);
+        assert_eq!(text(&doc, "q"), "true true false false true true");
+        set_unchecked(&mut doc, "i", "value", 2.0);
+        assert_eq!(text(&doc, "q"), "false true false false true false");
+        set_unchecked(&mut doc, "b", "value", 1.0);
+        set_unchecked(&mut doc, "i", "value", 4.0);
+        assert!(text(&doc, "q").starts_with("true true false false true"));
+    }
+}

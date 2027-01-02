@@ -11,16 +11,19 @@ use crate::compile::api::*;
 use crate::components::Role;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::SymKind;
 use crate::program::text_ops::SplitBy;
+use crate::program::{Post, SymKind, VecOp};
 
 /// The text of a list whose items are among them a list written whole (`$l
 /// d`): the list they join to, that list its items (LISTS-2.4), a write of
 /// as many as it holds written to each (ACTIONS-1.4).
+/// `read`, where it is a new value, only read: any list among them is its
+/// text.
 fn joined(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     pieces: &[ListPiece],
+    read: bool,
 ) -> Result<Wire> {
     let (mut inputs, mut lists) = (Vec::with_capacity(pieces.len()), 0u64);
     for (k, piece) in pieces.iter().enumerate() {
@@ -53,6 +56,9 @@ fn joined(
                     })
                 {
                     text.into()
+                } else if read && k < 64 {
+                    lists |= 1 << k;
+                    super::text::text_of(ctx, wiring, *p).into()
                 } else {
                     return Err(Error::Unsupported(
                         "a list of texts or booleans joining a list an input writes and what is no one text".into(),
@@ -68,7 +74,9 @@ fn joined(
         };
         inputs.push(wiring.hidden_wire(wire));
     }
-    ctx.piece_rows(pieces);
+    if !read {
+        ctx.piece_rows(pieces);
+    }
     let n = u8::try_from(inputs.len())
         .map_err(|_| Error::Unsupported("a list of more than 255 entries set as a whole".into()))?;
     Ok(Wire::computed(
@@ -77,11 +85,32 @@ fn joined(
     ))
 }
 
+/// What a write gives a list written whole: `v`, read as the list's own
+/// content is (ACTIONS-1.4), the text of its items.
+pub(crate) fn new_text(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    v: &ValueChildren,
+    given: GivenId,
+) -> Result<Wire> {
+    match &v.value {
+        ChildValue::Blank => Ok(Wire::given_text(given, ctx.intern(""))),
+        ChildValue::Text { text, .. } => {
+            let text = super::list::split_entries(text).join(", ");
+            Ok(Wire::given_text(given, ctx.intern(&text)))
+        }
+        _ => {
+            let pieces = ctx.list_pieces(&v.nodes)?;
+            joined(ctx, wiring, &pieces, true)
+        }
+    }
+}
+
 /// How the written text breaks into items.
 const BY: SplitBy = SplitBy::ListEntry;
 
 /// The text of the list written whole that `p` names.
-fn whole(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Source> {
+fn whole(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Result<Source> {
     // Over a list of maths: its text, each entry as it is written
     // (REFERENCES-2.2).
     if let Ok(Some(ty)) = ctx.reference_type(p)
@@ -101,6 +130,26 @@ fn whole(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Source> {
         };
         return Ok(Source::op(OpSpec::Sym(kind), args));
     }
+    // So over one a case shows or a select picks (CHOICES-1.8, #4273).
+    if let Some(p) = ctx.one_pick_whole(p)
+        && let Some(kind) = ctx.entry_kind(&ListEntry::Ref(p))
+        && let Some(text) = super::text::shown(ctx, wiring, p, kind)
+    {
+        // Nothing while no case is shown, a blank by a name in the cases.
+        if ctx.case_list_is_nothing(p) != Some(true) {
+            return Ok(text);
+        }
+        let expr = ctx.entry_math(&ListEntry::Ref(p)).expect("a list is math");
+        let list = wiring.hidden(Source::sym_expr(expr, Post::None));
+        let any = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![list]));
+        let (text, none) = (wiring.hidden(text), ctx.intern("").to_value());
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+        let none = wiring.hidden(Source::constant(none));
+        return Ok(Source::vector(
+            VecOp::Choose { n: 2 },
+            vec![pick, none, text],
+        ));
+    }
     Ok(Source::reference(ctx.with_prop(p, "written")?))
 }
 
@@ -115,7 +164,7 @@ fn written(
 ) -> Result<Wire> {
     let extend = ctx.linked_list().or(extend);
     if let Some(p) = ctx.held_copy() {
-        let list = whole(ctx, p)?;
+        let list = whole(ctx, wiring, p)?;
         return Ok(super::over_value::held(wiring, list));
     }
     let pieces = match ctx.copied_list_pieces() {
@@ -125,11 +174,11 @@ fn written(
                 if extend.is_none() {
                     ctx.piece_rows(&[ListPiece::Reference(p)]);
                 }
-                return Ok(whole(ctx, p)?.into());
+                return Ok(whole(ctx, wiring, p)?.into());
             }
             (None, pieces) if !pieces.iter().all(|p| matches!(p, ListPiece::Text(_))) => {
                 let pieces = pieces.to_vec();
-                return joined(ctx, wiring, &pieces);
+                return joined(ctx, wiring, &pieces, false);
             }
             (None, pieces) => pieces.to_vec(),
         },

@@ -244,7 +244,8 @@ impl Document {
             {
                 next.push(list);
             }
-            next.extend(self.style_source(r, reads));
+            let of = self.style_source(r, reads);
+            next.extend(of.or_else(|| self.components.made_as_another.get(&r).copied()));
         }
         givers
     }

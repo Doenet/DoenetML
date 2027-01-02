@@ -42,14 +42,14 @@ import {
 } from "./bridge/showReference";
 import { stateReport } from "./bridge/stateReport";
 import { numberTyped, parseTypedLatex } from "./bridge/actions";
-import { NONE } from "./bridge/table";
+import { NONE, type CellsTable } from "./bridge/table";
 import { vertexCells } from "./bridge/items";
 import {
     ANCHOR_MOVES,
     resolveRendererAction,
     withValueChanged,
 } from "./bridge/actions";
-import { cellsWords } from "./bridge/words";
+import { cellsWords, nestedWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,
@@ -83,7 +83,7 @@ import type {
     Snapshot,
     Variant,
 } from "../index";
-import type { CellsCoreHandle } from "./handle";
+import { type CellsCoreHandle, coreStopped } from "./handle";
 
 /** The flags a document loads with when its input sets none: the viewer's
  * defaults (`defaultFlags` of `@doenet/utils`), so every consumer loads
@@ -235,6 +235,26 @@ function refusedByHold(
     return cells.some((k) => core.is_held(k));
 }
 
+/** Whether a hold keeps one of the points `pairs` moves (`Effect`'s
+ * `points`: x and y by turns): both its coordinates held, and asked for
+ * another place. */
+function keepsAPoint(
+    core: Core,
+    table: CellsTable,
+    pairs: [cell: number, value: number][],
+): boolean {
+    for (let i = 0; i + 1 < pairs.length; i += 2) {
+        const point = [pairs[i], pairs[i + 1]];
+        if (
+            point.every(([k]) => core.is_held(k)) &&
+            point.some(([k, v]) => !Object.is(table.value(k), v))
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** A failed call's update (`ok: false`, step D): its `failure` says why,
  * and the document is as it was, at `credit`. */
 function failed(
@@ -251,14 +271,6 @@ function failed(
         questions: [],
         refusedRequests: [],
     };
-}
-
-/** Whether `err` is a panic in the cells core: a trap reaching here as a
- * `RuntimeError`, or one whose message the core's hook recorded. */
-function isPanic(err: unknown, panicMessage: string | undefined): boolean {
-    return (
-        panicMessage !== undefined || err instanceof WebAssembly.RuntimeError
-    );
 }
 
 export class CellsDocument implements DoenetDocument {
@@ -871,22 +883,28 @@ export class CellsDocument implements DoenetDocument {
     }
 
     trigger(componentIdx: ComponentIdx): Update {
-        return this._verb((bridge) => {
-            const c = this._componentOf(bridge, componentIdx);
-            const type = bridge.table.componentType(c);
-            if (TRIGGERED.has(type)) {
-                this._tick(bridge, bridge.core.trigger(c));
-                return true;
-            }
-            const click = CLICKED.get(type);
-            if (click) {
-                // A click, which fires the triggers that wait on it
-                // (ADR 0092).
-                this._tick(bridge, bridge.core.act_by_name(c, click));
-                return true;
-            }
-            return `Component ${componentIdx} (a \`<${type}>\`) is not a button or something clicked, so it cannot be triggered.`;
-        });
+        return this._verb(
+            (bridge) => {
+                const c = this._componentOf(bridge, componentIdx);
+                const type = bridge.table.componentType(c);
+                if (TRIGGERED.has(type)) {
+                    this._tick(bridge, bridge.core.trigger(c));
+                    return true;
+                }
+                const click = CLICKED.get(type);
+                if (click) {
+                    // A click, which fires the triggers that wait on it
+                    // (ADR 0092).
+                    this._tick(bridge, bridge.core.act_by_name(c, click));
+                    return true;
+                }
+                return `Component ${componentIdx} (a \`<${type}>\`) is not a button or something clicked, so it cannot be triggered.`;
+            },
+            {
+                navigation: (bridge) =>
+                    this._onlyNavigates(bridge, componentIdx),
+            },
+        );
     }
 
     revealSolution(componentIdx: ComponentIdx): Update {
@@ -1037,18 +1055,15 @@ export class CellsDocument implements DoenetDocument {
                 case "request":
                 case "points": {
                     // A shape's whole drag, of several points, moves none
-                    // of them when a hold keeps one it moves (#2870), as
-                    // the core API's request; a point asked for where it
-                    // is is no move, and one point's coordinate held alone
-                    // stays while the drag moves the other (#3812).
+                    // of them when a hold keeps one it moves, both its
+                    // coordinates (#2870), as the core API's request
+                    // (`refusedByHold`); a point asked for where it is is
+                    // no move, and a coordinate held alone stays while the
+                    // drag moves the others (#3812, #6025).
                     if (
                         effect.kind === "points" &&
                         effect.pairs.length > 2 &&
-                        effect.pairs.some(
-                            ([k, v]) =>
-                                core.is_held(k) &&
-                                !Object.is(bridge.table.value(k), v),
-                        )
+                        keepsAPoint(core, bridge.table, effect.pairs)
                     ) {
                         return;
                     }
@@ -1442,17 +1457,38 @@ export class CellsDocument implements DoenetDocument {
         });
     }
 
+    /** Whether component `id` is a button a read-only document leaves
+     * enabled, since it only turns pages or opens hints and solutions
+     * (`navigates`). The core still does nothing else it may ask for. */
+    _onlyNavigates(bridge: CellsBridge, id: ComponentIdx): boolean {
+        const c = bridge._componentById.get(id);
+        return (
+            c !== undefined &&
+            c !== NONE &&
+            TRIGGERED.has(bridge.table.componentType(c)) &&
+            !bridge.core.comp_disabled(c)
+        );
+    }
+
     /** A verb: `act` runs it, and returns whether it changed the state, or
-     * why it is refused. A read-only document takes none. */
+     * why it is refused. A read-only document takes none but a reader's
+     * `navigation`. */
     _verb(
         act: (bridge: CellsBridge) => boolean | string,
-        { navigation = false } = {},
+        {
+            navigation = false,
+        }: { navigation?: boolean | ((bridge: CellsBridge) => boolean) } = {},
     ): Update {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         // A reader's navigation (opening a solution) a read-only document
         // still takes (CORE-REQUESTS row 78, #4367).
-        if (this._readOnly() && !navigation) {
+        if (
+            this._readOnly() &&
+            !(typeof navigation === "function"
+                ? navigation(bridge)
+                : navigation)
+        ) {
             return this._refused("The document is read only.");
         }
         let outcome: boolean | string = false;
@@ -2050,6 +2086,7 @@ export class CellsDocument implements DoenetDocument {
     ): void {
         const dast = drawnAs(this._dast!, this._drawFlags());
         const words = cellsWords(dast, this._locale);
+        const nested = nestedWords(dast, this._locale);
         const options: CellsLoadOptions = {
             variant: this._variantIndex,
             state,
@@ -2065,6 +2102,9 @@ export class CellsDocument implements DoenetDocument {
             // nothing of the document reads.
             prune: this._prune && this._references.sites.length === 0,
             words: words.core,
+            describe: words.describe,
+            nestedWords: nested,
+            source: this._source,
             sites: this._references.sites,
             // A change of it is a new load (`setFlags`): the planners read
             // it (answer.show-correctness).
@@ -2088,7 +2128,7 @@ export class CellsDocument implements DoenetDocument {
             if (
                 state === undefined ||
                 refuseUnrestorable ||
-                err instanceof WebAssembly.RuntimeError
+                coreStopped(err, undefined)
             ) {
                 throw err;
             }
@@ -2107,6 +2147,7 @@ export class CellsDocument implements DoenetDocument {
         this._tickRefusals = [];
         this._generation = this._core.generation();
         bridge.words = words.bridge;
+        bridge.nestedWords = nested;
         this._applyFlags(bridge);
         if (this._styleOverrides !== undefined) {
             bridge.core.set_style_overrides(this._styleOverrides);
@@ -2127,6 +2168,7 @@ export class CellsDocument implements DoenetDocument {
             JSON.stringify(this._display()),
             JSON.stringify(bridge.words),
             this._salt,
+            bridge.nestedViewWords,
         );
     }
 
@@ -2247,7 +2289,7 @@ export class CellsDocument implements DoenetDocument {
             const panic = this._core.takePanicMessage();
             const message =
                 panic ?? (err instanceof Error ? err.message : String(err));
-            if (isPanic(err, panic)) {
+            if (coreStopped(err, panic)) {
                 // The instance is poisoned: its core is dropped without
                 // `free`, and every call returns this until a reload.
                 this._bridge = undefined;
@@ -2550,6 +2592,40 @@ function targetProp(
     return name;
 }
 
+/** The actions of a `<callAction>` that turn a page, or open or close a hint
+ * or a solution. */
+const NAVIGATING_ACTIONS = new Set([
+    "setpage",
+    "revealhint",
+    "closehint",
+    "revealsolution",
+    "closesolution",
+]);
+
+/** Whether `node` is a button that only navigates (INHERITANCE-1.4, #5504): a
+ * `<callAction>` of one of those actions, or a `<triggerSet>` of them. */
+function navigates(node: DastElement): boolean {
+    const name = node.name.toLowerCase();
+    if (name === "triggerset") {
+        const pressed = node.children.filter(
+            (child): child is DastElement =>
+                child.type === "element" &&
+                child.name.toLowerCase() !== "label",
+        );
+        return pressed.length > 0 && pressed.every(navigates);
+    }
+    if (name !== "callaction") return false;
+    return Object.entries(node.attributes).some(
+        ([k, attribute]) =>
+            k.toLowerCase() === "actionname" &&
+            attribute.children.length === 1 &&
+            attribute.children[0].type === "text" &&
+            NAVIGATING_ACTIONS.has(
+                attribute.children[0].value.trim().toLowerCase(),
+            ),
+    );
+}
+
 /** `dast` as the draw flags say to draw it (ADR 0120, migration step 10):
  * with `graphRenderer`, every `<graph>` drawn by that renderer, whatever
  * its `renderer` attribute says; with `revealCascades`, every `<cascade>`
@@ -2598,7 +2674,8 @@ function drawnAs(
     const copy = structuredClone(dast);
     // Every element, walked here: the parser's `visit` would bring the
     // parser into the cells worker, which carries none.
-    const walk = (nodes: DastNodes[]) => {
+    // `held`: in something the author wrote a `disabled` on.
+    const walk = (nodes: DastNodes[], held = false) => {
         for (const node of nodes) {
             if (node.type !== "element") continue;
             if (node.name === "graph" && graphRenderer !== null) {
@@ -2611,6 +2688,7 @@ function drawnAs(
                 Object.keys(node.attributes).filter(
                     (k) => k.toLowerCase() === name.toLowerCase(),
                 );
+            const heldHere = named("disabled").length > 0;
             // Disabled from the document down (INHERITANCE-1.5), and
             // wherever a `disabled` is written: only what takes it is given
             // it (INHERITANCE-1.4).
@@ -2623,6 +2701,14 @@ function drawnAs(
                 if (named("disabled").length === 0) {
                     set(node, "disabled", "false");
                 }
+            } else if (
+                forceDisable &&
+                keepNavigation &&
+                !held &&
+                named("disabled").length === 0 &&
+                navigates(node)
+            ) {
+                set(node, "disabled", "false");
             } else if (forceDisable) {
                 const written = named("disabled");
                 if (node.name.toLowerCase() === "paginatorcontrols") {
@@ -2643,7 +2729,7 @@ function drawnAs(
                     set(node, k, "true");
                 }
             }
-            walk(node.children);
+            walk(node.children, held || heldHere);
         }
     };
     walk(copy.children);

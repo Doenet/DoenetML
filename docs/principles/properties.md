@@ -358,11 +358,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$(coords.math)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$(coords.math)\""'
 ```
 
 ```yaml case
@@ -392,11 +387,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "coords=\"$(coords.math)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "coords=\"$(coords.math)\""'
 ```
@@ -1570,21 +1560,6 @@ expectedFailures:
         reason: "no warning at the input"
         fails:
             - 'no warning at "<textInput name=\"ti\" bindValueTo=\"$p.doenetML\"/>"'
-    cells:
-        ref: "#2982"
-        reason: "no component has a doenetML"
-        fails:
-            - 'no warning at "<textInput name=\"ti\" bindValueTo=\"$p.doenetML\"/>"'
-            - 'after the load: d shows'
-            - 'after the load: s shows'
-            - 'unexpected error doenet-e0106 at "$p.doenetML"'
-            - 'unexpected error doenet-e0106 at "$mi.doenetML"'
-            - 'unexpected error doenet-e0106 at "$e.doenetML"'
-            - 'unexpected error doenet-e0106 at "$f.doenetML"'
-            - 'unexpected error doenet-e0106 at "$sec.doenetML"'
-            - 'after step 1 (typeText): ti shows'
-            - 'after step 1 (typeText): d shows'
-            - 'after step 2 (typeMath): d shows'
 ```
 
 ```yaml case
@@ -1599,13 +1574,6 @@ doenetML: |
         />
     </section>
 expect: { references: [{ ref: $p.doenetML, value: "<p name=\"p\">\n  Did you know\n  <math>1 + 1</math>\n</p>" }, { ref: $q.doenetML, value: "<p name=\"q\"\n/>" }] }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "no component has a doenetML"
-        fails:
-            - 'after the load: $p.doenetML is'
-            - 'after the load: $q.doenetML is'
 ```
 
 ```yaml case
@@ -1622,26 +1590,6 @@ expect:
         - { name: b, shows: '<p name="p"><text>Hello</text></p>|<p name="q" extend="$p"><text>world</text></p>|<math name="n" copy="$m" simplify/>' }
         - { name: c, shows: '<p name="p"><text>Hello</text></p>|<p name="q" extend="$p"><text>world</text></p>|<math name="n" copy="$m" simplify/>' }
         - { name: d, shows: '<p name="r">r</p>|<p name="v">v</p>' }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "no component has a doenetML"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: b shows'
-            - 'after the load: c shows'
-            - 'after the load: d shows'
-            - 'unexpected error doenet-e0106 at "$s.p.doenetML"'
-            - 'unexpected error doenet-e0106 at "$s.q.doenetML"'
-            - 'unexpected error doenet-e0106 at "$s.n.doenetML"'
-            - 'unexpected error doenet-e0106 at "$t.p.doenetML"'
-            - 'unexpected error doenet-e0106 at "$t.q.doenetML"'
-            - 'unexpected error doenet-e0106 at "$t.n.doenetML"'
-            - 'unexpected error doenet-e0106 at "$u.p.doenetML"'
-            - 'unexpected error doenet-e0106 at "$u.q.doenetML"'
-            - 'unexpected error doenet-e0106 at "$u.n.doenetML"'
-            - 'unexpected error doenet-e0106 at "$h.r.doenetML"'
-            - 'unexpected error doenet-e0106 at "$h.v.doenetML"'
 ```
 
 ### PROPERTIES-2.4: what is in a `<setup>` takes no number

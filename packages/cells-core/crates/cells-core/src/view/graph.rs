@@ -14,7 +14,9 @@ use super::elements::{Contract, Props, props};
 use super::inputs::{description_element, label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
 use super::read::{BLANK, Reader, flag, hidden_by_hide, is_tag, kept_child, prop_cell};
+use super::refine::{Node, Seen, refined};
 use super::rest::short_description;
+use super::sampler::Sampler;
 use super::values::js_number;
 
 /// A literal on/off attribute, through what `c` references, `fallback`
@@ -331,12 +333,13 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     let doc = r.doc;
     let mut out = props([("x", math_object(x)), ("y", math_object(y))]);
-    // Written literally, or as a reference, which a tick may change
-    // (#3010): no constant cell.
-    let from_reference =
+    // Written, or given by a reference: what a tick may change (#3010), or
+    // what isn't the renderer's own.
+    let may_change =
         prop_cell(doc, c, "labelPosition").is_some_and(|cell| cell.index() >= doc.n_const);
-    if doc.attr_through(c, "labelPosition").is_some() || from_reference {
-        out.insert("labelPosition".into(), point_label_position(r, c).into());
+    let position = point_label_position(r, c);
+    if doc.attr_through(c, "labelPosition").is_some() || may_change || position != "upperright" {
+        out.insert("labelPosition".into(), position.into());
     }
     // Sent when a drag may not move it (ADR 0070).
     if prop_cell(doc, c, "draggable").is_some() && r.num(c, "draggable") == 0.0 {
@@ -609,6 +612,62 @@ pub(crate) fn run(r: &mut Reader<'_>, c: CompIdx, name: &str, n: usize) -> Vec<f
         .collect()
 }
 
+/// What the graph that `c` is in shows of the plane.
+fn seen(r: &mut Reader<'_>, c: CompIdx) -> Seen {
+    let doc = r.doc;
+    let graph = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+        .find(|&p| doc.component_type(p).tag() == "graph");
+    match graph {
+        Some(g) => [["xmin", "xmax"], ["ymin", "ymax"]].map(|ends| ends.map(|end| r.num(g, end))),
+        None => [[-10.0, 10.0]; 2],
+    }
+}
+
+/// The points of a curve from its sample at `from` toward `to`, where it
+/// runs off to infinity: each half as far from there, up to the first past
+/// what its graph shows, `low` to `high`.
+fn runs_off(sampler: &mut Sampler<'_>, from: f64, to: f64, [low, high]: [f64; 2]) -> Vec<[f64; 2]> {
+    let places: Vec<f64> = (1..50).map(|k| to - (to - from) * 0.5f64.powi(k)).collect();
+    let ys = sampler.at(&places);
+    let margin = high - low;
+    let past = |y: f64| !(low - margin..=high + margin).contains(&y);
+    let shown = ys.iter().position(|&y| past(y)).map_or(ys.len(), |k| k + 1);
+    let points = places.into_iter().zip(ys).take(shown);
+    points
+        .map(|(x, y)| [x, y])
+        .filter(|p| p[1].is_finite())
+        .collect()
+}
+
+/// The points of a curve whose `x` and `y` are each sampled: its samples,
+/// and more where it bends between two.
+fn plane_vertices(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
+    let ys = run(r, c, "samples", SAMPLES);
+    let points = run(r, c, "samplesX", SAMPLES).into_iter().zip(ys);
+    let points: Vec<[f64; 2]> = points.map(|(x, y)| [x, y]).collect();
+    let doc = r.doc;
+    let sampler = |name: &str| prop_cell(doc, c, name).and_then(|cell| Sampler::of(doc, cell));
+    if let (Some(mut x), Some(mut y)) = (sampler("samplesX"), sampler("samples")) {
+        let seen = seen(r, c);
+        let nodes = x
+            .places()
+            .into_iter()
+            .zip(&points)
+            .map(|(t, &at)| Node { t, at, done: false });
+        let more = refined(nodes.collect(), seen, |at| {
+            let ys = y.at(at);
+            x.at(at).into_iter().zip(ys).map(|(x, y)| [x, y]).collect()
+        });
+        if let Some(more) = more {
+            for &cell in x.inputs.iter().chain(y.inputs) {
+                r.follow(cell);
+            }
+            return more.iter().map(|n| json!(n.at)).collect();
+        }
+    }
+    points.iter().map(|p| json!(p)).collect()
+}
+
 /// A function's or a derivative's curve: in a graph, a polyline through
 /// its samples; none when it has no curve. In text a function or a
 /// derivative is drawn as its formula (function.text, CORE-REQUESTS rows
@@ -630,12 +689,7 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // A function of one variable returning a pair: the parametric
         // curve of its entries (#5257).
         if prop_cell(r.doc, c, "parametric").is_some() && r.bool(c, "parametric") {
-            let ys = run(r, c, "samples", SAMPLES);
-            let vertices: Vec<Value> = run(r, c, "samplesX", SAMPLES)
-                .into_iter()
-                .zip(ys)
-                .map(|(x, y)| json!([x, y]))
-                .collect();
+            let vertices = plane_vertices(r, c);
             let mut out = props([
                 ("numericalVertices", vertices.into()),
                 ("curveType", "parameterization".into()),
@@ -648,35 +702,60 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let n = SAMPLES;
     let (xmin, xmax) = (r.num(c, "xmin"), r.num(c, "xmax"));
     let ys = run(r, c, "samples", n);
-    let doc = r.doc;
-    let height = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
-        .find(|&p| doc.component_type(p).tag() == "graph")
-        .map_or(20.0, |g| r.num(g, "ymax") - r.num(g, "ymin"));
+    let seen = seen(r, c);
+    let height = seen[1][1] - seen[1][0];
     let poles = pole_breaks(&ys, height);
-    // Where it jumps, or a piece of it ends (function.jumps, #5921): the
-    // cells that places it at are followed, since it may move between two
-    // samples and change neither.
-    let (jumps, from) = match prop_cell(doc, c, "samples") {
-        Some(samples) => super::jumps::of_curve(doc, samples, [xmin, xmax], &ys, height),
-        None => Default::default(),
+    let doc = r.doc;
+    let mut sampler = prop_cell(doc, c, "samples").and_then(|samples| Sampler::of(doc, samples));
+    let xs: Vec<f64> = (0..n)
+        .map(|i| crate::program::sample_at(xmin, xmax, i))
+        .collect();
+    // Where it jumps, or a piece of it ends (function.jumps, #5921).
+    let jumps = match &mut sampler {
+        Some(sampler) => super::jumps::of_curve(sampler, &xs, &ys, height),
+        None => Vec::new(),
     };
-    for cell in from {
-        r.follow(cell);
-    }
-    let mut jumps = jumps.into_iter().peekable();
-    let mut vertices: Vec<Value> = Vec::with_capacity(n + poles.len());
-    for (i, &y) in ys.iter().enumerate() {
-        vertices.push(json!([crate::program::sample_at(xmin, xmax, i), y]));
-        let jump = jumps.next_if(|b| b.after == i);
+    // Between a sample and one that is no number it is broken already.
+    let drawn = |k: usize| ys.get(k).is_some_and(|y| y.is_finite());
+    let node = |at: [f64; 2]| Node {
+        t: at[0],
+        at,
+        done: false,
+    };
+    let mut nodes: Vec<Node> = Vec::with_capacity(n + poles.len());
+    for i in 0..ys.len() {
+        nodes.push(node([xs[i], ys[i]]));
+        let jump = jumps.iter().find(|b| b.after == i);
         let [end, start] = jump.map_or([None, None], |b| b.ends);
-        vertices.extend(end.map(|p| json!(p)));
-        // Between a sample and one that is no number it is broken already.
-        let drawn = |k: usize| ys.get(k).is_some_and(|y| y.is_finite());
+        let [before, after] = jump.map_or([None, None], |b| b.runs);
+        let mut runs = |run: Option<f64>, k: usize| match (run, &mut sampler) {
+            (Some(to), Some(sampler)) => runs_off(sampler, xs[k], to, seen[1]),
+            _ => Vec::new(),
+        };
+        nodes.extend(runs(before, i).into_iter().map(node));
+        nodes.extend(end.map(node));
         if (jump.is_some() || poles.contains(&i)) && drawn(i) && drawn(i + 1) {
-            vertices.push(json!([f64::NAN, f64::NAN]));
+            nodes.push(node([f64::NAN, f64::NAN]));
         }
-        vertices.extend(start.map(|p| json!(p)));
+        nodes.extend(start.map(node));
+        nodes.extend(runs(after, i + 1).into_iter().rev().map(node));
     }
+    // Where it bends between two samples, more of it.
+    let more = sampler.as_mut().and_then(|sampler| {
+        refined(nodes.clone(), seen, |at| {
+            let ys = sampler.at(at);
+            at.iter().copied().zip(ys).map(|(x, y)| [x, y]).collect()
+        })
+    });
+    // The cells they are found from are followed, since a jump may move
+    // between two samples and change neither.
+    if let Some(sampler) = sampler.filter(|_| more.is_some() || !jumps.is_empty()) {
+        for &cell in sampler.inputs {
+            r.follow(cell);
+        }
+    }
+    let nodes = more.unwrap_or(nodes);
+    let vertices: Vec<Value> = nodes.iter().map(|n| json!(n.at)).collect();
     let mut out = props([("numericalVertices", vertices.into())]);
     function_definition_props(r, c, &mut out);
     out
@@ -815,17 +894,8 @@ fn interpolated_definition(knots: &Value, coefficients: &Value, domain: Value) -
 /// domain.
 fn function_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert("componentType".into(), r.doc.component_type(c).tag().into());
-    let spline = ["splineKnots", "splineCoefficients"].map(|name| {
-        let cell = prop_cell(r.doc, c, name)?;
-        r.kept(cell).filter(|v| !v.is_nan())?;
-        serde_json::from_str(&r.doc.math_ast(cell)).ok()
-    });
-    if let [Some(knots), Some(coefficients)] = spline {
-        let domain = interval_domain(r, c, "");
-        out.insert(
-            "fDefinitions".into(),
-            json!([interpolated_definition(&knots, &coefficients, domain)]),
-        );
+    if let Some(definition) = spline_definition(r, c) {
+        out.insert("fDefinitions".into(), json!([definition]));
     } else if r.doc.component_type(c).def().flags.evaluated_numerically
         && let Some(definition) = piecewise_function_definition(r, c)
     {
@@ -836,6 +906,56 @@ fn function_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             super::rest::formula_definitions(r, c, Some((1.0, 1.0))),
         );
     }
+}
+
+/// The function of a field that is no formula, by what evaluates it: its
+/// spline, or its pieces. None where it has neither.
+///
+/// Its renderer compares a number with the ends of a piece as they are, where
+/// JSON has no infinity: an infinite end is sent as the largest number, which
+/// no point of a lattice is past.
+pub(super) fn evaluated_definition(r: &mut Reader<'_>, c: CompIdx) -> Option<Value> {
+    fn finite_ends(definition: &mut Value) {
+        if let Some(domains) =
+            (definition.get_mut("numericalDomainsOfChildren")).and_then(Value::as_array_mut)
+        {
+            for end in domains
+                .iter_mut()
+                .filter_map(|domain| domain[0].as_array_mut())
+                .flatten()
+            {
+                match end.get("$").and_then(Value::as_str) {
+                    Some("Inf") => *end = f64::MAX.into(),
+                    Some("-Inf") => *end = f64::MIN.into(),
+                    _ => {}
+                }
+            }
+        }
+        if let Some(children) =
+            (definition.get_mut("fDefinitionsOfChildren")).and_then(Value::as_array_mut)
+        {
+            children.iter_mut().for_each(finite_ends);
+        }
+    }
+    spline_definition(r, c).or_else(|| {
+        let mut definition = piecewise_function_definition(r, c)?;
+        finite_ends(&mut definition);
+        Some(definition)
+    })
+}
+
+/// An interpolated function by its spline; None for one that has none.
+fn spline_definition(r: &mut Reader<'_>, c: CompIdx) -> Option<Value> {
+    let spline = ["splineKnots", "splineCoefficients"].map(|name| {
+        let cell = prop_cell(r.doc, c, name)?;
+        r.kept(cell).filter(|v| !v.is_nan())?;
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    });
+    let [Some(knots), Some(coefficients)] = spline else {
+        return None;
+    };
+    let domain = interval_domain(r, c, "");
+    Some(interpolated_definition(&knots, &coefficients, domain))
 }
 
 /// A `<piecewiseFunction>` as the current core's `fDefinition` of one: its
@@ -906,7 +1026,8 @@ fn piecewise_definition(
     let (mut definitions, mut domains) = (Vec::new(), Vec::new());
     for piece in entries(pieces, "list")? {
         let parts = entries(&piece, "tuple")?;
-        let [formula, lo, hi, lo_closed, hi_closed] = &parts[..] else {
+        // After its domain, maybe the `xScale` its extrema are sought to.
+        let [formula, lo, hi, lo_closed, hi_closed, ..] = &parts[..] else {
             return None;
         };
         let on = cut(
@@ -999,13 +1120,7 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         curve_definition_props(r, c, &mut out);
         return out;
     }
-    let n = SAMPLES;
-    let ys = run(r, c, "samples", n);
-    let vertices: Vec<Value> = run(r, c, "samplesX", n)
-        .into_iter()
-        .zip(ys)
-        .map(|(x, y)| json!([x, y]))
-        .collect();
+    let vertices = plane_vertices(r, c);
     let doc = r.doc;
     let seq = |name: &str| doc.prop_cells(c, name).unwrap_or_default();
     let through = seq("throughPoints");
@@ -1459,9 +1574,15 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                 // One whose parts disagree on how many coordinates they
                 // have has no value, and isn't drawn (`ray.dimensions`).
                 let none = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n));
-                let mut end = |x, y| match none {
-                    true => json!([]),
-                    false => json!([r.num(c, x), r.num(c, y)]),
+                // A part that is a symbol is its one coordinate, no number
+                // (ray.not-numbers, #5440).
+                let mut end = |x, y| {
+                    let (x, y) = (r.num(c, x), r.num(c, y));
+                    match none {
+                        true => json!([]),
+                        false if crate::program::is_whole(x, y) => json!([x]),
+                        false => json!([x, y]),
+                    }
                 };
                 let mut out = props([
                     ("numericalEndpoint", end("endpointX", "endpointY")),

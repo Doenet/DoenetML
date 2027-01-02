@@ -266,12 +266,24 @@ pub(super) use scalar_ops;
 use super::OpSpec;
 
 impl OpSpec {
+    /// Whether it joins two conditions and runs backward to the one that
+    /// changes, so that it is oriented as the author's math is (#3208).
+    pub(crate) fn joins_truths(self) -> bool {
+        matches!(self, OpSpec::SameTruth | OpSpec::And | OpSpec::Or)
+    }
+
     /// The operator computing the same value with its two inputs swapped,
     /// for the binary operators whose inverse writes their first input
     /// (the orientation of `build/orient.rs` and the template graph's).
     pub(crate) fn swapped(self) -> Option<OpSpec> {
         Some(match self {
-            OpSpec::Add | OpSpec::Mul | OpSpec::Min | OpSpec::Max => self,
+            OpSpec::Add
+            | OpSpec::Mul
+            | OpSpec::Min
+            | OpSpec::Max
+            | OpSpec::SameTruth
+            | OpSpec::And
+            | OpSpec::Or => self,
             OpSpec::Sub => OpSpec::RSub,
             OpSpec::RSub => OpSpec::Sub,
             OpSpec::Div => OpSpec::RDiv,

@@ -5,5 +5,9 @@
     },
     "reference/piecewiseFunction.mdx#4e26f9d870": {
         "first": "<image>"
+    },
+    "reference/piecewiseFunction.mdx#5db3c7176e": {
+        "first": "<p>",
+        "cause": "tags/piecewiseFunction.md piecewiseFunction.pieces, VALUES-2.3 (#5268): at a number no piece holds the function is a blank; the JS core shows NaN (cells is right)"
     }
 }

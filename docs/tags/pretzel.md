@@ -72,11 +72,6 @@ expect:
     showsOf: [{ name: p, shows: "A2 [1] P1 A1 [] P2" }]
     diagnostics: [{ level: warning, marks: <givenAnswer>A1</givenAnswer>, quotes: [<answer>] }]
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<givenAnswer>A1</givenAnswer>"'
     js:
         ref: "#5984"
         reason: "no warning"

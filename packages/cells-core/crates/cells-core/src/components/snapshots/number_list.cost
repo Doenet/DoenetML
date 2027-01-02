@@ -18,5 +18,5 @@ a math list's entries are the numbers they hold: cells 23 · essential 0 · cons
 a list of no entries is the missing value where one value is read: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
 a list operator's entries are spliced as a list's: cells 84 · essential 5 · constant 70 · instrs 9 · components 31
 a list made from a property that lists adds to its entries: cells 63 · essential 0 · constant 63 · instrs 0 · components 16
-a copy of a list made from a property holds its values: cells 103 · essential 22 · constant 50 · instrs 31 · components 16
+a copy of a list made from a property holds its values: cells 106 · essential 22 · constant 53 · instrs 31 · components 19
 a copy of a list made from a shape's points holds them: cells 92 · essential 18 · constant 42 · instrs 31 · components 11

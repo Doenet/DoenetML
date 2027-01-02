@@ -1597,8 +1597,7 @@ graphical object still: INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3.
 
 **Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a graphical
 object ignores it; a fixed input is drawn as if it took input), #5548 (the cells core: a changed
-`disabled` doesn't reach an extend when its container writes one), #5504 (the cells core: a click on a
-button that only turns a paginator's page is refused in a read-only document).
+`disabled` doesn't reach an extend when its container writes one).
 
 **Cases.**
 
@@ -1693,12 +1692,6 @@ steps:
     - { do: open, name: h, expect: { showsOf: [{ name: p, shows: c }, { name: n, shows: "3" }] } }
     - { do: typeText, name: ti, value: x, expect: { references: [{ ref: $ti, value: "" }] } }
     - { do: click, name: go, expect: { showsOf: [{ name: p, shows: a }, { name: n, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5504"
-        reason: "a click on the button is refused"
-        fails:
-            - 'after step 5 (click): Error: The document is read only.'
 ```
 
 ```yaml case
@@ -2476,11 +2469,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -2657,11 +2645,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -2688,11 +2671,6 @@ expect:
         - { ref: $g.styleNumber, value: 3 }
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:
@@ -2907,11 +2885,6 @@ steps:
                     - { level: info, marks: 'styleNumber="$sn"' }
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:
@@ -3347,19 +3320,6 @@ steps:
     - { do: submit, name: c, expect: { renders: { u: { titleColor: cyan } } } }
     - { do: typeMath, name: d, value: "2", expect: {} }
     - { do: submit, name: d, expect: { renders: { u: { titleColor: gray } } } }
-expectedFailures:
-    cells:
-        ref: "#4217"
-        reason: "the title keeps the default colors"
-        fails:
-            - "after the load: renders s: titleColor"
-            - "after the load: renders t: titleColor"
-            - "after the load: renders u: titleColor"
-            - "after step 2 (submit): renders s: titleColor"
-            - "after step 4 (submit): renders s: titleColor"
-            - "after step 4 (submit): renders t: titleColor"
-            - "after step 6 (submit): renders u: titleColor"
-            - "after step 8 (submit): renders u: titleColor"
 ```
 
 ```yaml case
@@ -4074,11 +4034,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -4111,11 +4066,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-            - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
 ```
 
@@ -4309,14 +4259,6 @@ expect:
         - { ref: $P.styleDescription, value: rojo }
         - { ref: $P.styleDescriptionWithNoun, value: cuadrado rojo }
         - { ref: $t.textColor, value: rojo }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the descriptions are made in English: the host gives the core no words for them yet (cells_core::words; the bridge's to render, ADR 0126 decision 2)"
-        fails:
-            - "after the load: $P.styleDescription is"
-            - "after the load: $P.styleDescriptionWithNoun is"
-            - "after the load: $t.textColor is"
 ```
 
 ```yaml case
@@ -4329,19 +4271,6 @@ steps:
     - { do: load, doenetML: '<document lang="es-MX"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescriptionWithNoun, value: "línea discontinua gruesa roja" }] } }
     - { do: load, doenetML: '<document lang="zh-TW"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescriptionWithNoun, value: "紅色粗虛線直線" }] } }
     - { do: load, doenetML: '<document lang="qaa"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescriptionWithNoun, value: "thick dashed red line" }] } }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the descriptions are made in English: the host gives the core no words for them yet"
-        fails:
-            - 'after the load: $l.styleDescription is'
-            - 'after the load: $l.styleDescriptionWithNoun is'
-            - 'after the load: $p.styleDescriptionWithNoun is'
-            - 'after the load: $c.styleDescriptionWithNoun is'
-            - 'after the load: $c.borderStyleDescription is'
-            - 'after the load: $c.fillStyleDescription is'
-            - 'after step 1 (load): $l.styleDescriptionWithNoun is'
-            - 'after step 2 (load): $l.styleDescriptionWithNoun is'
 ```
 
 ```yaml case
@@ -4352,25 +4281,6 @@ steps:
     - { do: load, doenetML: '<document lang="ka"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textColor, value: "წითელი" }, { ref: $t.backgroundColor, value: "ყვითელი" }, { ref: $t.textStyleDescription, value: "ყვითელ ფონზე წითელი" }] } }
     - { do: load, doenetML: '<document lang="de"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textColor, value: "roter" }, { ref: $t.backgroundColor, value: "gelber" }, { ref: $t.textStyleDescription, value: "rot auf gelbem Hintergrund" }] } }
     - { do: load, doenetML: '<document lang="sw"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescription, value: "mnene mwekundu kwa vipande" }, { ref: $l.styleDescriptionWithNoun, value: "mstari mnene mwekundu kwa vipande" }, { ref: $p.styleDescriptionWithNoun, value: "mraba kijani" }, { ref: $c.styleDescriptionWithNoun, value: "duara lililojazwa buluu na vitone na mpaka mnene mwekundu kwa vipande" }, { ref: $c.borderStyleDescription, value: "mnene mwekundu kwa vipande" }, { ref: $c.fillStyleDescription, value: "vitone buluu" }] } }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the descriptions are made in English: the host gives the core no words for them yet"
-        fails:
-            - 'after the load: $c.styleDescriptionWithNoun is'
-            - 'after the load: $c.borderStyleDescription is'
-            - 'after step 1 (load): $t.textColor is'
-            - 'after step 1 (load): $t.backgroundColor is'
-            - 'after step 1 (load): $t.textStyleDescription is'
-            - 'after step 2 (load): $t.textColor is'
-            - 'after step 2 (load): $t.backgroundColor is'
-            - 'after step 2 (load): $t.textStyleDescription is'
-            - 'after step 3 (load): $l.styleDescription is'
-            - 'after step 3 (load): $l.styleDescriptionWithNoun is'
-            - 'after step 3 (load): $p.styleDescriptionWithNoun is'
-            - 'after step 3 (load): $c.styleDescriptionWithNoun is'
-            - 'after step 3 (load): $c.borderStyleDescription is'
-            - 'after step 3 (load): $c.fillStyleDescription is'
 ```
 
 ```yaml case
@@ -4381,13 +4291,6 @@ steps:
     - { do: load, doenetML: '<document lang="es"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6"/></setup><graph><regularPolygon name="r" numSides="5"/></graph></document>', expect: { references: [{ ref: $r.styleDescriptionWithNoun, value: "polígono regular grueso rojo de 5 lados" }] } }
     - { do: load, doenetML: '<document lang="en"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textStyleDescription, value: "red with a yellow background" }] } }
     - { do: load, doenetML: '<document lang="es"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textStyleDescription, value: "rojo con un fondo amarillo" }] } }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the descriptions are made in English: the host gives the core no words for them yet"
-        fails:
-            - 'after step 1 (load): $r.styleDescriptionWithNoun is'
-            - 'after step 3 (load): $t.textStyleDescription is'
 ```
 
 ```yaml case
@@ -6066,15 +5969,6 @@ steps:
     - { do: drag, name: "f/point[2]", to: [6, 6], expect: { renders: { B: { coords: [1, 2] } } } }
     - { do: setBoolean, name: b, value: false, expect: { renders: { "f/point[1]": { movable: true }, "f/point[2]": { movable: true } } } }
     - { do: drag, name: "f/point[1]", to: [7, 7], expect: { renders: { A: { coords: [7, 7] } } } }
-expectedFailures:
-    cells:
-        ref: "#5802"
-        reason: "the references can be dragged, and move their sources"
-        fails:
-            - 'after the load: renders f/point[1]: movable'
-            - 'after the load: renders f/point[2]: movable'
-            - 'after step 1 (drag): renders A: coords'
-            - 'after step 2 (drag): renders B: coords'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
@@ -7800,13 +7694,6 @@ doenetML: |
     <boolean name="bo"/><textInput name="ti"><label>T <q>A</q></label></textInput><graph><point name="P"><label>P <q>Q</q></label></point></graph><p name="b"><updateValue name="bu" target="$bo" newValue="true"><label>B <q>C</q></label></updateValue></p><div name="s"><slider name="sl"><label>S <q>D</q></label></slider></div><answer name="ans"><label>Y <q>Z</q></label>x</answer>
     <p name="p">$ti.label|$P.label|$bu.label|$sl.label|$ans.label|<group>$ti.label</group>|<label extend="$ti.label"/></p>
 expect: { showsOf: [{ name: b, shows: "B “C”" }, { name: s, shows: "S “D”" }, { name: p, shows: "T “A”|P “Q”|B “C”|S “D”|Y “Z”|T “A”|T “A”" }] }
-expectedFailures:
-    cells:
-        ref: "#5789"
-        reason: "the label of a button and of a slider is drawn as its text, with no markup"
-        fails:
-            - "after the load: b shows"
-            - "after the load: s shows"
 ```
 
 ```yaml case

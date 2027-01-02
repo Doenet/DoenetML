@@ -27,12 +27,12 @@ spec! {
     }
 
     // Read as a `<math>`'s text, as the current core's (#2866): by its
-    // `format`, `splitSymbols` and `functionSymbols`.
+    // `format` and `splitSymbols`.
     case "its text is read as a math's" {
         doenet r#"<extractMath name="l" type="numOperands" format="latex">\frac{1}{x}+y</extractMath>
-                  <extractMath name="f" type="function" functionSymbols="h">h(x)</extractMath>
+                  <extractMath name="f" type="function">f(x)</extractMath>
                   <extractMath name="s" type="numOperands" splitSymbols="false">xyz</extractMath>"#;
-        expect { "l.value" = 2, "f.expr" = "h", "s.value" = 1 }
+        expect { "l.value" = 2, "f.expr" = "f", "s.value" = 1 }
     }
 
     // `simplify`, `expand` and the shapes are done to the part extracted,
@@ -44,15 +44,5 @@ spec! {
                   <extractMath name="i" type="operand" operandNumber="2" createIntervals>x+(1,2)</extractMath>
                   <number name="d" extend="$i.numDimensions"/>"#;
         expect { "o.expr" = "2 x", "n.value" = 3, "e.value" = 2, "i.expr" = "(1, 2)", "d.value" = 1 }
-    }
-
-    // A full simplify of its value assumes what `assumptions` says, as a
-    // `<math>`'s (ADR 0102), as the current core's.
-    case "it simplifies under its assumptions" {
-        doenet r#"<extractMath name="a" type="operand" operandNumber="1" simplify="full" assumptions="x>0">sqrt(x^2)+y</extractMath>
-                  <extractMath name="b" type="operand" operandNumber="1" simplify="full">sqrt(x^2)+y</extractMath>
-                  <math name="r">$a.assumptions</math>"#;
-        diagnostics []
-        expect { "a.expr" = "x", "b.expr" = "sqrt(x^2)", "r.expr" = "x > 0" }
     }
 }

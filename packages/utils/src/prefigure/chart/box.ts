@@ -376,8 +376,8 @@ export function createBoxChartPrefigureXML({
 
         const handle = `box-${seriesIndex + 1}`;
 
-        const boxBottom = Math.min(summary.quartile1, summary.quartile3);
-        const boxTop = Math.max(summary.quartile1, summary.quartile3);
+        const boxBottom = summary.quartile1;
+        const boxTop = summary.quartile3;
 
         // A box with its whiskers wholly past a bound isn't seen, so it isn't
         // said.
@@ -401,17 +401,6 @@ export function createBoxChartPrefigureXML({
         // Drawn rather than skipped: it paints as a line at the value, which is
         // exactly what the summary says — every one of the five numbers is
         // there.
-        //
-        // The two quartiles are taken in order, so `lower-left` is the corner
-        // it says it is. `quantileSeq` compares with a tolerance and can answer
-        // with a first quartile above its third on a column whose whole spread
-        // falls inside it, and a rectangle written from that pair as it stands
-        // has a negative height and its corner at the top. PreFigure reads such
-        // a shape from the other corner and draws the same interval, so this is
-        // the XML saying what it means rather than a fix to the picture — and
-        // it is what lets `boxHeight` fall back to an unsigned height. The
-        // annotation below goes on reporting the pair as it came out, which is
-        // the honest thing for it to say.
         elements.push(
             `<rectangle at="${escapeXml(handle)}" lower-left="${escapeXml(
                 coordinates(slot - halfWidth, boxBottom),
@@ -434,13 +423,6 @@ export function createBoxChartPrefigureXML({
 
         // A whisker from each edge of the box to the furthest observation
         // still inside the fence, with a cap across its end.
-        //
-        // From the *ordered* edges rather than from `quartile1` and
-        // `quartile3` as they came out: on a column whose quartiles
-        // `quantileSeq` inverted, pairing the first quartile with the lower
-        // whisker starts that whisker at the top of the box and runs it down
-        // past the bottom, and the other one back up through it — two lines
-        // drawn through the box rather than out of it.
         //
         // Each is drawn only where it would point away from the box.
         // `Math.sign` is zero when the observation is the edge itself — the

@@ -12,11 +12,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDoenetStore } from "../src/state/store";
 import { DoenetMLWithStore } from "../src/DoenetML";
-import {
-    endAskingHold,
-    GET_STATE_HOLD_MS,
-    noteReaderAction,
-} from "../src/host";
+import { endAskingHold } from "../src/host";
 import { cidFromText } from "@doenet/utils";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -258,6 +254,25 @@ describe("SPLICE.getState", () => {
             coreKind: "cells",
             state: "s",
             cid: await cidFromText("<p>a</p>"),
+        });
+    });
+
+    it("writes the source's cid into each event it sends", async () => {
+        const { worker } = await mount({ flags: { allowSaveState: true } });
+        const posted: any[] = [];
+        const spy = window.postMessage as unknown as ReturnType<typeof vi.fn>;
+        spy.mockImplementation((data: any) => {
+            if (data?.subject === "SPLICE.sendEvent") posted.push(data);
+        });
+        const send = worker.setEventSender.mock.calls.at(-1)![0] as (
+            e: unknown,
+        ) => void;
+        send({ verb: "submitted", cid: null, docId: "d" });
+        await vi.waitFor(() => expect(posted).toHaveLength(1));
+        expect(posted[0].data).toEqual({
+            verb: "submitted",
+            cid: await cidFromText("<p>a</p>"),
+            docId: "d",
         });
     });
 });
@@ -1015,29 +1030,6 @@ describe("while the host has not answered", () => {
         await vi.waitFor(() => expect(reports(posted)).toEqual(["restored"]));
     });
 
-    it("reports what the reader did after ten seconds with no answer", async () => {
-        vi.useFakeTimers({
-            toFake: ["setTimeout", "clearTimeout"],
-            shouldAdvanceTime: true,
-        });
-        cleanups.push(async () => {
-            vi.useRealTimers();
-        });
-        const { store, worker, posted, requests, id } = await asked();
-        noteReaderAction(store.instance, "updateValue");
-        report(worker, "typed");
-        await act(async () => vi.advanceTimersByTime(GET_STATE_HOLD_MS - 2000));
-        expect(reports(posted)).toEqual([]);
-        await act(async () => vi.advanceTimersByTime(2000));
-        expect(reports(posted)).toEqual(["typed"]);
-        // The request is still open: a later answer restores the work.
-        await answer({ message_id: id, state: saved });
-        await vi.waitFor(() =>
-            expect(worker.initialize).toHaveBeenCalledTimes(2),
-        );
-        expect(requests).toHaveLength(1);
-    });
-
     it("sends nothing as the page hides, and keeps it for a page that comes back", async () => {
         const { worker, posted, id } = await asked();
         report(worker, "typed");
@@ -1047,36 +1039,19 @@ describe("while the host has not answered", () => {
         expect(reports(posted)).toEqual(["typed"]);
     });
 
-    it("answers SPLICE.flushState once the host has answered", async () => {
+    it("answers SPLICE.flushState at once with no report, and still reports once nothing is saved", async () => {
         const { worker, posted, id } = await asked();
-        report(worker, "typed");
+        report(worker, "blank");
         await flush();
-        expect(worker.flushState).not.toHaveBeenCalled();
-        expect(acknowledged(posted)).toBe(false);
-        await answer({ message_id: id, state: null });
         await vi.waitFor(() => expect(acknowledged(posted)).toBe(true));
-        expect(worker.flushState).toHaveBeenCalledTimes(1);
-        expect(
-            posted
-                .map((m) => m.subject)
-                .filter((s) => /reportScore|flushState/.test(s)),
-        ).toEqual(["SPLICE.reportScoreAndState", "SPLICE.flushState.response"]);
-    });
-
-    it("answers SPLICE.flushState with no report once the host has failed, or given the work", async () => {
-        for (const given of [
-            { error: { code: 500, message: "no" } },
-            { state: saved },
-        ]) {
-            const { worker, posted, id } = await asked();
-            report(worker, "blank");
-            await flush();
-            expect(acknowledged(posted)).toBe(false);
-            await answer({ message_id: id, ...given });
-            await vi.waitFor(() => expect(acknowledged(posted)).toBe(true));
-            expect(reports(posted)).toEqual([]);
-            for (const c of cleanups.splice(0)) await c();
-        }
+        expect(worker.flushState).not.toHaveBeenCalled();
+        expect(reports(posted)).toEqual([]);
+        await answer({ message_id: id, state: null });
+        expect(reports(posted)).toEqual(["blank"]);
+        await flush();
+        await vi.waitFor(() =>
+            expect(worker.flushState).toHaveBeenCalledTimes(1),
+        );
     });
 
     it("sends nothing as the document is taken away", async () => {

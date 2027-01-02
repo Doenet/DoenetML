@@ -349,6 +349,27 @@ describe("a panic", () => {
         expect(doc.load({ source: `<p name="p">again</p>` }).ok).toBe(true);
         doc.dispose();
     });
+
+    it("is what the stack running out in the core is too (#3939)", async () => {
+        const doc = core.createDocument();
+        doc.load({ source: `<p name="p">hi</p>` });
+        const generation = (doc as any)._core.generation();
+        const result = (doc as any)._run(() => {
+            throw new RangeError("Maximum call stack size exceeded");
+        });
+        expect(result.failure.code).toBe("cells-fatal");
+        expect((doc as any)._core.generation()).toBeGreaterThan(generation);
+        doc.dispose();
+        await new Promise((r) => setTimeout(r, 0));
+        const next = core.createDocument();
+        expect(next.load({ source: `<p name="p">again</p>` }).ok).toBe(true);
+        // Any other range error is the call's own, and stops nothing.
+        const refused = (next as any)._run(() => {
+            throw new RangeError("Invalid array length");
+        });
+        expect(refused.failure.code).not.toBe("cells-fatal");
+        next.dispose();
+    });
 });
 
 describe("property requests", () => {
@@ -1300,6 +1321,41 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         ).toEqual([{ component: ti, property: "value", reason: "readOnly" }]);
         doc.dispose();
     });
+
+    it("leaves enabled, on a read-only document, a button that only turns a page or opens a hint (#5504)", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<paginator name="pg"><p>a</p><p>b</p><p>c</p></paginator><hint name="h"><p>k</p></hint><number name="n">1</number>
+                <callAction name="go" target="$pg" actionName="setPage" number="2"/>
+                <triggerSet name="both"><label>both</label><callAction target="$pg" actionName="setPage" number="3"/><callAction target="$h" actionName="revealHint"/></triggerSet>
+                <triggerSet name="mixed"><callAction target="$pg" actionName="setPage" number="1"/><updateValue target="$n" newValue="2"/></triggerSet>
+                <updateValue name="uv" target="$n" newValue="2"/>
+                <callAction name="off" target="$pg" actionName="setPage" number="1" disabled/>
+                <section disabled><callAction name="offIn" target="$pg" actionName="setPage" number="1"/></section>
+                <updateValue target="$n" newValue="5" triggerWith="$go"/>`,
+            flags: { readOnly: true },
+        });
+        const page = () =>
+            doc.readProperties(idOf(doc, "pg"), ["currentPage"]).currentPage;
+        const drawn = (name: string) =>
+            (doc.getTree().elements[idOf(doc, name)] as any).properties
+                .disabled;
+        expect(drawn("go")).toBe(false);
+        expect(doc.trigger(idOf(doc, "go")).ok).toBe(true);
+        expect(page()).toBe(2);
+        expect(drawn("both")).toBe(false);
+        expect(doc.trigger(idOf(doc, "both")).ok).toBe(true);
+        expect(page()).toBe(3);
+        expect(doc.readProperties(idOf(doc, "h"), ["open"]).open).toBe(true);
+        for (const name of ["mixed", "uv", "off", "offIn"]) {
+            expect(drawn(name), name).toBe(true);
+            expect(doc.trigger(idOf(doc, name)).ok, name).toBe(false);
+        }
+        expect(page()).toBe(3);
+        // What the press triggers besides is work, and is not done.
+        expect(doc.readProperties(idOf(doc, "n"), ["value"]).value).toBe(1);
+        doc.dispose();
+    });
 });
 
 describe("points and items", () => {
@@ -1452,6 +1508,90 @@ describe("points and items", () => {
         });
         expect(doc.readProperties(B, ["coords"])).toEqual({ coords: [1, 1] });
         doc.dispose();
+    });
+
+    it("moves a whole shape in the free direction when a hold keeps one coordinate, whatever the pointer does in the other (#6025)", () => {
+        // Each is dragged 3 to the right, by a pointer that also went up
+        // by `dy`, or strayed by a rounding error converting pixels.
+        const P = `<number name="f" fixed>1</number><point name="P">(2,4)</point>`;
+        const shapes: [
+            string,
+            string,
+            (at: number[][]) => object,
+            number[][],
+        ][] = [
+            [
+                `<lineSegment name="s" endpoints="$P ($P.x,$f)"/>`,
+                "moveLineSegment",
+                ([a, b]) => ({ point1coords: a, point2coords: b }),
+                [
+                    [2, 4],
+                    [2, 1],
+                ],
+            ],
+            [
+                `<line name="s" through="$P ($P.x,$f)"/>`,
+                "moveLine",
+                ([a, b]) => ({ point1coords: a, point2coords: b }),
+                [
+                    [2, 4],
+                    [2, 1],
+                ],
+            ],
+            [
+                `<polygon name="s" vertices="$P ($P.x,$f) (6,$f)"/>`,
+                "movePolygon",
+                (at) => ({ pointCoords: { ...at } }),
+                [
+                    [2, 4],
+                    [2, 1],
+                    [6, 1],
+                ],
+            ],
+            [
+                `<polyline name="s" vertices="$P ($P.x,$f) (6,$f)"/>`,
+                "movePolyline",
+                (at) => ({ pointCoords: { ...at } }),
+                [
+                    [2, 4],
+                    [2, 1],
+                    [6, 1],
+                ],
+            ],
+        ];
+        const drag = (doc: any, actionName: string, args: object) =>
+            doc._rendererAction({
+                componentIdx: idOf(doc, "s"),
+                actionName,
+                args,
+            });
+        for (const [shape, action, args, at] of shapes) {
+            for (const dy of [0, 1.5, -2e-16, 4e-16]) {
+                const doc = core.createDocument();
+                doc.load({ source: `${P}<graph>$P${shape}</graph>` });
+                drag(doc, action, args(at.map(([x, y]) => [x + 3, y + dy])));
+                expect(
+                    doc.readProperties(idOf(doc, "P"), ["coords"]),
+                    `${shape} ${dy}`,
+                ).toEqual({ coords: [5, 4] });
+                doc.dispose();
+            }
+            // A whole point held still keeps the shape where it is.
+            const doc = core.createDocument();
+            doc.load({
+                source: `${P}<graph>$P${shape.replace("($P.x,$f)", "($f,$f)")}</graph>`,
+            });
+            drag(
+                doc,
+                action,
+                args(at.map(([x, y], i) => [i === 1 ? 4 : x + 3, y])),
+            );
+            expect(
+                doc.readProperties(idOf(doc, "P"), ["coords"]),
+                `${shape} held`,
+            ).toEqual({ coords: [2, 4] });
+            doc.dispose();
+        }
     });
 
     it("reads a choice input's selection as the places selected, not its empty slots", () => {
@@ -2042,7 +2182,7 @@ describe("what the core's view sends", () => {
         );
         expect(ids).not.toContain("line");
         expect(ids).not.toContain("item");
-        expect(ids).toEqual(expect.arrayContaining(["r:1", "r:2"]));
+        expect(ids).toEqual(expect.arrayContaining(["r:1.item", "r:2.item"]));
         doc.dispose();
     });
 });

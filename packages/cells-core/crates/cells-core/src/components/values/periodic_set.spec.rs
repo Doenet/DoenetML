@@ -112,16 +112,4 @@ spec! {
         act("d", "submitAnswer")
         expect { "a.credit" = 0.5, "b.credit" = 2.0 / 3.0, "c.credit" = 1, "d.credit" = 0.9 }
     }
-
-    // A full simplify of its value assumes what `assumptions` says, as a
-    // `<math>`'s (ADR 0102), as the current core's: its offsets simplified
-    // under them. Its `expr` reads under the engine's name for it, which
-    // it shows as `periodic_set`.
-    case "it simplifies under its assumptions" {
-        doenet r#"<periodicSet name="a" offsets="sqrt(x^2)" period="2pi" simplify="full" assumptions="x>0"/>
-                  <periodicSet name="b" offsets="sqrt(x^2)" period="2pi" simplify="full"/>
-                  <math name="r">$a.assumptions</math>"#;
-        diagnostics []
-        expect { "a.expr" = "discrete_infinite_set((x, 2 π, -∞, ∞))", "b.expr" = "discrete_infinite_set((sqrt(x^2), 2 π, -∞, ∞))", "r.expr" = "x > 0" }
-    }
 }

@@ -2081,17 +2081,6 @@ expectedFailures:
             - "after step 10 (submit): p shows"
             - "after step 12 (submit): p shows"
             - "after step 14 (submit): p shows"
-    cells:
-        ref: "#5963"
-        reason: "two plain numbers are compared exactly, and e^3 takes the error twice over"
-        fails:
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): p shows"
-            - "after step 6 (submit): p shows"
-            - "after step 8 (submit): p shows"
-            - "after step 10 (submit): p shows"
-            - "after step 12 (submit): p shows"
-            - "after step 14 (submit): p shows"
 ```
 
 ```yaml case
@@ -5020,11 +5009,6 @@ steps:
     - { do: typeMath, name: n, value: x, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "full credit"
-        fails:
-            - 'after step 4 (submit): p shows'
     js:
         ref: "#5984"
         reason: "no warning"
@@ -5583,12 +5567,6 @@ doenetML: |
     <p name="p">$a.numResponses</p><graph name="g">$a.currentResponses</graph>
 expect:
     shows: "[graph: point, point, vector] [answer] 2 [graph: point, point, vector]"
-expectedFailures:
-    cells:
-        ref: "#5323"
-        reason: "the responses read whole in a graph are drawn as a text, not as their points and vectors"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6676,14 +6654,6 @@ expect: { showsOf: [{ name: p, shows: "false true 0" }] }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "false true 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5965"
-        reason: "disabled is an error, as an attribute that decides the grade is"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0083 at "<answer name=\"b\" extend=\"$a\" disabled/>"'
-            - "after step 2 (submit): p shows"
 ```
 
 ```yaml case
@@ -6826,11 +6796,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0104 at "$b.submittedResponses.ti"'
             - 'unexpected warning doenet-w0104 at "<point extend=\"$b.currentResponses.ti\"/>"'
             - "after step 3 (submit): p shows"
-    cells:
-        ref: "#5857"
-        reason: "the added input's response is first"
-        fails:
-            - "after step 3 (submit): q shows"
 ```
 
 ## D. Credit and choices
@@ -7494,17 +7459,6 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$num-1\""'
             - 'no info at "credit=\"$m/($num-1)\""'
-    cells:
-        ref: "#3694, #3734"
-        reason: "a repeat among the choices is cells-unsupported; no info at load where a reader could cause it"
-        fails:
-            - 'after the load (variant 1): shows'
-            - 'after step 1 (choose) (variant 1): Error: "ci"'
-            - 'after the load (variant 2): shows'
-            - 'after step 1 (choose) (variant 2): Error: "ci"'
-            - 'no info at "to=\"$num-1\""'
-            - 'no info at "credit=\"$m/($num-1)\""'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <choiceInput name=\"ci\" shuffleOrder>\n    <repeatForSequence from=\"0\" to=\"$num-1\" valueName=\"m\">\n      <choice credit=\"$m/($num-1)\">Get <number displayDigits=\"3\">$m/($num-1)</number></choice>\n    </repeatForSequence>\n  </choiceInput>\n</answer>"'
 ```
 
 ```yaml case
@@ -8736,12 +8690,6 @@ steps:
     - { do: submit, name: t, expect: { renders: { t: { checkWork: { state: correct }, titleColor: "var(--lightGreen)" } } } }
 expectedFailures:
     js:
-        ref: "#5964"
-        reason: "the section's button and heading say that the answers are right"
-        fails:
-            - "after step 3 (submit): renders s: checkWork.state"
-            - "after step 3 (submit): renders s: titleColor"
-    cells:
         ref: "#5964"
         reason: "the section's button and heading say that the answers are right"
         fails:

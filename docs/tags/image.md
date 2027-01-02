@@ -262,14 +262,6 @@ expectedFailures:
             - 'after the load: no warning at "licenseName=\"Mine\""'
             - 'after the load: no warning at "licenseUrl=\"https://example.com/b\""'
             - 'after the load: no warning at "licenseUrl=\"https://example.com/c\""'
-    cells:
-        ref: "#5875"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "licenseVersion=\"3.0\""'
-            - 'after the load: no warning at "licenseName=\"Mine\""'
-            - 'after the load: no warning at "licenseUrl=\"https://example.com/b\""'
-            - 'after the load: no warning at "licenseUrl=\"https://example.com/c\""'
 ```
 
 ```yaml case

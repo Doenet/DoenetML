@@ -159,3 +159,25 @@ fn a_name_every_case_declares_is_clicked() {
     common::type_into(&mut doc, "i", "1");
     assert_eq!(click(&mut doc, 1), "3 3");
 }
+
+/// So is a text entry of a list, which its list holds as a value (#5801).
+#[test]
+fn a_text_entry_an_index_from_a_value_names_is_clicked() {
+    let mut doc = load(
+        r#"<graph name="g"><list name="l" type="text"><text>a</text> <text>b</text></list></graph>
+           <mathInput name="i" prefill="2"/><number name="n">0</number>
+           <updateValue triggerWhenObjectsClicked="$l[$i]" target="$n" newValue="$n+1"/>"#,
+    )
+    .unwrap();
+    let entry = |doc: &Document, k: usize| doc.resolve_path(&format!("l[{k}]")).unwrap();
+    let (first, second) = (entry(&doc, 1), entry(&doc, 2));
+    assert!(doc.click_target(second) && !doc.click_target(first));
+    doc.act(second, "textClicked", &[]);
+    assert_eq!(text(&doc, "n"), "1");
+    common::type_into(&mut doc, "i", "1");
+    assert!(doc.click_target(first) && !doc.click_target(second));
+    doc.act(second, "textClicked", &[]);
+    assert_eq!(text(&doc, "n"), "1");
+    doc.act(first, "textClicked", &[]);
+    assert_eq!(text(&doc, "n"), "2");
+}

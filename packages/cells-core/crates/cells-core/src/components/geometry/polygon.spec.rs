@@ -191,7 +191,7 @@ spec! {
                   </graph>
                   <graph name="g2">
                     <polygon extend="$g1.pg" name="pg"/>
-                    <list type="point" extend="$pg.vertices" name="vs"/>
+                    <list extend="$pg.vertices" name="vs"/>
                   </graph>
                   <graph extend="$g2" name="g3"/>"#;
         expect { "g1.pg.numVertices" = 4 }

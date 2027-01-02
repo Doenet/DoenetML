@@ -361,11 +361,6 @@ expectedFailures:
         reason: "the vertex verticesDraggable holds has a handle that looks draggable"
         fails:
             - "after the load: renders c: lastVertexMovable"
-    cells:
-        ref: "#5559"
-        reason: "the vertex verticesDraggable holds has a handle that looks draggable"
-        fails:
-            - "after the load: renders c: lastVertexMovable"
 ```
 
 ```yaml case
@@ -764,11 +759,6 @@ expectedFailures:
     js:
         ref: "#5569"
         reason: "there is one, a blank"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#5569"
-        reason: "there is one, 0"
         fails:
             - "after the load: p shows"
 ```

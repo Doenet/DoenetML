@@ -264,14 +264,6 @@ doenetML: |
     <p name="p">$A | $B</p>
 expect:
     showsOf: [{ name: p, shows: "(1,2,3) | (1,2,3)" }]
-expectedFailures:
-    cells:
-        ref: "#5563"
-        reason: "a third coordinate is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-bad-math at "<equilibriumPoint name=\"A\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "z=\"3\""'
 ```
 
 ```yaml case

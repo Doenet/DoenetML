@@ -14,8 +14,9 @@
  *
  * The language is the root `<document lang>`, else the host's locale
  * (`initialize`'s `localeData`), as the JavaScript core resolves it. A
- * nested `<document lang>` is not read: its subtree shows the root's
- * words. A locale change is a new load.
+ * nested `<document lang>` has the words of its own (`NestedWords`, #5574),
+ * rendered only where the document writes one. A locale change is a new
+ * load.
  */
 
 import {
@@ -28,7 +29,9 @@ import {
     type LocaleData,
     type Translator,
 } from "@doenet/i18n/worker";
-import type { DastRoot } from "@doenet/parser";
+import type { DastElement, DastRoot } from "@doenet/parser";
+
+import { styleDescriber, type StyleDescriber } from "./styleWords";
 
 /** Stands for the name in a template (`cells_core::words::NAME`). */
 export const NAME = "";
@@ -269,15 +272,28 @@ export type CellsWords = {
     /** For the bridge: a division's tag to its word, `feedback` to a
      * feedback's heading, and the core's own words by message id. */
     bridge: Record<string, string>;
+    /** What renders a style's descriptions; none in English. */
+    describe?: StyleDescriber;
 };
 
-/** The root `<document>`'s `lang`, read as the core reads a primitive
- * attribute: one text child, its name in any case. */
+/** The words of each language a nested `<document lang>` writes, by its
+ * `lang` as written, in lower case (`cells_core`'s `nested_words`). */
+export type NestedWords = Record<
+    string,
+    Pick<CellsWords, "core" | "bridge"> & { describe?: StyleDescriber }
+>;
+
+/** The root `<document>`'s `lang`. */
 export function documentLang(dast: DastRoot): string | undefined {
     const document = dast.children.find(
         (child) => child.type === "element" && child.name === "document",
     );
-    if (document?.type !== "element") return undefined;
+    return document?.type === "element" ? langOf(document) : undefined;
+}
+
+/** A `<document>`'s `lang`, read as the core reads a primitive attribute:
+ * one text child, its name in any case. */
+function langOf(document: DastElement): string | undefined {
     const attributes = document.attributes ?? {};
     const name = Object.keys(attributes).find(
         (n) => n.toLowerCase() === "lang",
@@ -357,6 +373,43 @@ export function cellsWords(
         documentLang(dast),
         localeData?.locale,
     );
+    return wordsIn(locale, localeData);
+}
+
+/**
+ * The words of each language a `<document lang>` inside another writes, by
+ * that `lang`; none where there is no such document. Read off the DAST, which
+ * holds the content of external references too.
+ */
+export function nestedWords(
+    dast: DastRoot,
+    localeData: LocaleData | undefined,
+): NestedWords | undefined {
+    let words: NestedWords | undefined;
+    const visit = (node: DastRoot | DastElement, nested: boolean) => {
+        for (const child of node.children) {
+            if (child.type !== "element") continue;
+            const isDocument = child.name === "document";
+            const lang = isDocument && nested ? langOf(child) : undefined;
+            if (lang !== undefined) {
+                words ??= {};
+                words[lang.toLowerCase()] ??= wordsIn(
+                    resolveDocumentLocale(lang, localeData?.locale),
+                    localeData,
+                );
+            }
+            visit(child, nested || isDocument);
+        }
+    };
+    visit(dast, false);
+    return words;
+}
+
+/** The words of `locale`. */
+function wordsIn(
+    locale: string,
+    localeData: LocaleData | undefined,
+): CellsWords {
     // The language itself, which the core gives as the document's
     // `locale` (`$doc.locale`), in every language.
     const words: CellsWords = { locale, core: { locale }, bridge: {} };
@@ -365,6 +418,7 @@ export function cellsWords(
     if (samples !== ENGLISH_NUMBERS) words.core["number-samples"] = samples;
     if (locale.split("-")[0].toLowerCase() === "en") return words;
     const t = catalogTranslator(locale, localeData?.resources ?? {});
+    words.describe = styleDescriber(t);
     for (const [tag, word] of Object.entries(SECTION_NAMES)) {
         const text = word(t);
         if (readable(text, false)) {

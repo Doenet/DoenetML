@@ -123,3 +123,30 @@ fn a_fixed_graphs_axis() {
         Vec::new()
     );
 }
+
+/// A `<number valueOnNaN>` of another selection's value is no form a
+/// parameter takes, whatever its values, and one of a constant is.
+#[test]
+fn a_value_on_nan_of_a_pick_is_an_error_at_the_parameter() {
+    for (tag, marks) in [
+        (r#"<selectFromSequence to="$v" numToSelect="3"/>"#, 1),
+        (r#"<selectFromSequence to="$v"/>"#, 1),
+        (
+            r#"<select numToSelect="$v" withReplacement type="text">u w</select>"#,
+            1,
+        ),
+        (r#"<selectFromSequence to="$c"/>"#, 0),
+    ] {
+        let doc = load(&format!("{SETUP}<p>{tag}</p>")).unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.code.starts_with("doenet-e"))
+            .collect();
+        assert_eq!(errors.len(), marks, "{tag}: {errors:?}");
+        assert!(
+            (errors.iter()).all(|d| d.code == "doenet-e0074"
+                && d.message
+                    .contains("reads `$v`, a `<number>` holding `$a+2`")),
+            "{tag}: {errors:?}"
+        );
+    }
+}

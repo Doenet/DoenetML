@@ -19,6 +19,10 @@ export default defineConfig({
                     "./src/diagnostics/renderDiagnosticMarkdownHtml.ts",
                 parseInlineMarkdown: "./src/markdown/parseInlineMarkdown.ts",
                 style: "./src/style/index.ts",
+                // The descriptions alone, without the palettes and the contrast
+                // checks beside them: the cells core's worker renders them,
+                // and is held to a size (`check-cells-size.mjs`).
+                styleDescriptions: "./src/style/styleDescriptions.ts",
                 // Its own entry, paired with the matching `exports` subpath in
                 // package.json, so the language server can reach it without
                 // the root barrel. See

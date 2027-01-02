@@ -771,6 +771,7 @@ impl Outlining<'_> {
             follow_pick: None,
             follow_held: false,
             by_iteration: false,
+            in_order: None,
             by_index: None,
         });
         self.set_choice(t, e, ChoiceId::from_index(id));
@@ -1052,7 +1053,7 @@ impl Outlining<'_> {
             o if o != n && d.str(o) == tag && within(d, o, n) => Err(Error::CycleAt {
                 label: d.strings.get(path[0]).to_string(),
                 marks: d.attr_children(a).to_vec(),
-                boxes: vec![o],
+                boxes: Vec::new(),
             }),
             o if o != n && d.str(o) == tag => Ok(Some(o)),
             _ => Err(refused()),
@@ -1665,6 +1666,7 @@ impl Outlining<'_> {
             follow_pick: None,
             follow_held: false,
             by_iteration: false,
+            in_order: None,
             by_index: None,
         });
         self.set_choice(t, e, ChoiceId::from_index(id));
@@ -1693,6 +1695,12 @@ impl Outlining<'_> {
                 Some(p) => p,
                 None => self.plan_extend(t, e)?.ok_or_else(refused)?,
             };
+            // What names nothing is an error at the reference, and that
+            // alone (DIAGNOSTICS-2.7, #5060).
+            if self.ar.refs[p.index()].names_nothing() {
+                let shown = self.ar.ref_display(self.dast, p).to_string();
+                return Err(Error::BoxedReferent(shown));
+            }
             // An extend of a prop (`$aw.feedback`, an award's feedback
             // text): one case, always, showing that text.
             // Only an award's one `feedback`: what may be several (an
@@ -1733,15 +1741,42 @@ impl Outlining<'_> {
                 self.rebuild_choice_extend(rt, re, None, pending, done, depth + 1);
             }
             let referent = &self.outlined(rt).elems[re.index()];
-            let Body::Choice(cid) = referent.body else {
-                return Err(refused());
+            // A copy of a select that can't be made, as it asks for more
+            // than its options, writes its own count and can be (#5079).
+            let own = self.outlined(t).elems[e.index()].node;
+            let recounted = self.tables[rt.index()].is_box(re)
+                && self.outlined(t).elems[e.index()].copy == CopyKind::Copy
+                && own != NodeId::NONE
+                && self.dast.kind(own) == NodeKind::Element
+                && self.dast.str(own) == "select"
+                && self.dast.attr_peek(own, "numToSelect").is_some();
+            let cid = match referent.body {
+                Body::Choice(cid) => Some(cid),
+                _ if recounted => None,
+                _ => {
+                    // One in error is reported where it is written: a copy of
+                    // it is a box too, and says nothing more (DIAGNOSTICS-2.4,
+                    // #5079).
+                    let d = self.dast;
+                    if self.tables[rt.index()].is_box(re)
+                        && own != NodeId::NONE
+                        && (d.attrs(own).map(|a| d.attr_name(a))).all(|a| {
+                            a.eq_ignore_ascii_case("name") || crate::dast::is_extend_attr(a)
+                        })
+                    {
+                        return Err(Error::BoxedReferent(self.ar.ref_display(d, p).to_string()));
+                    }
+                    return Err(refused());
+                }
             };
             // One made again inside what it names holds itself (NAMES-1.7).
             if self.within_choice(t, rt, re) {
                 return Err(Error::Cycle(self.rd().elem_label(rt, re)));
             }
-            let reactive = self.settled.choices[cid.index()].reactive;
-            self.refuse_draws_by_index(p, &Body::Choice(cid))?;
+            let reactive = cid.is_some_and(|c| self.settled.choices[c.index()].reactive);
+            if let Some(cid) = cid {
+                self.refuse_draws_by_index(p, &Body::Choice(cid))?;
+            }
             // A copy with state keeps the draw: options of its own would
             // draw again (COPIES-1.3).
             if !reactive && self.outlined(t).elems[e.index()].copy == CopyKind::CopyWithState {
@@ -1768,9 +1803,18 @@ impl Outlining<'_> {
             if let Some(q) = self.outlined(rt).elems[re.index()].extend
                 && self.ar.refs[q.index()].prop.is_some()
             {
-                if rt != t {
+                let q = if rt == t {
+                    q
+                } else if given.is_some() && self.ar.refs[p.index()].prop.is_none() {
+                    // A case made for an index (`$sh[1]`, #3767) reads it
+                    // from there.
+                    let source = self.source_node(rt, re);
+                    self.outlined_mut(t).elems[e.index()].set_source(source);
+                    let rd = Reader::new(self.dast, &self.settled);
+                    rd.rebase_ref_through(&mut self.ar, p, q)
+                } else {
                     return Err(refused());
-                }
+                };
                 return self.add_prop_choice(t, e, q);
             }
             self.refuse_choice_changed_by_extend(t, e, p)?;
@@ -1791,7 +1835,7 @@ impl Outlining<'_> {
             let was = std::mem::replace(&mut self.no_branch_names, true);
             // A choice extending another in a branch of the referent is made
             // before what links to it.
-            if depth < 16 {
+            if let Some(cid) = cid.filter(|_| depth < 16) {
                 for &(pt, pe) in pending {
                     if self.settled.choices[cid.index()].branches.contains(&pt) {
                         self.rebuild_choice_extend(pt, pe, None, pending, done, depth + 1);
@@ -1804,7 +1848,12 @@ impl Outlining<'_> {
             let copies = self.repeat_copies.len();
             let extends = self.choice_extends.len();
             let groups = self.container_copies.len();
-            let r = self.add_choice(t, e, source);
+            let mut r = self.add_choice(t, e, source);
+            if r.is_err() && cid.is_none() {
+                r = Err(Error::BoxedReferent(
+                    self.ar.ref_display(self.dast, p).to_string(),
+                ));
+            }
             self.read_from_iteration(t, e, p);
             self.no_branch_names = was;
             self.choice_made = was_made;
@@ -1835,6 +1884,7 @@ impl Outlining<'_> {
             // copy="$s" numToSelect="2"/>`, #3893).
             if r.is_ok()
                 && !reactive
+                && let Some(cid) = cid
                 && let Body::Choice(mine) = self.outlined(t).elems[e.index()].body
             {
                 let d = self.dast;
@@ -1886,6 +1936,7 @@ impl Outlining<'_> {
             // position (ADR 0140 decision 3, #3868).
             if r.is_ok()
                 && !self.outlined(t).elems[e.index()].copy.unlinked()
+                && let Some(cid) = cid
                 && let Body::Choice(own) = self.outlined(t).elems[e.index()].body
             {
                 self.link_rebuilt_branches(p, own, cid);
@@ -2532,7 +2583,7 @@ fn dynamic_path(p: &RefPlan) -> bool {
 }
 
 /// Whether node `n` is inside element `o`.
-fn within(d: &crate::dast::Dast, o: NodeId, n: NodeId) -> bool {
+pub(super) fn within(d: &crate::dast::Dast, o: NodeId, n: NodeId) -> bool {
     let mut stack: Vec<NodeId> = d.children(o).to_vec();
     while let Some(m) = stack.pop() {
         if m == n {

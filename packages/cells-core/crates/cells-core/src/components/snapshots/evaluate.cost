@@ -18,5 +18,5 @@ a boolean or a list of booleans given to a function is a blank: cells 26 · esse
 a conditional given to a function is what it shows: cells 73 · essential 0 · constant 57 · instrs 16 · components 26
 a list of a live length beside another input is its items: cells 33 · essential 0 · constant 26 · instrs 7 · components 11
 a function or an interval given to a function is a blank, and a list of m's its maths: cells 32 · essential 0 · constant 32 · instrs 0 · components 16
-a wrong count of referenced arguments is a warning: cells 33 · essential 2 · constant 28 · instrs 3 · components 11
+a wrong count of referenced arguments is an error: cells 33 · essential 2 · constant 28 · instrs 3 · components 11
 an input's value and a tuple are one input: cells 55 · essential 21 · constant 17 · instrs 17 · components 11

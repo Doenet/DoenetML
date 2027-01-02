@@ -251,6 +251,11 @@ impl Reader<'_> {
                 || tag == "boolean" && bare;
             return (!has_one).then_some(Rejected::Blank);
         }
+        // Written with no value, it is `true`, which a boolean alone takes
+        // (ATTRIBUTES-1.1, #5065).
+        if tag != "boolean" && matches!(d.attr_children(a), &[n] if d.is_bare_true(n)) {
+            return Some(Rejected::NoValue);
+        }
         let text = self.attr_text(a)?;
         let text = text.trim();
         match tag {

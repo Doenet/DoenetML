@@ -102,13 +102,6 @@ steps:
           renders: { s: { statistics: [[mean, "4"], [count, "3"]] } }
     - { do: typeMath, name: m, value: "9", expect: { showsOf: [{ name: p, shows: "3 5.33 9" }] } }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "no info at load at an item a reader can leave blank"
-        fails:
-            - 'after the load: no info at "$m"'
-            - 'after step 1 (typeMath): no info at "$m"'
-            - 'after step 2 (typeMath): no info at "$m"'
     js:
         ref: "#3949, #5981"
         reason: "no info at load where a reader could cause it; no info at load at an item a reader can leave blank"
@@ -157,13 +150,6 @@ expect:
         - { level: warning, marks: <math/> }
         - { level: warning, marks: <text>absent</text> }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count sum\">2 x 1/0 <math/> 4 1/2 <text>absent</text></summaryStatistics>"'
-            - 'after the load: no warning at "<math/>"'
-            - 'after the load: no warning at "<text>absent</text>"'
     js:
         ref: "#5981"
         reason: "no warning"
@@ -182,12 +168,6 @@ expect:
     renders: { s: { kind: summaryStatistics, statistics: [[mean, ""], [count, "0"], [maximum, ""]] } }
     diagnostics: [{ level: warning, marks: '<summaryStatistics name="s" statisticsToDisplay="count mean maximum">x</summaryStatistics>' }]
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "no warning, and the sum is a blank"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean maximum\">x</summaryStatistics>"'
     js:
         ref: "#5981"
         reason: "no warning, and the sum is a blank"

@@ -12,6 +12,8 @@ fn a_setting_no_planner_checks_is_an_error() {
         ("includeAutoName", "<section @/>"),
         ("includeAutoNumber", "<section @/>"),
         ("noAutoTitle", "<aside @/>"),
+        ("list", "<mathInput @/>"),
+        ("allowUnsorted", "<indexOf @ target=\"1\">1 2</indexOf>"),
         ("nearestPointAsCurve", "<function @>x</function>"),
     ] {
         let told = |value: &str| {
@@ -37,4 +39,21 @@ fn it_is_read_as_not_written() {
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "Section 1, Section 2, false");
+}
+
+/// `list="maybe"` leaves a plain math input, which takes no list in its
+/// `prefill`; a condition that holds makes it one of a list.
+#[test]
+fn a_math_input_whose_list_is_neither_holds_one_math() {
+    let prefill_refused = |list: &str| {
+        let doc = load(&format!(
+            r#"<mathInput {list} prefill="1,2"><label>a</label></mathInput>"#
+        ))
+        .unwrap();
+        (doc.diagnostics().iter()).any(|d| d.message.starts_with("`prefill` on a `<mathInput>`"))
+    };
+    assert!(prefill_refused(""));
+    assert!(prefill_refused(r#"list="maybe""#));
+    assert!(!prefill_refused("list"));
+    assert!(!prefill_refused(r#"list="1 > 0""#));
 }

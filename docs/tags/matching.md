@@ -54,12 +54,6 @@ principle: INHERITANCE-1.12
 doenetML: |
     <matching name="m" shuffleOrder="false"><match hide><premise>pa</premise><response>ra</response></match><match><premise>pb</premise><response>rb</response></match></matching>
 expect: { shows: "pbrb" }
-expectedFailures:
-    cells:
-        ref: "#6023"
-        reason: "hide on a match does nothing"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -327,12 +321,6 @@ expectedFailures:
         ref: "#5869"
         reason: "no info at load"
         fails:
-            - 'after the load: no info at "<matching name=\"n\"><label>y</label><premise hide=\"$b\">a</premise><response>1</response></matching>"'
-    cells:
-        ref: "#5869"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "<matching name=\"m\"><label>x</label><premise hide>a</premise><response>1</response></matching>"'
             - 'after the load: no info at "<matching name=\"n\"><label>y</label><premise hide=\"$b\">a</premise><response>1</response></matching>"'
 ```
 

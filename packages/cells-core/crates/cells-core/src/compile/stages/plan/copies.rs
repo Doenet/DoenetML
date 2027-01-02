@@ -50,6 +50,21 @@ fn given_value(ty: ComponentType, value: usize) -> usize {
 }
 
 impl<'a> Planning<'a> {
+    /// Where element `e` of template `t` is written: a clone an unlinked
+    /// copy holds, as what it was cloned from is (#4438).
+    pub(super) fn written_at(&self, mut t: TemplateId, mut e: ElemId) -> (TemplateId, ElemId) {
+        while let row = self.rd.referent_row(t, e)
+            && row.node == NodeId::NONE
+            && row.cloned
+            && row.copy.unlinked()
+            && let Some((of, _)) = self.clones.origin(t, e)
+            && of != (t, e)
+        {
+            (t, e) = of;
+        }
+        (t, e)
+    }
+
     /// Whether reference `p` names an answer's boolean response record
     /// (`$a.submittedResponse`, `$a.currentResponses.bi`), the answer's own
     /// or its input's, missing before the first submission (ANSWERS-1.2). Only a boolean one: any other
@@ -196,7 +211,7 @@ impl<'a> Planning<'a> {
             });
             if names_answer
                 || !matches!(ty.tag(), "number" | "integer" | "math")
-                || !self.rd.reads_an_input(t, scope, d.attr_children(a))
+                || !self.rd.names_what_is_entered(t, scope, d.attr_children(a))
             {
                 continue;
             }
@@ -331,10 +346,15 @@ impl<'a> Planning<'a> {
             let mut ctx = PlanCtx::new(self, t, e, record, Vec::new(), None);
             ctx.info_at_attribute(None, "doenet-i0061", &message, &args);
         }
+        // Of a component whose content holds a reference, which stays live
+        // in the copy (COPIES-1.6): as an extend, but for a coordinate
+        // written with none, the copy's own.
+        let live = self.live_in_a_copy(t, e, p);
         // A math of any number of entries as a point or a vector: one with
         // the reference as its content (#2989).
         let plan = &self.ar.refs[p.index()];
-        if component_type.def().children.kind == ChildrenKind::Math
+        if matches!(live, None | Some([true, true]))
+            && component_type.def().children.kind == ChildrenKind::Math
             && matches!(
                 component_type.text_kind(),
                 Some(crate::components::TextKind::Coords(..))
@@ -360,7 +380,7 @@ impl<'a> Planning<'a> {
                     && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math))
         {
             self.plan_extend_prop_as_children(t, e, p)?;
-            if self.rd.own_row(t, e).copy.unlinked() {
+            if self.rd.own_row(t, e).copy.unlinked() && live.is_none() {
                 self.seed_what_reads(t, e, p);
             }
             return Ok(());
@@ -439,9 +459,28 @@ impl<'a> Planning<'a> {
             }
             return Ok(());
         }
+        if let Some(live @ ([true, false] | [false, true])) = live {
+            let [x, y] = live_coords(p, live);
+            match component_type.def().extend_value {
+                Some(ExtendValue::Point(wire)) => {
+                    self.tables[t.index()].plans[e.index()].props = wire(x, y);
+                    return Ok(());
+                }
+                Some(ExtendValue::Attr(name))
+                    if let Some(i) =
+                        (component_type.def().attributes.iter()).position(|d| d.name == name) =>
+                {
+                    let point = record::PointAttr::Point(GivenPoint::Tuple([x, y]));
+                    let record =
+                        (self.parsed.record(t, e)?).given_attr(i, record::AttrValue::Point(point));
+                    return self.plan_record(t, e, component_type, record, None);
+                }
+                _ => {}
+            }
+        }
         // A copy of a prop holds the value the prop has when the copy is
         // made (COPIES-1.5, ADR 0056): a seed of its value.
-        if self.rd.own_row(t, e).copy.unlinked() {
+        if self.rd.own_row(t, e).copy.unlinked() && live.is_none() {
             // A math of a number (`<math copy="$P.x"/>`) holds it as a
             // numeric math does: in its value (COPIES-1.5).
             let as_number = matches!(
@@ -469,7 +508,7 @@ impl<'a> Planning<'a> {
                 && self.ar.refs[p.index()].entries.is_empty()
             {
                 self.plan_prop_as_children(t, e, p)?;
-                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node]);
+                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node], &[]);
                 return Ok(());
             }
             // A list of points copied from a property that is a list of
@@ -484,7 +523,7 @@ impl<'a> Planning<'a> {
                 && !self.adds_or_cuts_entries(t, e)
             {
                 self.plan_extend_prop_as_children(t, e, p)?;
-                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node]);
+                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node], &[]);
                 return Ok(());
             }
             // A math of a math (`<math copy="$m.value"/>`, `$l[2]` of a list
@@ -517,6 +556,7 @@ impl<'a> Planning<'a> {
                 && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
                     || !self.names_a_component(p)
                     || self.names_collected(p)
+                    || self.names_a_live_iteration(p)
                     || of_value
                     || of_point
                     || of_input)
@@ -597,6 +637,7 @@ impl<'a> Planning<'a> {
                 let given = ["x", "y", "z"].map(writes);
                 let seed = |arg| Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
                 let [x, y] = [0, 1].map(|j| seed(Arg::Ref(p, Sel::Coord(j))));
+                let may_be_none = self.names_a_live_iteration(p);
                 let mut props = if given.contains(&true) {
                     let record = self.parsed.record(t, e)?;
                     self.plan_record(t, e, component_type, record, None)?;
@@ -620,6 +661,22 @@ impl<'a> Planning<'a> {
                     props.push(Source::value_of(held, held));
                     props[z] = seed(Arg::Own(Port::table(props.len() - 1)));
                     props[n] = seed(Arg::Ref(dims, Sel::Whole));
+                }
+                // One copied while there was none is the blank (VALUES-1.3).
+                else if may_be_none
+                    && !given.contains(&true)
+                    && let Some(n) = component_type.prop_index("numDimensions")
+                    && let (Some(x), Some(y)) = (
+                        component_type.prop_index("x"),
+                        component_type.prop_index("y"),
+                    )
+                {
+                    props.push(Source::computed(
+                        OpSpec::BlankTo,
+                        vec![Port::table(x), Port::table(y)],
+                    ));
+                    let either = Port::table(props.len() - 1);
+                    props[n] = Source::computed_k(OpSpec::BlankWith, either, 2.0);
                 }
                 self.tables[t.index()].plans[e.index()].props = props;
                 return Ok(());
@@ -1056,6 +1113,92 @@ impl<'a> Planning<'a> {
             && self.reads_a_reference(t, p).unwrap_or(true)
     }
 
+    /// Which coordinates of `e`, a copy of `p`, a component of another type,
+    /// are written with a reference, both for a value that is one: they read
+    /// what the reference names, as the source does. None where none is, or
+    /// the copy writes its value itself, or holds what the source was made
+    /// from (COPIES-1.5), or the reader's state (COPIES-1.2).
+    pub(super) fn live_in_a_copy(&self, t: TemplateId, e: ElemId, p: RefId) -> Option<[bool; 2]> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        if row.copy != crate::dast::CopyKind::Copy
+            || row.node == NodeId::NONE
+            || !matches!(
+                row.component_type.def().extend_value,
+                Some(
+                    ExtendValue::Scalar(_)
+                        | ExtendValue::Point(_)
+                        | ExtendValue::Expr(_)
+                        | ExtendValue::Attr("displacement")
+                )
+            )
+            || !self.ar.refs[p.index()].entries.is_empty()
+            || self.ar.refs[p.index()].names_nothing()
+            || self.reads_a_reference(t, p) != Some(true)
+            || !(d.children(row.node).iter()).all(|&n| self.rd.is_not_content(n))
+            || ([
+                "coords",
+                "xs",
+                "x",
+                "y",
+                "z",
+                "head",
+                "tail",
+                "displacement",
+            ]
+            .iter())
+            .any(|name| d.attr_peek(row.node, name).is_some())
+        {
+            return None;
+        }
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let of = self.rd.own_row(rt, x);
+        if of.node == NodeId::NONE
+            || of.extend.is_some()
+            || !matches!(
+                d.str(of.node),
+                "math" | "number" | "integer" | "text" | "boolean" | "point" | "vector"
+            )
+        {
+            return None;
+        }
+        let refers = |n: &NodeId| match d.kind(*n) {
+            NodeKind::Macro => true,
+            NodeKind::Element => NodeId::below(d.len()).any(|m| d.is_macro(m) && d.holds(*n, m)),
+            _ => false,
+        };
+        let written = |name| d.attr_peek(of.node, name).map(|a| d.attr_children(a));
+        let live = match [written("x"), written("y")] {
+            [None, None] => {
+                let whole = (["coords", "displacement"].into_iter()).find_map(written);
+                let held = whole.unwrap_or_else(|| d.children(of.node));
+                // `(a, b)`: each side of its comma.
+                let (mut depth, mut commas) = (0, 0);
+                let mut live = [false; 2];
+                for k in held {
+                    if refers(k) {
+                        live[commas.min(1)] = true;
+                    } else if d.kind(*k) == NodeKind::Text {
+                        for c in d.str(*k).chars() {
+                            match c {
+                                '(' | '[' | '{' => depth += 1,
+                                ')' | ']' | '}' => depth -= 1,
+                                ',' if depth == 1 => commas += 1,
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+                match commas {
+                    1 => live,
+                    _ => [live[0] || live[1]; 2],
+                }
+            }
+            xy => xy.map(|kids| kids.is_some_and(|kids| kids.iter().any(refers))),
+        };
+        (live != [false; 2]).then_some(live)
+    }
+
     /// Whether the DoenetML of the component `p` names holds a reference, in
     /// its content or an attribute, and it is no input, which holds what a
     /// reader enters. None where the names alone don't say which it is.
@@ -1131,19 +1274,40 @@ impl<'a> Planning<'a> {
             )
     }
 
-    /// The value reference `p` names, as math.
-    fn value_as_math(&mut self, t: TemplateId, p: RefId) -> crate::compile::ir::expr::ExprId {
-        // A text read as LaTeX (a `.latex` property, a `<text isLatex>`) is
+    /// Whether `p` names what an iteration holds by an index a value gives
+    /// (`$r[$i]`): a copy of it holds the value it has when it is made, and
+    /// follows the index no more (COPIES-1.5, #5858).
+    fn names_a_live_iteration(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && matches!(plan.steps.last(), Some(Step::Iter(index)) if index.is_dynamic())
+    }
+
+    /// The value reference `p` names, as math `e` holds it.
+    fn value_as_math(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> crate::compile::ir::expr::ExprId {
+        // A text is read as `e` says it reads math, the first to
+        // (REFERENCES-1.9, #5970).
+        let mut read = TextRead::default();
+        if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text) {
+            if let Some(opts) = self.read_opts_of(t, e) {
+                read = self.ar.text_read(self.rd.dast, &opts);
+            }
+            let (d, node) = (self.rd.dast, self.rd.own_row(t, e).node);
+            read.latex = node != NodeId::NONE
+                && (d.attr(node, "format").and_then(|a| self.rd.attr_text(a)))
+                    .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+        }
+        // One read as LaTeX (a `.latex` property, a `<text isLatex>`) is
         // the math its LaTeX writes (VALUES-2.7, #4336), as one in a math
         // is.
-        if self.rd.reads_latex(&self.ar, t, p, false) {
-            self.ar.text_reads.insert(
-                p,
-                TextRead {
-                    latex: true,
-                    ..Default::default()
-                },
-            );
+        read.latex |= self.rd.reads_latex(&self.ar, t, p, false);
+        if read != TextRead::default() {
+            self.ar.text_reads.insert(p, read);
         }
         // A prop that is a point, two props of its table (`$m.anchor`): the
         // tuple of the two, a math whatever names it, as the current core's
@@ -1187,7 +1351,7 @@ impl<'a> Planning<'a> {
         let Some(ExtendValue::Expr(wire)) = component_type.def().extend_value else {
             unreachable!("a type made from an expression");
         };
-        let id = self.value_as_math(t, p);
+        let id = self.value_as_math(t, e, p);
         // Its own `simplify` and `expand`, as written.
         let node = self.rd.own_row(t, e).node;
         let written = |name: &str| {
@@ -1477,7 +1641,7 @@ impl<'a> Planning<'a> {
     /// later isn't there, so it starts as the default entry. Its size is
     /// seeded as a given value is. One bound to a value reads that value,
     /// and has no boxes of its own to start.
-    fn seed_matrix(&mut self, t: TemplateId, e: ElemId, referent: Referent) {
+    pub(super) fn seed_matrix(&mut self, t: TemplateId, e: ElemId, referent: Referent) {
         let (rt, re) = match referent {
             Referent::Here(r) => (t, r),
             Referent::Path(_, rt, re) => (rt, re),
@@ -1681,9 +1845,9 @@ impl<'a> Planning<'a> {
     }
 
     /// Each entry of planned list `e` that reads a reference one of `nodes`
-    /// writes, a seed of its value: a copy holds what it is made with
-    /// (COPIES-1.5).
-    fn hold_what_reads(&mut self, t: TemplateId, e: ElemId, nodes: &[NodeId]) {
+    /// writes, or an entry of a list among `lists`, a seed of its value: a
+    /// copy holds what it is made with (COPIES-1.5).
+    fn hold_what_reads(&mut self, t: TemplateId, e: ElemId, nodes: &[NodeId], lists: &[ElemId]) {
         // An entry reads its coordinate as it is (a number's) or
         // as a math of it (a math list's).
         let (arena, refs) = (&self.ar.arena, &self.ar.refs);
@@ -1710,7 +1874,13 @@ impl<'a> Planning<'a> {
                 }
                 _ => (None, Sel::Whole),
             };
-            if let Some(q) = q.filter(|q| nodes.contains(&refs[q.index()].node)) {
+            let held = |q: &RefId| {
+                let r = &refs[q.index()];
+                nodes.contains(&r.node)
+                    || r.hops == 0
+                        && matches!(r.steps.first(), Some(Step::Elem(x)) if lists.contains(x))
+            };
+            if let Some(q) = q.filter(held) {
                 *s = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, sel))));
             }
         }
@@ -1839,7 +2009,7 @@ impl<'a> Planning<'a> {
         // Where the planner reads its math as parsed (a subset of the
         // reals), that math is the reference.
         let math = (kind == ChildrenKind::Math && !writes)
-            .then(|| crate::compile::api::ParsedMath::Expr(self.value_as_math(t, p)));
+            .then(|| crate::compile::api::ParsedMath::Expr(self.value_as_math(t, e, p)));
         self.plan_record(t, e, component_type, record, math)?;
         Ok(made)
     }
@@ -1874,7 +2044,7 @@ impl<'a> Planning<'a> {
         };
         let mut ctx = PlanCtx::new(self, t, e, record, Vec::new(), math);
         let wiring = plan(&mut ctx)?;
-        let wiring = ctx.with_count_read(wiring);
+        let wiring = ctx.with_count_read(wiring)?;
         self.store_wiring(t, e, wiring);
         Ok(())
     }
@@ -2139,10 +2309,41 @@ impl<'a> Planning<'a> {
         }
         if !other_type && by_name.is_none() {
             self.number_where_shown(t, e, extend);
-            if !of_prop {
+            if !of_prop || self.rd.copied_extend((t, e)).is_some() {
                 self.correctness_where_shown(t, e);
             }
         }
+    }
+
+    /// The on/off setting `name` of an extend or a copy of an answer, as
+    /// written nearest it: on itself, on what it is made from, and so on
+    /// (INHERITANCE-1.5, REFERENCES-1.9). None where none writes it.
+    pub(super) fn setting_on_copy(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &str,
+    ) -> Option<Source> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let extend = row.extend?;
+        let node = self.setting_node(t, e, name)?;
+        let a = d.attr(node, name)?;
+        if self.rd.attr_text(a).is_some() {
+            return Some(Source::constant(f64::from(u8::from(
+                self.rd.attr_flag(node, name),
+            ))));
+        }
+        if self.own_setting_node(t, e, name) != Some(node) {
+            let at = row.component_type.prop_index(name)?;
+            return Some(Source::port_of(extend, at));
+        }
+        // One made of several has no port to compute it in.
+        let source = match self.rd.single_macro(a) {
+            Some(_) => self.echo_reference(t, e, a, name, Some(ValueKind::Boolean)),
+            None => Err(Error::AttributeWrittenAsReference { attr: name.into() }),
+        };
+        source.map_err(|error| self.ar.error_at(node, &error)).ok()
     }
 
     /// Whether a bare extend of an answer, or of what holds answers, shows
@@ -2164,27 +2365,43 @@ impl<'a> Planning<'a> {
             return;
         }
         let (wrote_show, wrote_color) = (wrote("showCorrectness"), wrote("colorCorrectness"));
-        if wrote_show && wrote_color {
+        let answer = ty.def().machinery == Some(Machinery::Answer);
+        let mut own = |name: &str| match answer {
+            true => self.setting_on_copy(t, e, name),
+            false => None,
+        };
+        let (own_show, own_color) = (own("showCorrectness"), own("colorCorrectness"));
+        let own_label = answer
+            && ["submitLabel", "submitLabelNoCorrectness"]
+                .iter()
+                .any(|name| self.own_setting_node(t, e, name).is_some());
+        if wrote_show && wrote_color && own_show.is_none() && own_color.is_none() && !own_label {
             return;
         }
-        let wrote_label = wrote("submitLabel") || wrote("submitLabelNoCorrectness");
-        if !wrote_show {
-            let source = if self.host.show_correctness {
-                self.check_work_ancestor(t, e, "showCorrectness")
-                    .unwrap_or(Source::constant(1.0))
-            } else {
-                Source::constant(0.0)
+        let wrote_label = self.setting_node(t, e, "submitLabel").is_some()
+            || self
+                .setting_node(t, e, "submitLabelNoCorrectness")
+                .is_some();
+        let shows = own_show.is_some() || !wrote_show;
+        if shows {
+            let source = match own_show {
+                _ if !self.host.show_correctness => Source::constant(0.0),
+                Some(source) => source,
+                None => self
+                    .check_work_ancestor(t, e, "showCorrectness")
+                    .unwrap_or(Source::constant(1.0)),
             };
             self.tables[t.index()].plans[e.index()].props[show] = source;
-            if let Some(label) = at("submitLabel").filter(|_| !wrote_label) {
-                let source = self.submit_label(t, e, false, None);
-                self.tables[t.index()].plans[e.index()].props[label] = source;
-            }
         }
-        if !wrote_color {
-            let source = self
-                .check_work_ancestor(t, e, "colorCorrectnessWritten")
-                .unwrap_or(Source::constant(1.0));
+        if let Some(label) = at("submitLabel").filter(|_| own_label || (shows && !wrote_label)) {
+            let source = self.submit_label(t, e, false, None);
+            self.tables[t.index()].plans[e.index()].props[label] = source;
+        }
+        if own_color.is_some() || !wrote_color {
+            let source = own_color.unwrap_or_else(|| {
+                self.check_work_ancestor(t, e, "colorCorrectnessWritten")
+                    .unwrap_or(Source::constant(1.0))
+            });
             self.tables[t.index()].plans[e.index()].props[written] = source;
         }
         // Read from what gives the two: a copy made whole reads no port of
@@ -2204,6 +2421,127 @@ impl<'a> Planning<'a> {
                 _ => Source::op(OpSpec::Min, vec![shown, colored]),
             };
         }
+    }
+
+    /// Whether answer `e` stops once a submission is correct: its own
+    /// `disableAfterCorrect`, else the nearest container's that writes one
+    /// (ANSWERS-1.4). One written with a reference is as not written.
+    pub(super) fn stops_when_correct(&self, t: TemplateId, e: ElemId) -> bool {
+        const AFTER_CORRECT: &str = "disableAfterCorrect";
+        self.nearest_setting(t, e, AFTER_CORRECT).is_some_and(|n| {
+            (self.rd.dast.attr_peek(n, AFTER_CORRECT))
+                .is_some_and(|a| self.rd.attr_text(a).is_some())
+                && self.rd.attr_flag(n, AFTER_CORRECT)
+        })
+    }
+
+    /// The source of `e`, an answer made from a reference, where another
+    /// `maxNumAttempts` or `disableAfterCorrect` applies than at that source
+    /// (INHERITANCE-1.5, #3221).
+    pub(super) fn attempts_elsewhere(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(TemplateId, ElemId)> {
+        const MAX: &str = "maxNumAttempts";
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (p, node) = (row.extend?, row.node);
+        if self.ar.refs[p.index()].prop.is_some()
+            || node == NodeId::NONE
+            || d.str(node) != "answer"
+            || d.copy_kind(node).is_none()
+            // One planned on its own counts its own.
+            || d.is_answer_copied_apart(node)
+        {
+            return None;
+        }
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        ((rt, re) != (t, e)
+            && (self.nearest_setting(t, e, MAX) != self.nearest_setting(rt, re, MAX)
+                || self.stops_when_correct(t, e) != self.stops_when_correct(rt, re)))
+        .then_some((rt, re))
+    }
+
+    /// An answer made from a reference, where another `maxNumAttempts` or
+    /// `disableAfterCorrect` applies than at its source, stops at that one, and the two share
+    /// one count ([`Self::attempts_elsewhere`]). Refused where more than
+    /// the limit decides when it stops, or an action may write it: not a
+    /// count that silently isn't its own.
+    pub(super) fn attempts_where_shown(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+    ) -> Result<()> {
+        let (Some(after), Some(factor), Some(credit)) = (
+            ty.prop_index("disableAfterCorrect"),
+            ty.prop_index("creditFactorUsed"),
+            ty.prop_index("credit"),
+        ) else {
+            return Ok(());
+        };
+        let (Some(left), Some(max), Some(count), Some(closed), Some(disabled)) = (
+            ty.prop_index("numAttemptsLeft"),
+            ty.prop_index("maxNumAttempts"),
+            ty.prop_index("numSubmissions"),
+            ty.prop_index("closed"),
+            ty.hold_prop(crate::components::DISABLED),
+        ) else {
+            return Ok(());
+        };
+        let Some((rt, re)) = self.attempts_elsewhere(t, e) else {
+            return Ok(());
+        };
+        let d = self.rd.dast;
+        let bare = self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent;
+        let written = NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && (d.attr_peek(n, "target").into_iter())
+                    .flat_map(|a| d.attr_children(a))
+                    .any(|&m| {
+                        d.kind(m) == NodeKind::Macro
+                            && (d.macro_path(m).last())
+                                .is_some_and(|&l| d.is_named(l, "maxNumAttempts"))
+                    })
+        });
+        let when_correct = self.stops_when_correct(t, e);
+        let limited = when_correct
+            && (self.nearest_setting(t, e, "maxNumAttempts").is_some()
+                || self.host.max_num_attempts.is_some());
+        let other = ["sectionWideCheckWork", "disabled"].iter().any(|a| {
+            self.nearest_setting(t, e, a).is_some() || self.nearest_setting(rt, re, a).is_some()
+        });
+        if !bare || written || other || limited {
+            return Err(Error::Unsupported(
+                "an extend of an answer where another maxNumAttempts or disableAfterCorrect applies than at its source: \
+                 its attempts would stop at its source's"
+                    .into(),
+            ));
+        }
+        let limit = match (self.passed_max_attempts(t, e), self.host.max_num_attempts) {
+            (None, cap) => Source::constant(cap.unwrap_or(f64::INFINITY)),
+            (Some(Source::Flow(Flow::Alias(passed))), Some(cap)) => {
+                Source::op(OpSpec::Min, vec![passed, Arg::Const(cap)])
+            }
+            (Some(passed), _) => passed,
+        };
+        let own = |pi: usize| Arg::Elem(e, Port::table(pi));
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        props[max] = limit;
+        props[left] = Source::op(OpSpec::Left, vec![own(max), own(count)]);
+        props[closed] = match when_correct {
+            true => Source::op(OpSpec::Correct, vec![own(factor), own(credit)]),
+            false => Source::op(OpSpec::Lt, vec![own(left), Arg::Const(1.0)]),
+        };
+        props[after] = match when_correct {
+            true => Source::constant(1.0),
+            false => Source::absent(),
+        };
+        props[disabled] = Source::alias(own(closed));
+        let hold = self.plan_holds(t, e, true)?;
+        self.tables[t.index()].plans[e.index()].hold = hold;
+        Ok(())
     }
 
     /// A bare copy of an equation is numbered where it is shown, as a
@@ -2414,33 +2752,6 @@ impl<'a> Planning<'a> {
             && self.rd.referent_row(rt, re).node != NodeId::NONE
             && (rt != t || true))
             .then_some(Referent::Path(p, rt, re))
-    }
-
-    /// Whether the choice input that `extend` `p` of an element of template
-    /// `t` names selects several: what it writes, else what the one it is
-    /// itself made from does. None where the templates name none.
-    fn source_selects_multiple(&mut self, t: TemplateId, p: RefId) -> Option<bool> {
-        const ATTR: &str = "selectMultiple";
-        let (mut t, mut p) = (t, p);
-        for _ in 0..64 {
-            let (rt, re) = match self.extend_referent(t, p)? {
-                Referent::Here(r) => (t, r),
-                Referent::Path(_, rt, re) => (rt, re),
-            };
-            let row = self.rd.referent_row(rt, re);
-            match row.extend {
-                Some(next) if self.rd.dast.attr_peek(row.node, ATTR).is_none() => {
-                    (t, p) = (rt, next);
-                }
-                _ => {
-                    let record = self.parsed.record(rt, re).ok()?;
-                    return Some(crate::components::inputs::choice_input::selects_multiple(
-                        &record,
-                    ));
-                }
-            }
-        }
-        None
     }
 
     /// Whether element `e`, an extend of the curve `p` names (a function,
@@ -2808,13 +3119,14 @@ impl<'a> Planning<'a> {
             Some(ExtendValue::Scalar(_)) => true,
             Some(ExtendValue::Point(_)) => {
                 self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point)
-                    && self.made_from_a_case(t, p)
+                    && (self.made_from_a_case(t, p) || self.names_a_live_iteration(p))
             }
             Some(ExtendValue::Expr(_)) => {
                 let kind = self.rd.ref_value_kind(&self.ar, t, p);
                 kind == Some(ValueKind::Number)
                     || (kind == Some(ValueKind::Math)
                         && (self.names_collected(p)
+                            || self.names_a_live_iteration(p)
                             || self.made_from_a_value(t, p) && !self.made_from_a_case(t, p)))
             }
             _ => false,
@@ -2838,21 +3150,31 @@ impl<'a> Planning<'a> {
     ) -> Result<()> {
         let d = self.rd.dast;
         let el = self.rd.own_row(t, e).node;
-        // An order an extend can't write is an error, whatever it extends:
-        // a select's pick, in a case not shown too (REFERENCES-1.9, #5086).
+        // An order an extend can't write, nor how many it can choose, is an
+        // error, whatever it extends: a select's pick, in a case not shown
+        // too (REFERENCES-1.9, #5086).
         if el != NodeId::NONE
             && self.rd.own_row(t, e).copy == CopyKind::Extend
             && let Some(p) = extend
             && crate::components::inputs::choice_input::extend_takes_no_order(
                 self.rd.own_row(t, e).component_type,
             )
-            && d.attr_peek(el, "shuffleOrder").is_some()
+            && let orders = d.attr_peek(el, "shuffleOrder").is_some()
+            && (orders || d.attr_peek(el, "selectMultiple").is_some())
         {
             let referent = d
                 .attr_peek(el, "extend")
                 .map(|a| d.source(d.attr_children(a)).trim().to_string())
                 .unwrap_or_else(|| format!("${}", self.ar.ref_display(d, p)));
-            return Err(Error::ExtendChoiceInputShuffleOrder { referent });
+            return Err(match orders {
+                true => Error::ExtendChoiceInputShuffleOrder { referent },
+                false => Error::ExtendAttributeChangesContent {
+                    attribute: "selectMultiple".into(),
+                    referent,
+                    tag: "choiceInput".into(),
+                    source_is_list: None,
+                },
+            });
         }
         // Own attributes other than name and extend, or children, override
         // the referent's; with none, the copy aliases every public prop.
@@ -2863,7 +3185,7 @@ impl<'a> Planning<'a> {
         // holds: what would start it from another value does nothing, as
         // in the current core (REFERENCES-1.9).
         let starts = if self.rd.own_row(t, e).copy == CopyKind::Extend
-            && self.rd.own_row(t, e).component_type.is_input()
+            && (self.rd.own_row(t, e).component_type).reader_works()
             && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
         {
             INPUT_STARTS
@@ -2944,9 +3266,12 @@ impl<'a> Planning<'a> {
         // bare extend of one is planned (#3001). So does a section, where
         // what it extends tells its tag (PROPERTIES-2.2, #4377).
         let own_type = self.rd.own_row(t, e).component_type;
-        let own_number = own_type.says_a_figure_number()
+        let plans_its_own = own_type.says_a_figure_number()
             || own_type.says_a_section_number()
                 && extend.is_some_and(|p| self.extends_a_written_tag(t, p))
+            // So is a side by side in another `<sbsGroup>` than its source's,
+            // whose layout it has (#5752).
+            || extend.is_some_and(|p| self.laid_out_where_it_stands(t, e, p))
             // So are the rows of a copied display, which its LaTeX tags with
             // their numbers.
             || self.rd.own_row(t, e).component_type.def().flags.tags_rows && extend.is_some_and(|p| self.extend_referent(t, p).is_some());
@@ -2974,7 +3299,7 @@ impl<'a> Planning<'a> {
             && own_attrs.is_empty()
             && !has_children
             && bare
-            && !own_number
+            && !plans_its_own
             && !extend.is_some_and(|p| self.samples_in_another_graph(t, e, p))
         {
             self.plan_bare_copy(t, e);
@@ -2990,7 +3315,7 @@ impl<'a> Planning<'a> {
         if extend.is_some_and(|p| self.extend_referent(t, p).is_some())
             && !has_children
             && bare
-            && !own_number
+            && !plans_its_own
             && !own_attrs.is_empty()
             && own_attrs.iter().all(|o| {
                 (o.eq_ignore_ascii_case("fixed") || o.eq_ignore_ascii_case("fixLocation"))
@@ -3011,35 +3336,8 @@ impl<'a> Planning<'a> {
         // source's choice and choices (REFERENCES-1.9, #3692, #4989).
         let ty = self.rd.own_row(t, e).component_type;
         let dast = self.rd.dast;
-        // Its source's `selectMultiple`, written again, changes nothing. The
-        // other one would have the two hold one selection two ways, which
-        // the JS core does: refused, not a selection of its own (#4989).
-        let selects_as_source = match extend {
-            Some(p)
-                if ty.def().flags.drawn_extend_is_bare
-                    && bare
-                    && !has_children
-                    && own_attrs
-                        .iter()
-                        .any(|o| o.eq_ignore_ascii_case("selectMultiple")) =>
-            {
-                let several = crate::components::inputs::choice_input::selects_multiple;
-                let own = several(&self.parsed.record(t, e)?);
-                let same = self.source_selects_multiple(t, p) == Some(own);
-                if !same {
-                    return Err(Error::Unsupported(format!(
-                        "an extend of a <{}> that changes its `selectMultiple`: write it on '${}'",
-                        ty.tag(),
-                        self.ar.ref_display(d, p)
-                    )));
-                }
-                true
-            }
-            _ => false,
-        };
         let own_setting = |o: &String| {
             o.eq_ignore_ascii_case("placeHolder")
-                || selects_as_source && o.eq_ignore_ascii_case("selectMultiple")
                 || o.eq_ignore_ascii_case("inline")
                     && dast
                         .attr_peek(el, o)
@@ -3054,7 +3352,7 @@ impl<'a> Planning<'a> {
             && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
             && !has_children
             && bare
-            && !own_number
+            && !plans_its_own
             && !own_attrs.is_empty()
             && own_settings
         {
@@ -3104,7 +3402,7 @@ impl<'a> Planning<'a> {
         if let Some(p) = extend
             && !has_children
             && bare
-            && !(own_number && own_attrs.is_empty() && self.clone_referent(t, p).is_some())
+            && !(plans_its_own && own_attrs.is_empty() && self.clone_referent(t, p).is_some())
             && match self.extend_referent(t, p) {
                 None => !self.ar.refs[p.index()].names_nothing(),
                 Some(r) => {
@@ -3182,6 +3480,16 @@ impl<'a> Planning<'a> {
         {
             return Ok(());
         }
+        // One that cuts a list named in a choice's cases or options: the
+        // entries of the one shown are its items.
+        if let Some(p) = extend
+            && copy == CopyKind::Extend
+            && crate::components::values::list::holds_sources(ty)
+            && self.copied_referent(t, copy, p).is_none()
+            && self.clone_referent(t, p).is_none()
+        {
+            return self.plan_extend_prop_as_children(t, e, p);
+        }
         let mut record = self.parsed.record(t, e)?;
         if !starts.is_empty() {
             record = record.without(ty, starts);
@@ -3256,8 +3564,19 @@ impl<'a> Planning<'a> {
                 if self.made_from_a_value(t, p)
                     && let Some((i, value)) = whole_value(ty, &record, p)
                 {
+                    let live = self.live_in_a_copy(t, e, p);
+                    let value = match (live, value) {
+                        (
+                            Some(live @ ([true, false] | [false, true])),
+                            record::AttrValue::Point(_),
+                        ) => {
+                            let point = GivenPoint::Tuple(live_coords(p, live));
+                            record::AttrValue::Point(record::PointAttr::Point(point))
+                        }
+                        (_, value) => value,
+                    };
                     record = record.given_attr(i, value);
-                    holds = copy.unlinked().then_some(p);
+                    holds = (copy.unlinked() && live.is_none()).then_some(p);
                 }
                 (record, Some(r), inherited)
             }
@@ -3302,7 +3621,7 @@ impl<'a> Planning<'a> {
         let outer_given = self.given_here;
         self.given_here = inherited.given.or(outer_given);
         let mut ctx = PlanCtx::new(self, t, e, record, inherited.bases, inherited.math);
-        let wiring = plan(&mut ctx).map(|wiring| ctx.with_count_read(wiring));
+        let wiring = plan(&mut ctx).and_then(|wiring| ctx.with_count_read(wiring));
         self.ar.written_at = outer;
         self.given_here = outer_given;
         let mut wiring = wiring?;
@@ -3429,7 +3748,7 @@ impl<'a> Planning<'a> {
             }
         }
         self.store_wiring(t, e, wiring);
-        self.hold_what_reads(t, e, &inherited.held);
+        self.hold_what_reads(t, e, &inherited.held, &inherited.pasted);
         if seed && let Some(r) = referent.filter(|_| !has_children) {
             self.seed_boxes(t, e, r, &own_attrs);
             self.seed_matrix(t, e, r);
@@ -3547,11 +3866,15 @@ impl<'a> Planning<'a> {
         let (Some(value), Some(expr)) = (port("value"), port("expr")) else {
             return Vec::new();
         };
-        // A math whose `simplify` is a reference holds its expression as
-        // written under the simplify (`SymKind::NormalizeBy`).
+        // A math whose `simplify` is a reference, or which simplifies under
+        // its `assumptions`, holds its expression as written under the
+        // simplify (`SymKind::NormalizeBy`, `SymKind::SimplifyAssuming`).
         let expr = match wiring.source_of(expr) {
             Some(Source::Flow(Flow::Op(op, args)))
-                if matches!(**op, OpSpec::Sym(SymKind::NormalizeBy { .. })) =>
+                if matches!(
+                    **op,
+                    OpSpec::Sym(SymKind::NormalizeBy { .. } | SymKind::SimplifyAssuming { .. })
+                ) =>
             {
                 match args.first() {
                     Some(&Arg::Own(made)) => made,
@@ -3591,7 +3914,7 @@ impl<'a> Planning<'a> {
 
     /// Choice input `e` and those it is made from, itself first, while each
     /// is a choice input: where its choices are written and its settings.
-    fn choice_input_chain(&self, t: TemplateId, e: ElemId) -> Vec<(TemplateId, ElemId)> {
+    pub(super) fn choice_input_chain(&self, t: TemplateId, e: ElemId) -> Vec<(TemplateId, ElemId)> {
         let mut out = vec![(t, e)];
         while let Some(&(t, e)) = out.last()
             && let Some(p) = self.rd.referent_row(t, e).extend
@@ -3828,6 +4151,8 @@ impl<'a> Planning<'a> {
         let mut seen = HashSet::from_iter([(t, e)]);
         // Whether a link so far is a copy.
         let mut copied = false;
+        // Whether its entries hold its source's, by a reference to it.
+        let mut entries_linked = false;
         // What a module's attribute gives of what a link so far names.
         let mut upstream = None;
         let (mut link_t, mut link) = (t, first);
@@ -3904,6 +4229,12 @@ impl<'a> Planning<'a> {
             // A list made from a property holds its entries, then its own.
             let row = self.rd.own_row(rt, re);
             copied |= row.copy.unlinked();
+            if copy.unlinked()
+                && rt == t
+                && let Some(x) = self.rd.pasted_list(rt, re)
+            {
+                out.pasted.push(x);
+            }
             if out.content_given {
             } else if row.component_type.lists_entries()
                 && row.component_type.def().children.kind == ChildrenKind::List
@@ -4001,10 +4332,25 @@ impl<'a> Planning<'a> {
             if !other_spellings.is_empty() {
                 theirs = theirs.without(ty, &other_spellings);
             }
+            // Entries written in an extend of a list come after the list's,
+            // which are its own read and written there (REFERENCES-1.9,
+            // #4973): one reference to it, as to a property's, so that the
+            // ones it writes as text are no second copy of them.
+            if links.len() == 1
+                && !copy.unlinked()
+                && !module_given
+                && ty.lists_entries()
+                && !ty.lists_points()
+                && !record.list_pieces().is_empty()
+                && theirs.writes_entries_as_text()
+            {
+                record = record.with_entries_first(vec![record::ListPiece::Reference(p)]);
+                entries_linked = true;
+            }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
             // (#4206).
-            record = if module_given {
+            record = if module_given || entries_linked {
                 record.replacing_over(&theirs)
             } else if copy.unlinked() && crate::components::is_choice_input(ty) {
                 record.adding_to(&theirs)
@@ -4263,7 +4609,11 @@ impl Planning<'_> {
         let row = self.rd.own_row(t, e);
         // A repeat a copy of its container rebuilt with a count of its own
         // reads its source's attributes where it sits (#4645).
-        let node = match self.rd.rebuilt_counts_its_own(t, e) {
+        // So does a `<functionIterates>` made again in a copied container.
+        let iterates = row.component_type.def().machinery
+            == Some(crate::components::Machinery::FunctionIterates)
+            && row.node == NodeId::NONE;
+        let node = match iterates || self.rd.rebuilt_counts_its_own(t, e) {
             true => row.source(),
             false => row.node,
         };
@@ -4535,6 +4885,9 @@ pub(super) struct Inherited {
     /// The references whose values a copy holds, of properties the lists it
     /// copies extend.
     held: Vec<NodeId>,
+    /// The copies, in the lists it copies, of a list of another type
+    /// (`pasted_lists`): a copy of such a list holds their entries' values.
+    pasted: Vec<ElemId>,
     /// Whether a link so far has the content a module's attribute gives:
     /// what the links after it write as content is not taken.
     content_given: bool,
@@ -4548,6 +4901,7 @@ const INPUT_STARTS: &[&str] = &[
     "bindValueTo",
     "initialValue",
     "prefill",
+    "prefillLabel",
     "prefillLatex",
     "preselectChoice",
 ];
@@ -4592,6 +4946,18 @@ fn boxes_of(rd: &super::Rows<'_>, t: TemplateId, e: ElemId) -> Vec<ElemId> {
     let mut held = rd.elem_children(t, e);
     held.retain(|&x| rd.own_row(t, x).component_type.seeded_with_owner());
     held
+}
+
+/// The coordinates of what `p` names, as a copy of it has them: one that is
+/// `live` read still, the other held as it is when the copy is made.
+fn live_coords(p: RefId, live: [bool; 2]) -> [Source; 2] {
+    [0, 1].map(|j| {
+        let at = Arg::Ref(p, Sel::Coord(j));
+        match live[usize::from(j)] {
+            true => Source::Flow(Flow::Alias(at)),
+            false => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(at))),
+        }
+    })
 }
 
 #[cfg(test)]

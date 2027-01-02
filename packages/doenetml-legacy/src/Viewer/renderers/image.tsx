@@ -796,7 +796,7 @@ function renderImageAttribution({
 function getUrlForImage({
     source,
     imageId,
-    doenetImagesUrl = "https://doenet.org/api/media",
+    doenetImagesUrl = "https://media.doenet.org/images",
 }: {
     source: string;
     imageId: string | null;

@@ -422,7 +422,9 @@ fn unread_attributes(
             }
             for a in dast.attrs(n).filter(|&a| {
                 let name = dast.attr_name(a);
-                !dast.attr_read(a)
+                // One 0.8 doesn't have is no attribute, whatever looked for it
+                // in what holds an element.
+                let unread = !dast.attr_read(a)
                     && !crate::dast::same_attr("isResponse", name)
                     && !name.starts_with('_')
                     && !reads_by_reference(a)
@@ -433,7 +435,8 @@ fn unread_attributes(
                     && !(crate::dast::same_attr("displayDigitsForCreditAchieved", name)
                         && ty.is_some_and(|ty| {
                             ty.prop_index("displayDigitsForCreditAchieved").is_some()
-                        }))
+                        }));
+                unread || removed_in_0_8(tag, name)
             }) {
                 out.push((
                     n,
@@ -565,7 +568,7 @@ const ATTRIBUTE_NAMES: &str =
 
 /// The attributes the language gives tag `tag`; None for a tag it doesn't
 /// list.
-pub(in crate::compile) fn language_attributes(tag: &str) -> Option<&'static [String]> {
+pub(crate) fn language_attributes(tag: &str) -> Option<&'static [String]> {
     use std::sync::OnceLock;
     static TABLE: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
     let table = TABLE.get_or_init(|| {
@@ -597,6 +600,33 @@ pub(in crate::compile) fn language_attributes(tag: &str) -> Option<&'static [Str
     table.get(tag).map(Vec::as_slice)
 }
 
+/// Whether `attr` is an attribute of `<tag>` in the JavaScript core that
+/// 0.8 doesn't have (`removed-in-0.8.md`, #5898).
+fn removed_in_0_8(tag: &str, attr: &str) -> bool {
+    let of_tag: &[&str] = match tag {
+        "periodicSet" => &[
+            "simplify",
+            "expand",
+            "format",
+            "unordered",
+            "createIntervals",
+            "createVectors",
+            "assumptions",
+        ],
+        "wrapNumberPeriodic" => &["format", "assumptions", "functionSymbols"],
+        "case" | "else" => &["styleNumber"],
+        "piecewiseFunction" => &["throughSlopes"],
+        "codeEditor" => &["renderedName", "staticName", "viewerRatio"],
+        _ if ComponentType::from_tag(tag)
+            .is_some_and(crate::components::operators::over_math::computes_with_maths) =>
+        {
+            &["assumptions", "functionSymbols"]
+        }
+        _ => &[],
+    };
+    of_tag.iter().any(|a| crate::dast::same_attr(a, attr))
+}
+
 /// The error of attribute `attr`, which nothing read, on a `<tag>`: one
 /// the language doesn't give the tag is an attribute it doesn't have
 /// (`e0004`, #3080), suggesting the one it has in another case; one it
@@ -623,8 +653,9 @@ fn invalid_attribute(tag: String, attr: String) -> Error {
             && crate::components::ComponentType::from_tag(&tag).is_some_and(|t| t.takes_child(c))
     });
     // One the JavaScript core's schema still lists, removed from the
-    // language (PLACEMENT-1.2, #5406).
-    let removed = tag == "group" && attr.eq_ignore_ascii_case("rendered");
+    // language (PLACEMENT-1.2, #5406; `removed-in-0.8.md`, #5898).
+    let removed =
+        tag == "group" && attr.eq_ignore_ascii_case("rendered") || removed_in_0_8(&tag, &attr);
     if !removed && (names.contains(&attr) || PASSED_DOWN.contains(&attr.as_str()) || a_child) {
         return Error::UnsupportedAttribute { tag, attr };
     }

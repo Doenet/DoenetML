@@ -180,13 +180,6 @@ pub(super) fn plan_vertices(
         vertices.truncate(defaults.len());
     }
     let n = vertices.len().max(defaults.len());
-    // A vertex as given, else its default.
-    let vertex = |k: usize| -> [Wire; 2] {
-        match vertices.get(k) {
-            Some(v) => Wire::point(v, attr::vertices, k),
-            None => Wire::point_or_default(None, attr::vertices, k, defaults[k]),
-        }
-    };
     if n > super::MAX_VERTICES {
         return Err(Error::Unsupported(format!(
             "a polygon with more than {} vertices",
@@ -195,6 +188,26 @@ pub(super) fn plan_vertices(
     }
     // The vertices are the list (ADR 0016), as many as given.
     let mut wiring = ElemWiring::with_list(component_type, n);
+    // A vertex as given, else its default, which one of an iteration is too
+    // while there is no such iteration.
+    let mut points = Vec::with_capacity(n);
+    for k in 0..n {
+        points.push(match (vertices.get(k), defaults.get(k)) {
+            (Some(GivenPoint::Iteration(_)) | None, Some(&default)) => {
+                let end = super::line::end_or_default;
+                end(
+                    ctx,
+                    &mut wiring,
+                    vertices.get(k),
+                    attr::vertices,
+                    k,
+                    default,
+                )?
+            }
+            (Some(v), _) => Wire::point(v, attr::vertices, k),
+            (None, None) => unreachable!("as many vertices as given or as defaults"),
+        });
+    }
     let rigid = attrs.rigid;
     let similar = attrs.preserveSimilarity;
     let rotate_around = attrs.rotateAround.unwrap_or_default();
@@ -230,11 +243,8 @@ pub(super) fn plan_vertices(
         // owns every vertex.
         Some(opts) if n > 0 => {
             let mut args = Vec::with_capacity(2 * n + 2);
-            for k in 0..n {
-                let [x, y] = match vertices.get(k) {
-                    Some(v) => wiring.hidden_point_of(v, attr::vertices, k),
-                    None => vertex(k).map(|w| wiring.hidden_wire(w)),
-                };
+            for xy in points {
+                let [x, y] = xy.map(|w| wiring.hidden_wire(w));
                 args.push(x);
                 args.push(y);
             }
@@ -265,7 +275,7 @@ pub(super) fn plan_vertices(
         }
         // Free: the vertices are the points; a vertex may be defined
         // from its siblings without a cycle.
-        _ => (0..n).map(vertex).collect(),
+        _ => points,
     };
     // The center, and the perimeter and area: one `Centroid` and one
     // `PolygonMeasures` over all the vertices (#3016).

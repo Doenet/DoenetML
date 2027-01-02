@@ -9,11 +9,11 @@ use cells_core::Document;
 use cells_core::testing::test_utils::load;
 
 const INPUT: &str = r#"<mathInput name="i" prefill="1"/>"#;
-const NUMBERS: &str = r#"<setup><group name="g"><list type="number">1 2</list><list type="number">3 4 5</list></group><collect name="c" componentType="numberList" from="$g"/></setup>"#;
-const MATHS: &str = r#"<setup><group name="g"><list type="math">x 2</list><list type="math">3 y 5</list></group><collect name="c" componentType="mathList" from="$g"/></setup>"#;
-const TEXTS: &str = r#"<setup><group name="g"><list type="text">b a</list><list type="text">e d c</list></group><collect name="c" componentType="textList" from="$g"/></setup>"#;
-/// One of them as long as a repeat makes it, one an extend.
-const LIVE: &str = r#"<setup><list name="l" type="number">1 2</list><mathInput name="n" prefill="3"/><group name="g"><list extend="$l"/><list type="number"><repeatForSequence length="$n" valueName="v"><number>$v+2</number></repeatForSequence></list></group><collect name="c" componentType="numberList" from="$g"/></setup>"#;
+const NUMBERS: &str = r#"<setup><list name="e" type="number">1 2 3 4 5</list><repeat name="c" for="2 3" valueName="k"><list type="number"><repeatForSequence from="2*$k-3" length="$k" valueName="v"><number>$e[$v]</number></repeatForSequence></list></repeat></setup>"#;
+const MATHS: &str = r#"<setup><list name="e" type="math">x 2 3 y 5</list><repeat name="c" for="2 3" valueName="k"><list type="math"><repeatForSequence from="2*$k-3" length="$k" valueName="v"><math>$e[$v]</math></repeatForSequence></list></repeat></setup>"#;
+const TEXTS: &str = r#"<setup><list name="e" type="text">b a e d c</list><repeat name="c" for="2 3" valueName="k"><list type="text"><repeatForSequence from="2*$k-3" length="$k" valueName="v"><text>$e[$v]</text></repeatForSequence></list></repeat></setup>"#;
+/// One of them as long as a value the reader enters makes it.
+const LIVE: &str = r#"<setup><mathInput name="n" prefill="3"/><repeat name="c" for="1 2" valueName="k"><list type="number"><repeatForSequence length="2*(2-$k)+$n*($k-1)" valueName="v"><number>$v+2*($k-1)</number></repeatForSequence></list></repeat></setup>"#;
 /// The lists of a repeat, each as long as its own repeat makes it.
 const REPEAT: &str = r#"<setup><repeat name="c" for="2 3" valueName="k"><list type="number"><repeatForSequence length="$k" valueName="v"><number>$v+2*($k-2)</number></repeatForSequence></list></repeat></setup>"#;
 
@@ -111,9 +111,9 @@ fn lists_of_one_length_in_a_list() {
     let [first, second, ..] = at_each(lists, body);
     assert_eq!(first, "1, 5, 7|1, 3, 5|2");
     assert_eq!(second, "2, 5, 7|2, 3, 5|2");
-    // Gathered ones, and the only one a collect keeps.
-    let alike = NUMBERS.replace("3 4 5", "3 4");
-    let one = NUMBERS.replace("from=", "maxNumber=\"1\" from=");
+    // And the only one there is.
+    let alike = NUMBERS.replace("length=\"$k\"", "length=\"2\"");
+    let one = NUMBERS.replace("for=\"2 3\"", "for=\"2\"");
     let body = "<sum>$c[$i]</sum>|<count>$c[$i]</count>|<list>$c[$i] 7</list>";
     let [first, second, ..] = at_each(&alike, body);
     assert_eq!((&first[..], &second[..]), ("3|2|1, 2, 7", "7|2|3, 4, 7"));

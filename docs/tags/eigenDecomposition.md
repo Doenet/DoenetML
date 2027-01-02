@@ -86,14 +86,6 @@ expect:
         - { name: s, shows: "5, 10" }
         - { name: t, shows: "-0.447, 0.894" }
         - { name: i, shows: "15|1" }
-expectedFailures:
-    cells:
-        ref: "#2965"
-        reason: "a repeat can't run over the eigenvectors"
-        fails:
-            - "after the load: t shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$e.eigenvectors\" valueName=\"w\"><number>$w.x</number></repeat>"'
-            - 'after the load: unexpected error doenet-e0106 at "$w.x"'
 ```
 
 ### eigenDecomposition.sign: an eigenvector has length 1, its largest entry positive
@@ -131,11 +123,6 @@ doenetML: |
 expect: { showsOf: [{ name: x, shows: "0.894 0.894" }] }
 expectedFailures:
     js:
-        ref: "#4826"
-        reason: "the eigenvector is another multiple of it"
-        fails:
-            - "after the load: x shows"
-    cells:
         ref: "#4826"
         reason: "the eigenvector is another multiple of it"
         fails:

@@ -217,6 +217,19 @@ describe("graphToPrefigure on the cells view", () => {
         expect(anchorsDrawn([null, null])).toBeNull();
     });
 
+    it("draws the words of a lorem", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("lorem", { fixed: false }, [
+                    el("text", { value: "dolor", numericalAnchor: [0, 0] }),
+                    el("text", { value: "sit", numericalAnchor: [0, 0] }),
+                ]),
+            ]),
+        );
+        expect(xml.match(/dolor|sit/g)).toEqual(["dolor", "sit"]);
+        expect(warnings).toEqual([]);
+    });
+
     it("draws a boolean as its word, and an operator's math", () => {
         const { xml, warnings } = graphToPrefigure(
             viewOf([

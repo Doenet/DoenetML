@@ -52,7 +52,7 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
     const id = node.data.id;
     const { numericalVertices } = node.data.props;
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ numericalVertices, numericalCurve }) =>
             isPoints(numericalVertices) && isPoints(numericalCurve),
@@ -149,5 +149,5 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
         }),
     });
     // Its anchor, as in production: the board draws the rest.
-    return <span id={htmlId} />;
+    return <span id={htmlId} ref={anchor} />;
 };

@@ -91,19 +91,17 @@ spec! {
         expect { "l.numbers" = [1, 9, 3] }
     }
 
-    case "over a math input, one iteration per entry it holds" {
-        doenet r#"<mathInput name="m" prefill="(1, x, 3)"/>
+    case "over a list input, one iteration per entry it holds" {
+        doenet r#"<mathInput name="m" list prefill="1, x, 3"/>
                   <repeat name="r" for="$m" valueName="v"><math name="d" simplify>2$v</math></repeat>"#;
         expect { "r.count" = 3, "r[1].d.expr" = "2", "r[2].d.expr" = "2 x", "r[3].d.expr" = "6" }
-        request { "m.expr" = "(a, b)" }
-        expect { "r.count" = 2, "r[1].d.expr" = "2 a", "r[2].d.expr" = "2 b" }
         request { "m.expr" = "y" }
         expect { "r.count" = 1, "r[1].d.expr" = "2 y" }
     }
 
     // REPEATS-2.1, #3826: each entry as the text it shows, alone.
-    case "of type text over a math, one text per entry it holds" {
-        doenet r#"<mathInput name="m" prefill="(a, b/2)"/>
+    case "of type text over a list input, one text per entry it holds" {
+        doenet r#"<mathInput name="m" list prefill="a, b/2"/>
                   <repeat name="r" for="$m" type="text" valueName="v"><text name="t">$v!</text></repeat>"#;
         expect { "r.count" = 2, "r[1].t.value" = "a!", "r[2].t.value" = "b/2!" }
         request { "m.expr" = "y" }

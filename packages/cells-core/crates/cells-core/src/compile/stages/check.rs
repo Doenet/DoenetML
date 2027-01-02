@@ -59,6 +59,21 @@ pub(in crate::compile) fn check(
     let mut warnings = cycles.warnings;
     warnings.extend(ignored);
     warnings.extend(graph::refuse_warnings(&g, &defined, compiled)?);
+    // A container's display setting read from a number something changes:
+    // what is in it shows by what the document starts with (#3214).
+    for (node, attr, (t, e)) in &compiled.plans.container_settings.read {
+        let row = compiled.plans.templates[t.index()].row(*e);
+        let value = (row.component_type.default_prop())
+            .and_then(|name| row.component_type.prop_index(name))
+            .map(|pi| g.port(*t, *e, pi));
+        if value.is_some_and(|n| !constant[n.index()]) {
+            let error = Error::UnsupportedAttribute {
+                tag: compiled.dast.str(*node).to_string(),
+                attr: attr.clone(),
+            };
+            warnings.push(Diagnostic::error(Some(*node), &error));
+        }
+    }
     // A spreadsheet's cell a later one at its place displaces is never
     // shown (spreadsheet.cell-placement).
     for &node in &g.displaced_cells {
@@ -71,6 +86,7 @@ pub(in crate::compile) fn check(
             warnings.push(warning);
         }
     }
+    warnings.extend(graph::numbers_a_reader_makes(&g, &defined, compiled));
     let written_maths = graph::written_maths(&g, &defined, compiled);
     Ok(Checks {
         structural_depth: cycles.structural_depth,

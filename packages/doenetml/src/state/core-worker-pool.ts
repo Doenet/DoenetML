@@ -22,10 +22,10 @@ export type CoreWorkerHandle = {
     /** End the core; `suspectWedge` when it stopped answering, so a shared
      * worker it ran on takes no more cores. */
     terminate: (suspectWedge?: boolean) => void;
-    /** Whether the worker is the document's own, which it can still give a
-     * compiled wasm module before `initialize`; a shared worker already has
-     * its instance. */
-    dedicated: boolean;
+    /** Whether to give the worker the wasm the page compiles, before
+     * `initialize`: not one the host lends. A shared worker that already has
+     * its instance keeps it. */
+    takesWasm: boolean;
 };
 
 type PortProvider = (options?: { core?: "cells" }) => {
@@ -83,11 +83,12 @@ function quarantine(host: SharedHost) {
 function wrapPort(
     port: MessagePort,
     destroy: (suspectWedge?: boolean) => void,
+    takesWasm: boolean,
 ): CoreWorkerHandle {
     let ended = false;
     return {
         worker: Comlink.wrap<DoenetCoreWorker>(port),
-        dedicated: false,
+        takesWasm,
         terminate: (suspectWedge) => {
             if (ended) return;
             ended = true;
@@ -126,11 +127,17 @@ function createSharedCore(url: string, maxCores: number): CoreWorkerHandle {
         // Surfaces through the viewer's own calls on the core.
     });
     shared.liveCores++;
-    return wrapPort(channel.port1, (suspectWedge) => {
-        shared.liveCores--;
-        id.then((coreId) => shared.remote.destroyCore(coreId)).catch(() => {});
-        if (suspectWedge || shared.quarantined) quarantine(shared);
-    });
+    return wrapPort(
+        channel.port1,
+        (suspectWedge) => {
+            shared.liveCores--;
+            id.then((coreId) => shared.remote.destroyCore(coreId)).catch(
+                () => {},
+            );
+            if (suspectWedge || shared.quarantined) quarantine(shared);
+        },
+        true,
+    );
 }
 
 /** Start a cells core for one document (see `CoreWorkerHandle`). */
@@ -141,7 +148,9 @@ export function createCoreWorkerHandle(): CoreWorkerHandle {
             const external = config.createExternalCoreWorkerPort({
                 core: "cells",
             });
-            if (external) return wrapPort(external.port, external.destroy);
+            if (external) {
+                return wrapPort(external.port, external.destroy, false);
+            }
         } catch (e) {
             console.warn("The host's core port is unavailable:", e);
         }
@@ -157,7 +166,7 @@ export function createCoreWorkerHandle(): CoreWorkerHandle {
     return {
         worker: Comlink.wrap<DoenetCoreWorker>(worker),
         terminate: () => worker.terminate(),
-        dedicated: true,
+        takesWasm: true,
     };
 }
 

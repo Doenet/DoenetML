@@ -34,18 +34,10 @@ component! {
         minIndexAsList: by_planner,
         maxIndexAsList: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
-        format: echo_choice(&["text", "latex"]),
-        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
-        expand: echo("false"),
         renderMode: echo_choice(&["inline", "display"]),
-        createVectors: echo("false"),
-        createIntervals: echo("false"),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         displayBlanks: echo("true"),
-        // What a full simplify of its value assumes, as written, else the
-        // blank, as a `<math>`'s (ADR 0102); made only where read.
-        assumptions: by_planner { derived, expr_of: assumptions },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         // How its numbers show (ADR 0058), as the current core's (#2866).
         displayDigits: display,
@@ -68,16 +60,7 @@ component! {
         functionSymbols: Text,
         parseScientificNotation: Bool(false),
         // How it is typeset, as a `<math>`'s; it renders nothing.
-        renderMode: Choice(&["inline", "display"]),
-        // Done to its value, as a `<math>`'s, as the current core's: to
-        // the offsets and period in it (`simplify` makes `pi/4 + pi`
-        // `5pi/4`); its `offsets`, `period` and `asList` are as written.
-        simplify: Text,
-        expand: On,
-        createVectors: On,
-        createIntervals: On,
-        // What a full simplify of its value assumes (ADR 0102).
-        assumptions: Math,
+        renderMode: ChoiceOrRef(&["inline", "display"]),
     }
     children: None,
     planner: Plan(plan),
@@ -182,19 +165,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     ));
     let redundant = Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(set, 1))));
     let listed = Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(set, 2))));
-    let expr = over_math::done_after_assuming(
-        ctx,
-        &mut wiring,
-        Wire::own(set),
-        attrs.simplify.as_deref(),
-        attrs.expand,
-        (attrs.createVectors, attrs.createIntervals),
-        attrs.assumptions.as_deref(),
-    )?;
-    let (expr, assumptions) = expr;
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());
     wiring.set_planned(Planned {
-        expr,
+        expr: Wire::own(set),
         value,
         offsets: offsets_wire,
         numOffsets: num_offsets,
@@ -205,7 +178,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         asList: listed,
         minIndexAsList: min_listed,
         maxIndexAsList: max_listed,
-        assumptions,
     });
     Ok(wiring)
 }

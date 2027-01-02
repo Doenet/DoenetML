@@ -20,15 +20,14 @@ selectMultiple with a selectedIndex is refused: cells 6 · essential 0 · consta
 choices written inside an extend are an error: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
 shuffleOrder on an extend is an error: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
 an extend that writes settings shares its source's selection: cells 39 · essential 5 · constant 28 · instrs 6 · components 8
-an extend with a computed setting has it, and its source's selection: cells 73 · essential 5 · constant 34 · instrs 34 · components 13
+an extend with a computed setting has it, and its source's selection: cells 71 · essential 5 · constant 34 · instrs 32 · components 13
 an extend with a computed setting directly in a repeat is refused: cells 28 · essential 5 · constant 17 · instrs 6 · components 9
-an extend that writes its source's selectMultiple again is its source: cells 42 · essential 11 · constant 24 · instrs 4 · components 7
-an extend that changes selectMultiple is refused: cells 45 · essential 13 · constant 21 · instrs 9 · components 10
+an extend that writes selectMultiple is refused: cells 45 · essential 13 · constant 21 · instrs 9 · components 11
 an extend writing a label is no error: cells 31 · essential 5 · constant 20 · instrs 6 · components 6
 a choice is submitted once its answer submits it: cells 50 · essential 10 · constant 21 · instrs 18 · components 6
 a choice of an input selecting several is submitted as chosen at its answer's submission (#3755): cells 78 · essential 19 · constant 28 · instrs 27 · components 6
-choiceTexts entries compare as texts and the whole joins: cells 42 · essential 5 · constant 31 · instrs 6 · components 9
-choiceMaths entries are maths, a blank for a choice with none: cells 52 · essential 6 · constant 39 · instrs 7 · components 13
+choiceTexts entries compare as texts and the whole joins: cells 40 · essential 5 · constant 29 · instrs 6 · components 9
+choiceMaths entries are maths, a blank for a choice with none: cells 50 · essential 6 · constant 37 · instrs 7 · components 13
 a choice input of math choices is the math chosen, written by equality: cells 105 · essential 23 · constant 48 · instrs 34 · components 21
 labelPosition on a list of buttons is a warning: cells 33 · essential 8 · constant 15 · instrs 10 · components 7
 a copied answer of several choices selects several: cells 160 · essential 38 · constant 42 · instrs 72 · components 12

@@ -6,4 +6,3 @@ the most offsets, and one more: cells 79 · essential 0 · constant 79 · instrs
 its reading settings read its offsets and its period: cells 30 · essential 0 · constant 30 · instrs 0 · components 7
 a list that shows a set matches it (numPeriodicSetMatchesRequired): cells 98 · essential 35 · constant 25 · instrs 38 · components 17
 matchPartial of a periodic set: cells 172 · essential 51 · constant 44 · instrs 75 · components 25
-it simplifies under its assumptions: cells 24 · essential 0 · constant 24 · instrs 0 · components 4

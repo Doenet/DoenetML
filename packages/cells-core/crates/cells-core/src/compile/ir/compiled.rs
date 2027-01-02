@@ -63,8 +63,10 @@ impl CompiledRef<'_> {
 /// ([`Plans::collect_flags`]).
 #[derive(Debug, Clone)]
 pub(crate) struct CollectFlag {
-    /// The entry's port for it.
+    /// The port for it of the copy the collect makes.
     pub(crate) port: usize,
+    /// The source's.
+    pub(crate) own: usize,
     /// The collect's port for it; none when it is always set.
     pub(crate) of: Option<usize>,
     /// The entry's ports it does not hold; none when it holds nothing.
@@ -76,16 +78,28 @@ pub(crate) struct CollectFlag {
 #[derive(Debug)]
 pub(crate) struct Plans {
     pub(crate) templates: Vec<Template>,
+    /// The nodes that aren't counted among a wrapper's components
+    /// (LISTS-2.4, `Settled::uncounted`).
+    pub(crate) uncounted: HashSet<crate::dast::NodeId>,
+    /// The place of each value a reference makes in a graph in the list
+    /// the graph keeps of where they are drawn (graph.anchor).
+    pub(crate) value_places: HashMap<RefId, u32>,
     /// How many items elements were compiled to read of a collection.
     pub(crate) live_needs: crate::compile::LiveNeeds,
     /// The style table of each scope (ADR 0084), which a style's text
     /// props read where a reference to one is built (ADR 0126).
     pub(crate) styles: Arc<crate::style::StyleTables>,
+    /// The node each clone of a container copy is written at, its
+    /// original's, for the `doenetML` a reference reads (PROPERTIES-2.3);
+    /// empty in a document that names none.
+    pub(crate) written_as: HashMap<(TemplateId, ElemId), crate::dast::NodeId>,
     /// The echoes elements write, by DAST node and echo row, as the hidden
     /// ports holding them; and each read row's default (ADR 0124, 0127):
     /// see [`crate::compile::ir::planned::Planned::echoes`].
     pub(crate) echoes: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
     pub(crate) echo_defaults: HashMap<u8, f64>,
+    /// See [`crate::compile::ir::planned::Planned::value_defaults`].
+    pub(crate) value_defaults: HashMap<(ComponentType, &'static str), f64>,
     /// The style overrides elements write as a reference, by DAST node and
     /// key: see [`crate::compile::ir::planned::Planned::style_overrides`].
     pub(crate) style_overrides: HashMap<crate::dast::NodeId, Vec<(u8, crate::compile::ir::Port)>>,
@@ -134,6 +148,10 @@ pub(crate) struct Plans {
     /// written with, by node: each an error where nothing changes the math
     /// (DIAGNOSTICS-2.7, #5341), as the reader found them.
     pub(crate) past_written: crate::fx::HashSet<crate::dast::NodeId>,
+    /// The references whose last index a value gives, by node, with how
+    /// many entries what it indexes is written with, and whether that is a
+    /// math named whole (#5214), as the reader found them.
+    pub(crate) written_ends: HashMap<crate::dast::NodeId, (usize, bool)>,
     /// The references that are the whole of a `credit`, by node, with the
     /// element it is written on, and whether it names a text: a warning at
     /// one whose value nothing can change and is no credit
@@ -305,6 +323,31 @@ impl<'a> CompiledRef<'a> {
         }
     }
 
+    /// Whether branch `b` of a choice holds text, by itself or in a group
+    /// that is all it holds, which the value of its one component
+    /// ([`Plans::shown_in_branch`]) would leave out (`3+<number>4</number>`).
+    /// The template graph and the build ask the same.
+    pub(crate) fn text_beside_shown(self, b: TemplateId) -> bool {
+        let tpl = &self.plans.templates[b.index()];
+        let mut held = &tpl.children;
+        loop {
+            let text = |k: &Child| matches!(k, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty());
+            if held.iter().any(text) {
+                return true;
+            }
+            let group = held.iter().find_map(|k| match k {
+                Child::Elem(x)
+                    if (tpl.row(*x).component_type).plays(crate::components::Role::Group) =>
+                {
+                    Some(&tpl.row(*x).children)
+                }
+                _ => None,
+            });
+            let Some(inner) = group else { return false };
+            held = inner;
+        }
+    }
+
     /// How `plan` is shown in an error.
     pub(crate) fn display_of(self, plan: &RefPlan) -> String {
         display_of(self.dast, plan)
@@ -312,21 +355,33 @@ impl<'a> CompiledRef<'a> {
 }
 
 impl Plans {
+    /// Whether child `c` in template `t` isn't counted among a wrapper's
+    /// components (LISTS-2.4): a setup, what holds nothing, and what is in
+    /// error beside another.
+    pub(crate) fn uncounted(&self, t: TemplateId, c: &Child) -> bool {
+        let tpl = &self.templates[t.index()];
+        let node = match c {
+            Child::Text(_) => return false,
+            Child::Elem(x) if tpl.row(*x).component_type.is_aside() => return true,
+            // One made where a reference stood has that as what it extends.
+            Child::Elem(x) => match (tpl.row(*x).node, tpl.row(*x).extend) {
+                (crate::dast::NodeId::NONE, Some(p)) => self.refs[p.index()].node,
+                (node, _) => node,
+            },
+            Child::Macro(id) => tpl.ref_children[id.index()].node,
+        };
+        self.uncounted.contains(&node)
+    }
+
     /// The one component branch `b` of a choice shows, a group of one
     /// standing for its component and a setup no component (LISTS-2.4).
     /// The template graph and the build ask the same.
     pub(crate) fn shown_in_branch(&self, b: TemplateId) -> Option<ElemId> {
         let tpl = &self.templates[b.index()];
         let one = |children: &[Child]| {
-            let mut comps = children.iter().filter(|c| match c {
-                Child::Text(_) => false,
-                Child::Elem(x) => !tpl.row(*x).component_type.is_aside(),
-                Child::Macro(_) => true,
-            });
-            match (comps.next(), comps.next()) {
-                (Some(&Child::Elem(x)), None) => Some(x),
-                _ => None,
-            }
+            crate::compile::held::lone_elem(crate::compile::held::beside_text(children, |c| {
+                self.uncounted(b, c)
+            }))
         };
         let mut x = one(&tpl.children)?;
         while tpl
@@ -441,7 +496,7 @@ impl Plans {
     }
 
     /// The flags (`fixed`, `fixLocation`) a collect's copy of element
-    /// `source` takes from the collect: those its source does not write
+    /// `source`, a `copy`, takes from the collect: those its source does not write
     /// (INHERITANCE-1.5), unless the collect's is never set. A reference
     /// also takes what its source inherits, so each is set while either is
     /// (INHERITANCE-1.6). The template graph and the build ask the same.
@@ -450,6 +505,7 @@ impl Plans {
         dast: &Dast,
         (st, se): (TemplateId, ElemId),
         (ct, ce): (TemplateId, ElemId),
+        copy: ComponentType,
     ) -> Vec<CollectFlag> {
         let (Some(from), Some(collect)) = (
             self.templates.get(st.index()),
@@ -460,7 +516,8 @@ impl Plans {
         let row = from.row(se);
         (0..crate::components::DISABLED)
             .filter_map(|k| {
-                let port = row.component_type.hold_prop(k)?;
+                let own = row.component_type.hold_prop(k)?;
+                let port = copy.hold_prop(k)?;
                 let of = collect.row(ce).component_type.hold_prop(k)?;
                 let node = row.attr_node(dast, crate::components::HOLD_PROPS[k]);
                 if node != crate::dast::NodeId::NONE
@@ -477,8 +534,9 @@ impl Plans {
                 };
                 Some(CollectFlag {
                     port,
+                    own,
                     of: (!always).then_some(of),
-                    spares: crate::compile::stages::plan::fix::entry_spares(row.component_type, k),
+                    spares: crate::compile::stages::plan::fix::entry_spares(copy, k),
                 })
             })
             .collect()
@@ -571,7 +629,7 @@ impl Plans {
     /// Whether any template is a repeat body, or a collect may gather from
     /// a case (#3848), has a `maxNumber` that can change (#3832) or may
     /// gather what an index from a value names, or a list as long as a
-    /// value says (#5039): without any the structure never changes, the
+    /// value says (#5039), or maths while they are numbers (VALUES-1.8): without any the structure never changes, the
     /// schedule's own check is complete, and no later build stamps the
     /// compile.
     pub(crate) fn has_repeats(&self) -> bool {
@@ -580,12 +638,20 @@ impl Plans {
                 .iter()
                 .any(|t| t.elems.iter().any(|e| is(&e.body)))
         };
-        any(|b| matches!(b, Body::Repeat { .. }))
+        any(|b| matches!(b, Body::Repeat { .. } | Body::Collect { numbers: true, .. }))
             || any(|b| matches!(b, Body::Collect { .. }))
                 && (self.choices.iter().any(|c| c.reactive)
                     || self.refs.iter().any(RefPlan::indexed_by_a_value)
                     || self.has_live_lengths())
             || self.collects_by_live_max()
+    }
+
+    /// Whether a collect may make a math of a number it gathers, which an
+    /// exact number entered through it sets (VALUES-1.8).
+    pub(crate) fn makes_maths_of_numbers(&self) -> bool {
+        (self.templates.iter().flat_map(|t| &t.elems)).any(|e| {
+            matches!(e.body, Body::Collect { component_type, .. } if component_type.math_ports().is_some())
+        })
     }
 
     /// Whether a value gives how many entries some list has.

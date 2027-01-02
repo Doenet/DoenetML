@@ -128,4 +128,22 @@ spec! {
         request { "mi.expr" = "y" }
         expect { "c.number2" = "1 + y", "c.number3" = "1 + y + 2" }
     }
+
+    // As a `<min>` or `<max>` of the items so far (LISTS-2.5, #4236).
+    case "exact values compare by value, and from an item with none on an entry is an expression" {
+        doenet r#"<mathInput name="mi" prefill="1/2"><label>m</label></mathInput>
+                  <cumulativeMax name="hi">$mi 0.3 2/3</cumulativeMax>
+                  <cumulativeMin name="lo">$mi 0.3 2/3</cumulativeMin>
+                  <cumulativeMax name="x">3 1 x</cumulativeMax>
+                  <cumulativeMax name="forced" forceSymbolic>1/2 2/3</cumulativeMax>"#;
+        expect {
+            "hi.number1" = "1/2", "hi.number2" = "1/2", "hi.number3" = "2/3",
+            "lo.number2" = "0.3", "lo.number3" = "0.3",
+            "x.number2" = "3", "x.number3" = "max(3, 1, x)", "forced.number2" = "max(1/2, 2/3)",
+        }
+        request { "mi.expr" = "y" }
+        expect { "hi.number2" = "max(y, 0.3)", "lo.number3" = "min(y, 0.3, 2/3)" }
+        request { "mi.expr" = "3/4" }
+        expect { "hi.number3" = "3/4", "lo.number3" = "0.3" }
+    }
 }

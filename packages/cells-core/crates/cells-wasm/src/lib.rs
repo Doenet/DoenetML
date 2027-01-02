@@ -96,6 +96,43 @@ pub struct Core {
 }
 
 #[wasm_bindgen]
+extern "C" {
+    /// The host's renderer of style descriptions.
+    #[wasm_bindgen(
+        typescript_type = "{ render(request: string, sides: number): string | undefined }"
+    )]
+    pub type StyleDescriber;
+
+    /// The description `request` asks for (`cells_core::words::Describe`).
+    #[wasm_bindgen(method, catch)]
+    fn render(this: &StyleDescriber, request: &str, sides: f64) -> Result<Option<String>, JsValue>;
+
+    /// The host's renderer of a style's descriptions in the language of a
+    /// document in the document, by its `lang` in lower case (#5574).
+    #[wasm_bindgen(
+        typescript_type = "{ render(lang: string, request: string, sides: number): string | undefined }"
+    )]
+    pub type NestedDescriber;
+
+    /// The description `request` asks for, in `lang`.
+    #[wasm_bindgen(method, catch)]
+    fn render(
+        this: &NestedDescriber,
+        lang: &str,
+        request: &str,
+        sides: f64,
+    ) -> Result<Option<String>, JsValue>;
+
+    /// The host's reader of its source.
+    #[wasm_bindgen(typescript_type = "{ written(node: number): string | undefined }")]
+    pub type SourceReader;
+
+    /// The source of the element at `node` (`LoadOptions::written`).
+    #[wasm_bindgen(method, catch)]
+    fn written(this: &SourceReader, node: u32) -> Result<Option<String>, JsValue>;
+}
+
+#[wasm_bindgen]
 impl Core {
     /// Load a document from either wire format (detected by content) and
     /// compute its initial values. `seed` is the document seed load-time
@@ -116,7 +153,15 @@ impl Core {
     /// state brings back the draws. `solution_display_mode` is the host's
     /// `solutionDisplayMode`, `button` without it. `initialize_counters` is
     /// the host's `initializeCounters` as JSON, an array of `[tag, number]`
-    /// in the order given.
+    /// in the order given. `describe` renders a
+    /// style's description in the document's language
+    /// (`cells_core::words::Describe`, #2983); without it they are English.
+    /// `written` gives the source of an element by its node in the DAST
+    /// (`LoadOptions::written`), which a `doenetML` shows; without it the
+    /// element is written back from the DAST. `nested_words` is the words of
+    /// each language a document in the document writes, JSON as `words` by
+    /// its `lang` in lower case, and `nested_describe` renders a style's
+    /// description in it (#5574).
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -134,6 +179,10 @@ impl Core {
         load_seed: Option<f64>,
         solution_display_mode: Option<String>,
         initialize_counters: Option<String>,
+        describe: Option<StyleDescriber>,
+        written: Option<SourceReader>,
+        nested_words: Option<String>,
+        nested_describe: Option<NestedDescriber>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -156,6 +205,36 @@ impl Core {
             Some(json) => cells_core::Words::from_json(&json).map_err(|e| JsError::new(&e))?,
             None => cells_core::Words::default(),
         };
+        let words = match describe {
+            Some(d) => words.describing(std::sync::Arc::new(move |request: &str, sides| {
+                d.render(request, sides).ok().flatten()
+            })),
+            None => words,
+        };
+        let words = match nested_words {
+            Some(json) => {
+                let describe = nested_describe.map(std::sync::Arc::new);
+                let nested = cells_core::Words::nested_from_json(&json)
+                    .map_err(|e| JsError::new(&e))?
+                    .into_iter()
+                    .map(|(lang, words)| {
+                        let words = match &describe {
+                            Some(d) => {
+                                let (d, lang) = (d.clone(), lang.clone());
+                                words.describing(std::sync::Arc::new(
+                                    move |request: &str, sides| {
+                                        d.render(&lang, request, sides).ok().flatten()
+                                    },
+                                ))
+                            }
+                            None => words,
+                        };
+                        (lang, words)
+                    });
+                words.with_nested(nested.collect())
+            }
+            None => words,
+        };
         let refused_words = serde_json::to_string(words.refused()).unwrap_or_else(|_| "[]".into());
         // Every field is given unless a feature adds one (`testing`).
         #[allow(clippy::needless_update)]
@@ -169,6 +248,11 @@ impl Core {
                 auto_submit: auto_submit.unwrap_or(false),
                 words,
                 sites,
+                written: written.map(|w| {
+                    cells_core::HostSource(std::sync::Arc::new(move |node| {
+                        w.written(node).ok().flatten()
+                    }))
+                }),
                 show_correctness: show_correctness.unwrap_or(true),
                 show_feedback: show_feedback.unwrap_or(true),
                 solution_display_mode: match solution_display_mode.as_deref() {
@@ -1072,7 +1156,7 @@ impl Core {
     /// vector's head; ADR 0120, #3369).
     pub fn is_drag_part(&self, comp: u32, prop: &str, item: bool) -> bool {
         (comp as usize) < self.doc.n_components()
-            && self.doc.drag_part(CompIdx::new(comp), prop, item).is_some()
+            && self.doc.is_drag_part(CompIdx::new(comp), prop, item)
     }
 
     /// Whether a core API request on prop `prop` of component `comp` (one
@@ -1504,6 +1588,7 @@ impl Core {
         flags: Option<String>,
         words: Option<String>,
         salt: Option<f64>,
+        nested_words: Option<String>,
     ) -> Result<(), JsError> {
         let flags: cells_core::api::Flags = match flags {
             Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
@@ -1521,6 +1606,9 @@ impl Core {
             words,
             salt,
         ));
+        if let (Some(view), Some(json)) = (self.view.as_mut(), nested_words) {
+            view.set_nested_words(nested_view_words(&json)?);
+        }
         self.last_view_diff = None;
         Ok(())
     }
@@ -1611,6 +1699,7 @@ impl Core {
         in_graph: bool,
         flags: Option<String>,
         words: Option<String>,
+        nested_words: Option<String>,
     ) -> Result<String, JsError> {
         if (idx as usize) >= self.doc.n_components() {
             return Err(JsError::new("no such component"));
@@ -1627,6 +1716,10 @@ impl Core {
             &self.doc,
             (&flags).into(),
             words,
+            match nested_words {
+                Some(json) => nested_view_words(&json)?,
+                None => Default::default(),
+            },
             CompIdx::new(idx),
             in_graph,
         );
@@ -1716,6 +1809,12 @@ fn display_of(d: &[f64]) -> cells_core::sym::Display {
         avoid_scientific_notation: at(4).map_or(base.avoid_scientific_notation, |v| v != 0.0),
         show_blanks: at(5).map_or(base.show_blanks, |v| v != 0.0),
     }
+}
+
+/// The view's words of each language a document in the document writes, from
+/// JSON.
+fn nested_view_words(json: &str) -> Result<cells_core::view::NestedWords, JsError> {
+    serde_json::from_str(json).map_err(|e| JsError::new(&e.to_string()))
 }
 
 #[cfg(test)]

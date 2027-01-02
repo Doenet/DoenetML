@@ -5,6 +5,17 @@ use super::*;
 use crate::compile::Compiled;
 use crate::trace::Span;
 
+/// The host's source of the elements, by their nodes in the DAST
+/// ([`LoadOptions::written`]).
+#[derive(Clone)]
+pub struct HostSource(pub Arc<crate::dast::WrittenAs>);
+
+impl std::fmt::Debug for HostSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("HostSource")
+    }
+}
+
 /// How to load a document. The default: seed 0, curves compiled, cycles
 /// checked at every count.
 #[derive(Debug, Clone)]
@@ -93,6 +104,10 @@ pub struct LoadOptions {
     /// macro node in JSON. They are compiled with the document and change
     /// nothing it shows, saves or reports ([`Dast::append_sites`]).
     pub sites: Vec<(String, Option<String>)>,
+    /// The source of an element by its node, which a `doenetML` shows
+    /// (PROPERTIES-2.3); without it, or for a node it has none for, the
+    /// element is written back from the DAST.
+    pub written: Option<HostSource>,
 }
 
 impl LoadOptions {
@@ -178,6 +193,7 @@ impl Default for LoadOptions {
             solution_display_mode: crate::api::SolutionDisplayMode::Button,
             initialize_counters: Vec::new(),
             sites: Vec::new(),
+            written: None,
         }
     }
 }
@@ -367,6 +383,9 @@ impl Document {
         Self::load_compiled_with(options, move || {
             let mut dast = dast()?;
             dast.append_sites(&compile_options.sites)?;
+            if let Some(HostSource(written)) = &compile_options.written {
+                dast.read_written_from(written.clone());
+            }
             Self::compile(dast, &compile_options, Default::default())
         })
     }
@@ -782,11 +801,11 @@ pub(super) fn settle(
             let session = next.as_ref().unwrap_or(session);
             crate::build::build(compiled, session, math, &counts, reseed && pass > 0)?
         };
-        let (mut built, mut returned) = {
+        let (mut built, mut returned, cycle) = {
             let _s = crate::trace::span("schedule");
-            let (built, returned) = built.schedule_built(math)?;
+            let (built, returned, cycle) = built.schedule_pass(math);
             crate::trace::count("instructions", built.program.len());
-            (built, returned)
+            (built, returned, cycle)
         };
         {
             let _s = crate::trace::span("compute");
@@ -824,6 +843,9 @@ pub(super) fn settle(
             }
         }
         if built.structure_settled() {
+            if let Some(cycle) = cycle {
+                return Err(cycle.into());
+            }
             return Ok((built, returned, pass as u32 + 1));
         }
         counts = Counts::of(&built, &returned);

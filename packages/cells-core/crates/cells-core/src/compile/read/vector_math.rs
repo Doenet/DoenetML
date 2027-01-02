@@ -33,6 +33,10 @@ impl SourceReader<'_> {
         };
         Ok(match self.part(ar, t, id)? {
             Some(Part::Pair(xy)) => Some(xy),
+            // Arithmetic over maths that may come to be pairs (`2$i`).
+            Some(Part::Scalar(id)) if !matches!(ar.arena.get(id), Expr::Cell(_)) => {
+                self.as_pair(ar, t, id)
+            }
             _ => None,
         })
     }
@@ -196,6 +200,57 @@ impl SourceReader<'_> {
         Some(items)
     }
 
+    /// The coordinates of scalar `id` where it is a math whose value may be
+    /// a pair ([`Self::names_live_math`]), one times or over a scalar, or a
+    /// sum of such: its entries, missing while it has none.
+    /// Each is noted ([`Arenas::read_as_pairs`]).
+    fn as_pair(&self, ar: &mut Arenas, t: TemplateId, id: ExprId) -> Option<[ExprId; 2]> {
+        let noted = ar.read_as_pairs.len();
+        let xy = self.entries_as_pair(ar, t, id);
+        if xy.is_none() {
+            ar.read_as_pairs.truncate(noted);
+        }
+        xy
+    }
+
+    /// [`Self::as_pair`], which takes back what this notes where it is None.
+    fn entries_as_pair(&self, ar: &mut Arenas, t: TemplateId, id: ExprId) -> Option<[ExprId; 2]> {
+        let e = ar.arena.get(id).clone();
+        let each = |ar: &mut Arenas, xy: [Expr<RefId>; 2]| Some(xy.map(|x| ar.arena.push(x)));
+        match e {
+            Expr::Cell(p) => {
+                if !self.names_live_math(ar, t, p) {
+                    return None;
+                }
+                let ty = self.ref_target_type(ar, t, p).ok()??;
+                let x = self.plan_entry_inside(ar, (p, ty), &[1])?;
+                let y = self.plan_entry_inside(ar, (p, ty), &[2])?;
+                ar.read_as_pairs.push(p);
+                each(ar, [x, y].map(Expr::Cell))
+            }
+            Expr::Add(a, b) | Expr::Sub(a, b) => {
+                let [ax, ay] = self.as_pair(ar, t, a)?;
+                let [bx, by] = self.as_pair(ar, t, b)?;
+                each(ar, [e.with_operands(ax, bx), e.with_operands(ay, by)])
+            }
+            // A product of two that may be pairs is none.
+            Expr::Mul(a, b) => match (self.as_pair(ar, t, a), self.as_pair(ar, t, b)) {
+                (Some([x, y]), None) => each(ar, [Expr::Mul(x, b), Expr::Mul(y, b)]),
+                (None, Some([x, y])) => each(ar, [Expr::Mul(a, x), Expr::Mul(a, y)]),
+                _ => None,
+            },
+            Expr::Div(a, b) if self.as_pair(ar, t, b).is_none() => {
+                let [x, y] = self.as_pair(ar, t, a)?;
+                each(ar, [Expr::Div(x, b), Expr::Div(y, b)])
+            }
+            Expr::Neg(a) => {
+                let [x, y] = self.as_pair(ar, t, a)?;
+                each(ar, [Expr::Neg(x), Expr::Neg(y)])
+            }
+            _ => None,
+        }
+    }
+
     /// Expression `id` as a scalar or a pair; `None` where it is neither
     /// (a pair where a scalar must be).
     fn part(&self, ar: &mut Arenas, t: TemplateId, id: ExprId) -> Result<Option<Part>> {
@@ -265,6 +320,19 @@ impl SourceReader<'_> {
                 match (self.part(ar, t, a)?, self.part(ar, t, b)?) {
                     (Some(Scalar(_)), Some(Scalar(_))) => Scalar(id),
                     (Some(Pair([ax, ay])), Some(Pair([bx, by]))) => {
+                        pair(ar, e.with_operands(ax, bx), e.with_operands(ay, by))
+                    }
+                    // A math that may come to be a pair (a math input's)
+                    // beside one is read as one, a blank while it is none
+                    // (VALUES-2.3, #5868).
+                    (Some(Pair([ax, ay])), Some(Scalar(b)))
+                        if let Some([bx, by]) = self.as_pair(ar, t, b) =>
+                    {
+                        pair(ar, e.with_operands(ax, bx), e.with_operands(ay, by))
+                    }
+                    (Some(Scalar(a)), Some(Pair([bx, by])))
+                        if let Some([ax, ay]) = self.as_pair(ar, t, a) =>
+                    {
                         pair(ar, e.with_operands(ax, bx), e.with_operands(ay, by))
                     }
                     _ => return Ok(None),

@@ -4,6 +4,8 @@
 "@doenet/doenetml-iframe": patch
 ---
 
-Saved work is no longer overwritten when a host is slow to answer `SPLICE.getState`: the viewer sends no score or state until the host has answered and any restored document has loaded, or for 10 seconds if no answer comes, and longer while the student has done nothing.
+A student's saved work is no longer overwritten when a host is slow to answer `SPLICE.getState`. Until the host answers, the document can be read but not changed, and the viewer sends no score or state. After 5 seconds a message offers a "Start without saved work" button; once it is pressed, a later answer is ignored.
 
-**Hosts should now always answer `SPLICE.getState`**, with `state: null` when nothing is saved. Without an answer, the first report arrives about 10 seconds after the request at the earliest, and only once the student has done something, `SPLICE.flushState` is acknowledged only then, and work done on a page that closes before then isn't saved.
+**Hosts must now always answer `SPLICE.getState`**, with `state: null` when nothing is saved. Without an answer, students have to press that button each time the activity loads, before they can do anything in it. Viewers given `initialState`, or without `allowLoadState`, don't ask and are not affected.
+
+A page that uses the coordinator and has no server for saved work can say so with `data-no-backend="true"` on the coordinator's script tag (`noBackend: true` in `initializeDoenetCoordinator`). Its activities then start at once. It is off by default.

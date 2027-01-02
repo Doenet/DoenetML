@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cellsDiagnosticRecord } from "./diagnostics";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import { cellsDiagnosticRecord, cellsDiagnosticRecords } from "./diagnostics";
+import { dastNodes } from "./dastNodes";
 
 const position = (start: number, end: number) => ({
     start: { line: 1, column: start + 1, offset: start },
@@ -121,5 +123,44 @@ describe("a cells diagnostic's args", () => {
             attributes: ["slope", "length"],
             first: "x",
         });
+    });
+
+    it("marks each entry that is half an expression where it stands (LISTS-1.6, #4704)", () => {
+        const marked = (source: string, texts: string[]) => {
+            const dast = normalizeDocumentDast(lezerToDast(source));
+            const node = dastNodes(dast).findIndex(
+                (n: any) => n?.name === "list",
+            );
+            return cellsDiagnosticRecords(
+                texts.map((text) => ({
+                    kind: "warning",
+                    code: "cells-missing-operand",
+                    message: text,
+                    node,
+                    args: { text },
+                })),
+                dast,
+                source,
+            ).map(({ position }) => [
+                source.slice(position!.start.offset, position!.end.offset),
+                position!.start,
+            ]);
+        };
+        expect(
+            marked("<list>3/4 / 𝑥,\n  / 1/ 5</list>", ["/", "/", "1/"]),
+        ).toEqual([
+            ["/", { line: 1, column: 11, offset: 10 }],
+            ["/", { line: 2, column: 3, offset: 18 }],
+            ["1/", { line: 2, column: 5, offset: 20 }],
+        ]);
+        // One that is all there is marks its tag, as a math's does.
+        expect(marked("<list>8/</list>", ["8/"])).toEqual([
+            ["<list>8/</list>", { line: 1, column: 1, offset: 0 }],
+        ]);
+        // One that isn't written as it is read marks the list.
+        const coded = "<list>3 &#47; 4</list>";
+        expect(marked(coded, ["/"])).toEqual([
+            [coded, { line: 1, column: 1, offset: 0 }],
+        ]);
     });
 });

@@ -201,11 +201,6 @@ name: numbers written inside a math or a number are part of its value; a collect
 doenetML: <section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="number"/></p>
 expect: { shows: "3 + 1 4 + 1 7 3 + 1, 4, 7" }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#3219, #5975"
         reason: "the collect walks into the <math> and finds 3 4 7; a collect goes by the tag, a math or a number"
@@ -218,11 +213,6 @@ name: a collect of maths finds the outer math, not one inside a number
 doenetML: <section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="math"/></p>
 expect: { shows: "3 + 1 4 + 1 7 3 + 1, 4, 7" }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#3219, #5975"
         reason: "the collect also finds a math inside the <number>, 6 + 1; a collect goes by the tag, a math or a number"
@@ -238,11 +228,6 @@ doenetML: |
     <p><collect from="$s" componentType="number"/>|<collect from="$s" componentType="math"/></p>
 expect: { shows: "5 5 5 + x 5 true 5|5, 5 + x" }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"
@@ -301,11 +286,6 @@ doenetML: |
 expect:
     shows: "3, 1, 2 3, 4, 6 9 2, 3, 1 10, 30 5 A 3, 4, 6, 9|B 3, 4, 6, 9|C 2, 3, 1|D 2, 3, 1|E 10, 30|F 5 G 3, 4, 6|H 3, 4, 6|I 2, 3, 1|J 10, 30 K |L |M |N"
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"
@@ -404,11 +384,10 @@ expect:
     showsOf: [{ name: p, shows: "1, \\pi, 5|1, \\pi, 5|\\pi" }, { name: q, shows: "x, 2, 3, 4, 3 + 1|2, 3, 4, 3 + 1" }]
 expectedFailures:
     cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
+        ref: "#4066"
+        reason: "a circle's area is the number 3.14, not \\pi"
         fails:
             - 'after the load: p shows'
-            - 'after the load: q shows'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"
@@ -424,11 +403,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2, NaN" }]
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"
@@ -449,12 +423,6 @@ steps:
     - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "1, 5 + 1, 3|3|5 + 1" }] } }
     - { do: typeMath, name: mi, value: "y", expect: { showsOf: [{ name: p, shows: "1, 3|2|3" }] } }
 expectedFailures:
-    cells:
-        ref: "#5975"
-        reason: "a collect goes by the tag, a math or a number, and has no info"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'no info at "componentType=\"number\""'
     js:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number, and has no info"
@@ -574,11 +542,6 @@ name: a repeat's value read as a text shows with its list's display settings
 principle: LISTS-1.5
 doenetML: <setup><list name="l" type="number" displayDecimals="2" padZeros>5 6</list></setup><p><repeat for="$l" valueName="v"><text>$v</text></repeat>|<repeat for="$l" valueName="v"><number>$v</number></repeat>|<text>$l[1]</text></p>
 expect: { shows: "5.00, 6.00|5.00, 6.00|5.00" }
-expectedFailures:
-    cells:
-        ref: "#5931"
-        reason: "a repeat's value read as a text has no display settings"
-        fails: ["after the load: shows"]
 ```
 
 ```yaml case
@@ -882,12 +845,6 @@ doenetML: |
     <setup><text name="t" isLatex>\frac{1}{2}</text></setup>
     <p name="p"><math><text extend="$t"/></math>|<math><text copy="$t"/></math></p>
 expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|\frac{1}{2}' }] }
-expectedFailures:
-    cells:
-        ref: "#4336"
-        reason: "both are blank"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ---
@@ -1310,16 +1267,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$r\"/>"'
-    cells:
-        ref: "#5009"
-        reason: "what holds nothing is counted: a math from such a group is a blank or an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "<math extend=\"$h\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$k\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -1335,13 +1282,6 @@ principle: sum.value
 name: a sum over a repeat of conditionals adds only what is shown
 doenetML: <p><sum><repeat for="1 2 3" valueName="v"><conditionalContent><case condition="$v>1"><number>$v</number></case></conditionalContent></repeat></sum></p>
 expect: { shows: "5" }
-expectedFailures:
-    cells:
-        ref: "#5955"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<sum>'
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
@@ -1786,12 +1726,6 @@ name: a computation with no one value, 0/0, 0^0, and with infinities one over an
 doenetML: |
     <p><number>-0/0</number> <number>0^0</number> <number>Infinity/Infinity</number> <number>Infinity-Infinity</number> <number>0*Infinity</number> <number>Infinity^0</number> <number>1^Infinity</number> <number><math>0/0</math></number> <number><number>0^0</number>^0</number></p>
 expect: { shows: NaN NaN NaN NaN NaN NaN NaN NaN NaN }
-expectedFailures:
-    cells:
-        ref: "#5840"
-        reason: "NaN to the power 0 is 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2507,14 +2441,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "<point name=\"P\">(1,2)+$i</point>"'
-    cells:
-        ref: "#5868"
-        reason: "an error"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "<point name=\"P\">(1,2)+$i</point>"'
-            - 'unexpected error cells-bad-math at "<point name=\"P\">(1,2)+$i</point>"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank
@@ -3110,12 +3036,6 @@ steps:
     - { do: drag, name: s, to: [[1, 1], [2, 4]], expect: { showsOf: [{ name: p, shows: "＿ (1, 2) ＿ (3, 4)" }, { name: a, shows: "[3, 4]" }], diagnostics: *w } }
 expectedFailures:
     js:
-        ref: "#5844"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "endpoints=\"$a (1,2)\""'
-            - 'no warning at "vertices=\"$a (1,2) (3,4)\""'
-    cells:
         ref: "#5844"
         reason: "no diagnostic"
         fails:
@@ -4931,12 +4851,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "$b"'
-    cells:
-        ref: "#2854"
-        reason: "it is true, with no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$b"'
 ```
 
 ```yaml case
@@ -4953,12 +4867,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "$gr"'
             - 'after the load: unexpected warning doenet-w0107 at "<math>$gr</math>"'
-    cells:
-        ref: "#2854"
-        reason: "the boolean is read as 1, with no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$gr"'
 ```
 
 ```yaml case
@@ -5312,12 +5220,6 @@ name: an attribute that takes one word from a text ignores the spaces at its end
 doenetML: |
     <text name="t"> upperLeft </text><graph><point name="P" labelPosition="$t">(1,2)<label>a</label></point></graph>
 expect: { renders: { P: { labelPosition: upperleft } } }
-expectedFailures:
-    cells:
-        ref: "#21"
-        reason: "the spaces are part of the word, so the position isn't read"
-        fails:
-            - 'after the load: renders P: labelPosition'
 ```
 
 ## Math operators

@@ -37,6 +37,8 @@ macro_rules! over_iterations {
         $module:ident: $tag:literal,
         props { $($props:tt)* }
         alternate_names { $($names:tt)* }
+        presentation { $($presentation:tt)* }
+        actions { $($actions:tt)* }
     ) => {
         pub(crate) mod $module {
             use super::*;
@@ -74,8 +76,16 @@ macro_rules! over_iterations {
                     rigid: echo("false"),
                     allowRotation: echo("true"),
                     allowTranslation: echo("true"),
+                    labelIsName: echo("false"),
+                    applyStyleToLabel: echo("false"),
+                    maskLabel: echo("false"),
+                    showCoordsWhenDragging: echo("true"),
+                    // Whether its reflect action may reflect it (ADR 0107).
+                    allowReflection: by_planner { boolean, read_by_action },
                     // Shown or not, a display setting (ADR 0071, #2982).
                     hide: display,
+                    // Its label as text (INHERITANCE-1.9, `plan_label`).
+                    label: display { text },
                 }
                 combined_props {
                     center: [cx, cy],
@@ -85,6 +95,9 @@ macro_rules! over_iterations {
                     centerX2: cy,
                     $($names)*
                 }
+                // Its style overrides, as those of one of points written out.
+                presentation { $($presentation)* }
+                actions { $($actions)* }
                 children: None,
                 machinery: OverIterations,
             }
@@ -107,6 +120,12 @@ over_iterations! {
         length: aggregate(PointsMeasure { closed: false, area: false }, Iterations),
     }
     alternate_names {}
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging, rotationHandleVertices }
+    actions {
+        polylineClicked: crate::components::geometry::point::nothing [Click],
+        polylineFocused: crate::components::geometry::point::nothing [Focus],
+        reflectPolyline: crate::components::geometry::polygon::reflect [Act, allowReflection],
+    }
 }
 
 over_iterations! {
@@ -115,10 +134,20 @@ over_iterations! {
     props {
         perimeter: aggregate(PointsMeasure { closed: true, area: false }, Iterations),
         area: aggregate(PointsMeasure { closed: true, area: true }, Iterations),
+        addControls: echo_choice(&["center", "none", "true=center", "false=none"]),
+        filled: echo("false"),
+        controlOrder: echo("0"),
     }
     alternate_names {
         // A side for each vertex, as a fixed polygon's.
         numSides: numVertices,
+    }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder, rotationHandleVertices }
+    actions {
+        polygonClicked: crate::components::geometry::point::nothing [Click],
+        polygonFocused: crate::components::geometry::point::nothing [Focus],
+        reflectPolygon: crate::components::geometry::polygon::reflect [Act, allowReflection],
+        reflectPolyline: crate::components::geometry::polygon::reflect [Act, allowReflection],
     }
 }
 

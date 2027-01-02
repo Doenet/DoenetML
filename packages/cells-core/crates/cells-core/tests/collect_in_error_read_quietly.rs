@@ -37,3 +37,43 @@ fn a_collect_in_error_in_each_branch() {
 fn an_index_into_a_collect_in_error() {
     check(r#"<collect name="q" from="$g"/><p name="p">$q[1]</p>"#);
 }
+
+const Q: &str = r#"<collect name="q" from="$g"/>"#;
+
+fn beside_a_list(x: &str) -> String {
+    format!(
+        r#"{Q}<group name="gq">$q</group><conditionalContent name="cc"><case condition="true">{x}</case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>"#
+    )
+}
+
+/// What reads it in a branch is as little to be told apart from a list.
+#[test]
+fn a_reader_of_a_collect_in_error_in_one_branch() {
+    for x in [
+        r#"<repeat name="x" for="$q" valueName="v">$v</repeat>"#,
+        r#"<repeat name="x" for="$q" valueName="v" type="math">$v</repeat>"#,
+        r#"<repeat name="x" for="1 2" valueName="v">$q[1]</repeat>"#,
+        r#"<group name="x">$q</group>"#,
+        r#"<group name="x">$gq</group>"#,
+        r#"<sort name="x">$q</sort>"#,
+        r#"<select name="x" numToSelect="2"><option>$q</option><option>$q</option></select>"#,
+    ] {
+        check(&beside_a_list(x));
+    }
+}
+
+/// A type that does change is still an error, whatever else is in error.
+#[test]
+fn a_type_that_changes_is_still_an_error() {
+    for x in [
+        r#"<math name="x">1</math>"#,
+        r#"<group name="x"><math>1</math><text>a</text></group>"#,
+        r#"<repeat name="x" for="1 2" valueName="v"><text>a</text></repeat>"#,
+        r#"<repeat name="x" for="$q" valueName="v" type="text">$v</repeat>"#,
+        r#"<conditionalContent><case condition="true"><repeat name="x" for="$q" valueName="v">$v</repeat></case><else><list name="x" type="text">a</list></else></conditionalContent>"#,
+    ] {
+        let doc = load(&format!("{G}{}", beside_a_list(x))).unwrap();
+        let changes = (doc.diagnostics().iter()).filter(|d| d.code == "doenet-e0094");
+        assert_eq!(changes.count(), 1, "{x}");
+    }
+}

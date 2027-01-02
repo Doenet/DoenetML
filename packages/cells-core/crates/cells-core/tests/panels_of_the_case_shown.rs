@@ -40,3 +40,40 @@ fn a_case_not_shown_is_no_panel_as_it_changes() {
     assert_eq!(drawn(&root), [3, 2, 2]);
     assert_eq!(common::text(&doc, "p"), "50, 50");
 }
+
+/// Its `widths`, `vAligns` and `margins` read back follow how many there
+/// are: cases of different sizes, one shown at times, and a repeat whose
+/// count a reader enters, past as many as the load read (#5554, #5540).
+#[test]
+fn the_layout_read_back_follows_how_many_there_are() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><mathInput name="n" prefill="2"/>
+        <sideBySide name="s" widths="20% 30% 40%" vAligns="top bottom middle"><p>a</p><conditionalContent><case condition="$b"><p>b</p><p>c</p></case><else><p>d</p></else></conditionalContent></sideBySide>
+        <sideBySide name="t"><group><conditionalContent condition="$b"><p>b</p></conditionalContent></group><p>c</p></sideBySide>
+        <sideBySide name="u"><repeatForSequence length="$n"><p>r</p></repeatForSequence><p>z</p></sideBySide>
+        <p name="ps">$s.widths | $s.vAligns | $s.margins | <sum>$s.widths</sum> | <count>$s.widths</count></p>
+        <p name="pt">$t.widths</p><p name="pu">$u.widths</p>"#,
+    )
+    .unwrap();
+    let held = |doc: &cells_core::Document| ["ps", "pt", "pu"].map(|p| common::text(doc, p));
+    assert_eq!(
+        held(&doc),
+        [
+            "20, 30 | top, bottom | 12.5, 12.5 | 50 | 2",
+            "100",
+            "33.33, 33.33, 33.33"
+        ]
+    );
+    common::set(&mut doc, "b", "value", 1.0);
+    common::set(&mut doc, "n", "value", 19.0);
+    assert_eq!(
+        held(&doc),
+        [
+            "20, 30, 40 | top, bottom, middle | 1.67, 1.67 | 90 | 3".to_string(),
+            "50, 50".to_string(),
+            ["5"; 20].join(", ")
+        ]
+    );
+    common::set(&mut doc, "n", "value", 0.0);
+    assert_eq!(common::text(&doc, "pu"), "100");
+}

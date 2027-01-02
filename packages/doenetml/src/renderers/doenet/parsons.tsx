@@ -39,6 +39,9 @@ type ParsonsData = {
         /** The element ids of its blocks, in the order the author wrote
          * them; a block's index below is its place here, from 1. */
         blocks: number[];
+        /** Each block's text, its math as written out (`x⁷/x³`), for the
+         * announcement of a move: the math as drawn has no text to read. */
+        blockTexts?: string[];
         /** The blocks in the order the source column shows them. */
         initialOrder: number[];
         /** The solution column's rows: a block's index, or 0 for a row the
@@ -199,7 +202,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
 
     /** A block's name in an announcement: its text, else its place. */
     function blockText(blockIdx: number) {
-        const text = blockElements.current[blockIdx]?.textContent?.trim();
+        const text = props.blockTexts?.[blockIdx - 1];
         return text || `block ${blockIdx}`;
     }
 

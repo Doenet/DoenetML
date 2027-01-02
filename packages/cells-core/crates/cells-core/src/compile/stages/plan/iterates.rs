@@ -66,12 +66,8 @@ impl<'a> Planning<'a> {
     pub(super) fn plan_function_iterates(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         self.plan_table(t, e, None, true)?;
         let d = self.rd.dast;
-        let Elem {
-            node: el,
-            name_scope: scope,
-            component_type: fi_ty,
-            ..
-        } = *self.rd.own_row(t, e);
+        let row = self.rd.own_row(t, e);
+        let (el, scope, fi_ty) = (row.made_from(), row.name_scope, row.component_type);
         let Body::Repeat { template: sub } = self.rd.own_row(t, e).body else {
             unreachable!("a functionIterates has a body template")
         };
@@ -299,6 +295,16 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// Whether reference `p` of template `t` names a `<functionIterates>`
+    /// whole.
+    fn names_iterates_whole(&self, t: TemplateId, p: RefId) -> bool {
+        self.ar.refs[p.index()].entries.is_empty()
+            && (self.rd.static_target(&self.ar, t, p)).is_some_and(|(rt, x)| {
+                self.rd.referent_row(rt, x).component_type.def().machinery
+                    == Some(Machinery::FunctionIterates)
+            })
+    }
+
     /// Whether the function of `<functionIterates>` `e` of template `t`,
     /// of `inputs` inputs and `outputs` outputs, can't be iterated: it must
     /// have as many of each, and an initial value written with as many
@@ -313,7 +319,11 @@ impl<'a> Planning<'a> {
         outputs: usize,
     ) -> Result<bool> {
         let row = self.rd.own_row(t, e);
-        let (el, scope) = (row.node, row.name_scope);
+        let (el, scope) = (row.made_from(), row.name_scope);
+        // Only the values say how many of each there are.
+        if inputs == 0 {
+            return Ok(false);
+        }
         let written = self.written_initial_entries(t, scope, el)?;
         let why = if inputs != outputs {
             Error::IteratesSizes { inputs, outputs }
@@ -348,7 +358,9 @@ impl<'a> Planning<'a> {
     /// domain, with no formula or a free symbol in it, of another function
     /// or an extend of one, or one that, or whose initial value, holds a
     /// symbol or reads a math, which may, or is no decimal but what math
-    /// keeps (`1/3`, `sqrt(2)`). None for a plain one.
+    /// keeps (`1/3`, `sqrt(2)`). None for a plain one; 0 and 0 where only
+    /// values say (variables from a list input, and a formula from a math,
+    /// #4404).
     fn evaluated_iterates(
         &mut self,
         t: TemplateId,
@@ -442,6 +454,14 @@ impl<'a> Planning<'a> {
         };
         // Only as many as the formula has entries can be iterated: with
         // another number an evaluation is a blank.
+        // A formula that is a math's value has as many as that, which has
+        // to be as many as there are variables.
+        let held = matches!(parts[..], [ref part] if matches!(part[..], [Token::Cell(_)])
+            && self.reads_a_math(ft, part));
+        if held && (open || vars.len() > 1) {
+            let n = if open { 0 } else { vars.len() };
+            return Ok(Some((n, n)));
+        }
         if open {
             vars.extend((vars.len()..parts.len()).map(nameless));
         }
@@ -604,7 +624,7 @@ impl<'a> Planning<'a> {
     ) -> Result<()> {
         let d = self.rd.dast;
         let row = self.rd.own_row(t, e);
-        let (el, fi_ty, scope) = (row.node, row.component_type, row.name_scope);
+        let (el, fi_ty, scope) = (row.made_from(), row.component_type, row.name_scope);
         let entry = || OpSpec::Sym(SymKind::Entry);
         // The initial value, one math, and its entries' numbers.
         let a = d
@@ -632,11 +652,11 @@ impl<'a> Planning<'a> {
         .into_iter()
         .enumerate()
         {
-            props[port.index()] = if j >= n {
+            props[port.index()] = if n > 0 && j >= n {
                 Source::constant(f64::NAN)
             } else {
                 let mut held = ports.initialValue;
-                if n > 1 {
+                if n != 1 {
                     let k = Port::table(props.len());
                     props.push(Source::constant((j + 1) as f64));
                     held = Port::table(props.len());
@@ -645,7 +665,10 @@ impl<'a> Planning<'a> {
                 Source::value_of(held, held)
             };
         }
-        props[ports.numDimensions.index()] = Source::constant(n as f64);
+        props[ports.numDimensions.index()] = match n {
+            0 => Source::computed(OpSpec::Sym(SymKind::CoordCount), vec![ports.initialValue]),
+            _ => Source::constant(n as f64),
+        };
         props[ports.iterates.index()] = Source::aggregate(Aggregate {
             op: AggOp::Values { first: None },
             over: Collection::Iterations,
@@ -755,13 +778,9 @@ impl<'a> Planning<'a> {
             for v in [f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0] {
                 f.push(constant(&mut wiring, v));
             }
-            let numeric = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalFunction), f));
-            // No number there is a blank (VALUES-1.2).
-            let numeric = wiring.hidden(Source::computed_k(
-                OpSpec::NanTo,
-                numeric,
-                crate::program::MISSING,
-            ));
+            // A blank where the function isn't defined (VALUES-1.2), NaN where a
+            // symbol is left in it (evaluate.symbolic, #5841).
+            let numeric = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalIterate), f));
             let as_math = wiring.hidden(Source::computed(
                 OpSpec::Sym(SymKind::NumberAsMath {
                     writes: false,
@@ -781,6 +800,9 @@ impl<'a> Planning<'a> {
                     Source::own(as_math)
                 }
             }
+        } else if n == 0 {
+            entries.push(Source::value_of(substituted, substituted));
+            Source::own(substituted)
         } else {
             for x in wiring.outputs(substituted, outputs).split_off(1) {
                 entries.push(Source::value_of(x, x));
@@ -1164,8 +1186,8 @@ impl<'a> Planning<'a> {
         if let Some(set) = self.rd.record_set(sub) {
             return self.plan_record_items(t, e, el, sub, set, body);
         }
-        // Over a `<sort>` or `<shuffle>` of components (LISTS-2.5): which one
-        // an iteration holds is the run's, and no item follows it yet.
+        // Over a `<sort>` or `<shuffle>` of components (LISTS-2.5) outlining
+        // made no cases for: which one an iteration holds is the run's.
         {
             let n = self.ar.refs.len();
             let ordered = self
@@ -1195,11 +1217,20 @@ impl<'a> Planning<'a> {
             return self.plan_repeat_of_picks(t, e, p, cid);
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let fp = self.rd.sequence_of_an_iteration(&mut self.ar, t, fp);
         // A reference that names nothing, or a component in error: no
         // iterations, and no error but the reference's own or its cause's
         // (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5); the item, which nothing
-        // reads, a blank of its type.
-        if self.names_error(t, fp) {
+        // reads, a blank of its type. A math or a number in error is one
+        // value still, the blank: one iteration (VALUES-1.2, #3311).
+        let one_blank = self.ar.refs[fp.index()].prop.is_none()
+            && (self.rd.static_target(&self.ar, t, fp)).is_some_and(|(rt, re)| {
+                let ty = self.rd.referent_row(rt, re).component_type;
+                let kind = crate::components::PropType::Is(ty).value_kind();
+                matches!(kind, Some(ValueKind::Math | ValueKind::Number))
+            });
+        let in_error = self.names_error(t, fp);
+        if in_error && !one_blank {
             return self.plan_repeat_of_nothing(t, e);
         }
         // Over a list of components, its items, objects of one type
@@ -1217,18 +1248,11 @@ impl<'a> Planning<'a> {
             }
             return self.plan_object_refs(t, e, sub, body[0].component_type, refs);
         }
-        // One number, text or boolean: one item, as a literal list's
-        // reference is (REPEATS-2.1).
+        // One math, a tuple too, number, text or boolean: one item, as a
+        // literal list's reference is (REPEATS-2.1). A list input's maths
+        // are an item each.
         // So is each response of an answer's record of several (#3706).
-        let one_value = self.ar.refs[fp.index()].prop.is_none()
-            && self.ar.refs[fp.index()].entries.is_empty()
-            && self
-                .rd
-                .static_target(&self.ar, t, fp)
-                .is_some_and(|(rt, re)| {
-                    let ty = self.rd.referent_row(rt, re).component_type;
-                    super::repeat_literal::one_value_kind(ty).is_some()
-                });
+        let one_value = self.rd.names_one_value(&self.ar, t, fp);
         // So is each entry of one list by an index (`$r[2]`).
         let indexed_list = self
             .names_indexed_list(t, fp)
@@ -1250,6 +1274,7 @@ impl<'a> Planning<'a> {
             && self.static_entries(t, fp).is_some();
         // So is one entry of a sort or a shuffle (`$so[2]`, #3858).
         if one_value
+            || in_error
             || self.rd.one_entry_kind(&self.ar, t, fp).is_some()
             || indexed_list
             || coordinates
@@ -1281,6 +1306,8 @@ impl<'a> Planning<'a> {
         let with_initial = match self.ar.refs[fp.index()].prop {
             Some(p) if p.is("allIteratesWithInitial") => true,
             Some(p) if p.is("iterates") => false,
+            // Named whole, it is its iterates.
+            None if self.names_iterates_whole(t, fp) => false,
             _ => {
                 if let Some(planned) = self.plan_repeat_for_group(t, e, fp) {
                     return planned;
@@ -1439,6 +1466,103 @@ impl<'a> Planning<'a> {
         }));
     }
 
+    /// The item of iterations `sub` holds the display settings it shows by,
+    /// for a text made of it in the tick (`<text>$v.</text>`), which shows as
+    /// the item does (#3214).
+    pub(super) fn item_holds_settings(&mut self, sub: TemplateId) {
+        if !self.settings_said.contains(&true) {
+            return;
+        }
+        let item = ElemId::new(0);
+        let ty = self.rd.own_row(sub, item).component_type;
+        for name in crate::document::DISPLAY_SETTINGS {
+            let Some(pi) = ty.prop_index(name) else {
+                continue;
+            };
+            if let Ok(Some(held)) = self.owner_setting(sub, item, name) {
+                self.item_takes_setting(sub, pi, held);
+            }
+        }
+    }
+
+    /// [`Self::item_holds_settings`] over a list, which `base` names in the
+    /// repeat's template `t`: where it has `entries` the DoenetML fixes, each
+    /// item has those of its own entry, as `$l[2]` does.
+    fn item_holds_entries_settings(
+        &mut self,
+        t: TemplateId,
+        sub: TemplateId,
+        base: &RefPlan,
+        entries: Option<usize>,
+    ) {
+        if !self.settings_said.contains(&true) {
+            return;
+        }
+        let Some(n) = entries.filter(|&n| (1..=super::repeat_literal::MOST_VALUES).contains(&n))
+        else {
+            return self.item_holds_settings(sub);
+        };
+        let named: Vec<Option<RefId>> = (1..=n)
+            .map(|k| {
+                let mut one = base.clone();
+                one.node = NodeId::NONE;
+                one.entries.push(EntryIndex {
+                    index: IndexPlan::constant(k as i64),
+                    width: 1,
+                });
+                Some(self.ar.push_ref(one))
+            })
+            .collect();
+        let settings = self.settings_of_pieces(t, &named);
+        let item = self.rd.own_row(sub, ElemId::new(0)).component_type;
+        let position = Port::table(self.tables[sub.index()].plans[0].props.len());
+        let mut read = false;
+        for (at, name) in crate::document::DISPLAY_SETTINGS.iter().enumerate() {
+            if let Some(pi) = item.prop_index(name)
+                && let Some(by) = self.setting_by_piece(&settings, at, position)
+            {
+                self.item_takes_setting(sub, pi, by);
+                read = true;
+            }
+        }
+        if read {
+            (self.tables[sub.index()].plans[0].props)
+                .push(Source::Leaf(Leaf::Scope(ScopeConst::IterIndex)));
+        }
+    }
+
+    /// The item of iterations `sub` has `held` as its setting `pi`, where it
+    /// has none.
+    fn item_takes_setting(&mut self, sub: TemplateId, pi: usize, held: Source) {
+        let props = &mut self.tables[sub.index()].plans[0].props;
+        if let Some(own @ Source::Leaf(Leaf::Const(_))) = props.get_mut(pi)
+            && matches!(own, Source::Leaf(Leaf::Const(v)) if v.is_nan())
+        {
+            *own = held;
+        }
+    }
+
+    /// The item of repeat `e` of template `t` holds setting `name` that the
+    /// repeat itself has from a value (a `<repeatForSequence
+    /// displayDigits="$k">`), as [`Self::item_holds_settings`].
+    pub(super) fn item_holds_repeats(&mut self, t: TemplateId, e: ElemId, name: &'static str) {
+        let ty = self.rd.own_row(t, e).component_type;
+        let Some((sub, _)) = self.rd.body_rows(t, e).filter(|_| self.has_item(t, e)) else {
+            return;
+        };
+        let item = self.rd.own_row(sub, ElemId::new(0)).component_type;
+        let (Some(at), Some(pi)) = (ty.prop_index(name), item.prop_index(name)) else {
+            return;
+        };
+        let held = self.ar.push_ref(RefPlan::made(
+            1,
+            vec![Step::Elem(e)],
+            Some(RefProp::of(ty, PropSel::At(PropAt::Position(at)))),
+            RefDisplay::Spelled(format!("(repeat).{name}").into()),
+        ));
+        self.item_takes_setting(sub, pi, Source::reference(held));
+    }
+
     /// A reference to the cell of the index outlining made beside a
     /// repeat's item (`body`, its body's rows), read from the iteration.
     pub(super) fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
@@ -1480,22 +1604,26 @@ impl<'a> Planning<'a> {
         let (rt, re) = target
             .or_else(|| self.lists_by_index(t, fp).first().copied())
             .or_else(|| self.points_by_index(t, fp))
-            .or_else(|| self.lists_declared(fp)?.first().copied())?;
+            .or_else(|| self.lists_declared(fp)?.first().copied())
+            .or_else(|| {
+                (self.rd.target_in_iteration(&self.ar, t, fp)).filter(|&(rt, re)| {
+                    self.rd.is_list_input(&self.ar, rt, re)
+                        || self.rd.referent_row(rt, re).component_type.is_sequence()
+                })
+            })?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let base = self.ar.refs[fp.index()].clone();
         let (_, body) = self.rd.body_rows(t, e)?;
         let item = self.has_item(t, e).then(|| body[0].component_type);
         let spelled = display_of(self.rd.dast, &base);
-        // The value a math or a math input holds (ADR 0041, decision 2):
-        // as many iterations as it has entries, a count that follows the
-        // value, and the item's value entry `i` inside its handle.
+        // The maths a list input holds: as many iterations as there are, a
+        // count that follows its value, and the item's value entry `i`
+        // inside its handle.
         if let Some(sel) = ty
             .handle_sel()
             .filter(|&sel| base.entries.is_empty() && base.prop.is_none_or(|p| p.sel == sel))
         {
-            // A list input's value: its items, one tuple one of them.
-            let list = self.rd.input_holds_a_list(&self.ar, rt, re) == Some(true);
-            let count = ty.prop_index(if list { "numItems" } else { "numDimensions" })?;
+            let count = ty.prop_index("numItems")?;
             let mut counted = base.clone();
             counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
             let count = Source::reference(self.ar.push_ref(counted));
@@ -1510,11 +1638,7 @@ impl<'a> Planning<'a> {
                     index: IndexPlan {
                         terms: vec![IndexTerm::Cell(index, false)],
                     },
-                    width: if list {
-                        EntryIndex::ITEM
-                    } else {
-                        EntryIndex::IN_HANDLE
-                    },
+                    width: EntryIndex::ITEM,
                 });
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 plan.node = NodeId::NONE;
@@ -1546,6 +1670,7 @@ impl<'a> Planning<'a> {
             .into_vec();
             if let Some(props) = props {
                 self.tables[sub.index()].plans[0].props = props;
+                self.item_holds_settings(sub);
             }
             return Some(());
         }
@@ -1594,12 +1719,13 @@ impl<'a> Planning<'a> {
             .into_vec();
             if let Some(props) = props {
                 self.tables[sub.index()].plans[0].props = props;
+                self.item_holds_settings(sub);
             }
             return Some(());
         }
         // Over a `<collect>`, the item is the `i`-th component it gathers,
         // a bare copy of it (REPEATS-2.1).
-        if let Body::Collect { component_type } = self.rd.referent_row(rt, re).body
+        if let Body::Collect { component_type, .. } = self.rd.referent_row(rt, re).body
             && base.prop.is_none()
             && base.entries.is_empty()
         {
@@ -1641,7 +1767,17 @@ impl<'a> Planning<'a> {
                 .iter()
                 .position(|d| d.from == PropFrom::ListLen)
                 .or_else(|| ty.live_len())
-                .or(table.map(|_| 0))
+                // A circle's count; of a curve or a parabola, as many as it
+                // was given.
+                .or_else(|| {
+                    let count = ty.prop_index("numThroughPoints")?;
+                    (!ty.prop_defs()[count].derived).then_some(count)
+                })
+                .map(Ok)
+                .or_else(|| {
+                    let given = table.map(|points| points.len());
+                    given.or_else(|| self.static_points(t, fp)).map(Err)
+                })
         {
             let sel = match table {
                 None => PropSel::At(PropAt::List),
@@ -1655,9 +1791,9 @@ impl<'a> Planning<'a> {
             };
             let index = self.iteration_index(body)?;
             crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
-            let count = match table {
-                Some(points) => Source::constant(points.len() as f64),
-                None => {
+            let count = match len {
+                Err(n) => Source::constant(n as f64),
+                Ok(len) => {
                     let mut counted = base.clone();
                     counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
                     Source::reference(self.ar.push_ref(counted))
@@ -1810,6 +1946,8 @@ impl<'a> Planning<'a> {
             return Some(());
         }
         let mut settings_from = None;
+        // How many entries a static sequence has.
+        let mut entries = None;
         let (count, props) = if let (Some(declared), Some(count)) = (ty.def().item, ty.count_prop())
         {
             // A structural sequence: its count's cell, and iteration `i`'s
@@ -1831,8 +1969,16 @@ impl<'a> Planning<'a> {
             }
             let mut counted = base.clone();
             counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
-            let count = Source::reference(self.ar.push_ref(counted));
-            let mut steps = base.steps.clone();
+            let counted = self.ar.push_ref(counted);
+            let count = match by_index {
+                // One blank item while the index names no sequence.
+                true => Source::op(
+                    OpSpec::BlankTo,
+                    vec![Arg::Ref(counted, Sel::Whole), Arg::Const(1.0)],
+                ),
+                false => Source::reference(counted),
+            };
+            let mut steps = self.ar.one_down(&base).steps;
             steps.push(Step::Iter(IndexPlan {
                 terms: vec![IndexTerm::Iter(0)],
             }));
@@ -1927,7 +2073,10 @@ impl<'a> Planning<'a> {
                     count
                 }
                 None => match self.splice(t, e, fp) {
-                    Splice::Entries(n) => Source::constant(n as f64),
+                    Splice::Entries(n) => {
+                        entries = Some(n);
+                        Source::constant(n as f64)
+                    }
                     // A list whose length follows a value (a list
                     // operator over a sequence of live length, #3822): as
                     // many iterations as its length, or its count of
@@ -2046,6 +2195,7 @@ impl<'a> Planning<'a> {
         .into_vec();
         if let Some(props) = props {
             self.tables[sub.index()].plans[0].props = props;
+            self.item_holds_entries_settings(t, sub, &base, entries);
             self.tables[sub.index()].plans[0]
                 .set_settings(settings_from.map(|from| SettingsOf { from, entry: None }));
         }

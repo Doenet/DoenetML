@@ -238,13 +238,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "type=\"text\""'
-    cells:
-        ref: "#5244"
-        reason: "the answer is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "type=\"text\""'
-            - "after the load: unexpected error cells-unsupported"
 ```
 
 ```yaml case

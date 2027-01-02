@@ -77,7 +77,7 @@ component! {
         // it (#5362).
         defaultEntry: Math,
         simplify: Text,
-        expand: On,
+        expand: OnOrRef,
         createVectors: On,
         createIntervals: On,
         // What a full simplify assumes (ADR 0102).
@@ -194,31 +194,65 @@ const SHAPES_AND_LEVEL: &str =
     "a <matrix> of one math with createVectors or createIntervals and a simplify short of full";
 
 /// A size attribute: a literal number, None when absent or no size a
-/// matrix has, an error at it (DIAGNOSTICS-2.8); a size that follows a
-/// value would make the matrix's shape structural (ADR 0041, decision 2),
-/// which is not done.
+/// matrix has, an error at it (DIAGNOSTICS-2.8); and, beside it, the source
+/// of one that follows a value (ATTRIBUTES-1.2, #2965).
 fn size(
     ctx: &mut PlanCtx<'_, '_>,
     name: &'static str,
     source: Option<Source>,
-) -> Result<Option<usize>> {
+) -> (Option<usize>, Option<Source>) {
     match source {
-        None => Ok(None),
-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
-            Ok(super::whole_count(ctx, name, v, 1..=MAX_MATRIX_ENTRIES))
+        None => (None, None),
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => (
+            super::whole_count(ctx, name, v, 1..=MAX_MATRIX_ENTRIES),
+            None,
+        ),
+        Some(follows) => {
+            // A reader can make it no size, as if it were not written
+            // meanwhile (DIAGNOSTICS-2.9, #5180).
+            ctx.info_if_reader_decides(
+                name,
+                crate::diagnostics::Meanwhile::Unwritten,
+                &format!(
+                    "`{name}` is read from what a reader enters: while that isn't a whole number a <matrix> may have, it is read as not written"
+                ),
+            );
+            (None, Some(follows))
         }
-        Some(_) => Err(Error::Unsupported(format!(
-            "<matrix {name}> that follows a value: a structural matrix"
-        ))),
     }
+}
+
+/// A reference to a `<row>` outside a matrix, a tabular's, is ignored, with
+/// a warning at it (matrix.entries, DIAGNOSTICS-2.1, #5861).
+fn warn_row_of_tabular(ctx: &mut PlanCtx<'_, '_>, p: RefId) {
+    let (Some(at), shown) = ctx.ref_mark(p) else {
+        return;
+    };
+    let rows = format!("`{shown}`");
+    ctx.warn_at_attribute_of(
+        at,
+        None,
+        "doenet-w0107",
+        &format!(
+            "{rows} is a `<row>` of a `<tabular>`, by where it is written, so this `<matrix>` leaves it out. To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name=\"mx\"><row>1 2</row></matrix>`, and use `$mx`."
+        ),
+        &[
+            ("componentType", "matrix".into()),
+            ("children", rows.clone()),
+            ("rowOfTabular", "true".into()),
+            ("rows", rows),
+            ("numRows", "1".into()),
+        ],
+    );
 }
 
 /// Its expression: its rows' (or columns') entries by row, made a matrix
 /// in the engine (`Post::Matrix`), filled and cut to its size.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let num_rows = size(ctx, "numRows", attrs.numRows)?;
-    let num_columns = size(ctx, "numColumns", attrs.numColumns)?;
+    let (num_rows, rows_follow) = size(ctx, "numRows", attrs.numRows);
+    let (num_columns, columns_follow) = size(ctx, "numColumns", attrs.numColumns);
+    let follows = rows_follow.is_some() || columns_follow.is_some();
     let mut rows: Vec<Vec<ExprId>> = Vec::new();
     let mut columns: Vec<Vec<ExprId>> = Vec::new();
     let mut others = Vec::new();
@@ -263,6 +297,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // A `<math>` the matrix supersedes is not read.
             ListPiece::Element(p) if !text_beside && ctx.superseded_ref(*p) => continue,
             ListPiece::Element(p) => ctx.reference_type(*p)?,
+            // A reference to a row or a column of a matrix, this one's setup's
+            // or another's, is that row or column (matrix.entries, #5861).
+            ListPiece::Reference(p) if !text_beside => match ctx.reference_type(*p)? {
+                Some(ComponentType::Row) => {
+                    warn_row_of_tabular(ctx, *p);
+                    continue;
+                }
+                ty => ty.filter(|ty| {
+                    matches!(ty, ComponentType::MatrixRow | ComponentType::MatrixColumn)
+                }),
+            },
             _ => None,
         };
         let lines = match kind {
@@ -339,7 +384,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => false,
     };
     let content = rows.is_empty() && columns.is_empty() && !others.is_empty();
-    if live || content && sized && !one_number {
+    if live || follows || content && sized && !one_number {
         let fill = default_entry(ctx, attrs.defaultEntry.as_deref())?;
         let post = Post::normalized(simplify, attrs.expand);
         if matches!(simplify, Simplify::Level(_)) && (vectors || intervals) {
@@ -354,7 +399,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let mut args = vec![wiring.hidden(Source::sym_expr(fill, Post::None))];
         let size = |n: Option<usize>| n.unwrap_or(0) as u32;
         let (n_rows, n_cols) = (size(num_rows), size(num_columns));
-        let kind = if live {
+        // A size that follows a value is two inputs more, the other the
+        // number written or none; what it fills in no change is written to.
+        let asked_ports = follows.then(|| {
+            [(rows_follow, num_rows), (columns_follow, num_columns)].map(|(follows, n)| {
+                let written = || Source::constant(n.map_or(NO_VALUE, |n| n as f64));
+                wiring.hidden(follows.unwrap_or_else(written))
+            })
+        });
+        let (n_rows, n_cols) = if follows { (0, 0) } else { (n_rows, n_cols) };
+        let kind = if live || !content {
             // Rows, where there are some, as below.
             let (by, ty) = match rows.is_empty() {
                 true => (MatrixBy::Columns, ComponentType::MatrixColumn),
@@ -388,6 +442,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 cols: n_cols,
                 lines: lines.len() as u32,
                 width: width as u32,
+                sized: follows,
             }
         } else {
             let id = match content_text(ctx, &others) {
@@ -395,7 +450,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 None => one_math(ctx, &others, text_beside)?,
             };
             args.push(wiring.hidden(Source::sym_expr(id, Post::None)));
-            let (rows, cols) = (num_rows.unwrap_or(1), num_columns.unwrap_or(1));
+            let (rows, cols) = match follows {
+                true => (1, 1),
+                false => (num_rows.unwrap_or(1), num_columns.unwrap_or(1)),
+            };
             if rows.saturating_mul(cols) > MAX_MATRIX_ENTRIES {
                 return Err(too_large(rows, cols));
             }
@@ -408,8 +466,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 cols: n_cols,
                 lines: 0,
                 width: 0,
+                sized: follows,
             }
         };
+        args.extend(asked_ports.into_iter().flatten());
         let made = wiring.hidden(Source::computed(OpSpec::Sym(kind), args));
         let id = ctx.own_port_leaf(made);
         wiring.replace(Props::PORTS.expr, Source::sym_expr(id, post));

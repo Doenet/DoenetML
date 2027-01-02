@@ -177,6 +177,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
                             updateRowText={updateRowText}
                             deselect={deselect}
                             name={id}
+                            fixed={fixed}
                         />
                     );
                 })}
@@ -195,6 +196,7 @@ function InputRow({
     updateRowText,
     deselect,
     name,
+    fixed,
 }: {
     row: OrbitalRow;
     rowNumber: number;
@@ -205,6 +207,8 @@ function InputRow({
     updateRowText: (newValue: string) => void;
     deselect: (e: React.FocusEvent) => void;
     name: string;
+    /** Whether its text can be read and not changed. */
+    fixed: boolean;
 }) {
     const rowStyle = orbitalRowStyle(selectedRow === rowNumber);
     // What the student types shows at once; the core's label follows.
@@ -228,6 +232,7 @@ function InputRow({
                 type="text"
                 size={4}
                 value={text}
+                readOnly={fixed}
                 onChange={(e) => {
                     setText(e.target.value);
                     updateRowText(e.target.value);

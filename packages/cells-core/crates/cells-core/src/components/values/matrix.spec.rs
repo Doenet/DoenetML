@@ -80,11 +80,6 @@ spec! {
         expect { "e.expr" = "z" }
     }
 
-    case "a size that follows a value is refused" {
-        doenet r#"<number name="n">2</number><matrix name="A" numRows="$n"/>"#;
-        diagnostics["cells-unsupported"]
-    }
-
     // REFERENCES-1.7: a matrix uses one <math> child, the last written, an
     // info at each other (#5444); a <math> beside rows is ignored, a warning
     // (`doenet-w0194`).
@@ -153,7 +148,7 @@ spec! {
                   <matrix name="B"><column functionSymbols="v x">x(t) v(t) a(t)</column><column>x(t) v(t) a(t)</column></matrix>
                   <math name="a">$A.columns[2][2]</math><math name="b">$A.columns[1]</math><math name="c">$B.columns[1]</math><math name="d">$B.columns[2]</math>
                   <text name="t">$a.latex|$b.latex|$c.latex|$d.latex</text>"#;
-        expect { "t.value" = r"h\left(x\right)|\begin{bmatrix} 2 f\left(x\right) \\ g\left(x\right) \end{bmatrix}|\begin{bmatrix} x\left(t\right) \\ v\left(t\right) \\ a t \end{bmatrix}|\begin{bmatrix} x t \\ v t \\ a t \end{bmatrix}" }
+        expect { "t.value" = r"h\left(x\right)|\left( 2 f\left(x\right), g\left(x\right) \right)|\left( x\left(t\right), v\left(t\right), a t \right)|\left( x t, v t, a t \right)" }
     }
 
     // References named function symbols in a column or a row, and a
@@ -165,8 +160,35 @@ spec! {
                   <matrix name="B"><row referencesAreFunctionSymbols="$f $g">$f(x) $g(x)</row></matrix>
                   <math name="c">$A.columns[1]</math><math name="d">$A.columns[2]</math><math name="b">$B.rows[1]</math>
                   <text name="t">$c.latex|$d.latex|$b.latex</text>"#;
-        expect { "t.value" = r"\begin{bmatrix} h\left(x\right) \\ k x \end{bmatrix}|\begin{bmatrix} q\left(y\right) \\ h x \end{bmatrix}|\begin{bmatrix} h\left(x\right) & k\left(x\right) \end{bmatrix}" }
+        expect { "t.value" = r"\left( h\left(x\right), k x \right)|\left( q\left(y\right), h x \right)|\left( h\left(x\right), k\left(x\right) \right)" }
         diagnostics []
+    }
+
+    // Each a vector, counted by numItems (#3495).
+    case "rows and columns are lists of vectors" {
+        doenet r#"<matrix name="A"><row>1 2 3</row><row>4 5 6</row></matrix>
+                  <text name="n">$A.rows.numItems $A.columns.numItems</text>
+                  <boolean name="r">$A.rows[2] = ⟨4,5,6⟩</boolean><boolean name="c">$A.columns[2] = ⟨2,5⟩</boolean>"#;
+        expect { "n.value" = "2 3", "r.value" = 1, "c.value" = 1 }
+    }
+
+    // ATTRIBUTES-1.2, #2965: a size follows the value it is given by, no
+    // size a matrix has read as not written; an info where a reader can
+    // enter one.
+    case "a size from a value follows it" {
+        doenet r#"<mathInput name="r" prefill="3"/><number name="n">2</number>
+                  <matrix name="A" numRows="$r" numColumns="2"><row>a b c</row><row>d e f</row></matrix>
+                  <matrix name="B" numColumns="$n"><column>1 2</column></matrix>
+                  <matrix name="C" numRows="$n">x</matrix><matrix name="D" numRows="$n"/>"#;
+        expect {
+            "A.expr" = "[[a, b], [d, e], [0, 0]]", "A.numRows" = 3, "B.expr" = "[[1, 0], [2, 0]]",
+            "C.expr" = "[[x], [0]]", "D.expr" = "[[0], [0]]",
+        }
+        request { "r.value" = 1 }
+        expect { "A.expr" = "[[a, b]]", "A.numRows" = 1 }
+        request { "r.value" = -1 }
+        expect { "A.expr" = "[[a, b], [d, e]]" }
+        diagnostics ["cells-setting-default"]
     }
 
     // Its text and LaTeX, as it shows, and whether it is a number (#2866).

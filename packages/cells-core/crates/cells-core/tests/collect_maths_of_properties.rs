@@ -1,6 +1,6 @@
 //! What a collect gathers of a reference to a property held as a number or
-//! as a point that is a math to an author, as the JavaScript core does: a
-//! math, and no number and no point.
+//! as a point that is a math to an author: a math, a number where its value
+//! is one (VALUES-1.8, #5975), and no point.
 
 mod common;
 
@@ -20,18 +20,18 @@ fn document(reads: &str) -> String {
 #[test]
 fn a_measure_or_coordinates_are_maths() {
     for (reads, gathered) in [
-        ("$L.slope $L.yIntercept $L.coeff0", "2, 1, -1||"),
-        ("$v.magnitude", "5||"),
-        ("$C.area", "12.57||"),
-        ("$P.x $P.xs $t.vertices[2].y", "1, 1, 2, 4||"),
+        ("$L.slope $L.yIntercept $L.coeff0", "2, 1, -1|2, 1, -1|"),
+        ("$v.magnitude", "5|5|"),
+        ("$C.area", "12.57|12.57|"),
+        ("$P.x $P.xs $t.vertices[2].y", "1, 1, 2, 4|1, 1, 2, 4|"),
         (
             "$P.coords $Q.coords $C.center.coords",
             "(1, 2), (1, 2, 3), (0, 0)||",
         ),
         ("$t.vertices[$i].coords", "(3, 4)||"),
         ("$v.displacement", "(3, 4)||"),
-        // A segment's slope is a number, and a point is a point.
-        ("$g.slope $k $k.value", "|2, 7, 7|"),
+        // A segment's slope is a number, so a math, and a point is a point.
+        ("$g.slope $k $k.value", "2, 7, 7|2, 7, 7|"),
         ("$P $C.center $t.vertices[1]", "||(1, 2), (0, 0), (1, 2)"),
     ] {
         let got = text(&load(&document(reads)).unwrap(), "p");

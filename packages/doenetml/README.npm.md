@@ -25,8 +25,11 @@ export function App() {
 }
 ```
 
-In a Vite app, the development server also needs these lines in
-`vite.config.js`, or no document starts there. `vite build` works without them.
+That is all, in a Vite app too, if `@doenet/doenetml` and `math-expressions` are
+in the app's own `node_modules`. If they are in a folder above the app, as in a
+workspace with several apps, Vite's development server also needs these lines in
+the app's `vite.config.js`, or no document starts there. `vite build` works
+without them.
 
 ```js
 export default {
@@ -50,7 +53,8 @@ A bundler puts the external entry in a file of your app's and leaves
 `doenetml-worker/` behind. Copy the package's `doenetml-worker/` folder beside
 that file (in a Vite app, into `dist/assets/`), or serve it from anywhere and
 call `setExternalCoreWorkerUrl` with the absolute URL of a file in it,
-`…/doenetml-worker/index.js`, before drawing a document.
+`…/doenetml-worker/index.js`, before drawing a document. With webpack, always
+call it: webpack writes the entry's address on the build machine into the app.
 
 To load neither React nor a bundler, use
 [`@doenet/standalone`](https://www.npmjs.com/package/@doenet/standalone).

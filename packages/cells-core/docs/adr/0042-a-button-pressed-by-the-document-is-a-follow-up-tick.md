@@ -61,7 +61,9 @@ out, the action's own or one it called (a `<triggerSet>`'s children). In
 document order, each is pressed (its action `trigger`) as a tick of its
 own, noting its conditions and events in turn, so a press may press
 others. At most `MAX_FOLLOW_UPS` (64) follow-up ticks run after one
-tick; then the rest are dropped. The outcomes fold into the first's
+tick, or as many as there are such components where that is more, so
+a chain in which each is pressed once runs whole; then the rest are
+dropped. The outcomes fold into the first's
 (`TickOutcome::follow_ups` counts them): after a rebuild the cells are
 numbered anew, so the folded outcome says it rebuilt and lists no
 changed cell.

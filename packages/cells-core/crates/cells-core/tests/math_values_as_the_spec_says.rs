@@ -382,12 +382,12 @@ fn a_copys_reading_of_text_reaches_what_it_copies() {
     );
 }
 
-/// An extend of a matrix written as text reads the text with its own
+/// A copy of a matrix written as text reads the text with its own
 /// settings (REFERENCES-2.4).
 #[test]
-fn an_extend_of_a_matrix_reads_its_text_its_own_way() {
+fn a_copy_of_a_matrix_reads_its_text_its_own_way() {
     let doc = load(
-        r#"<setup><matrix name="M">(xy,2)</matrix></setup><p name="p"><matrix extend="$M" splitSymbols="false"/>|<matrix extend="$M"/></p>"#,
+        r#"<setup><matrix name="M">(xy,2)</matrix></setup><p name="p"><matrix copy="$M" splitSymbols="false"/>|<matrix extend="$M"/></p>"#,
     )
     .unwrap();
     assert_eq!(p(&doc), "[[xy], [2]]|[[x y], [2]]");

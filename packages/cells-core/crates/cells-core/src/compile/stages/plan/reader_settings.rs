@@ -29,6 +29,19 @@ const SETTINGS: &[Setting] = &[
         takes: is_number,
         meanwhile: Meanwhile::Unwritten,
     },
+    // A matrix input has no rows, or no columns, while it is no number.
+    Setting {
+        tags: &["matrixInput"],
+        attr: "numRows",
+        takes: is_count,
+        meanwhile: Meanwhile::Default("0"),
+    },
+    Setting {
+        tags: &["matrixInput"],
+        attr: "numColumns",
+        takes: is_count,
+        meanwhile: Meanwhile::Default("0"),
+    },
     Setting {
         tags: &["atom", "ion"],
         attr: "symbol",
@@ -153,6 +166,10 @@ fn is_number(text: &str) -> bool {
     number(text).is_some()
 }
 
+fn is_count(text: &str) -> bool {
+    number(text).is_some_and(|v| v >= 0.0)
+}
+
 fn is_positive(text: &str) -> bool {
     number(text).is_some_and(|v| v > 0.0)
 }
@@ -169,6 +186,7 @@ impl Planning<'_> {
         if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
             return;
         }
+        self.info_settings_from_a_conditional(t, e);
         let tag = d.str(node);
         // `startOpen` does nothing while its division isn't collapsible
         // (section.collapsible).
@@ -188,6 +206,13 @@ impl Planning<'_> {
             info.attribute = Some(d.attr_name(start).to_string());
             self.ar.report(info);
         }
+        // A matrix input bound to a math has the math's size.
+        if tag == "matrixInput"
+            && (d.attr_peek(node, "bindValueTo").is_some()
+                || (d.children(node).iter()).any(|&c| d.kind(c) != NodeKind::Text))
+        {
+            return;
+        }
         for setting in SETTINGS.iter().filter(|s| s.tags.contains(&tag)) {
             let Some(a) = d
                 .attrs(node)
@@ -198,6 +223,44 @@ impl Planning<'_> {
             if self.reader_may_unmake(t, scope, a, setting.takes) {
                 self.info_setting(node, a, setting.meanwhile);
             }
+        }
+    }
+
+    /// An info at each attribute of element `e` that takes a boolean, and at
+    /// its `addControls`, that is given by a conditional with no else which a
+    /// reader decides: while it shows nothing, the attribute is read as not
+    /// written (ATTRIBUTES-1.4, #5716). An axis's says so with its words.
+    fn info_settings_from_a_conditional(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let (d, node, scope) = (self.rd.dast, row.node, row.name_scope);
+        let may_show_none = |m: NodeId| {
+            let &[name] = d.macro_path(m) else {
+                return false;
+            };
+            let Ok(Some((hops, e))) = self.rd.lookup_in_doc(t, scope, name, 0, m) else {
+                return false;
+            };
+            let of = self.rd.own_row(self.rd.template_up(t, hops), e);
+            !d.macro_has_index(m)
+                && matches!(of.body, Body::Choice(c) if self.rd.choice(c).may_show_none())
+        };
+        let found: Vec<AttrId> = d
+            .attrs(node)
+            .filter(|&a| {
+                let name = d.attr_name(a);
+                let &[m] = d.attr_children(a) else {
+                    return false;
+                };
+                d.kind(m) == NodeKind::Macro
+                    && !["displayXAxis", "displayYAxis"].contains(&name)
+                    && (name == "addControls"
+                        || crate::components::attr_is_boolean(d.str(node), name))
+                    && may_show_none(m)
+                    && self.rd.reads_an_input(t, scope, &[m])
+            })
+            .collect();
+        for a in found {
+            self.info_setting(node, a, Meanwhile::Unwritten);
         }
     }
 

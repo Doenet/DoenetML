@@ -76,7 +76,7 @@ export const defaultHost: HostSettings = {
 };
 
 /** `DoenetViewer`'s default for `doenetImagesUrl`. */
-export const DEFAULT_DOENET_IMAGES_URL = "https://doenet.org/api/media";
+export const DEFAULT_DOENET_IMAGES_URL = "https://media.doenet.org/images";
 
 /** The URL of the image of Doenet's media library with id `imageId`, as
  * `DoenetViewer`'s `getUrlForImage` builds it. */
@@ -216,33 +216,8 @@ function setHold(
     instance: DoenetInstance,
     hold: DoenetInstance["stateSaveHold"],
 ) {
-    const before = instance.stateSaveHold;
     instance.stateSaveHold = hold;
-    before?.ended?.();
 }
-
-/** Resolves once no `SPLICE.getState` holds the reports for its answer: the
- * host has answered the last one asked, or has had its time to. */
-async function whenHostAnswered(instance: DoenetInstance): Promise<void> {
-    for (;;) {
-        const hold = instance.stateSaveHold;
-        if (hold?.reason !== "asking") return;
-        await new Promise<void>((resolve) => {
-            const others = hold.ended;
-            hold.ended = () => {
-                others?.();
-                resolve();
-            };
-        });
-    }
-}
-
-/**
- * How long the reports are held for a host that doesn't answer
- * `SPLICE.getState` (#5943). A flush is acknowledged only then, so what parks
- * a viewer waits longer (`DEFAULT_FLUSH_TIMEOUT_MS` in the iframe wrapper).
- */
-export const GET_STATE_HOLD_MS = 10_000;
 
 /**
  * Hold the reports of a document whose saved work the host is being asked
@@ -269,18 +244,14 @@ export function endAskingHold(instance: DoenetInstance) {
 }
 
 /**
- * The host has had its time to answer (`GET_STATE_HOLD_MS`). What the reader
- * did is reported. A document they have done nothing in still isn't: it
- * says nothing, and a host that answers later, reading its store only then,
- * would find it in place of the saved work. It is held until they do
- * something (`noteReaderAction`), or the host says that nothing is saved.
+ * The reader starts without the saved work the host hasn't answered with
+ * (`StateLoadNotice`). The document isn't reported yet: it says nothing, and
+ * would replace that work though the reader may only reload to try again. It
+ * is held until they do something (`takesAction`).
  */
-export function hostAnswerOverdue(instance: DoenetInstance) {
+export function startWithoutSavedWork(instance: DoenetInstance) {
     const hold = instance.stateSaveHold;
-    if (hold?.reason !== "asking") return;
-    if (instance.readerActedIn === instance.loadGeneration) {
-        endAskingHold(instance);
-    } else {
+    if (hold?.reason === "asking") {
         setHold(instance, { held: hold.held, reason: "untouched" });
     }
 }
@@ -289,20 +260,36 @@ export function hostAnswerOverdue(instance: DoenetInstance) {
 const NOT_READERS = new Set([
     "recordVisibilityChange",
     "recordVideoReady",
-    "advanceAnimation",
     "focusChanged",
+    "advanceAnimation",
 ]);
 
 /**
- * An action is about to be sent to the core: from the reader's first on, the
- * document is reported though the host hasn't answered
- * (`hostAnswerOverdue`). What was held of it before says nothing, and is
- * dropped: the report of the action supersedes it.
+ * Whether an action may be sent to the core. While the viewer waits for
+ * the saved work, none that changes the document, an animation's steps
+ * among them. After that, the reader's first is what the document is
+ * reported from, when they started without the saved work
+ * (`startWithoutSavedWork`): what was held of it before says nothing, and is
+ * dropped.
  */
-export function noteReaderAction(instance: DoenetInstance, actionName: string) {
-    if (NOT_READERS.has(actionName)) return;
-    instance.readerActedIn = instance.loadGeneration;
-    releaseStateSaveHold(instance, "untouched");
+export function takesAction(
+    instance: DoenetInstance,
+    actionName: string,
+): boolean {
+    const readers = !NOT_READERS.has(actionName);
+    if (instance.waitingForSavedWork) {
+        return !readers && actionName !== "advanceAnimation";
+    }
+    if (readers) {
+        instance.readerActedIn = instance.loadGeneration;
+        releaseStateSaveHold(instance, "untouched");
+    }
+    return true;
+}
+
+/** Whether the reader has done something in the document on screen. */
+export function readerActed(instance: DoenetInstance): boolean {
+    return instance.readerActedIn === instance.loadGeneration;
 }
 
 /**
@@ -530,11 +517,9 @@ export function listenForSubmitAllAnswers(
  * the worker reports any state it holds back now, through the usual
  * `reportScoreAndState`, and then `SPLICE.flushState.response` tells the
  * host it may take the document away; `hadState` is whether a document
- * was loaded. While the reports are held for the answer to a
- * `SPLICE.getState`, this waits for it too: an answer that nothing is saved,
- * or none in time, sends what was held before the host is told, which may
- * take the document away on that. Listens until the returned function is
- * called.
+ * was loaded. While the viewer waits for the saved work there is nothing to
+ * save, and the host is told so at once. Listens until the returned
+ * function is called.
  */
 export function listenForFlushState(instance: DoenetInstance): () => void {
     const listener = (e: MessageEvent) => {
@@ -558,9 +543,8 @@ async function answerFlushState(instance: DoenetInstance, messageId: unknown) {
         success: true,
         hadState: false,
     };
-    await whenHostAnswered(instance);
     const worker = instance.worker;
-    if (worker) {
+    if (worker && !instance.waitingForSavedWork) {
         try {
             message.hadState = Boolean(await worker.flushState());
         } catch (err) {

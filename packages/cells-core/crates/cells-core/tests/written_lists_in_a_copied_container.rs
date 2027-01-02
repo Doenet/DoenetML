@@ -28,6 +28,12 @@ fn quiet(doc: &Document, of: &str) {
 fn a_copied_button_adds_a_list_of_a_written_list() {
     for copy in ["copy", "extend", "copyWithState"] {
         for module in ["copy", "extend", "copyWithState"] {
+            // An extend writes no `type` (LISTS-2.8).
+            let ty = if copy == "extend" {
+                ""
+            } else {
+                r#"type="number" "#
+            };
             let src = format!(
                 r#"<module name="m">
   <section name="g"><p>a</p></section>
@@ -35,7 +41,7 @@ fn a_copied_button_adds_a_list_of_a_written_list() {
   <updateValue name="u" target="$l" newValue="3 4"/>
   <callAction name="add" target="$g" actionName="addChildren">
     <label>add</label>
-    <list name="s" type="number" {copy}="$l"/>
+    <list name="s" {ty}{copy}="$l"/>
   </callAction>
 </module>
 <module name="m2" {module}="$m"/>"#

@@ -105,11 +105,6 @@ expectedFailures:
         reason: "NaN, not a blank"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5268"
-        reason: "NaN, not a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### piecewiseFunction.domain: its own `domain` limits every piece

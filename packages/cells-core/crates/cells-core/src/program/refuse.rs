@@ -76,13 +76,18 @@ pub(crate) trait Graph {
     /// Whether vector node `node` inverts from any of its outputs, or
     /// several together, to the same write (a point's constraint program,
     /// which writes the point asked, constrained; the places chosen, a list
-    /// of as many written at once): its outputs read
-    /// together are one path to what it writes.
+    /// of as many written at once), or is a choice, whose place a condition
+    /// gives: its outputs read together are one path to what it writes, and
+    /// what it reads and doesn't write is none.
     fn joint(&self, node: Self::Node) -> bool;
     /// Whether symbolic node `node` inverts entry by entry, a value two
     /// entries write taking the first entry's (a tuple, `($a, 2$a)`,
     /// INTERACTION-2.4): each entry is a path of its own.
     fn first_wins(&self, node: Self::Node) -> bool;
+    /// Whether symbolic node `node` is a list joined of its parts, written
+    /// part by part: as [`Self::first_wins`], where each part writes one
+    /// value (`$m $m`). A sort's item writes one of several, by the order.
+    fn joins(&self, node: Self::Node) -> bool;
     /// Whether symbolic node `node` reads only its input's shape, the
     /// count of its entries (`numDimensions`, a gate on it, #2989): no
     /// entry an inverse writes changes it, so it is no path for a value.
@@ -260,7 +265,7 @@ impl Graph for ProgramGraph<'_> {
     fn joint(&self, node: InstrIdx) -> bool {
         matches!(
             self.instrs[node.index()].op,
-            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. } | VecOp::ChosenPlaces { .. })
+            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. } | VecOp::ChosenPlaces { .. } | VecOp::Choose { .. })
         ) || matches!(
             self.instrs[node.index()].op,
             Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::OnFunction { .. } | super::SymKind::TextsRanked { .. })
@@ -288,6 +293,13 @@ impl Graph for ProgramGraph<'_> {
                         | super::SymKind::Join { writes: true, .. }
                 )
             )
+    }
+
+    fn joins(&self, node: InstrIdx) -> bool {
+        matches!(
+            self.instrs[node.index()].op,
+            Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::ListJoin { writes: true, .. })
+        )
     }
 
     fn shape_only(&self, node: InstrIdx) -> bool {
@@ -826,7 +838,12 @@ impl<G: Graph> Walker<'_, G> {
             // An entry-by-entry node's entries are written each on its own,
             // the first write to a value winning (INTERACTION-2.4): the most
             // paths through one entry that writes `e`.
-            let first_wins = graph.first_wins(node);
+            let first_wins = graph.first_wins(node)
+                || graph.joins(node)
+                    && graph.inputs(node).all(|c| {
+                        memo.get(c.index())
+                            .is_none_or(|w| w.written.as_slice().len() < 2)
+                    });
             let writes_e = |c: G::Cell| {
                 memo.get(c.index())
                     .is_none_or(|w| w.written.as_slice().contains(&e))
@@ -901,7 +918,8 @@ impl<G: Graph> Walker<'_, G> {
             }
             // A joint node (a point's constraint program) passes a request
             // back only to the inputs its inverse writes, the point: what
-            // else it reads (an attraction's threshold, a target) is no
+            // else it reads (an attraction's threshold, a target, the place
+            // a case's condition chooses) is no
             // path for it, however many ways that reads `e` (#5221).
             let passes = if vector && graph.joint(node) {
                 graph.writes(node)

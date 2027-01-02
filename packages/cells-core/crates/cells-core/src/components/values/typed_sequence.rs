@@ -199,7 +199,7 @@ impl LetterRun {
     pub(crate) fn interned(&self, ctx: &mut PlanCtx<'_, '_>) -> Result<Vec<f64>> {
         let numbers = self.numbers()?;
         for &v in &numbers {
-            ctx.intern(&crate::program::texts::letters(v as u64, self.lowercase));
+            ctx.intern(&self.text(v));
         }
         Ok(numbers)
     }
@@ -208,6 +208,11 @@ impl LetterRun {
     /// operator making an entry of a number (`SymKind::Letters`).
     pub(crate) fn case(&self) -> f64 {
         if self.lowercase { 1.0 } else { 0.0 }
+    }
+
+    /// The letters of `v`.
+    pub(crate) fn text(&self, v: f64) -> String {
+        crate::program::texts::letters(v as u64, self.lowercase)
     }
 
     /// An entry holding the letters of `v`, a constant.

@@ -31,3 +31,26 @@ fn of_a_modules_attribute() {
         assert_eq!(shown(&source), "9.9 9.9", "{of}");
     }
 }
+
+/// A list made from a component's list of points is shown as the component's
+/// settings say (`displaySmallAsZero`, #4658).
+#[test]
+fn a_list_made_from_a_functions_extrema_shows_them_as_the_function_does() {
+    for made in [
+        "$f.extrema",
+        r#"<list extend="$f.extrema"/>"#,
+        r#"<list copy="$f.extrema"/>"#,
+        "<list>$f.extrema</list>",
+    ] {
+        let doc = cells_core::testing::test_utils::load(&format!(
+            r#"<graph><function name="f" domain="[-pi,2pi]" displayDecimals="5" displaySmallAsZero="10^(-6)">cos(x)+1</function></graph><p name="p">{made}</p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(
+            doc.rendered_text(p),
+            "(-3.14159, 0), (0, 2), (3.14159, 0), (6.28319, 2)",
+            "{made}"
+        );
+    }
+}

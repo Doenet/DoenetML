@@ -37,7 +37,7 @@ fn its_boxes_are_components_it_owns_holding_state() {
 }
 
 /// A matrix's rows and columns (CORE-REQUESTS row 73): one index a row or
-/// column as a matrix, two an entry, a dynamic index as a literal one.
+/// column as a vector (#3495), two an entry, a dynamic index as a literal one.
 #[test]
 fn a_matrix_has_rows_and_columns() {
     let doc = cells_core::testing::test_utils::load(
@@ -52,11 +52,11 @@ fn a_matrix_has_rows_and_columns() {
         let c = doc.resolve_path(n).unwrap();
         doc.rendered_text(c)
     };
-    assert_eq!(text("r1"), "[[1, 2]]");
-    assert_eq!(text("c2"), "[[2], [4]]");
+    assert_eq!(text("r1"), "(1, 2)");
+    assert_eq!(text("c2"), "(2, 4)");
     assert_eq!(text("c22"), "2");
     assert_eq!(text("r21"), "3");
-    assert_eq!(text("cn"), "[[2], [4]]");
+    assert_eq!(text("cn"), "(2, 4)");
     assert_eq!(text("c3"), "＿");
 }
 
@@ -207,7 +207,7 @@ fn its_numbers_show_ten_digits() {
         r#"<matrix name="b"><row>1.23456 x</row><row>3 4</row></matrix><matrixInput name="i" bindValueTo="$b"/><p name="p">$i.rows[1]|$i.columns[2]|$i.rows[1][1]</p>"#,
     )
     .unwrap();
-    assert_eq!(common::text(&doc, "p"), "[[1.23456, x]]|[[x], [4]]|1.23456");
+    assert_eq!(common::text(&doc, "p"), "(1.23456, x)|(x, 4)|1.23456");
 }
 
 /// A prefill or default entry of several values is an error at the
@@ -248,5 +248,52 @@ fn latex_prefills_are_read_with_its_other_settings() {
         ))
         .unwrap();
         assert_eq!(common::text(&doc, "p"), format!("[[{want}]]|{want}"));
+    }
+}
+
+/// Bound to a tuple, each entry of it is a box, one that is a tuple too;
+/// what is typed there is that entry, and the tuple stays one.
+#[test]
+fn a_box_bound_to_a_tuple_of_tuples_holds_one() {
+    let mut doc = load_unpruned(
+        r#"<math name="m">((1,2),(3,4),5)</math><matrixInput name="u" bindValueTo="$m"/>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "u"), "[[(1, 2)], [(3, 4)], [5]]");
+    common::type_into(&mut doc, "u[2][1][1]", "(6,x)");
+    assert_eq!(common::text(&doc, "m"), "((1, 2), (6, x), 5)");
+    common::type_into(&mut doc, "u[1][1][1]", "q");
+    assert_eq!(common::text(&doc, "m"), "(q, (6, x), 5)");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// A number, as the math it is, and any element of one value written in it
+/// (INTERACTION-1.1, #4937): one bound to a number had a blank box, and a
+/// number written in it was refused.
+#[test]
+fn it_is_bound_to_a_number_or_what_has_a_value() {
+    for (content, shown, typed) in [
+        (r#"<number name="n">5</number>"#, "[[5]]|5", "[[7]]|7"),
+        (r#"<integer name="n">5</integer>"#, "[[5]]|5", "[[7]]|7"),
+        (r#"<math name="n">5</math>"#, "[[5]]|5", "[[7]]|7"),
+        (
+            r#"<vector name="n">(1,2)</vector>"#,
+            "[[1], [2]]|(1, 2)",
+            "[[7], [2]]|(7, 2)",
+        ),
+        (r#"<text name="n">x</text>"#, "[[x]]|x", "[[7]]|7"),
+        // A sum takes no change.
+        (r#"<sum name="n">5 6</sum>"#, "[[11]]|11", "[[11]]|11"),
+    ] {
+        for src in [
+            format!(r#"<matrixInput name="m">{content}</matrixInput>"#),
+            format!(r#"{content}<matrixInput name="m">$n</matrixInput>"#),
+            format!(r#"{content}<matrixInput name="m" bindValueTo="$n"/>"#),
+        ] {
+            let mut doc = load(&format!(r#"{src}<p name="p">$m|$n</p>"#)).unwrap();
+            assert_eq!(common::text(&doc, "p"), shown, "{src}");
+            common::type_into(&mut doc, "m[1][1][1]", "7");
+            assert_eq!(common::text(&doc, "p"), typed, "{src}");
+        }
     }
 }

@@ -323,6 +323,7 @@ impl<'a> Remap<'a> {
                 let q = self.reference(ar, p);
                 (q != p).then_some(SymText::Piece(q))
             }
+            SymText::Exact(_) => None,
             SymText::Spelled(text) => self.spelled(ar, &text).map(SymText::Spelled),
             SymText::SpelledAs(text, opts) => self
                 .spelled(ar, &text)
@@ -926,6 +927,14 @@ impl Planning<'_> {
             self.tables[t.index()].plans[to.index()] = plan;
             if let Some(given) = given {
                 self.planned.given.insert((t, to), given);
+            }
+            // A matrix input's boxes start as its source's are
+            // (COPIES-1.2, #5826).
+            if self.rd.own_row(t, to).copy == CopyKind::CopyWithState
+                && let Some(p) = self.rd.own_row(t, to).extend
+                && let Some(referent) = self.extend_referent(t, p)
+            {
+                self.seed_matrix(t, to, referent);
             }
             // Its style number is where it sits, not where its original
             // does (INHERITANCE-1.7, ADR 0126): planned again.

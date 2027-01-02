@@ -198,4 +198,19 @@ spec! {
         diagnostics["doenet-w0107"]
         expect { "int.numPoints" = 0 }
     }
+
+    // intersection.items (#5981)
+    case "the object of each of two groups or lists, and the two of a list" {
+        doenet r#"<graph>
+                    <group name="g"><line through="(0,0) (1,1)"/></group><group name="h"><line through="(0,2) (2,0)"/></group>
+                    <list name="l"><line through="(0,0) (1,1)"/></list><list name="m"><line through="(0,2) (2,0)"/></list>
+                    <list name="b"><line name="b1" through="(0,0) (1,1)"/><line name="b2" through="(0,2) (2,0)"/></list>
+                  </graph>
+                  <list name="c">$b1 $b2</list>
+                  <p><intersection name="i">$g$h</intersection><intersection name="j">$l$m</intersection><intersection name="k">$b</intersection><intersection name="n">$c</intersection></p>"#;
+        expect {
+            "i.numPoints" = 1, "j.numPoints" = 1, "k.numPoints" = 1, "n.numPoints" = 1,
+            "i[1].x" = 1, "j[1].y" = 1, "k[1].x" = 1, "n[1].x" = 1,
+        }
+    }
 }

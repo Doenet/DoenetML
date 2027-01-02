@@ -20,15 +20,15 @@ fn holds_text(doc: &Document, c: CompIdx, name: &str) -> bool {
         .is_some_and(|cell| doc.value_types.get(cell.index()) == Some(&ValueType::Text))
 }
 
-/// A number's `value` as text, rounded and written by its number-display
-/// settings, as the current core writes a number's `text` (ADR 0071); the
+/// Number `c`'s `value` as text, rounded and written by the number-display
+/// settings of `shown_by`, as the current core writes a `text` (ADR 0071); the
 /// blank when it is missing (the bridge's `numberText`).
-fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
+fn number_text(r: &mut Reader<'_>, c: CompIdx, shown_by: CompIdx) -> String {
     if r.missing(c, "value") {
         return BLANK.into();
     }
     let value = r.num(c, "value");
-    let display = r.display(c);
+    let display = r.display(shown_by);
     let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.doc.shown_value_of(c, cell));
     match r.doc.number_shown_math(c, shown) {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
@@ -37,6 +37,26 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
         None if crate::program::is_blank_number(value) => BLANK.into(),
         None => display.number_text(value),
     }
+}
+
+/// Whether number `c` shows the one response of an answer that recorded a
+/// math (`$a.submittedResponse` of an answer comparing `$P.y`): what it
+/// records is a math as the value it is of is (TYPES-2.2).
+fn is_math_response(doc: &Document, c: CompIdx) -> bool {
+    let Some(&of) = doc.components.response_digits.get(&c) else {
+        return false;
+    };
+    let made = if doc
+        .component_type(of)
+        .plays(crate::components::Role::Response)
+    {
+        vec![of]
+    } else {
+        doc.response_components(of)
+    };
+    matches!(made[..], [r] if prop_cell(doc, r, "recorded")
+        .and_then(|cell| doc.text_of(doc.cells[cell.index()]))
+        .is_some_and(|told| told.split(' ').next() == Some("math")))
 }
 
 /// Whether number `c` is a reference to a coordinate (`$P.x`,
@@ -53,6 +73,9 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
             .filter(|&l| doc.written_tag(l).is_none())
             .and_then(owner_of)
     };
+    if is_math_response(doc, c) {
+        return true;
+    }
     let Some(owner) = owner_of(c).or_else(of_list) else {
         return false;
     };
@@ -154,6 +177,9 @@ fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) 
 /// spaces. A text inside shows its text.
 fn latex_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
+    if let Some(text) = super::values::changed_latex(r, c) {
+        return text;
+    }
     let pieces: Vec<String> = doc
         .children(c)
         .map(|child| match child {
@@ -341,6 +367,49 @@ fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
     false
 }
 
+/// Number `c`, as its text, or typeset where it is a coordinate; or what a
+/// collect gathered from number `of`, by the settings `c` has.
+fn number_props(r: &mut Reader<'_>, c: CompIdx, of: Option<CompIdx>) -> Props {
+    let mut out = if of.is_none() && is_coordinate(r.doc, c) {
+        props([
+            ("latex", r.value_latex(c).into()),
+            ("renderMode", render_mode(r, c).into()),
+        ])
+    } else {
+        props([
+            ("text", number_text(r, of.unwrap_or(c), c).into()),
+            ("clickTarget", r.click_target(c).into()),
+        ])
+    };
+    // With `renderAsMath`, typeset as a math with the same digits: its
+    // LaTeX beside its text, as the JavaScript core sends it
+    // (number.render-as-math, #5812).
+    if !out.contains_key("latex") && renders_as_math(r, c) {
+        out.insert("renderAsMath".into(), true.into());
+        out.insert("latex".into(), r.value_latex(c).into());
+    }
+    insert_text_style(r, c, &mut out);
+    out
+}
+
+/// The number a collect gathered as math `c`, or as what `c` refers to,
+/// which is drawn as it is (VALUES-1.8): none for a coordinate, a math, nor
+/// for an entry of a list of maths (LISTS-1.4).
+fn number_gathered(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    use crate::components::ComponentType as T;
+    let mut item = c;
+    loop {
+        let of = (doc.components.referent(item)).filter(|_| doc.written_tag(item).is_none())?;
+        if doc.component_type(of) == T::Math {
+            item = of;
+            continue;
+        }
+        let gathered = doc.parent(item).map(|p| doc.component_type(p)) == Some(T::Collect);
+        let number = matches!(doc.component_type(of), T::Number | T::Integer);
+        return (gathered && number && !is_coordinate(doc, of)).then_some(of);
+    }
+}
+
 /// The contracts of the values and math, by tag.
 pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
     const fn with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
@@ -370,28 +439,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
         (
             "number",
             Contract {
-                props: Some(|r, c| {
-                    let mut out = if is_coordinate(r.doc, c) {
-                        props([
-                            ("latex", r.value_latex(c).into()),
-                            ("renderMode", render_mode(r, c).into()),
-                        ])
-                    } else {
-                        props([
-                            ("text", number_text(r, c).into()),
-                            ("clickTarget", r.click_target(c).into()),
-                        ])
-                    };
-                    // With `renderAsMath`, typeset as a math with the same
-                    // digits: its LaTeX beside its text, as the JavaScript
-                    // core sends it (number.render-as-math, #5812).
-                    if !out.contains_key("latex") && renders_as_math(r, c) {
-                        out.insert("renderAsMath".into(), true.into());
-                        out.insert("latex".into(), r.value_latex(c).into());
-                    }
-                    insert_text_style(r, c, &mut out);
-                    out
-                }),
+                props: Some(|r, c| number_props(r, c, None)),
                 name_of: Some(|doc, c, _| is_coordinate(doc, c).then_some("math")),
                 ..Contract::PLAIN
             },
@@ -402,11 +450,19 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
         ),
         (
             "math",
-            with(|r, c| {
-                let mut out = math_props(r, c);
-                insert_text_style(r, c, &mut out);
-                out
-            }),
+            Contract {
+                props: Some(|r, c| {
+                    let of = number_gathered(r.doc, c);
+                    if of.is_some() {
+                        return number_props(r, c, of);
+                    }
+                    let mut out = math_props(r, c);
+                    insert_text_style(r, c, &mut out);
+                    out
+                }),
+                name_of: Some(|doc, c, _| number_gathered(doc, c).map(|_| "number")),
+                ..Contract::PLAIN
+            },
         ),
         // `<m>` and `<md>` are drawn from the `latex` prop alone: text as
         // written, and a component referred to as its value.
@@ -549,7 +605,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
         (
             "integer",
             with(|r, c| {
-                let mut out = props([("text", number_text(r, c).into())]);
+                let mut out = props([("text", number_text(r, c, c).into())]);
                 insert_text_style(r, c, &mut out);
                 out
             }),

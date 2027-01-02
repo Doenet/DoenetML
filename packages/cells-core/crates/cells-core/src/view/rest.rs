@@ -13,7 +13,8 @@ use crate::program::SAMPLES;
 use super::elements::{Contract, Props, props};
 use super::graph::{curve_props, run};
 use super::inputs::{
-    input_credit, math_input_props, parsons_blocks, presentation, shown_items, takes_nothing,
+    input_credit, least_width, math_input_props, parsons_blocks, presentation, shown_items,
+    takes_nothing,
 };
 use super::read::{Reader, children_of_type, described_by, flag, is_tag, list_cells, prop_cell};
 use super::values::num;
@@ -204,7 +205,7 @@ fn box_width(r: &mut Reader<'_>, c: CompIdx) -> f64 {
     }
 }
 
-/// The least width of box `c` of a matrix or a fraction input, in pixels:
+/// The least width of box `c` of a matrix or a fraction input:
 /// its input's `minComponentWidth` (#2996), as the current core's box, whose
 /// renderer reads its own `minWidth`.
 fn least_box_width(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
@@ -216,13 +217,10 @@ fn least_box_width(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             Some(p)
         }
     });
-    // A size in pixels; one in em, which the renderer can't draw, is not
-    // sent (#5192).
     if let Some(p) = input.filter(|&p| prop_cell(doc, p, "minComponentWidth").is_some())
-        && let Some((w, "px")) =
-            crate::components::inputs::text_input::read_size(&r.text(p, "minComponentWidth"))
+        && let Some(width) = least_width(&r.text(p, "minComponentWidth"))
     {
-        out.insert("minWidth".into(), w.into());
+        out.insert("minWidth".into(), width);
     }
 }
 
@@ -300,7 +298,7 @@ pub(crate) fn described_text(r: &mut Reader<'_>, k: CompIdx) -> String {
 pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
     let doc = r.doc;
     let mut stack = vec![k];
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = crate::fx::HashSet::default();
     while let Some(c) = stack.pop() {
         if !seen.insert(c) {
             continue;
@@ -338,26 +336,11 @@ fn media_layout(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert("hidden".into(), false.into());
 }
 
-/// A size attribute as CSS, as the current core's `sizeToCSS` writes
-/// one: a bare number in pixels; none when absent.
+/// A size attribute as CSS, a bare number in pixels; none when absent, or
+/// no size that can be read (DIAGNOSTICS-2.8).
 fn size_attr(doc: &Document, c: CompIdx, name: &str) -> Option<String> {
     let text = doc.attr_through(c, name)?;
-    let text = text.trim();
-    if text.is_empty() {
-        return None;
-    }
-    let bare = {
-        let (int, frac) = text.split_once('.').unwrap_or((text, "0"));
-        !int.is_empty()
-            && int.bytes().all(|b| b.is_ascii_digit())
-            && !frac.is_empty()
-            && frac.bytes().all(|b| b.is_ascii_digit())
-    };
-    Some(if bare {
-        format!("{text}px")
-    } else {
-        text.to_string()
-    })
+    crate::components::containers::table_layout::size_text(&text)
 }
 
 /// An orbital diagram's rows, from the JSON the core holds them as; one
@@ -639,7 +622,12 @@ fn cobweb_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .collect();
     props([
         ("numericalVertices", json!(vertices)),
-        ("draggable", r.bool(c, "draggable").into()),
+        // All a drag of it moves is its last vertex, which
+        // `verticesDraggable` holds too: no handle then (#5559).
+        (
+            "draggable",
+            (r.bool(c, "draggable") && r.bool(c, "verticesDraggable")).into(),
+        ),
         ("numericalCurve", curve),
         ("vertexLabels", labels.into()),
         // Its style (#2922): its polyline's color, width and dash.
@@ -664,11 +652,14 @@ fn field_definitions(r: &mut Reader<'_>, c: CompIdx) -> Value {
     if !r.bool(c, "haveFunction") {
         return json!([]);
     }
-    // A function a field doesn't evaluate: its kind alone, as the current
-    // core's `definitionType`, which the renderer draws no mark for.
     let Some(kind) = function_type(r.num(c, "functionKind")) else {
         return formula_definitions(r, c, None);
     };
+    if let Some(definition) = super::graph::evaluated_definition(r, c) {
+        return json!([definition]);
+    }
+    // One whose pieces or points can't be told: its kind alone, as the
+    // current core's `definitionType`, which the renderer draws no mark for.
     let outputs = r.num(c, "numOutputs");
     let outputs = if outputs.is_finite() && outputs >= 1.0 {
         outputs
@@ -813,6 +804,10 @@ fn parsons_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     let max_indent = r.num(c, "maxIndent");
     let ids: Vec<Value> = shown.iter().map(|&b| r.id_of(b).into()).collect();
+    // What a move is announced by, as the current core's `blocks[].text`.
+    let texts: Vec<String> = (shown.iter())
+        .map(|&b| super::matching::item_text(r.doc, b))
+        .collect();
     let layout = if r.text(c, "layout") == "horizontal" {
         "horizontal"
     } else {
@@ -830,6 +825,7 @@ fn parsons_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         c,
         [
             ("blocks", ids.into()),
+            ("blockTexts", texts.into()),
             ("initialOrder", (1..=n).collect::<Vec<_>>().into()),
             ("allSolutionOrder", order.into()),
             ("allSolutionIndents", indents.into()),
@@ -920,9 +916,36 @@ pub(crate) fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
     false
 }
 
+/// Whether `to` is an address a link may go to: not empty, not a reference
+/// to what isn't there (`$x`), and not one a browser runs as a script or
+/// makes a page of (it skips spaces and control characters in the scheme).
+fn is_address(to: &str) -> bool {
+    let plain: String = to
+        .chars()
+        .filter(|ch| !ch.is_whitespace() && !ch.is_control())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    !plain.is_empty()
+        && !plain.starts_with('$')
+        && !["javascript:", "vbscript:", "data:"]
+            .iter()
+            .any(|scheme| plain.starts_with(scheme))
+}
+
+/// Whether `c` is shown now: neither it nor what it is in is hidden or in a
+/// case not shown.
+fn shown_now(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let doc = r.doc;
+    let gates: Vec<_> = doc.gates_around(c).collect();
+    gates.into_iter().all(|gate| r.cell(gate) == 1.0)
+        && std::iter::successors(Some(c), |&p| doc.parent(p))
+            .all(|p| !super::read::hidden_by_hide(r, p))
+}
+
 /// The element a ref's `to` names: the component the core resolved where
 /// the ref is written (#2947); none for a web address, or a reference
-/// that names nothing.
+/// that names nothing or what isn't shown, which it leads to again once it
+/// is (ref.link, #5973).
 fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let to = r.doc.attr_text(c, "to");
     // A link to another activity, `doenet:<id>` and what follows it (a
@@ -933,15 +956,25 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .and_then(|t| t.strip_prefix("doenet:"))
         .map(|rest| rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len())))
         .map(|(id, postfix)| (id.to_string(), postfix.to_string()));
-    // A web address, or a fragment of this page (`#n`), which the current
-    // core sends as written.
+    let target = r.doc.components.link_target(c);
+    let shown = (r.doc.components.link_targets(c)).find(|&t| shown_now(r, t));
+    // Any other address as written, as the current core sends it: a web
+    // address, a mail or telephone one, one relative to the page, or a
+    // fragment of it (`#n`).
     let url = to
-        .filter(|t| t.starts_with("http:") || t.starts_with("https:") || t.starts_with('#'))
+        .filter(|t| target.is_none() && activity.is_none() && is_address(t))
         .map_or(Value::Null, Value::from);
-    let target = r
-        .doc
-        .components
-        .link_target(c)
+    // The iteration a name is alone in leads to it too, by its own address,
+    // and one that several cases hold has one address.
+    let several = r.doc.components.link_targets(c).nth(1).is_some();
+    let address = shown.and_then(|t| {
+        let url = r.text(c, "url");
+        let own = r.html_id(t)?;
+        let after = own.strip_prefix(url.strip_prefix('#')?);
+        let alone = after.and_then(|s| s.strip_prefix('.')) == r.doc.name(t);
+        (several || alone && r.doc.name(t).is_some()).then(|| url[1..].to_string())
+    });
+    let target = shown
         .and_then(|t| r.id_of(t))
         .map_or(Value::Null, Value::from);
     let mut out = props([
@@ -955,7 +988,12 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             "createButton",
             super::graph::flag_or(r.doc, c, "createButton", false).into(),
         ),
+        // A button that is disabled can't be pressed; a link stays one.
+        ("disabled", (r.kept_prop(c, "disabled") == Some(1.0)).into()),
     ]);
+    if let Some(address) = address {
+        out.insert("targetRendererId".into(), address.into());
+    }
     if let Some((id, postfix)) = activity {
         out.insert("activityId".into(), id.into());
         out.insert("activityUrlPostfix".into(), postfix.into());

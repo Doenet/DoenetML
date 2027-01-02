@@ -918,11 +918,14 @@ pub(super) fn plan_draws_with(
     });
     if let Some(live) = live {
         wiring.set_live(live);
-        // More samples than it holds, and it is compiled to hold them, or
-        // the change that asked for them is refused.
-        if on.resample.is_some() {
-            wiring.caps(live, n, MAX_SAMPLES);
-        }
+        // More values than it holds, and it is compiled to hold them, or
+        // the change that asked for them (of a selection, by one more
+        // iteration around it) is refused.
+        let most = match on.resample {
+            Some(_) => MAX_SAMPLES,
+            None => DRAWS_AT_ONCE,
+        };
+        wiring.caps(live, n, most);
     }
     if let Some(draw) = draw {
         let mut inputs = inputs.clone();

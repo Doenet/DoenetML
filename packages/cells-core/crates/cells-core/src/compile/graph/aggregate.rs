@@ -37,6 +37,10 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
+            // A document in the document (#5574).
+            if c != root && self.component_type(c).plays(Role::Root) {
+                self.credit(c);
+            }
             if let Some(Scored::Aggregates { .. }) = self.component_type(c).scored() {
                 if self.aggregates_scores(c).ever() {
                     self.credit(c);
@@ -129,6 +133,27 @@ impl<'c> Stamp<'c> {
             // Which one a build places: a value of the place's scope.
             let which = self.value(pt, Def::Const(Known::of(0.0)));
             self.g.scope_leaves.insert(which, ScopeLeaf::Varies);
+            // As the grid's formulas read it: computed in the source, where
+            // it is a cell an extend shares (#4026).
+            let seen = self.slot(p, sheet.place_sheet_text);
+            if matches!(
+                self.plan_props(p)
+                    .and_then(|props| props.get(sheet.place_sheet_text)),
+                Some(Source::Flow(Flow::Aggregate(_)))
+            ) {
+                let text = self.slot(p, sheet.place_text);
+                let source = self
+                    .source_box(c, sheet.grid)
+                    .map(|b| self.slot(b, sheet.place_evaluated));
+                let def = match source {
+                    None => Def::Alias(text),
+                    Some(theirs) => Def::op(
+                        GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { n: 2 })),
+                        vec![which, text, theirs],
+                    ),
+                };
+                self.set(seen, def);
+            }
             let mut inputs = vec![self.slot(p, sheet.place_typed)];
             inputs.extend(cells);
             // A choose reads at most so many: chooses of chooses past it.
@@ -196,7 +221,7 @@ impl<'c> Stamp<'c> {
                     Collection::Gathered => self
                         .collected
                         .get(&(t, e))
-                        .map(|(copies, _)| copies.clone())
+                        .map(|gathered| gathered.copies.clone())
                         .unwrap_or_default(),
                     _ => match self.c.plans.templates[t.index()].row(e).body {
                         // A function iterates': its item. A repeat's: the
@@ -213,7 +238,16 @@ impl<'c> Stamp<'c> {
                 };
                 // The one stamped iteration's components: an entry's worth.
                 let per = crate::limits::byte(items.len());
+                let gated = !products && items.iter().any(|&k| self.shown_gate(k).is_some());
+                if gated && let [s, ..] = inputs[..] {
+                    inputs = vec![self.constant(1.0), s, s];
+                }
                 for item in items {
+                    if gated {
+                        let shown = self.shown_gate(item);
+                        let shown = shown.unwrap_or_else(|| self.constant(1.0));
+                        inputs.push(shown);
+                    }
                     // A conditional, as the case it shows (#3822).
                     let item = self.case_stand_in(item).unwrap_or(item);
                     let ty = self.component_type(item);
@@ -271,6 +305,8 @@ impl<'c> Stamp<'c> {
                 self.g.counted.push(s);
                 let kind = if products {
                     SymKind::ListOfProducts { per }
+                } else if gated {
+                    SymKind::ListOfShown
                 } else {
                     SymKind::ListOfMath
                 };
@@ -463,6 +499,21 @@ impl<'c> Stamp<'c> {
         Some(Comp::Elem(cols, ElemId::from_index(0)))
     }
 
+    /// The place of the grid of the spreadsheet `c` extends, if it extends
+    /// one.
+    fn source_box(&self, c: Comp, grid: ComponentType) -> Option<Comp> {
+        let mut at = c;
+        for _ in 0..64 {
+            let Comp::Elem(t, e) = at else { return None };
+            at = *self.extends.get(&(t, e))?;
+            let found = (self.children(at).into_iter()).find(|&k| self.component_type(k) == grid);
+            if let Some(Comp::Elem(gt, ge)) = found {
+                return self.grid_box(gt, ge);
+            }
+        }
+        None
+    }
+
     /// How many repeats' iterations enclose template `t`.
     fn repeats_around(&self, mut t: TemplateId) -> usize {
         let mut n = 0;
@@ -482,7 +533,9 @@ impl<'c> Stamp<'c> {
     /// from.
     fn follows_counts(&self, c: Comp) -> bool {
         let Comp::Elem(t, e) = c else { return false };
-        self.collected.get(&(t, e)).is_some_and(|(_, f)| *f)
+        self.collected
+            .get(&(t, e))
+            .is_some_and(|gathered| gathered.follows)
     }
 
     /// Whether `c` is a load-time choice (a `<select>`), whose picks a

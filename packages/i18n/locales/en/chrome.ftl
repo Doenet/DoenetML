@@ -369,6 +369,15 @@ core-start-failed-busy-retry = This document could not be started. Several docum
 # the same code fails the same way. The cause follows this sentence.
 core-start-failed-document = This document could not be built. There is a problem in the document itself, so reloading will not help.
 
+# Shown when a file the viewer needs, such as its WebAssembly, could not be
+# loaded from where the page serves it. Which file, and why, follows in
+# parentheses, untranslated.
+core-start-missing-file = This document could not be started, because a file it needs could not be loaded. Please reload the page.
+
+# Shown while a file the viewer needs takes more than a few seconds to
+# download, in the place the document will appear.
+document-still-loading = This document is still loading. On a slow connection, this can take a few minutes.
+
 # Shown in place of a document that was working until something the reader
 # did created a circular dependency in it, which stops the document. It says
 # nothing about reloading: a reload starts the document again, but the same
@@ -406,6 +415,25 @@ saved-state-held = Your saved work is being kept, so nothing you do here is save
 # Label of the button beside `saved-state-held`. Pressing it gives up the saved
 # work for good: the document on screen is saved in its place from then on.
 saved-state-replace = Replace saved work with this
+
+# The message shown when the host has not answered for 5 seconds with the
+# reader's saved work (#5943). Until it does, the document can be read but
+# not changed. `saved-work-waiting` is the lead-in, in bold;
+# `saved-work-wait-or-start` follows it.
+saved-work-waiting = Your saved work hasn't loaded yet.
+saved-work-wait-or-start = You can keep waiting, or start without it.
+
+# Follows `saved-state-unavailable` in the same message when the host has
+# answered, with work saved before the activity was changed.
+saved-work-other-version = It belongs to another version of this activity.
+
+# Follows either where the viewer saves the work, and so would replace what was
+# saved before.
+saved-work-may-be-replaced = If you start now, your earlier work may be replaced.
+
+# Label of the button after these. Pressing it starts the document afresh;
+# saved work that arrives later is ignored.
+saved-work-start-without = Start without saved work
 
 ## Parsons problems — `<parsons>`, where blocks are dragged into order.
 
