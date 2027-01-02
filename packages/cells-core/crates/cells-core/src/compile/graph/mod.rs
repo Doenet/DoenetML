@@ -1563,10 +1563,9 @@ impl<'c> Stamp<'c> {
             if self.component_type(c).plays(Role::Refused) {
                 continue;
             }
-            let node = plans.templates[t.index()].row(e).node;
             for op in self.component_type(c).echoed_settings() {
-                if let Some(&port) = plans.echoes.get(&(node, op)) {
-                    let echo = self.g.port(t, e, port.index());
+                if let Some(port) = plans.echo_port(t, e, op) {
+                    let echo = self.g.port(t, e, port);
                     if !matches!(self.g.defs[echo.index()], Def::Const(_)) {
                         self.g.view_reads.push(echo);
                     }
@@ -1577,9 +1576,9 @@ impl<'c> Stamp<'c> {
             // drawn or not (`Document::attr_through`).
             for (op, row) in crate::components::derived::echoes_of(ty) {
                 if plans.gives_setting(row.name)
-                    && let Some(&port) = plans.echoes.get(&(node, op))
+                    && let Some(port) = plans.echo_port(t, e, op)
                 {
-                    let echo = self.g.port(t, e, port.index());
+                    let echo = self.g.port(t, e, port);
                     self.g.view_reads.push(echo);
                 }
             }

@@ -1217,9 +1217,8 @@ impl<'c> Builder<'c> {
             _ if depth > 64 => return Ok(None),
             Resolved::Chosen { index, items } => (index, items),
             Resolved::Comp(c) => {
-                let node = self.components.dast_node[c.index()];
-                if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
-                    return Ok(Some(self.slot(c, port.index())));
+                if let Some(port) = self.slots().echo_port(c, op) {
+                    return Ok(Some(self.slot(c, port)));
                 }
                 match self.stand_in_index.get(&c) {
                     Some(&index) => {
@@ -1238,14 +1237,6 @@ impl<'c> Builder<'c> {
                             CompIdx::NONE => self.written_extend_referent(c),
                             r => Some(r),
                         };
-                        // A clone in a copied container holds its original's
-                        // ports, its echo too, read by its own references
-                        // (#4419).
-                        if let Some(r) = next
-                            && let Some(port) = self.clone_echo_port(c, r, op)
-                        {
-                            return Ok(Some(self.slot(c, port)));
-                        }
                         return match next {
                             Some(r) => {
                                 self.echo_slot(Resolved::Comp(r), op, plan, scope, depth + 1)
@@ -1272,30 +1263,6 @@ impl<'c> Builder<'c> {
             .map(|s| s.unwrap_or_else(|| self.echo_default(op)))
             .collect();
         Ok(Some(self.choose_over(index, &each, false, scope)))
-    }
-
-    /// The port of echo row `op` that `c`, a clone of `r` in a copied
-    /// container, holds as `r` does, planned alike.
-    fn clone_echo_port(&self, c: CompIdx, r: CompIdx, op: u8) -> Option<usize> {
-        let plans = self.compiled.plans;
-        let row_of = |x: CompIdx| {
-            let i = *self.comp_instance.get(x.index())?;
-            if i == InstanceId::NONE {
-                return None;
-            }
-            let inst = self.instances.get(i.index())?;
-            let tpl = &plans.templates[inst.template.index()];
-            Some((tpl.row(inst.elem), tpl.plan(inst.elem).props.len()))
-        };
-        let ((row, n), (_, rn)) = (row_of(c)?, row_of(r)?);
-        if !row.cloned || !row.copy.unlinked() || n != rn {
-            return None;
-        }
-        let port = plans
-            .echoes
-            .get(&(self.components.dast_node[r.index()], op))?
-            .index();
-        (port < n).then_some(port)
     }
 
     /// Echo row `op`'s default.
@@ -1887,10 +1854,20 @@ impl Builder<'_> {
             at = Some(self.components.parent[p.index()]).filter(|q| *q != CompIdx::NONE);
         }
         let dast = self.compiled.dast;
+        // It, and what it is made from: of a clone in a copied container,
+        // what its plan says.
+        let mut made_from = vec![c];
+        while made_from.len() < 64 {
+            let r = made_from[made_from.len() - 1];
+            let next = match self.components.referent[r.index()] {
+                CompIdx::NONE => self.written_extend_referent(r),
+                r => Some(r),
+            };
+            let Some(next) = next else { break };
+            made_from.push(next);
+        }
         let over = overrides(|name| {
-            let mut k = Some(c);
-            for _ in 0..64 {
-                let r = k?;
+            for &r in &made_from {
                 let node = self.components.dast_node[r.index()];
                 let ty = self.components.component_type[r.index()];
                 if node != NodeId::NONE
@@ -1906,7 +1883,6 @@ impl Builder<'_> {
                     }
                     return Some(text);
                 }
-                k = Some(self.components.referent[r.index()]).filter(|x| *x != CompIdx::NONE);
             }
             None
         });

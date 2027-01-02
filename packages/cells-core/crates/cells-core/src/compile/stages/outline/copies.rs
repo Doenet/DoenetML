@@ -3089,9 +3089,12 @@ impl Outlining<'_> {
             None => self.reference_to_original(ft, target, path),
         };
         self.settled.copied_extends.insert((t, ne), (ft, c));
+        let source = self.source_node(ft, c);
         let el = &mut self.outlined_mut(t).elems[ne.index()];
         el.extend = Some(ep);
         el.copy = copy;
+        // What it writes over that is its original's.
+        el.set_source(source);
         record_read(&mut self.work.reads, t, ne, ep);
     }
 

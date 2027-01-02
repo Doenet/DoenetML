@@ -823,6 +823,40 @@ impl Expanded<'_> {
 /// The slots as expand laid them out: what a slot is called, and the template
 /// slot of an element's, which a port's attributes and saved state are keyed by.
 impl Slots<'_> {
+    /// The port of echo row `op` that `comp` holds
+    /// ([`Plans::echo_port`](crate::compile::ir::compiled::Plans::echo_port)).
+    pub(in crate::build) fn echo_port(&self, comp: CompIdx, op: u8) -> Option<usize> {
+        let plans = self.compiled.plans;
+        match self.components.dast_node[comp.index()] {
+            NodeId::NONE => {
+                let i = *self.comp_instance.get(comp.index())?;
+                if i.is_none() {
+                    return None;
+                }
+                let inst = self.instances[i.index()];
+                plans.echo_port(inst.template, inst.elem, op)
+            }
+            node => plans.echoes.get(&(node, op)).map(|p| p.index()),
+        }
+    }
+
+    /// The style values `comp` gives by a reference, each with its slot; of
+    /// one that has the ports its plan gives it.
+    pub(in crate::build) fn overrides(&self, comp: CompIdx) -> impl Iterator<Item = (u8, SlotId)> {
+        let plans = self.compiled.plans;
+        let of = match self.components.dast_node[comp.index()] {
+            NodeId::NONE => (self.comp_instance.get(comp.index()))
+                .filter(|i| !i.is_none())
+                .map_or(&[][..], |i| {
+                    let inst = self.instances[i.index()];
+                    plans.overrides_of(inst.template, inst.elem)
+                }),
+            node => (plans.style_overrides.get(&node)).map_or(&[][..], Vec::as_slice),
+        };
+        of.iter()
+            .filter_map(move |&(k, port)| Some((k, self.hidden_slot(comp, port.index())?)))
+    }
+
     /// The slot of port `pi` of `comp`: the build's elided slot for an
     /// elided port, else its slot at `pi` less the elided ports before it
     /// (ADR 0123).

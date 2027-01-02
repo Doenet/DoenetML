@@ -1656,10 +1656,9 @@ impl<'c> Stamp<'c> {
         }) else {
             return self.echo_default(op);
         };
-        let row = self.c.plans.templates[t.index()].row(e);
-        let (node, extend) = (row.node, row.extend);
-        if let Some(&port) = self.c.plans.echoes.get(&(node, op)) {
-            return self.slot(c, port.index());
+        let extend = self.c.plans.templates[t.index()].row(e).extend;
+        if let Some(port) = self.c.plans.echo_port(t, e, op) {
+            return self.slot(c, port);
         }
         match extend {
             Some(p) if depth < 64 => {
@@ -1673,35 +1672,10 @@ impl<'c> Stamp<'c> {
                 {
                     return self.echo_default(op);
                 }
-                // A clone in a copied container holds its original's
-                // ports, its echo too, read by its own references (#4419).
-                if row.cloned
-                    && row.copy.unlinked()
-                    && let At::Comp(Comp::Elem(rt, re)) = referent
-                    && let Some(port) = self.clone_echo_port(t, e, (rt, re), op)
-                {
-                    return self.slot(c, port);
-                }
                 self.echo_node(referent, t, op, depth + 1)
             }
             _ => self.echo_default(op),
         }
-    }
-
-    /// The port of echo row `op` that clone `e` of template `t` holds as
-    /// its original `(rt, re)` does, planned alike.
-    fn clone_echo_port(
-        &self,
-        t: TemplateId,
-        e: ElemId,
-        (rt, re): (TemplateId, ElemId),
-        op: u8,
-    ) -> Option<usize> {
-        let plans = &self.c.plans;
-        let original = plans.templates[rt.index()].row(re).node;
-        let port = plans.echoes.get(&(original, op))?.index();
-        let n = |t: TemplateId, e: ElemId| plans.templates[t.index()].plan(e).props.len();
-        (port < n(t, e) && n(t, e) == n(rt, re)).then_some(port)
     }
 
     /// Echo row `op`'s default, a constant.

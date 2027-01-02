@@ -1907,7 +1907,7 @@ impl Outlining<'_> {
                 .collect();
             if found.is_empty() {
                 if !std::mem::take(&mut wait) {
-                    return;
+                    break;
                 }
                 continue;
             }
@@ -1915,6 +1915,19 @@ impl Outlining<'_> {
             let points = found.iter().filter(|(_, k)| *k == ValueKind::Point);
             self.settled.point_orders.extend(points.map(|(at, _)| *at));
             self.settled.order_kinds.extend(found);
+        }
+        // One in a copied container lists what its original does.
+        #[allow(clippy::iter_over_hash_type, reason = "each is kept by its own key")]
+        for &(t, e) in self.work.clones.of.keys() {
+            if self.outlined(t).elems[e.index()]
+                .component_type
+                .lists_its_operands()
+                && let Some(((wt, w), _)) = self.work.clones.origin(t, e)
+                && let Some(kind) = (self.rd().record_order_kind(wt, w))
+                    .or_else(|| self.settled.order_kinds.get(&(wt, w)).copied())
+            {
+                self.settled.order_kinds.entry((t, e)).or_insert(kind);
+            }
         }
     }
 

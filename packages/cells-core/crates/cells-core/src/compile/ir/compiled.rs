@@ -97,12 +97,16 @@ pub(crate) struct Plans {
     /// ports holding them; and each read row's default (ADR 0124, 0127):
     /// see [`crate::compile::ir::planned::Planned::echoes`].
     pub(crate) echoes: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
+    /// See [`crate::compile::ir::planned::Planned::clone_echoes`].
+    pub(crate) clone_echoes: HashMap<(TemplateId, ElemId, u8), crate::compile::ir::Port>,
     pub(crate) echo_defaults: HashMap<u8, f64>,
     /// See [`crate::compile::ir::planned::Planned::value_defaults`].
     pub(crate) value_defaults: HashMap<(ComponentType, &'static str), f64>,
     /// The style overrides elements write as a reference, by DAST node and
     /// key: see [`crate::compile::ir::planned::Planned::style_overrides`].
     pub(crate) style_overrides: HashMap<crate::dast::NodeId, Vec<(u8, crate::compile::ir::Port)>>,
+    /// See [`crate::compile::ir::planned::Planned::clone_overrides`].
+    pub(crate) clone_overrides: HashMap<(TemplateId, ElemId), Vec<(u8, crate::compile::ir::Port)>>,
     /// The settings the view reads from the props that hold them, by node
     /// ([`given_settings`](crate::components::derived::given_settings)).
     pub(crate) given_settings: Arc<[(crate::dast::NodeId, &'static str)]>,
@@ -272,6 +276,30 @@ pub(crate) struct StyleZero {
 }
 
 impl Plans {
+    /// The port of echo row `op` that element `e` of `t` holds: what it
+    /// writes, or what the original of a container copy's clone does.
+    pub(crate) fn echo_port(&self, t: TemplateId, e: ElemId, op: u8) -> Option<usize> {
+        let port = match self.templates[t.index()].row(e).node {
+            crate::dast::NodeId::NONE => self.clone_echoes.get(&(t, e, op)),
+            node => self.echoes.get(&(node, op)),
+        };
+        port.map(|p| p.index())
+    }
+
+    /// The style values element `e` of `t` gives by a reference, each with
+    /// its port, as [`Self::echo_port`] has its echoes.
+    pub(crate) fn overrides_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &[(u8, crate::compile::ir::Port)] {
+        match self.templates[t.index()].row(e).node {
+            crate::dast::NodeId::NONE => self.clone_overrides.get(&(t, e)),
+            node => self.style_overrides.get(&node),
+        }
+        .map_or(&[], Vec::as_slice)
+    }
+
     /// Whether the document has a graph.
     pub(crate) fn hold_a_graph(&self) -> bool {
         (self.templates.iter())

@@ -260,7 +260,11 @@ impl<'a> Planning<'a> {
         let row = self.rd.own_row(t, e);
         let (op, _) = crate::components::derived::echoes_of(row.component_type)
             .find(|(_, d)| d.name == "positionFromAnchor")?;
-        self.planned.echoes.get(&(row.node, op)).copied()
+        match row.node {
+            NodeId::NONE => self.planned.clone_echoes.get(&(t, e, op)),
+            node => self.planned.echoes.get(&(node, op)),
+        }
+        .copied()
     }
 
     /// Adds to `spares`, what `fixLocation` spares of element `e`, the
@@ -375,6 +379,25 @@ impl<'a> Planning<'a> {
             // An attribute that is the element's own and does not hold it
             // is not looked up, so the unread check refuses it (ADR 0021).
             if !holds {
+                continue;
+            }
+            // One the original of a clone writes is as it is planned there
+            // (INHERITANCE-1.7).
+            if again
+                && let Some((ot, oe)) = self.holding_of
+                && let node = self.rd.own_row(ot, oe).attr_node(self.rd.dast, row.name)
+                && node != NodeId::NONE
+                && self.rd.dast.attr(node, row.name).is_some()
+                && let Some(pi) = (component_type.prop_index(row.name)).filter(|&pi| pi < n_props)
+            {
+                let planned = &self.tables[t.index()].plans[e.index()].props[pi];
+                let flag = match planned {
+                    f if is_constant(f, 0.0) => continue,
+                    f if is_constant(f, 1.0) => HoldFlag::Always,
+                    _ => HoldFlag::Own(Port::table(pi)),
+                };
+                let spares = self.all_but_bounds(t, e);
+                by.push(HoldBy { flag, spares });
                 continue;
             }
             let flag = match self.rd.nearest_attr(t, e, row.name, row.inherited) {

@@ -2395,6 +2395,9 @@ impl Compiler {
                 }
             }
         }
+        let live = |t: TemplateId, e: ElemId| !tables[t.index()].is_box(e);
+        planned.clone_overrides.retain(|&(t, e), _| live(t, e));
+        planned.clone_echoes.retain(|&(t, e, _), _| live(t, e));
         boxes.enter(Stage::Seal);
         let (sealed, choice_seals, keys, leaf_shapes) =
             stages::seal::seal(dast, &settled, &ar, &tables, &planned.given)?;
@@ -2456,9 +2459,11 @@ impl Compiler {
             uncounted: uncounted.nodes,
             live_needs,
             echoes: std::mem::take(&mut planned.echoes),
+            clone_echoes: std::mem::take(&mut planned.clone_echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             value_defaults: std::mem::take(&mut planned.value_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
+            clone_overrides: std::mem::take(&mut planned.clone_overrides),
             given_settings: given_settings.into(),
             container_settings: Arc::new(std::mem::take(&mut planned.container_settings)),
             templates: (templates.into_iter().zip(tables).zip(sealed))

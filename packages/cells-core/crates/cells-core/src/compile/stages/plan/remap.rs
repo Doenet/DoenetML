@@ -906,6 +906,9 @@ impl Planning<'_> {
             self.planned.paths.len(),
             self.ar.warnings.len(),
         );
+        // Its echoes' ports are the clone's, as what is planned here is.
+        let echoes = std::mem::take(&mut self.planned.echoes);
+        let overrides = std::mem::take(&mut self.planned.style_overrides);
         let outer = self.placing.replace(Placing {
             original: (wt, w),
             clone: (t, ne),
@@ -929,13 +932,15 @@ impl Planning<'_> {
         // answer's clone planned.
         for &x in &under[1..] {
             let row = self.rd.own_row(wt, x);
-            if r.is_ok()
-                && row.node != NodeId::NONE
-                && row.planned_as.def().flags.owned
-                && self.tables[wt.index()].plans[x.index()].props.is_empty()
-                && remap
-                    .elem(&mut self.ar, x)
-                    .is_none_or(|y| self.tables[t.index()].plans[y.index()].props.is_empty())
+            if r.is_err() || row.node == NodeId::NONE || !row.planned_as.def().flags.owned {
+                continue;
+            }
+            if !self.tables[wt.index()].plans[x.index()].props.is_empty() {
+                // One its owner planned: the settings it writes, read back.
+                r = self.plan_display(wt, x);
+            } else if remap
+                .elem(&mut self.ar, x)
+                .is_none_or(|y| self.tables[t.index()].plans[y.index()].props.is_empty())
             {
                 r = self.plan_elem_body(wt, x);
             }
@@ -956,6 +961,8 @@ impl Planning<'_> {
                 None => self.planned.given.remove(&(wt, x)),
             })
             .collect();
+        let echoes = std::mem::replace(&mut self.planned.echoes, echoes);
+        let mut overrides = std::mem::replace(&mut self.planned.style_overrides, overrides);
         let shares = self.planned.shares.split_off(n_shares);
         let reads = self.planned.reads.split_off(n_reads);
         let paths = self.planned.paths.split_off(n_paths);
@@ -1023,6 +1030,24 @@ impl Planning<'_> {
                 if let Err(error) = self.plan_style_number(t, to) {
                     self.box_in_place(t, to, error);
                 }
+            }
+        }
+        #[allow(clippy::iter_over_hash_type, reason = "each is kept by its own key")]
+        for (&(node, op), &port) in &echoes {
+            for &x in under
+                .iter()
+                .filter(|&&x| self.rd.own_row(wt, x).node == node)
+            {
+                if let Some(&to) = clone_of.get(&x) {
+                    self.planned.clone_echoes.insert((t, to, op), port);
+                }
+            }
+        }
+        for &x in &under {
+            if let Some(&to) = clone_of.get(&x)
+                && let Some(own) = overrides.remove(&self.rd.own_row(wt, x).node)
+            {
+                self.planned.clone_overrides.insert((t, to), own);
             }
         }
         for &x in &under {

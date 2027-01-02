@@ -735,24 +735,19 @@ impl Emit<'_> {
         self.x.components.prop_cells = prop_cells;
         // The echoes planned in ports of no table, which the view reads
         // by component (ADR 0124).
-        let echoes = &self.x.compiled.plans.echoes;
-        if !echoes.is_empty() {
-            let nodes: crate::fx::HashSet<NodeId> = echoes.keys().map(|&(n, _)| n).collect();
+        let plans = self.x.compiled.plans;
+        if !plans.echoes.is_empty() || !plans.clone_echoes.is_empty() {
             let slots = self.x.slots();
             let mut echo_cells = crate::fx::HashMap::default();
             for c in CompIdx::below(n_comps) {
-                let node = self.x.components.dast_node[c.index()];
-                if !nodes.contains(&node) {
-                    continue;
-                }
                 let ty = self.x.components.component_type[c.index()];
                 // One boxed after it was planned has none of its ports.
                 if ty.plays(crate::components::Role::Refused) {
                     continue;
                 }
                 for (op, _) in crate::components::derived::echoes_of(ty) {
-                    if let Some(&port) = echoes.get(&(node, op)) {
-                        let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                    if let Some(port) = slots.echo_port(c, op) {
+                        let cell = slot_to_cell[slots.slot(c, port).index()];
                         echo_cells.insert((c, op), cell);
                     }
                 }
@@ -790,17 +785,14 @@ impl Emit<'_> {
             });
         // The style overrides written as a reference, which the document
         // reads by component (#3010).
-        let overrides = &self.x.compiled.plans.style_overrides;
-        if !overrides.is_empty() {
+        let plans = self.x.compiled.plans;
+        if !plans.style_overrides.is_empty() || !plans.clone_overrides.is_empty() {
             let slots = self.x.slots();
             let mut style_cells = crate::fx::HashMap::default();
             let mut scope_cells = std::collections::BTreeMap::new();
             for c in CompIdx::below(n_comps) {
                 let node = self.x.components.dast_node[c.index()];
-                for &(k, port) in overrides.get(&node).into_iter().flatten() {
-                    let Some(s) = slots.hidden_slot(c, port.index()) else {
-                        continue;
-                    };
+                for (k, s) in slots.overrides(c) {
                     let cell = slot_to_cell[s.index()];
                     if crate::style::is_scope_setting(k) {
                         // One of several copies: they share the values.

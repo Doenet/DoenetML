@@ -6,27 +6,35 @@ use cells_core::Document;
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use serde_json::Value;
+mod common;
+use common::type_into;
+
+/// What [`drawn`] gives of what `id` holds.
+fn walk(tree: &Value, id: &str, ty: &str, props: &[&str], out: &mut Vec<Vec<Value>>) {
+    let e = &tree["elements"][id];
+    if e["type"] == ty {
+        out.push(
+            (props.iter())
+                .map(|p| e["properties"].pointer(p).cloned().unwrap_or_default())
+                .collect(),
+        );
+    }
+    for c in e["children"].as_array().into_iter().flatten() {
+        if c.is_number() {
+            walk(tree, &c.to_string(), ty, props, out);
+        }
+    }
+}
 
 /// `props` of every element of type `ty` that `src` draws, in order.
 fn drawn(src: &str, ty: &str, props: &[&str]) -> Vec<Vec<Value>> {
-    fn walk(tree: &Value, id: &str, ty: &str, props: &[&str], out: &mut Vec<Vec<Value>>) {
-        let e = &tree["elements"][id];
-        if e["type"] == ty {
-            out.push(
-                (props.iter())
-                    .map(|p| e["properties"].pointer(p).cloned().unwrap_or_default())
-                    .collect(),
-            );
-        }
-        for c in e["children"].as_array().into_iter().flatten() {
-            if c.is_number() {
-                walk(tree, &c.to_string(), ty, props, out);
-            }
-        }
-    }
-    let doc = load(src).unwrap();
-    let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
-    let tree = serde_json::to_value(view.tree(&doc)).unwrap();
+    drawn_in(&load(src).unwrap(), ty, props)
+}
+
+/// [`drawn`], of `doc` as it is.
+fn drawn_in(doc: &Document, ty: &str, props: &[&str]) -> Vec<Vec<Value>> {
+    let mut view = View::new(doc, DisplayFlags::default(), Default::default());
+    let tree = serde_json::to_value(view.tree(doc)).unwrap();
     let mut out = Vec::new();
     walk(&tree, "0", ty, props, &mut out);
     out
@@ -250,4 +258,56 @@ fn a_list_in_a_case_holds_an_entry_of_a_sort_of_components() {
     )
     .unwrap();
     assert_eq!(shown(&doc, "p"), "\\text{N} Nitrogen");
+}
+
+/// What an element writes is read back from its copy, though its owner plans
+/// it (an award), or it is made of another (COPIES-1.1).
+#[test]
+fn what_it_writes_is_read_back() {
+    for (body, want) in [
+        (
+            r#"<answer><award name="a" symbolicEquality matchPartial>x</award></answer>
+            <p>$a.symbolicEquality $a.matchPartial $a.matchBlanks</p>"#,
+            vec![true, true, false],
+        ),
+        (
+            r#"<answer name="a">x</answer><answer name="b" extend="$a" disabled/>
+            <p>$a.disabled $b.disabled</p>"#,
+            vec![false, true],
+        ),
+        (
+            r#"<graph name="a" fixAxes/><graph name="b" copy="$a" fixAxes="false"/>
+            <p>$a.fixAxes $b.fixAxes</p>"#,
+            vec![true, false],
+        ),
+        (
+            r#"<p><tally name="a"><boolean>true</boolean><boolean>false</boolean></tally>
+            $a.categories[1] $a.categories[2]</p>"#,
+            vec![false, true],
+        ),
+    ] {
+        let shown = original_and_copy(body, "boolean", &["/value"]);
+        let want: Vec<_> = want.into_iter().map(|v| vec![Value::from(v)]).collect();
+        assert_eq!(shown, want, "{body}");
+    }
+    let words = original_and_copy(
+        r#"<graph><lineSegment name="a" lineWidth="1" lineStyle="dashed"/></graph>
+        <p>$a.styleDescription</p>"#,
+        "text",
+        &["/value"],
+    );
+    assert_eq!(words, [["thin dashed blue"]]);
+}
+
+/// A setting read from a value follows the one copied with it.
+#[test]
+fn a_setting_read_from_a_value_is_each_one_s_own() {
+    let src = r#"<group name="g"><mathInput name="n" prefill="3"/><graph>
+        <line lineWidth="$n"/><text draggable="$n > 2">a</text></graph></group><group copy="$g"/>"#;
+    let mut d = load(src).unwrap();
+    type_into(&mut d, "n", "1");
+    let widths = drawn_in(&d, "line", &["/selectedStyle/lineWidth"]);
+    assert_eq!(widths, [[1.0], [3.0]]);
+    let drags = drawn_in(&d, "text", &["/draggable"]);
+    assert_eq!(drags, [[false], [true]]);
 }
