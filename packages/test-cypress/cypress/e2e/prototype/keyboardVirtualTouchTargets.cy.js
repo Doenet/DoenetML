@@ -228,6 +228,33 @@ describe(
             });
         });
 
+        it("scrolls the tapped math input above the tray, at the end of the page too", () => {
+            cy.viewport(390, 740);
+            emulateTouchDevice(true);
+            cy.get("#testRunner_toggleControls").should("exist");
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        doenetML: `<lorem generateParagraphs="4" /><p><mathInput name="mi" /></p><p><mathInput name="mi2" /></p>`,
+                    },
+                    "*",
+                );
+            });
+            for (const id of ["mi", "mi2"]) {
+                cy.get(`#${id} .mq-editable-field`).click();
+                cy.get(".open-keyboard-button").should(($tab) => {
+                    const field = $tab[0].ownerDocument
+                        .querySelector(`#${id} .mq-editable-field`)
+                        .getBoundingClientRect();
+                    expect(field.top, "input's top").to.be.at.least(0);
+                    expect(field.bottom, "input's bottom").to.be.at.most(
+                        $tab[0].getBoundingClientRect().top,
+                    );
+                });
+                cy.get("#virtual-keyboard-tray.open").should("exist");
+            }
+        });
+
         it("keeps the open/close tab on screen when the tray fills a short viewport", () => {
             // The tab hangs its own height above the tray, so the tray's
             // `max-height` has to leave that much clear. A short viewport is the
