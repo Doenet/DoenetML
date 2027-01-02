@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, ReactNode } from "react";
+import { EdgeScroll } from "./_edge-scroll";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faCircleExclamation,
@@ -78,7 +79,12 @@ type PointerTracking = {
     pointerId: number;
     startX: number;
     startY: number;
+    /** Where it is now. */
+    x: number;
+    y: number;
     dragging: boolean;
+    /** Once it drags: what scrolls the page at its edges. */
+    edgeScroll?: EdgeScroll;
 };
 
 /** Elements inside a card that own their pointer interaction. */
@@ -256,6 +262,9 @@ export const Matching: BasicComponent<MatchingData> = ({
             }
         }
     });
+
+    // A drag scrolls the page no more once this is gone.
+    useEffect(() => () => pointerRef.current?.edgeScroll?.stop(), []);
 
     // Escape abandons a drag wherever focus is.
     useEffect(() => {
@@ -501,6 +510,7 @@ export const Matching: BasicComponent<MatchingData> = ({
     }
 
     function cancelDrag() {
+        pointerRef.current?.edgeScroll?.stop();
         pointerRef.current = null;
         setDrag(null);
     }
@@ -918,6 +928,8 @@ export const Matching: BasicComponent<MatchingData> = ({
             pointerId: e.pointerId,
             startX: e.clientX,
             startY: e.clientY,
+            x: e.clientX,
+            y: e.clientY,
             dragging: false,
         };
         // A mouse or pen keeps sending moves to the card even when one lands
@@ -944,6 +956,8 @@ export const Matching: BasicComponent<MatchingData> = ({
         ) {
             return;
         }
+        tracking.x = e.clientX;
+        tracking.y = e.clientY;
         const dx = e.clientX - tracking.startX;
         const dy = e.clientY - tracking.startY;
         if (!tracking.dragging) {
@@ -954,6 +968,11 @@ export const Matching: BasicComponent<MatchingData> = ({
                 return;
             }
             tracking.dragging = true;
+            tracking.edgeScroll = new EdgeScroll(
+                e.currentTarget,
+                tracking.startY,
+                () => showDrag(tracking),
+            );
             if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) {
                 try {
                     e.currentTarget.setPointerCapture(e.pointerId);
@@ -963,11 +982,25 @@ export const Matching: BasicComponent<MatchingData> = ({
             }
         }
         e.preventDefault();
+        showDrag(tracking);
+        tracking.edgeScroll?.moveTo(e.clientY);
+    }
+
+    /** Draws the dragged item under the pointer, and what it is over. */
+    function showDrag({
+        premise,
+        x,
+        y,
+        startX,
+        startY,
+        edgeScroll,
+    }: PointerTracking) {
         setDrag({
             premise,
-            dx,
-            dy,
-            target: dropTargetAt(e.clientX, e.clientY, premise),
+            dx: x - startX,
+            // Its place in the page went up as the page scrolled down.
+            dy: y - startY + (edgeScroll?.scrolled ?? 0),
+            target: dropTargetAt(x, y, premise),
         });
     }
 
@@ -977,6 +1010,7 @@ export const Matching: BasicComponent<MatchingData> = ({
             return;
         }
         pointerRef.current = null;
+        tracking.edgeScroll?.stop();
         if (!tracking.dragging) {
             return;
         }
@@ -989,6 +1023,15 @@ export const Matching: BasicComponent<MatchingData> = ({
         const target = dropTargetAt(e.clientX, e.clientY, tracking.premise);
         if (target !== null) {
             dropOn(tracking.premise, target);
+        }
+    }
+
+    /** The card lost the pointer it had captured. A touch starts captured by
+     * what it lands on, the handle in the card, which loses it as the card
+     * captures it for the drag: that is no end of the drag. */
+    function onLostPointerCapture(e: React.PointerEvent<HTMLElement>) {
+        if (e.target === e.currentTarget) {
+            onPointerCancel(e);
         }
     }
 
@@ -1114,7 +1157,7 @@ export const Matching: BasicComponent<MatchingData> = ({
                 onPointerMove={(e) => onPointerMove(e, premise)}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerCancel}
-                onLostPointerCapture={onPointerCancel}
+                onLostPointerCapture={onLostPointerCapture}
                 onDragStart={(e) => e.preventDefault()}
             >
                 <div className="matching-card-row">
@@ -1444,7 +1487,7 @@ export const Matching: BasicComponent<MatchingData> = ({
                 onPointerMove={(e) => onPointerMove(e, card)}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerCancel}
-                onLostPointerCapture={onPointerCancel}
+                onLostPointerCapture={onLostPointerCapture}
                 onDragStart={(e) => e.preventDefault()}
             >
                 {interactive && (
