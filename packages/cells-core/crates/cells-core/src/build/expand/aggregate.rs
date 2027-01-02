@@ -305,7 +305,7 @@ impl<'c> Builder<'c> {
                     .into_iter()
                     .flat_map(|s| [s, s])
                     .collect();
-                let items = self.shown_child_comps(c);
+                let items = self.iterated(c);
                 // Where a conditional among them may show nothing, each
                 // after whether it is there (#5955).
                 let gated = !products && items.iter().any(|&k| self.shown_gate(k).is_some());
@@ -551,7 +551,7 @@ impl<'c> Builder<'c> {
             }
             let mut coords: Vec<SlotId> = Vec::new();
             let mut dims: Vec<SlotId> = Vec::new();
-            for item in self.shown_child_comps(c) {
+            for item in self.iterated(c) {
                 let ty = self.components.component_type[item.index()];
                 let xy = ty.default_sel().and_then(|sel| self.sel_slots(item, sel));
                 coords.extend(xy.into_iter().flatten());
@@ -714,6 +714,26 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn shown_child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
         let mut all = self.child_comps(c);
         all.retain(|&k| !self.uncounted(k));
+        all
+    }
+
+    /// Those of [`Self::shown_child_comps`] a repeat-like component's
+    /// iterations hold, as the template graph has them: not its own, a
+    /// `<label>` written in it, which has a default prop too (#4852).
+    fn iterated(&self, c: CompIdx) -> Vec<CompIdx> {
+        let of = |k: CompIdx| {
+            let i = self.comp_instance[k.index()];
+            (!i.is_none()).then(|| self.instances[i.index()].template)
+        };
+        let own = of(c).filter(|&t| {
+            let e = self.instances[self.comp_instance[c.index()].index()].elem;
+            let row = self.compiled.plans.templates[t.index()].row(e);
+            matches!(row.body, Body::Repeat { .. })
+        });
+        let mut all = self.shown_child_comps(c);
+        if own.is_some() {
+            all.retain(|&k| of(k) != own);
+        }
         all
     }
 

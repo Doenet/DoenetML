@@ -267,19 +267,11 @@ impl Planning<'_> {
                 }
             }
         }
-        let node = self.rd.own_row(t, e).node;
-        for name in ["draggable", "verticesDraggable"] {
+        for name in ["draggable", "verticesDraggable", "allowReflection"] {
             let Some(port) = own_ty.prop_index(name) else {
                 continue;
             };
-            // Written on the shape itself, as a literal: its own.
-            let written = (node != NodeId::NONE)
-                .then(|| self.rd.dast.attr(node, name))
-                .flatten()
-                .filter(|&a| self.rd.attr_text(a).is_some());
-            props[port] = if written.is_some() {
-                Source::constant(f64::from(u8::from(self.rd.attr_flag(node, name))))
-            } else if source_ty.prop_index(name).is_some() {
+            props[port] = if source_ty.prop_index(name).is_some() {
                 Source::reference(self.rd.plan_with_prop(&mut self.ar, t, source, name)?)
             } else {
                 Source::constant(1.0)
@@ -323,6 +315,9 @@ impl Planning<'_> {
         // drawn beside it.
         if !planned && !a_shapes && own_ty.lists_iterations_points() {
             plan.entry_elems = vec![(0, EntryOf::Piece(source))];
+        }
+        if !planned {
+            self.plan_shape_flags(t, e)?;
         }
         // The item: the point of this iteration of the source, `$r[i]`'s
         // point, read from the shape's body.
@@ -556,6 +551,30 @@ impl Planning<'_> {
         // Held as what is written inside a container is, by its `fixed`,
         // and its flags read by what extends it.
         self.tables[sub.index()].plans[0].hold = self.plan_hold(sub, ElemId::from_index(0))?;
+        Ok(())
+    }
+
+    /// The flags written on shape `e` itself, over its source's: whether it
+    /// may be dragged, and reflected, a literal or a reference (#4852).
+    fn plan_shape_flags(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let row = self.rd.own_row(t, e);
+        let (node, ty) = (row.node, row.component_type);
+        for name in ["draggable", "verticesDraggable", "allowReflection"] {
+            let Some(port) = ty.prop_index(name) else {
+                continue;
+            };
+            let written = (node != NodeId::NONE)
+                .then(|| self.rd.dast.attr(node, name))
+                .flatten();
+            let flag = match written {
+                Some(a) if self.rd.attr_text(a).is_none() => {
+                    self.echo_reference(t, e, a, name, Some(ValueKind::Boolean))?
+                }
+                Some(_) => Source::constant(f64::from(u8::from(self.rd.attr_flag(node, name)))),
+                None => continue,
+            };
+            self.tables[t.index()].plans[e.index()].props[port] = flag;
+        }
         Ok(())
     }
 

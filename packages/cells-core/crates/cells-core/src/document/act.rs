@@ -275,7 +275,16 @@ impl ActionView<'_> {
     pub fn mirror(&self, list: &str) -> Vec<Request> {
         use crate::program::VecOp;
         let doc = self.doc;
-        let cells = doc.prop_cells(self.comp, list).unwrap_or_default();
+        // Of a shape over a repeat's points, whose list is one value, each
+        // iteration's point's (#4852).
+        let cells = match doc.component_type(self.comp).def().item {
+            Some(item) => (self.children())
+                .filter(|&k| doc.component_type(k) == item.ty)
+                .filter_map(|k| Some([doc.prop_cells(k, "x")?, doc.prop_cells(k, "y")?]))
+                .flat_map(|[x, y]| [x[0], y[0]])
+                .collect(),
+            None => doc.prop_cells(self.comp, list).unwrap_or_default(),
+        };
         let value = |c: CellIdx| doc.cells[c.index()];
         if cells.is_empty() || cells.iter().any(|&c| !value(c).is_finite()) {
             return Vec::new();
