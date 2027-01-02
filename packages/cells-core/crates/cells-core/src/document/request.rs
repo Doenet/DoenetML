@@ -770,6 +770,13 @@ impl Document {
     /// Whether `comp` is a `<feedback>`, drawn as a box of its own, or a copy
     /// of one by a reference, to it or to what holds it.
     pub(crate) fn is_feedback(&self, comp: crate::document::CompIdx) -> bool {
+        self.source_tag(comp) == Some("feedback")
+    }
+
+    /// The tag `comp` was written with, or for a copy its source: a graph's
+    /// `<yLabel>` in a copy of the graph (#6003), a `<feedback>` a reference
+    /// names.
+    pub(crate) fn source_tag(&self, comp: crate::document::CompIdx) -> Option<&str> {
         let mut at = Some(comp);
         while let Some(c) = at {
             let made_from = || self.tag_at(*self.components.ref_node.get(&c)?);
@@ -777,11 +784,11 @@ impl Document {
             if let Some(tag) =
                 (self.written_tag(c).filter(written)).or_else(|| made_from().filter(written))
             {
-                return tag == "feedback";
+                return Some(tag);
             }
             at = self.components.referent(c);
         }
-        false
+        None
     }
 
     /// The text of a literal attribute of the element a component was made

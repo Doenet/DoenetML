@@ -8465,7 +8465,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// [`live_cap`](Self::live_cap) for one that reads `least` where the
     /// load finds no more.
     pub(crate) fn live_cap_from(&self, least: usize) -> usize {
-        self.live_cap_up_to(least, crate::components::operators::sort::MAX_READ_ITEMS)
+        let most = crate::components::operators::sort::most_read(self.component_type());
+        self.live_cap_up_to(least, most)
     }
 
     /// [`live_cap_from`](Self::live_cap_from) for one that no operator's
@@ -10287,8 +10288,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The last of the element's element children written with tag `tag`
-    /// (a graph's `<xLabel>`, #3000): a copy's clone, written nowhere, is
-    /// none.
+    /// (a graph's `<xLabel>`, #3000), a copy's clone as its source's tag.
     pub(crate) fn last_child_written(&self, tag: &str) -> Option<Inner> {
         let d = self.p.rd.dast;
         self.p
@@ -10296,7 +10296,20 @@ impl<'a> PlanCtx<'_, 'a> {
             .elem_children(self.t, self.e)
             .into_iter()
             .rfind(|&x| {
-                let node = self.p.rd.owned_row(self.t, self.e, x).node;
+                // A clone is written as what it copies, and that as what it
+                // does (#6003).
+                let (mut t, mut x) = (self.t, x);
+                for _ in 0..32 {
+                    let row = self.p.rd.referent_row(t, x);
+                    let Some(of) = row.extend.filter(|_| row.cloned) else {
+                        break;
+                    };
+                    let Some(at) = self.p.rd.static_target(&self.p.ar, t, of) else {
+                        break;
+                    };
+                    (t, x) = at;
+                }
+                let node = self.p.rd.referent_row(t, x).made_from();
                 node != NodeId::NONE && d.str(node).eq_ignore_ascii_case(tag)
             })
             .map(Inner)

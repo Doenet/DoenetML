@@ -2027,7 +2027,7 @@ fn control_payload(r: &mut Reader<'_>, k: CompIdx, kind: usize, number: usize) -
 /// `<yLabel>` child's text, math in it as `\(…\)`, whether it holds
 /// math, and where each sits (`xLabelPosition`, `yLabelPosition`,
 /// `yLabelAlignment`). The two tags are one type, told apart by the tag
-/// each is written with.
+/// each, or what it is a copy of, is written with.
 fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     for (tag, axis) in [("xLabel", "x"), ("yLabel", "y")] {
@@ -2037,7 +2037,7 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
                 Child::Component(k) => Some(k),
                 Child::Text(_) => None,
             })
-            .filter(|&k| doc.written_tag(k) == Some(tag))
+            .filter(|&k| doc.source_tag(k) == Some(tag))
             .last()
         else {
             // With no label child, the graph's own `xLabel` (`yLabel`),

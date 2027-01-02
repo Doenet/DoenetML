@@ -1681,13 +1681,6 @@ steps:
     - { do: click, name: up, expect: { showsOf: [{ name: p, shows: "360|360|64980|360|360" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "360|360|64980|360|360" }] } }
     - { do: click, name: down, expect: { showsOf: [{ name: p, shows: "12|12|78|12|12" }] } }
-expectedFailures:
-    cells:
-        ref: "#5983"
-        reason: "a change that takes a list past 254 entries is refused, silently"
-        fails:
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (reload): p shows'
 ```
 
 ```yaml case

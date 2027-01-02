@@ -150,18 +150,6 @@ expect:
         c: { xLabel: flips, yLabel: heads }
         o: { xLabel: own, yLabel: heads }
         t.k: { xLabel: u, yLabel: v }
-expectedFailures:
-    cells:
-        ref: "#6003"
-        reason: "a copied or an extended graph is drawn without its source's axis labels"
-        fails:
-            - "after the load: renders e: xLabel"
-            - "after the load: renders e: yLabel"
-            - "after the load: renders c: xLabel"
-            - "after the load: renders c: yLabel"
-            - "after the load: renders o: yLabel"
-            - "after the load: renders t.k: xLabel"
-            - "after the load: renders t.k: yLabel"
 ```
 
 ### xLabel.hidden: a hidden `<xLabel>` isn't drawn, and the graph's `xLabel` still reads it

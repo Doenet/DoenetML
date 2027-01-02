@@ -588,6 +588,11 @@ impl ElemWiring {
         self.component_type.prop_index("hide").map(Port::table)
     }
 
+    /// The type of the element wired.
+    pub(crate) fn component_type(&self) -> ComponentType {
+        self.component_type
+    }
+
     /// Port `count` holds the count of a collection whose first `read`
     /// items alone are read, of `most` it could be compiled to read.
     pub(crate) fn caps(&mut self, count: Port, read: usize, most: usize) {

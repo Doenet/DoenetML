@@ -167,7 +167,7 @@ fn chart_drawing(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         let last = labels
             .iter()
             .rev()
-            .find(|&&k| r.doc.written_tag(k) == Some(tag));
+            .find(|&&k| r.doc.source_tag(k) == Some(tag));
         if let Some(&k) = last
             && !super::read::hidden_by_hide(r, k)
         {
