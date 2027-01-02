@@ -329,6 +329,12 @@ struct RequestEngine<'a> {
     entries_written: std::collections::BTreeSet<(CellIdx, u64)>,
 }
 
+/// Whether a reader typed `h` as a decimal (`2.5`), which a number keeps as
+/// a decimal: a fraction an action simplified (`5/6`) is none (ADR 0141).
+fn is_decimal(engine: &crate::sym::Engine, h: Handle) -> bool {
+    engine.is_decimal_literal(h) && !engine.is_exact_number(h)
+}
+
 impl RequestEngine<'_> {
     /// Whether `a` and `b`, two writes to `cell`, are one math whose
     /// numbers differ by rounding alone (`(0.33, 1)` and
@@ -2157,8 +2163,15 @@ impl RequestEngine<'_> {
                             self.sym.engine.grid_entries(h, rows, cols)
                         })
                         .flatten();
+                    // A value that is no matrix, as a number or a blank,
+                    // writes no box, so no size either (ACTIONS-1.3).
                     let resized = (want.is_none() && !d.is_nan())
-                        .then(|| self.sym.engine.matrix_size(Handle::from_value(d)))
+                        .then(|| {
+                            let (engine, h) = (&mut self.sym.engine, Handle::from_value(d));
+                            let (r, c) = engine.matrix_size(h);
+                            engine.grid_entries(h, r, c).map(|_| (r, c))
+                        })
+                        .flatten()
                         .filter(|&size| size != (rows, cols));
                     if let Some((r, c)) = resized {
                         produced.write(*rows_cell, f64::from(r));
@@ -2219,7 +2232,7 @@ impl RequestEngine<'_> {
                     if v.is_finite() {
                         // An exact number typed goes on beside the number
                         // (ADR 0141).
-                        if !self.sym.engine.is_decimal_literal(Handle::from_value(d)) {
+                        if !is_decimal(self.sym.engine, Handle::from_value(d)) {
                             let typed = Handle::from_value(d);
                             let h = self.sym.engine.simplify(typed);
                             // Where it lands, a math's own number is shown
@@ -2347,7 +2360,7 @@ impl RequestEngine<'_> {
                                         && v.is_finite()
                                         && self.program.producer_of(input).is_none()
                                         && self.essentials.contains(&input.index())
-                                        && !engine.is_decimal_literal(w);
+                                        && !is_decimal(engine, w);
                                     if typed {
                                         self.exact.insert(input, w);
                                     }
