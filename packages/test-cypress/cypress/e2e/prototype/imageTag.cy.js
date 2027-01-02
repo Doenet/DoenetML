@@ -661,7 +661,7 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
 
         cy.get("#image")
             .should("have.attr", "src")
-            .and("eq", "https://doenet.org/api/media/abcDEF123");
+            .and("eq", "https://media.doenet.org/images/abcDEF123");
     });
 
     it("doenet: source resolves against a custom doenetImagesUrl", () => {
@@ -818,7 +818,7 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
                 const images = imageCount(win, $g);
                 expect(images, "image after valid source").to.have.length(1);
                 expect(images[0].url).to.eq(
-                    "https://doenet.org/api/media/abc123",
+                    "https://media.doenet.org/images/abc123",
                 );
             });
         });
@@ -844,7 +844,7 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
                     1,
                 );
                 expect(images[0].url).to.eq(
-                    "https://doenet.org/api/media/xyz789",
+                    "https://media.doenet.org/images/xyz789",
                 );
             });
         });

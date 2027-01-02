@@ -76,7 +76,7 @@ export const defaultHost: HostSettings = {
 };
 
 /** `DoenetViewer`'s default for `doenetImagesUrl`. */
-export const DEFAULT_DOENET_IMAGES_URL = "https://doenet.org/api/media";
+export const DEFAULT_DOENET_IMAGES_URL = "https://media.doenet.org/images";
 
 /** The URL of the image of Doenet's media library with id `imageId`, as
  * `DoenetViewer`'s `getUrlForImage` builds it. */

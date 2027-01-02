@@ -1418,8 +1418,8 @@ const COUNTS_TOWARD: Record<
     },
 };
 /** More of them, each of whose answers is pressed, the last first. */
-const RIGHT_ALONE = "<answer><booleanInput/><award>1</award></answer>";
-const HALF_OF_3 = `<answer weight="3"><booleanInput/><award credit="0.5">1</award></answer>`;
+const RIGHT_ALONE = "<answer><booleanInput/><award>false</award></answer>";
+const HALF_OF_3 = `<answer weight="3"><booleanInput/><award credit="0.5">false</award></answer>`;
 const LOST = `<answer><mathInput/><award><when>$nothing</when></award></answer>`;
 const ITEMS: Record<string, string> = {
     "answers of the document": RIGHT_ALONE + HALF_OF_3 + RIGHT_ALONE,
@@ -1429,7 +1429,7 @@ const ITEMS: Record<string, string> = {
     "one aggregating section in another": `<section aggregateScores>${RIGHT_ALONE}<section aggregateScores>${HALF_OF_3}${RIGHT_ALONE}</section></section>${RIGHT_ALONE}`,
     "an aggregating section in one that doesn't": `<section>${RIGHT_ALONE}<section aggregateScores>${HALF_OF_3}${RIGHT_ALONE}</section></section>${RIGHT_ALONE}`,
     "an aggregating section with nothing to score": `<problem><p>Read.</p></problem>${RIGHT_ALONE}<section aggregateScores><problem/></section>${RIGHT_ALONE}`,
-    "an aggregating section whose answers weigh nothing": `<problem><answer weight="0"><booleanInput/><award>1</award></answer></problem>${RIGHT_ALONE}`,
+    "an aggregating section whose answers weigh nothing": `<problem><answer weight="0"><booleanInput/><award>false</award></answer></problem>${RIGHT_ALONE}`,
     "a check work's section": `<section sectionWideCheckWork>${RIGHT_ALONE}</section>${RIGHT_ALONE}`,
     "answers in a paragraph and a list": `<p>${RIGHT_ALONE}</p><ol><li>${RIGHT_ALONE}</li><li>${HALF_OF_3}</li></ol>`,
     "a case not taken": `<conditionalContent><case condition="false">${RIGHT_ALONE}</case><else>${HALF_OF_3}</else></conditionalContent>${RIGHT_ALONE}`,
@@ -1437,7 +1437,7 @@ const ITEMS: Record<string, string> = {
     "a repeat of problems": `<repeatForSequence from="1" to="2"><problem>${RIGHT_ALONE}${HALF_OF_3}</problem></repeatForSequence>${RIGHT_ALONE}`,
     "an answer lost to an error": LOST + RIGHT_ALONE,
     "an answer in a cascade": `<cascade><section>${RIGHT_ALONE}</section><problem>${HALF_OF_3}${RIGHT_ALONE}</problem></cascade>${RIGHT_ALONE}`,
-    "an extend of an answer in another item": `<problem><answer name="a"><booleanInput/><award>1</award></answer></problem><problem><answer extend="$a"/></problem>${RIGHT_ALONE}`,
+    "an extend of an answer in another item": `<problem><answer name="a"><booleanInput/><award>false</award></answer></problem><problem><answer extend="$a"/></problem>${RIGHT_ALONE}`,
 };
 /** The documents whose contexts differ from the JavaScript core's, and
  * why. */
