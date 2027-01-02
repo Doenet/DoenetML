@@ -186,11 +186,6 @@ expect:
         - { level: error, marks: 'input="pi pi/2 3 3"' }
         - { level: error, marks: "$$f(pi, pi/2, 3, 3)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a call in an <m> has no error box"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#5234, #5981"
         reason: "a warning at the tag, with no error box; a wrong number of arguments is a warning, with no error box"

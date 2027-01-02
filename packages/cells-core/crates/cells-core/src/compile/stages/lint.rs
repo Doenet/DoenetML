@@ -848,8 +848,6 @@ fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
         .copied()
         .chain(d.settled_empty())
         .filter(|(n, _)| !shown.contains(n))
-        // `$$f()` gives too few arguments, which the evaluation says.
-        .filter(|&(n, a)| d.attr_name(a) != "input" || !d.is_from_function_macro(n))
         .map(|(n, a)| empty_value(d, n, a))
         .collect()
 }
@@ -945,11 +943,7 @@ pub(in crate::compile) fn rejected_value(
                     "The `{attr}` attribute is written with no value, so it is read as not written. Write a value, or remove the attribute."
                 ),
             );
-            // `$$f()` has too few arguments, a warning at it (LISTS-1.7,
-            // #5390).
-            if !d.is_empty_call(n) {
-                e.kind = crate::DiagnosticKind::Error;
-            }
+            e.kind = crate::DiagnosticKind::Error;
             e.args.insert("attribute", attr.clone().into());
             e.attribute = Some(attr);
             return e;
@@ -989,6 +983,8 @@ fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnost
     d.rejected()
         .iter()
         .filter(|(n, _, why)| *why != crate::dast::Rejected::TypeMix && !shown.contains(n))
+        // `$$f()` gives too few arguments, which the evaluation says.
+        .filter(|&&(n, a, _)| d.attr_name(a) != "input" || !d.is_from_function_macro(n))
         .map(|&(n, a, why)| rejected_value(d, n, a, why))
         .chain(d.mixed().iter().cloned())
         .collect()

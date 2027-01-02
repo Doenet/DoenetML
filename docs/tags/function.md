@@ -1023,15 +1023,6 @@ expect:
     showsOf: [{ name: p, shows: "＿⟦⟧|＿⟦⟧|2" }]
     diagnostics: [{ level: error, marks: "$$f()" }, { level: error, marks: "$$g()" }]
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$$f()"'
-            - 'after the load: no error at "$$g()"'
-            - 'after the load: unexpected warning doenet-e0072 at "$$f()"'
-            - 'after the load: unexpected warning doenet-e0072 at "$$g()"'
     js:
         ref: "#2851, #5981"
         reason: "a function of one input is given a blank, with no warning; a wrong number of arguments is a warning, with no error box"

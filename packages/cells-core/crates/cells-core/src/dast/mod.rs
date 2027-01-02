@@ -1157,6 +1157,19 @@ impl Dast {
         self.attr_peek(ev, "function")
             .and_then(|a| self.attr_children(a).first())
             .is_some_and(|&m| self.is_function_macro(m))
+            || self.is_empty_call(ev)
+    }
+
+    /// Whether element `ev` is the `<evaluate>` of a function macro with
+    /// nothing between its parentheses (`$$f()`), whose `input` loading took
+    /// out. The tree has `<evaluate function="$f" input/>` the same, which
+    /// the source tells apart where the host has it.
+    fn is_empty_call(&self, ev: NodeId) -> bool {
+        self.str(ev) == "evaluate"
+            && (self.rejected().iter()).any(|&(n, a, why)| {
+                n == ev && why == Rejected::NoValue && self.attr_name(a) == "input"
+            })
+            && self.written(ev).is_none_or(|s| !s.starts_with('<'))
     }
 
     /// `nodes`, what a parameter or a `<number>` holds, as the author wrote
@@ -1174,17 +1187,6 @@ impl Dast {
         };
         let text: String = nodes.iter().map(one).collect();
         text.trim().to_string()
-    }
-
-    /// Whether element `ev` is the `<evaluate>` of a function macro with
-    /// nothing between its parentheses (`$$f()`): its function is the macro
-    /// before it, where a written `<evaluate>`'s is read after it.
-    pub(crate) fn is_empty_call(&self, ev: NodeId) -> bool {
-        self.str(ev) == "evaluate"
-            && self
-                .attr_peek(ev, "function")
-                .and_then(|a| self.attr_children(a).first())
-                .is_some_and(|&m| self.kind(m) == NodeKind::Macro && m.index() < ev.index())
     }
 
     /// The heap memory the tree holds, in bytes.

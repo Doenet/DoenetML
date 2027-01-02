@@ -156,6 +156,13 @@ pub struct View {
     typed_changed: Vec<CompIdx>,
 }
 
+/// Whether what the view draws of `p` has no place for its child `child`:
+/// it draws no children, or not that one.
+fn draws_without(doc: &Document, p: CompIdx, child: CompIdx) -> bool {
+    elements::contract(doc.component_type(p))
+        .is_some_and(|k| k.no_children || k.only_children.is_some_and(|keep| !keep(doc, child)))
+}
+
 impl View {
     /// A view of `doc` under the host's `flags`, with `words`, the
     /// document's language's words by tag (`CellsWords.bridge`).
@@ -466,14 +473,14 @@ impl View {
     /// boxes follow it (`refused_inside`).
     fn drawn_by(&self, doc: &Document, k: CompIdx) -> Option<u32> {
         let mut found = None;
-        let mut up = doc.parent(k);
-        while let Some(p) = up {
-            if elements::contract(doc.component_type(p)).is_some_and(|k| k.no_children) {
+        let mut child = k;
+        while let Some(p) = doc.parent(child) {
+            if draws_without(doc, p, child) {
                 found = None;
             } else if found.is_none() {
                 found = self.id_of(p).filter(|id| self.sent.contains_key(id));
             }
-            up = doc.parent(p);
+            child = p;
         }
         found
     }
@@ -498,16 +505,16 @@ impl View {
             {
                 self.boxed_elsewhere.insert(node);
             }
-            // Inside a tag the view draws with no children (an operator
-            // drawn as its value, a matrix as its math): after the
-            // outermost, where it is seen (DIAGNOSTICS-1.2, #5380).
+            // Inside a tag the view draws without it (an operator drawn as
+            // its value, a matrix as its math, an `<m>` as its LaTeX): after
+            // the outermost, where it is seen (DIAGNOSTICS-1.2, #5380).
             let (mut at_comp, mut place) = (b.at, b.place);
-            let mut up = doc.parent(b.at);
-            while let Some(p) = up {
-                if elements::contract(doc.component_type(p)).is_some_and(|k| k.no_children) {
+            let mut child = b.at;
+            while let Some(p) = doc.parent(child) {
+                if draws_without(doc, p, child) {
                     (at_comp, place) = (p, BoxPlace::After);
                 }
-                up = doc.parent(p);
+                child = p;
             }
             let at = self.boxes.entry(at_comp).or_default();
             match place {
