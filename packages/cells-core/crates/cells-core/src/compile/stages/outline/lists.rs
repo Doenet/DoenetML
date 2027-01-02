@@ -456,8 +456,18 @@ impl Outlining<'_> {
     /// collection whose count is a cell; or anywhere, a reference to a
     /// capped list. A list written as a whole over a
     /// value of its own is one list (ACTIONS-1.4), not one of these.
-    fn holds_live_collection(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> bool {
+    fn holds_live_collection(&mut self, t: TemplateId, e: ElemId, refs: &[RefId]) -> bool {
         let d = self.dast;
+        // Each through the groups of one it names (LISTS-2.4), by the
+        // reference as written.
+        let refs: Vec<(NodeId, RefId)> = (refs.iter())
+            .map(|&p| {
+                let node = self.ar.refs[p.index()].node;
+                let read =
+                    Reader::new(d, &self.settled).through_groups_of_a_ref(&mut self.ar, t, p);
+                (node, read.unwrap_or(p))
+            })
+            .collect();
         let live = |rt: TemplateId, x: ElemId| {
             let row = &self.outlined(rt).elems[x.index()];
             let over_value = row.component_type.is_over_value()
@@ -507,14 +517,12 @@ impl Outlining<'_> {
             && ["extend", "copy"].into_iter().any(|name| {
                 d.attr(node, name).is_some_and(|a| {
                     self.rd().single_macro(a).is_some_and(|m| {
-                        refs.iter().any(|&p| {
-                            self.ar.refs[p.index()].node == m && self.list_of_a_repeat(t, e, a, p)
-                        })
+                        (refs.iter()).any(|&(at, p)| at == m && self.list_of_a_repeat(t, e, a, p))
                     })
                 })
             });
         let alone = as_content || written.len() == 1;
-        for &p in refs {
+        for &(at, p) in &refs {
             let plan = &self.ar.refs[p.index()];
             // A `<functionIterates>`' iterates whose count is a cell
             // (CORE-REQUESTS row 176).
@@ -550,6 +558,13 @@ impl Outlining<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() {
                 continue;
             }
+            // A collection in an iteration (`$r[2].c`).
+            if let Some((rt, x)) = self.rd().read_target(&self.ar, t, p)
+                && live(rt, x)
+            {
+                live_nodes.push(at);
+                continue;
+            }
             // A capped list by an index into a repeat, a collect or the
             // picks of a select.
             if plan.steps.iter().any(|s| {
@@ -572,9 +587,6 @@ impl Outlining<'_> {
                 continue;
             };
             let rt = self.rd().template_up(t, plan.hops);
-            if live(rt, x) {
-                live_nodes.push(plan.node);
-            }
             // A capped list read whole: its live entries, alone too, and
             // one value where it is not last.
             capped |= self.outlined(rt).elems[x.index()]
@@ -1074,7 +1086,11 @@ impl Outlining<'_> {
         if self.ar.refs[p.index()].prop.is_some() {
             return false;
         }
-        rd.static_target(&self.ar, t, p).is_some_and(|(rt, x)| {
+        let at = (rd.static_target(&self.ar, t, p)).or_else(|| {
+            (self.ar.refs[p.index()].entries.is_empty())
+                .then(|| rd.target_in_iterations(&self.ar, t, p))?
+        });
+        at.is_some_and(|(rt, x)| {
             let ty = rd.outlined(rt).elems[x.index()].component_type;
             ty.default_prop().is_none() && !ty.plays(Role::Refused) && ty.structure_kind().is_some()
         })
@@ -1456,7 +1472,7 @@ impl Outlining<'_> {
                 {
                     return None;
                 }
-                let (rt, x) = rd.static_target(&self.ar, t, p)?;
+                let (rt, x) = rd.read_target(&self.ar, t, p)?;
                 // A list, a group or a repeat named whole is its items,
                 // read below.
                 let own = rd.outlined(rt).elems[x.index()].component_type;
@@ -1535,7 +1551,7 @@ impl Outlining<'_> {
             // one to read.
             if self.ar.refs[p.index()].prop.is_none()
                 && self.ar.refs[p.index()].entries.is_empty()
-                && let Some((rt, x)) = rd.static_target(&self.ar, t, p)
+                && let Some((rt, x)) = rd.read_target(&self.ar, t, p)
                 && let x = self.outlined(rt).elems[x.index()].component_type
                 && (itself && crate::components::values::list::content_with_a_value(x)
                     || crate::components::values::list::is_a_text(x))
@@ -1566,7 +1582,7 @@ impl Outlining<'_> {
             // A repeat whose iterations each hold several: each is one item,
             // content (LISTS-2.11, #3732).
             if let Some((rt, x)) = (self.ar.refs[p.index()].prop.is_none())
-                .then(|| rd.static_target(&self.ar, t, p))
+                .then(|| rd.read_target(&self.ar, t, p))
                 .flatten()
                 && self.repeats_several(rt, x)
             {
@@ -1641,6 +1657,11 @@ impl Outlining<'_> {
                     items.extend(made.map(|x| entry(x).unwrap_or(x)));
                     continue;
                 }
+                items.push(entry(x).unwrap_or(x));
+            } else if (self.ar.refs[p.index()].steps.iter()).any(|s| matches!(s, Step::Iter(_)))
+                && let Some(x) = self.item_named_whole(t, p)
+            {
+                // A repeat or a collect in an iteration (`$r[2].c`).
                 items.push(entry(x).unwrap_or(x));
             }
         }
@@ -2312,7 +2333,11 @@ impl Outlining<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.rd().static_target(&self.ar, t, p)?;
+        let (rt, x) = (self.rd().read_target(&self.ar, t, p)).or_else(|| {
+            // An iteration is the one component it holds.
+            (matches!(plan.steps.last(), Some(Step::Iter(_))))
+                .then(|| self.rd().target_in_iterations(&self.ar, t, p))?
+        })?;
         match self.outlined(rt).elems[x.index()].body {
             Body::Collect { component_type, .. } => Some(component_type),
             Body::Repeat { .. } | Body::Choice(_) => self.rd().collection_item(rt, x),
@@ -2325,7 +2350,7 @@ impl Outlining<'_> {
     /// component with no value (an atom, a paragraph, a line).
     fn components_named_whole(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
         // A collect named whole isn't shown again in a list yet.
-        let (rt, x) = self.rd().static_target(&self.ar, t, p)?;
+        let (rt, x) = self.rd().read_target(&self.ar, t, p)?;
         if matches!(
             self.outlined(rt).elems[x.index()].body,
             Body::Collect { .. }

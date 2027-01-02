@@ -222,7 +222,7 @@ impl Outlining<'_> {
                     if let Some(ep) = el.extend.filter(|_| el.cloned && !el.copy.unlinked())
                         && !settled.contains(&(t, e))
                         && !self.tables[t.index()].is_box(e)
-                        && let Some((rt, c)) = self.rd().static_target(&self.ar, t, ep)
+                        && let Some((rt, c)) = self.rd().made_from(&self.ar, t, ep)
                         && settled.contains(&(rt, c))
                     {
                         let over = self.outlined(rt).elems[c.index()].component_type;
@@ -1380,7 +1380,7 @@ impl Outlining<'_> {
                 for e in ElemId::below(self.outlined(t).elems.len()) {
                     let el = &self.outlined(t).elems[e.index()];
                     if let Some(ep) = el.extend.filter(|_| el.cloned && el.copy.unlinked())
-                        && let Some((rt, c)) = self.rd().static_target(&self.ar, t, ep)
+                        && let Some((rt, c)) = self.rd().made_from(&self.ar, t, ep)
                         && settled.contains(&(rt, c))
                         && !settled.contains(&(t, e))
                     {

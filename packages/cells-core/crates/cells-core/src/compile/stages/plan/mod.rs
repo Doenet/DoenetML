@@ -607,7 +607,7 @@ impl<'a> Planning<'a> {
                 if k != n || self.ar.refs[p.index()].prop.is_some() {
                     continue;
                 }
-                let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
                     continue;
                 };
                 if self.rd.own_row(rt, re).component_type != ty || self.awaits_dims(rt, re) {
@@ -652,7 +652,7 @@ impl<'a> Planning<'a> {
                 if k as usize != flag || self.ar.refs[p.index()].prop.is_some() {
                     continue;
                 }
-                let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
                     continue;
                 };
                 if self.rd.own_row(rt, re).component_type != ty {
@@ -994,7 +994,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let p = self.rd.own_row(t, e).extend?;
-        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        let (rt, re) = self.rd.read_target(&self.ar, t, p)?;
         if self.rd.own_row(rt, re).component_type != self.rd.own_row(t, e).component_type {
             return None;
         }
@@ -1252,7 +1252,7 @@ impl<'a> Planning<'a> {
         // A tag made from what such a container holds, which isn't made, is
         // made from nothing (#4900).
         if let Some(p) = self.rd.own_row(t, e).extend
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && let Some((rt, re)) = self.rd.read_target(&self.ar, t, p)
             && self.within_made_blank(rt, re)
         {
             let node = self.ar.refs[p.index()].node;
@@ -1268,7 +1268,7 @@ impl<'a> Planning<'a> {
             && crate::components::PropType::Is(planned_as)
                 .value_kind()
                 .is_some()
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && let Some((rt, re)) = self.rd.read_target(&self.ar, t, p)
             && self.tables[rt.index()].is_box(re)
             && self.writes_nothing_of_its_own(t, e)
         {
@@ -1367,13 +1367,13 @@ impl<'a> Planning<'a> {
         #[allow(clippy::iter_over_hash_type, reason = "one element maps to the copy")]
         let from = (map.elems.iter()).find_map(|(&x, &y)| (y == e).then_some((map.from, x)))?;
         // An extend of the list it is a copy of gives it what it writes.
-        let mut at = self.rd.static_target(&self.ar, t, row.extend?)?;
+        let mut at = self.rd.read_target(&self.ar, t, row.extend?)?;
         while at != from {
             if !self.writes_nothing_of_its_own(at.0, at.1) {
                 return None;
             }
             let p = self.rd.own_row(at.0, at.1).extend?;
-            at = self.rd.static_target(&self.ar, at.0, p)?;
+            at = self.rd.read_target(&self.ar, at.0, p)?;
         }
         let (w, mut maps) = match self.clones.origin(from.0, from.1) {
             Some((w, maps)) => (w, maps.into_iter().cloned().collect()),
@@ -1454,12 +1454,12 @@ impl<'a> Planning<'a> {
             if self.ar.refs[p.index()].prop.is_some() {
                 return None;
             }
-            let (kt, declared) = self.rd.static_target(&self.ar, wt, p)?;
+            let (kt, declared) = self.rd.read_target(&self.ar, wt, p)?;
             if self.rd.own_row(kt, declared).planned_as != ty {
                 return None;
             }
             let q = remap.reference(&mut self.ar, p);
-            let clone = self.rd.static_target(&self.ar, t, q)?;
+            let clone = self.rd.read_target(&self.ar, t, q)?;
             if clone != (kt, declared)
                 && let Some((_, attr)) = self.rd.module_attr(&self.ar, clone.0, clone.1)
             {
@@ -1543,7 +1543,7 @@ impl<'a> Planning<'a> {
             if self.ar.refs[p.index()].prop.is_some() {
                 return None;
             }
-            let (nt, ne) = self.rd.static_target(&self.ar, pt, p)?;
+            let (nt, ne) = self.rd.read_target(&self.ar, pt, p)?;
             if self.rd.referent_row(nt, ne).component_type != ty || (nt, ne) == (pt, pe) {
                 return None;
             }
@@ -2898,7 +2898,7 @@ impl<'a> Planning<'a> {
         };
         let (rt, x) = self
             .rd
-            .static_target(&self.ar, t, q)
+            .read_target(&self.ar, t, q)
             .ok_or(Error::BadCollect)?;
         let row = self.rd.own_row(rt, x);
         let (of, scope) = match row.node {
@@ -3326,7 +3326,7 @@ impl<'a> Planning<'a> {
         if self.ar.refs[p.index()].names_nothing() || self.ar.refs[p.index()].prop.is_some() {
             return;
         }
-        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+        let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
             return;
         };
         let ty = self.rd.referent_row(rt, re).component_type;
@@ -3367,7 +3367,7 @@ impl<'a> Planning<'a> {
         if self.ar.refs[p.index()].names_nothing() {
             return;
         }
-        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+        let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
             return;
         };
         let row = self.rd.referent_row(rt, re);
@@ -3648,7 +3648,7 @@ impl<'a> Planning<'a> {
         {
             return false;
         }
-        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+        let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
             return false;
         };
         let only_text = |children: &[Child]| {
@@ -3673,7 +3673,7 @@ impl<'a> Planning<'a> {
     /// its own; a conditional's, the reference as its one child, which
     /// shows the case's.
     fn plan_content_of(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
-        let group = self.rd.static_target(&self.ar, t, p).and_then(|(rt, re)| {
+        let group = self.rd.read_target(&self.ar, t, p).and_then(|(rt, re)| {
             let row = self.rd.referent_row(rt, re);
             matches!(row.body, Body::Plain).then_some(row)
         });

@@ -83,7 +83,7 @@ impl Planning<'_> {
                         continue;
                     }
                     if let Some(p) = row.extend
-                        && let Some(target) = self.rd.static_target(&self.ar, t, p)
+                        && let Some(target) = self.rd.read_target(&self.ar, t, p)
                     {
                         drawn.insert(target);
                     }
@@ -271,7 +271,7 @@ impl Planning<'_> {
         let mut whole = plan.clone();
         (whole.prop, whole.entries) = (None, Vec::new());
         let whole = self.ar.push_ref(whole);
-        let (rt, list) = self.rd.static_target(&self.ar, t, whole)?;
+        let (rt, list) = self.rd.read_target(&self.ar, t, whole)?;
         let row = self.rd.sorted_rows_type(&mut self.ar, rt, list)?;
         let of = |this: &mut Self, name: &str| {
             let mut plan = plan.clone();

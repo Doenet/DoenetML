@@ -288,7 +288,7 @@ impl<'a> Planning<'a> {
         };
         let (rt, x) = match plan.steps[..] {
             [Step::Elem(x)] => (self.rd.template_up(t, plan.hops), x),
-            _ => self.rd.static_target(&self.ar, t, p)?,
+            _ => self.rd.read_target(&self.ar, t, p)?,
         };
         Some((rt, x, coords))
     }
@@ -349,7 +349,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let name = crate::components::derived::DERIVED[op as usize].name;
-        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let (rt, x) = self.rd.read_target(&self.ar, t, p)?;
         let row = self.rd.referent_row(rt, x);
         let d = self.rd.dast;
         let a = d.attr_peek(row.attr_node(d, name), name)?;
@@ -637,7 +637,7 @@ impl<'a> Planning<'a> {
                     // A collect whose source says what it gathers: so
                     // many entries, each a gathered component, hidden
                     // where the collect is.
-                    _ if let Some((qt, qx)) = self.rd.static_target(&self.ar, rt, *q)
+                    _ if let Some((qt, qx)) = self.rd.read_target(&self.ar, rt, *q)
                         && matches!(self.rd.referent_row(qt, qx).body, Body::Collect { .. })
                         && let Some(n) = self.rd.gathered_count(&mut self.ar, qt, qx) =>
                     {
@@ -648,7 +648,7 @@ impl<'a> Planning<'a> {
                     _ => {
                         let lists = self
                             .rd
-                            .static_target(&self.ar, rt, *q)
+                            .read_target(&self.ar, rt, *q)
                             .map(|(qt, qx)| self.rd.referent_row(qt, qx))
                             .is_none_or(|r| {
                                 r.component_type.lists_entries() || !matches!(r.body, Body::Plain)
@@ -667,7 +667,7 @@ impl<'a> Planning<'a> {
                     _ => {
                         let list = self
                             .rd
-                            .static_target(&self.ar, rt, *q)
+                            .read_target(&self.ar, rt, *q)
                             .map(|(qt, qx)| self.rd.referent_row(qt, qx).component_type)
                             .is_none_or(|qty| qty.default_sel() == Some(PropSel::At(PropAt::List)));
                         (if list { None } else { Some(1) }, None)
@@ -752,7 +752,7 @@ impl<'a> Planning<'a> {
             || plan.prop.is_none()
                 && self
                     .rd
-                    .static_target(&self.ar, t, p)
+                    .read_target(&self.ar, t, p)
                     .is_some_and(|(rt, x)| self.tables[rt.index()].is_box(x))
     }
 
@@ -1858,7 +1858,7 @@ impl<'a> Planning<'a> {
                     .rd
                     .own_row(rt, x)
                     .extend
-                    .and_then(|q| self.rd.static_target(&self.ar, rt, q));
+                    .and_then(|q| self.rd.read_target(&self.ar, rt, q));
                 match next {
                     Some(at) if numbers == 0 => (rt, x) = at,
                     _ => return Splice::Entries(numbers),
@@ -1956,14 +1956,13 @@ impl<'a> Planning<'a> {
         let plan = &self.ar.refs[q.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
-            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            || !matches!(plan.steps.last(), Some(Step::Elem(_)))
         {
             return false;
         }
-        let Some(&Step::Elem(x)) = plan.steps.last() else {
+        let Some((rt, x)) = self.rd.read_target(&self.ar, t, q) else {
             return false;
         };
-        let rt = self.rd.template_up(t, plan.hops);
         let row = self.rd.referent_row(rt, x);
         // A capped list read whole lists its live entries likewise.
         matches!(row.body, Body::Repeat { .. } | Body::Collect { .. })
@@ -2008,16 +2007,13 @@ impl<'a> Planning<'a> {
     /// Whether reference `q` of template `t` names a repeat or a collect
     /// whole ([`Self::live_collection`], not a capped list).
     pub(super) fn counted_collection(&self, t: TemplateId, q: RefId) -> bool {
-        let plan = &self.ar.refs[q.index()];
-        let Some(&Step::Elem(x)) = plan.steps.last() else {
-            return false;
-        };
-        let rt = self.rd.template_up(t, plan.hops);
         self.live_collection(t, q)
-            && matches!(
-                self.rd.referent_row(rt, x).body,
-                Body::Repeat { .. } | Body::Collect { .. }
-            )
+            && (self.rd.read_target(&self.ar, t, q)).is_some_and(|(rt, x)| {
+                matches!(
+                    self.rd.referent_row(rt, x).body,
+                    Body::Repeat { .. } | Body::Collect { .. }
+                )
+            })
     }
 
     /// How many items the repeat reference `q` of template `t` names whole
@@ -2036,11 +2032,8 @@ impl<'a> Planning<'a> {
         if !self.counted_collection(t, q) {
             return None;
         }
-        let plan = &self.ar.refs[q.index()];
-        let Some(&Step::Elem(x)) = plan.steps.last() else {
-            return None;
-        };
-        self.items_written(self.rd.template_up(t, plan.hops), x, visiting, points)
+        let (rt, x) = self.rd.read_target(&self.ar, t, q)?;
+        self.items_written(rt, x, visiting, points)
     }
 
     /// [`Self::written_items`] of repeat `x` of template `t`.
@@ -2060,8 +2053,6 @@ impl<'a> Planning<'a> {
         // A collect of values whose source alone says what it gathers:
         // one entry each, as many as it gathers.
         if let Body::Collect { component_type, .. } = row.body
-            && !row.cloned
-            && row.extend.is_none()
             && !component_type.lists_entries()
             && component_type.live_len().is_none()
             && component_type
@@ -2124,7 +2115,7 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, l) = self.rd.static_target(&ar, t, p)?;
+        let (rt, l) = self.rd.read_target(&ar, t, p)?;
         self.rd.referent_row(rt, l).component_type.list_entry()?;
         self.list_len(rt, l, visiting, points)
     }
@@ -2168,7 +2159,7 @@ impl<'a> Planning<'a> {
     /// points.
     fn names_maths(&self, t: TemplateId, p: RefId) -> bool {
         self.rd.names_math_list(&self.ar, t, p)
-            && !(self.rd.static_target(&self.ar, t, p))
+            && !(self.rd.read_target(&self.ar, t, p))
                 .is_some_and(|(rt, x)| self.rd.orders_only_points(rt, x))
     }
 
@@ -2578,7 +2569,7 @@ impl<'a> Planning<'a> {
             for piece in pieces.iter() {
                 if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
                     && self.ar.refs[p.index()].prop.is_none()
-                    && let Some((rt, x)) = self.rd.static_target(&self.ar, t, p)
+                    && let Some((rt, x)) = self.rd.read_target(&self.ar, t, p)
                     && self.rd.iterations_may_show_none(rt, x)
                 {
                     return Err(Error::Unsupported(
@@ -2588,6 +2579,24 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        // A conditional or a pick that shows a repeat or a collect is a list
+        // whose count only its case tells (LISTS-2.5): refused at the
+        // reference, which is one blank.
+        for piece in pieces.iter_mut() {
+            if let ListPiece::Reference(p) = *piece
+                && self.rd.collection_in_a_choice(&self.ar, t, p)
+            {
+                let plan = &self.ar.refs[p.index()];
+                let (node, shown) = (plan.node, display_of(self.rd.dast, plan));
+                if node != NodeId::NONE {
+                    let error = Error::Unsupported(format!(
+                        "`${shown}`, a choice that shows a <repeat> or a <collect>, among items: write the choice inside the <repeat>, or a <list> in each case"
+                    ));
+                    self.ar.error_at(node, &error);
+                }
+                *piece = ListPiece::Reference(self.nothing_ref(p));
+            }
+        }
         for piece in pieces.iter_mut() {
             // A group of one conditional is it, and nothing while it shows
             // nothing (LISTS-2.4, #4457).
@@ -2595,6 +2604,13 @@ impl<'a> Planning<'a> {
                 && let Some(q) = self.conditional_in_groups(t, *p)
             {
                 *p = q;
+            }
+            // A group of one reference is the value it names (LISTS-2.4).
+            if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+                && (converts || !lists)
+                && let Some(q) = self.value_in_groups(t, p)
+            {
+                *piece = ListPiece::Reference(q);
             }
             if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece {
                 if matches!(piece, ListPiece::Reference(_)) {
@@ -2755,16 +2771,17 @@ impl<'a> Planning<'a> {
                     // A group whose one reference names a repeat or a
                     // collect is a list (LISTS-2.11): an error at the
                     // group, which shows the blank.
-                    None if matches!(piece_kind, ListPiece::Element(_))
-                        && self.group_names_collection(t, p) =>
-                    {
+                    None if self.group_names_collection(t, p) => {
                         let plan = &self.ar.refs[p.index()];
-                        if let Some(&Step::Elem(x)) = plan.steps.last() {
-                            let rt = self.rd.template_up(t, plan.hops);
-                            let node = self.rd.referent_row(rt, x).node;
-                            if node != NodeId::NONE {
-                                self.ar.error_at(node, &Error::ListOfLists);
+                        let node = match (&piece_kind, plan.steps.last()) {
+                            (ListPiece::Element(_), Some(&Step::Elem(x))) => {
+                                let rt = self.rd.template_up(t, plan.hops);
+                                self.rd.referent_row(rt, x).node
                             }
+                            _ => plan.node,
+                        };
+                        if node != NodeId::NONE {
+                            self.ar.error_at(node, &Error::ListOfLists);
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
@@ -2872,16 +2889,16 @@ impl<'a> Planning<'a> {
     /// holds nothing.
     fn empty_group(&self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
-        let Some(&Step::Elem(x)) = plan.steps.last() else {
-            return false;
-        };
         if plan.prop.is_some()
             || !plan.entries.is_empty()
-            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            || !matches!(plan.steps.last(), Some(Step::Elem(_)))
         {
             return false;
         }
-        let row = self.rd.referent_row(self.rd.template_up(t, plan.hops), x);
+        let Some((rt, x)) = self.rd.read_target(&self.ar, t, p) else {
+            return false;
+        };
+        let row = self.rd.referent_row(rt, x);
         row.component_type.tag() == "group"
             && matches!(row.body, Body::Plain)
             && row.children.iter().all(|c| match c {
@@ -2910,14 +2927,35 @@ impl<'a> Planning<'a> {
         def.reactive && def.branches.iter().any(|&b| self.rd.values_held(b) > 1)
     }
 
+    /// What the one reference in the group reference `p` names reads, where
+    /// that is one value, or the one component of the iteration it names, as read from `t` by the group's own name.
+    fn value_in_groups(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let q = (self.rd.through_groups_of_a_ref(&mut self.ar, t, p).ok()).filter(|&q| q != p);
+        // (A plan not taken stays: truncating here would clear what
+        // planning has walked.)
+        let q = q.filter(|&q| {
+            matches!(
+                self.rd.ref_value_kind(&self.ar, t, q),
+                Some(ValueKind::Math | ValueKind::Number | ValueKind::Text | ValueKind::Boolean)
+            ) && !self.rd.names_a_list_value(&self.ar, t, q)
+        })?;
+        let of = &self.ar.refs[p.index()];
+        let (node, display) = (of.node, of.display.clone());
+        let mut plan = self.ar.refs[q.index()].clone();
+        (plan.node, plan.display) = (node, display);
+        Some(self.ar.push_ref(plan))
+    }
+
     /// Whether element reference `p` names a `<group>` whose one child is a
     /// reference to a repeat or a collect (`<group>$r</group>`).
     fn group_names_collection(&mut self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
-        let Some(&Step::Elem(x)) = plan.steps.last() else {
+        if !matches!(plan.steps.last(), Some(Step::Elem(_))) {
+            return false;
+        }
+        let Some((rt, x)) = self.rd.read_target(&self.ar, t, p) else {
             return false;
         };
-        let rt = self.rd.template_up(t, plan.hops);
         let el = self.rd.referent_row(rt, x);
         if el.component_type.type_decl() != TypeDecl::ByElement
             || el.component_type.structure_kind().is_none()
@@ -2933,18 +2971,22 @@ impl<'a> Planning<'a> {
             return false;
         };
         let node = self.rd.ref_children(rt)[id.index()].node;
-        let Ok(q) = self.rd.plan_ref(&mut self.ar, rt, x, node) else {
+        let Ok(at) = self.rd.plan_ref(&mut self.ar, rt, x, node) else {
             return false;
         };
-        let q = &self.ar.refs[q.index()];
+        let q = &self.ar.refs[at.index()];
         if q.prop.is_some() || !q.entries.is_empty() {
             return false;
         }
-        let Some(&Step::Elem(y)) = q.steps.last() else {
+        if !matches!(q.steps.last(), Some(Step::Elem(_))) {
+            return false;
+        }
+        let Some((qt, y)) = self.rd.read_target(&self.ar, rt, at) else {
             return false;
         };
-        let qt = self.rd.template_up(rt, q.hops);
+        // A selection of one is its value, no list (CHOICES-1.8).
         self.is_collection(self.rd.referent_row(qt, y))
+            && !self.rd.makes_one_value(&self.ar, qt, y, 0)
     }
 
     /// A reference like `p` that names nothing: one blank entry (ADR 0046).
@@ -3239,25 +3281,20 @@ impl<'a> Planning<'a> {
         // components (`$r[2]`) is as a group of them (LISTS-2.4, #4586).
         if plan.prop.is_none()
             && plan.entries.is_empty()
-            && let [.., Step::Elem(x), Step::Iter(_)] = plan.steps[..]
-            && let Body::Repeat { template } = self
-                .rd
-                .referent_row(self.rd.template_up(t, plan.hops), x)
-                .body
+            && let [names @ .., Step::Iter(_)] = &plan.steps[..]
+            && let Some((rt, x)) = self.rd.target_of_steps(t, plan.hops, names)
+            && let Body::Repeat { template } = self.rd.referent_row(rt, x).body
         {
             let shown = self.rd.values_held(template);
             return (shown > 1).then_some(GroupItem::Several { collection: false });
         }
         if plan.prop.is_some()
             || !plan.entries.is_empty()
-            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            || !matches!(plan.steps.last(), Some(Step::Elem(_)))
         {
             return None;
         }
-        let Some(&Step::Elem(x)) = plan.steps.last() else {
-            return None;
-        };
-        let rt = self.rd.template_up(t, plan.hops);
+        let (rt, x) = self.rd.read_target(&self.ar, t, p)?;
         let el = self.rd.referent_row(rt, x);
         // A list of components holding a group of several is a list of
         // lists where values are read (LISTS-2.11).
@@ -3294,7 +3331,8 @@ impl<'a> Planning<'a> {
             (None, _) => None,
             (Some(Child::Elem(y)), None) => {
                 let child = self.rd.referent_row(t, *y);
-                if self.is_collection(child) {
+                // A selection of one is its value (CHOICES-1.8).
+                if self.is_collection(child) && !self.rd.makes_one_value(&self.ar, t, *y, 0) {
                     return Some(GroupItem::Several { collection: true });
                 }
                 Some(match self.group_holds(t, child) {
@@ -3389,7 +3427,7 @@ impl<'a> Planning<'a> {
         {
             return None;
         }
-        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let (rt, x) = self.rd.read_target(&self.ar, t, p)?;
         let Body::Collect { component_type, .. } = self.rd.referent_row(rt, x).body else {
             return None;
         };
@@ -3574,7 +3612,7 @@ impl<'a> Planning<'a> {
                 let q = &self.ar.refs[q.index()];
                 q.prop.is_none() && q.entries.is_empty()
             })
-            .and_then(|q| self.rd.static_target(&self.ar, template, q))
+            .and_then(|q| self.rd.read_target(&self.ar, template, q))
             .is_some_and(|(qt, y)| self.is_collection(self.rd.referent_row(qt, y)));
         self.ar.truncate_refs(n);
         named
@@ -3867,7 +3905,7 @@ impl<'a> Planning<'a> {
         owner.prop = None;
         owner.entries.clear();
         let owner = self.ar.push_ref(owner);
-        let (rt, x) = self.rd.static_target(&self.ar, t, owner)?;
+        let (rt, x) = self.rd.read_target(&self.ar, t, owner)?;
         self.settings_around(rt, x)
     }
 
@@ -4186,7 +4224,7 @@ impl<'a> Planning<'a> {
             && let Some(q) = own.extend
         {
             let plan = &self.ar.refs[q.index()];
-            let (rt, of) = self.rd.static_target(&self.ar, t, q)?;
+            let (rt, of) = self.rd.read_target(&self.ar, t, q)?;
             if rt != t || plan.prop.is_some() || lists.contains(&of) {
                 return None;
             }
@@ -4250,6 +4288,7 @@ impl<'a> Planning<'a> {
     fn settings_written(&mut self, t: TemplateId, p: RefId) -> Option<[Option<Setting>; 6]> {
         let mut p = p;
         for _ in 0..16 {
+            // By names alone: the levels of each extend are added below.
             let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
             if self.writes_settings((rt, x)) {
                 let ty = self.rd.own_row(rt, x).component_type;
@@ -4940,7 +4979,7 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() {
             return None;
         }
-        let (st, se) = self.rd.static_target(&self.ar, t, p)?;
+        let (st, se) = self.rd.read_target(&self.ar, t, p)?;
         let point = self
             .rd
             .point_per_iteration(st, se, crate::components::Role::ListPoint.ty())?;
@@ -4955,7 +4994,7 @@ impl<'a> Planning<'a> {
                     return None;
                 };
                 let s = self.rd.plan_ref(&mut self.ar, st, row.name_scope, m).ok()?;
-                let (qt, qe) = self.rd.static_target(&self.ar, st, s)?;
+                let (qt, qe) = self.rd.read_target(&self.ar, st, s)?;
                 let seq = self.rd.referent_row(qt, qe);
                 if tag_of(d, seq) != Some("sequence") {
                     return None;
@@ -5002,7 +5041,7 @@ impl<'a> Planning<'a> {
             // One whose iterations DoenetML fixes (`for="1 2"`, #5093).
             _ => self
                 .rd
-                .static_target(&self.ar, t, p)
+                .read_target(&self.ar, t, p)
                 .and_then(|(st, se)| self.rd.iterations_at_load(st, se))
                 .map(|n| n as f64)
                 .filter(|n| *n >= 0.0 && *n <= cap as f64),
@@ -5035,7 +5074,7 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (st, se) = self.rd.static_target(&self.ar, t, p)?;
+        let (st, se) = self.rd.read_target(&self.ar, t, p)?;
         let row = self.rd.referent_row(st, se);
         let Body::Repeat { template } = row.body else {
             return None;
@@ -5305,7 +5344,7 @@ impl<'a> Planning<'a> {
         }
         let of_points = self
             .rd
-            .static_target(&self.ar, t, p)
+            .read_target(&self.ar, t, p)
             .is_some_and(|(rt, x)| self.rd.orders_only_points(rt, x));
         let width = if of_points {
             2

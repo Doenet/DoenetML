@@ -396,7 +396,7 @@ pub(crate) fn text_of_children(
                         ty.is_some_and(|ty| ty.default_prop().is_none())
                     };
                     if valueless(ctx, q) {
-                        text_of(ctx, wiring, q).into()
+                        text_of(ctx, wiring, p).into()
                     } else {
                         of_reference(ctx, wiring, q)
                     }

@@ -118,7 +118,7 @@ impl<'a> SourceReader<'a> {
         if r.prop.is_some() || !r.entries.is_empty() {
             return;
         }
-        let Some((rt, e)) = self.static_target(ar, t, p) else {
+        let Some((rt, e)) = self.read_target(ar, t, p) else {
             return;
         };
         let el = self.elem(rt, e);
@@ -212,7 +212,7 @@ impl<'a> SourceReader<'a> {
                     // point per entry, where its source counts them
                     // (#4058); else refused, not read as its first.
                     if ar.refs[p.index()].prop.is_none()
-                        && let Some((cur_t, e)) = self.static_target(ar, t, p)
+                        && let Some((cur_t, e)) = self.read_target(ar, t, p)
                         && let ty = self.outlined(cur_t).elems[e.index()].component_type
                         && ty.plays(Role::PointValues)
                         && !(live && counted.is_none() && self.names_live_points(ar, t, p))
@@ -597,7 +597,7 @@ impl<'a> SourceReader<'a> {
             self.is_in_space(ar, rt, q)
                 || self.names_three(ar, rt, q, 0)
                 || self.names_live_entry(ar, rt, q, depth)
-                || self.static_target(ar, rt, q).is_some_and(|(lt, le)| {
+                || self.read_target(ar, rt, q).is_some_and(|(lt, le)| {
                     ar.refs[q.index()].prop.is_none()
                         && crate::components::values::over_value::point_entry(
                             self.elem(lt, le).component_type,
@@ -729,7 +729,7 @@ impl<'a> SourceReader<'a> {
         {
             return false;
         }
-        let Some((mt, me)) = self.static_target(ar, t, p) else {
+        let Some((mt, me)) = self.read_target(ar, t, p) else {
             return true;
         };
         let node = self.elem(mt, me).node;
@@ -771,7 +771,7 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
             return false;
         }
-        let (d, target) = (self.dast, self.static_target(ar, t, p));
+        let (d, target) = (self.dast, self.read_target(ar, t, p));
         target.is_some_and(|(mt, me)| {
             let node = self.elem(mt, me).node;
             node != NodeId::NONE
@@ -1066,7 +1066,7 @@ impl<'a> SourceReader<'a> {
         if ar.refs[p.index()].prop.is_some() {
             return CollectPoints::Not;
         }
-        let Some((ct, ce)) = self.static_target(ar, t, p) else {
+        let Some((ct, ce)) = self.read_target(ar, t, p) else {
             return CollectPoints::Not;
         };
         let Body::Collect { component_type, .. } = self.outlined(ct).elems[ce.index()].body else {
@@ -1106,7 +1106,7 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> Option<usize> {
-        let at = self.static_target(ar, t, p)?;
+        let at = self.read_target(ar, t, p)?;
         self.settled.gathered.get(&at).copied()
     }
 
@@ -1143,6 +1143,23 @@ impl<'a> SourceReader<'a> {
         e: ElemId,
     ) -> Option<Vec<(TemplateId, ElemId)>> {
         let d = self.dast;
+        let (mut t, mut e) = (t, e);
+        // A copy gathers what the one it is made from does, unless it says
+        // where from, or how many, itself.
+        for _ in 0..16 {
+            let Some(&p) = self.settled.collect_copies.get(&(t, e)) else {
+                break;
+            };
+            let el = &self.outlined(t).elems[e.index()];
+            let own = |name| el.node != NodeId::NONE && d.attr_peek(el.node, name).is_some();
+            let Some(Settle::CollectsByAttr(_, attr)) = el.component_type.def().settle else {
+                return None;
+            };
+            if own(attr) || own("maxNumber") {
+                break;
+            }
+            (t, e) = self.read_target(ar, t, p)?;
+        }
         let el = &self.outlined(t).elems[e.index()];
         let Body::Collect {
             component_type,
@@ -1178,7 +1195,7 @@ impl<'a> SourceReader<'a> {
             if ar.refs[from.index()].prop.is_some() {
                 return None;
             }
-            let (ft, fe) = self.static_target(ar, t, from)?;
+            let (ft, fe) = self.read_target(ar, t, from)?;
             let mut found = Vec::new();
             self.found_under(ar, ft, fe, (component_type, numbers), &mut found)?;
             // A list of values written as words (`<list type="number">7 2
@@ -1281,7 +1298,7 @@ impl<'a> SourceReader<'a> {
             if ar.refs[from.index()].prop.is_some() {
                 return None;
             }
-            let (ft, fe) = self.static_target(ar, t, from)?;
+            let (ft, fe) = self.read_target(ar, t, from)?;
             let mut any = false;
             let all = self.all_under(ar, ft, fe, of, &mut any);
             Some(all && any)
@@ -1348,7 +1365,7 @@ impl<'a> SourceReader<'a> {
                 if plan.prop.is_some() || !plan.entries.is_empty() {
                     return false;
                 }
-                let Some((rt, re)) = self.static_target(ar, t, p) else {
+                let Some((rt, re)) = self.read_target(ar, t, p) else {
                     return false;
                 };
                 let named = &self.outlined(rt).elems[re.index()];
@@ -1427,7 +1444,7 @@ impl<'a> SourceReader<'a> {
                     {
                         return None;
                     }
-                    let (rt, re) = self.static_target(ar, t, p)?;
+                    let (rt, re) = self.read_target(ar, t, p)?;
                     let named = &self.outlined(rt).elems[re.index()];
                     // An input stands for its value, which the build
                     // gathers when it is of the type (REFERENCES-1.3,
@@ -1471,7 +1488,7 @@ impl<'a> SourceReader<'a> {
         if !plan.entries.is_empty() {
             return None;
         }
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         let el = &self.outlined(rt).elems[re.index()];
         if !self.names_whole(&plan, el) {
             return None;
@@ -1593,7 +1610,7 @@ impl<'a> SourceReader<'a> {
             if ar.refs[from.index()].prop.is_some() {
                 return Ok(None);
             }
-            let Some((ft, fe)) = self.static_target(ar, t, from) else {
+            let Some((ft, fe)) = self.read_target(ar, t, from) else {
                 return Ok(None);
             };
             *left = k;
@@ -1653,7 +1670,7 @@ impl<'a> SourceReader<'a> {
                         {
                             return undecided(left);
                         }
-                        let Some((rt, re)) = self.static_target(ar, ct, p) else {
+                        let Some((rt, re)) = self.read_target(ar, ct, p) else {
                             return undecided(left);
                         };
                         ((rt, &[][..]), rt, re)
@@ -1771,7 +1788,7 @@ impl<'a> SourceReader<'a> {
         plan.entries.is_empty()
             && plan.then.is_none()
             && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-            && self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+            && self.read_target(ar, t, p).is_some_and(|(rt, x)| {
                 let point = crate::components::Role::ListPoint.ty();
                 self.names_whole(plan, &self.outlined(rt).elems[x.index()])
                     && self
@@ -1843,7 +1860,7 @@ impl<'a> SourceReader<'a> {
             return Ok(None);
         };
         // The element the path ends at, if it is in this template chain.
-        match self.static_target(ar, t, p) {
+        match self.read_target(ar, t, p) {
             Some((rt, x)) => self.points_in_prop(ar, rt, x, prop),
             None => Ok(None),
         }
@@ -1912,7 +1929,7 @@ impl<'a> SourceReader<'a> {
         // What the element it extends holds, where that is one.
         let referent = || match el.extend {
             None => Ok(Some(0)),
-            Some(q) => match self.static_target(ar, t, q) {
+            Some(q) => match self.read_target(ar, t, q) {
                 Some((rt, x)) if ar.refs[q.index()].prop.is_none() => {
                     self.points_held(ar, rt, x, depth + 1)
                 }
@@ -2007,7 +2024,7 @@ impl<'a> SourceReader<'a> {
         if !plan.entries.is_empty() || plan.then.is_some() {
             return Ok(Some(1));
         }
-        let Some((rt, x)) = self.static_target(ar, t, p) else {
+        let Some((rt, x)) = self.read_target(ar, t, p) else {
             // One item (`$pts[2]`, `$r[1].P`), or a choice's.
             let choice = plan.steps.iter().any(|s| matches!(s, Step::Iface(..)));
             return Ok((!choice).then_some(1));
@@ -2110,7 +2127,7 @@ impl<'a> SourceReader<'a> {
                     Typed::Is(crate::components::PropType::ListOf(ty)) if !of_points(ty)
                 );
         }
-        let Some((rt, x)) = self.static_target(ar, t, p) else {
+        let Some((rt, x)) = self.read_target(ar, t, p) else {
             return false;
         };
         let el = self.elem(rt, x);
@@ -2134,7 +2151,7 @@ impl<'a> SourceReader<'a> {
         let plan = &ar.refs[p.index()];
         plan.entries.is_empty()
             && plan.prop.is_some_and(|rp| rp.name() == "vertices")
-            && self.static_target(ar, t, p).is_some_and(|(st, se)| {
+            && self.read_target(ar, t, p).is_some_and(|(st, se)| {
                 let ty = self.outlined(st).elems[se.index()].component_type;
                 ty.is_graphical()
                     && (ty.over_iterations().is_some()
@@ -2153,8 +2170,8 @@ impl<'a> SourceReader<'a> {
     ) -> bool {
         self.names_math_list(ar, t, p)
             && match ar.refs[p.index()].prop {
-                Some(rp) => rp.is_points_as_math() && self.static_target(ar, t, p).is_some(),
-                None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+                Some(rp) => rp.is_points_as_math() && self.read_target(ar, t, p).is_some(),
+                None => self.read_target(ar, t, p).is_some_and(|(rt, x)| {
                     self.is_list_input(ar, rt, x)
                         || self.list_of_a_list_input(ar, rt, x)
                         || self.list_of_pairs_written_whole(rt, x)
@@ -2262,7 +2279,7 @@ impl<'a> SourceReader<'a> {
         if depth >= 32 || ar.refs[p.index()].prop.is_some() {
             return false;
         }
-        self.static_target(ar, t, p)
+        self.read_target(ar, t, p)
             .is_some_and(|(rt, x)| self.holds_pairs(ar, rt, x, depth))
     }
 
@@ -2337,7 +2354,7 @@ impl<'a> SourceReader<'a> {
         // iteration's point, a shape's own while there are fewer
         // (LISTS-2.2, #5777), in the plane.
         if self.names_repeat_of_points(ar, t, p) {
-            let (rt, re) = self.static_target(ar, t, p)?;
+            let (rt, re) = self.read_target(ar, t, p)?;
             let x = self.point_per_iteration(rt, re, Role::ListPoint.ty())?;
             let mut points = Vec::with_capacity(n);
             for k in 1..=n as i64 {
@@ -2445,7 +2462,7 @@ impl<'a> SourceReader<'a> {
             && plan.entries.is_empty()
             && plan.then.is_none()
             && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-            && self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+            && self.read_target(ar, t, p).is_some_and(|(rt, x)| {
                 let point = crate::components::Role::ListPoint.ty();
                 self.point_per_iteration(rt, x, point).is_some()
             })
@@ -2532,7 +2549,7 @@ impl<'a> SourceReader<'a> {
                 && matches!(self.ref_target_type(ar, t, p),
                     Ok(Some(ty)) if ty.lists_points() && ty.live_len().is_some());
         }
-        let Some((rt, x)) = self.static_target(ar, t, p) else {
+        let Some((rt, x)) = self.read_target(ar, t, p) else {
             return false;
         };
         let ty = self.outlined(rt).elems[x.index()].component_type;

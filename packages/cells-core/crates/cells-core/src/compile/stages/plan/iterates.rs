@@ -126,7 +126,7 @@ impl<'a> Planning<'a> {
         )?;
         let (ft, fe) = self
             .rd
-            .static_target(&self.ar, t, fp)
+            .read_target(&self.ar, t, fp)
             .filter(|&(ft, fe)| {
                 let ty = self.rd.referent_row(ft, fe).component_type;
                 crate::components::FUNCTION_PROPS
@@ -299,7 +299,7 @@ impl<'a> Planning<'a> {
     /// whole.
     fn names_iterates_whole(&self, t: TemplateId, p: RefId) -> bool {
         self.ar.refs[p.index()].entries.is_empty()
-            && (self.rd.static_target(&self.ar, t, p)).is_some_and(|(rt, x)| {
+            && (self.rd.read_target(&self.ar, t, p)).is_some_and(|(rt, x)| {
                 self.rd.referent_row(rt, x).component_type.def().machinery
                     == Some(Machinery::FunctionIterates)
             })
@@ -404,7 +404,7 @@ impl<'a> Planning<'a> {
                 }
             };
             let next = of
-                .and_then(|q| self.rd.static_target(&self.ar, ft, q))
+                .and_then(|q| self.rd.read_target(&self.ar, ft, q))
                 .filter(|&(qt, qe)| {
                     let ty = self.rd.referent_row(qt, qe).component_type;
                     crate::components::FUNCTION_PROPS
@@ -492,7 +492,7 @@ impl<'a> Planning<'a> {
         if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Math) {
             return Ok(false);
         }
-        let Some((mt, me)) = self.rd.static_target(&self.ar, t, p) else {
+        let Some((mt, me)) = self.rd.read_target(&self.ar, t, p) else {
             return Ok(false);
         };
         let row = self.rd.referent_row(mt, me);
@@ -715,7 +715,7 @@ impl<'a> Planning<'a> {
         let base = self.ar.refs[fp.index()].clone();
         let (rt, re) = self
             .rd
-            .static_target(&self.ar, t, fp)
+            .read_target(&self.ar, t, fp)
             .expect("the function was found");
         let ty = self.rd.referent_row(rt, re).component_type;
         let shown = display_of(d, &base);
@@ -1216,7 +1216,7 @@ impl<'a> Planning<'a> {
                 .plan_ref_naming(&mut self.ar, t, scope, m)
                 .ok()
                 .filter(|p| self.ar.refs[p.index()].prop.is_none())
-                .and_then(|p| self.rd.static_target(&self.ar, t, p))
+                .and_then(|p| self.rd.read_target(&self.ar, t, p))
                 .is_some_and(|(rt, x)| {
                     // Of groups, a name after the item is an error at each
                     // reference instead (CHOICES-1.5).
@@ -1245,7 +1245,7 @@ impl<'a> Planning<'a> {
         // reads, a blank of its type. A math or a number in error is one
         // value still, the blank: one iteration (VALUES-1.2, #3311).
         let one_blank = self.ar.refs[fp.index()].prop.is_none()
-            && (self.rd.static_target(&self.ar, t, fp)).is_some_and(|(rt, re)| {
+            && (self.rd.read_target(&self.ar, t, fp)).is_some_and(|(rt, re)| {
                 let ty = self.rd.referent_row(rt, re).component_type;
                 let kind = crate::components::PropType::Is(ty).value_kind();
                 matches!(kind, Some(ValueKind::Math | ValueKind::Number))
@@ -1341,10 +1341,7 @@ impl<'a> Planning<'a> {
         let mut base = self.ar.refs[fp.index()].clone();
         base.prop = None;
         let base_id = self.ar.push_ref(base.clone()).index();
-        let fi_ty = match self
-            .rd
-            .static_target(&self.ar, t, RefId::from_index(base_id))
-        {
+        let fi_ty = match self.rd.read_target(&self.ar, t, RefId::from_index(base_id)) {
             Some((ft, fe))
                 if self.rd.referent_row(ft, fe).component_type.def().machinery
                     == Some(Machinery::FunctionIterates) =>
@@ -1620,7 +1617,7 @@ impl<'a> Planning<'a> {
         fp: RefId,
     ) -> Option<()> {
         // One list by an index (`$c[$i]`), each the same type as another.
-        let target = self.rd.static_target(&self.ar, t, fp);
+        let target = self.rd.read_target(&self.ar, t, fp);
         let by_index = target.is_none();
         let (rt, re) = target
             .or_else(|| self.lists_by_index(t, fp).first().copied())
@@ -2408,7 +2405,7 @@ impl<'a> Planning<'a> {
             .iter()
             .map(|&q| {
                 self.rd
-                    .static_target(&self.ar, t, q)
+                    .read_target(&self.ar, t, q)
                     .map_or(it, |(rt, x)| self.rd.referent_row(rt, x).component_type)
             })
             .collect();
@@ -2475,7 +2472,7 @@ impl<'a> Planning<'a> {
         for &q in &set.repeats {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, q);
             let mut counted = self.ar.refs[q.index()].clone();
-            let Some((rt, re)) = self.rd.static_target(&self.ar, t, q) else {
+            let Some((rt, re)) = self.rd.read_target(&self.ar, t, q) else {
                 unreachable!("outlining found the repeat")
             };
             let ty = self.rd.referent_row(rt, re).component_type;

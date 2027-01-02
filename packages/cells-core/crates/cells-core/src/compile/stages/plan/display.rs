@@ -1295,7 +1295,7 @@ impl Planning<'_> {
         } else {
             p
         };
-        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, whole) {
+        if let Some((rt, re)) = self.rd.read_target(&self.ar, t, whole) {
             let row = self.rd.referent_row(rt, re);
             let fixed = match row.component_type.prop_index(name) {
                 Some(k) => (self.tables[rt.index()].plans[re.index()].props.get(k))
@@ -1433,7 +1433,7 @@ impl Planning<'_> {
             }
             return self.setting_of(t, owner, name, true, false);
         }
-        let Some((rt, x)) = self.rd.static_target(&self.ar, t, owner) else {
+        let Some((rt, x)) = self.rd.read_target(&self.ar, t, owner) else {
             return Ok(None);
         };
         let node = self.rd.referent_row(rt, x).node;
@@ -1530,8 +1530,7 @@ impl Planning<'_> {
                 }
             });
             said = said.or(&crate::document::Settings(here));
-            let Some(of) = (row.extend).and_then(|p| self.rd.static_target(&self.ar, at.0, p))
-            else {
+            let Some(of) = (row.extend).and_then(|p| self.rd.read_target(&self.ar, at.0, p)) else {
                 break;
             };
             at = of;
@@ -2705,7 +2704,7 @@ impl Planning<'_> {
         if plan.names_nothing() || plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let theirs = match self.rd.static_target(&self.ar, t, p) {
+        let theirs = match self.rd.read_target(&self.ar, t, p) {
             Some((rt, re)) if self.tables[rt.index()].is_box(re) => return None,
             Some((rt, re)) => self.rd.referent_row(rt, re).component_type,
             None if self.names_a_made_point(t, p) => return None,

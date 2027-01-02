@@ -327,7 +327,7 @@ impl Planning<'_> {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_none()
             && plan.entries.is_empty()
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && let Some((rt, re)) = self.rd.read_target(&self.ar, t, p)
         {
             let row = self.rd.referent_row(rt, re);
             let ty = row.component_type;
@@ -357,7 +357,7 @@ impl Planning<'_> {
             }
         }
         if self.rd.names_list_input(&self.ar, t, p) {
-            let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+            let (rt, re) = self.rd.read_target(&self.ar, t, p)?;
             let ty = self.rd.referent_row(rt, re).component_type;
             let count = RefProp::of(ty, ty.resolve_prop("numListItems")?);
             let width = EntryIndex::IN_HANDLE;
@@ -378,7 +378,7 @@ impl Planning<'_> {
         if base.prop.is_some() || !base.entries.is_empty() {
             return None;
         }
-        let (ty, by_index) = match self.rd.static_target(&self.ar, t, p) {
+        let (ty, by_index) = match self.rd.read_target(&self.ar, t, p) {
             Some((rt, re)) => (self.rd.referent_row(rt, re).component_type, false),
             None => (self.names_indexed_list(t, p)?, true),
         };

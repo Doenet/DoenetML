@@ -273,7 +273,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // math, a list).
     if let Some(p) = follows_reference {
         follows = Some(match ctx.entry_kind(&ListEntry::Ref(p)) {
-            Some(ValueKind::Text) | None if !ctx.reads_as_list(p) => Source::reference(p),
+            Some(ValueKind::Text) if !ctx.reads_as_list(p) => Source::reference(p),
             _ => crate::components::values::text::text_of(ctx, &mut wiring, p),
         });
         // The empty text while a conditional shows nothing (VALUES-1.7).

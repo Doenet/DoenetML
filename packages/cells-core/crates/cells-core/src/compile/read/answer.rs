@@ -1312,7 +1312,7 @@ impl SourceReader<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() {
                 return Ok(p);
             }
-            let Some((rt, _)) = self.static_target(ar, t, p) else {
+            let Some((rt, _)) = self.read_target(ar, t, p) else {
                 return Ok(p);
             };
             let group = self.outlined(rt).elems[x.index()].component_type;

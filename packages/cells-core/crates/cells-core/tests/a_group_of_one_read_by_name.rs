@@ -80,3 +80,13 @@ fn a_group_of_a_pick_beside_a_setup_is_the_pick() {
     assert_eq!(text(&doc, "p"), "1 + 4|4|4|4");
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
+
+#[test]
+fn an_operator_reads_it() {
+    let setup = r#"<math name="x">a+1</math><group name="g">$x</group><repeat name="r" for="1 2"><group name="g">$x</group></repeat>"#;
+    let doc = load(&format!(
+        r#"<setup>{setup}</setup><p name="p"><sum>$g</sum>|<sum>$r[2].g</sum>|<sum><group>$x</group></sum></p>"#
+    ))
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a + 1|a + 1|a + 1");
+}

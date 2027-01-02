@@ -727,7 +727,7 @@ impl SourceReader<'_> {
             });
             let p = match words.or_else(|| self.stand_in_plan(ar, t, p)) {
                 Some(q)
-                    if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
+                    if !self.read_target(ar, t, q).is_some_and(|(qt, qe)| {
                         self.elem(qt, qe).component_type.plays(Role::When)
                     }) =>
                 {
@@ -963,7 +963,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (gt, ge) = self.static_target(ar, t, p)?;
+        let (gt, ge) = self.read_target(ar, t, p)?;
         let el = &self.outlined(gt).elems[ge.index()];
         // An extend of one holds its clones, read as the original's are.
         if !el.component_type.plays(Role::Group) {
@@ -995,7 +995,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (gt, ge) = self.static_target(ar, t, p)?;
+        let (gt, ge) = self.read_target(ar, t, p)?;
         let el = &self.outlined(gt).elems[ge.index()];
         if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
             return None;
@@ -1169,7 +1169,7 @@ impl SourceReader<'_> {
         let path = self.plan_ref(ar, t, scope, m)?;
         let named = format!("${}", d.macro_display(m));
         let not_plain = |what: &str| refuse(format!("of {named}, {what}"));
-        let (ft, fe) = match self.static_target(ar, t, path) {
+        let (ft, fe) = match self.read_target(ar, t, path) {
             Some(target) if ar.refs[path.index()].prop.is_none() => target,
             _ => return Err(not_plain("which names no <function> by name")),
         };
@@ -1747,7 +1747,7 @@ impl SourceReader<'_> {
             return true;
         }
         // One that doesn't say takes what it extends or copies (#4336).
-        let mut at = self.static_target(ar, t, p);
+        let mut at = self.read_target(ar, t, p);
         for _ in 0..8 {
             let Some((ct, e)) = at else { break };
             let el = &self.outlined(ct).elems[e.index()];
@@ -1761,7 +1761,7 @@ impl SourceReader<'_> {
             }
             at = (el.extend)
                 .filter(|q| ar.refs[q.index()].prop.is_none())
-                .and_then(|q| self.static_target(ar, ct, q));
+                .and_then(|q| self.read_target(ar, ct, q));
         }
         reader_latex
     }
@@ -2118,7 +2118,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<RefId> {
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         if !matches!(self.outlined(rt).elems[re.index()].body, Body::Choice(c) if self.choice(c).reactive)
         {
             return None;
@@ -2151,7 +2151,7 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         plan.prop.is_none()
             && plan.entries.is_empty()
-            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            && self.read_target(ar, t, p).is_some_and(|(rt, re)| {
                 matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re)
                     && matches!(self.outlined(rt).elems[re.index()].body,
                         Body::Choice(c) if self.choice(c).reactive)
@@ -2196,7 +2196,7 @@ impl SourceReader<'_> {
         plan.steps
             .iter()
             .any(|s| matches!(s, Step::Iface(cid, _) if no_else(*cid)))
-            || self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            || self.read_target(ar, t, p).is_some_and(|(rt, re)| {
                 match self.outlined(rt).elems[re.index()].body {
                     Body::Choice(cid) => no_else(cid),
                     _ => false,
@@ -2225,7 +2225,7 @@ impl SourceReader<'_> {
         if self.settled.word_cases.is_empty() || !self.names_reactive_choice(ar, t, p) {
             return None;
         }
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         match self.outlined(rt).elems[re.index()].body {
             Body::Choice(cid) => self.settled.word_cases.contains(&cid).then_some(cid),
             _ => None,
@@ -2259,7 +2259,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
             return None;
         }
@@ -2362,7 +2362,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body else {
             return None;
         };
@@ -2477,7 +2477,7 @@ impl SourceReader<'_> {
     fn names_a_repeat(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let plan = &ar.refs[p.index()];
         plan.entries.is_empty()
-            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            && self.read_target(ar, t, p).is_some_and(|(rt, re)| {
                 let el = &self.outlined(rt).elems[re.index()];
                 let ty = el.component_type;
                 // One value built as a repeat, a matrix input's matrix over
@@ -2662,6 +2662,24 @@ impl SourceReader<'_> {
             let hops = plan.hops;
             if plan.prop.is_some() || !plan.entries.is_empty() {
                 break;
+            }
+            // An iteration whole, by an index written, is the one component
+            // it holds.
+            if let Some(Step::Iter(_)) = plan.steps.last() {
+                if !plan
+                    .steps
+                    .iter()
+                    .all(crate::compile::read::refs::written_step)
+                {
+                    break;
+                }
+                let Some((_, x)) = self.target_in_iterations(ar, t, p) else {
+                    break;
+                };
+                let mut plan = ar.refs[p.index()].clone();
+                plan.steps.push(Step::Elem(x));
+                p = ar.push_ref(plan);
+                continue;
             }
             let Some(&Step::Elem(mut x)) = plan.steps.last() else {
                 break;
@@ -2871,7 +2889,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        let Some((rt, re)) = self.static_target(ar, t, p) else {
+        let Some((rt, re)) = self.read_target(ar, t, p) else {
             return false;
         };
         let el = &self.outlined(rt).elems[re.index()];
@@ -2940,7 +2958,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.static_target(ar, t, p)?;
+        let (rt, x) = self.read_target(ar, t, p)?;
         let ty = self.outlined(rt).elems[x.index()].component_type;
         let sel @ PropSel::At(PropAt::List) = ty.default_sel()? else {
             return None;
@@ -2971,7 +2989,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        self.static_target(ar, t, p)
+        self.read_target(ar, t, p)
             .is_some_and(|(rt, x)| self.is_empty_list(rt, x, 0))
     }
 
@@ -2986,7 +3004,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        self.static_target(ar, t, p)
+        self.read_target(ar, t, p)
             .is_some_and(|(rt, x)| self.may_be_empty_list(ar, rt, x, 0))
     }
 
@@ -3597,7 +3615,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.static_target(ar, t, p)?;
+        let (rt, x) = self.read_target(ar, t, p)?;
         let ty = self.elem(rt, x).component_type;
         if ty.def().encloses.is_none() || ty.def().default_prop == Some("math") {
             return None;

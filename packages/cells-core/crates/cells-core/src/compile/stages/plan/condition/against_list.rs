@@ -291,7 +291,7 @@ impl Planning<'_> {
             return Some(Count::Exactly(k));
         }
         // By what is written in it, where that is all it holds.
-        let written = (self.rd.static_target(&self.ar, t, p)).map(|(rt, e)| {
+        let written = (self.rd.read_target(&self.ar, t, p)).map(|(rt, e)| {
             let row = self.rd.referent_row(rt, e);
             (rt, row.name_scope, row.node)
         });
@@ -423,7 +423,7 @@ impl Planning<'_> {
         let plan = &self.ar.refs[p.index()];
         plan.prop.is_none()
             && plan.entries.is_empty()
-            && (self.rd.static_target(&self.ar, t, p)).is_some_and(|(rt, e)| {
+            && (self.rd.read_target(&self.ar, t, p)).is_some_and(|(rt, e)| {
                 let node = self.rd.referent_row(rt, e).node;
                 node != NodeId::NONE && self.rd.dast.str(node) == "sequence"
             })

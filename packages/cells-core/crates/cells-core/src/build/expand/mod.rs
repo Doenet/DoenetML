@@ -1953,6 +1953,10 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        // A collect named in an iteration (`$r[2].c`), placed just now.
+        for (copy, collect, scope) in std::mem::take(&mut self.collect_copies) {
+            self.copy_gathered(copy, collect, scope);
+        }
         self.place_sites()?;
         let without = self.resolve_links();
         self.choice_sources();

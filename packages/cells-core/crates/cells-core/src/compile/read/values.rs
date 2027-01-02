@@ -110,7 +110,7 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
+        let Some((cur_t, e)) = self.read_target(ar, t, p) else {
             return false;
         };
         let ty = self.outlined(cur_t).elems[e.index()].component_type;
@@ -131,7 +131,7 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
+        let Some((cur_t, e)) = self.read_target(ar, t, p) else {
             return false;
         };
         let el = &self.outlined(cur_t).elems[e.index()];
@@ -151,6 +151,40 @@ impl<'a> SourceReader<'a> {
                 .is_some_and(|n| n > 1)
     }
 
+    /// Whether reference `p` names whole a conditional, or the pick of a
+    /// select, that shows a repeat or a collect: the list of its values,
+    /// where a case holds nothing else (CHOICES-1.8, LISTS-1.2).
+    pub(in crate::compile) fn collection_in_a_choice(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        let cid = match plan.steps[..] {
+            [.., Step::Iface(cid, ref path)] if path.is_empty() => cid,
+            [Step::Elem(x)] | [Step::Elem(x), Step::Item(Collection::Picks, _)] => {
+                match self.outlined(self.template_up(t, plan.hops)).elems[x.index()].body {
+                    Body::Choice(cid) => cid,
+                    _ => return false,
+                }
+            }
+            _ => return false,
+        };
+        let def = self.choice(cid);
+        (def.reactive || def.num_to_select == Some(1))
+            && !def.branches.is_empty()
+            && def.branches.iter().all(|&b| {
+                self.one_elem(b).is_some_and(|x| {
+                    let ty = self.outlined(b).elems[x.index()].component_type;
+                    gathers_values(ty) || values_over(ty, Collection::Iterations)
+                })
+            })
+    }
+
     /// [`Self::names_a_list`], in math: a name every case of a conditional
     /// gives a list too (`$cc.x`, ADR 0143), of the type they share, and an
     /// iteration's or a pick's.
@@ -164,7 +198,7 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        match self.static_target(ar, t, p) {
+        match self.read_target(ar, t, p) {
             Some(_) => self.names_a_list(ar, t, p),
             None => matches!(self.ref_target_type(ar, t, p),
                 Ok(Some(ty)) if self.is_a_list(ar, p, ty)),
@@ -200,7 +234,7 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
+        let Some((cur_t, e)) = self.read_target(ar, t, p) else {
             return false;
         };
         self.is_one_draw(cur_t, e)
@@ -268,11 +302,14 @@ impl<'a> SourceReader<'a> {
         if self.names_a_list_anywhere(ar, t, p) {
             return !self.draws_one(ar, t, p);
         }
+        if self.collection_in_a_choice(ar, t, p) {
+            return true;
+        }
         let plan = &ar.refs[p.index()];
         // A `<list>` settled as the items it holds (one of a repeat).
         if plan.prop.is_none()
             && plan.entries.is_empty()
-            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            && self.read_target(ar, t, p).is_some_and(|(rt, re)| {
                 self.outlined(rt).elems[re.index()]
                     .component_type
                     .plays(Role::ItemList)
@@ -291,7 +328,7 @@ impl<'a> SourceReader<'a> {
                 Some(crate::components::TextKind::Coords(..))
             )
         {
-            return match self.static_target(ar, t, p) {
+            return match self.read_target(ar, t, p) {
                 Some((rt, re)) => self.written_dims(rt, re) != Some(1),
                 None => true,
             };
@@ -360,7 +397,7 @@ impl<'a> SourceReader<'a> {
             let Some(p) = el.extend else {
                 return Some(false);
             };
-            (t, e) = self.static_target(ar, t, p)?;
+            (t, e) = self.read_target(ar, t, p)?;
         }
         None
     }
@@ -401,7 +438,7 @@ impl<'a> SourceReader<'a> {
             return Some(ValueKind::Point);
         }
         if plan.entries.is_empty()
-            && let Some((cur_t, e)) = self.static_target(ar, t, p)
+            && let Some((cur_t, e)) = self.read_target(ar, t, p)
         {
             let of = self.outlined(cur_t).elems[e.index()].component_type;
             let sel = match plan.prop {
@@ -1302,7 +1339,8 @@ impl<'a> SourceReader<'a> {
             // numeric math, which holds no expression.
             let number = p;
             let mut p = p;
-            if ar.refs[p.index()].prop.is_none()
+            // By its name alone, or its value named too (`$m.value`).
+            if (ar.refs[p.index()].prop).is_none_or(|rp| rp.of.default_prop() == Some(&*rp.name()))
                 && ar.refs[p.index()].entries.is_empty()
                 && let Ok(Some(ty)) = self.ref_target_type(ar, t, p)
                 && let Some(d) = ty.default_prop()
@@ -1566,7 +1604,7 @@ impl<'a> SourceReader<'a> {
                 [Token::Cell(p)]
                     if ar.refs[p.index()].prop.is_none()
                         && self
-                            .static_target(ar, t, p)
+                            .read_target(ar, t, p)
                             .is_some_and(|(rt, re)| self.holds_scalar(rt, re)) =>
                 {
                     Some(vec![Source::reference(p)])
@@ -1969,7 +2007,7 @@ impl<'a> SourceReader<'a> {
                 item_type: self.content_not_a_value(rt, &self.outlined(rt).children, 0)?,
             });
         }
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
             return None;
         }
@@ -2045,7 +2083,7 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
             return false;
         }
-        let Some((rt, re)) = self.static_target(ar, t, p) else {
+        let Some((rt, re)) = self.read_target(ar, t, p) else {
             return false;
         };
         if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
@@ -2144,13 +2182,10 @@ impl SourceReader<'_> {
         sequence: bool,
     ) -> bool {
         let plan = &ar.refs[p.index()];
-        if plan.prop.is_some()
-            || !plan.entries.is_empty()
-            || (self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
-        {
+        if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        self.static_target(ar, t, p).is_some_and(|(ct, e)| {
+        self.read_target(ar, t, p).is_some_and(|(ct, e)| {
             let ty = self.outlined(ct).elems[e.index()].component_type;
             (!sequence || ty.tag() == "sequence")
                 && values_over(ty, crate::components::Collection::Iterations)
@@ -2168,7 +2203,7 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         plan.prop.is_none()
             && plan.entries.is_empty()
-            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            && self.read_target(ar, t, p).is_some_and(|(rt, re)| {
                 self.outlined(rt).elems[re.index()]
                     .component_type
                     .plays(Role::ItemList)
@@ -2185,13 +2220,10 @@ impl SourceReader<'_> {
     /// 0041 decision 5).
     pub(in crate::compile) fn names_a_collect(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let plan = &ar.refs[p.index()];
-        if plan.prop.is_some()
-            || !plan.entries.is_empty()
-            || (self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
-        {
+        if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        self.static_target(ar, t, p).is_some_and(|(ct, e)| {
+        self.read_target(ar, t, p).is_some_and(|(ct, e)| {
             gathers_values(self.outlined(ct).elems[e.index()].component_type)
         })
     }

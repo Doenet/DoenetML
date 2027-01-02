@@ -246,7 +246,7 @@ impl SourceReader<'_> {
             if ar.refs[p.index()].prop.is_some() {
                 break;
             }
-            match self.static_target(ar, t, p) {
+            match self.read_target(ar, t, p) {
                 Some((rt, r)) if self.elem(rt, r).planned_as.same_tag_as(el.planned_as) => {
                     (t, e) = (rt, r)
                 }

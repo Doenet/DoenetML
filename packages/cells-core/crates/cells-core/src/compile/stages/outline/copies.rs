@@ -101,6 +101,44 @@ impl Outlining<'_> {
         }
     }
 
+    /// Have each `<collect>` of no `componentType` of its own, made from
+    /// another, collect as that one does, before the lists that hold one
+    /// are settled by what they hold. What can't be read yet is left to
+    /// [`Self::plan_extends`], which reads each again.
+    pub(super) fn type_copies_of_collects(&mut self) {
+        let d = self.dast;
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let row = &self.outlined(t).elems[e.index()];
+                let (node, scope) = (row.node, row.name_scope);
+                if row.component_type.def().machinery != Some(Machinery::Collect)
+                    || node == NodeId::NONE
+                    || matches!(row.body, Body::Collect { .. })
+                {
+                    continue;
+                }
+                let Some(m) = ["extend", "copy"]
+                    .into_iter()
+                    .find_map(|name| d.attr(node, name).and_then(|a| self.rd().single_macro(a)))
+                else {
+                    continue;
+                };
+                let planned = Reader::new(d, &self.settled).plan_ref(&mut self.ar, t, scope, m);
+                if let Ok(p) = planned
+                    && let Ok(Some(body)) = self.type_collected(t, p, 0)
+                    // Containers are no items of a list, and one by its
+                    // index is read where the source gathers it.
+                    && !matches!(&body, Body::Collect { component_type, .. }
+                        if component_type.container() && !component_type.copyable())
+                {
+                    self.outlined_mut(t).elems[e.index()].body = body;
+                    self.settled.collect_copies.insert((t, e), p);
+                }
+            }
+        }
+    }
+
     /// Settle the lists in the repeats container copies just made again
     /// from their DoenetML (`<p><list>1 $v</list></p>` in a repeat of an
     /// extended group), as those written were before the copies.
@@ -4246,7 +4284,8 @@ impl Outlining<'_> {
         // A `<collect>` of no `componentType` of its own, made from
         // another: it collects as that one does (#4755).
         if own.def().machinery == Some(Machinery::Collect)
-            && !matches!(self.outlined(t).elems[e.index()].body, Body::Collect { .. })
+            && (!matches!(self.outlined(t).elems[e.index()].body, Body::Collect { .. })
+                || self.settled.collect_copies.contains_key(&(t, e)))
         {
             let of = self.type_collected(t, p, 0)?;
             let plan = &self.ar.refs[p.index()];

@@ -719,7 +719,9 @@ impl<'a> Planning<'a> {
             .rd
             .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
             .ok()
-            .and_then(|p| self.rd.static_target(&self.ar, t, p))
+            // Not a property of one (`$l.numItems`).
+            .filter(|p| self.ar.refs[p.index()].prop.is_none())
+            .and_then(|p| self.rd.read_target(&self.ar, t, p))
             .is_some_and(|(rt, x)| {
                 self.rd.own_row(rt, x).component_type.list_entry()
                     == Some(crate::components::EntryKind::Text)
@@ -754,11 +756,13 @@ impl<'a> Planning<'a> {
             else {
                 return Ok(None);
             };
-            let Some((rt, x)) = self.rd.static_target(&self.ar, t, p) else {
+            let Some((rt, x)) = self.rd.read_target(&self.ar, t, p) else {
                 return Ok(None);
             };
             let row = self.rd.own_row(rt, x);
-            if row.component_type.list_entry() != Some(crate::components::EntryKind::Text) {
+            if self.ar.refs[p.index()].prop.is_some()
+                || row.component_type.list_entry() != Some(crate::components::EntryKind::Text)
+            {
                 return Ok(None);
             }
             if !compare.ordered {
@@ -859,7 +863,7 @@ impl<'a> Planning<'a> {
                         .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
                         .ok()
                         .and_then(|p| {
-                            let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+                            let (rt, x) = self.rd.read_target(&self.ar, t, p)?;
                             let ty = self.rd.own_row(rt, x).component_type;
                             ty.list_entry()
                                 .map(|e| (p, e == crate::components::EntryKind::Text))
@@ -949,7 +953,7 @@ impl<'a> Planning<'a> {
                             vec![pick, none, ports[0]],
                         ));
                         if !compare.ordered
-                            && let Some(at) = self.rd.static_target(&self.ar, t, p)
+                            && let Some(at) = self.rd.read_target(&self.ar, t, p)
                         {
                             match self.list_unordered(p, at) {
                                 Ok(on) => unordered |= on,
@@ -962,7 +966,7 @@ impl<'a> Planning<'a> {
                 Side::List(p, _) => {
                     let (rt, x) = self
                         .rd
-                        .static_target(&self.ar, t, *p)
+                        .read_target(&self.ar, t, *p)
                         .expect("a list read above");
                     if !compare.ordered {
                         match self.list_unordered(*p, (rt, x)) {
@@ -1131,7 +1135,7 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || plan.then.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let (rt, x) = self.rd.read_target(&self.ar, t, p)?;
         let ty = self.rd.own_row(rt, x).component_type;
         if ty.list_entry() != Some(crate::components::EntryKind::Text)
             || self.static_entries(t, p).is_some()
@@ -2235,7 +2239,7 @@ impl<'a> Planning<'a> {
         let mut by_value = Vec::new();
         for tok in toks {
             let Token::Cell(p) = tok else { continue };
-            let (written, ty) = match self.rd.static_target(&self.ar, t, *p) {
+            let (written, ty) = match self.rd.read_target(&self.ar, t, *p) {
                 // A property of it is a new value, compared in order
                 // (PROPERTIES-1.1, #4451).
                 Some((tt, e)) if self.spells_a_prop(tt, e, *p) => continue,
@@ -2837,7 +2841,7 @@ impl<'t> CondParser<'t> {
                     (cp.rd.iface_member(b, path)).is_some_and(|x| is_of_booleans(cp.rd, b, x))
                 })
             }
-            _ => (cp.rd.static_target(&cp.ar, self.t, list))
+            _ => (cp.rd.read_target(&cp.ar, self.t, list))
                 .is_some_and(|(rt, x)| is_of_booleans(cp.rd, rt, x)),
         };
         if !of_booleans {

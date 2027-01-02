@@ -421,7 +421,7 @@ impl Planning<'_> {
         for _ in 0..64 {
             let row = self.rd.referent_row(t, e);
             nodes.extend((row.node != NodeId::NONE).then_some(row.node));
-            let next = (row.extend).and_then(|p| self.rd.static_target(&self.ar, t, p));
+            let next = (row.extend).and_then(|p| self.rd.read_target(&self.ar, t, p));
             let Some(at) = next else { break };
             (t, e) = at;
         }

@@ -527,6 +527,22 @@ impl<'a> SourceReader<'a> {
         last.map(|e| (self.template_up(t, plan.hops), e))
     }
 
+    /// [`Self::static_target`], or in an iteration an index written names
+    /// (`$r[2].c`), for what reads the value there.
+    pub(in crate::compile) fn read_target(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        self.static_target(ar, t, p).or_else(|| {
+            let plan = &ar.refs[p.index()];
+            let written = plan.steps.iter().all(written_step);
+            (written && plan.entries.is_empty() && matches!(plan.steps.last(), Some(Step::Elem(_))))
+                .then(|| self.target_in_iterations(ar, t, p))?
+        })
+    }
+
     /// What a copy or an extend by reference `p` is made from, whole: as
     /// [`Self::static_target`] names it, or in an iteration (`$r[1].c`).
     pub(in crate::compile) fn made_from(
@@ -552,9 +568,20 @@ impl<'a> SourceReader<'a> {
         p: RefId,
     ) -> Option<(TemplateId, ElemId)> {
         let plan = &ar.refs[p.index()];
+        self.target_of_steps(t, plan.hops, &plan.steps)
+    }
+
+    /// [`Self::target_in_iterations`] of the path `steps`, `hops` up from
+    /// template `t`.
+    pub(in crate::compile) fn target_of_steps(
+        &self,
+        t: TemplateId,
+        hops: u32,
+        steps: &[Step],
+    ) -> Option<(TemplateId, ElemId)> {
         let mut target = None;
-        let mut up = self.template_up(t, plan.hops);
-        for step in &plan.steps {
+        let mut up = self.template_up(t, hops);
+        for step in steps {
             match step {
                 Step::Elem(e) => target = Some(*e),
                 Step::Iter(_) => {
@@ -1041,7 +1068,7 @@ impl<'a> SourceReader<'a> {
             Some(a) => self.attr_text(a).is_some_and(|v| v.trim() == "1"),
             None => match el.extend {
                 Some(p) if depth < 8 => self
-                    .static_target(ar, t, p)
+                    .read_target(ar, t, p)
                     .is_some_and(|(st, se)| self.makes_one_value(ar, st, se, depth + 1)),
                 Some(_) => false,
                 // An extend or a copy not yet resolved: its source decides,
@@ -17355,6 +17382,16 @@ pub(in crate::compile) struct LiveSequence {
     pub entries: Option<usize>,
     /// Whether it is of a choice input that selects several.
     pub several: bool,
+}
+
+/// Whether `step` names an element, or an iteration by an index written
+/// (`$r[2]`): what it names is as the DoenetML says.
+pub(super) fn written_step(step: &Step) -> bool {
+    match step {
+        Step::Elem(_) => true,
+        Step::Iter(ix) => (ix.terms.iter()).all(|t| matches!(t, IndexTerm::Const(_))),
+        _ => false,
+    }
 }
 
 impl SourceReader<'_> {

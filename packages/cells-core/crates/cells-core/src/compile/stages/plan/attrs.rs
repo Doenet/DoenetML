@@ -553,7 +553,7 @@ impl<'a> Planning<'a> {
         if prop.is_none() || m == NodeId::NONE || !self.input_written {
             return;
         }
-        let Some((rt, x)) = self.rd.static_target(&self.ar, t, p) else {
+        let Some((rt, x)) = self.rd.read_target(&self.ar, t, p) else {
             return;
         };
         // A number's is one, and a text input's own text is said where it
@@ -908,7 +908,7 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let (rt, x) = self.rd.read_target(&self.ar, t, p)?;
         let el = self.rd.own_row(rt, x);
         let d = self.rd.dast;
         let math = matches!(

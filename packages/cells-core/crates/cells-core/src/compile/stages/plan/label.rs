@@ -175,7 +175,7 @@ impl Planning<'_> {
             });
         let through = || {
             let label = &self.ar.refs[extend?.index()];
-            let (at, x) = self.rd.static_target(&self.ar, t, extend?)?;
+            let (at, x) = self.rd.read_target(&self.ar, t, extend?)?;
             let (_, holder, held) = self.rd.enclosing_row(at, x)?;
             let (Some(Step::Elem(last)), None) = (label.steps.last(), label.prop) else {
                 return None;

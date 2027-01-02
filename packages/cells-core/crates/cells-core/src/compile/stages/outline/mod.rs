@@ -456,6 +456,7 @@ impl<'a> Outlining<'a> {
         self.name_case_descriptions(0);
         self.type_copies_of_substitutes();
         self.repeat_computed_picks();
+        self.type_copies_of_collects();
         self.wrap_indexed_refs(true);
         let waiting = self.work.macros.len();
         crate::trace::span("lists").run(|| self.settle_lists());

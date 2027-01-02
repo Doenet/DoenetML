@@ -787,7 +787,7 @@ impl<'a> PlanCtx<'_, 'a> {
             if !plan.entries.is_empty() {
                 return true;
             }
-            let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, t, x) else {
+            let Some((rt, re)) = self.p.rd.read_target(&self.p.ar, t, x) else {
                 return true;
             };
             (t, k) = (rt, re);
@@ -822,14 +822,14 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         // A prop written out (`$x.value`) is that value, shown.
         if plan.prop.is_some() {
-            let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+            let (rt, x) = self.p.rd.read_target(&self.p.ar, self.t, p)?;
             let name = self.p.rd.referent_row(rt, x).name;
             if name == StrId::NONE || d.macro_path(plan.node).last() != Some(&name) {
                 return None;
             }
         }
         // Nothing to read where neither it nor what it extends writes one.
-        let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, x) = self.p.rd.read_target(&self.p.ar, self.t, p)?;
         self.may_hide(rt, x)
             .then(|| self.path_hides(p))
             .flatten()?
@@ -1176,7 +1176,7 @@ impl<'a> PlanCtx<'_, 'a> {
             let Some(x) = row.extend else {
                 return Some(false);
             };
-            (t, k) = self.p.rd.static_target(&self.p.ar, t, x)?;
+            (t, k) = self.p.rd.read_target(&self.p.ar, t, x)?;
         }
         None
     }
@@ -1949,7 +1949,11 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut whole = self.p.ar.refs[p.index()].clone();
         whole.steps.pop();
         whole.prop = None;
-        let at = self.p.rd.template_up(self.t, whole.hops);
+        // Of the conditional, in an iteration too (`$r[2].c`).
+        let q = self.p.ar.push_ref(whole.clone());
+        let Some((at, _)) = self.p.rd.target_in_iterations(&self.p.ar, self.t, q) else {
+            return value;
+        };
         let n = self.p.rd.choice(cid).branches.len();
         let values = vec![wiring.hidden(value.source); n];
         self.text_of_the_case(&whole, (at, k), values, none, wiring)
@@ -2323,7 +2327,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// numbered: by the literal `number` it or what it extends writes, else by the
     /// display it sits in.
     pub(crate) fn names_unnumbered_row(&mut self, p: RefId) -> bool {
-        let Some((t, row)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+        let Some((t, row)) = self.p.rd.read_target(&self.p.ar, self.t, p) else {
             return false;
         };
         let ty = self.p.rd.own_row(t, row).component_type;
@@ -2670,7 +2674,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let Some(p) = row.extend else {
             return Some(false);
         };
-        let (rt, r) = rd.static_target(&self.p.ar, t, p)?;
+        let (rt, r) = rd.read_target(&self.p.ar, t, p)?;
         self.hide_known(rt, r).filter(|&on| row.cloned || !on)
     }
 
@@ -2702,7 +2706,7 @@ impl<'a> PlanCtx<'_, 'a> {
             {
                 return Some((t, row.name_scope, d.attr_children(a)));
             }
-            (t, k) = rd.static_target(&self.p.ar, t, row.extend?)?;
+            (t, k) = rd.read_target(&self.p.ar, t, row.extend?)?;
         }
         None
     }
@@ -2763,7 +2767,7 @@ impl<'a> PlanCtx<'_, 'a> {
         use crate::dast::NodeKind;
         let rd = &self.p.rd;
         let d = rd.dast;
-        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (t, e) = rd.read_target(&self.p.ar, self.t, p)?;
         let row = rd.referent_row(t, e);
         let node = row.node;
         if node == NodeId::NONE || d.copy_kind(node).is_some() {
@@ -3372,7 +3376,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         self.p
             .rd
-            .static_target(&self.p.ar, self.t, p)
+            .read_target(&self.p.ar, self.t, p)
             .and_then(|(lt, le)| self.p.rd.outlined_elem(lt, le).ok())
             .is_some_and(|el| el.component_type.def().flags.value_is_list)
     }
@@ -3537,7 +3541,7 @@ impl<'a> PlanCtx<'_, 'a> {
             && self
                 .p
                 .rd
-                .static_target(&self.p.ar, self.t, p)
+                .read_target(&self.p.ar, self.t, p)
                 .is_some_and(|(rt, re)| self.p.rd.holds_a_listed_tuple(rt, re))
     }
 
@@ -3939,7 +3943,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if plan.hops != 0 || !plan.entries.is_empty() || plan.then.is_some() {
             return false;
         }
-        let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+        let Some((rt, re)) = self.p.rd.read_target(&self.p.ar, self.t, p) else {
             return false;
         };
         let source =
@@ -4229,8 +4233,13 @@ impl<'a> PlanCtx<'_, 'a> {
             None => Ok(self
                 .p
                 .rd
-                .static_target(&self.p.ar, self.t, p)
+                .read_target(&self.p.ar, self.t, p)
                 .filter(|_| self.p.ar.refs[p.index()].prop.is_none())
+                // In an iteration, a conditional is read as what it shows.
+                .filter(|&(rt, x)| {
+                    self.p.rd.static_target(&self.p.ar, self.t, p).is_some()
+                        || !matches!(self.p.rd.referent_row(rt, x).body, Body::Choice(_))
+                })
                 .map(|(rt, re)| self.p.rd.referent_row(rt, re).component_type)),
         }
     }
@@ -4303,7 +4312,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(declared);
         };
         // Decided by what the element is (ADR 0087), from its record.
-        let Some((mut rt, mut re)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+        let Some((mut rt, mut re)) = self.p.rd.read_target(&self.p.ar, self.t, p) else {
             return Err(Error::Unsupported(format!(
                 "constrainTo a <{}>",
                 target.tag()
@@ -4329,7 +4338,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     target.tag()
                 )));
             }
-            let Some(source) = self.p.rd.static_target(&self.p.ar, rt, q) else {
+            let Some(source) = self.p.rd.read_target(&self.p.ar, rt, q) else {
                 break;
             };
             (rt, re) = source;
@@ -4344,7 +4353,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         p: RefId,
     ) -> Result<Option<(ComponentType, record::Record)>> {
-        let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+        let Some((rt, re)) = self.p.rd.read_target(&self.p.ar, self.t, p) else {
             return Ok(None);
         };
         let ty = self.p.rd.referent_row(rt, re).component_type;
@@ -4358,7 +4367,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let rd = &self.p.rd;
         let (mut t, mut p) = (self.t, p);
         for _ in 0..32 {
-            let Some((rt, re)) = rd.static_target(&self.p.ar, t, p) else {
+            let Some((rt, re)) = rd.read_target(&self.p.ar, t, p) else {
                 return false;
             };
             let row = rd.referent_row(rt, re);
@@ -4724,7 +4733,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let ty = self.elem().component_type;
-        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, x)?;
+        let (rt, re) = self.p.rd.read_target(&self.p.ar, self.t, x)?;
         if self.p.rd.referent_row(rt, re).component_type != ty {
             return None;
         }
@@ -4864,7 +4873,10 @@ impl<'a> PlanCtx<'_, 'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let [Step::Elem(e), Step::Iter(index)] = &plan.steps[..] else {
+        // The entry, or the one component it is.
+        let ([Step::Elem(e), Step::Iter(index)]
+        | [Step::Elem(e), Step::Iter(index), Step::Elem(_)]) = &plan.steps[..]
+        else {
             return None;
         };
         let k = index.constant_value()?;
@@ -4968,7 +4980,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let rd = &self.p.rd;
-        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = rd.read_target(&self.p.ar, self.t, p)?;
         let row = rd.referent_row(rt, re);
         let node = row.node;
         if node == NodeId::NONE || !row.component_type.plays(crate::components::Role::Function) {
@@ -5043,7 +5055,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = self.p.rd.read_target(&self.p.ar, self.t, p)?;
         self.p.rd.written_function_variables(rt, re)
     }
 
@@ -5057,7 +5069,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let rd = &self.p.rd;
-        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = rd.read_target(&self.p.ar, self.t, p)?;
         let node = rd.referent_row(rt, re).node;
         if node == NodeId::NONE {
             return None;
@@ -5106,7 +5118,7 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(_) => return None,
         };
         let rd = &self.p.rd;
-        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = rd.read_target(&self.p.ar, self.t, p)?;
         let row = rd.referent_row(rt, re);
         let ty = row.component_type;
         if row.node == NodeId::NONE || ty.resolve_prop("text").is_none() {
@@ -5145,7 +5157,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn through_groups_of_one(&mut self, p: RefId) -> RefId {
         let q = (self.p.rd.through_groups_of_one(&mut self.p.ar, self.t, p)).unwrap_or(p);
         // A select a group holds: its pick, as a reference to it names.
-        let q = (q != p).then(|| self.pick_of(q)).flatten().unwrap_or(q);
+        let q = self.pick_of(q).unwrap_or(q);
         (self.p.rd.through_picks_of_one(&mut self.p.ar, self.t, q)).unwrap_or(q)
     }
 
@@ -5159,7 +5171,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, _) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, _) = rd.read_target(&self.p.ar, self.t, p)?;
         let Body::Choice(cid) = rd.own_row(rt, x).body else {
             return None;
         };
@@ -5211,7 +5223,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return false;
         }
         let rd = &self.p.rd;
-        let Some((rt, re)) = rd.static_target(&self.p.ar, self.t, p) else {
+        let Some((rt, re)) = rd.read_target(&self.p.ar, self.t, p) else {
             return false;
         };
         let node = rd.referent_row(rt, re).node;
@@ -5309,7 +5321,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn input_start_text(&mut self, p: RefId) -> Option<String> {
         let ty = self.reference_type(p).ok().flatten();
         let rd = &self.p.rd;
-        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (t, e) = rd.read_target(&self.p.ar, self.t, p)?;
         let node = rd.referent_row(t, e).node;
         if node == NodeId::NONE || rd.dast.attr_peek(node, "bindValueTo").is_some() {
             return None;
@@ -5343,7 +5355,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// [`Self::text_written_at`], with `p` read from template `from`.
     fn text_written_at_from(&self, from: TemplateId, p: RefId) -> Option<String> {
         let rd = &self.p.rd;
-        let (t, e) = rd.static_target(&self.p.ar, from, p)?;
+        let (t, e) = rd.read_target(&self.p.ar, from, p)?;
         let node = rd.referent_row(t, e).node;
         if node == NodeId::NONE {
             return None;
@@ -5861,7 +5873,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn target_writes_false(&self, p: RefId, name: &str) -> bool {
         let rd = &self.p.rd;
         let d = rd.dast;
-        rd.static_target(&self.p.ar, self.t, p)
+        rd.read_target(&self.p.ar, self.t, p)
             .and_then(|(rt, re)| {
                 self.chain_nodes_of(rt, rd.referent_row(rt, re), false)
                     .into_iter()
@@ -5886,8 +5898,7 @@ impl<'a> PlanCtx<'_, 'a> {
             if !copies && row.copy != crate::dast::CopyKind::Extend {
                 break;
             }
-            let Some((rt, re)) = (row.extend).and_then(|p| rd.static_target(&self.p.ar, t, p))
-            else {
+            let Some((rt, re)) = (row.extend).and_then(|p| rd.read_target(&self.p.ar, t, p)) else {
                 break;
             };
             row = rd.referent_row(rt, re);
@@ -6061,7 +6072,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         if (self.p.rd).names_repeat_of_several_points(&mut self.p.ar, self.t, p) {
             let point = crate::components::Role::ListPoint.ty();
-            let (st, se) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+            let (st, se) = self.p.rd.read_target(&self.p.ar, self.t, p)?;
             let points = self.p.rd.points_per_iteration(st, se, point)?;
             let each = points.len();
             // In math it reads the property that multiplies each iteration's.
@@ -6300,7 +6311,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `valueName` of a repeat it is in (`<math>$v</math>`).
     fn holds_an_iterations_value(&self, p: RefId) -> bool {
         let (rd, d) = (&self.p.rd, self.p.rd.dast);
-        let Some((mut t, e)) = rd.static_target(&self.p.ar, self.t, p) else {
+        let Some((mut t, e)) = rd.read_target(&self.p.ar, self.t, p) else {
             return false;
         };
         let node = rd.own_row(t, e).node;
@@ -7133,7 +7144,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         plan.prop = None;
         let q = self.p.ar.push_ref(plan);
-        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, q)?;
+        let (rt, re) = self.p.rd.read_target(&self.p.ar, self.t, q)?;
         let row = self.p.rd.referent_row(rt, re);
         let k = row.component_type.prop_index("numDimensions")?;
         match self.p.tables[rt.index()]
@@ -7291,7 +7302,7 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             // Of an element's points or vectors, none in a repeat or a
             // case: the `k`th it holds, in order.
-            let (rt, re) = self.p.rd.static_target(&self.p.ar, t, r)?;
+            let (rt, re) = self.p.rd.read_target(&self.p.ar, t, r)?;
             let mut found = Vec::new();
             if !self.gathered_in_order(rt, re, &gathers, &mut found) {
                 return None;
@@ -7725,7 +7736,7 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             let next = row
                 .extend
-                .and_then(|p| self.p.rd.static_target(&self.p.ar, t, p));
+                .and_then(|p| self.p.rd.read_target(&self.p.ar, t, p));
             let Some(next) = next else { break };
             (t, e) = next;
         }
@@ -7905,7 +7916,7 @@ impl<'a> PlanCtx<'_, 'a> {
             if !row.cloned {
                 return None;
             }
-            (at, x) = self.p.rd.static_target(&self.p.ar, at, row.extend?)?;
+            (at, x) = self.p.rd.read_target(&self.p.ar, at, row.extend?)?;
         };
         record
             .list_pieces()
@@ -7988,7 +7999,7 @@ impl<'a> PlanCtx<'_, 'a> {
             } else {
                 self.path_hides(list)?.0
             };
-            let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, list)?;
+            let (rt, re) = self.p.rd.read_target(&self.p.ar, self.t, list)?;
             let row = self.p.rd.referent_row(rt, re);
             let capped = row.component_type.live_len().is_some();
             // Whether anything written in the list could hide an entry by
@@ -8081,7 +8092,7 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             // A source that writes no `hide` and extends nothing is never
             // hidden by its own: nothing to plan.
-            let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, q)?;
+            let (rt, x) = self.p.rd.read_target(&self.p.ar, self.t, q)?;
             let row = self.p.rd.referent_row(rt, x);
             let d = self.p.rd.dast;
             if row.extend.is_none()
@@ -8152,7 +8163,7 @@ impl<'a> PlanCtx<'_, 'a> {
         plan.prop = None;
         plan.entries = Vec::new();
         let list = self.p.ar.push_ref(plan);
-        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, list)?;
+        let (rt, re) = self.p.rd.read_target(&self.p.ar, self.t, list)?;
         let rd = &self.p.rd;
         let mut kids = Vec::new();
         for c in &rd.own_row(rt, re).children {
@@ -8175,7 +8186,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;
         }
-        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = self.p.rd.read_target(&self.p.ar, self.t, p)?;
         let ty = self.p.rd.referent_row(rt, re).component_type;
         ty.live_len()?;
         // Whether an entry can hide but with the list: an element among
@@ -8233,7 +8244,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     fn child_hides_within(&mut self, p: RefId, n: usize, depth: u8) -> Option<Vec<Option<RefId>>> {
-        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = self.p.rd.read_target(&self.p.ar, self.t, p)?;
         let row = self.p.rd.referent_row(rt, re);
         // A sort's or a shuffle's entries are not in the order written.
         let ty = row.component_type;
@@ -8780,7 +8791,7 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Option<(Option<LiveCount>, Vec<GivenPoint>)>> {
         // A shape's over a repeat's points, that shape's iterations.
         let p = if self.p.rd.names_a_shapes_vertices(&self.p.ar, self.t, p)
-            && (self.p.rd.static_target(&self.p.ar, self.t, p))
+            && (self.p.rd.read_target(&self.p.ar, self.t, p))
                 .is_some_and(|(t, e)| matches!(self.p.rd.own_row(t, e).body, Body::Repeat { .. }))
         {
             let mut shape = self.p.ar.refs[p.index()].clone();
@@ -8896,14 +8907,11 @@ impl<'a> PlanCtx<'_, 'a> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
             || !r.entries.is_empty()
-            || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            || !matches!(r.steps.last(), Some(Step::Elem(_)))
         {
             return None;
         }
-        let Some(&Step::Elem(x)) = r.steps.last() else {
-            return None;
-        };
-        let rt = self.p.rd.template_up(self.t, r.hops);
+        let (rt, x) = self.p.rd.read_target(&self.p.ar, self.t, p)?;
         let component_type = match self.p.rd.referent_row(rt, x).body {
             Body::Collect { component_type, .. } => component_type,
             Body::Repeat { .. } => return self.repeat_value_items(p, cap),
@@ -8961,7 +8969,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // The component of each iteration, read for its `hide`.
         let hides = match self.p.first_repeat_objects(self.t, p, n) {
             Some((ty, refs)) => {
-                let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+                let (rt, x) = self.p.rd.read_target(&self.p.ar, self.t, p)?;
                 let gate = (self.p.rd.iterations_may_show_none(rt, x))
                     .then(|| ty.resolve_prop("choice"))
                     .flatten();
@@ -9279,7 +9287,7 @@ impl<'a> PlanCtx<'_, 'a> {
         plan.steps.pop();
         plan.prop = None;
         let list = self.p.ar.push_ref(plan);
-        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, list)?;
+        let (rt, re) = self.p.rd.read_target(&self.p.ar, self.t, list)?;
         let ty = self.p.rd.referent_row(rt, re).component_type;
         ty.holds_list_points().then(|| {
             ty.points_row_type()
@@ -9451,7 +9459,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let (t, rd) = (self.t, &self.p.rd);
-        let (rt, e) = rd.static_target(&self.p.ar, t, p)?;
+        let (rt, e) = rd.read_target(&self.p.ar, t, p)?;
         if rd.held_entries(&self.p.ar, rt, e) != Some(3) {
             return None;
         }
@@ -9507,7 +9515,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let rd = &self.p.rd;
-        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = rd.read_target(&self.p.ar, self.t, p)?;
         let row = rd.referent_row(rt, re);
         // A vector's coordinates are a point's, and a point's a vector's.
         let coords = |ty: ComponentType| {
@@ -9613,7 +9621,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The element of the element's own template that reference `p`
     /// names, if it names one.
     pub(crate) fn target_elem(&self, p: RefId) -> Option<ElemId> {
-        match self.p.rd.static_target(&self.p.ar, self.t, p) {
+        match self.p.rd.read_target(&self.p.ar, self.t, p) {
             Some((t, e)) if t == self.t => Some(e),
             _ => None,
         }
@@ -9782,7 +9790,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let (rd, plan) = (&self.p.rd, &self.p.ar.refs[p.index()]);
         let whole = plan.prop.is_none() && plan.entries.is_empty();
         let ty = rd
-            .static_target(&self.p.ar, self.t, p)
+            .read_target(&self.p.ar, self.t, p)
             .filter(|_| whole)
             .map(|(t, e)| rd.referent_row(t, e).component_type);
         Some((p, ty))
@@ -9800,7 +9808,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 rp.of.default_sel() == Some(rp.sel)
                     || crate::components::values::math::reads_its_value(rp.of, rp.sel)
             });
-        let (t, e) = rd.static_target(&self.p.ar, self.t, p).filter(|_| own)?;
+        let (t, e) = rd.read_target(&self.p.ar, self.t, p).filter(|_| own)?;
         let (d, node) = (rd.dast, plan.node);
         (node != NodeId::NONE && d.is_macro(node)).then(|| {
             let ty = rd.referent_row(t, e).component_type;
@@ -9850,7 +9858,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 {
                     return None;
                 }
-                (bt, e) = rd.static_target(&self.p.ar, bt, q)?;
+                (bt, e) = rd.read_target(&self.p.ar, bt, q)?;
             }
             if !crate::components::values::math::is_math(rd.referent_row(bt, e).component_type) {
                 return None;
@@ -9871,7 +9879,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// [`Self::node_of_its_own`], with `p` read from template `from`.
     fn node_of_its_own_from(&self, from: TemplateId, p: RefId) -> Option<NodeId> {
         let rd = &self.p.rd;
-        let (t, e) = rd.static_target(&self.p.ar, from, p)?;
+        let (t, e) = rd.read_target(&self.p.ar, from, p)?;
         let row = rd.referent_row(t, e);
         let own = row.node != NodeId::NONE
             && row.extend.is_none()
@@ -9906,7 +9914,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let list = self.p.ar.push_ref(whole);
         let rd = &self.p.rd;
         let d = rd.dast;
-        let (lt, le) = rd.static_target(&self.p.ar, self.t, list)?;
+        let (lt, le) = rd.read_target(&self.p.ar, self.t, list)?;
         let row = rd.referent_row(lt, le);
         if row.node == NodeId::NONE || d.str(row.node) != "list" {
             return None;
@@ -9930,7 +9938,7 @@ impl<'a> PlanCtx<'_, 'a> {
             let r = &self.p.ar.refs[q.index()];
             r.entries.is_empty()
                 && r.prop.is_none()
-                && rd.static_target(&self.p.ar, lt, q).is_some_and(|(t, e)| {
+                && rd.read_target(&self.p.ar, lt, q).is_some_and(|(t, e)| {
                     let ty = rd.referent_row(t, e).component_type;
                     ty.is_input() && ty.tag() == "mathInput"
                         || crate::components::values::math::is_math(ty)
@@ -9940,7 +9948,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let q = *pieces.get(k)?;
-        let (t, e) = rd.static_target(&self.p.ar, lt, q)?;
+        let (t, e) = rd.read_target(&self.p.ar, lt, q)?;
         let ty = rd.referent_row(t, e).component_type;
         let start = self.starts_as_within(lt, q, 8)?;
         Some((format!("${}", d.macro_written(plan.node)), ty, start))
@@ -9957,7 +9965,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// starts as what it names does (#4957).
     /// `p` is read from template `from`, where it is planned.
     fn starts_as_within(&self, from: TemplateId, p: RefId, hops: u8) -> Option<String> {
-        let (mt, me) = self.p.rd.static_target(&self.p.ar, from, p)?;
+        let (mt, me) = self.p.rd.read_target(&self.p.ar, from, p)?;
         self.elem_starts_as(mt, me, hops)
     }
 
@@ -10229,7 +10237,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let rd = &self.p.rd;
-        let (mut rt, mut re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (mut rt, mut re) = rd.read_target(&self.p.ar, self.t, p)?;
         for _ in 0..64 {
             let row = rd.own_row(rt, re);
             if row.node != NodeId::NONE {
@@ -10238,7 +10246,7 @@ impl<'a> PlanCtx<'_, 'a> {
             let Some(q) = rd.held_copy(rt, re).or_else(|| rd.linked_list(rt, re)) else {
                 break;
             };
-            (rt, re) = rd.static_target(&self.p.ar, rt, q)?;
+            (rt, re) = rd.read_target(&self.p.ar, rt, q)?;
         }
         Some((rt, re))
     }
@@ -10293,7 +10301,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return Some((node, None));
         }
         let rd = &self.p.rd;
-        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = rd.read_target(&self.p.ar, self.t, p)?;
         let node = rd.referent_row(rt, re).node;
         if node == NodeId::NONE {
             return None;
@@ -10375,7 +10383,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let rd = &self.p.rd;
         let (mut t, mut p) = (self.t, self.elem().extend?);
         for _ in 0..32 {
-            let (rt, re) = rd.static_target(&self.p.ar, t, p)?;
+            let (rt, re) = rd.read_target(&self.p.ar, t, p)?;
             let row = rd.referent_row(rt, re);
             if row.node != NodeId::NONE
                 && let Some((_, tag)) = input_in(rd.dast, row.node, child)
@@ -10687,7 +10695,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if let Some(p) = at
             && let plan = &self.p.ar.refs[p.index()]
             && plan.node != NodeId::NONE
-            && let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, self.t, p)
+            && let Some((rt, re)) = self.p.rd.read_target(&self.p.ar, self.t, p)
             && self
                 .p
                 .rd
@@ -11284,7 +11292,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return Some(input);
         };
         let rd = &self.p.rd;
-        let Some((t, e)) = rd.static_target(&self.p.ar, self.t, *p) else {
+        let Some((t, e)) = rd.read_target(&self.p.ar, self.t, *p) else {
             return Some(input);
         };
         let node = rd.referent_row(t, e).node;
@@ -11333,7 +11341,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// change though no graph draws it (#5341).
     pub(crate) fn called_by_an_action(&mut self, p: RefId) {
         let rd = &self.p.rd;
-        let node = (rd.static_target(&self.p.ar, self.t, p))
+        let node = (rd.read_target(&self.p.ar, self.t, p))
             .map_or(NodeId::NONE, |(t, e)| rd.referent_row(t, e).node);
         self.p.ar.called.insert(node);
     }
@@ -11355,7 +11363,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return XSet::Unknown;
         };
         let rd = &self.p.rd;
-        let Some((t, e)) = rd.static_target(&self.p.ar, self.t, p) else {
+        let Some((t, e)) = rd.read_target(&self.p.ar, self.t, p) else {
             return XSet::Unknown;
         };
         let node = rd.referent_row(t, e).node;
@@ -11890,7 +11898,7 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             let scope = self.p.rd.own_row(t, e).name_scope;
             let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, n).ok()?;
-            (t, e) = self.p.rd.static_target(&self.p.ar, t, p)?;
+            (t, e) = self.p.rd.read_target(&self.p.ar, t, p)?;
         };
         let text = self.literal_text(written)?;
         let text = text.trim();
@@ -12076,7 +12084,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     if self.p.ar.refs[p.index()].names_nothing() {
                         continue;
                     }
-                    let target = self.p.rd.static_target(&self.p.ar, self.t, p);
+                    let target = self.p.rd.read_target(&self.p.ar, self.t, p);
                     if !target.is_some_and(|(rt, r)| {
                         let row = self.p.rd.referent_row(rt, r);
                         self.p.ar.refs[p.index()].prop.is_some()
@@ -12262,7 +12270,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if plan.prop.is_some() {
             return None;
         }
-        let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, x) = self.p.rd.read_target(&self.p.ar, self.t, p)?;
         if !self.p.rd.iterations_may_show_none(rt, x) {
             return None;
         }

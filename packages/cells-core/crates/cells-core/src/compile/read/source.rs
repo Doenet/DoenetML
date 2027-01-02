@@ -654,7 +654,7 @@ impl SourceReader<'_> {
             Child::Macro(id) => {
                 let node = self.outlined(t).ref_children[id.index()].node;
                 let p = self.plan_ref_naming(ar, t, e, node).ok()?;
-                let (rt, x) = self.static_target(ar, t, p)?;
+                let (rt, x) = self.read_target(ar, t, p)?;
                 let ty = self.outlined(rt).elems[x.index()].component_type;
                 if ty.plays(Role::ItemList) {
                     self.item_type_through(ar, rt, x)
@@ -701,7 +701,7 @@ impl SourceReader<'_> {
                 Child::Macro(id) => {
                     let node = self.outlined(t).ref_children[id.index()].node;
                     let p = self.plan_ref_naming(ar, t, e, node).ok()?;
-                    let (rt, x) = self.static_target(ar, t, p)?;
+                    let (rt, x) = self.read_target(ar, t, p)?;
                     let ty = self.outlined(rt).elems[x.index()].component_type;
                     if ty.plays(Role::ItemList) {
                         self.items_type(ar, rt, x)?

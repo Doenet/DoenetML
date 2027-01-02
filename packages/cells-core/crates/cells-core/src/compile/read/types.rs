@@ -58,7 +58,7 @@ impl SourceReader<'_> {
             {
                 return Some(n);
             }
-            (t, e) = self.static_target(ar, t, el.extend?)?;
+            (t, e) = self.read_target(ar, t, el.extend?)?;
         }
         None
     }
@@ -77,7 +77,7 @@ impl SourceReader<'_> {
             if let Some(a) = self.dast.attr_peek(n, "type") {
                 return Some(a);
             }
-            (t, e) = self.static_target(ar, t, self.elem(t, e).extend?)?;
+            (t, e) = self.read_target(ar, t, self.elem(t, e).extend?)?;
         }
         None
     }
