@@ -81,6 +81,12 @@ export const STATE_REPORT_DELAY_MS = 1000;
  * host if the page goes away first (#1726). */
 export const STATE_REPORT_THROTTLE_MS = 60_000;
 
+/** How many times as long as the last mirror took to make the next one
+ * waits: a mirror follows each change at once in an ordinary document
+ * (saving its state takes well under a millisecond), and takes no more than
+ * about a twentieth of the worker's time in a huge one. */
+const MIRROR_WAIT_FACTOR = 20;
+
 /** The host's display flags, each showing unless the host says otherwise,
  * as the JavaScript core's defaults do. */
 export function displayFlags(flags: Record<string, unknown>): DisplayFlags {
@@ -164,9 +170,14 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /** Where state reports go (`setStateReporter`). */
     _reporter: ((report: CellsScoreAndState) => unknown) | undefined;
     _reportTimer: ReturnType<typeof setTimeout> | null = null;
-    /** Where the reports the throttle holds back are mirrored
+    /** Where the state not yet reported is mirrored
      * (`setPendingStateReporter`). */
     _pendingReporter: ((report: CellsScoreAndState) => unknown) | undefined;
+    _mirrorTimer: ReturnType<typeof setTimeout> | null = null;
+    /** How long the last mirror took to make, in ms. */
+    _mirrorCost = 0;
+    /** The state the page has, mirrored or reported. */
+    _lastMirrored: string | undefined;
     /** Set while the host's reports are held back
      * (`STATE_REPORT_THROTTLE_MS`). */
     _throttleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -379,12 +390,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /**
-     * Send `reporter` each report the throttle holds back from the host, as
-     * the JavaScript core marks such a report `pending`: a mirror of the
-     * state not yet reported, never more than `STATE_REPORT_DELAY_MS` behind
-     * the page, which the viewer keeps and hands the host when the page goes
-     * away (`pagehide`), with no time left to ask this worker (#1726). The
-     * next report supersedes it.
+     * Send `reporter` the state not yet reported to the host, as the
+     * JavaScript core marks such a report `pending`: a mirror made right
+     * after each change (`MIRROR_WAIT_FACTOR`), which the viewer keeps and
+     * hands the host when the page goes away (`pagehide`), with no time left
+     * to ask this worker (#1726). The next report supersedes it.
      */
     setPendingStateReporter(
         reporter: ((report: CellsScoreAndState) => unknown) | null,
@@ -400,6 +410,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     async _load(variantIndex?: number) {
         {
             this._cancelReport();
+            this._cancelMirror();
             this._cancelThrottle();
             const args = { variantIndex };
             const root = await this._cells.load(args?.variantIndex);
@@ -411,6 +422,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 this._restore = "restored";
             }
             this._lastReported = this._cells.saveState();
+            this._lastMirrored = this._lastReported;
             // As the current core (`Core.generateDast`): a load that
             // restored no state reports it once, after the load's reply, so
             // the host has the attempt's state and score from the start.
@@ -681,11 +693,22 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         );
     }
 
-    /** Report the state now after a submission, else soon. */
+    /** Report the state now after a submission, else soon, and mirror it
+     * to the page meanwhile. */
     _afterTick(submitted: boolean) {
         if (submitted) {
             this._report(true);
             return;
+        }
+        // Not put off by the next change, as the report is: the page is
+        // never far behind in a long run of them.
+        if (this._saveState && this._pendingReporter) {
+            this._mirrorTimer ??= setTimeout(() => {
+                this._mirrorTimer = null;
+                this._run(() => this._mirror()).catch((err) =>
+                    console.error("the cells worker could not mirror", err),
+                );
+            }, this._mirrorCost * MIRROR_WAIT_FACTOR);
         }
         this._cancelReport();
         this._reportTimer = setTimeout(() => {
@@ -694,6 +717,47 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 console.error("the cells worker could not report", err),
             );
         }, STATE_REPORT_DELAY_MS);
+    }
+
+    /** Mirror the state to the page, unless the page has it. */
+    _mirror() {
+        const start = performance.now();
+        const state = this._cells.saveState();
+        if (state !== undefined && state !== this._lastMirrored) {
+            this._sendMirror(state, this._scoreAndState(state, false));
+        }
+        this._mirrorCost = performance.now() - start;
+    }
+
+    _sendMirror(state: string, report: CellsScoreAndState) {
+        this._lastMirrored = state;
+        Promise.resolve(this._pendingReporter?.(report)).catch((err) =>
+            console.error(
+                "the cells worker's pending state reporter failed",
+                err,
+            ),
+        );
+    }
+
+    _scoreAndState(state: string, onSubmission: boolean): CellsScoreAndState {
+        return {
+            state: stateReport(
+                state,
+                this._attempt,
+                onSubmission,
+                this._cells.variant()?.index,
+            ),
+            score: 0,
+            answerCredits: [],
+            ...this._cells.credits(),
+        };
+    }
+
+    _cancelMirror() {
+        if (this._mirrorTimer !== null) {
+            clearTimeout(this._mirrorTimer);
+            this._mirrorTimer = null;
+        }
     }
 
     _cancelReport() {
@@ -714,38 +778,27 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * Report the state, unless it is what was last reported and no
      * submission prompted the report. While the throttle holds the host's
      * reports back, and nothing overrides it (`overrideThrottle`, which a
-     * submission always does), the report is mirrored to the main thread as `pending` instead; the throttle's end reports it.
+     * submission always does), the page keeps its mirror instead, and the
+     * throttle's end reports it. A change taken back is mirrored too: the
+     * page would else hand over what it was before.
      * Whether a document is loaded, so there is state to report.
      */
     _report(onSubmission: boolean, overrideThrottle = onSubmission): boolean {
         this._cancelReport();
+        this._cancelMirror();
         const state = this._cells.saveState();
         if (state === undefined) return false;
-        if (!onSubmission && state === this._lastReported) return true;
-        const report: CellsScoreAndState = {
-            state: stateReport(
-                state,
-                this._attempt,
-                onSubmission,
-                this._cells.variant()?.index,
-            ),
-            score: 0,
-            answerCredits: [],
-            ...this._cells.credits(),
-        };
-        if (this._throttleTimer !== null && !overrideThrottle) {
-            if (this._saveState) {
-                Promise.resolve(this._pendingReporter?.(report)).catch((err) =>
-                    console.error(
-                        "the cells worker's pending state reporter failed",
-                        err,
-                    ),
-                );
+        const unchanged = !onSubmission && state === this._lastReported;
+        if (unchanged || (this._throttleTimer !== null && !overrideThrottle)) {
+            if (this._saveState && state !== this._lastMirrored) {
+                this._sendMirror(state, this._scoreAndState(state, false));
             }
             return true;
         }
+        const report = this._scoreAndState(state, onSubmission);
         this._cancelThrottle();
         this._lastReported = state;
+        this._lastMirrored = state;
         if (this._saveState) {
             Promise.resolve(this._reporter?.(report)).catch((err) =>
                 console.error("the cells worker's state reporter failed", err),
@@ -1119,6 +1172,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             if (this._reportTimer !== null || this._throttleTimer !== null) {
                 this._report(false, true);
             }
+            this._cancelMirror();
             this._cancelThrottle();
             this._clockOn = false;
             this._schedule(undefined);

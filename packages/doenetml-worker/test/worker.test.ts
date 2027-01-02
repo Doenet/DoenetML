@@ -278,10 +278,10 @@ describe("state reports", () => {
         await check(worker, root, false);
         await check(worker, root, true);
         await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS / 2);
-        expect(pending).toHaveLength(0);
         await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
         // The load's report started the throttle: the change is mirrored to
-        // the main thread, not reported.
+        // the main thread, once, not reported. The second and third changes
+        // came together and left the state as it was.
         expect(reports).toHaveLength(0);
         expect(pending).toHaveLength(1);
         // The throttle's end reports it.
@@ -296,9 +296,36 @@ describe("state reports", () => {
         await vi.advanceTimersByTimeAsync(STATE_REPORT_THROTTLE_MS);
         expect(reports).toHaveLength(1);
         await check(worker, root, false);
-        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS - 1);
+        expect(reports).toHaveLength(1);
+        // The page has it meanwhile.
+        expect(pending).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(1);
         expect(reports).toHaveLength(2);
-        expect(pending).toHaveLength(1);
+        expect(reports[1]).toEqual(pending[1]);
+        expect(pending).toHaveLength(2);
+    });
+
+    it("mirrors a change to the page right after it, and one taken back", async () => {
+        const { worker, root, reports, pending } = await loaded();
+        const mirrored = (n: number) =>
+            vi.waitFor(() => expect(pending).toHaveLength(n), {
+                timeout: STATE_REPORT_DELAY_MS / 2,
+            });
+        await check(worker, root, true);
+        await mirrored(1);
+        await worker.flushState();
+        expect(reports).toEqual([pending[0]]);
+
+        await check(worker, root, false);
+        await mirrored(2);
+        // Back to what the host has: the page must not keep the change.
+        await check(worker, root, true);
+        await mirrored(3);
+        expect(pending[1].state).not.toBe(pending[0].state);
+        expect(pending[2].state).toBe(pending[0].state);
+        await worker.flushState();
+        expect(reports).toHaveLength(1);
     });
 
     it("reports at once what the throttle holds back on a flush, and mirrors each change it holds back", async () => {
