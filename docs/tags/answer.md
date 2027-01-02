@@ -4996,12 +4996,45 @@ steps:
 
 **Statement.** An award's `credit` may be a formula of the responses (`credit="$$f($x)"`), computed
 when the answer is submitted, from the responses then (ANSWERS-1.1). A credit below 0 counts as 0,
-one above 1 as 1, and one that is blank or isn't a number as 0. A credit written as what is never a
+one above 1 as 1, and one that is blank or isn't a number as 0.
+`credit=""` is 0 too, with a warning at it (DIAGNOSTICS-2.8). A credit written as what is never a
 number (`credit="y"`), or as a number below 0 or above 1 (`credit="2"`), is an error at the
 attribute, though it still counts so, as an exception to DIAGNOSTICS-2.8, and one a reference fixes
 as such (`credit="$n"` with `n` fixed at 2, or a blank written on purpose, `()`) a warning there; one that isn't a number because of a
 value that can change, such as a formula of a response, is an info there, at load (DIAGNOSTICS-2.2,
 DIAGNOSTICS-2.9).
+
+```yaml case
+name: a credit written empty is 0, with a warning at it, and one not written is 1
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <answer name="a"><mathInput name="m"/><award credit=""><when>$m = x</when></award></answer>
+    <answer name="b"><mathInput name="n"/><award><when>$n = x</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "0 0" }]
+    diagnostics: [{ level: warning, marks: 'credit=""' }]
+steps:
+    - { do: typeMath, name: m, value: x, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: typeMath, name: n, value: x, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "full credit"
+        fails:
+            - 'after step 4 (submit): p shows'
+    js:
+        ref: "#5984"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "credit=\"\""'
+            - 'after step 1 (typeMath): no warning at "credit=\"\""'
+            - 'after step 2 (submit): no warning at "credit=\"\""'
+            - 'after step 3 (typeMath): no warning at "credit=\"\""'
+            - 'after step 4 (submit): no warning at "credit=\"\""'
+```
 
 ```yaml case
 name: a credit computed from the response, at submission, counted between 0 and 1

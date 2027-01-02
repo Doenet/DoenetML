@@ -65,6 +65,40 @@ doenetML: <boolean name="c">true</boolean><conditionalContent condition="$c"><ca
 expect: { shows: "true x", diagnostics: [{ level: warning, marks: condition="$c" }] }
 ```
 
+### conditionalContent.empty-condition: a `condition` written empty is never true, with a warning
+
+**Statement.** A case with no `condition` is always true, but `condition=""`, on a case or on a conditionalContent with no
+cases, isn't read as not written, which would show what the author meant to show only at times: it is false, with a
+warning at the attribute (DIAGNOSTICS-2.8).
+
+```yaml case
+name: what has an empty condition isn't shown, with a warning at it, and a case with none is
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <p name="p"><conditionalContent><case condition="">a</case><else>b</else></conditionalContent>|<conditionalContent><case>a</case><else>b</else></conditionalContent></p>
+    <p name="q">[<conditionalContent condition=" ">c</conditionalContent>]</p>
+expect:
+    showsOf: [{ name: p, shows: "b|a" }, { name: q, shows: "[]" }]
+    diagnostics: [{ level: warning, marks: 'condition=""' }, { level: warning, marks: 'condition=" "' }]
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "an error, and nothing of the conditional is drawn"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no warning at "condition=\"\""'
+            - 'after the load: no warning at "condition=\" \""'
+            - 'after the load: unexpected error cells-bad-math at "<conditionalContent><case condition=\"\">a</case><else>b</else></conditionalContent>"'
+            - 'after the load: unexpected error cells-bad-math at "<conditionalContent condition=\" \">c</conditionalContent>"'
+    js:
+        ref: "#5984"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "condition=\"\""'
+            - 'after the load: no warning at "condition=\" \""'
+```
+
 ### conditionalContent.case-condition-satisfied: `conditionSatisfied` is whether a case's condition is true
 
 **Statement.** `$c.conditionSatisfied` of a `<case>` named `c` is whether its condition is true now,

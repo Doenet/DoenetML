@@ -11,7 +11,8 @@ the width share it out, are in [`sideBySide.md`](sideBySide.md).
 `widths`, `margins`, and `vAlign` or `vAligns` are read as a side by side's are, and hold for each side by side in it.
 What a side by side writes of its own comes first, entry by entry: where the group has `widths="20% 60%"` and
 the side by side `widths="40%"`, its panels are given 40% and 60%. A `width`, a `vAlign` or a
-single value in `margins` gives every entry, so none is left to the group. One with fewer panels than the group has widths
+single value in `margins` gives every entry, so none is left to the group, but `margins="auto"` is as if
+none were written and an empty `margins` has no entry, so both leave them to the group (sideBySide.widths). One with fewer panels than the group has widths
 or alignments takes the first ones. A side by side that a `<group>` or a `<repeat>` puts there is one of them
 (PLACEMENT-1.1), and an extend or a copy of a side by side takes the layout of the group it is in, not of the one its source is
 in (INHERITANCE-2.4, INHERITANCE-1.7). A reader's change to the layout through a bound input is refused, as a side by
@@ -78,6 +79,30 @@ expect:
     renders:
         s: { widths: [40, 20], margins: [10, 10], valigns: [top, middle], gapWidth: 0 }
         t: { widths: [25, 25], margins: [15, 5], valigns: [bottom, top], gapWidth: 10 }
+```
+
+```yaml case
+name: a side by side whose margins are auto or empty has the group's
+doenetML: |
+    <sbsGroup margins="10%">
+      <sideBySide name="s" margins="auto"><p>a</p><p>b</p></sideBySide>
+      <sideBySide name="t" margins=""><p>c</p><p>d</p></sideBySide>
+      <sideBySide name="u" margins="0%"><p>e</p><p>f</p></sideBySide>
+    </sbsGroup>
+expect:
+    renders: { s: { margins: [10, 10] }, t: { margins: [10, 10] }, u: { margins: [0, 0] } }
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "an empty one sets the group's aside"
+        fails:
+            - 'after the load: renders t: margins'
+    js:
+        ref: "#5984"
+        reason: "neither takes the group's"
+        fails:
+            - 'after the load: renders s: margins'
+            - 'after the load: renders t: margins'
 ```
 
 ```yaml case
@@ -373,7 +398,4 @@ expectedFailures:
 
 ## Open items
 
-- **`margins="auto"` on a side by side whose group has margins**: it is as if no margins were written (sideBySide.widths), which
-  would leave the group's. The cells core does that. On the JavaScript core what is left of the width goes to the margins, as with no
-  group. On both cores an empty `margins=""` sets the group's aside, where an empty `widths=""` takes the group's.
 - **A group with no side by side that writes no `margins`**: what they are isn't stated. Both cores show `∞, ∞`.

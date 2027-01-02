@@ -6259,13 +6259,14 @@ expectedFailures:
   tag doesn't have: the tag is made as if it weren't written, and an error box follows it. One bad
   entry of a list attribute is an error at the attribute too; what the tag makes of the list is
   stated with the tag (ATTRIBUTES-1.1).
-- **An attribute that takes one value, written empty**, is read as not written, with a warning at
-  it (#3250). One that reads a number is written empty when it holds only spaces, as spaces around a
-  number don't count (ATTRIBUTES-1.1); so is a boolean one, such as `isResponse=" "` (decided on
-  #3250). So is one whose whole value is a reference to what holds nothing, such as an empty `<group>`
-  (VALUES-1.7). One written with no value isn't empty: it is the boolean `true`, an error where the attribute
-  gives `true` no meaning (ATTRIBUTES-1.1). An empty `name`, and an empty `for` on a repeat, are
-  errors: a component's name and a repeat's items can't be nothing.
+- **An attribute that takes one value, written empty**, is read as not written, with a warning at it
+  (#3250), but for a `credit` and a `condition` (below). One that reads a number is written empty
+  when it holds only spaces, as spaces around a number don't count (ATTRIBUTES-1.1); so is a boolean
+  one, such as `isResponse=" "` (decided on #3250). So is one whose whole value is a reference to
+  what holds nothing, such as an empty `<group>` (VALUES-1.7). One written with no value isn't
+  empty: it is the boolean `true`, an error where the attribute gives `true` no meaning
+  (ATTRIBUTES-1.1). An empty `name`, and an empty `for` on a repeat, are errors: a component's name
+  and a repeat's items can't be nothing.
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`). On a tag that doesn't exist,
   only the unknown tag is an error.
@@ -6302,10 +6303,11 @@ error. One of the wrong type (`hide="$n"` of a number) is an error at the refere
 value (VALUES-1.4). A selection's parameter that reads a number, and is given none, is an error, and
 nothing is selected (CHOICES-2.5). A `credit` and a `condition` that can't be used are errors, but
 aren't read as not written, which would give full credit, or show the case: `credit="abc"` is 0,
-`credit="2"` is 1 (`answer.credit-formula`), and the case with `condition="1"` isn't shown. A
-`<slider>` whose `step` is 0 or less because of a value stays at its `from` instead
-(`slider.impossible`). A threshold of attraction that is blank because of a value attracts nothing
-(INTERACTION-2.5).
+`credit="2"` is 1 (`answer.credit-formula`), and the case with `condition="1"` isn't shown. Written
+empty, they have the warning of any attribute written empty, but for the same reason `credit=""` is
+0, and what has `condition=""` isn't shown. A `<slider>` whose `step` is 0 or less because of a
+value stays at its `from` instead (`slider.impossible`). A threshold of attraction that is blank
+because of a value attracts nothing (INTERACTION-2.5).
 
 **Why.** An attribute the tag doesn't have, or a value it can't read, can do nothing reasonable,
 so it is an error: a misspelled keyword is the same mistake as a misspelled attribute, and as easy
