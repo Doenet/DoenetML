@@ -42,7 +42,7 @@ import {
 } from "./bridge/showReference";
 import { stateReport } from "./bridge/stateReport";
 import { numberTyped, parseTypedLatex } from "./bridge/actions";
-import { NONE } from "./bridge/table";
+import { NONE, type CellsTable } from "./bridge/table";
 import { vertexCells } from "./bridge/items";
 import {
     ANCHOR_MOVES,
@@ -233,6 +233,26 @@ function refusedByHold(
         return allHeld(cells);
     }
     return cells.some((k) => core.is_held(k));
+}
+
+/** Whether a hold keeps one of the points `pairs` moves (`Effect`'s
+ * `points`: x and y by turns): both its coordinates held, and asked for
+ * another place. */
+function keepsAPoint(
+    core: Core,
+    table: CellsTable,
+    pairs: [cell: number, value: number][],
+): boolean {
+    for (let i = 0; i + 1 < pairs.length; i += 2) {
+        const point = [pairs[i], pairs[i + 1]];
+        if (
+            point.every(([k]) => core.is_held(k)) &&
+            point.some(([k, v]) => !Object.is(table.value(k), v))
+        ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** A failed call's update (`ok: false`, step D): its `failure` says why,
@@ -1035,18 +1055,15 @@ export class CellsDocument implements DoenetDocument {
                 case "request":
                 case "points": {
                     // A shape's whole drag, of several points, moves none
-                    // of them when a hold keeps one it moves (#2870), as
-                    // the core API's request; a point asked for where it
-                    // is is no move, and one point's coordinate held alone
-                    // stays while the drag moves the other (#3812).
+                    // of them when a hold keeps one it moves, both its
+                    // coordinates (#2870), as the core API's request
+                    // (`refusedByHold`); a point asked for where it is is
+                    // no move, and a coordinate held alone stays while the
+                    // drag moves the others (#3812, #6025).
                     if (
                         effect.kind === "points" &&
                         effect.pairs.length > 2 &&
-                        effect.pairs.some(
-                            ([k, v]) =>
-                                core.is_held(k) &&
-                                !Object.is(bridge.table.value(k), v),
-                        )
+                        keepsAPoint(core, bridge.table, effect.pairs)
                     ) {
                         return;
                     }
