@@ -64,11 +64,26 @@ pub(super) enum MathCases {
     /// A `<when>`: what each of these, an option of its select, holds is a
     /// component of this tag.
     Options(Vec<NodeId>, &'static str),
-    /// An option or a case shown by itself, and read elsewhere: what each of
-    /// these holds stays as written, beside the component of this tag that
-    /// is read, or, of none, a `<math>` read as this one.
-    Kept(Vec<NodeId>, Option<&'static str>),
+    /// A choice shown by itself, and read elsewhere.
+    Kept(Kept),
 }
+
+/// A choice shown by itself, and read elsewhere: what its options or cases
+/// hold stays as written, beside the one value of each that is read.
+pub(super) struct Kept {
+    pub(super) choice: NodeId,
+    /// The options or cases with a value written.
+    pub(super) bodies: Vec<NodeId>,
+    /// The value's tag; of none, a `<math>` read as the math that reads it.
+    pub(super) tag: Option<&'static str>,
+    /// The references that read it as a text, which every option or case
+    /// then holds too.
+    pub(super) texts: Vec<NodeId>,
+}
+
+/// What an option or a case holds as a text is named, where a text reads it
+/// and its value is another's.
+const AS_TEXT: &str = "_asText";
 
 /// The attributes that say how a math's text is read.
 pub(crate) const READS: [&str; 5] = [
@@ -361,6 +376,16 @@ impl Dast {
                 .collect(),
             false => vec![self.case_body(n)],
         }
+    }
+
+    /// Whether a case of conditional `n` is shown whatever its conditions.
+    fn has_an_else(&self, n: NodeId) -> bool {
+        self.attr_peek(n, "condition").is_none()
+            && (self.children(n).iter()).any(|&k| {
+                self.kind(k) == NodeKind::Element
+                    && (self.str(k) == "else"
+                        || self.str(k) == "case" && self.attr_peek(k, "condition").is_none())
+            })
     }
 
     pub(super) fn case_body(&self, n: NodeId) -> NodeId {
@@ -697,24 +722,67 @@ impl Copier<'_> {
                     self.b.set_children(body, &[math]);
                 }
             }
-            MathCases::Kept(bodies, tag) => {
-                for &body in bodies {
-                    let (kids, parts) = self.parts_beside(self.d.children(body), body);
-                    let value = match tag {
-                        None => self.math_reading_as(n, &kids, body),
-                        Some(tag) => {
-                            let tag = self.b.intern(tag);
-                            let made = self.b.element(tag, Vec::new(), &kids);
-                            self.wrote(made, body)
-                        }
-                    };
-                    let kids: Vec<NodeId> = parts.into_iter().chain([value]).collect();
-                    self.b.set_children(body, &kids);
-                }
-            }
+            MathCases::Kept(kept) => self.kept_beside(n, kept),
             MathCases::Texts(bodies) => self.each_in(bodies, "text"),
             MathCases::Options(bodies, tag) => self.each_in(bodies, tag),
         }
+    }
+
+    /// Writes the values of `kept`, which element `n` reads.
+    fn kept_beside(&mut self, n: NodeId, kept: &Kept) {
+        let d = self.d;
+        for &body in &kept.bodies {
+            let kids = self.value_beside(n, kept, d.children(body), body);
+            self.b.set_children(body, &kids);
+        }
+        if kept.texts.is_empty() {
+            return;
+        }
+        let as_text = self.b.intern(AS_TEXT);
+        for &m in &kept.texts {
+            self.b.lengthen_path(m, &[as_text]);
+        }
+        // While no case is shown, its text is empty, as what it shows is.
+        let of = kept.choice;
+        if !d.is_conditional(of) || d.has_an_else(of) {
+            return;
+        }
+        let held = self.value_beside(n, kept, &[], of);
+        let other = self.b.intern("else");
+        let other = self.b.element(other, Vec::new(), &held);
+        let other = self.wrote(other, of);
+        let condition = (d.attrs(of)).find(|&a| d.attr_name(a).eq_ignore_ascii_case("condition"));
+        let kids = self.b.dast.children(of).to_vec();
+        let Some(condition) = condition else {
+            self.b.set_children(of, &[&kids[..], &[other]].concat());
+            return;
+        };
+        // What the conditional itself holds is its one case's.
+        let attr = |a| (d.attr_name_id(a), d.attr_children(a).to_vec());
+        let case = self.b.intern("case");
+        let case = self.b.element(case, vec![attr(condition)], &kids);
+        let case = self.wrote(case, of);
+        let attrs = (d.attrs(of))
+            .filter(|&a| a != condition)
+            .map(attr)
+            .collect();
+        self.b.set_attrs(of, attrs);
+        self.b.set_children(of, &[case, other]);
+    }
+
+    /// `kids`, what option or case `of` holds, beside the value of them that
+    /// `n` reads.
+    fn value_beside(&mut self, n: NodeId, kept: &Kept, kids: &[NodeId], of: NodeId) -> Vec<NodeId> {
+        let (kids, setup) = self.parts_beside(kids, of, !kept.texts.is_empty());
+        let value = match kept.tag {
+            None => self.math_reading_as(n, &kids, of),
+            Some(tag) => {
+                let tag = self.b.intern(tag);
+                let made = self.b.element(tag, Vec::new(), &kids);
+                self.wrote(made, of)
+            }
+        };
+        setup.into_iter().chain([value]).collect()
     }
 
     /// Writes what each of `bodies` holds in a component of tag `tag`.
@@ -733,17 +801,27 @@ impl Copier<'_> {
     /// them reads them, and a setup of them as written, in a `<_parts>`: what
     /// is shown, and what a collect gathers, whatever reads the value. Each
     /// component there is referred to in the value. No setup where no text is
-    /// beside a component.
-    fn parts_beside(&mut self, kids: &[NodeId], of: NodeId) -> (Vec<NodeId>, Option<NodeId>) {
+    /// beside a component, unless it is read `as_text` too: the setup then
+    /// holds that text, named [`AS_TEXT`].
+    fn parts_beside(
+        &mut self,
+        kids: &[NodeId],
+        of: NodeId,
+        as_text: bool,
+    ) -> (Vec<NodeId>, Option<NodeId>) {
         let d = self.d;
-        if !d.is_mixed(of) {
+        if !as_text && !d.is_mixed(of) {
             return (kids.to_vec(), None);
         }
         let mut parts = Vec::with_capacity(kids.len());
         let mut read = Vec::with_capacity(kids.len());
+        let mut text = Vec::new();
         for &k in kids {
             if d.kind(k) != NodeKind::Element {
                 parts.push(self.node(k, &Iteration::NONE, true));
+                if as_text {
+                    text.push(self.node(k, &Iteration::NONE, true));
+                }
                 read.push(k);
                 continue;
             }
@@ -760,14 +838,22 @@ impl Copier<'_> {
                 }
             };
             parts.push(part);
-            let reference = self.b.macro_(vec![(name, Vec::new())]);
-            read.push(self.wrote(reference, k));
+            for to in std::iter::once(&mut read).chain(as_text.then_some(&mut text)) {
+                let reference = self.b.macro_(vec![(name, Vec::new())]);
+                to.push(self.wrote(reference, k));
+            }
         }
         let tag = self.b.intern("_parts");
         let parts = self.b.element(tag, Vec::new(), &parts);
-        let parts = self.wrote(parts, of);
+        let mut held = vec![self.wrote(parts, of)];
+        if as_text {
+            let (tag, name) = (self.b.intern("text"), self.b.intern("name"));
+            let named = self.text(AS_TEXT, of);
+            let text = self.b.element(tag, vec![(name, vec![named])], &text);
+            held.push(self.wrote(text, of));
+        }
         let tag = self.b.intern("setup");
-        let setup = self.b.element(tag, Vec::new(), &[parts]);
+        let setup = self.b.element(tag, Vec::new(), &held);
         (read, Some(self.wrote(setup, of)))
     }
 

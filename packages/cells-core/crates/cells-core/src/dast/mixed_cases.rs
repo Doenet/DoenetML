@@ -4,7 +4,7 @@
 //! All of it is the value (CHOICES-1.8), so what the option holds is written
 //! as one component of the type read, as an option of text alone is.
 
-use super::math_cases::MathCases;
+use super::math_cases::{Kept, MathCases};
 use super::{AttrId, Dast, NodeId, NodeKind};
 use crate::components::{AttrKind, ComponentType, PropType, Settle};
 
@@ -17,9 +17,16 @@ enum ReadAs {
     Text,
 }
 
-/// A choice with a name that holds such an option: the name, what holds the
-/// options with text, and what reads it, if anything does.
-type Mixed<'a> = (&'a str, Vec<NodeId>, Option<(ReadAs, NodeId)>);
+/// A choice with a name that holds such an option.
+struct Mixed<'a> {
+    name: &'a str,
+    choice: NodeId,
+    bodies: Vec<NodeId>,
+    /// What reads it, if anything does, and as what.
+    read: Option<(ReadAs, NodeId)>,
+    /// The references that read it as a text.
+    texts: Vec<NodeId>,
+}
 
 impl Dast {
     /// The options and cases written so, each choice's with an element that
@@ -34,11 +41,13 @@ impl Dast {
                 };
                 (bodies.iter().any(|&b| self.is_mixed(b))).then_some(())?;
                 let name = self.written_name(n)?;
-                let text = |&b: &NodeId| {
-                    (self.children(b).iter())
-                        .any(|&k| self.kind(k) == NodeKind::Text && !self.shows_nothing(k))
-                };
-                Some((name, bodies.into_iter().filter(text).collect(), None))
+                Some(Mixed {
+                    name,
+                    choice: n,
+                    bodies,
+                    read: None,
+                    texts: Vec::new(),
+                })
             })
             .collect();
         if found.is_empty() {
@@ -52,11 +61,15 @@ impl Dast {
                         continue;
                     };
                     let name = self.strings.get(name).trim();
-                    for (_, _, read) in found.iter_mut().filter(|f| f.0 == name) {
-                        if let Some(as_) = self.reads_as_value(n, a, kids)
-                            && read.is_none_or(|(first, _)| as_ < first)
-                        {
-                            *read = Some((as_, n));
+                    for f in found.iter_mut().filter(|f| f.name == name) {
+                        let Some(as_) = self.reads_as_value(n, a, kids) else {
+                            continue;
+                        };
+                        if as_ == ReadAs::Text {
+                            f.texts.push(m);
+                        }
+                        if f.read.is_none_or(|(first, _)| as_ < first) {
+                            f.read = Some((as_, n));
                         }
                     }
                 }
@@ -65,9 +78,9 @@ impl Dast {
         // One named in an option or a case of another is read as that is.
         loop {
             let mut inner = Vec::new();
-            for (_, bodies, read) in &found {
-                let Some(read) = *read else { continue };
-                for &m in bodies.iter().flat_map(|&b| self.children(b)) {
+            for f in &found {
+                let Some(read) = f.read else { continue };
+                for &m in f.bodies.iter().flat_map(|&b| self.children(b)) {
                     if let &[name] = self.macro_path(m) {
                         inner.push((self.strings.get(name).trim(), read));
                     }
@@ -75,9 +88,9 @@ impl Dast {
             }
             let mut changed = false;
             for (name, (as_, n)) in inner {
-                for (_, _, read) in found.iter_mut().filter(|f| f.0 == name) {
-                    if read.is_none_or(|(first, _)| as_ < first) {
-                        *read = Some((as_, n));
+                for f in found.iter_mut().filter(|f| f.name == name) {
+                    if f.read.is_none_or(|(first, _)| as_ < first) {
+                        f.read = Some((as_, n));
                         changed = true;
                     }
                 }
@@ -88,8 +101,14 @@ impl Dast {
         }
         let parents = self.parents();
         (found.into_iter())
-            .filter_map(|(_, bodies, read)| {
-                let (as_, reader) = read?;
+            .filter_map(|f| {
+                let (as_, reader) = f.read?;
+                let text = |&b: &NodeId| {
+                    (self.children(b).iter())
+                        .any(|&k| self.kind(k) == NodeKind::Text && !self.shows_nothing(k))
+                };
+                let (all, bodies) = (f.bodies.clone(), f.bodies.into_iter().filter(text));
+                let bodies: Vec<NodeId> = bodies.collect();
                 let tags: &[&str] = match as_ {
                     ReadAs::Math => &["math", "number", "integer"],
                     _ => &["math", "number", "integer", "text", "boolean"],
@@ -111,8 +130,22 @@ impl Dast {
                 let up = |&n: &NodeId| Some(parents[n.index()]).filter(|&p| p != NodeId::NONE);
                 let in_a_value = std::iter::successors(bodies.first().copied(), up)
                     .any(|n| (self.reads_as_value(n, None, self.children(n))).is_some());
+                // A text reads the text of each, unless its value is that.
+                // Of several picks, all at once.
+                let several = (self.attrs(f.choice))
+                    .any(|a| self.attr_name(a).eq_ignore_ascii_case("numToSelect"));
+                let texts = match tag {
+                    Some("text") => Vec::new(),
+                    _ if several => Vec::new(),
+                    _ => f.texts,
+                };
                 let cases = match (in_a_value, tag) {
-                    (false, tag) => MathCases::Kept(bodies, tag),
+                    (false, tag) => MathCases::Kept(Kept {
+                        choice: f.choice,
+                        bodies: if texts.is_empty() { bodies } else { all },
+                        tag,
+                        texts,
+                    }),
                     (true, None) => MathCases::Wrapped(bodies),
                     (true, Some(tag)) => MathCases::Options(bodies, tag),
                 };

@@ -121,3 +121,35 @@ fn each_pick_is_gathered_and_follows_its_own() {
     assert_eq!(text(&doc, "p"), "14|4, 4|1, 3 + 1, 2, 3 + 2");
     assert_eq!(text(&doc, "r[2]"), "3+2: 3 + 2");
 }
+
+/// A text reads what is written, and is graded by it, also where a math
+/// reads it as its value.
+#[test]
+fn a_text_and_a_math_each_read_it() {
+    for d in both("3+<number>4</number>") {
+        let doc = load(&format!(
+            r#"{d}<p name="p"><text>$d</text>|<text>a $d b</text>|<math>$d</math>|$d</p><answer name="ans"><textInput name="i" prefill="$d"><label>i</label></textInput><award><text>$d</text></award></answer>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "3+4|a 3+4 b|3 + 4|3+4", "{d}");
+        assert!(doc.diagnostics().is_empty(), "{d}: {:?}", doc.diagnostics());
+    }
+}
+
+/// While no case is shown, the text is empty.
+#[test]
+fn a_text_and_a_math_read_no_case() {
+    for d in [
+        r#"<conditionalContent name="d" condition="$b">x+<math>y</math></conditionalContent>"#,
+        r#"<conditionalContent name="d"><case condition="$b">x+<math>y</math></case></conditionalContent>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"><label>b</label></booleanInput><p name="p">[<text>$d</text>|<math>$d</math>|$d]</p>{d}"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{d}: {:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), "[|＿|]", "{d}");
+        common::set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "[x+y|x + y|x+y]", "{d}");
+    }
+}
