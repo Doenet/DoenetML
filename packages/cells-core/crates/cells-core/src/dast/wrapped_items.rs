@@ -389,6 +389,11 @@ impl Dast {
     /// Whether `n` may have a part `tag`: what lists or computes reads one
     /// as content, a blank.
     fn takes(&self, n: NodeId, tag: &str) -> bool {
+        if matches!(tag, "atom" | "ion") {
+            // Elsewhere one is a value: a group of several is one item of a
+            // sort (LISTS-2.5).
+            return matches!(self.str(n), "ion" | "ionicCompound");
+        }
         if !TEXTS.contains(&tag) {
             return true;
         }
