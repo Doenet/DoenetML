@@ -527,17 +527,17 @@ principle: CHOICES-1.5
 name: a response that is a math in one case and a text in another is an error at the conditional
 doenetML: <booleanInput name="b"/><answer name="a"><award><when><conditionalContent><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent> = x</when></award></answer>
 expect:
-    shows: "[false] ⟦e0082⟧ = x"
+    shows: "[false] ⟦e0082⟧"
     diagnostics:
         - level: error
           marks: <conditionalContent><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent>
           code: doenet-e0082
 expectedFailures:
-    cells:
+    js:
         ref: "#3715"
-        reason: "the error is at the conditional, and its answer shows it alone, without the rest of the <when>"
+        reason: "the rest of the <when> is shown beside the error box"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
 ```
 
 ```yaml case

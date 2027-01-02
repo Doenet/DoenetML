@@ -73,6 +73,27 @@ JavaScript core: a copy of an entry of a math is lost at a reload once the math 
 **Cases.**
 
 ```yaml case
+name: a copy that a repeat makes later, of a number in a copied section, starts from the value written, through a reload
+doenetML: |
+    <setup><number name="k">1</number></setup>
+    <section name="s"><title>S</title><number name="n">3</number></section><section name="c" copy="$s"/>
+    <updateValue name="u" target="$c.n" newValue="$c.n+1"/><updateValue name="v" target="$k" newValue="$k+1"/>
+    <p name="p">$c.n|<repeatForSequence length="$k"><number copy="$c.n"/></repeatForSequence></p>
+expect: { showsOf: [{ name: p, shows: "3|3" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "4|3" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "4|3, 3" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "4|3, 3" }] } }
+expectedFailures:
+    cells:
+        ref: "#6027"
+        reason: "the copy starts from the value its source has now"
+        fails:
+            - 'after step 2 (click): p shows'
+            - 'after step 3 (reload): p shows'
+```
+
+```yaml case
 name: a copy shows its source's content
 doenetML: <p name="p">a <math>x+1</math></p><p copy="$p"/>
 expect: { shows: a x + 1 a x + 1 }
