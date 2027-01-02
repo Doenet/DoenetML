@@ -834,6 +834,12 @@ impl Program {
             Op::RDiv(a, b) => Some(('/', b, Some(a))),
             Op::Negate(a) | Op::NegSlope(a) => Some(('n', a, None)),
             Op::Copy(a) | Op::Shown(a) | Op::NumberOrMath(a, _) => Some(('=', a, None)),
+            // The one a choice shows is as it is.
+            Op::Vec(n, _, v, start) if self.vecs[v.index()].picks() => {
+                let inputs = self.operands_at(start, n as usize);
+                (self.vecs[v.index()].picked(cells[inputs[0].index()]))
+                    .map(|k| ('=', inputs[k], None))
+            }
             _ => None,
         };
         let out = ins.out;

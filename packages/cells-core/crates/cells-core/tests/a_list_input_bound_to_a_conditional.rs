@@ -191,12 +191,22 @@ fn each_iteration_of_a_repeat_takes_another_count() {
 }
 
 /// A fraction typed stays exact in the case's math, as typed into an input
-/// bound to the math itself (ACTIONS-1.4, ADR 0141), by either case; a decimal
-/// stays one.
+/// bound to the math itself (ACTIONS-1.4, ADR 0141), by either case, in a
+/// list and among its items; a decimal stays one.
 #[test]
 fn a_fraction_typed_through_a_conditional_stays_exact() {
     let cases = r#"<math name="m">3</math><math name="k">5</math><conditionalContent name="cc"><case condition="$c">$m</case><else>$k</else></conditionalContent>"#;
-    for (input, seven) in [(r#"<mathInput name="i">$cc</mathInput>"#, "")] {
+    for (input, seven) in [
+        (r#"<mathInput name="i">$cc</mathInput>"#, ""),
+        (
+            r#"<list name="w">$cc</list><mathInput list name="i">$w</mathInput>"#,
+            "",
+        ),
+        (
+            r#"<list name="w">$cc 7</list><mathInput list name="i">$w</mathInput>"#,
+            ", 7",
+        ),
+    ] {
         let source = format!(
             r#"<booleanInput name="c">true</booleanInput>{cases}{input}<p name="p">$m|$k|$cc</p>"#
         );
