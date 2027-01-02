@@ -802,7 +802,8 @@ axis (graph.crossed-bounds), which a chart can't.
 
 `$c.yMin`, `$c.yMax`, `$c.xMin` and `$c.xMax` are the numbers the axis runs between, written or not
 (PROPERTIES-2.1), and blanks for an axis with no numbers: the horizontal one of a chart whose
-positions have names, and both of a pie (VALUES-2.3).
+positions have names, and both of a pie (VALUES-2.3). A series whose `x` is written but empty gives no positions, so
+alone it gives its axis no numbers either.
 
 ```yaml case
 name: a bar chart's axis holds 0, and ends at a round number past the tallest bar
@@ -965,6 +966,28 @@ doenetML: |
     <chart name="h" type="histogram">2 3 3 4 4 4 5 5 6 9</chart><chart name="b" type="box">1 2 3 4 5 6</chart>
     <p name="p">$h.xMin $h.xMax $h.yMin $h.yMax|$b.xMin $b.xMax $b.yMin $b.yMax</p>
 expect: { showsOf: [{ name: p, shows: "2 10 0 6|＿ ＿ 0 8" }] }
+```
+
+```yaml case
+name: a series with an empty x gives the horizontal axis no numbers, and one beside it with an x does
+principle: [PROPERTIES-2.1, chart.axes]
+doenetML: |
+    <chart name="l" type="line"><series x="">1 2 3</series></chart><chart name="s" type="scatter"><series name="e" x="">1 2 3</series></chart><chart name="b" type="scatter"><series x="">1 2 3</series><series x="1 2 3">4 5 6</series></chart>
+    <p name="p">$l.xMin $l.xMax|$s.xMin $s.xMax|$b.xMin $b.xMax</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ ＿|＿ ＿|0 4" }]
+    diagnostics: [{ level: warning, marks: '<series x="">1 2 3</series>' }, { level: warning, marks: '<series name="e" x="">1 2 3</series>' }, { level: warning, marks: '<series x="">1 2 3</series>' }]
+expectedFailures:
+    js:
+        ref: "#6002"
+        reason: "the axis runs from -1 to 1, and the warning is at the chart"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "<series x=\"\">1 2 3</series>"'
+            - 'after the load: no warning at "<series name=\"e\" x=\"\">1 2 3</series>"'
+            - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"l\" type=\"line\"><series x=\"\">1 2 3</series></chart>"'
+            - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"s\" type=\"scatter\"><series name=\"e\" x=\"\">1 2 3</series></chart>"'
+            - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"b\" type=\"scatter\"><series x=\"\">1 2 3</series><series x=\"1 2 3\">4 5 6</series></chart>"'
 ```
 
 ```yaml case

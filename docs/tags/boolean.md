@@ -36,7 +36,7 @@ their cases; a statement here names the principle:
   that can change (DIAGNOSTICS-2.2).
 
 Open, and stated nowhere here: what a number is beyond the clear cases, and so what a comparison of
-infinities or of complex numbers gives (#3501). `NaN` equals nothing (boolean.compare).
+complex numbers gives (#3501). `NaN` equals nothing (boolean.compare).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a boolean is the
 word `true` or `false`, and a reference check is a reference's exact `value`.
@@ -206,7 +206,8 @@ written in the content, or read by reference, is an operand (VALUES-1.5, VALUES-
 compares with a math by its value: `<number>5</number> = <math>5</math>` holds. A comparison follows
 the values it reads as they change. `NaN`, a number with no value (VALUES-1.1), equals nothing,
 another `NaN` and itself included, so `$n = $n` is `false` and `$n != $n` is `true` for a `NaN` `n`
-(decided on #3250). Booleans compare as booleans: `<boolean>false</boolean> != true` holds. Sets: ANSWERS-1.6; texts: boolean.compare-text; lists:
+(decided on #3250). Infinities are equal when their signs are (`1/0 = 2/0`), by the signs written, a zero's included: `3/-0`
+is -∞ (math.simplify), so `3/-0 = 3/0` doesn't hold. Booleans compare as booleans: `<boolean>false</boolean> != true` holds. Sets: ANSWERS-1.6; texts: boolean.compare-text; lists:
 boolean.lists.
 
 ```yaml case
@@ -215,6 +216,25 @@ doenetML: |
     <p><boolean>3+1 > 1</boolean>|<boolean>xy = x*y</boolean>|<boolean><math>xy</math> = xy</boolean>|<boolean>x+x = 2x</boolean>|<boolean>(x+1)^2 = x^2+2x+1</boolean>|<boolean>x = y</boolean>|<boolean>x != y</boolean>|<boolean><math>1</math> &lt; <math>3</math></boolean>|<boolean>1 &lt;= 1</boolean>|<boolean>2 >= 3</boolean>|<boolean><math>1 > 2</math> = <math>2 &lt; 1</math></boolean></p>
     <p><boolean><number>5</number> = <math>5</math></boolean>|<boolean><number>3</number> != 1 and <boolean>true</boolean></boolean>|<boolean><number>3</number> != 1 and <boolean>true</boolean> and <number>4</number> = <math>4</math></boolean></p>
 expect: { shows: "true|true|true|true|true|false|true|true|true|false|true true|true|true" }
+```
+
+```yaml case
+name: infinities are equal when their signs are, a zero's sign counting
+doenetML: |
+    <p name="p"><boolean>1/0 = infinity</boolean> <boolean>1/0 = 2/0</boolean> <boolean>-1/0 = -infinity</boolean> <boolean>1/0 = -infinity</boolean></p>
+    <p name="q"><boolean>3/-0 = 3/0</boolean> <boolean>3/-0 = -infinity</boolean> <boolean><math>3/-0</math> = <math>3/0</math></boolean> <boolean><number>3/-0</number> = <number>3/0</number></boolean></p>
+expect: { showsOf: [{ name: p, shows: true true true false }, { name: q, shows: false true false false }] }
+expectedFailures:
+    cells:
+        ref: "#6002"
+        reason: "maths of opposite infinities are equal"
+        fails:
+            - 'after the load: q shows'
+    js:
+        ref: "#6002"
+        reason: "infinities are equal whatever a zero's sign"
+        fails:
+            - 'after the load: q shows'
 ```
 
 ```yaml case

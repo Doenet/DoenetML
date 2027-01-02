@@ -6,7 +6,7 @@ that check it, run on the JavaScript core and the cells core.
 
 A derivative is a function, so what the [`<function>`](function.md) spec states of a function
 holds of it: an evaluation `$$d(2)` (function.evaluate), a curve in a graph (function.graph), its
-formula in an `<m>` (function.text), its extrema (function.extrema). The cases read it as the
+formula in an `<m>` (function.text), its extrema (function.extrema), and a function's attributes (ATTRIBUTES-2.5). The cases read it as the
 function spec's do: an evaluation written in a paragraph, a derivative in a `<setup>` or a graph.
 The form a derivative's formula is shown in (the order of its factors, how it is simplified) is not
 stated: the cases compare `$d.formula` as math, or evaluate it, and show a formula only where both

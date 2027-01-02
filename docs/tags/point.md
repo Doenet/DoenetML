@@ -731,7 +731,8 @@ coordinates as the constraints put them, and `$P.constraintUsed` is `true`. `<co
 point at the nearest point of the object (at a function's graph, the point of it at the same `x`,
 function.constrain-to), and with several objects in it, the nearest of them. `<constrainToInterior>`
 leaves a point inside the object where it is, and puts one outside at the nearest point of the
-object's edge. `<constrainToGraph/>` holds the point inside the graph's bounds, a `buffer` (0.01 by
+object's edge. Where a polygon crosses itself, its inside is what is drawn filled when it is `filled`, the middle of a
+five-pointed star included. `<constrainToGraph/>` holds the point inside the graph's bounds, a `buffer` (0.01 by
 default) of the graph's width or height in from each edge: in a graph from -10 to 10, no farther
 right than 9.8. A constraint is evaluated where its point is written: an extend of the point in another graph
 is at the source's place, held by the source's graph and not by its own (#3332). Several constraints apply in the order written, each to where the one before put the
@@ -992,6 +993,27 @@ steps:
       expect:
           renders:
               P: { coords: [2, -2] }
+```
+
+```yaml case
+name: the middle of a five-pointed star drawn as one polygon is in its interior
+doenetML: |
+    <graph>
+      <polygon name="star" filled vertices="(0,3) (1.8,-2.4) (-2.9,0.9) (2.9,0.9) (-1.8,-2.4)"/>
+      <point name="P"><constrainToInterior>$star</constrainToInterior></point>
+    </graph>
+expect: { renders: { P: { coords: [0, 0] } } }
+steps:
+    - { do: drag, name: P, to: [0.1, 0.2], expect: { renders: { P: { coords: [0.1, 0.2] } } } }
+    - { do: drag, name: P, to: [0, 2], expect: { renders: { P: { coords: [0, 2] } } } }
+    - { do: drag, name: P, to: [-4, 0.9], expect: { renders: { P: { coords: [-2.9, 0.9] } } } }
+expectedFailures:
+    cells:
+        ref: "#6002"
+        reason: "the point is moved to the edge of the middle"
+        fails:
+            - 'after the load: renders P: coords'
+            - 'after step 1 (drag): renders P: coords'
 ```
 
 ```yaml case
