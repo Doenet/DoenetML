@@ -2019,6 +2019,17 @@ impl<'a> Planning<'a> {
                 case: None,
             });
         }
+        // One inside a copied container whose original writes no `disabled`
+        // gives none, as its original does: what its container gives it is
+        // not its own (INHERITANCE-2.4).
+        if row.cloned
+            && k == DISABLED
+            && !row.planned_as.def().flags.owned
+            && let Some(q) = row.extend
+            && !self.referent_writes_at(t, q, name, 1)
+        {
+            return Some(0.0);
+        }
         // A component inside a copied one takes what the copy sets: read at
         // its port where the copy's source gives that, and `disabled`.
         if (row.cloned && k == DISABLED)

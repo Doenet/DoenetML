@@ -423,3 +423,26 @@ fn a_copy_with_state_in_it_keeps_its_own_flag() {
         assert_eq!(shown(&doc, &format!("{g}.c.p")), "false true", "{g}");
     }
 }
+
+/// An extend of an input that only its container disables takes what the
+/// reader enters, in a copied container as out of one, and one from outside
+/// it too (INHERITANCE-2.4); a `disabled` written on the input holds.
+#[test]
+fn an_extend_in_it_of_an_input_its_container_disables_takes_entries() {
+    let of = |written: &str| {
+        load(&format!(
+            r#"<module name="g"><section disabled><mathInput name="mi"{written}/></section><mathInput name="e" extend="$mi"/><p name="p">$mi.disabled $e.disabled $mi</p></module>
+            <module copy="$g" name="h"/><mathInput name="z" extend="$h.mi"/><p name="q">$z.disabled</p>"#
+        ))
+        .unwrap()
+    };
+    let mut doc = of("");
+    type_into(&mut doc, "h.e", "3");
+    assert_eq!(shown(&doc, "h.p"), "true false 3");
+    assert_eq!(shown(&doc, "q"), "false");
+    let doc = of(" disabled");
+    assert_eq!(
+        (shown(&doc, "h.p"), shown(&doc, "q")),
+        ("true true ＿".into(), "true".into())
+    );
+}
