@@ -2057,7 +2057,12 @@ impl Planning<'_> {
                     .component_type
                     .plays(crate::components::Role::Function);
                 let found = self.ref_setting(t, scope, m, name, defaults, one_value)?;
-                if found.is_some() || !one_value || d.macro_has_index(m) {
+                if found.is_some()
+                    || !one_value
+                    || d.macro_has_index(m)
+                    // Before the reference is planned again, for each setting.
+                    || self.setting_written(name).is_none()
+                {
                     return Ok(found);
                 }
                 let n = self.ar.refs.len();
@@ -2078,6 +2083,15 @@ impl Planning<'_> {
         }
     }
 
+    /// The place of display setting `name` among
+    /// [`DISPLAY_SETTINGS`](crate::document::DISPLAY_SETTINGS), where
+    /// something in the document writes it.
+    fn setting_written(&self, name: &str) -> Option<usize> {
+        (crate::document::DISPLAY_SETTINGS.iter())
+            .position(|&n| n == name)
+            .filter(|&at| self.settings_said[at])
+    }
+
     /// Setting `name` the one item of the list `p` names shows by, for an
     /// operator `e` over it alone, while it has one item: that is then the
     /// one value of its content (VALUES-2.1, #4378). None for a list of any
@@ -2089,10 +2103,10 @@ impl Planning<'_> {
         p: RefId,
         name: &'static str,
     ) -> Result<Option<Source>> {
-        let said = (crate::document::DISPLAY_SETTINGS.iter())
-            .position(|&n| n == name)
-            .filter(|&at| self.settings_said[at]);
-        let (Some(at), Some((rt, x))) = (said, self.rd.static_target(&self.ar, t, p)) else {
+        let (Some(at), Some((rt, x))) = (
+            self.setting_written(name),
+            self.rd.static_target(&self.ar, t, p),
+        ) else {
             return Ok(None);
         };
         let row = self.rd.referent_row(rt, x);
