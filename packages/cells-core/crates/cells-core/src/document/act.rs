@@ -1768,10 +1768,93 @@ impl Document {
     /// Each link: those written to one component, and those through a list
     /// entry an index from cells names, to the one it names now (#5801).
     fn links_now(&self) -> impl Iterator<Item = (CompIdx, u16, CompIdx)> + '_ {
-        (self.components.links.iter().copied()).chain(
-            (self.components.chosen_links.iter())
-                .filter_map(|(c, attr, chosen)| Some((*c, *attr, self.chosen_now(chosen)?))),
-        )
+        (self.components.links.iter().copied())
+            .chain(
+                (self.components.chosen_links.iter())
+                    .filter_map(|(c, attr, chosen)| Some((*c, *attr, self.chosen_now(chosen)?))),
+            )
+            .chain(self.chained_in_extends().iter().copied())
+    }
+
+    /// The links of what an extend of a container made: an action its
+    /// original chains to something in the container is chained to the
+    /// extend's own (ACTIONS-1.1, #6027). One chained to something outside
+    /// runs in the original alone.
+    fn chained_in_extends(&self) -> &[(CompIdx, u16, CompIdx)] {
+        self.built.chained.get_or_init(|| {
+            if self.loaded.made_from.is_empty() {
+                return Vec::new();
+            }
+            let waits = |c: CompIdx| {
+                let attributes = &self.component_type(c).def().attributes;
+                let links = &self.components.links;
+                links[links.partition_point(|&(k, _, _)| k < c)..]
+                    .iter()
+                    .take_while(move |&&(k, _, _)| k == c)
+                    .filter(|&&(_, attr, _)| {
+                        matches!(attributes[usize::from(attr)].kind, AttrKind::After(_))
+                    })
+                    .map(|&(_, attr, named)| (attr, named))
+            };
+            let mut inside: HashMap<CompIdx, Vec<CompIdx>> = HashMap::default();
+            let mut out = Vec::new();
+            for &c in &self.pressed {
+                if waits(c).next().is_some() || !self.made_by_a_copy(c) {
+                    continue;
+                }
+                let Some(of) = self.chain_of(c).find(|&r| waits(r).next().is_some()) else {
+                    continue;
+                };
+                if inside.is_empty() {
+                    for k in CompIdx::below(self.n_components()) {
+                        if let Some(p) = self.parent(k) {
+                            inside.entry(p).or_default().push(k);
+                        }
+                    }
+                }
+                out.extend(waits(of).filter_map(|(attr, named)| {
+                    Some((c, attr, self.counterpart(c, named, &inside)?))
+                }));
+            }
+            out
+        })
+    }
+
+    /// What `c` was made from, and what that was made from in turn.
+    fn chain_of(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        std::iter::successors(self.components.referent(c), |&r| {
+            self.components.referent(r)
+        })
+        .take(64)
+    }
+
+    /// What `named`, in the original of an extended container `c` is in,
+    /// is in that extend, with what each component holds in `inside`.
+    fn counterpart(
+        &self,
+        c: CompIdx,
+        named: CompIdx,
+        inside: &HashMap<CompIdx, Vec<CompIdx>>,
+    ) -> Option<CompIdx> {
+        let around = |c: CompIdx| std::iter::successors(self.parent(c), |&p| self.parent(p));
+        for extend in around(c) {
+            for original in self.chain_of(extend) {
+                let Some(depth) = around(named).position(|p| p == original) else {
+                    continue;
+                };
+                let mut path: Vec<CompIdx> = around(named).take(depth).collect();
+                path.reverse();
+                path.push(named);
+                return path.iter().try_fold(extend, |at, part| {
+                    (inside.get(&at)?.iter().copied())
+                        .find(|&k| self.chain_of(k).any(|r| r == *part))
+                });
+            }
+            if self.components.dast_node[extend.index()] != NodeId::NONE {
+                break;
+            }
+        }
+        None
     }
 }
 

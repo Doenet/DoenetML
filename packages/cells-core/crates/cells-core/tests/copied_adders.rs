@@ -163,10 +163,7 @@ fn a_button_copied_without_its_target_adds_the_copys_values() {
         ("c.u", "a;4:1, ;4:7"),
         ("c.u", "a;4:1, ;4:7, ;5:7"),
         ("d.u", "a;4:1, ;4:7, ;5:7, ;4:7"),
-        // What waits on `s.u` waits on no click in the extend (ACTIONS-1.1,
-        // #5999); the extend's own adder adds as the original does.
-        ("e.u", "a;4:1, ;4:7, ;5:7, ;4:7"),
-        ("e.add", "a;4:1, ;4:7, ;5:7, ;4:7, ;5:1"),
+        ("e.u", "a;4:1, ;4:7, ;5:7, ;4:7, ;5:1"),
     ];
     for (name, shows) in steps {
         press(&mut doc, name);

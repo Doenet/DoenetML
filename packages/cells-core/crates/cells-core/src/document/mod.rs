@@ -169,6 +169,9 @@ pub struct Built {
     /// The components something other than a student presses (ADR 0042),
     /// in document order: a type with `triggers` not inside another.
     pub(crate) pressed: Vec<CompIdx>,
+    /// What waits on an event in an extend of a container, as a table's
+    /// `links` ([`Document::links_now`]), made when first asked for.
+    chained: std::sync::OnceLock<Vec<(CompIdx, u16, CompIdx)>>,
     /// What each answer's credit depends on, which clears its
     /// `justSubmitted` (ADR 0097), made on first use.
     watches: std::sync::OnceLock<Vec<just_submitted::Watch>>,
@@ -315,6 +318,7 @@ impl Built {
             disabled_by: Vec::new(),
             live,
             pressed: Vec::new(),
+            chained: std::sync::OnceLock::new(),
             watches: std::sync::OnceLock::new(),
             kept_anchors: std::sync::OnceLock::new(),
             input_answers: std::sync::OnceLock::new(),
