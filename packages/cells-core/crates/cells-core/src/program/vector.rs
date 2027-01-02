@@ -1527,7 +1527,7 @@ impl Statistic {
     }
 
     /// Its value over `inp`, of the finite inputs only: the blank for
-    /// none of them (#5706), but a count.
+    /// none of them (#5706), but a count and a sum, which are 0.
     pub fn eval(self, inp: &[f64]) -> f64 {
         let mut xs: Vec<f64> = inp.iter().copied().filter(|v| v.is_finite()).collect();
         let n = xs.len();
@@ -1535,7 +1535,10 @@ impl Statistic {
             return n as f64;
         }
         if n == 0 {
-            return crate::program::MISSING;
+            return match self {
+                Statistic::Sum => 0.0,
+                _ => crate::program::MISSING,
+            };
         }
         let sum = || xs.iter().fold(0.0, |a, &c| a + c);
         let variance = |xs: &[f64]| {
@@ -6179,5 +6182,6 @@ mod hypergeometric {
         assert_eq!(Statistic::Quartile1.eval(&xs), 3.5);
         assert!(Statistic::Mean.eval(&[]).is_nan());
         assert_eq!(Statistic::Count.eval(&[]), 0.0);
+        assert_eq!(Statistic::Sum.eval(&[f64::NAN]), 0.0);
     }
 }

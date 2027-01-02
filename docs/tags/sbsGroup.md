@@ -92,11 +92,6 @@ doenetML: |
 expect:
     renders: { s: { margins: [10, 10] }, t: { margins: [10, 10] }, u: { margins: [0, 0] } }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "an empty one sets the group's aside"
-        fails:
-            - 'after the load: renders t: margins'
     js:
         ref: "#5984"
         reason: "neither takes the group's"

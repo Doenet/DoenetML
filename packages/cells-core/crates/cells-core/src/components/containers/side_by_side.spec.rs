@@ -14,6 +14,8 @@ spec! {
                     <p><numberInput name="k" value="2"><label>k</label></numberInput></p>
                     <p><number name="d">2$k</number></p>
                   </sideBySide>"#;
+        // `width` and `vAlign` do nothing beside the plural ones (#5984).
+        diagnostics["cells-attribute-ignored", "cells-attribute-ignored"]
         expect { "d.value" = 4 }
         request { "k.value" = 5 }
         expect { "d.value" = 10 }

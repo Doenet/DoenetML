@@ -1347,6 +1347,7 @@ impl Dast {
         self.take_out_bare_calls();
         self.settle_fixed_settings();
         self.read_own_branch();
+        self.settle_empty_values();
         self.hide_empty_values(crate::components::attr_takes_one_value);
         self.take_out_references_to_nothing(crate::components::attr_takes_one_of_any);
         crate::components::values::sequence_parameters::take_out_invalid(self);
@@ -1580,6 +1581,49 @@ impl Dast {
         for (n, a, why) in refused.into_iter().rev() {
             self.take_out(n, a, why);
         }
+    }
+
+    /// A `credit` written empty is 0, and a `condition` written empty is
+    /// `false`: read as not written, one would give full credit and the other
+    /// show its case (DIAGNOSTICS-2.8, #5984). The lint warns at each
+    /// ([`Dast::settled_empty`]).
+    fn settle_empty_values(&mut self) {
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            let (name, says) = match self.str(n) {
+                "award" => ("credit", "0"),
+                "case" | "conditionalContent" => ("condition", "false"),
+                _ => continue,
+            };
+            if let Some(a) = self.attr_peek(n, name)
+                && self.attr_is_blank(a)
+                && let &[text] = self.attr_children(a)
+            {
+                let was = self.str_id(text);
+                self.str_[text.index()] = self.intern_late(says);
+                self.rare_mut().settled.push((text, was));
+            }
+        }
+    }
+
+    /// The attributes written empty that are read as a value of their own
+    /// ([`Dast::settle_empty_values`]), each with its element.
+    pub(crate) fn settled_empty(&self) -> Vec<(NodeId, AttrId)> {
+        let settled = self.rare.as_ref().map_or(&[][..], |r| &r.settled);
+        let empty: Vec<NodeId> = (settled.iter())
+            .filter(|(_, was)| self.strings.get(*was).trim().is_empty())
+            .map(|&(text, _)| text)
+            .collect();
+        if empty.is_empty() {
+            return Vec::new();
+        }
+        (NodeId::below(self.len()))
+            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .flat_map(|n| self.attrs(n).map(move |a| (n, a)))
+            .filter(|&(_, a)| matches!(self.attr_children(a), [k] if empty.contains(k)))
+            .collect()
     }
 
     /// The text of text node `n` as written, before loading settled or
@@ -1887,8 +1931,8 @@ impl Dast {
         }
     }
 
-    /// Writes the one reference a `<matrixInput>` or a
-    /// `<subsetOfRealsInput>` holds as its child, with
+    /// Writes the one reference a `<matrixInput>`, a `<subsetOfRealsInput>`
+    /// or an `<orbitalDiagramInput>` holds as its child, with
     /// no `bindValueTo` written, as its `bindValueTo`: a child binds the
     /// input as that attribute does (INTERACTION-1.1, #4937). One element
     /// with a value (a `<math>`, a `<number>`)
@@ -1932,16 +1976,21 @@ impl Dast {
         })
     }
 
-    /// Each `<matrixInput>` or `<subsetOfRealsInput>` (#5756) with no
+    /// Each `<matrixInput>`, `<subsetOfRealsInput>` (#5756) or
+    /// `<orbitalDiagramInput>` (#5984) with no
     /// `bindValueTo`, and no `extend`, which takes no content
     /// (REFERENCES-1.9), whose one child is a reference, or in a
-    /// `<matrixInput>` an element with a value where the input is written among content
+    /// `<matrixInput>` an element with a value, or in an
+    /// `<orbitalDiagramInput>` a diagram, where the input is written among content
     /// (`write_before_in_setup`), with that child.
     pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
         NodeId::below(self.len())
             .filter(|&n| {
                 self.kind(n) == NodeKind::Element
-                    && matches!(self.str(n), "matrixInput" | "subsetOfRealsInput")
+                    && matches!(
+                        self.str(n),
+                        "matrixInput" | "subsetOfRealsInput" | "orbitalDiagramInput"
+                    )
                     && self.attr(n, "bindValueTo").is_none()
                     && self.attr_peek(n, "extend").is_none()
             })
@@ -1956,8 +2005,11 @@ impl Dast {
                 let m = held.next()?;
                 let binds = self.kind(m) == NodeKind::Macro
                     || self.kind(m) == NodeKind::Element
-                        && self.holds_one_value(m)
-                        && self.str(n) == "matrixInput"
+                        && match self.str(n) {
+                            "matrixInput" => self.holds_one_value(m),
+                            "orbitalDiagramInput" => self.str(m) == "orbitalDiagram",
+                            _ => false,
+                        }
                         && self.setup_place(n).is_some();
                 (held.next().is_none() && binds).then_some((n, m))
             })

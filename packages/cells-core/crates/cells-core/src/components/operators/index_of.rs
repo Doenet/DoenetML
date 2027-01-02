@@ -279,6 +279,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     );
     if !may_be_none && matches!(find, Find::Least | Find::Greatest) {
         info_if_all_may_be_blank(ctx, ty.tag(), &written);
+        warn_if_all_blank(ctx, ty.tag(), &written);
     }
     if find == Find::Place && !unsorted {
         warn_unless_sorted(ctx, ty.tag(), &pieces, as_text, as_math);
@@ -568,6 +569,31 @@ fn info_if_all_may_be_blank(ctx: &mut PlanCtx<'_, '_>, tag: &str, items: &[ListE
                 ("component", tag.to_string()),
                 ("gives", "blankItems".to_string()),
             ],
+        );
+    }
+}
+
+/// A warning at an `<argMin>` or an `<argMax>` each of whose `items` is
+/// written as a blank, or with one in it (`<math/>`, `2+()`): it has no
+/// position (argMin.blank, #5981).
+fn warn_if_all_blank(ctx: &mut PlanCtx<'_, '_>, tag: &str, items: &[ListEntry]) {
+    let mut engine = crate::sym::Engine::new();
+    let blank = !items.is_empty()
+        && items.iter().all(|item| {
+            matches!(
+                ctx.entry_kind(item),
+                Some(ValueKind::Math | ValueKind::Number)
+            ) && ctx.entry_written(item).is_some_and(|text| {
+                text.trim().is_empty()
+                    || engine.parse(text.trim()).is_ok_and(|h| engine.is_blank(h))
+            })
+        });
+    if blank {
+        ctx.warn_content_needed(
+            "values",
+            &format!(
+                "Each item of this `<{tag}>` is a blank, so it is a blank too. Write a value in one."
+            ),
         );
     }
 }

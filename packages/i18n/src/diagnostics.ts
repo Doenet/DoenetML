@@ -640,6 +640,8 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-not-used": "written-but-not-used",
     "cells-orbital-not-a-box": "orbital-diagram-entry-not-a-box",
     "cells-not-a-list-item": "list-draws-only-items",
+    "cells-outside-cut-points": "bin-counts-items-outside",
+    "cells-statistics-item-left-out": "statistics-item-left-out",
 } as const satisfies Record<`cells-${string}`, MessageKey>;
 
 /** Every code with a message: the registry's and the cells core's own. */

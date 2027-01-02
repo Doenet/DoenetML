@@ -65,6 +65,21 @@ pub(crate) fn refuse_unreadable(ctx: &mut PlanCtx<'_, '_>) {
             });
         }
     }
+    // The one per panel is used (DIAGNOSTICS-2.8, #5984).
+    for (name, because) in [("width", "widths"), ("vAlign", "vAligns")] {
+        // One that can't be read is read as not written.
+        let used = ctx.written_attr_nodes(because).is_some()
+            && (ctx.written_attr_text(because))
+                .is_none_or(|text| table_layout::takes(because, &text));
+        if used && ctx.written_attr_nodes(name).is_some() {
+            ctx.warn_at_attribute(
+                name,
+                crate::diagnostics::IGNORED,
+                &format!("The `{name}` attribute is ignored, because `{because}` takes its place."),
+                &crate::diagnostics::ignored_beside(name, because),
+            );
+        }
+    }
 }
 
 /// Its layout from its attributes as written, else its `<sbsGroup>`'s, as

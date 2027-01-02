@@ -150,13 +150,6 @@ doenetML: |
     <p name="p">$o.numRows $q.numRows $r.numRows <boolean>$o = $d</boolean> <boolean>$q = $d</boolean> <boolean>$r = $s</boolean></p>
 expect: { showsOf: [{ name: p, shows: "2 2 3 true true true" }] }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "it has no bindValueTo, and its child is ignored"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0004 at "bindValueTo=\"$d\""'
-            - 'after the load: unexpected error doenet-e0004 at "bindValueTo=\"$s\""'
     js:
         ref: "#5984"
         reason: "it has no bindValueTo, and its child is refused"

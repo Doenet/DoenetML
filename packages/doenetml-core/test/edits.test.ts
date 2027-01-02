@@ -44,6 +44,19 @@ describe("numberLineEdit", () => {
         ).toEqual({ subsetValue: "{2} ∪ {-3}", additionalPoints: [] });
     });
 
+    it("holds a point on a line written reversed (#5984)", () => {
+        const reversed = line({ xMin: 5, xMax: -5 });
+        for (const [value, subsetValue] of [
+            [2, "{2}"],
+            [8, "{5}"],
+            [-8, "{-5}"],
+        ] as const) {
+            expect(
+                numberLineEdit(reversed, { kind: "addPoint", value }),
+            ).toEqual({ subsetValue, additionalPoints: [] });
+        }
+    });
+
     it("toggles a point out, still shown, and deletes it", () => {
         expect(
             numberLineEdit(line({ points: [at(-3), at(2)] }), {

@@ -143,3 +143,4 @@ an award a case holds is the answer's while the case is shown, as of a submissio
 an award in the option picked is the answer's, and an extend's: cells 81 · essential 21 · constant 24 · instrs 34 · components 19
 an award whose place is not known at load is refused, not left unread: cells 23 · essential 7 · constant 12 · instrs 4 · components 3
 a text and a math with nothing that compares them are false, and no warning: cells 64 · essential 22 · constant 22 · instrs 19 · components 10
+an award with an empty credit gives none, with a warning at it: cells 84 · essential 30 · constant 21 · instrs 31 · components 11

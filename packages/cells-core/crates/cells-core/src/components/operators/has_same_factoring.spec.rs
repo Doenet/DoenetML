@@ -9,10 +9,10 @@ spec! {
     case "the factoring of x^2 - 1, by each mode" {
         doenet r#"<math name="poly">(x-1)(x+1)</math>
                   <mathInput name="resp" prefill="x^2-1"/>
-                  <hasSameFactoring name="d">$resp$poly</hasSameFactoring>
-                  <hasSameFactoring name="rd" restrictDivision>$resp$poly</hasSameFactoring>
-                  <hasSameFactoring name="mm" monomialFactorMustMatch>$resp$poly</hasSameFactoring>
-                  <hasSameFactoring name="sd" allowOnlySignDifferences>$resp$poly</hasSameFactoring>"#;
+                  <hasSameFactoring name="d">$resp $poly</hasSameFactoring>
+                  <hasSameFactoring name="rd" restrictDivision>$resp $poly</hasSameFactoring>
+                  <hasSameFactoring name="mm" monomialFactorMustMatch>$resp $poly</hasSameFactoring>
+                  <hasSameFactoring name="sd" allowOnlySignDifferences>$resp $poly</hasSameFactoring>"#;
         expect { "d.value" = 0, "rd.value" = 0, "mm.value" = 0, "sd.value" = 0 }
         request { "resp.expr" = "(x-1)(x+1)" }
         expect { "d.value" = 1, "rd.value" = 1, "mm.value" = 1, "sd.value" = 1 }
@@ -30,13 +30,25 @@ spec! {
         expect { "d.value" = 1, "rd.value" = 1, "mm.value" = 1, "sd.value" = 0 }
     }
 
-    case "text after a reference is one math; anything but two maths is false" {
+    case "text is split as a list's is; anything but two maths is false" {
         doenet r#"<mathInput name="mi" prefill="(y-2)(y+2)"/>
-                  <hasSameFactoring name="h" variable="y">$mi y^2 - 4</hasSameFactoring>
+                  <hasSameFactoring name="h" variable="y">$mi y^2-4</hasSameFactoring>
                   <hasSameFactoring name="t">(x-2)(x+2)</hasSameFactoring>
+                  <hasSameFactoring name="s">(x-1)(x+1) (x+1)(x-1)</hasSameFactoring>
+                  <hasSameFactoring name="c">(x-1)(x+1), x^2-1</hasSameFactoring>
                   <hasSameFactoring name="e"><math>(x+1)^2</math><math>(x+1)(1+x)</math></hasSameFactoring>"#;
         diagnostics["cells-content-needed"]
-        expect { "h.value" = 0, "t.value" = 0, "e.value" = 1 }
+        expect { "h.value" = 0, "t.value" = 0, "s.value" = 1, "c.value" = 0, "e.value" = 1 }
+    }
+
+    case "pi, e and i are numbers, unless one is the variable" {
+        doenet r#"<hasSameFactoring name="p"><math>pi(x-1)(x+1)</math><math>(x-1)(pi x+pi)</math></hasSameFactoring>
+                  <hasSameFactoring name="e"><math>e(x-1)(x+1)</math><math>(x-1)(e x+e)</math></hasSameFactoring>
+                  <hasSameFactoring name="i"><math>i(x-1)(x+1)</math><math>(x-1)(i x+i)</math></hasSameFactoring>
+                  <hasSameFactoring name="m" monomialFactorMustMatch><math>pi(x-1)(x+1)</math><math>(x-1)(pi x+pi)</math></hasSameFactoring>
+                  <hasSameFactoring name="y"><math>y(x-1)(x+1)</math><math>(x-1)(y x+y)</math></hasSameFactoring>"#;
+        diagnostics []
+        expect { "p.value" = 1, "e.value" = 1, "i.value" = 1, "m.value" = 0, "y.value" = 0 }
     }
 
     case "in an answer's condition" {

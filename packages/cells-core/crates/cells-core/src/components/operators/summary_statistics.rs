@@ -14,7 +14,7 @@ component! {
     /// error, count, minimum, quartiles, median, maximum, range and sum of
     /// its operands' finite values, as the current core computes them: a
     /// value that is not a finite number is missing data, passed over, and
-    /// a statistic of none has no value (the count is 0). Which of them a
+    /// a statistic of none has no value (the count and the sum are 0). Which of them a
     /// renderer shows is `statisticsShown`, a mask over them in that order
     /// (bit `k` the `k`th), from the literal `statisticsToDisplay`. A
     /// request cannot change any of them, as in the current core.
@@ -109,7 +109,7 @@ fn shown(text: Option<&str>) -> (u32, Vec<String>) {
 }
 
 /// Each statistic a `VecOp::Reduce` of its [`Statistic`] over one hidden
-/// port per operand ([`operands`]); with none, the count 0 and no value
+/// port per operand ([`operands`]); with none, the count and the sum 0 and no value
 /// for the rest.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
@@ -118,7 +118,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if attrs.children.is_empty() {
         ctx.warn_content_needed(
             "items",
-            "`<summaryStatistics>` has no items, so its count is 0 and its other statistics are blank. Write its data in it.",
+            "`<summaryStatistics>` has no items, so its count and its sum are 0 and its other statistics are blank. Write its data in it.",
         );
     }
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
@@ -128,7 +128,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx,
         &pieces,
         "statistics",
-        "its count is 0 and its other statistics are blank",
+        "its count and its sum are 0 and its other statistics are blank",
     );
     // The items of a repeat or a collect among them are data each.
     let joined = over_math::joined_items(ctx, &mut wiring, &pieces)?;
@@ -148,7 +148,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         if args.is_empty() {
             return match s {
-                Statistic::Count => Wire::constant(0.0),
+                Statistic::Count | Statistic::Sum => Wire::constant(0.0),
                 _ => Wire::missing(),
             };
         }

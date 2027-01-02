@@ -1068,8 +1068,9 @@ pub enum Error {
     TooLarge(String),
     /// A graph's minimum and maximum written equal, on axis `x`, `y` or
     /// `both`: no range to draw, an error at the graph, a box in its place
-    /// (graph.crossed-bounds, DIAGNOSTICS-2.1, #4079).
-    #[error("this `<graph>`'s {} equal: there is no range to draw", match *.0 { "x" => "`xMin` and `xMax` are", "y" => "`yMin` and `yMax` are", _ => "`xMin` and `xMax`, and its `yMin` and `yMax`, are" })]
+    /// (graph.crossed-bounds, DIAGNOSTICS-2.1, #4079). Or a
+    /// `<subsetOfRealsInput>`'s ends, for `line`.
+    #[error("{} equal: there is {} to draw", match *.0 { "line" => "this input's `xMin` and `xMax` are", "x" => "this `<graph>`'s `xMin` and `xMax` are", "y" => "this `<graph>`'s `yMin` and `yMax` are", _ => "this `<graph>`'s `xMin` and `xMax`, and its `yMin` and `yMax`, are" }, if *.0 == "line" { "no line" } else { "no range" })]
     GraphBoundsEqual(&'static str),
     /// A build after the load hit an error the load's checks should have caught
     /// (a core bug).

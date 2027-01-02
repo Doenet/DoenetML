@@ -22,7 +22,7 @@ use crate::program::{MISSING, VecOp};
 use crate::sym::Chem;
 use crate::sym::chemistry::{
     MAX_ARROWS, MAX_BOXES, MAX_ROWS, ROW_CELLS, arrows, box_code, diagram_of_sugar, grid_rows,
-    pack, sugar_pieces, unpack,
+    pack, row_json, sugar_pieces, unpack,
 };
 use crate::tick::Request;
 
@@ -52,6 +52,9 @@ component! {
         // Whether the grid is its own: 0 while it follows a prefill that
         // can change, 1 once a reader changed it.
         entered: by_planner { read_by_action, unnamed },
+        // The text of the `<orbitalDiagram>` it is bound to, which an
+        // action writes whole; no value where it is bound to none.
+        boundText: by_planner { text, written_by_action, read_by_action, private },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Its label as text (INHERITANCE-1.9): planned after its planner
@@ -65,6 +68,10 @@ component! {
         // reference to a diagram, followed until a reader changes it.
         prefill: Content,
         prefillLabel: TextOrRef,
+        // The diagram it holds, an `<orbitalDiagram>`'s or another input's
+        // (INTERACTION-1.1), as the one reference written as its child does
+        // (`Dast::write_matrix_input_children`).
+        bindValueTo: Ref,
     }
     actions {
         addRow: add_row,
@@ -238,11 +245,85 @@ fn unsupported_prefill() -> crate::error::Error {
     )
 }
 
+/// Planned as bound to what `p` names (orbitalDiagramInput.bound): an input
+/// whose grid, rows and diagram are its own, or a diagram, read into the
+/// grid, whose text an action writes. Its selections are its own, and its
+/// prefill isn't used. None where `p` names no diagram, a type mix, read as
+/// not written (VALUES-1.4).
+fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<ElemWiring>> {
+    let ty = ComponentType::OrbitalDiagramInput;
+    let p = ctx.stand_in(p).unwrap_or(p);
+    let mut wiring = ElemWiring::with_list(ty, GRID);
+    let at = Props::PORTS;
+    let selections = [
+        Wire::param(param::SELECTED_ROW, 0.0),
+        Wire::param(param::SELECTED_BOX, 0.0),
+    ];
+    let [row, box_index] = selections;
+    if ctx.ref_prop_name(p).is_none() && ctx.reference_type(p)? == Some(ty) {
+        let grid = ctx.private_sequence(p, ty, GRID, "grid");
+        wiring.set_sequence("grid", grid.into_iter().map(Wire::from).collect());
+        let mut its = |name| -> Wire {
+            ctx.with_private_prop(p, ty, name)
+                .map_or_else(Source::absent, Source::reference)
+                .into()
+        };
+        wiring.set_planned(Planned {
+            value: its("value"),
+            rows: its("rows"),
+            numRows: its("numRows"),
+            selectedRowIndex: row,
+            selectedBoxIndex: box_index,
+            entered: its("entered"),
+            boundText: its("boundText"),
+        });
+        return Ok(Some(wiring));
+    }
+    let Ok(diagram) = read_diagram(ctx, p) else {
+        let message = format!(
+            "`{}` isn't an orbital diagram, so `bindValueTo` is read as not written. Name an `<orbitalDiagram>` or another `<orbitalDiagramInput>`.",
+            ctx.ref_written(p)
+        );
+        let _ = ctx.type_mix(Some(p), &message);
+        return Ok(None);
+    };
+    let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+    let cells = (0..GRID)
+        .map(|k| {
+            let cell = Chem::GridCell {
+                row: (k / ROW_CELLS) as u8,
+                cell: (k % ROW_CELLS) as u8,
+            };
+            Source::computed(chem(cell), vec![at.boundText, none]).into()
+        })
+        .collect();
+    wiring.set_sequence("grid", cells);
+    let mut args = vec![at.numRows];
+    for row in wiring.sequence_ports("grid").chunks(ROW_CELLS) {
+        args.push(wiring.hidden(Source::computed(chem(Chem::DiagramRow), row.to_vec())));
+    }
+    wiring.set_planned(Planned {
+        value: Wire::own(at.boundText),
+        rows: Wire::computed(chem(Chem::Diagram { reversed: true }), args),
+        numRows: Wire::computed(chem(Chem::RowCount), vec![at.boundText]),
+        selectedRowIndex: row,
+        selectedBoxIndex: box_index,
+        entered: Wire::constant(1.0),
+        boundText: diagram.into(),
+    });
+    Ok(Some(wiring))
+}
+
 /// The grid's essential cells, its prefill in them, or following it until
 /// a reader changes one (INTERACTION-1.1, #3010); `value` and `rows` the
 /// diagram of the live rows.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
+    if let Some(p) = attrs.bindValueTo.filter(|&p| !ctx.names_error(p))
+        && let Some(wiring) = bound(ctx, p)?
+    {
+        return Ok(wiring);
+    }
     let prefill = prefilled(ctx, &attrs)?;
     let (labels, read_labels) = match attrs.prefillLabel.take() {
         Some(OrRef::Literal(labels)) => (Some(labels), None),
@@ -339,6 +420,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         selectedRowIndex: Wire::param(param::SELECTED_ROW, 0.0),
         selectedBoxIndex: Wire::param(param::SELECTED_BOX, 0.0),
         entered,
+        boundText: Wire::absent(),
     });
     Ok(wiring)
 }
@@ -405,6 +487,17 @@ fn write_rows(view: &ActionView<'_>, old: &[Row], new: &[Row]) -> Vec<Request> {
     let start = ty.sequence_slots(n_props, 0).start;
     let mut out = Vec::new();
     if new == old {
+        return out;
+    }
+    // Bound to a diagram, whose text it is.
+    if !view.value(Props::AT.boundText).is_nan() {
+        let rows: Vec<String> = (new.iter())
+            .map(|row| {
+                let boxes: Vec<String> = row.boxes.iter().map(|&code| arrows(code)).collect();
+                row_json(&view.text_of_value(row.label), &boxes)
+            })
+            .collect();
+        view.request_text(Props::AT.boundText, format!("[{}]", rows.join(",")));
         return out;
     }
     // The first change of a grid that follows its prefill writes every row:

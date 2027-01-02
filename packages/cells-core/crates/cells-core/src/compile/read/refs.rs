@@ -9944,10 +9944,12 @@ impl<'a> SourceReader<'a> {
                                 break;
                             }
                             // A scalar written as one has no coordinates
-                            // (LISTS-1.3, #3241): `$m.x` of `x+1` names nothing.
+                            // (LISTS-1.3, #3241): `$m.x` of `x+1` names nothing,
+                            // nor does that of `(1,2)+(3,4)` not simplified.
                             if sel.is_none()
                                 && named_entry(name).is_some()
-                                && self.holds_scalar(cur_t, e)
+                                && (self.holds_scalar(cur_t, e)
+                                    || self.writes_an_operation(cur_t, e))
                             {
                                 return Err(Error::UnknownProp {
                                     name: self.elem_label(cur_t, e),
@@ -13184,6 +13186,20 @@ impl<'a> SourceReader<'a> {
             return false;
         }
         self.written_scalar(el.node)
+    }
+
+    /// Whether element `e` of template `t` is a math whose content is
+    /// literal text writing an operation ([`Self::is_an_operation`]).
+    fn writes_an_operation(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        let d = self.dast;
+        el.node != NodeId::NONE
+            && !el.cloned
+            && el.extend.is_none()
+            && el.component_type == el.planned_as
+            && el.component_type.resolve_prop("entries").is_some()
+            && (d.children(el.node).iter()).all(|&c| d.kind(c) == NodeKind::Text)
+            && self.is_an_operation(el.node)
     }
 
     /// Whether element node `n` is written as a scalar, as

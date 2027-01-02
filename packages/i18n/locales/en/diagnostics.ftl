@@ -3033,6 +3033,14 @@ bin-counts-values-not-numeric =
 bin-counts-cut-points-decreasing =
     Each `bins` cut point must be a number at least as large as the one before it, but one is not a number or is smaller than its predecessor, so no counts were produced.
 
+# An info. `bins` is an attribute name and stays in English.
+bin-counts-items-outside =
+    An item outside the `bins` cut points is in no bin, so it is not counted.
+
+# `<summaryStatistics>` is a tag name and stays in English.
+statistics-item-left-out =
+    `<summaryStatistics>` leaves out an item that is not a finite number.
+
 ## Charts
 
 # Raised by `<chart type="bar">` when a value is not a finite number, so it gets
@@ -4291,7 +4299,8 @@ random-numbers-range-empty =
 choice-parameter-may-change =
     `{ $attribute }` of `<{ $componentType }>` reads `{ $reference }`, which may change after the document loads. What a random selection chooses from must come from what the author wrote.
 
-# $axes says which bounds: `x`, `y` or `both`. $bounds is `equal` for an
+# $axes says which bounds: `x`, `y` or `both` of a graph, or `line` for the
+# ends of a `<subsetOfRealsInput>`'s number line. $bounds is `equal` for an
 # error, where a minimum equals its maximum and there is no range to draw,
 # and `reversed` for an info, where a minimum is greater than its maximum
 # and the axis is drawn reversed.
@@ -4300,11 +4309,13 @@ graph-bounds-cross =
         [equal] { $axes ->
             [x] This `<graph>`'s `xMin` and `xMax` are equal: there is no range to draw.
             [y] This `<graph>`'s `yMin` and `yMax` are equal: there is no range to draw.
+            [line] This input's `xMin` and `xMax` are equal: there is no line to draw.
            *[both] This `<graph>`'s `xMin` and `xMax`, and its `yMin` and `yMax`, are equal: there is no range to draw.
         }
        *[reversed] { $axes ->
             [x] This `<graph>`'s `xMin` is greater than its `xMax`, so its x-axis is drawn reversed.
             [y] This `<graph>`'s `yMin` is greater than its `yMax`, so its y-axis is drawn reversed.
+            [line] This input's `xMin` is greater than its `xMax`, so its line is drawn reversed.
            *[both] This `<graph>`'s `xMin` is greater than its `xMax`, and its `yMin` greater than its `yMax`, so both axes are drawn reversed.
         }
     }
@@ -4410,6 +4421,7 @@ graph-bounds-may-cross =
     { $axes ->
         [x] A reader can set this `<graph>`'s `xMin` or `xMax`: while `xMin` is greater than `xMax`, the x-axis is drawn reversed, and while they are equal, the graph can't be drawn.
         [y] A reader can set this `<graph>`'s `yMin` or `yMax`: while `yMin` is greater than `yMax`, the y-axis is drawn reversed, and while they are equal, the graph can't be drawn.
+        [line] A reader can set this input's `xMin` or `xMax`: while `xMin` is greater than `xMax`, its line is drawn reversed, and while they are equal, the line can't be drawn.
        *[both] A reader can set this `<graph>`'s bounds: while a minimum is greater than its maximum, that axis is drawn reversed, and while they are equal, the graph can't be drawn.
     }
 
@@ -4751,13 +4763,14 @@ ode-system-no-equation =
 
 # $componentType is a tag name, such as `slopeField`; it stays in English. The
 # tag is given less than it needs, which $needs says: a function, two maths, two
-# objects, items to compute from, or an equation.
+# objects, items to compute from, a value among its items, or an equation.
 component-needs-content =
     { $needs ->
         [function] `<{ $componentType }>` has no function, so it draws nothing. Write one in it.
         [twoMaths] `<{ $componentType }>` compares two maths, and this one has another number of them, so it is false. Write two in it.
         [twoObjects] `<{ $componentType }>` is of two objects, and this one has fewer, so it has no points. Write or refer to two in it.
-        [items] `<{ $componentType }>` has no items, so its count is 0 and its other statistics are blank. Write its data in it.
+        [items] `<{ $componentType }>` has no items, so its count and its sum are 0 and its other statistics are blank. Write its data in it.
+        [values] Each item of this `<{ $componentType }>` is a blank, so it is a blank too. Write a value in one.
        *[equation] `<{ $componentType }>` has no equation, so it has no solutions. Write one in it.
     }
 
@@ -4771,7 +4784,7 @@ operator-items-may-be-none =
     { $gives ->
         [position] What `<{ $component }>` looks through is read from what a reader enters. While it holds no items, `<{ $component }>` gives 0.
         [blankItems] What `<{ $component }>` looks through is read from what a reader enters. While each of its items is blank, `<{ $component }>` is a blank.
-        [statistics] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, its count is 0 and its other statistics are blank.
+        [statistics] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, its count and its sum are 0 and its other statistics are blank.
        *[blank] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, `<{ $component }>` is a blank.
     }
 

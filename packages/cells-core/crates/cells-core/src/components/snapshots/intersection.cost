@@ -13,3 +13,4 @@ one item or none: nothing: cells 27 · essential 8 · constant 19 · instrs 0 ·
 figures written in it, not named: cells 107 · essential 18 · constant 38 · instrs 25 · components 15
 three lines: a warning: cells 35 · essential 16 · constant 19 · instrs 0 · components 6
 a point: a warning: cells 31 · essential 10 · constant 21 · instrs 0 · components 5
+the object of each of two groups or lists, and the two of a list: cells 96 · essential 28 · constant 46 · instrs 14 · components 25

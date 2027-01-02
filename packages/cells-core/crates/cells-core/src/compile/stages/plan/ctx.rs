@@ -3812,6 +3812,32 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.ar.push_ref(plan))
     }
 
+    /// The entries of named sequence `name` of the element `p` names whole,
+    /// of type `ty` with a list of `n` ([`ElemWiring::with_list`]), each by
+    /// its position, as [`Self::with_private_prop`] reads a prop.
+    pub(crate) fn private_sequence(
+        &mut self,
+        p: RefId,
+        ty: ComponentType,
+        n: usize,
+        name: &'static str,
+    ) -> Vec<Source> {
+        let shape = ty.shape();
+        let Some(i) = shape.sequence_position(name) else {
+            return Vec::new();
+        };
+        let n_props = ty.prop_defs().len() + shape.list_props(n);
+        let whole = self.p.ar.refs[p.index()].clone();
+        (ty.sequence_slots(n_props, i))
+            .map(|at| {
+                let mut plan = whole.clone();
+                plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+                plan.display = RefDisplay::Prop(Box::new(plan.display), name);
+                Source::reference(self.p.ar.push_ref(plan))
+            })
+            .collect()
+    }
+
     /// The name of the prop reference `p` reads (`$t.words`: `words`);
     /// None for one that reads no prop.
     pub(crate) fn ref_prop_name(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
@@ -9025,6 +9051,46 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut plan = r.clone();
         plan.steps.push(step);
         Some(self.p.ar.push_ref(plan))
+    }
+
+    /// The components of the `<group>` or the `<list>` reference `p` names
+    /// whole, in order, each as a reference: one written there, or one a
+    /// reference there names. None for anything else, or one holding text.
+    pub(crate) fn components_held(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        let whole = self.p.ar.refs[p.index()].clone();
+        let by_names = whole.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+        if whole.prop.is_some() || !whole.entries.is_empty() || !by_names {
+            return None;
+        }
+        let (rt, x) = self.p.whole_elem(self.t, p)?;
+        let (rd, d) = (self.p.rd, self.p.rd.dast);
+        let row = rd.referent_row(rt, x);
+        if !row.component_type.plays(Role::Group)
+            && !(row.node != NodeId::NONE && d.str(row.node) == "list")
+            || !matches!(row.body, Body::Plain)
+        {
+            return None;
+        }
+        let scope = row.name_scope;
+        let held: Vec<Child> = rd.components(rt, &row.children).cloned().collect();
+        (held.into_iter())
+            .map(|child| match child {
+                Child::Elem(y) => {
+                    let mut plan = whole.clone();
+                    plan.steps.push(Step::Elem(y));
+                    Some(self.p.ar.push_ref(plan))
+                }
+                Child::Macro(c) => {
+                    let node = self.p.rd.ref_child(rt, c).node;
+                    let q = (self.p.rd)
+                        .plan_ref_naming(&mut self.p.ar, rt, scope, node)
+                        .ok()?;
+                    self.p.ar.refs[q.index()].hops += whole.hops;
+                    Some(q)
+                }
+                Child::Text(_) => None,
+            })
+            .collect()
     }
 
     /// The kind of value each iteration of the repeat reference `p` names

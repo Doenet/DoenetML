@@ -70,10 +70,10 @@ pub struct ActionView<'d> {
     /// Every action carried out in this call, its own and those it called,
     /// with what each is to a component waiting on it.
     fired: &'d RefCell<Vec<(CompIdx, Event)>>,
-    /// The expressions the actions in this call ask for, each for a math
-    /// cell (ADR 0118): stored in the engine when the call is done, each
-    /// then a request for its handle.
-    math: &'d RefCell<Vec<(CellIdx, Expr)>>,
+    /// The expressions and texts the actions in this call ask for, each for
+    /// a math or a text cell (ADR 0118): stored when the call is done, each
+    /// then a request for its handle or its id.
+    math: &'d RefCell<Vec<(CellIdx, Made)>>,
     /// The components whose call the one they called refused
     /// ([`ActionDecl::only_if`]), with the action's name.
     refused: &'d RefCell<Vec<(CompIdx, &'static str)>>,
@@ -83,14 +83,20 @@ pub struct ActionView<'d> {
 /// expressions asked for, and the calls refused.
 type Collected = (
     RefCell<Vec<(CompIdx, Event)>>,
-    RefCell<Vec<(CellIdx, Expr)>>,
+    RefCell<Vec<(CellIdx, Made)>>,
     RefCell<Vec<(CompIdx, &'static str)>>,
 );
+
+/// What an action asks a cell to hold, before it is stored.
+enum Made {
+    Math(Expr),
+    Text(String),
+}
 
 /// Where an action call collects them.
 type Sinks<'a> = (
     &'a RefCell<Vec<(CompIdx, Event)>>,
-    &'a RefCell<Vec<(CellIdx, Expr)>>,
+    &'a RefCell<Vec<(CellIdx, Made)>>,
     &'a RefCell<Vec<(CompIdx, &'static str)>>,
 );
 
@@ -149,7 +155,14 @@ impl ActionView<'_> {
                 .is_input_prop(cells.len(), prop),
             "an action requests only what an action or a renderer may write"
         );
-        self.math.borrow_mut().push((cells[prop], e));
+        self.math.borrow_mut().push((cells[prop], Made::Math(e)));
+    }
+
+    /// A request for `text` on text prop `prop` of the component, as
+    /// [`Self::request_math`]'s.
+    pub(crate) fn request_text(&self, prop: usize, text: String) {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        self.math.borrow_mut().push((cell, Made::Text(text)));
     }
 
     /// In place of what `requests` ask of math prop `prop` of component
@@ -164,7 +177,7 @@ impl ActionView<'_> {
     ) {
         let cell = self.doc.comp_cells(comp)[prop];
         requests.retain(|r| r.cell != cell);
-        self.math.borrow_mut().push((cell, e));
+        self.math.borrow_mut().push((cell, Made::Math(e)));
     }
 
     /// A request for `value` on prop `prop` of the component, which must be
@@ -1381,19 +1394,19 @@ impl Document {
             .collect()
     }
 
-    /// `requests` and a request for each expression in `math`, stored in
-    /// the engine.
+    /// `requests` and a request for each expression and text in `math`,
+    /// stored.
     fn with_math(
         &mut self,
         mut requests: Vec<Request>,
-        math: RefCell<Vec<(CellIdx, Expr)>>,
+        math: RefCell<Vec<(CellIdx, Made)>>,
     ) -> Vec<Request> {
-        for (cell, e) in math.into_inner() {
-            let h = self.math.engine.store(e);
-            requests.push(Request {
-                cell,
-                value: h.to_value(),
-            });
+        for (cell, made) in math.into_inner() {
+            let value = match made {
+                Made::Math(e) => self.math.engine.store(e).to_value(),
+                Made::Text(text) => self.intern(&text),
+            };
+            requests.push(Request { cell, value });
         }
         requests
     }

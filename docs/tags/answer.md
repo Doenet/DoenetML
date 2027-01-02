@@ -5009,11 +5009,6 @@ steps:
     - { do: typeMath, name: n, value: x, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "full credit"
-        fails:
-            - 'after step 4 (submit): p shows'
     js:
         ref: "#5984"
         reason: "no warning"

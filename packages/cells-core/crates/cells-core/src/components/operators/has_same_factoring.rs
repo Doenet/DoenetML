@@ -18,8 +18,8 @@ component! {
     /// of the factors; `restrictDivision` counts a constant divided out,
     /// `monomialFactorMustMatch` a monomial factor too, and
     /// `allowOnlySignDifferences` lets factors differ only by sign. Text
-    /// between references is one math, as the current core reads its
-    /// children; anything but two maths is false.
+    /// is split into maths as a list's is; anything but two maths is
+    /// false.
     tags: ["hasSameFactoring"],
     flags: [copyable, reads_no_text],
     value: Boolean,
@@ -146,41 +146,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// The maths its children are, as the current core's sugar makes them:
-/// each run of text one math, each reference and element child its own.
+/// The maths its children are, text split as a list's is (LISTS-1.6).
 fn maths_of(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<ExprId>> {
-    let mut out = Vec::new();
-    let mut text = String::new();
-    let flush = |ctx: &mut PlanCtx<'_, '_>, text: &mut String, out: &mut Vec<ExprId>| {
-        if !text.trim().is_empty() {
-            let id = ctx
-                .entry_math(&ListEntry::Text(0, std::mem::take(text)))
-                .ok_or_else(|| {
-                    Error::Unsupported("text that is no math in a <hasSameFactoring>".into())
-                })?;
-            out.push(id);
-        }
-        text.clear();
-        Ok::<(), Error>(())
-    };
-    for piece in pieces {
-        match piece {
-            ListPiece::Text(t) => {
-                text.push(' ');
-                text.push_str(&t);
-            }
-            piece => {
-                flush(ctx, &mut text, &mut out)?;
-                for entry in ctx.list_entries(vec![piece], f64::INFINITY)? {
-                    if let Some(id) = ctx.entry_math(&entry) {
-                        out.push(id);
-                    }
-                }
-            }
-        }
-    }
-    flush(ctx, &mut text, &mut out)?;
-    Ok(out)
+    let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+    Ok(entries.iter().filter_map(|e| ctx.entry_math(e)).collect())
 }
 
 #[cfg(test)]

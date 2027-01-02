@@ -1981,4 +1981,15 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.credit" = 0 }
     }
+
+    // answer.credit-formula (#5984): a credit written empty is 0.
+    case "an award with an empty credit gives none, with a warning at it" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award credit=""><when>$m = x</when></award></answer>
+                  <answer name="b"><mathInput name="n"/><award><when>$n = x</when></award></answer>"#;
+        diagnostics["doenet-e0072"]
+        request { "m.expr" = "x", "n.expr" = "x" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.creditAchieved" = 0, "b.creditAchieved" = 1 }
+    }
 }

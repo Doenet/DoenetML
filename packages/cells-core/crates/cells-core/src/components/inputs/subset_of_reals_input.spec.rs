@@ -144,4 +144,21 @@ spec! {
         diagnostics["cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value"]
         expect { "S.subsetValue" = "∅", "T.subsetValue" = "∅", "U.subsetValue" = "∅", "W.subsetValue" = "(1, ∞)", "A.xMin" = -10 }
     }
+
+    // graph.crossed-bounds (#5984): reversed ends are kept as written.
+    case "reversed ends, and a point held between them" {
+        doenet r#"<subsetOfRealsInput name="s" xMin="5" xMax="-5"/>"#;
+        diagnostics["cells-graph-bounds-cross"]
+        expect { "s.xMin" = 5, "s.xMax" = -5 }
+        act("s", "addPoint", [2])
+        act("s", "addPoint", [-9])
+        act("s", "toggleInterval", [1])
+        expect { "s.subsetValue" = "[-5, 2]" }
+    }
+
+    case "ends a reader could reverse" {
+        doenet r#"<mathInput name="m" prefill="3"/><subsetOfRealsInput name="s" xMin="$m" xMax="5"/>"#;
+        diagnostics["cells-graph-bounds-may-cross"]
+        expect { "s.xMin" = 3 }
+    }
 }

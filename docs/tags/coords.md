@@ -136,14 +136,6 @@ expect:
     shows: "⟦⟧|⟦⟧|⟦⟧|4 6"
     diagnostics: [{ level: error, marks: $c.x }, { level: error, marks: "$c[2]" }, { level: error, marks: $m.x }]
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "a blank, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$c.x"'
-            - 'after the load: no error at "$c[2]"'
-            - 'after the load: no error at "$m.x"'
     js:
         ref: "#5984"
         reason: "the whole sum for x, and no error"

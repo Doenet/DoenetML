@@ -170,12 +170,12 @@ pub(crate) fn valigns_readable(text: &str) -> bool {
 }
 
 /// The two margins `margins` writes: one for both sides, or the first
-/// two; none when it is not written.
+/// two; none when it is not written, or has no entry (sideBySide.widths).
 pub(crate) fn margins_written(margins: Option<&str>) -> Option<Vec<Option<f64>>> {
     let margins = margins.filter(|m| sizes_readable(m))?;
     let sizes = size_list(margins);
     Some(match sizes.as_slice() {
-        [] => vec![None, None],
+        [] => return None,
         [one] => vec![size_number(*one); 2],
         [a, b, ..] => vec![size_number(*a), size_number(*b)],
     })

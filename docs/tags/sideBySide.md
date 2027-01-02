@@ -456,13 +456,6 @@ expect:
         - { level: warning, marks: vAlign="top" }
         - { level: warning, marks: width="25%" }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "width=\"20%\""'
-            - 'after the load: no warning at "vAlign=\"top\""'
-            - 'after the load: no warning at "width=\"25%\""'
     js:
         ref: "#5984"
         reason: "no warning"

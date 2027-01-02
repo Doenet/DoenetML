@@ -711,7 +711,8 @@ mod tests {
     }
 
     /// The layout attributes are presentation (ADR 0089): accepted as
-    /// written, for the renderer.
+    /// written, for the renderer, but a `width` beside `widths` and a
+    /// `vAlign` beside `vAligns`, which do nothing (sideBySide.widths).
     #[test]
     fn layout_attributes_are_presentation() {
         let doc = load(
@@ -726,8 +727,12 @@ mod tests {
                </tabular>"#,
         )
         .unwrap();
-        let found: Vec<_> = doc.diagnostics().iter().map(|d| &d.message).collect();
-        assert!(found.is_empty(), "{found:?}");
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .map(|d| (d.code, d.attribute.as_deref()))
+            .collect();
+        let ignored = |a| ("cells-attribute-ignored", Some(a));
+        let each = [ignored("vAlign"), ignored("width")];
+        assert_eq!(found, [each, each].concat());
     }
 
     /// A size in absolute units is an error at it, on either tag

@@ -130,9 +130,11 @@ function round(line: Line, x: number): number {
     return Math.floor(x / line.dx + 0.5) * line.dx;
 }
 
-/** `x` held between `xMin` and `xMax`, then rounded. */
+/** `x` held between `xMin` and `xMax`, whichever is greater, then rounded. */
 function place(line: Line, x: number): number {
-    return round(line, Math.max(line.xMin, Math.min(line.xMax, x)));
+    const lo = Math.min(line.xMin, line.xMax);
+    const hi = Math.max(line.xMin, line.xMax);
+    return round(line, Math.max(lo, Math.min(hi, x)));
 }
 
 const pointAt = (line: Line, x: number) =>

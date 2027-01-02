@@ -189,13 +189,6 @@ expect:
         - { level: info, marks: '<subsetOfRealsInput name="T" xMin="20"/>' }
         - { level: error, marks: '<subsetOfRealsInput xMin="3" xMax="3"/>' }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no info at "<subsetOfRealsInput name=\"S\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: no info at "<subsetOfRealsInput name=\"T\" xMin=\"20\"/>"'
-            - 'after the load: no error at "<subsetOfRealsInput xMin=\"3\" xMax=\"3\"/>"'
     js:
         ref: "#5984"
         reason: "no diagnostic"

@@ -839,12 +839,17 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
 
 /// A warning at each attribute that takes one number, math or point and
 /// is written empty (`doenet-e0072`, DIAGNOSTICS-2.8, #3250): it is read
-/// as not written, as loading hid it ([`Dast::emptied`]).
+/// as not written, as loading hid it ([`Dast::emptied`]), or as the value
+/// that gives nothing ([`Dast::settled_empty`]).
 fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     d.emptied()
         .iter()
+        .copied()
+        .chain(d.settled_empty())
         .filter(|(n, _)| !shown.contains(n))
-        .map(|&(n, a)| empty_value(d, n, a))
+        // `$$f()` gives too few arguments, which the evaluation says.
+        .filter(|&(n, a)| d.attr_name(a) != "input" || !d.is_from_function_macro(n))
+        .map(|(n, a)| empty_value(d, n, a))
         .collect()
 }
 
@@ -856,6 +861,16 @@ fn empty_value(d: &Dast, n: NodeId, a: crate::dast::AttrId) -> Diagnostic {
         Some(n),
         if d.attr_is_blank(a) {
             format!("the `{name}` attribute is empty, so it is read as not written")
+        } else if name.eq_ignore_ascii_case("credit") && d.str(n) == "award" {
+            format!(
+                "The `{name}` attribute is empty, so the award gives no credit. Write a value, or remove the attribute for full credit."
+            )
+        } else if name.eq_ignore_ascii_case("condition")
+            && matches!(d.str(n), "case" | "conditionalContent")
+        {
+            format!(
+                "The `{name}` attribute is empty, so what has it is never shown. Write a condition."
+            )
         } else {
             // A `<number>`, or a `<group>` in any attribute of one value.
             let of = match *d.attr_children(a) {

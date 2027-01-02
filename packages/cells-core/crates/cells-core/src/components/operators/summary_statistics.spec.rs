@@ -86,4 +86,10 @@ spec! {
         diagnostics["cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value"]
         expect { "t.value" = "mean|mean, stdev, count, minimum, quartile1, median, quartile3, maximum|mean, stdev, count, minimum, quartile1, median, quartile3, maximum" }
     }
+
+    // summaryStatistics.missing (#5981)
+    case "the sum and the count of no numbers are 0" {
+        doenet r#"<summaryStatistics name="s">x</summaryStatistics><text name="t">$s.count|$s.sum|$s.mean|$s.range</text>"#;
+        expect { "t.value" = "0|0|＿|＿" }
+    }
 }
