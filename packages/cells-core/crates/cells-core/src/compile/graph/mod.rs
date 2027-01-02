@@ -3147,12 +3147,14 @@ impl<'c> Stamp<'c> {
         }
         let mut all = self.children(c);
         all.retain(|&k| !self.component_type(k).is_aside());
-        // A select of several options picks as many, of one option too.
+        // A select of several options picks as many, of one option too, and
+        // one with an option that holds nothing may pick that.
         if let (&[one], Comp::Elem(t, e)) = (&all[..], c)
             && let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body
             && let def = &self.c.plans.choices[cid.index()]
             && !def.reactive
-            && def.num_to_select.is_none_or(|n| n > 1)
+            && (def.num_to_select.is_none_or(|n| n > 1)
+                || (def.branches.iter()).any(|&b| self.wrapped(b).is_empty()))
         {
             all.push(one);
         }

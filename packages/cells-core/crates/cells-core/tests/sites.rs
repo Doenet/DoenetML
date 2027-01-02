@@ -219,3 +219,34 @@ fn a_site_shown_as_a_made_list_is_no_box() {
         assert_ne!(tag, "_error", "site {site}");
     }
 }
+
+/// A select with an option that holds nothing may pick that, so it does not
+/// stand for the one component of the option beside it: what reads a pick
+/// holding such a select is told so when the document loads, whichever
+/// option each variant picks, and not by a build after it.
+#[test]
+fn a_select_in_an_option_that_may_hold_nothing_is_refused_at_load() {
+    let inner = "<select><option></option><option><math>(1,2)</math></option></select>";
+    for held in [inner.to_string(), format!("<group>{inner}</group>")] {
+        let source = |read: &str| {
+            format!(
+                r#"<select name="s"><option>{held}</option><option><math>(1,2)</math></option></select><p name="p">[{read}]</p>"#
+            )
+        };
+        for variant in 1..=6 {
+            let variant = Some(f64::from(variant));
+            // Shown, it is what is picked, or nothing.
+            same_with_sites(&source("$s"), &[("$s", None)], variant);
+            same_with_sites(&source("$s[1]"), &[("$s", None)], variant);
+            for read in [
+                "<math>$s</math>",
+                "<text>$s</text>",
+                "<math extend=\"$s\"/>",
+            ] {
+                let doc = load(&source(read), &[], variant);
+                let told = format!("{:?}", doc.diagnostics());
+                assert!(told.contains("names a whole pick"), "{read}: {told}");
+            }
+        }
+    }
+}
