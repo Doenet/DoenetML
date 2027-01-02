@@ -89,5 +89,3 @@ expectedFailures:
 - **`$c.formula`, and a clampFunction written outside a graph**: not stated. The JavaScript core
   shows a blank for the formula; the cells core a formula built with absolute values.
 - **`numInputs` written on a clampFunction**: not stated.
-- **`domain` written on a clampFunction**: not stated. The JavaScript core limits the curve by it but not
-  the values; the cells core refuses it, with an error (#5196, of a wrapFunctionPeriodic).

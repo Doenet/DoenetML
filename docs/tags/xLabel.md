@@ -138,6 +138,32 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+principle: [INHERITANCE-1.1, xLabel.content]
+name: a graph extended or copied draws its source's axis labels, an axis label of its own in place of the source's
+doenetML: |
+    <setup><graph name="g"><xLabel>flips</xLabel><yLabel>heads</yLabel></graph><section name="s"><graph name="k"><xLabel>u</xLabel><yLabel>v</yLabel></graph></section></setup>
+    <graph name="e" extend="$g"/><graph name="c" copy="$g"/><graph name="o" extend="$g"><xLabel>own</xLabel></graph><section name="t" copy="$s"/>
+expect:
+    renders:
+        e: { xLabel: flips, yLabel: heads }
+        c: { xLabel: flips, yLabel: heads }
+        o: { xLabel: own, yLabel: heads }
+        t.k: { xLabel: u, yLabel: v }
+expectedFailures:
+    cells:
+        ref: "#6003"
+        reason: "a copied or an extended graph is drawn without its source's axis labels"
+        fails:
+            - "after the load: renders e: xLabel"
+            - "after the load: renders e: yLabel"
+            - "after the load: renders c: xLabel"
+            - "after the load: renders c: yLabel"
+            - "after the load: renders o: yLabel"
+            - "after the load: renders t.k: xLabel"
+            - "after the load: renders t.k: yLabel"
+```
+
 ### xLabel.hidden: a hidden `<xLabel>` isn't drawn, and the graph's `xLabel` still reads it
 
 **Statement.** A hidden `<xLabel>` isn't drawn: the graph draws no label on its x-axis. Nothing
