@@ -68,9 +68,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// child, in order, in one tick, when another action calls it; a press of
 /// the set itself presses them in turn (`Flags::presses_in_turn`).
 fn press(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
-    let children: Vec<_> = view.children().collect();
-    children
-        .into_iter()
+    (view.held().into_iter())
         .flat_map(|c| view.act(c, "trigger"))
         .collect()
 }

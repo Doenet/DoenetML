@@ -12,7 +12,7 @@ use super::{AttrId, Dast, NodeId, NodeKind};
 use crate::components::ComponentType;
 
 /// What only ever is a part of the element it is in.
-const PARTS: [&str; 34] = [
+const PARTS: [&str; 35] = [
     "label",
     "title",
     "shortDescription",
@@ -47,6 +47,7 @@ const PARTS: [&str; 34] = [
     "attractToGrid",
     "attractToAngles",
     "column",
+    "feedbackDefinition",
 ];
 
 /// Parts that are text alone: a bare reference to one is one.
@@ -63,10 +64,27 @@ const TEXTS: [&str; 6] = [
 fn looks_for(tag: &str) -> &'static [&'static str] {
     match tag {
         "triggerSet" => &["updateValue", "callAction"],
-        "answer" | "award" => &["math", "text", "number", "boolean"],
-        "mathInput" | "textInput" | "derivative" | "extractMathOperator" => {
-            &["math", "text", "number", "function"]
-        }
+        "answer" | "award" | "mathInput" | "textInput" | "slider" | "text" | "choice" | "list"
+        | "boolean" | "when" => &["math", "text", "number", "boolean"],
+        "function"
+        | "derivative"
+        | "extractMathOperator"
+        | "substitute"
+        | "solveEquations"
+        | "subsetOfReals" => &["math", "number", "function"],
+        "slopeField" | "vectorField" | "piecewiseFunction" | "regionBetweenCurves" => &["function"],
+        "intersection" | "constrainTo" | "attractTo" => &[
+            "line",
+            "ray",
+            "lineSegment",
+            "circle",
+            "polygon",
+            "polyline",
+            "curve",
+            "function",
+            "point",
+        ],
+        "select" => &["option"],
         "matrix" => &["row"],
         "row" => &["math", "number"],
         _ => &[],
@@ -94,7 +112,7 @@ impl Dast {
         let mut named = None;
         let mut out = Vec::new();
         for n in self.elements() {
-            if is_wrapper(self.str(n)) || self.str(n) == "setup" {
+            if is_wrapper(self.str(n)) && self.str(n) != "select" {
                 continue;
             }
             let mut kids = Vec::new();
@@ -185,9 +203,12 @@ impl Dast {
             "conditionalContent" | "select" => self
                 .settled_branch(k)
                 .is_some_and(|k| self.all_parts(k, n, more, again, named, out)),
-            "repeat" | "repeatForSequence"
-                if !again && !matches!(self.str(n), "answer" | "award") =>
-            {
+            "repeat" | "repeatForSequence" if !again && self.str(n) != "answer" => {
+                // What reads a list takes a repeat's values as its own.
+                let more = match self.str(n) {
+                    "award" | "text" | "choice" | "list" | "boolean" | "when" => &[],
+                    _ => more,
+                };
                 let items: Vec<&str> = PARTS.iter().chain(more).copied().collect();
                 match self.unrolled(k, &items) {
                     Some(r) if !r.is_empty() => {
@@ -393,8 +414,11 @@ impl Dast {
             .filter(|&c| !self.is_layout(c))
             .collect();
         let unnamed = |n: NodeId, but: &str| {
-            self.attrs(n)
-                .all(|a| self.is_attr(a, but) || self.is_attr(a, "name") && self.is_unread_name(a))
+            self.attrs(n).all(|a| {
+                self.is_attr(a, but)
+                    || self.attr_name(a) == "_madeBySugar"
+                    || self.is_attr(a, "name") && self.is_unread_name(a)
+            })
         };
         if self.str(k) == "select" {
             let [option] = held[..] else { return None };
@@ -406,21 +430,16 @@ impl Dast {
             x if x.eq_ignore_ascii_case("false") => Some(false),
             _ => None,
         };
-        if !unnamed(k, "condition") {
+        if !unnamed(k, "name") {
             return None;
         }
-        if self.attr_peek(k, "condition").is_some() {
-            return holds(k)?.then_some(k);
-        }
+        // The parser writes an `<else>` as a case of no condition.
         for c in held {
-            match self.str(c) {
-                "case" if unnamed(c, "condition") => {
-                    if holds(c)? {
-                        return Some(c);
-                    }
-                }
-                "else" if unnamed(c, "name") => return Some(c),
-                _ => return None,
+            if self.str(c) != "case" || !unnamed(c, "condition") {
+                return None;
+            }
+            if self.attr_peek(c, "condition").is_none() || holds(c)? {
+                return Some(c);
             }
         }
         None

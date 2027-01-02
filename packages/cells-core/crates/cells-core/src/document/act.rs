@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use super::{Built, Child, CompIdx, Document};
 use crate::build::ScopeId;
-use crate::components::{ActionDecl, AttrKind, Event};
+use crate::components::{ActionDecl, AttrKind, Event, StructureKind};
 use crate::dast::NodeId;
 use crate::index::CellIdx;
 use crate::limits::MAX_FOLLOW_UPS;
@@ -199,10 +199,14 @@ impl ActionView<'_> {
 
     /// The component's children, in order.
     pub fn children(&self) -> impl Iterator<Item = CompIdx> + '_ {
-        self.doc.children(self.comp).filter_map(|k| match k {
-            Child::Component(k) => Some(k),
-            Child::Text(_) => None,
-        })
+        self.children_of(self.comp)
+    }
+
+    /// What the component holds, in order ([`Document::each_held`]).
+    pub(crate) fn held(&self) -> Vec<CompIdx> {
+        let mut held = Vec::new();
+        self.doc.each_held(self.comp, &mut |k| held.push(k));
+        held
     }
 
     /// Another component's children, in order: a `<parsons>` reaches the
@@ -1006,14 +1010,24 @@ impl Document {
         {
             return None;
         }
-        Some(
-            self.children(comp)
-                .filter_map(|k| match k {
-                    Child::Component(k) => Some(self.key(k)),
-                    Child::Text(_) => None,
-                })
-                .collect(),
-        )
+        let mut keys = Vec::new();
+        self.each_held(comp, &mut |k| keys.push(self.key(k)));
+        Some(keys)
+    }
+
+    /// Each component `comp` holds, in order: its children, and in place of
+    /// a group, a repeat or a conditional what that shows now
+    /// (PLACEMENT-1.2).
+    fn each_held(&self, comp: CompIdx, held: &mut dyn FnMut(CompIdx)) {
+        for k in self.children(comp) {
+            let Child::Component(k) = k else { continue };
+            match self.component_type(k).structure_kind() {
+                None => held(k),
+                Some(StructureKind::Gate { active })
+                    if self.cells[self.comp_cells(k)[active].index()] == 0.0 => {}
+                Some(_) => self.each_held(k, held),
+            }
+        }
     }
 
     /// The component with key `key` now, if there is one.

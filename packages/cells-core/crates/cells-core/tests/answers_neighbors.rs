@@ -264,3 +264,41 @@ fn a_math_takes_a_new_value_unsimplified() {
         }
     }
 }
+
+/// A `<triggerSet>` presses what a wrapper in it holds as its own, and of a
+/// conditional what is shown when it is pressed (PLACEMENT-1.2).
+#[test]
+fn a_trigger_set_presses_what_a_wrapper_holds() {
+    let add = r#"<updateValue target="$n" newValue="$n+1"/>"#;
+    for (wrapped, once) in [
+        (format!("<group>{add}{add}</group>"), 2.0),
+        (format!(r#"<repeat for="1 2 3">{add}</repeat>"#), 3.0),
+        (
+            format!(r#"<repeatForSequence length="$k">{add}</repeatForSequence>"#),
+            2.0,
+        ),
+        (
+            format!(r#"<conditionalContent condition="$n&lt;1">{add}</conditionalContent>"#),
+            1.0,
+        ),
+        (
+            format!(
+                r#"<conditionalContent><case condition="$n>5">{add}</case><else><group>{add}{add}</group></else></conditionalContent>"#
+            ),
+            2.0,
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<number name="n">0</number><number name="k">2</number><triggerSet name="t">{wrapped}</triggerSet><callAction name="c" target="$t" actionName="trigger"/>"#
+        ))
+        .unwrap();
+        let (t, c) = (
+            doc.resolve_path("t").unwrap(),
+            doc.resolve_path("c").unwrap(),
+        );
+        doc.act(t, "trigger", &[]);
+        assert_eq!(doc.value("n", "value"), Some(once), "{wrapped}");
+        doc.act(c, "trigger", &[]);
+        assert!(doc.value("n", "value") >= Some(once), "{wrapped}");
+    }
+}
