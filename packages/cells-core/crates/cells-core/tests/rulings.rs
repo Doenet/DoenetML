@@ -120,23 +120,7 @@ fn a_curve() {
             )
         },
         &[
-            "sin(arcsin(x)) at 2",   // 1.9999999999999998
-            "i^2*x at 1",            // NaN
-            "x^0 at 0",              // 1
-            "e^(log(x)) at 0",       // 0
-            "floor(100x) at 0.29",   // 28
-            "ceil(100x) at 0.07",    // 8
-            "mod(x,0.1) at 0.3",     // 0.09999999999999998
-            "round(100x) at 1.005",  // 100
-            "round(100*1.005) at 0", // 100
-            "x^(1/17) at -3",        // NaN
-            "log(x) at 0",           // -inf
-            "csc(x) at 0",           // NaN
-            "cot(x) at 0",           // NaN
-            "arccot(x) at 0",        // NaN
-            "log_2(x) at 8",         // 2.9999999999999996
-            "x! at 5",               // 120.0000000000003
-            "x^200-x^200 at 100",    // NaN
+            "x^200-x^200 at 100", // NaN
         ],
     );
 }
@@ -147,28 +131,7 @@ fn a_curve_of_a_typed_formula() {
     check(
         |r| first_sample(r, r#"<function name="f">$m</function>"#),
         &[
-            "abs(sqrt(x)) at -4",           // 2
-            "abs(sqrt(-4)) at 0",           // 2
-            "sqrt(x)^2 at -2",              // -2.0000000000000004
-            "sin(arcsin(x)) at 2",          // 1.9999999999999998
-            "1/x-1/x at 0",                 // 0
-            "0*x^(-1) at 0",                // 0
-            "x/x at 0",                     // 1
-            "x^0 at 0",                     // 1
-            "e^(log(x)) at -2",             // -2
-            "e^(log(x)) at 0",              // 0
-            "floor(100x) at 0.29",          // 28
-            "ceil(100x) at 0.07",           // 8
-            "mod(x,0.1) at 0.3",            // 0.09999999999999998
-            "round(100x) at 1.005",         // 100
-            "round(100*1.005) at 0",        // 100
-            "(-8)^x at 0.3333333333333333", // NaN
-            "log(x) at 0",                  // -inf
-            "csc(x) at 0",                  // NaN
-            "cot(x) at 0",                  // NaN
-            "arccot(x) at 0",               // NaN
-            "log_2(x) at 8",                // 2.9999999999999996
-            "x! at 5",                      // 120.0000000000003
+            "x^200-x^200 at 100", // NaN
         ],
     );
 }

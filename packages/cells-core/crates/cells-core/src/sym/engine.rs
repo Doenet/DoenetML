@@ -4203,27 +4203,31 @@ impl Engine {
             }
             return;
         }
-        let ys = me::evaluate_many(&self.exprs[h.index()], var, xs);
-        out.copy_from_slice(&ys[..out.len()]);
-        self.real_where_nan(h, var, xs, out);
+        match super::formula::compile(&self.exprs[h.index()], &[var]) {
+            Ok(f) => f.eval_many(&[f64::NAN], 0, xs, out, &mut Default::default()),
+            Err(_) => out.fill(f64::NAN),
+        }
+    }
+
+    /// `h` as a curve in `var`, compiled; none where its value is not that
+    /// of one formula of the cells it reads ([`super::formula::Curve`]).
+    pub(crate) fn curve(&self, h: Handle, var: &str) -> Option<super::formula::Curve> {
+        super::formula::Curve::compile(&self.exprs[h.index()], var)
     }
 
     /// Where `out` is NaN, `h` at `xs` in real arithmetic, as the current
     /// core evaluates a function numerically: `1/x` at 0 is ∞ and `1/(-x)`
     /// -∞, where the engine's complex arithmetic has no value (ADR 0095).
-    /// Only an expression the sampling tape compiles.
+    /// Only an expression of one formula.
     fn real_where_nan(&self, h: Handle, var: &str, xs: &[f64], out: &mut [f64]) {
         if !out.iter().any(|v| v.is_nan()) {
             return;
         }
-        let Some(tape) = to_tree::<crate::index::CellIdx>(&self.exprs[h.index()])
-            .and_then(|tree| super::tape::Tape::compile(&tree, var))
-            .filter(|tape| tape.params.is_empty())
-        else {
+        let Ok(f) = super::formula::compile(&self.exprs[h.index()], &[var]) else {
             return;
         };
         let mut ys = vec![f64::NAN; xs.len()];
-        tape.eval_many(&[], xs, &mut ys, &mut Vec::new());
+        f.eval_many(&[f64::NAN], 0, xs, &mut ys, &mut Default::default());
         for (o, y) in out.iter_mut().zip(ys) {
             if o.is_nan() && y.is_infinite() {
                 *o = y;
@@ -4899,7 +4903,7 @@ pub(crate) fn reserved_leaf_reason(word: &str) -> String {
 }
 
 /// The cell leaves of an expression, in first-seen order.
-fn cell_leaves(e: &Expr) -> Vec<(u32, bool)> {
+pub(super) fn cell_leaves(e: &Expr) -> Vec<(u32, bool)> {
     let mut out = Vec::new();
     for v in me::variables(e) {
         if let Some(leaf) = leaf_of(&v)

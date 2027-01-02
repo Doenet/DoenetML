@@ -523,11 +523,7 @@ impl Emit<'_> {
                     && let Some(piece) = self.whole_line_piece(start)
                     && let Some(h) = self.constant_shape(piece, &slot_to_cell, &mut constant_shape)
                     && let Some(var) = self.const_symbol(self.x.op_inputs[start.index() + 7])
-                    && let Some(tape) = self
-                        .x
-                        .engine
-                        .export(h)
-                        .and_then(|t| crate::sym::tape::Tape::compile(&t, &var))
+                    && let Some(tape) = self.x.engine.curve(h, &var)
                 {
                     let (lo, hi) = (bound[0], bound[1]);
                     bound.clear();
@@ -543,11 +539,7 @@ impl Emit<'_> {
                     && kind == SymKind::Sample
                     && let Some(input) = input
                     && let Some(h) = self.constant_shape(input, &slot_to_cell, &mut constant_shape)
-                    && let Some(tape) = self
-                        .x
-                        .engine
-                        .export(h)
-                        .and_then(|t| crate::sym::tape::Tape::compile(&t, "x"))
+                    && let Some(tape) = self.x.engine.curve(h, "x")
                 {
                     let (lo, hi) = (bound[1], bound[2]);
                     bound.clear();
