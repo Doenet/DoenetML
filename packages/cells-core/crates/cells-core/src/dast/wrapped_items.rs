@@ -214,6 +214,12 @@ impl Dast {
                         && !self.reads_references(n)
                         && (linked || self.is_written_again(of));
                 }
+                // A value by reference is the one it names, which a reader may
+                // change, and not another like it, as in a copy.
+                let more: &[&str] = match more.contains(&"row") {
+                    true => &["row"],
+                    false => &[],
+                };
                 matches!(self.str(of), "group" | "module")
                     && self.attrs(of).all(|a| self.is_attr(a, "name"))
                     && self.named_parts(of, n, more, named, out)

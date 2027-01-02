@@ -294,3 +294,22 @@ fn a_label_by_reference_to_a_case_reads_back() {
     cells_core::testing::request_prop(&mut doc, "b.value", 1.0);
     assert_eq!(doc.rendered_text(z), "LL");
 }
+
+/// A value in a group that a reference names is that one, so a button's
+/// change of it is what the answer then grades; a copy of the group has its
+/// own.
+#[test]
+fn a_value_by_reference_follows_the_one_it_names() {
+    for (held, credit) in [("$g", 1.0), (r#"<group copy="$g"/>"#, 0.0)] {
+        let mut doc = load(&format!(
+            r#"<group name="g"><math>3</math></group><answer name="a"><mathInput name="m"/><award>{held}</award></answer><updateValue name="u" target="$g" newValue="5"/>"#
+        ))
+        .unwrap();
+        let u = doc.resolve_path("u").unwrap();
+        doc.act(u, "updateValue", &[]);
+        cells_core::testing::request_prop(&mut doc, "m.value", 5.0);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{held}");
+    }
+}
