@@ -128,25 +128,29 @@ impl Copier<'_> {
         }
     }
 
-    /// The award of `c` again, with the attributes its copy writes over its
-    /// own.
     fn copied_award(&mut self, c: &CopiedAward) -> NodeId {
+        self.copy_of(c.copy, c.award, &c.within)
+    }
+
+    /// Element `source` again, read in the iterations `within`, with the
+    /// attributes its `copy` writes over its own.
+    pub(super) fn copy_of(&mut self, copy: NodeId, source: NodeId, within: &[Within]) -> NodeId {
         let d = self.d;
         let mut there = Iteration::NONE;
-        there.within = c.within.clone();
+        there.within = within.to_vec();
         let mut attrs = Vec::new();
-        for a in d.attrs(c.copy) {
-            if !d.attr_name(a).eq_ignore_ascii_case("copy") {
+        for a in d.attrs(copy) {
+            if !super::is_extend_attr(d.attr_name(a)) {
                 let kids = (d.attr_children(a).iter())
                     .map(|&k| self.node(k, &Iteration::NONE, true))
                     .collect();
                 attrs.push((d.attr_name_id(a), kids));
             }
         }
-        for a in d.attrs(c.award) {
+        for a in d.attrs(source) {
             let name = d.attr_name(a);
             if !name.eq_ignore_ascii_case("name")
-                && !(d.attrs(c.copy)).any(|b| d.attr_name(b).eq_ignore_ascii_case(name))
+                && !(d.attrs(copy)).any(|b| d.attr_name(b).eq_ignore_ascii_case(name))
             {
                 let kids = (d.attr_children(a).iter())
                     .map(|&k| self.node(k, &there, true))
@@ -160,16 +164,16 @@ impl Copier<'_> {
         };
         // Content of its own is beside its source's, but that a condition
         // alone there is not compared beside it (COPIES-1.1, #3705).
-        let condition = matches!(held(c.award)[..], [k] if d.str(k) == "when");
-        let own = !held(c.copy).is_empty();
+        let condition = matches!(held(source)[..], [k] if d.str(k) == "when");
+        let own = !held(copy).is_empty();
         let mut kids: Vec<NodeId> = Vec::new();
         if !(own && condition) {
-            kids.extend((d.children(c.award).iter()).map(|&k| self.node(k, &there, false)));
+            kids.extend((d.children(source).iter()).map(|&k| self.node(k, &there, false)));
         }
         if own {
-            kids.extend((d.children(c.copy).iter()).map(|&k| self.node(k, &Iteration::NONE, true)));
+            kids.extend((d.children(copy).iter()).map(|&k| self.node(k, &Iteration::NONE, true)));
         }
-        let written = self.b.element(d.str_id(c.copy), attrs, &kids);
-        self.wrote(written, c.copy)
+        let written = self.b.element(d.str_id(copy), attrs, &kids);
+        self.wrote(written, copy)
     }
 }

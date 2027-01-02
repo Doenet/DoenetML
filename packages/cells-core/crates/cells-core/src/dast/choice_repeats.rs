@@ -58,6 +58,12 @@ pub(super) struct Within {
     pub(super) parts: usize,
 }
 
+impl Unrolled {
+    pub(super) fn is_empty(&self) -> bool {
+        self.values.is_empty()
+    }
+}
+
 impl Iteration {
     /// No repeat's.
     pub(super) const NONE: Iteration = Iteration {
@@ -111,6 +117,9 @@ fn items_of(tag: &str) -> Option<&'static [&'static str]> {
 
 /// The most choices written out: past it the repeat stays one, refused.
 const MOST: usize = 1000;
+
+/// The most times wrappers in what was in a wrapper are written out.
+const WRAPPED: usize = 8;
 
 impl Dast {
     /// What was written for the choices repeats give, if any.
@@ -224,10 +233,10 @@ impl Dast {
         self.unrolled_over(n, items, values)
     }
 
-    /// How many choices repeat `n` holds, where over the entries of the list
+    /// How many `item`s repeat `n` holds, where over the entries of the list
     /// `m` names it could be written out.
-    pub(super) fn choices_over(&self, n: NodeId, m: NodeId) -> Option<usize> {
-        let over = self.unrolled_over(n, &["choice"], vec![Value::Entry(m, 1)])?;
+    pub(super) fn items_over(&self, n: NodeId, item: &str, m: NodeId) -> Option<usize> {
+        let over = self.unrolled_over(n, &[item], vec![Value::Entry(m, 1)])?;
         Some(over.choices.len())
     }
 
@@ -561,7 +570,16 @@ impl Dast {
     /// answer with content beside its awards ([`Dast::answer_runs`]). The
     /// version hash stays the document's.
     pub(crate) fn write_choice_repeats(&mut self) {
-        // First, so that what a copy adds to is told from what it adds.
+        // First, so that the rest find each part where it is. What is written
+        // again may hold wrappers of its own, so until there is none.
+        for _ in 0..WRAPPED {
+            let wrapped = self.wrapped_items();
+            if wrapped.is_empty() {
+                break;
+            }
+            self.write_again(&mut |w| w.wrapped_items(&wrapped));
+        }
+        // Then, so that what a copy adds to is told from what it adds.
         let added_to = self.runs_added_to();
         if !added_to.is_empty() {
             self.write_again(&mut |w| added_to.iter().for_each(|runs| w.answer_of_runs(runs)));
@@ -590,6 +608,15 @@ impl Dast {
         if !conditions.is_empty() {
             self.write_again(&mut |w| conditions.iter().for_each(|c| w.conditions_in_cases(c)));
         }
+        let picked = self.picked_choices();
+        if !picked.is_empty() {
+            self.write_again(&mut |w| w.picked_choices(&picked));
+        }
+        // Then, as what it writes are repeats over a list of written length.
+        let live = self.live_choices();
+        if !live.is_empty() {
+            self.write_again(&mut |w| w.live_choices(&live));
+        }
         // Then, so that an answer's content is told from its awards.
         let held = self.held_awards();
         if !held.is_empty() {
@@ -607,10 +634,6 @@ impl Dast {
         let lists = self.answer_lists();
         if !lists.is_empty() {
             self.write_again(&mut |w| w.answer_lists(&lists));
-        }
-        let live = self.live_choices();
-        if !live.is_empty() {
-            self.write_again(&mut |w| w.live_choices(&live));
         }
         let found = self.choice_repeats();
         let maths = self.math_cases();
@@ -732,10 +755,9 @@ impl Copier<'_> {
                 _ => None,
             };
             for &c in &r.choices {
-                let choice = self.node(c, &it, false);
                 written.push(match live {
-                    Some((list, name, k)) => self.choice_while(choice, list, name, k),
-                    None => choice,
+                    Some((list, name, k)) => self.item_while(c, &it, list, name, k),
+                    None => self.node(c, &it, false),
                 });
             }
         }

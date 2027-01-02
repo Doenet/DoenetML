@@ -44,6 +44,7 @@ mod own_branch;
 mod parse_errors;
 mod point_lists;
 mod shown_points;
+mod wrapped_items;
 
 pub use crate::limits::MAX_DAST_DEPTH;
 pub use attrs::{AttrValue, LiteralAttrs};
