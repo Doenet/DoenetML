@@ -8011,8 +8011,8 @@ directly.
 **Related.** INTERACTION-2.4, INTERACTION-1.5, INHERITANCE-1.3.
 
 **Status.** Known violations: #2832 (writes that disagree within one point), #4775 (the JavaScript
-core: a drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886
-(the cells core refuses a drag of a shape with a coordinate that can't move), #5407 (the JavaScript
+core: a drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #6025
+(the cells viewer refuses most drags of a shape with a coordinate that can't move), #5407 (the JavaScript
 core: a vector whose third coordinate is a symbol stays where it was when it is dragged whole),
 #5415 (the cells core: so does one that extends an entry of a list), #5438 (the cells core: a ray from
 a point that can't move turns when it is dragged whole), #5774 (the cells core: a circle whose through
