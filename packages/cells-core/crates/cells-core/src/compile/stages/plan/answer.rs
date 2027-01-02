@@ -4291,6 +4291,7 @@ impl<'a> Planning<'a> {
         // What an award planned of its settings is in its own wiring: the
         // when plans them again in this one.
         let compare = super::condition::Compare {
+            live_texts: Some(self.live_texts_at(w_el)),
             error_port: None,
             level_port: None,
             ..compare
@@ -4366,7 +4367,10 @@ impl<'a> Planning<'a> {
             matchBlanks: Source::absent(),
             matchPartial: Source::absent(),
         });
-        self.tables[t.index()].plans[w.index()].props = when_wiring.finish().0;
+        let capped = when_wiring.capped().to_vec();
+        let plan = &mut self.tables[t.index()].plans[w.index()];
+        plan.set_capped(capped);
+        plan.props = when_wiring.finish().0;
         Ok(())
     }
 

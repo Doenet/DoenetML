@@ -5735,9 +5735,10 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         self.caps_live_choices(nodes, wiring)?;
         let scope = self.scope_for(nodes);
-        let compare = self
+        let mut compare = self
             .p
             .compare_attrs(self.t, scope, &self.extend_chain_nodes())?;
+        compare.live_texts = Some(self.p.live_texts_at(self.node()));
         // Content that doesn't parse has that diagnostic alone.
         let planned = self
             .p
@@ -8399,11 +8400,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// [`live_cap_from`](Self::live_cap_from) for one that no operator's
     /// width bounds, but `most`.
     pub(crate) fn live_cap_up_to(&self, least: usize, most: usize) -> usize {
-        (self.p.host.live_needs.items)
-            .get(&self.node())
-            .map_or(least, |&n| {
-                usize::try_from(n).unwrap_or(usize::MAX).clamp(least, most)
-            })
+        self.p.live_cap_at(self.node(), least, most)
     }
 
     /// How many items the repeat `p` names whole makes, where the DoenetML

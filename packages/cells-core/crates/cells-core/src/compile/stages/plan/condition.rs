@@ -65,6 +65,10 @@ pub(super) struct Compare {
     /// How many items of a list must match a periodic set
     /// (`numPeriodicSetMatchesRequired`), 0 for the default.
     pub(super) periodic_matches: u8,
+    /// How many entries of a list of texts whose length only the run knows
+    /// are compared (`PlanCtx::live_cap`), where the element is one compiled
+    /// again to read more. None refuses such a list.
+    pub(super) live_texts: Option<usize>,
     /// The attribute `simplifyOnCompare` and the element it is written on,
     /// where it is one reference, in place of `post`'s simplify: the
     /// comparison is symbolic, and each side is simplified as what it reads
@@ -136,6 +140,7 @@ impl Default for Compare {
             case_insensitive: false,
             sign_errors: 0,
             periodic_matches: 0,
+            live_texts: None,
             level_ref: None,
             level_port: None,
             level_expand: false,
@@ -322,8 +327,10 @@ impl Compare {
     }
 }
 
-/// Planning, conditions: comparisons and boolean operators over math, as hidden
-/// ports of the element. Never reads another element's plan (ADR 0029).
+/// The most entries of a list of texts of a live length that are compared:
+/// two such lists are one instruction's inputs.
+pub(super) const MOST_TEXTS: usize = crate::limits::MAX_WIDE_VEC_IN / 2;
+
 /// The values chosen in a choice input, a list of texts whose count follows
 /// the choice ([`Planning::chosen_texts`]).
 struct ChosenTexts {
@@ -331,8 +338,13 @@ struct ChosenTexts {
     count: RefId,
     /// Each entry it can have, the missing value past its end.
     items: Vec<RefId>,
+    /// The list of a live length this is, whose first entries alone these
+    /// are: a longer one is refused as the document runs, never cut.
+    list: Option<RefId>,
 }
 
+/// Planning, conditions: comparisons and boolean operators over math, as hidden
+/// ports of the element. Never reads another element's plan (ADR 0029).
 impl<'a> Planning<'a> {
     /// A condition as hidden ports of element `e`; returns the port holding
     /// 1 or 0. Comparisons (`< <= > >= = !=`), `and`/`&&`, `or`/`||`,
@@ -757,7 +769,9 @@ impl<'a> Planning<'a> {
             sides.push(match lone {
                 Some(k) => {
                     let n = refs[k];
-                    if let Some(chosen) = self.chosen_texts(t, scope, n) {
+                    if let Some(chosen) = (self.chosen_texts(t, scope, n))
+                        .or_else(|| self.texts_of_a_live_list(t, scope, n, compare.live_texts?))
+                    {
                         sides.push(Side::Chosen(chosen));
                         continue;
                     }
@@ -838,11 +852,34 @@ impl<'a> Planning<'a> {
         let mut entries: Vec<Vec<Port>> = Vec::with_capacity(2);
         for (k, s) in sides.iter().enumerate() {
             entries.push(match s {
-                Side::Chosen(c) => c
-                    .items
-                    .iter()
-                    .map(|&q| wiring.hidden(Source::reference(q)))
-                    .collect(),
+                Side::Chosen(c) => {
+                    let mut ports: Vec<Port> = (c.items.iter())
+                        .map(|&q| wiring.hidden(Source::reference(q)))
+                        .collect();
+                    if let Some(p) = c.list {
+                        let count = wiring.hidden(Source::reference(c.count));
+                        wiring.caps(count, ports.len(), MOST_TEXTS);
+                        // The first entry reads the count too: one nothing
+                        // reads is no cell, and a longer list would go unseen.
+                        let at = wiring.hidden(Source::constant(1.0));
+                        let any = wiring.hidden(Source::computed(OpSpec::Le, vec![at, count]));
+                        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                        let none = wiring.hidden(Source::constant(crate::program::MISSING));
+                        ports[0] = wiring.hidden(Source::computed(
+                            OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                            vec![pick, none, ports[0]],
+                        ));
+                        if !compare.ordered
+                            && let Some(at) = self.rd.static_target(&self.ar, t, p)
+                        {
+                            match self.list_unordered(p, at) {
+                                Ok(on) => unordered |= on,
+                                Err(flag) => by_value.push(flag),
+                            }
+                        }
+                    }
+                    ports
+                }
                 Side::List(p, _) => {
                     let (rt, x) = self
                         .rd
@@ -953,6 +990,22 @@ impl<'a> Planning<'a> {
         Ok(Some(negated(wiring, holds, not)))
     }
 
+    /// How many items element `node` reads of each collection whose count
+    /// only the run knows: `least`, or as many as the load found there
+    /// (`LiveNeeds`), up to `most`.
+    pub(super) fn live_cap_at(&self, node: NodeId, least: usize, most: usize) -> usize {
+        (self.host.live_needs.items).get(&node).map_or(least, |&n| {
+            usize::try_from(n).unwrap_or(usize::MAX).clamp(least, most)
+        })
+    }
+
+    /// [`Self::live_cap_at`] of a list of texts a condition of `node`
+    /// compares.
+    pub(super) fn live_texts_at(&self, node: NodeId) -> usize {
+        let least = crate::components::operators::sort::MAX_LIVE_ITEMS;
+        self.live_cap_at(node, least, MOST_TEXTS)
+    }
+
     /// The texts chosen in the choice input `n` names, one that selects
     /// several (a bare `$ci`), or that `n`'s `$ci.selectedValues` lists
     /// (choiceInput.select-multiple, #3691): how many, and a reference to
@@ -974,8 +1027,47 @@ impl<'a> Planning<'a> {
         let (whole, count) = (self.ar.push_ref(whole), self.ar.push_ref(count));
         let items: Vec<RefId> = (1..=cap).map(|k| self.entry_ref(t, whole, k)).collect();
         let first = *items.first()?;
-        (self.rd.ref_value_kind(&self.ar, t, first) == Some(ValueKind::Text))
-            .then_some(ChosenTexts { count, items })
+        (self.rd.ref_value_kind(&self.ar, t, first) == Some(ValueKind::Text)).then_some(
+            ChosenTexts {
+                count,
+                items,
+                list: None,
+            },
+        )
+    }
+
+    /// The first `most` entries of the list of texts `n` names whole, one
+    /// whose length follows a value (a repeat's in it). None for any other.
+    fn texts_of_a_live_list(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+        most: usize,
+    ) -> Option<ChosenTexts> {
+        let p = (self.rd)
+            .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
+            .ok()?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || plan.then.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let ty = self.rd.own_row(rt, x).component_type;
+        if ty.list_entry() != Some(crate::components::EntryKind::Text)
+            || self.static_entries(t, p).is_some()
+        {
+            return None;
+        }
+        let mut count = self.ar.refs[p.index()].clone();
+        count.prop = Some(RefProp::of(ty, ty.resolve_prop("numItems")?));
+        let count = self.ar.push_ref(count);
+        let items = (1..=most).map(|k| self.entry_ref(t, p, k)).collect();
+        Some(ChosenTexts {
+            count,
+            items,
+            list: Some(p),
+        })
     }
 
     /// Clause `tree` of a condition holding a text value, as a port.
@@ -2008,6 +2100,7 @@ impl<'a> Planning<'a> {
             live,
             sign_errors,
             periodic_matches,
+            live_texts: None,
             allowed_error,
             error_ref,
             error_port: None,
