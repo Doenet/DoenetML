@@ -83,9 +83,9 @@ fn whole_words_in_a_list_give_no_hint() {
     assert_eq!(hints("<list splitSymbols>xy yz</list>"), ["doenet-i0062"]);
 }
 
-/// How a number shows, written on what shows none, or given to a container by
-/// a value that can change, which it doesn't pass down (#3214): an error
-/// there, not silently ignored.
+/// How a number shows, written on what shows none: an error there, not
+/// silently ignored. A container takes one, by a value that can change too,
+/// for what is in it (INHERITANCE-1.5, #3214).
 #[test]
 fn a_display_setting_with_no_effect_is_refused() {
     let given = ["section", "p", "div", "problem", "group", "m"].map(|tag| (tag, "$n"));
@@ -95,8 +95,9 @@ fn a_display_setting_with_no_effect_is_refused() {
         );
         let doc = load(&source).unwrap();
         let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
-        assert!(
+        assert_eq!(
             codes.contains(&"cells-unsupported-attribute"),
+            tag == "text",
             "<{tag}>: {codes:?}"
         );
     }
