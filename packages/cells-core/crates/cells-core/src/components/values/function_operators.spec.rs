@@ -180,12 +180,12 @@ spec! {
         expect { "o.value" = "1 ＿ [0, 1] s" }
     }
 
-    case "one input, one output and symbolic are taken, and any other is refused" {
+    case "one input and one output are taken, and any other is refused, and symbolic is as a function's (#6002)" {
         doenet r#"<clampFunction name="a" upperValue="5" numInputs="1" numOutputs="1" symbolic>2x</clampFunction>
                   <clampFunction name="b" upperValue="5" numInputs="2" numOutputs="2" symbolic="false">2x</clampFunction>
                   <number name="n">$$a(2)</number>"#;
-        expect { "n.value" = 4.0 }
-        diagnostics["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+        expect { "n.value" = 4.0, "a.symbolic" = 1.0, "b.symbolic" = 0.0 }
+        diagnostics["cells-unsupported", "cells-unsupported"]
     }
 
     case "one describes its style as a function does" {

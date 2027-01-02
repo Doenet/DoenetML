@@ -119,11 +119,12 @@ component! {
         variable: Entries,
         variables: Entries,
         domain: Math,
-        // The math in it is of one input and one output, and symbolic:
-        // taken where they say so, else refused.
+        // The math in it is of one input and one output: taken where they
+        // say so, else refused.
         numInputs: Value,
         numOutputs: Value,
-        symbolic: LiteralFlag,
+        // Whether it is evaluated symbolically, as a `<function>`'s.
+        symbolic: OptFlag,
         // How a formula is shown, which holds no value: read back.
         simplify: TextOrRef,
         expand: Bool(false),
@@ -189,11 +190,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
             if given {
                 parts.domain = common_domain(&mut wiring, parts.domain, own);
             }
-            // Nor how many inputs and outputs it has, or its symbolic.
+            // Nor how many inputs and outputs it has.
             for (name, is_written) in [
                 ("numInputs", attrs.numInputs.is_some()),
                 ("numOutputs", attrs.numOutputs.is_some()),
-                ("symbolic", attrs.symbolic.is_some()),
             ] {
                 if is_written {
                     refuse(ctx, name);
@@ -216,14 +216,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
                     "numOutputs",
                     attrs.numOutputs.is_none() || (outputs == 1 && one(&attrs.numOutputs)),
                 ),
-                (
-                    "symbolic",
-                    matches!(attrs.symbolic, None | Some(Some(true))),
-                ),
             ] {
                 if !holds {
                     ctx.error_not_boxing(&Error::Unsupported(format!(
-                        "<{} {what}> other than of the math in it, symbolic, of one input and one output: write that math in a <function {what}> in it",
+                        "<{} {what}> other than of the math in it, of one input and one output: write that math in a <function {what}> in it",
                         component_type.tag()
                     )));
                 }
@@ -244,7 +240,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
             (wiring.hidden(Source::sym_expr(id, Post::None)), parts, None)
         }
     };
-    let [symbolic, num_inputs, num_outputs] = described.unwrap_or_else(|| {
+    let [mut symbolic, num_inputs, num_outputs] = described.unwrap_or_else(|| {
         [
             Wire::constant(1.0),
             Wire::constant(1.0),
@@ -259,7 +255,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
     let solution = curve::is_ode_solution(ctx, &toks);
     let evaluated = curve::evaluated_as(ctx, &nodes)?;
     let numerically = evaluated.as_ref().is_some_and(|e| e.numerically);
-    let (eval_port, eval_expr, symbolic_expr) = match evaluated {
+    let (eval_port, eval_expr, mut symbolic_expr) = match evaluated {
         Some(e) => {
             let eval = wiring.hidden(e.eval);
             let made = Wire::computed(
@@ -277,6 +273,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         }
         None => (at.expr, Wire::own(at.expr), Wire::own(at.expr)),
     };
+    // Its own `symbolic`, over that of what is in it (ATTRIBUTES-2.5).
+    match &attrs.symbolic {
+        Some(Source::Leaf(Leaf::Given(v, _))) => {
+            symbolic = Wire::constant(*v);
+            if *v == 0.0 {
+                symbolic_expr = Wire::absent();
+            }
+        }
+        Some(source) => symbolic = source.clone().into(),
+        None => {}
+    }
     // The engine's operator over the function and the bounds.
     let domain_ports = [
         at.domainMin,

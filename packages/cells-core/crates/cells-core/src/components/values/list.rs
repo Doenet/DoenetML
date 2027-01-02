@@ -731,8 +731,10 @@ fn holds_components_of(ty: ComponentType) -> bool {
         return true;
     }
     // Nothing a reader enters something in (an input, which is its
-    // value), nor a list of vectors (#5595).
-    !crate::components::containers::label::takes_a_label_for(ty)
+    // value), but what is scored as one, a card sort or a matching (#6002),
+    // nor a list of vectors (#5595).
+    (!crate::components::containers::label::takes_a_label_for(ty)
+        || matches!(ty, ComponentType::CardSort | ComponentType::Matching))
         && ty != ComponentType::ControlVectors
         && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
 }

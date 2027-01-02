@@ -1616,21 +1616,32 @@ fn info_settings_from_input(ctx: &mut PlanCtx<'_, '_>) {
 /// they would capture (ADR 0088).
 fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    // A point it goes through read from what a reader enters
-    // (DIAGNOSTICS-2.9, #5180).
-    crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
     info_settings_from_input(ctx);
-    // Points at one x make no function (function.same-x, #5193).
-    diagnose_one_x(ctx, None, &attrs)?;
     // A derivative's attributes are no `<function>`'s: made without them,
     // as ones nothing reads (`types::ONE_TAGS_ATTRS`, which keeps them
     // out of its export).
     if differentiated == Differentiated::No {
+        // A point it goes through read from what a reader enters
+        // (DIAGNOSTICS-2.9, #5180).
+        crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
+        // Points at one x make no function (function.same-x, #5193).
+        diagnose_one_x(ctx, None, &attrs)?;
         for (attr, written) in [
             ("derivVariables", &attrs.derivVariables),
             ("derivVariable", &attrs.derivVariable),
         ] {
             if !written.is_empty() {
+                ctx.error_not_boxing(&Error::UnsupportedAttribute {
+                    tag: ctx.component_type().tag().into(),
+                    attr: attr.into(),
+                });
+            }
+        }
+    } else {
+        // What makes a function from points says what a function is, which
+        // what a derivative is of says already (ATTRIBUTES-2.5).
+        for attr in FROM_POINTS {
+            if ctx.written_attr_nodes(attr).is_some() {
                 ctx.error_not_boxing(&Error::UnsupportedAttribute {
                     tag: ctx.component_type().tag().into(),
                     attr: attr.into(),
@@ -1649,6 +1660,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<E
     ctx.set_formula_binds(was);
     planned
 }
+
+/// The attributes that make a function from points.
+const FROM_POINTS: [&str; 5] = ["through", "throughSlopes", "minima", "maxima", "extrema"];
 
 /// The names a function's formula binds: its variables as written, the
 /// current core's defaults (`x`, `y`, `z`) when it writes none, and

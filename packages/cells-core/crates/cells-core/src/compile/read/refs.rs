@@ -7120,12 +7120,22 @@ impl<'a> SourceReader<'a> {
             }
             Piece::Text if hold => list_prop(ar),
             // Of the row the list makes for it: where it is drawn, which
-            // the list keeps where none of it is a reference (#4378).
-            Piece::Text
+            // the list keeps for an entry of no component, written as text
+            // or a value (`$m.value`), each piece before it one entry
+            // (#4378, #6002).
+            Piece::Text | Piece::Ref(_)
                 if ["anchor", "anchorX", "anchorY", "draggable"]
                     .iter()
                     .any(|a| a.eq_ignore_ascii_case(name))
-                    && !pieces.iter().any(|p| matches!(p, Piece::Ref(_))) =>
+                    && pieces[..=k].iter().enumerate().all(|(i, p)| match p {
+                        &Piece::Ref(n) => {
+                            self.names_a_value(ar, rt, row.name_scope, n)
+                                || i < k
+                                    && (self.plan_ref_naming(ar, rt, row.name_scope, n))
+                                        .is_ok_and(|q| self.one_component(ar, rt, q).is_some())
+                        }
+                        _ => true,
+                    }) =>
             {
                 let prop = RefProp::named(self.made_row_type(rt, e)?, name)?;
                 let mut plan = plan.clone();
@@ -7338,6 +7348,26 @@ impl<'a> SourceReader<'a> {
             || ty.lists_items()
             || ty.lists_entries()))
         .then_some(ty)
+    }
+
+    /// Whether the reference written at `n` names the `value` of one math,
+    /// which is no component.
+    fn names_a_value(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, n: NodeId) -> bool {
+        let Ok(q) = self.plan_ref_naming(ar, t, scope, n) else {
+            return false;
+        };
+        let path = self.dast.macro_path(n);
+        let plan = &ar.refs[q.index()];
+        path.last()
+            .is_some_and(|&s| self.dast.strings.get(s).trim() == "value")
+            && plan.prop.is_some()
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            && matches!(
+                self.ref_value_kind(ar, t, q),
+                Some(ValueKind::Math | ValueKind::Number)
+            )
     }
 
     /// A path too deep that ends on a coordinate's name after an entry

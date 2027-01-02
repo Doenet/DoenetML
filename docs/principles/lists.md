@@ -6828,12 +6828,6 @@ doenetML: |
     <p name="p">$cs.numItems $mt.numItems $pz.numItems</p>
 expect: { showsOf: [{ name: p, shows: 1 1 1 }] }
 expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "a card sort's and a matching's are refused"
-        fails:
-            - 'after the load: unexpected error doenet-e0099 at "type=\"cardSort\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"matching\""'
     js:
         ref: "#6002"
         reason: "each is refused, as content"
@@ -12608,12 +12602,6 @@ doenetML: |
     <p name="p">$l[1].anchor</p>
 expect: { showsOf: [{ name: p, shows: "(0, 0)" }], renders: { a: { anchor: [0, 0] } } }
 expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "the anchor of an entry is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].anchor"'
     js:
         ref: "#6002"
         reason: "the entry's anchor is the math's"

@@ -177,12 +177,6 @@ doenetML: |
     <p name="p"><functionIterates function="$f" initialValue="1" numIterates="2"/>|<functionIterates function="$g" initialValue="1" numIterates="2"/></p>
     <p name="q"><functionIterates function="$f" forceNumeric initialValue="1" numIterates="2"/>|<functionIterates function="$g" forceSymbolic initialValue="1" numIterates="2"/></p>
 expect: { showsOf: [{ name: p, shows: '\frac{1}{3}, \frac{1}{9}|0.333, 0.111' }, { name: q, shows: '0.333, 0.111|\frac{1}{3}, \frac{1}{9}' }] }
-expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "neither does anything"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ### functionIterates.collection: it is the list of its iterates

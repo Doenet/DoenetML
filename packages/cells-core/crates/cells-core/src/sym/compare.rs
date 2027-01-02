@@ -360,7 +360,12 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
         } else {
             within_roundoff(x, y, opts.written_error(), eq)
         };
-        if equal { 1.0 } else { 0.0 }
+        // The engine takes `3/-0` for `3/0`.
+        if equal && (opts.syntactic || !opposite_infinities(x, y)) {
+            1.0
+        } else {
+            0.0
+        }
     };
     let (a, b) = if opts.syntactic && opts.allowed_error() > 0.0 {
         // As written, numbers within the error: a constant is its float
@@ -657,6 +662,12 @@ fn shape(e: &Expr) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// Whether one of `x` and `y` is ∞ and the other -∞ (`boolean.compare`).
+fn opposite_infinities(x: &Expr, y: &Expr) -> bool {
+    let infinite = |e| super::engine::evaluate_to_constant(e).filter(|z| z.re.is_infinite());
+    infinite(x).is_some_and(|a| infinite(y).is_some_and(|b| a.re == -b.re))
 }
 
 /// Whether two constants agree by value, to the allowed error in numbers

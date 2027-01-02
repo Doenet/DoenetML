@@ -62,12 +62,9 @@ component! {
     // a list's (LISTS-1.1).
     presentation { asList }
     attributes {
-        // Its iterates are numbers, as they always are here (a function
-        // that is no numeric one is refused): accepted (#2866).
+        // Its iterates are numbers, or symbolic, whatever its function's
+        // `symbolic` says (functionIterates.symbolic, #6002).
         forceNumeric: On,
-        // A function with a formula is iterated symbolically already, as
-        // the current core's symbolic function is (`a` gives `a²`, `a⁴`):
-        // accepted (#2866).
         forceSymbolic: On,
     }
     machinery: FunctionIterates,

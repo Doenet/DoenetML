@@ -225,11 +225,6 @@ doenetML: |
     <p name="q"><boolean>3/-0 = 3/0</boolean> <boolean>3/-0 = -infinity</boolean> <boolean><math>3/-0</math> = <math>3/0</math></boolean> <boolean><number>3/-0</number> = <number>3/0</number></boolean></p>
 expect: { showsOf: [{ name: p, shows: true true true false }, { name: q, shows: false true false false }] }
 expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "maths of opposite infinities are equal"
-        fails:
-            - 'after the load: q shows'
     js:
         ref: "#6002"
         reason: "infinities are equal whatever a zero's sign"

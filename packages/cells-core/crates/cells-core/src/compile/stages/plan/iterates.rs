@@ -736,8 +736,21 @@ impl<'a> Planning<'a> {
         let variables = of(&mut wiring, "variablesExpr").unwrap_or(variable);
         let domains = of(&mut wiring, "domainsExpr");
         let post = of(&mut wiring, "substitutePost");
-        let symbolic = of(&mut wiring, "symbolic");
-        let kind = of(&mut wiring, "symbolicExpr");
+        // Symbolic as the function is, or as it is forced to be, as an
+        // `<evaluate>` of it (functionIterates.symbolic).
+        let forced = match ["forceNumeric", "forceSymbolic"].map(|a| self.rd.attr_flag(el, a)) {
+            [true, _] => Some(0.0),
+            [false, true] => Some(1.0),
+            _ => None,
+        };
+        let symbolic = match forced {
+            Some(v) => Some(wiring.hidden(Source::constant(v))),
+            None => of(&mut wiring, "symbolic"),
+        };
+        let kind = match forced {
+            Some(v) => (v != 0.0).then_some(expr),
+            None => of(&mut wiring, "symbolicExpr"),
+        };
         let constant = |wiring: &mut ElemWiring, v: f64| wiring.hidden(Source::constant(v));
         let input = wiring.hidden(Source::Specialize(
             ScopePred::FirstIteration,
