@@ -104,6 +104,27 @@ impl Clones {
         (at != (t, e)).then_some((at, maps))
     }
 
+    /// [`Self::origin`] up to the nearest original for which `stop` holds,
+    /// None where it holds for none.
+    pub(in crate::compile) fn origin_at(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        stop: impl Fn(TemplateId, ElemId) -> bool,
+    ) -> Option<((TemplateId, ElemId), Vec<&CopyMap>)> {
+        let mut maps = Vec::new();
+        let mut at = (t, e);
+        while let Some(&(from, root)) = self.of.get(&at) {
+            maps.push(&self.maps[&(at.0, root)]);
+            at = from;
+            if stop(at.0, at.1) {
+                maps.reverse();
+                return Some((at, maps));
+            }
+        }
+        None
+    }
+
     /// [`Self::origin`] of a `$ref` child.
     pub(in crate::compile) fn ref_child_origin(
         &self,

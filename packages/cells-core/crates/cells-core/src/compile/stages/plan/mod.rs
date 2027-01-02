@@ -1187,7 +1187,13 @@ impl<'a> Planning<'a> {
             && let given = self.given_upstream(t, e)
             && (given.is_some()
                 || !(row.copy == CopyKind::Copy && self.given_content_copied(t, e).is_some()))
-            && let Some((w, maps)) = self.clones.origin(t, e)
+            // One in an iteration or a case of what was given its content
+            // outside of it is planned as that is.
+            && let Some((w, maps)) = (self.clones)
+                .origin_at(t, e, |u, x| {
+                    u != t && self.rd.module_attr(&self.ar, u, x).is_some()
+                })
+                .or_else(|| self.clones.origin(t, e))
         {
             use crate::components::containers::spreadsheet::placement::is_grid;
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
