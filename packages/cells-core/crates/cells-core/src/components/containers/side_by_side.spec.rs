@@ -26,9 +26,11 @@ spec! {
         diagnostics["cells-side-by-side-not-a-block"]
     }
 
-    case "a size in em is relative" {
-        doenet r#"<sideBySide widths="20em 10em" margins="1em"><p>a</p><p><number name="n">1</number></p></sideBySide>"#;
-        expect { "n.value" = 1 }
+    // An em is a length, a multiple of the font size (#4020).
+    case "a size in em is a length, so an error" {
+        doenet r#"<sideBySide name="s" widths="20em 10em" margins="1em"><p>a</p><p>b</p></sideBySide>"#;
+        expect { "s.widths" = [50, 50], "s.margins" = [0, 0] }
+        diagnostics["cells-bad-size", "cells-bad-size"]
     }
 
     // Its sizes are percentages: a length is an error at it, read as not

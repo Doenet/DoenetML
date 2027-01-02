@@ -370,14 +370,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$k\""'
-    cells:
-        ref: "#5779"
-        reason: "the default circle"
-        fails:
-            - 'after the load: renders c: center'
-            - 'after the load: renders c: radius'
-            - 'after step 1 (typeMath): renders c: center'
-            - 'after step 1 (typeMath): renders c: radius'
 ```
 
 ### circle.overspecified: what a circle can't use is ignored, with a warning at `through`

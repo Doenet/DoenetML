@@ -4,7 +4,7 @@ variables: the solution is missing past t0 while they are not distinct symbols: 
 display digits round its LaTeX: cells 32 · essential 7 · constant 19 · instrs 6 · components 5
 an initial time of its own: cells 49 · essential 7 · constant 22 · instrs 20 · components 10
 hideInitialCondition leaves the initial conditions out of its LaTeX: cells 26 · essential 3 · constant 20 · instrs 3 · components 8
-2D linear system: functions of its solutions: cells 500 · essential 18 · constant 40 · instrs 44 · components 16
+2D linear system: functions of its solutions: cells 498 · essential 18 · constant 40 · instrs 42 · components 16
 more than three equations: x_1, x_2, ... where variables names none: cells 32 · essential 0 · constant 32 · instrs 0 · components 10
 its right-hand sides and initial conditions, copied: cells 33 · essential 0 · constant 33 · instrs 0 · components 16
 a number right-hand side: cells 30 · essential 0 · constant 30 · instrs 0 · components 6

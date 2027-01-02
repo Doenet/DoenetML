@@ -1851,7 +1851,8 @@ impl Dast {
     /// Writes the one reference a `<matrixInput>` or a
     /// `<subsetOfRealsInput>` holds as its child, with
     /// no `bindValueTo` written, as its `bindValueTo`: a child binds the
-    /// input as that attribute does (INTERACTION-1.1, #4937). One `<math>`
+    /// input as that attribute does (INTERACTION-1.1, #4937). One element
+    /// with a value (a `<math>`, a `<number>`)
     /// is written in a `<setup>` before the input, which is bound to it by
     /// its name, or by one no author can write. The version hash stays the
     /// document's.
@@ -1879,10 +1880,23 @@ impl Dast {
         }
     }
 
+    /// Whether element `m` has one value a matrix input can be bound to (a
+    /// `<math>`, a `<number>`, a `<matrix>`, a `<text>`), no list and no
+    /// input.
+    fn holds_one_value(&self, m: NodeId) -> bool {
+        use crate::compile::api::ValueKind;
+        crate::components::ComponentType::from_tag(self.str(m)).is_some_and(|ty| {
+            !ty.is_input()
+                && crate::components::PropType::Is(ty)
+                    .value_kind()
+                    .is_some_and(|kind| !matches!(kind, ValueKind::List | ValueKind::Boolean))
+        })
+    }
+
     /// Each `<matrixInput>` or `<subsetOfRealsInput>` (#5756) with no
     /// `bindValueTo`, and no `extend`, which takes no content
     /// (REFERENCES-1.9), whose one child is a reference, or in a
-    /// `<matrixInput>` a `<math>` where the input is written among content
+    /// `<matrixInput>` an element with a value where the input is written among content
     /// (`write_before_in_setup`), with that child.
     pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
         NodeId::below(self.len())
@@ -1903,7 +1917,7 @@ impl Dast {
                 let m = held.next()?;
                 let binds = self.kind(m) == NodeKind::Macro
                     || self.kind(m) == NodeKind::Element
-                        && self.str(m) == "math"
+                        && self.holds_one_value(m)
                         && self.str(n) == "matrixInput"
                         && self.setup_place(n).is_some();
                 (held.next().is_none() && binds).then_some((n, m))

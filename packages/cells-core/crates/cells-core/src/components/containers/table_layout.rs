@@ -18,16 +18,41 @@ pub(crate) const BORDERS: &[&str] = &["none", "minor", "medium", "major"];
 pub(crate) struct Size {
     pub(crate) size: f64,
     pub(crate) is_absolute: bool,
+    /// The multiple of the font size it is written as, `size` then the
+    /// pixels that is at the font size a page starts with.
+    pub(crate) em: Option<f64>,
+}
+
+impl Size {
+    /// A size in pixels.
+    pub(crate) fn pixels(size: f64) -> Self {
+        Size {
+            size,
+            is_absolute: true,
+            em: None,
+        }
+    }
+
+    /// A share of the space, in percent.
+    pub(crate) fn percent(size: f64) -> Self {
+        Size {
+            size,
+            is_absolute: false,
+            em: None,
+        }
+    }
 }
 
 /// A size as written (`40%`, `2em`, `100px`, `100`), or none, as every
 /// size is read ([`crate::components::Length::parse`]). Any unit but `%`
-/// and `em` is absolute.
+/// is absolute.
 pub(crate) fn parse_size(text: &str) -> Option<Size> {
     let length = crate::components::Length::parse(text)?;
+    let written = crate::program::text_ops::read_size(text)?;
     Some(Size {
         size: length.size,
         is_absolute: length.absolute,
+        em: (written.1 == "em").then_some(written.0),
     })
 }
 
@@ -559,41 +584,42 @@ pub(crate) fn place_columns(col_nums: impl IntoIterator<Item = ColNum>) -> Vec<O
         .collect()
 }
 
-/// A written size as the current core writes it back: a percent as
-/// written, a bare number or pixels as pixels ("35%", "40px"); none for
-/// any other unit.
+/// A written size in its normal form, as the current core writes it back:
+/// its number and its unit, a length in pixels (`35%`, `2em`, `40px` of
+/// `40`, `288px` of `3in`); none for one that can't be read.
 pub(crate) fn size_text(written: &str) -> Option<String> {
-    let t = written.trim();
-    let (n, unit) = match t.strip_suffix('%') {
-        Some(n) => (n, "%"),
-        None => (t.strip_suffix("px").unwrap_or(t), "px"),
-    };
-    let v: f64 = n.trim().parse().ok().filter(|v: &f64| v.is_finite())?;
-    Some(format!("{v}{unit}"))
+    use crate::program::text_ops::{read_size, size_number_text};
+    let (v, unit) = read_size(written)?;
+    Some(format!("{}{unit}", size_number_text(v)))
+}
+
+/// Whether size attribute `name` of the element a planner plans is written
+/// as a size that can't be read: an error at it, read as not written
+/// (DIAGNOSTICS-2.8, #4020, #5092).
+pub(crate) fn refuse_unreadable_size(ctx: &mut crate::compile::api::PlanCtx<'_, '_>, name: &str) {
+    if let Some(text) = ctx.written_attr_text(name)
+        && !text.trim().is_empty()
+        && parse_size(&text).is_none()
+    {
+        ctx.error_not_boxing(&crate::error::Error::BadSize {
+            attr: name.into(),
+            text: text.trim().into(),
+        });
+    }
 }
 
 /// The size written on attribute `name` of the element a planner plans,
-/// as [`size_text`] writes it, a given text; none when not written. A
-/// size in another unit is refused (no silent wrong value), so a planner
-/// asks only where the document reads the prop.
+/// as [`size_text`] writes it, a given text; none when not written, or
+/// not one that can be read ([`refuse_unreadable_size`]).
 pub(crate) fn written_size(
     ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
     name: &str,
-) -> crate::error::Result<Option<crate::compile::api::Wire>> {
+) -> Option<crate::compile::api::Wire> {
     use crate::compile::api::{Leaf, Source, Wire};
-    let Some(w) = ctx.written_attr_text(name) else {
-        return Ok(None);
-    };
-    match size_text(&w) {
-        Some(text) => Ok(Some(Wire::from(Source::Leaf(Leaf::GivenText(Some(
-            ctx.intern(&text),
-        )))))),
-        None => Err(crate::error::Error::Unsupported(format!(
-            "reading the {name} \"{}\" of a <{}>: only a percent or pixels",
-            w.trim(),
-            ctx.component_type().tag()
-        ))),
-    }
+    let text = size_text(&ctx.written_attr_text(name)?)?;
+    Some(Wire::from(Source::Leaf(Leaf::GivenText(Some(
+        ctx.intern(&text),
+    )))))
 }
 
 /// Whether a component of type `ty` lays its children out in panels, by a

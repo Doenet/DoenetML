@@ -227,25 +227,6 @@ expect:
         ch: { center: [4, 6] }
     references:
         - { ref: $r.center, value: "(4,6)" }
-expectedFailures:
-    cells:
-        ref: "#5958"
-        reason: "the evaluation isn't read as a pair: the circles and the rectangle have no center, and the other four are errors"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: renders P: it is not drawn"
-            - "after the load: renders Q: it is not drawn"
-            - "after the load: renders v: it is not drawn"
-            - "after the load: renders a: it is not drawn"
-            - "after the load: renders cg: center"
-            - "after the load: renders ch: center"
-            - "after the load: $r.center is"
-            - 'unexpected warning doenet-w0033 at "<circle'
-            - 'unexpected error cells-bad-math at "<point name=\"P\">'
-            - 'unexpected error cells-bad-math at "<point name=\"Q\"'
-            - 'unexpected error cells-bad-math at "<vector'
-            - 'unexpected error cells-bad-math at "<rectangle'
-            - 'unexpected error cells-bad-math at "<text'
 ```
 
 ```yaml case
@@ -276,23 +257,6 @@ steps:
               Q: { coords: [2, 2] }
               v: { tail: [0, 0], head: [2, 2] }
               a: { anchor: [2, 2] }
-expectedFailures:
-    cells:
-        ref: "#5958"
-        reason: "the evaluation isn't read as a pair: the circle has no center, and the others are errors"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: renders Q: it is not drawn"
-            - "after the load: renders v: it is not drawn"
-            - "after the load: renders a: it is not drawn"
-            - "after step 1 (drag): renders c: center"
-            - "after step 1 (drag): renders Q: it is not drawn"
-            - "after step 1 (drag): renders v: it is not drawn"
-            - "after step 1 (drag): renders a: it is not drawn"
-            - 'unexpected warning doenet-w0033 at "<circle'
-            - 'unexpected error cells-bad-math at "<point'
-            - 'unexpected error cells-bad-math at "<vector'
-            - 'unexpected error cells-bad-math at "<text'
 ```
 
 ## Symbolic or numerical

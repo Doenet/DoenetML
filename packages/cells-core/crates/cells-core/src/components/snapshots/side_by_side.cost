@@ -1,6 +1,6 @@
 its layout attributes are presentation: cells 23 · essential 1 · constant 21 · instrs 1 · components 7
 loose text is a panel: cells 21 · essential 0 · constant 21 · instrs 0 · components 5
-a size in em is relative: cells 20 · essential 0 · constant 20 · instrs 0 · components 5
+a size in em is a length, so an error: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
 absolute sizes are errors, read as not written: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
 a width with no unit is absolute: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
 its layout written with a reference follows it: cells 96 · essential 25 · constant 33 · instrs 26 · components 19

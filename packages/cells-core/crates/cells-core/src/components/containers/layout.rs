@@ -336,16 +336,7 @@ mod col {
                 wanted: crate::error::Wanted::Place,
             });
         }
-        // A width that can't be read is an error at it (#5092).
-        if let Some(text) = ctx.written_attr_text("width")
-            && !text.trim().is_empty()
-            && table_layout::parse_size(&text).is_none()
-        {
-            ctx.error_not_boxing(&crate::error::Error::BadSize {
-                attr: "width".into(),
-                text: text.trim().into(),
-            });
-        }
+        table_layout::refuse_unreadable_size(ctx, "width");
         let mut wiring = ElemWiring::of(ctx.component_type());
         // Not read: not made (ADR 0127).
         let width = if !ctx.reads_prop("width") {
@@ -353,7 +344,7 @@ mod col {
         } else if let Some(live) = ctx.live_own(&mut wiring, "width", TableRead::Size) {
             live
         } else {
-            table_layout::written_size(ctx, "width")?
+            table_layout::written_size(ctx, "width")
                 .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
         };
         let own = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &str, read| {
@@ -750,7 +741,9 @@ mod tests {
         let doc =
             load(r#"<sbsGroup widths="40% 2em"><sideBySide><p>a</p></sideBySide></sbsGroup>"#)
                 .unwrap();
-        assert!(doc.diagnostics().is_empty());
+        // An em is a length too (#4020).
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["cells-bad-size"]);
     }
 
     #[test]

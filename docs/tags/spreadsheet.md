@@ -267,11 +267,6 @@ expectedFailures:
         fails:
             - 'after the load: renders s: width'
             - 'after the load: unexpected warning doenet-w0220 at "width=\"2em\""'
-    cells:
-        ref: "#4020"
-        reason: "2em is drawn 200% wide"
-        fails:
-            - 'after the load: renders s: width'
 ```
 
 ### spreadsheet.size-number: a least size or a number of fixed rows or columns that isn't whole is rounded; one below 0 is an error

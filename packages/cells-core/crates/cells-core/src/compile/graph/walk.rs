@@ -1528,7 +1528,7 @@ impl<'c> Stamp<'c> {
 
     /// The element `e` of template `t` sits in: its parent in the
     /// template, else the repeat or choice the template belongs to.
-    fn enclosing(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+    pub(super) fn enclosing(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
         let template = &self.c.plans.templates[t.index()];
         let scope = template.row(e).name_scope;
         if scope != ROOT_SCOPE && scope != e {

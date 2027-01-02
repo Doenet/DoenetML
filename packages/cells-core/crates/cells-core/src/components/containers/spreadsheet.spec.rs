@@ -131,9 +131,11 @@ spec! {
         expect { "t.value" = "35%|40px|" }
     }
 
-    case "a column's width in another unit is refused where it is read" {
-        doenet r#"<spreadsheet><column name="c" width="3in"/></spreadsheet><text name="t">$c.width</text>"#;
-        diagnostics ["cells-unsupported"]
+    // #4020: a size is read alike on every tag.
+    case "a column's width in another unit is in pixels, or in em" {
+        doenet r#"<spreadsheet><column name="c" width="3in"/><column name="d" width="2em"/></spreadsheet><text name="t">$c.width|$d.width</text>"#;
+        expect { "t.value" = "288px|2em" }
+        diagnostics []
     }
 
     // Its height as written, else the current core's default: 40 pixels

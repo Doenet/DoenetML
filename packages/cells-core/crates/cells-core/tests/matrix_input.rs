@@ -266,3 +266,34 @@ fn a_box_bound_to_a_tuple_of_tuples_holds_one() {
     assert_eq!(common::text(&doc, "m"), "(q, (6, x), 5)");
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A number, as the math it is, and any element of one value written in it
+/// (INTERACTION-1.1, #4937): one bound to a number had a blank box, and a
+/// number written in it was refused.
+#[test]
+fn it_is_bound_to_a_number_or_what_has_a_value() {
+    for (content, shown, typed) in [
+        (r#"<number name="n">5</number>"#, "[[5]]|5", "[[7]]|7"),
+        (r#"<integer name="n">5</integer>"#, "[[5]]|5", "[[7]]|7"),
+        (r#"<math name="n">5</math>"#, "[[5]]|5", "[[7]]|7"),
+        (
+            r#"<vector name="n">(1,2)</vector>"#,
+            "[[1], [2]]|(1, 2)",
+            "[[7], [2]]|(7, 2)",
+        ),
+        (r#"<text name="n">x</text>"#, "[[x]]|x", "[[7]]|7"),
+        // A sum takes no change.
+        (r#"<sum name="n">5 6</sum>"#, "[[11]]|11", "[[11]]|11"),
+    ] {
+        for src in [
+            format!(r#"<matrixInput name="m">{content}</matrixInput>"#),
+            format!(r#"{content}<matrixInput name="m">$n</matrixInput>"#),
+            format!(r#"{content}<matrixInput name="m" bindValueTo="$n"/>"#),
+        ] {
+            let mut doc = load(&format!(r#"{src}<p name="p">$m|$n</p>"#)).unwrap();
+            assert_eq!(common::text(&doc, "p"), shown, "{src}");
+            common::type_into(&mut doc, "m[1][1][1]", "7");
+            assert_eq!(common::text(&doc, "p"), typed, "{src}");
+        }
+    }
+}

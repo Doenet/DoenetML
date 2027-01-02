@@ -16,7 +16,7 @@ refused: a repeat of more objects than a constraint reads: cells 20 · essential
 a coordinate read from a math list's entry is its number: cells 39 · essential 7 · constant 30 · instrs 2 · components 8
 a drag through a sum of two changeable values leaves that coordinate: cells 25 · essential 5 · constant 20 · instrs 0 · components 6
 numItems after xs counts the coordinates: cells 17 · essential 5 · constant 12 · instrs 0 · components 5
-a hide written as a condition follows it: cells 39 · essential 12 · constant 23 · instrs 4 · components 5
+a hide written as a condition follows it: cells 37 · essential 12 · constant 22 · instrs 3 · components 5
 a constraint in a case applies while its case is shown: cells 36 · essential 9 · constant 22 · instrs 3 · components 6
 an object written in a constraint in a case attracts while it is shown: cells 42 · essential 11 · constant 26 · instrs 3 · components 7
 a constraint's objects in a case are those of the case shown: cells 55 · essential 19 · constant 27 · instrs 5 · components 15

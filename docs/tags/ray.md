@@ -250,11 +250,6 @@ expectedFailures:
         fails:
             - 'no info at "$k[2]"'
             - 'no info at "through=\"$k[2]\""'
-    cells:
-        ref: "#5779"
-        reason: "the document does not load: the ray's coordinates are refused after the load"
-        fails:
-            - 'does not load: Error: a build after the load found an error'
 ```
 
 ### ray.dimensions: a ray's parts have the same number of coordinates

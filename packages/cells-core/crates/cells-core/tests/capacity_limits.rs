@@ -120,10 +120,10 @@ fn a_conditional_content_of_more_cases_than_the_core_holds_is_an_error() {
 #[test]
 fn an_element_planned_with_more_ports_than_it_holds_is_an_error() {
     // Each condition is several comparisons, each a value of the
-    // conditional's own: past the 1024 an element holds.
+    // conditional's own: past the 4096 an element holds.
     let cases: String = (0..60)
         .map(|i| {
-            let clauses: Vec<String> = (0..6)
+            let clauses: Vec<String> = (0..12)
                 .map(|k| format!("$n>{} and $n<{}", i + 100 * k, i + 100 * k + 50))
                 .collect();
             format!(

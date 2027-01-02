@@ -1573,11 +1573,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case

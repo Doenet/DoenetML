@@ -685,6 +685,47 @@ scalar_ops! {
         drops,
         range: Range::UNIT,
     }
+    /// 1 when `a` and `b` are both true or both false, 0 when either is
+    /// blank, which equals nothing: a boolean compared with another
+    /// (`$b = false`). With `b` fixed it is `a` or `not a`, so a request
+    /// writes `a` (INTERACTION-2.2, #3208).
+    SameTruth(a, b) {
+        missing: reads,
+        eval: bit(!a.is_nan() && !b.is_nan() && holds(a) == holds(b)),
+        exact |d| (!d.is_nan() && !b.is_nan()).then(|| (A, bit(holds(d) == holds(b)))),
+        range: Range::UNIT,
+    }
+    /// 1 when both hold: `a`, where `b` is fixed and true, so a request
+    /// writes `a` then (INTERACTION-2.2, #3208).
+    And(a, b) {
+        missing: reads,
+        eval: bit(holds(a) && holds(b)),
+        exact |d| (holds(b) && !d.is_nan()).then(|| (A, bit(holds(d)))),
+        range: Range::UNIT,
+    }
+    /// `a and b` with no way back: both change, or one is a written
+    /// `false`. As [`Op::AddBoth`].
+    AndBoth(a, b) {
+        missing: reads,
+        eval: bit(holds(a) && holds(b)),
+        drops,
+        range: Range::UNIT,
+    }
+    /// 1 when either holds: `a`, where `b` is fixed and false, as
+    /// [`Op::And`].
+    Or(a, b) {
+        missing: reads,
+        eval: bit(holds(a) || holds(b)),
+        exact |d| (!holds(b) && !d.is_nan()).then(|| (A, bit(holds(d)))),
+        range: Range::UNIT,
+    }
+    /// `a or b` with no way back, as [`Op::AndBoth`].
+    OrBoth(a, b) {
+        missing: reads,
+        eval: bit(holds(a) || holds(b)),
+        drops,
+        range: Range::UNIT,
+    }
     /// 1 while `a`, how much of an axis is drawn (0 none, 1 all, 2 or 3 a
     /// half), draws some (graph.half-axis, #5630); a missing `a`, read from
     /// a text that is none (a conditional showing nothing), is as if not

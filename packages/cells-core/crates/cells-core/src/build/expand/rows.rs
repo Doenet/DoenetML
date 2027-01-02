@@ -1094,17 +1094,28 @@ impl<'c> Builder<'c> {
         index: &IndexPlan,
         scope: ScopeId,
     ) -> Option<CompIdx> {
-        let ty = self.components.component_type[c.index()];
-        ty.entry_row()?;
-        if prop.map(|p| p.sel) != Some(PropSel::At(PropAt::List)) || index.is_dynamic() {
+        if index.is_dynamic() {
             return None;
         }
-        let k = self.index_value(index, scope);
-        let (s, n) = (
-            self.components.child_start[c.index()] as usize,
-            self.components.child_count[c.index()] as usize,
-        );
-        let j = usize::try_from(k).ok().filter(|&k| (1..=n).contains(&k))?;
-        self.components.child_list[s + j - 1].as_comp()
+        let rows = self.entry_rows_of(c, prop)?;
+        let k = usize::try_from(self.index_value(index, scope)).ok()?;
+        rows.get(k.checked_sub(1)?).copied().flatten()
+    }
+
+    /// The rows the entries of prop `prop` of component `c` are, in order,
+    /// when `c` has rows and the prop is its list.
+    pub(in crate::build) fn entry_rows_of(
+        &self,
+        c: CompIdx,
+        prop: Option<RefProp>,
+    ) -> Option<Vec<Option<CompIdx>>> {
+        self.components.component_type[c.index()].entry_row()?;
+        if prop.map(|p| p.sel) != Some(PropSel::At(PropAt::List)) {
+            return None;
+        }
+        let s = self.components.child_start[c.index()] as usize;
+        let n = self.components.child_count[c.index()] as usize;
+        let rows = &self.components.child_list[s..s + n];
+        Some(rows.iter().map(|k| k.as_comp()).collect())
     }
 }

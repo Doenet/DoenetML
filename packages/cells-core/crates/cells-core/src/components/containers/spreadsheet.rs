@@ -355,7 +355,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             _ => text.into(),
         }
-    } else if let Some(written) = super::table_layout::written_size(ctx, "height")? {
+    } else if let Some(written) = super::table_layout::written_size(ctx, "height") {
         written
     } else {
         let rows = wiring.hidden(Source::computed_k(OpSpec::Mul, at.numRows, 23.0));

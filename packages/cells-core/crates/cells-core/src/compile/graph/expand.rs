@@ -787,6 +787,7 @@ impl<'c> Stamp<'c> {
                         {
                             self.place_in_graph(m, t, p);
                         }
+                        self.held_where_placed(m, t, referent);
                         // A copy of a list has rows of its own over its
                         // entries.
                         let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
@@ -804,6 +805,50 @@ impl<'c> Stamp<'c> {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Copy `m` of `referent`, held too while the nearest container that has
+    /// `fixed` or `fixLocation` holds it by a value (#5802), as the build's
+    /// `held_where_placed` has it; one held always needs no value.
+    fn held_where_placed(&mut self, m: u32, t: TemplateId, referent: Comp) {
+        let ty = self.component_type(Comp::Made(m));
+        let placed = match self.g.made[m as usize].placed_in {
+            Some(e) => Some((t, e)),
+            None => self.c.plans.templates[t.index()].parent,
+        };
+        for k in 0..crate::components::DISABLED {
+            let n = self.n_public(Comp::Made(m));
+            let pi = ty.hold_prop(k).filter(|&pi| pi < n);
+            if pi.is_none() && !ty.gathers() {
+                continue;
+            }
+            let mut at = placed;
+            while let Some((gt, ge)) = at {
+                let up = self.component_type(Comp::Elem(gt, ge));
+                let Some(ci) = up.hold_prop(k) else {
+                    at = self.enclosing(gt, ge);
+                    continue;
+                };
+                let planned = &self.c.plans.templates[gt.index()].plan(ge).props[ci];
+                if matches!(planned, Source::Leaf(Leaf::Const(_))) {
+                    break;
+                }
+                let around = self.slot(Comp::Elem(gt, ge), ci);
+                // Each of what a collect gathers is a copy the build makes,
+                // held by it too.
+                if ty.gathers() {
+                    self.g.view_reads.push(around);
+                }
+                if let Some(pi) = pi {
+                    let own = self.slot(referent, pi);
+                    let own = self.op(t, OpSpec::Truthy, vec![own]);
+                    let around = self.op(t, OpSpec::Truthy, vec![around]);
+                    let s = self.slot(Comp::Made(m), pi);
+                    self.set(s, Def::op(GraphOp::Spec(OpSpec::Max), vec![own, around]));
+                }
+                break;
             }
         }
     }

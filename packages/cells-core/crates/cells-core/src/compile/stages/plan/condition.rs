@@ -1032,10 +1032,15 @@ impl<'a> Planning<'a> {
                 }
                 // A blank operand is not true (VALUES-1.3). With
                 // `matchPartial`, an `or` is its best operand (#5719).
-                let op = if and { OpSpec::Min } else { OpSpec::Max };
+                let partial = c.compare.partial;
+                let op = match and {
+                    true => OpSpec::And,
+                    false if partial => OpSpec::Max,
+                    false => OpSpec::Or,
+                };
                 let mut joined: Option<Port> = None;
                 for p in ports {
-                    let p = operand_held(wiring, c.compare.partial, p);
+                    let p = if partial { part_held(wiring, p) } else { p };
                     joined = Some(match joined {
                         None => p,
                         Some(lhs) => wiring.hidden(Source::computed(op, vec![lhs, p])),
@@ -2466,12 +2471,19 @@ struct Operand {
     numeric: Option<Source>,
 }
 
-/// Operand `p` of a connective: whether it holds, a blank not (VALUES-1.3);
-/// where conditions earn `partial` credit, how far it does.
-fn operand_held(wiring: &mut ElemWiring, partial: bool, p: Port) -> Port {
+/// Operand `p` of a connective where conditions earn partial credit: how
+/// far it holds, a blank not (VALUES-1.3).
+fn part_held(wiring: &mut ElemWiring, p: Port) -> Port {
+    wiring.hidden(Source::computed_k(OpSpec::NanTo, p, 0.0))
+}
+
+/// A port that tells operand `p` of an `xor` holds from that it doesn't, a
+/// blank not (VALUES-1.3): its `not`, or where it earns `partial` credit,
+/// whether it earns it all.
+fn two_truths(wiring: &mut ElemWiring, partial: bool, p: Port) -> Port {
     wiring.hidden(match partial {
-        true => Source::computed_k(OpSpec::NanTo, p, 0.0),
-        false => Source::computed(OpSpec::Truthy, vec![p]),
+        true => Source::computed_k(OpSpec::Eq, p, 1.0),
+        false => Source::computed(OpSpec::Not, vec![p]),
     })
 }
 
@@ -2661,51 +2673,23 @@ impl<'t> CondParser<'t> {
     }
 
     fn or(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
-        self.chain(cp, wiring, "or", '|', OpSpec::Max, Self::xor)
+        self.chain(cp, wiring, "or", '|', Self::xor)
     }
 
     /// `a xor b` (#3211), between `or` and `and`: true when exactly one
-    /// holds. A boolean reference xor a literal is the reference, or its
-    /// `not` when the literal is true, so it runs backward (#3208); two
-    /// changeable operands don't (their comparison has no inverse).
+    /// holds. With one of them fixed it runs backward to the other (#3208);
+    /// two changeable operands don't.
     fn xor(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
-        let start = self.pos;
         let mut lhs = self.and(cp, wiring)?;
-        let mut lhs_span = start..self.pos;
         while self.is_word("xor") {
             self.pos += 1;
-            let rstart = self.pos;
             let rhs = self.and(cp, wiring)?;
-            let rhs_span = rstart..self.pos;
-            let folded = match (self.lone(&lhs_span), self.lone(&rhs_span)) {
-                (Lone::Boolean(p), Lone::Literal(l)) | (Lone::Literal(l), Lone::Boolean(p)) => {
-                    let b = wiring.hidden(Source::reference(p));
-                    Some(if l {
-                        wiring.hidden(Source::computed(OpSpec::Not, vec![b]))
-                    } else {
-                        b
-                    })
-                }
-                _ => None,
-            };
-            lhs = match folded {
-                Some(port) => port,
-                None => {
-                    // An operand that earns only part of its credit does
-                    // not hold.
-                    let partial = self.compare.partial;
-                    let mut held = |p| {
-                        wiring.hidden(match partial {
-                            true => Source::computed_k(OpSpec::Eq, p, 1.0),
-                            false => Source::computed(OpSpec::Truthy, vec![p]),
-                        })
-                    };
-                    let (a, b) = (held(lhs), held(rhs));
-                    let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
-                    wiring.hidden(Source::computed(OpSpec::Not, vec![same]))
-                }
-            };
-            lhs_span = start..self.pos;
+            let partial = self.compare.partial;
+            let (a, b) = (
+                two_truths(wiring, partial, lhs),
+                two_truths(wiring, partial, rhs),
+            );
+            lhs = same_truth(wiring, a, "!=", b);
         }
         Ok(lhs)
     }
@@ -2719,7 +2703,7 @@ impl<'t> CondParser<'t> {
                     .kind_of(*p)
                     .is_some_and(|k| k.kind == ValueKind::Boolean) =>
             {
-                Lone::Boolean(*p)
+                Lone::Boolean
             }
             [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Lone::Literal(true),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Lone::Literal(false),
@@ -2731,7 +2715,7 @@ impl<'t> CondParser<'t> {
     /// together, as the current core's `evaluateLogic`; else the least.
     fn and(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
         if !self.compare.partial {
-            return self.chain(cp, wiring, "and", '&', OpSpec::Min, Self::not);
+            return self.chain(cp, wiring, "and", '&', Self::not);
         }
         let mut operands = vec![self.not(cp, wiring)?];
         loop {
@@ -2759,17 +2743,26 @@ impl<'t> CondParser<'t> {
         )))
     }
 
-    /// `next`s joined by `word`, `c` or `cc`, folded left with `op`.
+    /// `next`s joined by `word` (`and` or `or`), `c` or `cc`, folded left.
+    /// What is left once its fixed operands are filled in runs backward
+    /// (`$b or false`, INTERACTION-2.2, #3208).
     fn chain(
         &mut self,
         cp: &mut Planning,
         wiring: &mut ElemWiring,
         word: &str,
         c: char,
-        op: OpSpec,
         next: fn(&mut Self, &mut Planning, &mut ElemWiring) -> Result<Port>,
     ) -> Result<Port> {
+        let (op, settled, settles) = match word {
+            "and" => (OpSpec::And, OpSpec::AndBoth, false),
+            _ => (OpSpec::Or, OpSpec::OrBoth, true),
+        };
+        let start = self.pos;
         let mut lhs = next(self, cp, wiring)?;
+        // A written `false` among an `and`'s: nothing can change it.
+        let decides = |me: &Self, span| matches!(me.lone(&span), Lone::Literal(l) if l == settles);
+        let mut decided = decides(self, start..self.pos);
         let mut joined = false;
         loop {
             if self.is_word(word) {
@@ -2782,13 +2775,21 @@ impl<'t> CondParser<'t> {
             // A blank operand is not true (VALUES-1.3): `＿ or true` is
             // true, `＿ and true` false. With `matchPartial`, an `or` is
             // its best operand (#5719), and an `and` doesn't come here.
-            if !joined {
-                lhs = operand_held(wiring, self.compare.partial, lhs);
-                joined = true;
-            }
+            let start = self.pos;
             let rhs = next(self, cp, wiring)?;
-            let rhs = operand_held(wiring, self.compare.partial, rhs);
-            lhs = wiring.hidden(Source::computed(op, vec![lhs, rhs]));
+            let joined_by = if self.compare.partial {
+                if !joined {
+                    lhs = part_held(wiring, lhs);
+                    joined = true;
+                }
+                let rhs = part_held(wiring, rhs);
+                Source::computed(OpSpec::Max, vec![lhs, rhs])
+            } else {
+                decided |= decides(self, start..self.pos);
+                let op = if decided { settled } else { op };
+                Source::computed(op, vec![lhs, rhs])
+            };
+            lhs = wiring.hidden(joined_by);
         }
     }
 
@@ -3004,9 +3005,14 @@ impl<'t> CondParser<'t> {
             {
                 return Ok(two_valued(wiring, self.mix_at(cp, node, &message)));
             }
+            let truth = self.boolean_ref(&a).is_some();
             let a = self.number(cp, wiring, &a);
             if when_part {
                 return Ok(a);
+            }
+            // A boolean runs backward (#3208).
+            if truth {
+                return Ok(wiring.hidden(Source::computed_k(OpSpec::SameTruth, a, 1.0)));
             }
             return Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![a])));
         };
@@ -3088,7 +3094,7 @@ impl<'t> CondParser<'t> {
         let partial = std::mem::replace(&mut self.compare.partial, false);
         let held = self.not(cp, wiring);
         self.compare.partial = partial;
-        Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![held?])))
+        Ok(wiring.hidden(Source::computed_k(OpSpec::SameTruth, held?, 1.0)))
     }
 
     /// A condition in parentheses compared with a boolean after it,
@@ -3126,7 +3132,7 @@ impl<'t> CondParser<'t> {
         let partial = std::mem::replace(&mut self.compare.partial, false);
         let held = self.or(cp, wiring);
         self.compare.partial = partial;
-        let held = wiring.hidden(Source::computed(OpSpec::Truthy, vec![held?]));
+        let held = wiring.hidden(Source::computed_k(OpSpec::SameTruth, held?, 1.0));
         if self.pos != close {
             return Err(self.err("missing ')'".into()));
         }
@@ -3216,6 +3222,11 @@ impl<'t> CondParser<'t> {
             },
         );
         let equality = matches!(rel, "=" | "!=");
+        // Two booleans, or one and a literal, run backward (#3208).
+        if equality && !self.counting && self.is_boolean(&a.span) && self.is_boolean(&b.span) {
+            let (a, b) = (self.number(cp, wiring, &a), self.number(cp, wiring, &b));
+            return Ok(same_truth(wiring, a, rel, b));
+        }
         // `=` between expressions compares them in the engine; every other
         // comparison is numeric, with an expression evaluated first. Two
         // numbers with an allowed error are compared in the engine too,
@@ -3666,7 +3677,7 @@ impl<'t> CondParser<'t> {
 /// Whether two sides that are each true or false are the same (`rel` is
 /// `=`) or not.
 fn same_truth(wiring: &mut ElemWiring, a: Port, rel: &str, b: Port) -> Port {
-    let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
+    let same = wiring.hidden(Source::computed(OpSpec::SameTruth, vec![a, b]));
     match rel {
         "=" => same,
         _ => wiring.hidden(Source::computed(OpSpec::Not, vec![same])),
@@ -4007,9 +4018,9 @@ fn render_tokens(toks: &[Token]) -> String {
     out
 }
 
-/// What an operand of `xor` is alone ([`CondParser::lone`]).
+/// What an operand is alone ([`CondParser::lone`]).
 enum Lone {
-    Boolean(RefId),
+    Boolean,
     Literal(bool),
     Other,
 }

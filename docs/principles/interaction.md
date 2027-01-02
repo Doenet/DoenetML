@@ -7356,14 +7356,6 @@ expectedFailures:
         fails:
             - "after step 1 (setBoolean): shows"
             - "after step 2 (setBoolean): shows"
-    cells:
-        ref: "#3208"
-        reason: "neither runs backward: the input snaps back, with a warning"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
-            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"ai\">$x</booleanInput>"'
-            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$y</booleanInput>"'
 ```
 
 ```yaml case
@@ -7378,12 +7370,6 @@ expectedFailures:
         reason: "the input snaps back"
         fails:
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3208"
-        reason: "the input snaps back, with a warning"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>"'
 ```
 
 ```yaml case
@@ -7394,11 +7380,6 @@ steps:
     - { do: setBoolean, name: bi, value: true, expect: { shows: "true true [true]" } }
 expectedFailures:
     js:
-        ref: "#3208"
-        reason: "the input snaps back"
-        fails:
-            - "after step 1 (setBoolean): shows"
-    cells:
         ref: "#3208"
         reason: "the input snaps back"
         fails:

@@ -189,11 +189,6 @@ expectedFailures:
             - 'no info at "$k[1]"'
             - 'no info at "$k[2]"'
             - 'no info at "through=\"$k[1] $k[2]\""'
-    cells:
-        ref: "#5779"
-        reason: "the document does not load: the line's coordinates are refused after the load"
-        fails:
-            - 'does not load: Error: a build after the load found an error'
 ```
 
 ```yaml case
@@ -213,12 +208,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$k\""'
-    cells:
-        ref: "#5779"
-        reason: "the default line, with no diagnostic"
-        fails:
-            - 'after the load: renders l: points'
-            - 'after step 1 (typeMath): renders l: points'
 ```
 
 ```yaml case
@@ -238,15 +227,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$i\""'
-    cells:
-        ref: "#5779"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: renders l: it is not drawn'
-            - 'no info at "through=\"$i\""'
-            - 'after the load: unexpected error cells-unsupported at "<line name=\"l\" through=\"$i\"/>"'
-            - 'after step 1 (typeMath): renders l: it is not drawn'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<line name=\"l\" through=\"$i\"/>"'
 ```
 
 ### line.defaults: with fewer than two points, a slope or the origin fills in the rest
@@ -1294,11 +1274,6 @@ steps:
                     - { level: info, marks: 'styleNumber="$sn"' }
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:

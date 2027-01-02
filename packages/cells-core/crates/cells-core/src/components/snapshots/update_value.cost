@@ -12,7 +12,7 @@ its new value may be math, or a condition: cells 19 · essential 2 · constant 1
 an expression is set on a math's expression, simplified as asked: cells 15 · essential 2 · constant 9 · instrs 4 · components 7
 a point is set by a tuple, coordinate by coordinate: cells 24 · essential 4 · constant 15 · instrs 5 · components 9
 math text that reads as an expression sets a number to its value: cells 12 · essential 2 · constant 10 · instrs 0 · components 7
-a condition that becomes true presses it, once per rise: cells 32 · essential 7 · constant 19 · instrs 6 · components 6
+a condition that becomes true presses it, once per rise: cells 30 · essential 7 · constant 19 · instrs 4 · components 6
 one waiting on another is pressed after it, in a tick of its own: cells 14 · essential 2 · constant 10 · instrs 2 · components 8
 a student's change of an input it waits on presses it (ADR 0094): cells 15 · essential 4 · constant 10 · instrs 1 · components 6
 a condition given, it waits on nothing else: cells 13 · essential 2 · constant 9 · instrs 2 · components 8

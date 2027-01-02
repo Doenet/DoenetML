@@ -815,12 +815,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "height=\"-50px\""'
             - 'after the load: unexpected warning doenet-w0218 at "height=\"-50px\""'
-    cells:
-        ref: "#4020"
-        reason: "the height is kept, with no diagnostic"
-        fails:
-            - 'after the load: renders t: height'
-            - 'after the load: no error at "height=\"-50px\""'
 ```
 
 ```yaml case
@@ -835,11 +829,6 @@ expectedFailures:
         fails:
             - 'after the load: renders t: width'
             - 'after the load: unexpected warning doenet-w0220 at "width=\"2em\""'
-    cells:
-        ref: "#4020"
-        reason: "2em is drawn 200% wide"
-        fails:
-            - 'after the load: renders t: width'
 ```
 
 ## Headers

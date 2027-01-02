@@ -44,3 +44,23 @@
         border-bottom: thin solid var(--canvasText);
     }
 }
+
+/*
+ * A tabular wider than its page scrolls in its block (#5907). The block is
+ * not positioned, so that the popup of an input in a cell, which is placed
+ * against what holds the page, isn't cut off at the block's edge.
+ */
+[data-tabular-block][data-scrolls] {
+    overflow-x: auto;
+    /* As on `.doenet-viewer`: else it would be a vertical scroller too. */
+    overflow-y: hidden;
+}
+
+/*
+ * A hidden label in a cell is placed against what holds the page as well,
+ * so it isn't scrolled with the cell: it is kept at the start of the page,
+ * where it doesn't make the page wider.
+ */
+.doenet-viewer [data-tabular-block] .visually-hidden {
+    left: 0;
+}

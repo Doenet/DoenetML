@@ -869,21 +869,6 @@ pub(crate) mod constraint_union {
     }
 }
 
-impl crate::components::ComponentType {
-    /// Whether it is drawn as text outside a graph (a point's coordinates,
-    /// a vector, a line's or a parabola's equation, an angle, a function's
-    /// formula), in the
-    /// text color around it, so a `styleNumber` written on it there colors
-    /// nothing (INHERITANCE-1.5, `doenet-i0067`).
-    pub(crate) fn drawn_as_text_outside_graph(self) -> bool {
-        use crate::components::ComponentType as T;
-        matches!(
-            self,
-            T::Point | T::Vector | T::Line | T::Angle | T::Function | T::Parabola
-        )
-    }
-}
-
 /// How many of the points a shape's count asks for, where a value gives it,
 /// the shape is planned with: `least`, or as many as the load finds it asks
 /// for, up to `most`; past those it is drawn with `most`, and a warning says

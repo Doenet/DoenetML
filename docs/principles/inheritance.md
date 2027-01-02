@@ -2469,11 +2469,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -2650,11 +2645,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -2681,11 +2671,6 @@ expect:
         - { ref: $g.styleNumber, value: 3 }
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:
@@ -2900,11 +2885,6 @@ steps:
                     - { level: info, marks: 'styleNumber="$sn"' }
 expectedFailures:
     js:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
         ref: "#5961"
         reason: "an info that the style colors it only in a graph"
         fails:
@@ -4054,11 +4034,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
-            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -4091,11 +4066,6 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-            - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
-    cells:
-        ref: "#5961"
-        reason: "an info that the style colors it only in a graph"
-        fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
 ```
 
@@ -5999,15 +5969,6 @@ steps:
     - { do: drag, name: "f/point[2]", to: [6, 6], expect: { renders: { B: { coords: [1, 2] } } } }
     - { do: setBoolean, name: b, value: false, expect: { renders: { "f/point[1]": { movable: true }, "f/point[2]": { movable: true } } } }
     - { do: drag, name: "f/point[1]", to: [7, 7], expect: { renders: { A: { coords: [7, 7] } } } }
-expectedFailures:
-    cells:
-        ref: "#5802"
-        reason: "the references can be dragged, and move their sources"
-        fails:
-            - 'after the load: renders f/point[1]: movable'
-            - 'after the load: renders f/point[2]: movable'
-            - 'after step 1 (drag): renders A: coords'
-            - 'after step 2 (drag): renders B: coords'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
