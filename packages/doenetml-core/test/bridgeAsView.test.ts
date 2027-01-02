@@ -743,6 +743,30 @@ describe("renderer actions", () => {
         );
     });
 
+    it("takes what is typed in the input it is typed in, after a select that a text reads (#6039)", async () => {
+        const bridge =
+            await load(`<p><select name="s"><option><math>1</math> and <text>two</text></option></select> <text>$s</text></p>
+<p><textInput name="a"/><textInput name="b"/><textInput name="c"/><textInput name="d"/><textInput name="e"/></p>`);
+        const inputs = () => byName(bridge.flatDast(), "textInput");
+        for (const input of inputs()) {
+            const { id, htmlId } = input.data;
+            expect(bridge.resolveName(htmlId)).toBe(id);
+            bridge.dispatch({
+                component: "textInput",
+                actionName: "updateImmediateValue",
+                componentIdx: id,
+                args: { text: `in ${htmlId}` },
+            });
+        }
+        expect(inputs().map((e: any) => e.data.props.immediateValue)).toEqual([
+            "in a",
+            "in b",
+            "in c",
+            "in d",
+            "in e",
+        ]);
+    });
+
     it("moves a point and sends only what changed", async () => {
         const bridge = await load(
             `<graph><point name="P">(1,2)</point></graph><p><number>$P.x</number></p>`,
