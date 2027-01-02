@@ -33,6 +33,7 @@ import {
     namedFailuresProblem,
     type NamedFailure,
 } from "./namedFailures";
+import { CORE_FAULT } from "./referenceChecks";
 
 /** Whether a marker of `core` that is out of date is reported rather than
  * failing its test: the cells core's. */
@@ -84,7 +85,8 @@ function unnamedPastInfos(failures: string[], fails: string[]): string[] {
  * drift (`reportsDrift`), an out-of-date marker is reported, and the
  * marker's form alone is checked, except that a marker that names only
  * missing infos throws for a failure that isn't about an info; on any other
- * core, it throws. `what` names the case in the report; `where`, `remove` and `prefix` are as the
+ * core, it throws. The core's own fault (`CORE_FAULT`) throws whatever the
+ * marker names. `what` names the case in the report; `where`, `remove` and `prefix` are as the
  * thrown message words them.
  */
 export function checkMarked(
@@ -98,6 +100,14 @@ export function checkMarked(
 ) {
     const form = failsProblem(expected.fails);
     if (form) throw Error(`${prefix}${where}: ${form}`);
+    const fault = failures.find((line) =>
+        line.includes(`unexpected error ${CORE_FAULT} at `),
+    );
+    if (fault) {
+        throw Error(
+            `${prefix}${where} can't name the core's own fault: fix it:\n    ${fault}`,
+        );
+    }
     const problem = namedFailuresProblem(failures, expected, where, remove);
     if (!problem) return;
     if (reportsDrift(core)) {
