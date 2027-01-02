@@ -51,7 +51,7 @@
     <men>a^2 + b^2 = c^2</men>
     <mdn>
         <mrow>x = 1</mrow>
-        <mrow numbered="false">y = 2</mrow>
+        <mrow number="false">y = 2</mrow>
     </mdn>
     <latex>\frac{1}{2}</latex>
 </section>
