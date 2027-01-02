@@ -640,6 +640,9 @@ impl<'a> Planning<'a> {
             // only where it sits fixes it (#4994).
             Some(p) if unlinked && self.names_a_prop(p) => None,
             Some(p) if unlinked => match self.written_flag(t, p, name)? {
+                // One whose original is an extend is fixed by where its
+                // source sits too (INHERITANCE-1.6).
+                Some(None) if cloned => self.extended_source_flag(t, e, referent, name)?,
                 Some(written) => written,
                 // What a tag generates is a value written in the copy's
                 // place (COPIES-1.5), which nothing generated: its own flag

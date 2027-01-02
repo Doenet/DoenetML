@@ -374,3 +374,34 @@ fn a_flag_set_in_it_reaches_what_it_does_in_the_original() {
         }
     }
 }
+
+/// What is read from a text's pieces is no repeat of the text's own, and a
+/// copy with state of a conditional keeps its own state (COPIES-1.3).
+#[test]
+fn what_is_not_an_extend_in_it_is_left_so() {
+    let doc = load(
+        r#"<module name="g"><text name="a">a,,b</text><p name="p">$a.list</p></module><module copy="$g" name="h"/>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "h.p"), "a, b");
+    let mut doc = load(
+        r#"<group name="g"><conditionalContent name="c" condition="1=1"><mathInput name="a" prefill="1"/></conditionalContent>
+        <group copyWithState="$c" name="d"/><group copy="$c" name="e"/><group extend="$c" name="f"/><p name="p">$c $d $e $f</p></group>
+        <group copy="$g" name="h"/>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "h.c.a", "5");
+    assert_eq!(shown(&doc, "h.p"), "5 1 1 5");
+    assert_eq!(shown(&doc, "g.p"), "1 1 1 1");
+}
+
+/// An extend of a point its graph fixes is fixed with it (INHERITANCE-1.6).
+#[test]
+fn an_extend_in_it_of_what_its_graph_fixes_is_fixed() {
+    let doc = load(
+        r#"<module name="g"><graph fixed><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P"/></graph>
+        <p name="p">$P.fixed $Q.fixed</p></module><module copy="$g" name="h"/>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "h.p"), "true true");
+}

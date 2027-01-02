@@ -154,24 +154,28 @@ impl Outlining<'_> {
         let clones = &self.work.clones;
         let (ft, from, root) = match clones.of.get(&(t, e)) {
             Some(&((ft, from), root)) => (ft, from, root),
-            // A repeat or a choice made again.
-            // An extend of one of these, or its name alone, which has its
-            // referent's again.
+            // A repeat or a choice made again: an extend of one of these, or
+            // its name alone, which has its referent's again. Not a copy
+            // with its own state, nor what is read from a value's pieces.
             None if !clones.rebuilt.contains_key(&(t, e)) => {
                 let el = &self.outlined(t).elems[e.index()];
-                let bare = el.node != NodeId::NONE && self.dast.kind(el.node) == NodeKind::Macro;
-                let again = (bare || el.copy == CopyKind::Extend)
-                    && matches!(el.body, Body::Repeat { .. } | Body::Choice(_));
+                let bare = el.node != NodeId::NONE
+                    && self.dast.kind(el.node) == NodeKind::Macro
+                    && el.copy != CopyKind::CopyWithState
+                    && !self.dast.in_copy_attribute(el.node);
+                let again = bare || el.copy == CopyKind::Extend;
                 let (rt, to) =
                     self.rd()
                         .static_target(&self.ar, t, el.extend.filter(|_| again)?)?;
+                let theirs = &self.outlined(rt).elems[to.index()];
+                let alike = matches!(
+                    (&el.body, &theirs.body),
+                    (Body::Repeat { .. }, Body::Repeat { .. }) | (Body::Choice(_), Body::Choice(_))
+                );
                 // What a function iterates is iterated again in the copy.
-                let to_iterates = self.outlined(rt).elems[to.index()]
-                    .component_type
-                    .def()
-                    .machinery
-                    == Some(Machinery::FunctionIterates);
-                return (rt == t && !to_iterates).then_some((to, e));
+                let iterates =
+                    theirs.component_type.def().machinery == Some(Machinery::FunctionIterates);
+                return (rt == t && alike && !iterates).then_some((to, e));
             }
             None => {
                 let &root = clones.rebuilt.get(&(t, e))?;
