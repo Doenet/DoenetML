@@ -2098,7 +2098,7 @@ describe("what the core's view sends", () => {
         );
         expect(ids).not.toContain("line");
         expect(ids).not.toContain("item");
-        expect(ids).toEqual(expect.arrayContaining(["r:1", "r:2"]));
+        expect(ids).toEqual(expect.arrayContaining(["r:1.item", "r:2.item"]));
         doc.dispose();
     });
 });
