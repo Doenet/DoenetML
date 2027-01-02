@@ -32,6 +32,30 @@ ignored: they run only with the set. A `<triggerSet>` may hold a `<triggerSet>`,
 in their place among the outer set's, with no diagnostic.
 
 ```yaml case
+name: each action of a set that a callAction runs sees what the one before it changed, also through a set in between
+principle: ACTIONS-2.1
+doenetML: |
+    <setup><number name="i">0</number><number name="f">0</number><number name="h">0</number></setup>
+    <triggerSet name="A"><updateValue target="$i" newValue="$i+1"/><updateValue target="$f" newValue="$i"/></triggerSet>
+    <triggerSet name="B"><callAction actionName="triggerActions" target="$A"/><updateValue target="$h" newValue="$f"/></triggerSet>
+    <callAction name="c" actionName="triggerActions" target="$A"/><callAction name="d" actionName="triggerActions" target="$B"/>
+    <p name="p">$i $f $h</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }] }
+steps:
+    - { do: click, name: c, expect: { showsOf: [{ name: p, shows: "1 1 0" }] } }
+    - { do: click, name: B, expect: { showsOf: [{ name: p, shows: "2 2 2" }] } }
+    - { do: click, name: d, expect: { showsOf: [{ name: p, shows: "3 3 3" }] } }
+expectedFailures:
+    cells:
+        ref: "#6022"
+        reason: "an action reads the values from before the call"
+        fails:
+            - 'after step 1 (click): p shows'
+            - 'after step 2 (click): p shows'
+            - 'after step 3 (click): p shows'
+```
+
+```yaml case
 name: a click on an object that runs a set runs once what is chained to it, and each link after
 doenetML: |
     <number name="s">0</number><number name="t">0</number><number name="u">0</number>

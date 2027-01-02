@@ -2386,7 +2386,122 @@ expectedFailures:
 isn't a point whose coordinates are numbers (`(a,b)`, `A`), or as a point with neither coordinate (`(,)`), or a
 point of `through` with one left out (`(2,)`), or one of `throughSlopes` that isn't a number (`5a`), is an error at its attribute
 (DIAGNOSTICS-2.8), and the function is made from the other entries. With none left, it is the
-function made without the attribute.
+function made without the attribute. An entry that reads a value that can change, such as an input, is no error, but an info
+at its attribute (DIAGNOSTICS-2.9). While a coordinate in it is a blank, the function is a blank everywhere, since the value isn't
+known yet; while one is something that isn't a number, such as a letter, that entry is left out. While a slope is either, it is
+as if it weren't given.
+
+```yaml case
+name: while a coordinate of a through point reads a blank input the function is a blank, and while it is a letter that point is left out
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="m"/><setup><function name="f" through="(1,$m) (2,3) (4,5)"/></setup>
+    <p name="p">$$f(1)|$$f(2)|$$f(4)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|＿" }]
+    diagnostics: [{ level: info, marks: 'through="(1,$m) (2,3) (4,5)"' }]
+steps:
+    - { do: typeMath, name: m, value: "7", expect: { showsOf: [{ name: p, shows: "7|3|5" }] } }
+    - { do: typeMath, name: m, value: "a", expect: { showsOf: [{ name: p, shows: "2|3|5" }] } }
+    - { do: typeMath, name: m, value: "", expect: { showsOf: [{ name: p, shows: "＿|＿|＿" }] } }
+expectedFailures:
+    js:
+        ref: "#5200"
+        reason: "a blank leaves the point out, and the info is at the function"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "through=\"(1,$m) (2,3) (4,5)\""'
+            - 'after the load: unexpected info doenet-w0040 at "<function name=\"f\" through=\"(1,$m) (2,3) (4,5)\"/>"'
+            - 'after step 1 (typeMath): no info at "through=\"(1,$m) (2,3) (4,5)\""'
+            - 'after step 2 (typeMath): no info at "through=\"(1,$m) (2,3) (4,5)\""'
+            - 'after step 2 (typeMath): unexpected info doenet-w0040 at "<function name=\"f\" through=\"(1,$m) (2,3) (4,5)\"/>"'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): no info at "through=\"(1,$m) (2,3) (4,5)\""'
+            - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"f\" through=\"(1,$m) (2,3) (4,5)\"/>"'
+```
+
+```yaml case
+name: while a coordinate of an extremum reads a blank input the function is a blank, and while it is a letter that extremum is left out
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="m"/><setup><function name="f" maxima="(1,$m)"/><function name="g" minima="(1,$m)"/><function name="h" extrema="(1,$m)"/></setup>
+    <p name="p">$$f(1) $$f(2)|$$g(1) $$g(2)|$$h(1) $$h(2)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ ＿|＿ ＿|＿ ＿" }]
+    diagnostics: [{ level: info, marks: 'maxima="(1,$m)"' }, { level: info, marks: 'minima="(1,$m)"' }, { level: info, marks: 'extrema="(1,$m)"' }]
+steps:
+    - { do: typeMath, name: m, value: "7", expect: { showsOf: [{ name: p, shows: "7 6|7 8|7 6" }] } }
+    - { do: typeMath, name: m, value: "a", expect: { showsOf: [{ name: p, shows: "0 0|0 0|0 0" }] } }
+    - { do: typeMath, name: m, value: "", expect: { showsOf: [{ name: p, shows: "＿ ＿|＿ ＿|＿ ＿" }] } }
+expectedFailures:
+    cells:
+        ref: "#6023"
+        reason: "no info at the attribute"
+        fails:
+            - 'after the load: no info at "maxima=\"(1,$m)\""'
+            - 'after the load: no info at "minima=\"(1,$m)\""'
+            - 'after the load: no info at "extrema=\"(1,$m)\""'
+            - 'after step 1 (typeMath): no info at "maxima=\"(1,$m)\""'
+            - 'after step 1 (typeMath): no info at "minima=\"(1,$m)\""'
+            - 'after step 1 (typeMath): no info at "extrema=\"(1,$m)\""'
+            - 'after step 2 (typeMath): no info at "maxima=\"(1,$m)\""'
+            - 'after step 2 (typeMath): no info at "minima=\"(1,$m)\""'
+            - 'after step 2 (typeMath): no info at "extrema=\"(1,$m)\""'
+            - 'after step 3 (typeMath): no info at "maxima=\"(1,$m)\""'
+            - 'after step 3 (typeMath): no info at "minima=\"(1,$m)\""'
+            - 'after step 3 (typeMath): no info at "extrema=\"(1,$m)\""'
+    js:
+        ref: "#5200"
+        reason: "a blank leaves the extremum out, and the info is at the function"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "maxima=\"(1,$m)\""'
+            - 'after the load: no info at "minima=\"(1,$m)\""'
+            - 'after the load: no info at "extrema=\"(1,$m)\""'
+            - 'after the load: unexpected info doenet-w0040 at "<function name=\"f\" maxima=\"(1,$m)\"/>"'
+            - 'after the load: unexpected info doenet-w0040 at "<function name=\"g\" minima=\"(1,$m)\"/>"'
+            - 'after the load: unexpected info doenet-w0040 at "<function name=\"h\" extrema=\"(1,$m)\"/>"'
+            - 'after step 1 (typeMath): no info at "maxima=\"(1,$m)\""'
+            - 'after step 1 (typeMath): no info at "minima=\"(1,$m)\""'
+            - 'after step 1 (typeMath): no info at "extrema=\"(1,$m)\""'
+            - 'after step 2 (typeMath): no info at "maxima=\"(1,$m)\""'
+            - 'after step 2 (typeMath): no info at "minima=\"(1,$m)\""'
+            - 'after step 2 (typeMath): no info at "extrema=\"(1,$m)\""'
+            - 'after step 2 (typeMath): unexpected info doenet-w0040 at "<function name=\"f\" maxima=\"(1,$m)\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0040 at "<function name=\"g\" minima=\"(1,$m)\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0040 at "<function name=\"h\" extrema=\"(1,$m)\"/>"'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): no info at "maxima=\"(1,$m)\""'
+            - 'after step 3 (typeMath): no info at "minima=\"(1,$m)\""'
+            - 'after step 3 (typeMath): no info at "extrema=\"(1,$m)\""'
+            - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"f\" maxima=\"(1,$m)\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"g\" minima=\"(1,$m)\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"h\" extrema=\"(1,$m)\"/>"'
+```
+
+```yaml case
+name: while a slope reads an input that is blank or a letter, it is as if it weren't given
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="m"/><setup><function name="f" through="(1,2) (3,4)" throughSlopes="$m 0"/></setup>
+    <p name="p">$$f(1)|$$f(2)</p>
+expect:
+    showsOf: [{ name: p, shows: "2|3.25" }]
+    diagnostics: [{ level: info, marks: 'throughSlopes="$m 0"' }]
+steps:
+    - { do: typeMath, name: m, value: "5", expect: { showsOf: [{ name: p, shows: "2|4.25" }] } }
+    - { do: typeMath, name: m, value: "a", expect: { showsOf: [{ name: p, shows: "2|3.25" }] } }
+expectedFailures:
+    js:
+        ref: "#5200"
+        reason: "an info at the function, not at the attribute"
+        fails:
+            - 'after the load: no info at "throughSlopes=\"$m 0\""'
+            - 'after the load: unexpected info doenet-w0040 at "<function name=\"f\" through=\"(1,2) (3,4)\" throughSlopes=\"$m 0\"/>"'
+            - 'after step 1 (typeMath): no info at "throughSlopes=\"$m 0\""'
+            - 'after step 2 (typeMath): no info at "throughSlopes=\"$m 0\""'
+            - 'after step 2 (typeMath): unexpected info doenet-w0040 at "<function name=\"f\" through=\"(1,2) (3,4)\" throughSlopes=\"$m 0\"/>"'
+```
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
@@ -3180,10 +3295,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
   minimum. With its height left out before a point of `through`
   (`extrema="(2,)" through="(5,3)"`) the JavaScript core doesn't load the document (#5229), and the
   cells core makes it a maximum.
-- **A coordinate a reader can leave blank, or make something that isn't a number**
-  (`through="(1,$mi)"`): not stated. While it is, the JavaScript core makes the function without that
-  point, and the cells core makes it a blank everywhere. The JavaScript core gives an info at the
-  function meanwhile, the cells core none.
 - **An `xScale` or a `yScale` that isn't positive**: not stated. The JavaScript core computes with it
   (`xScale="0"` gives `NaN`), the cells core as with `1`, neither with a diagnostic.
 - **Extrema that are hard to find by computing the function at many numbers**: which are given is not

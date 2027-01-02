@@ -64,6 +64,68 @@ source's, as children written in it are: the source doesn't have them (REFERENCE
 children added to a `fixed` container get: INTERACTION-1.5.
 
 ```yaml case
+name: a second addChildren with the same target keeps the forty children the first one added, and their values
+doenetML: |
+    <setup><number name="a">0</number></setup>
+    <tabular name="q"><row><cell>k</cell></row></tabular>
+    <updateValue name="c" target="$a" newValue="$a+1"/><callAction actionName="addChildren" target="$q" triggerWith="$c"><row><cell><number copyWithState="$a"/></cell></row></callAction>
+    <updateValue name="d" target="$a" newValue="$a+1"/><callAction actionName="addChildren" target="$q" triggerWith="$d"><row><cell><number copyWithState="$a"/></cell></row></callAction>
+expect: { showsOf: [{ name: q, shows: "k" }] }
+steps:
+    - &c { do: click, name: c, expect: {} }
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - *c
+    - { do: click, name: d, expect: { showsOf: [{ name: q, shows: "k 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41" }] } }
+    - { do: click, name: d, expect: { showsOf: [{ name: q, shows: "k 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42" }] } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "k 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42" }] } }
+expectedFailures:
+    cells:
+        ref: "#6021"
+        reason: "the added children disappear, then lose their values"
+        fails:
+            - 'after step 41 (click): q shows'
+            - 'after step 42 (click): q shows'
+            - 'after step 43 (reload): q shows'
+```
+
+```yaml case
 name: addChildren in a copied module adds the copy's values to a target outside it
 principle: COPIES-1.4
 doenetML: |
