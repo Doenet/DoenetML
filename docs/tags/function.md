@@ -27,10 +27,40 @@ shows. A function written outside a graph draws its formula; most cases put the 
 **Statement.** A function's content is its formula, a math in its variable, `x` unless `variable`
 or `variables` names another: written as text, as a `<math>`, or as a reference to a math or to
 another function, whose formula it then is. `$f.formula` is the formula. A function with no content
-is the function 0. A function of one variable has `numInputs` 1, and one whose formula is one value
+is the function 0. Content that can't be read as an expression makes the formula a `<math>` of it is, `x^＿` for `x^` and
+a blank for `x+(`, with the same warning (DIAGNOSTICS-2.8). A function of one variable has `numInputs` 1, and one whose formula is one value
 has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a type
 mismatch, an error at it, with a blank there (LISTS-1.7). A function read where a math is read (the
 content of a `<math>`) is its formula (VALUES-1.1).
+
+```yaml case
+name: a formula that can't be read is what a math of it is, with a warning
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><function name="f">x^</function><function name="g">x+(</function></setup>
+    <p name="p">$f.formula|<math>$$f(2)</math>|$g.formula|<math>$$g(2)</math></p>
+expect:
+    showsOf: [{ name: p, shows: "x^{＿}|2^{＿}|＿|＿" }]
+    diagnostics:
+        - { level: warning, marks: '<function name="f">x^</function>' }
+        - { level: warning, marks: '<function name="g">x+(</function>' }
+expectedFailures:
+    cells:
+        ref: "#6023"
+        reason: "an error, and no function"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "<function name=\"f\">x^</function>"'
+            - 'after the load: no warning at "<function name=\"g\">x+(</function>"'
+            - 'after the load: unexpected error cells-bad-math at "<function name=\"f\">x^</function>"'
+            - 'after the load: unexpected error cells-bad-math at "<function name=\"g\">x+(</function>"'
+    js:
+        ref: "#6023"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<function name=\"f\">x^</function>"'
+            - 'after the load: no warning at "<function name=\"g\">x+(</function>"'
+```
 
 ```yaml case
 name: the formula, the number of inputs and of outputs
@@ -424,8 +454,9 @@ expectedFailures:
 names, in order; the rest have names of their own: `x`, then `x` and `y`, then `x`, `y` and `z`, and
 from four on `x_1`, `x_2`, …. With fewer named than `numInputs`, each one left is what it would be
 with none named, `numInputs="4" variables="x y z"` having the variables `x`, `y`, `z` and `x_4`, but
-for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With no `numInputs`,
-there are as many as `variables` names. `$f.numInputs` and `$f.variables` are the count and the
+for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With more named than `numInputs`, the first ones are its
+variables, and the rest are constants, with a warning at `variables` (DIAGNOSTICS-2.1). With no `numInputs`, there are as
+many as `variables` names. `$f.numInputs` and `$f.variables` are the count and the
 names. A count written as anything but a whole number from 1 is an error at `numInputs`, read as not
 written (DIAGNOSTICS-2.8). An extend that writes `numInputs` has that many (REFERENCES-1.5), and so
 has a function made from another (function.from-function): it keeps the other's variables and their
@@ -435,6 +466,30 @@ outside its interval; with a symbol for any input it is the formula (function.do
 fewer or more intervals than inputs, or with an entry that isn't an interval, is an error at `domain`, and
 the function is defined everywhere (function.domain-invalid); where a reader can change
 `numInputs`, so that there are too few, it is an info there, at load (DIAGNOSTICS-2.9).
+
+```yaml case
+name: more variables than inputs is a warning at variables, and those past the count are constants
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><function name="f" numInputs="2" variables="x y z">x+y+z</function><function name="g" numInputs="1" variables="s t">s t</function></setup>
+    <p name="p">$f.numInputs $f.variables|$$f(1,2)|$g.variables|$$g(3)</p>
+expect:
+    showsOf: [{ name: p, shows: "2 x, y|z + 3|s|3 t" }]
+    diagnostics: [{ level: warning, marks: 'variables="x y z"' }, { level: warning, marks: 'variables="s t"' }]
+expectedFailures:
+    cells:
+        ref: "#6023"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "variables=\"x y z\""'
+            - 'after the load: no warning at "variables=\"s t\""'
+    js:
+        ref: "#6023"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "variables=\"x y z\""'
+            - 'after the load: no warning at "variables=\"s t\""'
+```
 
 ```yaml case
 name: the variables of one to four inputs, named or not
@@ -3117,7 +3172,7 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
 
 - **`inf` written as an end of a domain**: not stated (open: needs a decision); the cases write
   `infinity`, `∞` or `oo`.
-- **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
+
 - **Dragging a function's curve**: not stated.
 - **The kind of an extremum of `extrema` with nothing before it**, beyond what the cases check: not
   stated. Both cores may make it the kind that doesn't fit, with a turn added:
@@ -3144,6 +3199,3 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
 - **Which point a global extremum or a bound is when several share the value**, or when the value is
   reached at one and only neared at another, or is infinite in both directions (`x^2`) or on both
   sides of a pole: not stated.
-- **`numInputs` smaller than the number of `variables`**: not stated. With
-  `numInputs="2" variables="x y z"` both cores give the function 2 inputs, and the cells core warns at
-  each evaluation.

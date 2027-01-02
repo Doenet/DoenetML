@@ -956,12 +956,28 @@ steps:
 **Statement.** `$mi.numRows` and `$mi.numColumns` are its size, and `$mi.value` and `$mi.matrix`
 its value (matrixInput.value). `$mi.immediateValue` is the value while nothing is being typed
 (INTERACTION-1.8). `$mi.text` is the value as text, a list of rows (`[[1, 2], [3, 4]]`).
-`$mi.prefill`, `$mi.format`, `$mi.showSizeControls` (`true` when not written), `$mi.splitSymbols`,
+`$mi.prefill`, `$mi.format`, `$mi.defaultEntry` (a blank when not written), `$mi.showSizeControls` (`true` when not written), `$mi.splitSymbols`,
 `$mi.functionSymbols` and `$mi.parseScientificNotation` are what those attributes say
 (PROPERTIES-2.1), and `$mi.label` its label. `valueChanged` and `immediateValueChanged` are `false`
 before the reader changes anything, and a change from elsewhere, an `<updateValue>` of its
 size or what it is bound to, marks neither (INTERACTION-1.8). A resize by the reader, with the size
 controls, counts as an entry, and marks both.
+
+```yaml case
+name: defaultEntry is a property, as written or a blank
+principle: PROPERTIES-2.1
+doenetML: |
+    <matrixInput name="a" defaultEntry="0"/><matrixInput name="b"/><p name="p">$a.defaultEntry|$b.defaultEntry</p>
+expect: { showsOf: [{ name: p, shows: "0|＿" }] }
+expectedFailures:
+    js:
+        ref: "#6023"
+        reason: "there is no such property"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0106 at "$a.defaultEntry"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.defaultEntry"'
+```
 
 ```yaml case
 name: the properties of a matrix input
@@ -1526,8 +1542,7 @@ expectedFailures:
 - **A prefill that follows a reference after a resize**: not stated. With
   `<matrixInput prefill="$x"/>` of a math input `x`, the JavaScript core follows `x` after a resize
   as before it; the cells core refuses a prefill written as a reference (#4936).
-- **`$mi.defaultEntry`**: not stated. The cells core gives the attribute; the JavaScript core has
-  no such property, an error at the reference.
+
 - **`padZeros` and `avoidScientificNotation`** on its value: not stated. With both
   and `prefill="0.0000000007"`, each core shows `0.0000000007000000000`.
 - **An entry in the one box of an input bound to a math that is no matrix or tuple**: not stated. With
