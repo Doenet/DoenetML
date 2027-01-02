@@ -491,6 +491,13 @@ fn plan_over(
             Wire::computed(OpSpec::Sym(SymKind::MathOnBlank), vec![list, blank, no])
         }
         Some(list) => list.into(),
+        // A sequence, whose items take no write (INTERACTION-1.7).
+        None if ctx.ref_elem_type(p) == Some(ComponentType::Sequence)
+            && let Some(items) = ctx.reference_entries(p) =>
+        {
+            let items = items.into_iter().map(Joined::Entry).collect();
+            joined_op(ctx, wiring, items, false)?
+        }
         None => Source::sym_expr(
             ctx.entry_math(&ListEntry::Ref(p))
                 .expect("a reference is math"),

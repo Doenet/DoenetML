@@ -942,20 +942,15 @@ impl Outlining<'_> {
             // An action's `target` is what it writes; an operator's
             // (`<indexOf target>`) is what it reads.
             let acts = el.component_type.def().triggers.is_some();
-            let attr = match d.attr_peek(el.node, "target") {
-                Some(a) if acts => Some(a),
-                Some(_) => None,
-                None if d.attr_peek(el.node, "list").is_some() => {
-                    d.attr_peek(el.node, "bindValueTo")
-                }
-                None => None,
-            };
-            attr.and_then(|a| rd.single_macro(a)).or_else(|| {
-                // A list input bound by its content, one reference
-                // (`<mathInput list>$l</mathInput>`), writes it as by
-                // `bindValueTo` (INTERACTION-1.7, #3610).
-                (acts_on_content(d, el.node)).then(|| one_content_macro(d, el.node))?
-            })
+            if let Some(a) = d.attr_peek(el.node, "target") {
+                return acts.then(|| rd.single_macro(a))?;
+            }
+            d.attr_peek(el.node, "list")?;
+            // A list input bound by its content, one reference
+            // (`<mathInput list>$l</mathInput>`), writes it, before its
+            // `bindValueTo` (INTERACTION-1.1, INTERACTION-1.7, #3610).
+            one_content_macro(d, el.node)
+                .or_else(|| rd.single_macro(d.attr_peek(el.node, "bindValueTo")?))
         }) {
             // A bare extend of a list passes the write to the list it
             // extends (#4106): that list is the one written, and the
@@ -1087,10 +1082,30 @@ impl Outlining<'_> {
         // which the value it is written over is to give.
         let was: Vec<_> = (members.iter()).map(|&(t, x)| self.uncap(t, x)).collect();
         let mut lists = Vec::new();
+        // The cases that hold what is a list of values already, which a write
+        // reaches as it can, or not at all.
+        let mut given = Vec::new();
         for &(t, x) in &members {
+            let before = lists.len();
             self.lists_written(t, x, depth + 1, &mut lists);
+            if let [at] = lists[before..]
+                && self.holds_given_list(at.0, at.1)
+            {
+                lists.truncate(before);
+                given.push(at);
+            }
         }
-        if self.write_whole_in_cases(at, &branches, &lists) {
+        if self.write_whole_in_cases(at, &branches, &lists, given.len()) {
+            let over = (lists.first())
+                .and_then(|&(t, x)| (self.outlined(t).elems[x.index()].component_type).over_value())
+                .unwrap_or(ComponentType::OverValueMathList);
+            for (t, x) in given {
+                self.uncap(t, x);
+                let ty = self.outlined(t).elems[x.index()].component_type;
+                if !crate::components::values::over_value::is_over_value(ty) {
+                    self.make_over_value(t, x, over);
+                }
+            }
             return Some(lists);
         }
         for (&(t, x), ty) in members.iter().zip(was) {
@@ -1114,14 +1129,38 @@ impl Outlining<'_> {
         (el.component_type, el.planned_as) = (ty, ty);
     }
 
+    /// Whether list `x` of template `t` is one again of what is a list of
+    /// values with no pieces of its own: a list input, or a sequence of
+    /// numbers, which no write reaches.
+    fn holds_given_list(&mut self, t: TemplateId, x: ElemId) -> bool {
+        let el = &self.outlined(t).elems[x.index()];
+        let (node, scope) = (el.node, el.name_scope);
+        if node == NodeId::NONE || el.extend.is_some() {
+            return false;
+        }
+        let Some(m) = self.one_reference_content(node) else {
+            return false;
+        };
+        let rd = Reader::new(self.dast, &self.settled);
+        let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+            return false;
+        };
+        let hops = self.ar.refs[p.index()].hops;
+        self.names_whole(p).is_some_and(|x| {
+            let t = self.rd().template_up(t, hops);
+            self.names_list_input(t, x) || self.sequence_of_numbers(t, x)
+        })
+    }
+
     /// Whether `lists`, what a write to a list each of `branches` of the
-    /// conditional `at` holds lands on, are one of each, each of which can be
-    /// written whole.
+    /// conditional `at` holds lands on, are one of each but the `given` that
+    /// hold a list of values of its own, each of which can be written whole.
     fn write_whole_in_cases(
         &self,
         (t, x): (TemplateId, ElemId),
         branches: &[TemplateId],
         lists: &[(TemplateId, ElemId)],
+        given: usize,
     ) -> bool {
         let over = |&(t, x): &(TemplateId, ElemId)| {
             let over = self.outlined(t).elems[x.index()]
@@ -1130,8 +1169,8 @@ impl Outlining<'_> {
             over.filter(|ty| !ty.lists_points() && self.whole_pieces(t, x).is_some())
         };
         let first = lists.first().and_then(over);
-        first.is_some()
-            && lists.len() == branches.len()
+        (first.is_some() || lists.is_empty() && given > 0)
+            && lists.len() + given == branches.len()
             && lists.iter().all(|l| over(l) == first)
             && !self.copied_from_options(branches)
             && self.read_as_lists_written_whole(t, x, lists)
@@ -2607,14 +2646,6 @@ impl Outlining<'_> {
             },
         }
     }
-}
-
-/// Whether `n` is a list input with no binding but its content: `list`
-/// on, no `bindValueTo` and no `prefill`.
-fn acts_on_content(d: &crate::dast::Dast, n: NodeId) -> bool {
-    d.attr_peek(n, "list").is_some()
-        && d.attr_peek(n, "bindValueTo").is_none()
-        && d.attr_peek(n, "prefill").is_none()
 }
 
 /// The one reference that is all of `n`'s content, a label or description

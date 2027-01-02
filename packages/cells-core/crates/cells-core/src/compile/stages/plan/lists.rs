@@ -1235,7 +1235,7 @@ impl<'a> Planning<'a> {
 
     /// Reference `p`, one [`Self::choice_entries`] counts, as the list its
     /// choice shows.
-    fn shown_list(&mut self, t: TemplateId, p: RefId) -> RefId {
+    pub(super) fn shown_list(&mut self, t: TemplateId, p: RefId) -> RefId {
         let mut plan = self.ar.refs[p.index()].clone();
         if let Some(&Step::Elem(_)) = plan.steps.last()
             && let Some((rt, x)) = self.choice_named(t, p)

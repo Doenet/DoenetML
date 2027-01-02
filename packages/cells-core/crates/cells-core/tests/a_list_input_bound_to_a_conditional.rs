@@ -1,0 +1,103 @@
+//! A list input bound to what a conditional shows is bound to its list while
+//! a case is shown, which takes what is typed whole, and has its own entry
+//! while none is (INTERACTION-1.1, INTERACTION-1.7, CHOICES-1.8, #5970).
+
+use cells_core::testing::test_utils::load;
+mod common;
+use common::{set, text, type_into};
+
+/// What `p` shows after the load, and after each step: a text typed, or
+/// whether the case is shown.
+fn steps(source: &str, shows: &str, steps: &[(&str, &str)]) {
+    let mut doc = load(source).unwrap();
+    assert_eq!(text(&doc, "p"), shows, "{source}");
+    for (step, shows) in steps {
+        match *step {
+            "show" => set(&mut doc, "c", "value", 1.0),
+            "hide" => set(&mut doc, "c", "value", 0.0),
+            typed => type_into(&mut doc, "i", typed),
+        };
+        assert_eq!(text(&doc, "p"), *shows, "{source} after {step}");
+    }
+}
+
+#[test]
+fn it_keeps_its_own_entry_while_no_case_is_shown() {
+    for (list, binding, infos) in [
+        ("math", r#">$cc</mathInput>"#, 0),
+        ("number", r#">$cc</mathInput>"#, 0),
+        ("math", r#" bindValueTo="$cc"/>"#, 1),
+        ("math", r#"><label>L</label>$cc</mathInput>"#, 0),
+    ] {
+        let source = format!(
+            r#"<booleanInput name="c"/><list name="l" type="{list}">1 2</list><conditionalContent name="cc" condition="$c">$l</conditionalContent><mathInput list name="i" prefill="7, 8"{binding}<p name="p">$i|$l</p>"#
+        );
+        let doc = load(&source).unwrap();
+        let told: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| !d.code.starts_with("doenet-a"))
+            .map(|d| (d.code, d.attribute.as_deref()))
+            .collect();
+        let info = ("doenet-i0055", Some("bindValueTo"));
+        assert_eq!(told, vec![info; infos], "{source}");
+        steps(
+            &source,
+            "7, 8|1, 2",
+            &[
+                ("3, 4, 5", "3, 4, 5|1, 2"),
+                ("show", "1, 2|1, 2"),
+                ("6, 7, 8", "6, 7, 8|6, 7, 8"),
+                ("hide", "3, 4, 5|6, 7, 8"),
+                ("2", "2|6, 7, 8"),
+                ("show", "6, 7, 8|6, 7, 8"),
+            ],
+        );
+    }
+}
+
+#[test]
+fn of_one_value_it_sees_a_list_of_one() {
+    for value in ["math", "number"] {
+        steps(
+            &format!(
+                r#"<booleanInput name="c"/><{value} name="l">1</{value}><conditionalContent name="cc" condition="$c">$l</conditionalContent><mathInput list name="i" prefill="7, 8">$cc</mathInput><p name="p">$i|$l</p>"#
+            ),
+            "7, 8|1",
+            &[
+                ("3, 4, 5", "3, 4, 5|1"),
+                ("show", "1|1"),
+                ("6", "6|6"),
+                ("6, 7", "6|6"),
+                ("hide", "3, 4, 5|6"),
+            ],
+        );
+    }
+}
+
+#[test]
+fn its_content_comes_before_its_prefill() {
+    steps(
+        r#"<list name="l" type="math">1 2</list><mathInput list name="i" prefill="7, 8">$l</mathInput><p name="p">$i|$l</p>"#,
+        "1, 2|1, 2",
+        &[("3, 4, 5", "3, 4, 5|3, 4, 5")],
+    );
+}
+
+/// A list of what a conditional shows passes an entry to the list its case
+/// names, whose own rule decides: a list input's takes any count, a
+/// sequence's snaps back (ACTIONS-1.4, CHOICES-1.8, #4273, #5180).
+#[test]
+fn a_list_of_a_conditional_passes_it_to_the_list_its_case_shows() {
+    let source = r#"<mathInput name="n" prefill="1"/><list name="m1" type="math">1 2</list><mathInput list name="mi" prefill="3, 4, 5"/><sequence name="s" length="2"/><conditionalContent name="cc"><case condition="$n=1">$m1</case><case condition="$n=2">$mi</case><case condition="$n=3">$s</case></conditionalContent><list name="w">$cc</list><mathInput list name="i">$w</mathInput><p name="p">$i|$w|$m1|$mi</p>"#;
+    let mut doc = load(source).unwrap();
+    let mut step = |n: f64, typed: &str, shows: &str| {
+        set(&mut doc, "n", "value", n);
+        type_into(&mut doc, "i", typed);
+        assert_eq!(text(&doc, "p"), shows, "case {n}, {typed}");
+    };
+    step(1.0, "5, 6, 7", "5, 6, 7|5, 6, 7|5, 6, 7|3, 4, 5");
+    step(2.0, "8", "8|8|5, 6, 7|8");
+    step(3.0, "9, 9, 9", "1, 2|1, 2|5, 6, 7|8");
+    step(3.0, "9, 9", "1, 2|1, 2|5, 6, 7|8");
+    step(4.0, "1", "||5, 6, 7|8");
+    step(1.0, "2", "2|2|2|8");
+}

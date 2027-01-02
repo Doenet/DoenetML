@@ -1966,6 +1966,22 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.choice(cid).may_show_none())
     }
 
+    /// The conditional this list input is written bound to, where it is
+    /// bound to the list of what that shows
+    /// ([`Dast::bound_to_cases`](crate::dast::Dast::bound_to_cases)).
+    pub(crate) fn bound_to_cases(&mut self) -> Option<RefId> {
+        let m = self.p.rd.dast.bound_to_cases(self.node())?;
+        let scope = self.elem().name_scope;
+        let p = (self.p.rd.plan_ref_naming(&mut self.p.ar, self.t, scope, m)).ok()?;
+        let p = self.p.shown_list(self.t, p);
+        // What it shows whole, not the list made in each case of that.
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if let Some(Step::Iface(_, path)) = plan.steps.last_mut() {
+            *path = Box::new([]);
+        }
+        Some(self.p.ar.push_ref(plan))
+    }
+
     /// The one of `texts`, a text for each case of the choice `whole` names,
     /// component `k` of template `at`, of the case it shows; while it shows
     /// none, what port `none` holds, or with none the empty text.

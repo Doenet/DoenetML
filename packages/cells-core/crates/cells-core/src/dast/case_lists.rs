@@ -231,7 +231,7 @@ impl Dast {
 
     /// Whether the tree has a `<conditionalContent>`.
     #[inline(never)]
-    fn has_conditional(&self) -> bool {
+    pub(super) fn has_conditional(&self) -> bool {
         self.elements().any(|n| self.str(n) == "conditionalContent")
     }
 
@@ -880,7 +880,7 @@ impl Dast {
 
     /// What element `n` stands for where it is a group of one component or
     /// one reference by name, and so on through those it holds (LISTS-2.4).
-    fn held_by_groups(&self, mut n: NodeId, named: &[(&str, NodeId)]) -> NodeId {
+    pub(super) fn held_by_groups(&self, mut n: NodeId, named: &[(&str, NodeId)]) -> NodeId {
         for _ in 0..64 {
             if !self.is_in(n, &["group"])
                 || self.copy_kind(n).is_some()
@@ -921,6 +921,12 @@ impl Dast {
     fn holds_values(&self, n: NodeId) -> bool {
         self.held_by_cases(n)
             .is_some_and(|held| (held.iter()).all(|h| matches!(h, Held::Nothing | Held::Value)))
+    }
+
+    /// Whether `x` is one value written there, or a reference to one by its
+    /// name.
+    pub(super) fn is_value(&self, x: NodeId, named: &[(&str, NodeId)]) -> bool {
+        self.is_in(x, VALUES) || self.value_named(x, named).is_some()
     }
 
     /// The tag of the value `x` is a reference to by its name, that of an

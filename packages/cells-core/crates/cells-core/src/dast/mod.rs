@@ -16,6 +16,7 @@ mod answer_values;
 mod attrs;
 mod award_strays;
 mod binary;
+mod bound_cases;
 mod case_lists;
 pub(crate) use case_lists::WholeCases;
 pub(crate) mod choice_cases;
@@ -330,6 +331,9 @@ struct Rare {
     /// The extends of a fraction input written as bound to it
     /// ([`Dast::write_fraction_input_extends`]), in node order.
     fraction_extends: Vec<NodeId>,
+    /// The list inputs bound to the list of what a conditional shows, each
+    /// with the reference to it ([`Dast::bind_to_lists_of_cases`]).
+    bound_cases: Vec<(NodeId, NodeId)>,
     /// The errors at the attributes taken out as [`Rejected::TypeMix`].
     mixed: Vec<crate::compile::diagnostics::Diagnostic>,
     /// The nodes such an attribute, or a condition made `false`, was

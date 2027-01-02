@@ -186,12 +186,10 @@ component! {
 /// core's `mathInputBoundToList`). So is any input bound to nothing or to a
 /// component in error, the error told at its cause (DIAGNOSTICS-2.5).
 fn unbind(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) -> bool {
-    let bound = attrs
-        .bindValueTo
-        .or(match (&attrs.children.value, &attrs.prefill) {
-            (ChildValue::Reference(p), None) => Some(*p),
-            _ => None,
-        });
+    let bound = attrs.bindValueTo.or(match attrs.children.value {
+        ChildValue::Reference(p) => Some(p),
+        _ => None,
+    });
     let Some(p) = bound else {
         return false;
     };
@@ -278,6 +276,140 @@ fn collection_items(
     )))
 }
 
+/// The math of a list input bound to what `p` names: the list of its
+/// entries, which typing writes as a whole (INTERACTION-1.7), entry by entry
+/// where the counts agree, and not at all where they don't. Bound to one
+/// value, it sees a list of one entry. Bound to a list over a value (its own
+/// pieces, another list input): that value, a list, which typing writes
+/// whole, any count (ACTIONS-1.4).
+fn list_binding(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Result<Wire> {
+    // One bound to a wrapper of one (a group of one, or a list whose only
+    // content is one list, `<list><list>1 2</list></list>`) is bound to what
+    // it holds (LISTS-2.4, #4106).
+    let p = ctx
+        .through_one(p)
+        // A list of one sequence or collect: a binding that can never write
+        // (INTERACTION-1.7, #3178). So a list of one repeat, whose iterations
+        // take an entry each.
+        .or_else(|| {
+            ctx.through_one_list(p, |ty| {
+                matches!(
+                    ty,
+                    ComponentType::Sequence
+                        | ComponentType::StructuralSequence
+                        | ComponentType::RepeatFor
+                ) || ty.repeats_sequence()
+                    || ty.gathers()
+            })
+        })
+        .unwrap_or(p);
+    // Another list input: its value, a list, written whole (#4324). Read
+    // off what is written, as a type read is recorded.
+    let over_list = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
+        ctx.ref_written_tag(p) == Some("mathInput")
+            && ctx
+                .ref_written_text(p, "list")
+                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+            || ctx
+                .reference_type(p)
+                .ok()
+                .flatten()
+                // A `<collect>`: the list of what it gathers, a value no
+                // write reaches, so typing snaps back with a warning (#3178).
+                .is_some_and(|ty| {
+                    crate::components::values::over_value::is_over_value(ty) || ty.gathers()
+                })
+    };
+    // A list of texts written whole: the list of the expressions its texts
+    // write, an entry its items as texts (REFERENCES-2.2, ACTIONS-1.4). One
+    // of booleans holds no numbers: the blank, with a warning (VALUES-1.4).
+    if let Ok(Some(ty)) = ctx.reference_type(p)
+        && (ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans))
+    {
+        return Ok(if ty.plays(Role::WrittenTexts) {
+            let text = wiring.hidden(Source::reference(p));
+            Source::computed(OpSpec::Sym(SymKind::TextListAsMath), vec![text]).into()
+        } else {
+            let message = ctx.boolean_as_number(p);
+            ctx.type_mix(Some(p), &message).into()
+        });
+    }
+    // A select of one is the list it picks, written whole where that is one
+    // written whole (CHOICES-1.8, ACTIONS-1.4).
+    let picked = ctx.one_pick_whole(p);
+    let p = picked.unwrap_or(p);
+    // So is the list of the places chosen in a choice input that selects
+    // several, `$ci.selectedIndices` (#3695); of one that selects one, it
+    // is bound to that place, a list of one entry.
+    let places = match ctx.ref_prop_name(p).as_deref() {
+        Some("selectedIndices") => ctx.names_capped(p),
+        _ => None,
+    };
+    let several = places.as_ref().is_some_and(|c| c.several);
+    let p = match places {
+        Some(places) if !places.several => ctx
+            .capped_items(p, places.entries.unwrap_or(1))
+            .and_then(|(_, items)| items.first().copied())
+            .unwrap_or(p),
+        _ => p,
+    };
+    if picked.is_some() || several || over_list(ctx, p) {
+        let bound = Source::reference(p);
+        let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
+            Source::Flow(Flow::MathHandle(id, Post::None)).into()
+        });
+        // With none chosen, a list of no places, as of no values.
+        if several {
+            let listed = wiring.hidden_wire(expr);
+            let empty = OpSpec::Sym(SymKind::EmptyIfMissing { text: false });
+            return Ok(Wire::computed(empty, vec![listed]));
+        }
+        return Ok(expr);
+    }
+    // A repeat of values, or a sequence of a live length: the list of its
+    // items, each of which an entry of as many as there are writes
+    // (INTERACTION-1.7).
+    if ctx.reference_entries(p).is_none()
+        && let Some(items) = collection_items(ctx, wiring, p)?
+    {
+        return Ok(items.into());
+    }
+    // A point's `xs`: its coordinates, the entries (#3610).
+    let entries = ctx
+        .reference_entries(p)
+        .or_else(|| {
+            ctx.list_part_refs(p)
+                .map(|v| v.into_iter().map(ListEntry::Ref).collect())
+        })
+        .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
+    // A `<sequence>` takes no entries from a list input bound to it
+    // whole, though each entry takes a write where `fixed="false"`:
+    // typing snaps back, with a warning at the binding, which can
+    // never write (INTERACTION-1.7, #3178).
+    let sequence = ctx.reference_type(p).ok().flatten() == Some(ComponentType::Sequence);
+    // A repeat of points: the list of them, as math reads it.
+    let whole = match entries[..] {
+        [ListEntry::Ref(q)]
+            if q == p
+                && (ctx.reads_as_list(p)
+                    || ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)) =>
+        {
+            ctx.operand_expr(&Source::reference(p))
+        }
+        _ => None,
+    };
+    use crate::components::values::list::{Joined, joined_op};
+    if let Some(whole) = whole {
+        let whole = Source::Flow(Flow::MathHandle(whole, Post::None));
+        joined_op(ctx, wiring, vec![Joined::Value(whole)], false)
+    } else if sequence {
+        let parts = entries.into_iter().map(Joined::Entry).collect();
+        joined_op(ctx, wiring, parts, false)
+    } else {
+        crate::components::values::list::entries_joined_op(ctx, wiring, &entries)
+    }
+}
+
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
@@ -291,9 +423,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_input(ctx, &mut at_times)?;
     // Its own while the conditional it is bound to shows no case, else the
     // math of what that shows (INTERACTION-1.1, #5970).
-    if let Some(p) = at_times {
-        let bound = bound_math(ctx, &mut wiring, p);
-        super::bind_at_times(ctx, &mut wiring, Props::PORTS.expr, p, bound);
+    if let Some((cases, p)) = at_times {
+        let bound = match Attrs::of(ctx.record()).list {
+            Some(Some(true)) => list_binding(ctx, &mut wiring, p)?,
+            _ => bound_math(ctx, &mut wiring, p),
+        };
+        super::bind_at_times(ctx, &mut wiring, Props::PORTS.expr, cases, bound);
     }
     // One of its own, or one an answer makes, which has no width written.
     if let Some(written) = Attrs::of(ctx.record()).minWidth {
@@ -346,7 +481,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// A `prefill="$n"` is not a binding: the expression starts as `$n`'s
 /// value when the input is first built. One bound to a conditional that at
 /// times shows nothing is planned as unbound, that conditional in `at_times`.
-fn plan_input(ctx: &mut PlanCtx<'_, '_>, at_times: &mut Option<RefId>) -> Result<ElemWiring> {
+fn plan_input(
+    ctx: &mut PlanCtx<'_, '_>,
+    at_times: &mut Option<(RefId, RefId)>,
+) -> Result<ElemWiring> {
     if let Some(error) = ctx.input_as_content() {
         return Err(error);
     }
@@ -366,17 +504,26 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>, at_times: &mut Option<RefId>) -> Result
     {
         attrs.parseScientificNotation = !is_false(&scientific);
     }
-    // A list input's entries are those of the case shown, and a case of
-    // what a math input can't hold is told of below.
-    let held = |ctx: &mut PlanCtx<'_, '_>, p| {
-        !ctx.names_booleans(p) && ctx.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::List)
-    };
+    let is_list = matches!(attrs.list, Some(Some(true)));
+    // A case of what a math input can't hold is told of below.
     let named = match attrs.children.value {
         ChildValue::Reference(p) => Some(p),
         _ => attrs.bindValueTo,
     };
-    if attrs.list != Some(Some(true)) && named.is_some_and(|p| held(ctx, p)) {
-        *at_times = super::bound_at_times(ctx, &mut attrs.children, &mut attrs.bindValueTo);
+    if is_list {
+        // Bound to the list of what a conditional shows.
+        if let (Some(p), Some(cases)) = (named, ctx.bound_to_cases())
+            && ctx.case_may_be_none(cases) == Some(true)
+        {
+            attrs.bindValueTo = None;
+            (attrs.children.value, attrs.children.references) = (ChildValue::Blank, 0);
+            *at_times = Some((cases, p));
+        }
+    } else if named.is_some_and(|p| {
+        !ctx.names_booleans(p) && ctx.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::List)
+    }) {
+        *at_times =
+            super::bound_at_times(ctx, &mut attrs.children, &mut attrs.bindValueTo).map(|p| (p, p));
     }
     // Its content comes before `bindValueTo` (INTERACTION-1.1, #3607).
     let has_content = !matches!(attrs.children.value, ChildValue::Blank);
@@ -483,116 +630,19 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>, at_times: &mut Option<RefId>) -> Result
     // that value, a list, which typing writes whole, any count (ACTIONS-1.4).
     // Bound by its content, one reference (`<mathInput list>$m</mathInput>`),
     // as by `bindValueTo` (INTERACTION-1.7).
-    let bound_by = attrs
-        .bindValueTo
-        .or(match (&attrs.children.value, &attrs.prefill) {
-            (ChildValue::Reference(p), None) => Some(*p),
-            _ => None,
-        });
-    // A list input bound to a wrapper of one (a group of one, or a list whose
-    // only content is one list, `<list><list>1 2</list></list>`) is bound to
-    // what it holds (LISTS-2.4, #4106).
-    let bound_by = match bound_by {
-        Some(p) if matches!(attrs.list, Some(Some(true))) => Some(
-            ctx.through_one(p)
-                // A list of one sequence or collect: a binding that can never
-                // write (INTERACTION-1.7, #3178). So a list of one repeat, whose
-                // iterations take an entry each.
-                .or_else(|| {
-                    ctx.through_one_list(p, |ty| {
-                        matches!(
-                            ty,
-                            ComponentType::Sequence
-                                | ComponentType::StructuralSequence
-                                | ComponentType::RepeatFor
-                        ) || ty.repeats_sequence()
-                            || ty.gathers()
-                    })
-                })
-                .unwrap_or(p),
-        ),
-        other => other,
-    };
-    // Another list input: its value, a list, written whole (#4324). Read
-    // off what is written, as a type read is recorded.
-    let over_list = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
-        ctx.ref_written_tag(p) == Some("mathInput")
-            && ctx
-                .ref_written_text(p, "list")
-                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
-            || ctx
-                .reference_type(p)
-                .ok()
-                .flatten()
-                // A `<collect>`: the list of what it gathers, a value no
-                // write reaches, so typing snaps back with a warning (#3178).
-                .is_some_and(|ty| {
-                    crate::components::values::over_value::is_over_value(ty) || ty.gathers()
-                })
-    };
-    // A list of texts written whole: the list of the expressions its texts
-    // write, an entry its items as texts (REFERENCES-2.2, ACTIONS-1.4). One
-    // of booleans holds no numbers: the blank, with a warning (VALUES-1.4).
-    if matches!(attrs.list, Some(Some(true)))
-        && let Some(p) = bound_by
-        && let Ok(Some(ty)) = ctx.reference_type(p)
-        && (ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans))
-    {
-        let expr = if ty.plays(Role::WrittenTexts) {
-            let text = wiring.hidden(Source::reference(p));
-            Source::computed(OpSpec::Sym(SymKind::TextListAsMath), vec![text])
-        } else {
-            let message = ctx.boolean_as_number(p);
-            ctx.type_mix(Some(p), &message)
-        };
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            expr.into(),
-            defaults,
-        );
-        return Ok(wiring);
-    }
-    // A select of one is the list it picks, written whole where that is one
-    // written whole (CHOICES-1.8, ACTIONS-1.4).
-    let picked = bound_by.and_then(|p| ctx.one_pick_whole(p));
-    let bound_by = picked.or(bound_by);
-    // So is the list of the places chosen in a choice input that selects
-    // several, `$ci.selectedIndices` (#3695); of one that selects one, it
-    // is bound to that place, a list of one entry.
-    let places = bound_by
-        .filter(|&p| ctx.ref_prop_name(p).as_deref() == Some("selectedIndices"))
-        .and_then(|p| Some((p, ctx.names_capped(p)?)));
-    let bound_by = match places {
-        Some((p, places)) if !places.several => ctx
-            .capped_items(p, places.entries.unwrap_or(1))
-            .and_then(|(_, items)| items.first().copied())
-            .or(bound_by),
-        _ => bound_by,
-    };
-    if matches!(attrs.list, Some(Some(true)))
-        && let Some(p) = bound_by
-        && (picked.is_some() || places.is_some_and(|(_, c)| c.several) || over_list(ctx, p))
-    {
-        let bound = Source::reference(p);
-        let mut expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
-            Source::Flow(Flow::MathHandle(id, Post::None)).into()
-        });
-        // With none chosen, a list of no places, as of no values.
-        if places.is_some_and(|(_, c)| c.several) {
-            let listed = wiring.hidden_wire(expr);
-            let empty = OpSpec::Sym(SymKind::EmptyIfMissing { text: false });
-            expr = Wire::computed(empty, vec![listed]);
-        }
+    let bound_by = attrs.bindValueTo.or(match attrs.children.value {
+        ChildValue::Reference(p) => Some(p),
+        _ => None,
+    });
+    if is_list && let Some(p) = bound_by {
+        let expr = list_binding(ctx, &mut wiring, p)?;
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
     // Its content math with references in it (`$x, $y`): the list of its
     // entries, each written through what it reads (INTERACTION-1.7, #3610).
-    if matches!(attrs.list, Some(Some(true)))
+    if is_list
         && attrs.bindValueTo.is_none()
-        && attrs.prefill.is_none()
         && attrs.children.references > 0
         && matches!(attrs.children.value, ChildValue::Math)
     {
@@ -600,63 +650,6 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>, at_times: &mut Option<RefId>) -> Result
         let pieces = ctx.list_pieces(&nodes)?;
         let entries = ctx.list_entries(pieces, f64::INFINITY)?;
         let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
-        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
-        return Ok(wiring);
-    }
-    // A repeat of values, or a sequence of a live length: the list of its
-    // items, each of which an entry of as many as there are writes
-    // (INTERACTION-1.7).
-    if matches!(attrs.list, Some(Some(true)))
-        && let Some(p) = bound_by
-        && ctx.reference_entries(p).is_none()
-        && let Some(items) = collection_items(ctx, &mut wiring, p)?
-    {
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            items.into(),
-            defaults,
-        );
-        return Ok(wiring);
-    }
-    if matches!(attrs.list, Some(Some(true)))
-        && let Some(p) = bound_by
-    {
-        // A point's `xs`: its coordinates, the entries (#3610).
-        let entries = ctx
-            .reference_entries(p)
-            .or_else(|| {
-                ctx.list_part_refs(p)
-                    .map(|v| v.into_iter().map(ListEntry::Ref).collect())
-            })
-            .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
-        // A `<sequence>` takes no entries from a list input bound to it
-        // whole, though each entry takes a write where `fixed="false"`:
-        // typing snaps back, with a warning at the binding, which can
-        // never write (INTERACTION-1.7, #3178).
-        let sequence = ctx.reference_type(p).ok().flatten() == Some(ComponentType::Sequence);
-        // A repeat of points: the list of them, as math reads it.
-        let whole = match entries[..] {
-            [ListEntry::Ref(q)]
-                if q == p
-                    && (ctx.reads_as_list(p)
-                        || ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)) =>
-            {
-                ctx.operand_expr(&Source::reference(p))
-            }
-            _ => None,
-        };
-        use crate::components::values::list::{Joined, joined_op};
-        let expr = if let Some(whole) = whole {
-            let whole = Source::Flow(Flow::MathHandle(whole, Post::None));
-            joined_op(ctx, &mut wiring, vec![Joined::Value(whole)], false)?
-        } else if sequence {
-            let parts = entries.into_iter().map(Joined::Entry).collect();
-            joined_op(ctx, &mut wiring, parts, false)?
-        } else {
-            crate::components::values::list::entries_joined_op(ctx, &mut wiring, &entries)?
-        };
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
@@ -896,7 +889,7 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>, at_times: &mut Option<RefId>) -> Result
     // A literal prefill a document reads (`$mi.prefill`) is one it may
     // write: followed until the reader enters a value (ADR 0012, amended).
     let followed = matches!(given, GivenId::Attr(..)) && crate::compile::name_read("prefill");
-    let tree = if text.is_empty() && matches!(attrs.list, Some(Some(true))) {
+    let tree = if text.is_empty() && is_list {
         // Nothing entered in a list input: a list of no items, as an entry
         // of nothing is (mathInput.list, #3250), not one blank.
         Some(crate::sym::Tree::Shape(crate::sym::Shape::List, Vec::new()))
@@ -953,8 +946,8 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>, at_times: &mut Option<RefId>) -> Result
                     return Err(error);
                 }
                 // Of a list input, a list of none (`mathInput.list`).
-                let none = matches!(attrs.list, Some(Some(true)))
-                    .then(|| crate::sym::Tree::Shape(crate::sym::Shape::List, Vec::new()));
+                let none =
+                    is_list.then(|| crate::sym::Tree::Shape(crate::sym::Shape::List, Vec::new()));
                 super::blank_on_bad_math(ctx, name, &opts, Err(error), none)?
             }
         }

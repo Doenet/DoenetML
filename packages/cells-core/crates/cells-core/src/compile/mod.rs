@@ -403,6 +403,7 @@ fn compile_listing(
 /// Writes in the source what the compile reads otherwise than as the author
 /// wrote it.
 fn write_as_compiled(dast: &mut Dast) {
+    dast.bind_to_lists_of_cases();
     if let Some(made) = dast.with_shown_items() {
         *dast = made;
     }
@@ -897,6 +898,10 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             let &[m] = dast.attr_children(a) else {
                 continue;
             };
+            // As the author wrote it.
+            let m = (dast.bound_to_cases(n))
+                .filter(|_| dast.attr_name(a) == "bindValueTo")
+                .unwrap_or(m);
             if dast.kind(m) != NodeKind::Macro || dast.macro_has_index(m) {
                 continue;
             }
