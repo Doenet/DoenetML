@@ -2337,7 +2337,7 @@ expectedFailures:
   collection reached through a branch or an item (`$cc.r.P`, `$o[1].t.T`) follows the same rule.
 - **Counts:** `numItems` is the one name for how many items a collection has. The older count
   names (`numComponents`, `numPoints`, `numVectors`, `numValues`, …) name nothing on a `<list>`,
-  and the error suggests `numItems`.
+  nor does `numIterates` on a `<functionIterates>`, and the error suggests `numItems`.
 
 A property of every item will be written as a slice, `$r[:].P`, if authors need it; that keeps a
 name or property after a collection free for the collection's own.

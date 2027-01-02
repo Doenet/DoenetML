@@ -194,7 +194,176 @@ references and typed components side by side are joined as written, a math's
 boolean's (`not <boolean>false</boolean>` is `true`). A reference that resolves only as the
 document is built (to a component written after the answer) is read once it resolves. An answer
 may have several awards; each is compared on its own, with its `credit` (answer.credit), and a shortcut
-award and a written one are the same.
+award and a written one are the same. In an answer with a `<choiceInput>` the response is the value of
+the choice chosen (REFERENCES-1.3): its math when every choice is one math, its text otherwise (TYPES-2.1). So the
+content is compared as a math or as a text: `<award>cat</award>` credits choosing `cat`, and where the choices are
+maths `<award>2x</award>` credits choosing `x+x`. With `selectMultiple` it is a list of them, in any
+order. Where the choices are all fixed and the content equals none of them, it can never earn credit: an error at load at the content
+(ANSWERS-1.3).
+
+```yaml case
+name: an award beside a choice input whose choices are all maths compares its content as a math
+principle: TYPES-2.1
+doenetML: |
+    <answer name="a"><choiceInput name="ci"><choice><math>x+x</math></choice><choice><math>x^2</math></choice></choiceInput><award>2x</award></answer>
+    <answer name="b"><choiceInput name="cj"><choice><m>x+x</m></choice><choice><m>x^2</m></choice></choiceInput><award><math>2x</math></award></answer>
+    <answer name="c"><choiceInput name="ck" selectMultiple><choice><math>x+x</math></choice><choice><math>y</math></choice><choice><math>x^2</math></choice></choiceInput><award><list>y 2x</list></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }] }
+steps:
+    - { do: choose, name: ci, index: 1, expect: {} }
+    - { do: choose, name: cj, index: 1, expect: {} }
+    - { do: choose, name: ck, index: [1, 2], expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 1 1" }] } }
+    - { do: choose, name: ci, index: 2, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0 1 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#6032"
+        reason: "an award's content beside a choice input is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<award>2x</award>"'
+            - 'after the load: unexpected error cells-unsupported at "<award><math>2x</math></award>"'
+            - 'after the load: unexpected error cells-unsupported at "<award><list>y 2x</list></award>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported at "<award>2x</award>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported at "<award><math>2x</math></award>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported at "<award><list>y 2x</list></award>"'
+            - 'after step 2 (choose): unexpected error cells-unsupported at "<award>2x</award>"'
+            - 'after step 2 (choose): unexpected error cells-unsupported at "<award><math>2x</math></award>"'
+            - 'after step 2 (choose): unexpected error cells-unsupported at "<award><list>y 2x</list></award>"'
+            - 'after step 3 (choose): unexpected error cells-unsupported at "<award>2x</award>"'
+            - 'after step 3 (choose): unexpected error cells-unsupported at "<award><math>2x</math></award>"'
+            - 'after step 3 (choose): unexpected error cells-unsupported at "<award><list>y 2x</list></award>"'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "<award>2x</award>"'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "<award><math>2x</math></award>"'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "<award><list>y 2x</list></award>"'
+            - 'after step 5 (submit): unexpected error cells-unsupported at "<award>2x</award>"'
+            - 'after step 5 (submit): unexpected error cells-unsupported at "<award><math>2x</math></award>"'
+            - 'after step 5 (submit): unexpected error cells-unsupported at "<award><list>y 2x</list></award>"'
+            - 'after step 6 (submit): p shows'
+            - 'after step 6 (submit): unexpected error cells-unsupported at "<award>2x</award>"'
+            - 'after step 6 (submit): unexpected error cells-unsupported at "<award><math>2x</math></award>"'
+            - 'after step 6 (submit): unexpected error cells-unsupported at "<award><list>y 2x</list></award>"'
+            - 'after step 7 (choose): unexpected error cells-unsupported at "<award>2x</award>"'
+            - 'after step 7 (choose): unexpected error cells-unsupported at "<award><math>2x</math></award>"'
+            - 'after step 7 (choose): unexpected error cells-unsupported at "<award><list>y 2x</list></award>"'
+            - 'after step 8 (submit): p shows'
+            - 'after step 8 (submit): unexpected error cells-unsupported at "<award>2x</award>"'
+            - 'after step 8 (submit): unexpected error cells-unsupported at "<award><math>2x</math></award>"'
+            - 'after step 8 (submit): unexpected error cells-unsupported at "<award><list>y 2x</list></award>"'
+    js:
+        ref: "#6032"
+        reason: "the award of plain text makes the submission fail"
+        fails:
+            - 'after step 4 (submit): Error: The core refused the action "submitAnswer": Cannot read properties of undefined (reading ''tree'')'
+```
+
+```yaml case
+name: an award whose content is the text of none of the fixed choices is an error at the content
+principle: ANSWERS-1.3
+doenetML: <answer name="a"><choiceInput name="ci"><choice>cat</choice><choice>dog</choice></choiceInput><award><text>cow</text></award><award credit="0.5"><text>dog</text></award></answer>
+expect:
+    shows: "[answer] ⟦⟧"
+    diagnostics:
+        - { level: error, marks: <text>cow</text> }
+expectedFailures:
+    cells:
+        ref: "#6032"
+        reason: "an award's content beside a choice input is refused"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<text>cow</text>"'
+            - 'after the load: unexpected error cells-unsupported at "<award><text>cow</text></award>"'
+            - 'after the load: unexpected error cells-unsupported at "<award credit=\"0.5\"><text>dog</text></award>"'
+    js:
+        ref: "#6032"
+        reason: "no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<text>cow</text>"'
+```
+
+```yaml case
+name: an award beside a choice input that takes several compares with the texts chosen, in any order
+principle: REFERENCES-1.3
+doenetML: |
+    <answer name="a"><choiceInput name="ci" selectMultiple><choice>cat</choice><choice>dog</choice><choice>cow</choice></choiceInput><award><list type="text">dog cat</list></award></answer>
+    <p name="p">$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: choose, name: ci, text: [cat], expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: choose, name: ci, text: [cat, dog], expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#6032"
+        reason: "an award's content beside a choice input is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<award><list type=\"text\">dog cat</list></award>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported at "<award><list type=\"text\">dog cat</list></award>"'
+            - 'after step 2 (submit): unexpected error cells-unsupported at "<award><list type=\"text\">dog cat</list></award>"'
+            - 'after step 3 (choose): unexpected error cells-unsupported at "<award><list type=\"text\">dog cat</list></award>"'
+            - 'after step 4 (submit): p shows'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "<award><list type=\"text\">dog cat</list></award>"'
+    js:
+        ref: "#6032"
+        reason: "the texts chosen don't equal the list"
+        fails:
+            - 'after step 4 (submit): p shows'
+```
+
+```yaml case
+name: an award beside a choice input compares its content with the text of the choice chosen
+principle: REFERENCES-1.3
+doenetML: |
+    <answer name="a"><choiceInput name="ci"><choice>cat</choice><choice>dog</choice></choiceInput><award>cat</award></answer>
+    <answer name="b"><choiceInput name="cj"><choice>cat</choice><choice>dog</choice></choiceInput><award><text>cat</text></award><award credit="0.5"><text>dog</text></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: choose, name: ci, text: cat, expect: {} }
+    - { do: choose, name: cj, text: dog, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0.5" }] } }
+    - { do: choose, name: ci, text: dog, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0 0.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#6032"
+        reason: "an award's content beside a choice input is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<award>cat</award>"'
+            - 'after the load: unexpected error cells-unsupported at "<award><text>cat</text></award>"'
+            - 'after the load: unexpected error cells-unsupported at "<award credit=\"0.5\"><text>dog</text></award>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported at "<award>cat</award>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported at "<award><text>cat</text></award>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported at "<award credit=\"0.5\"><text>dog</text></award>"'
+            - 'after step 2 (choose): unexpected error cells-unsupported at "<award>cat</award>"'
+            - 'after step 2 (choose): unexpected error cells-unsupported at "<award><text>cat</text></award>"'
+            - 'after step 2 (choose): unexpected error cells-unsupported at "<award credit=\"0.5\"><text>dog</text></award>"'
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<award>cat</award>"'
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<award><text>cat</text></award>"'
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<award credit=\"0.5\"><text>dog</text></award>"'
+            - 'after step 4 (submit): p shows'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "<award>cat</award>"'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "<award><text>cat</text></award>"'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "<award credit=\"0.5\"><text>dog</text></award>"'
+            - 'after step 5 (choose): unexpected error cells-unsupported at "<award>cat</award>"'
+            - 'after step 5 (choose): unexpected error cells-unsupported at "<award><text>cat</text></award>"'
+            - 'after step 5 (choose): unexpected error cells-unsupported at "<award credit=\"0.5\"><text>dog</text></award>"'
+            - 'after step 6 (submit): p shows'
+            - 'after step 6 (submit): unexpected error cells-unsupported at "<award>cat</award>"'
+            - 'after step 6 (submit): unexpected error cells-unsupported at "<award><text>cat</text></award>"'
+            - 'after step 6 (submit): unexpected error cells-unsupported at "<award credit=\"0.5\"><text>dog</text></award>"'
+    js:
+        ref: "#6032"
+        reason: "the award of plain text makes the submission fail"
+        fails:
+            - 'after step 3 (submit): Error: The core refused the action "submitAnswer": Cannot read properties of undefined (reading ''tree'')'
+```
 
 ```yaml case
 name: an award's text and references are one math
@@ -1187,7 +1356,7 @@ steps:
 ### answer.conditions: an award's `<when>` may be any condition on the responses
 
 **Statement.** An award whose condition is a `<when>` credits while the condition holds
-(ANSWERS-1.9), and the condition may be anything a `<boolean>` computes: an inequality, a chain of
+(ANSWERS-1.9), and the condition may be anything a `<boolean>` computes, as it computes it (ANSWERS-1.10): an inequality, a chain of
 them (`-1 <= $m <= 1`, `1 > $m >= -1`), `and`, `or` and `not` with brackets (`boolean.logic`),
 membership in a set written or typed (`$m ∈ $s`, ANSWERS-1.6), a function compared with a function,
 conditions on a point's coordinates, and conditions on values the document computes from the
@@ -7662,7 +7831,36 @@ steps:
 **Statement.** With `disableWrongChoices`, a choice submitted for less than full credit is disabled
 (`$c.disabled`) from that submission on, and can't be chosen again (choiceInput.choice-disabled);
 a choice whose credit isn't a number counts as 0. A choice submitted for full credit, and a
-submission with none chosen, disable nothing.
+submission with none chosen, disable nothing. With `selectMultiple` it disables nothing, since a wrong
+choice would be disabled while it is selected, and is a warning at it, as an attribute that does
+nothing as written (DIAGNOSTICS-2.8).
+
+```yaml case
+name: with selectMultiple, disableWrongChoices disables nothing, with a warning at it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <answer name="ans" selectMultiple disableWrongChoices><choice name="cA" credit="1">A</choice><choice name="cB">B</choice><choice name="cC" credit="1">C</choice></answer>
+    <p name="p">$cA.disabled $cB.disabled $cC.disabled</p>
+expect: { showsOf: [{ name: p, shows: "false false false" }], diagnostics: &d [{ level: warning, marks: disableWrongChoices }] }
+steps:
+    - { do: choose, name: ans, text: [A, B], expect: { diagnostics: *d } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "false false false" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#6033"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "disableWrongChoices"'
+            - 'after step 1 (choose): no warning at "disableWrongChoices"'
+            - 'after step 2 (submit): no warning at "disableWrongChoices"'
+    js:
+        ref: "#6033"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "disableWrongChoices"'
+            - 'after step 1 (choose): no warning at "disableWrongChoices"'
+            - 'after step 2 (submit): no warning at "disableWrongChoices"'
+```
 
 ```yaml case
 name: a choice submitted for less than full credit is disabled

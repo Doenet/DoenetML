@@ -40,7 +40,26 @@ a button shows its label.
 **Statement.** `newValue` is written to a math target as it evaluates, not simplified:
 `newValue="$x+1+2"` writes `x + 1 + 2`. With `simplify` (or `simplify="full"`) it is simplified
 first: `newValue="3$x"` makes `x` into `3 x`, and a second click makes it `9 x`.
-`simplify="numbers"` only combines the numbers: `$y+1+2` writes `y + 3`.
+`simplify="numbers"` only combines the numbers: `$y+1+2` writes `y + 3`. A fraction stays exact, as in
+a `<math simplify>`: `$n/4` with `n` 6 writes `3/2`, not 1.5.
+
+```yaml case
+name: with simplify a fraction stays exact
+doenetML: |
+    <setup><number name="n">6</number><number name="k">1</number><math name="m">1</math><math name="z">1</math></setup>
+    <updateValue name="u" target="$m" newValue="$n/4" simplify/><updateValue name="v" target="$z" newValue="($k+1)/3" simplify/><p name="p">$m $z</p>
+expect: { showsOf: [{ name: p, shows: "1 1" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "\\frac{3}{2} 1" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "\\frac{3}{2} \\frac{2}{3}" }] } }
+expectedFailures:
+    cells:
+        ref: "#6037"
+        reason: "the fraction is written as a decimal"
+        fails:
+            - 'after step 1 (click): p shows'
+            - 'after step 2 (click): p shows'
+```
 
 ```yaml case
 name: with simplify the new value is simplified before it is written

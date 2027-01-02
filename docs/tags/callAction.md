@@ -63,6 +63,159 @@ content is shown once it is opened. Children added to an extend are the extend's
 source's, as children written in it are: the source doesn't have them (REFERENCES-1.9). What
 children added to a `fixed` container get: INTERACTION-1.5.
 
+A `<callAction>` written in a repeat or a case may name, in the children it adds, a component of its own iteration
+or case. Each child added reads the component of the iteration its button was pressed in, and
+follows it as it changes. While that iteration or case isn't there, the child shows a blank for it, as
+any reference to it does (CHOICES-1.5, REPEATS-1.3), and its value again once it is back.
+
+```yaml case
+name: a copyWithState of a section whose button adds to a section in it adds to its own, and a reload keeps both
+principle: COPIES-1.1
+doenetML: |
+    <section name="s"><section name="g"><p>a</p></section><callAction name="ca" target="$g" actionName="addChildren"><p>!</p></callAction></section><section name="t" copyWithState="$s"/>
+expect: { showsOf: [{ name: s.g, shows: "a" }, { name: t.g, shows: "a" }] }
+steps:
+    - { do: click, name: s.ca, expect: { showsOf: [{ name: s.g, shows: "a !" }, { name: t.g, shows: "a" }] } }
+    - { do: click, name: t.ca, expect: { showsOf: [{ name: s.g, shows: "a !" }, { name: t.g, shows: "a !" }] } }
+    - { do: click, name: t.ca, expect: { showsOf: [{ name: s.g, shows: "a !" }, { name: t.g, shows: "a ! !" }] } }
+    - { do: reload, expect: { showsOf: [{ name: s.g, shows: "a !" }, { name: t.g, shows: "a ! !" }] } }
+```
+
+```yaml case
+name: children added by a button in a case read that case's component, and show a blank while the case isn't shown
+principle: CHOICES-1.5
+doenetML: |
+    <booleanInput name="b" prefill="true"/><conditionalContent condition="$b"><number name="n">7</number><callAction name="ca" target="$q" actionName="addChildren"><p>[$n]</p></callAction></conditionalContent>
+    <section name="q"><p>q</p></section>
+expect: { showsOf: [{ name: q, shows: "q" }] }
+steps:
+    - { do: click, name: ca, expect: { showsOf: [{ name: q, shows: "q [7]" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: q, shows: "q [＿]" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "q [7]" }] } }
+expectedFailures:
+    cells:
+        ref: "#6034"
+        reason: "the button is refused, with a warning"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+            - 'after step 1 (click): q shows'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+            - 'after step 2 (setBoolean): q shows'
+            - 'after step 2 (setBoolean): unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+            - 'after step 3 (setBoolean): q shows'
+            - 'after step 3 (setBoolean): unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+```
+
+```yaml case
+name: children added by a button in an iteration read that iteration's component, follow it, and show a blank while it isn't there
+principle: REPEATS-1.3
+doenetML: |
+    <mathInput name="k" prefill="2"/>
+    <repeatForSequence name="r" length="$k" valueName="v"><mathInput name="n" prefill="$v"/><callAction name="ca" target="$q" actionName="addChildren"><p>[$n]</p></callAction></repeatForSequence>
+    <section name="q"><p>q</p></section>
+expect: { showsOf: [{ name: q, shows: "q" }], diagnostics: &i [{ level: info, marks: 'length="$k"' }] }
+steps:
+    - { do: click, name: "r[2].ca", expect: { showsOf: [{ name: q, shows: "q [2]" }], diagnostics: *i } }
+    - { do: typeMath, name: "r[2].n", value: "x", expect: { showsOf: [{ name: q, shows: "q [x]" }], diagnostics: *i } }
+    - { do: typeMath, name: k, value: "1", expect: { showsOf: [{ name: q, shows: "q [＿]" }], diagnostics: *i } }
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: q, shows: "q [x]" }], diagnostics: *i } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "q [x]" }], diagnostics: *i } }
+expectedFailures:
+    cells:
+        ref: "#6034"
+        reason: "the button is refused, with a warning"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+            - 'after step 1 (click): q shows'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 2 (typeMath): unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+            - 'after step 3 (typeMath): q shows'
+            - 'after step 3 (typeMath): unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+            - 'after step 4 (typeMath): q shows'
+            - 'after step 4 (typeMath): unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+            - 'after step 5 (reload): q shows'
+            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"ca\" target=\"$q\" actionName=\"addChildren\"><p>[$n]</p></callAction>"'
+    js:
+        ref: "#6034"
+        reason: "the child shows a blank, with a warning that its reference names nothing"
+        fails:
+            - 'after the load: no info at "length=\"$k\""'
+            - 'after step 1 (click): q shows'
+            - 'after step 1 (click): no info at "length=\"$k\""'
+            - 'after step 1 (click): unexpected warning doenet-w0104 at "$n"'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 2 (typeMath): no info at "length=\"$k\""'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0104 at "$n"'
+            - 'after step 3 (typeMath): no info at "length=\"$k\""'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0104 at "$n"'
+            - 'after step 4 (typeMath): q shows'
+            - 'after step 4 (typeMath): no info at "length=\"$k\""'
+            - 'after step 4 (typeMath): unexpected warning doenet-w0104 at "$n"'
+            - 'after step 5 (reload): q shows'
+            - 'after step 5 (reload): no info at "length=\"$k\""'
+            - 'after step 5 (reload): unexpected warning doenet-w0104 at "$n"'
+```
+
+```yaml case
+name: with a target named by an index that changes, each click adds to the one it names then
+principle: ACTIONS-1.2
+doenetML: |
+    <mathInput name="k" prefill="1"/><repeat name="r" for="1 2" valueName="v"><section name="g"><p>s$v</p></section></repeat>
+    <callAction name="ca" target="$r[$k].g" actionName="addChildren"><p>new</p></callAction>
+expect: &l { showsOf: [{ name: "r[1].g", shows: "s1" }, { name: "r[2].g", shows: "s2" }], diagnostics: &i [{ level: info, marks: "$r[$k].g" }] }
+steps:
+    - { do: click, name: ca, expect: { showsOf: [{ name: "r[1].g", shows: "s1 new" }, { name: "r[2].g", shows: "s2" }], diagnostics: *i } }
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: "r[1].g", shows: "s1 new" }, { name: "r[2].g", shows: "s2" }], diagnostics: *i } }
+    - { do: click, name: ca, expect: { showsOf: [{ name: "r[1].g", shows: "s1 new" }, { name: "r[2].g", shows: "s2 new" }], diagnostics: *i } }
+    - { do: reload, expect: { showsOf: [{ name: "r[1].g", shows: "s1 new" }, { name: "r[2].g", shows: "s2 new" }], diagnostics: *i } }
+expectedFailures:
+    cells:
+        ref: "#6034"
+        reason: "the button adds nothing"
+        fails:
+            - 'after step 1 (click): r[1].g shows'
+            - 'after step 2 (typeMath): r[1].g shows'
+            - 'after step 3 (click): r[1].g shows'
+            - 'after step 3 (click): r[2].g shows'
+            - 'after step 4 (reload): r[1].g shows'
+            - 'after step 4 (reload): r[2].g shows'
+    js:
+        ref: "#6034"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "$r[$k].g"'
+            - 'after step 1 (click): no info at "$r[$k].g"'
+            - 'after step 2 (typeMath): no info at "$r[$k].g"'
+            - 'after step 3 (click): no info at "$r[$k].g"'
+            - 'after step 4 (reload): no info at "$r[$k].g"'
+```
+
+```yaml case
+name: children are added to a target in an iteration or a case, and are there when the case is shown again and after a reload
+principle: REFERENCES-1.9
+doenetML: |
+    <repeat name="r" for="1 2" valueName="v"><p name="l">$v</p><section name="g"><p>s$v</p></section></repeat><callAction name="ca" target="$r[2].g" actionName="addChildren"><p>new</p></callAction>
+    <booleanInput name="b" prefill="true"/><div name="d"><conditionalContent condition="$b"><section name="h"><p>k</p></section></conditionalContent></div><callAction name="cb" target="$h" actionName="addChildren"><p>more</p></callAction>
+expect: { showsOf: [{ name: "r[1].g", shows: "s1" }, { name: "r[2].g", shows: "s2" }, { name: d, shows: "k" }] }
+steps:
+    - { do: click, name: ca, expect: { showsOf: [{ name: "r[1].g", shows: "s1" }, { name: "r[2].g", shows: "s2 new" }] } }
+    - { do: click, name: cb, expect: { showsOf: [{ name: d, shows: "k more" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: d, shows: "" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: d, shows: "k more" }] } }
+    - { do: reload, expect: { showsOf: [{ name: "r[2].g", shows: "s2 new" }, { name: d, shows: "k more" }] } }
+expectedFailures:
+    cells:
+        ref: "#6034"
+        reason: "the button adds nothing"
+        fails:
+            - 'after step 1 (click): r[2].g shows'
+            - 'after step 2 (click): d shows'
+            - 'after step 4 (setBoolean): d shows'
+            - 'after step 5 (reload): r[2].g shows'
+            - 'after step 5 (reload): d shows'
+```
+
 ```yaml case
 name: a second addChildren with the same target keeps the forty children the first one added, and their values
 doenetML: |

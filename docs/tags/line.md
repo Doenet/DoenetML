@@ -1086,11 +1086,46 @@ points, the same whichever is first (a vertical line's is `Infinity`, never `-In
 line is written: through two points in either order, or as any equation of it, since a line has no
 direction); `equation`, an equation of the line; `xIntercept` and `yIntercept`; `coeff0`,
 `coeffVar1` and `coeffVar2`, the constant and the coefficients of the two variables of the equation
-written as `coeffVar1·x + coeffVar2·y + coeff0 = 0`; and `variables`. A line through two points has
+written as `coeffVar1·x + coeffVar2·y + coeff0 = 0`; and `variables`. A change to `$l.slope`
+(PROPERTIES-1.2) turns the line about its first point, which stays where it is, as changing a line
+segment's slope turns the segment. A line through two points has
 the equation `0 = A x + B y + C` (`0 = -3 x + 2 y - 1` through `(1,2)` and `(3,5)`). Whether a value
 worked out from numbers is written exactly or as a decimal is open (#4066), so the cases check
 values compared as math, and equations shown only where both are written the same. A line has no
 `value`.
+
+```yaml case
+name: a change to the slope turns the line about its first point
+principle: PROPERTIES-1.2
+doenetML: |
+    <graph><line name="l" through="(0,1) (1,3)"/><line name="k" through="(0,1)" slope="2"/></graph>
+    <p name="p">$l.slope $l.points</p><p name="q">$k.slope $k.points[1]</p>
+    <updateValue name="u" target="$l.slope" newValue="7"/><mathInput name="i" bindValueTo="$k.slope"/>
+expect: { showsOf: [{ name: p, shows: "2 (0, 1), (1, 3)" }, { name: q, shows: "2 (0, 1)" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "7 (0, 1), (1, 8)" }] } }
+    - { do: typeMath, name: i, value: "-3", expect: { showsOf: [{ name: q, shows: "-3 (0, 1)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "7 (0, 1), (1, 8)" }, { name: q, shows: "-3 (0, 1)" }] } }
+expectedFailures:
+    cells:
+        ref: "#6040"
+        reason: "an input bound to the slope of a line written with a slope is refused, with a warning"
+        fails:
+            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"i\" bindValueTo=\"$k.slope\"/>"'
+            - 'after step 1 (click): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"i\" bindValueTo=\"$k.slope\"/>"'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"i\" bindValueTo=\"$k.slope\"/>"'
+            - 'after step 3 (reload): q shows'
+            - 'after step 3 (reload): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"i\" bindValueTo=\"$k.slope\"/>"'
+    js:
+        ref: "#6040"
+        reason: "a line's slope takes no change"
+        fails:
+            - 'after step 1 (click): p shows'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 3 (reload): p shows'
+            - 'after step 3 (reload): q shows'
+```
 
 ```yaml case
 # Pinning: no principle decides which of a line's equations is its `equation` when it is written

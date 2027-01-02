@@ -2280,6 +2280,45 @@ graphical object in a container of style 0 takes the style around that container
 **Cases.**
 
 ```yaml case
+name: a section's displayDigits from an input is followed, and while the input is empty the section around it decides
+doenetML: |
+    <mathInput name="d" prefill="5"/>
+    <section displayDigits="2"><section displayDigits="$d"><p name="p"><number name="n">1.23456789</number> <text>$n</text></p></section></section>
+expect: { showsOf: [{ name: p, shows: "1.2346 1.2346" }], diagnostics: &i [{ level: info, marks: 'displayDigits="$d"' }] }
+steps:
+    - { do: typeMath, name: d, value: "3", expect: { showsOf: [{ name: p, shows: "1.23 1.23" }], diagnostics: *i } }
+    - { do: typeMath, name: d, value: "", expect: { showsOf: [{ name: p, shows: "1.2 1.2" }], diagnostics: *i } }
+expectedFailures:
+    cells:
+        ref: "#3214"
+        reason: "a section's displayDigits takes no reference"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "displayDigits=\"$d\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "displayDigits=\"$d\""'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): no info at "displayDigits=\"$d\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "displayDigits=\"$d\""'
+            - 'after step 2 (typeMath): no info at "displayDigits=\"$d\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "displayDigits=\"$d\""'
+    js:
+        ref: "#3214"
+        reason: "a section has no displayDigits"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "displayDigits=\"$d\""'
+            - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"2\""'
+            - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"$d\""'
+            - 'after step 1 (typeMath): no info at "displayDigits=\"$d\""'
+            - 'after step 1 (typeMath): unexpected error doenet-e0004 at "displayDigits=\"2\""'
+            - 'after step 1 (typeMath): unexpected error doenet-e0004 at "displayDigits=\"$d\""'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): no info at "displayDigits=\"$d\""'
+            - 'after step 2 (typeMath): unexpected error doenet-e0004 at "displayDigits=\"2\""'
+            - 'after step 2 (typeMath): unexpected error doenet-e0004 at "displayDigits=\"$d\""'
+```
+
+```yaml case
 name: a fixed graph fixes its points; a point opts out
 doenetML: <graph fixed><point name="P">(1,2)</point><point name="Q" fixed="false">(3,4)</point></graph><p>$P $Q</p>
 expect: { shows: "[graph] (1,2) (3,4)" }

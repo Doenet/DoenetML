@@ -35,6 +35,9 @@ their cases; a statement here names the principle:
 - a diagnostic's level follows where its condition comes from: what the author wrote, or a value
   that can change (DIAGNOSTICS-2.2).
 
+A `<when>` is a `<boolean>` (ANSWERS-1.10), so each statement here but boolean.change holds of a `<when>`
+too, and its cases are run with a `<when>` as well.
+
 Open, and stated nowhere here: what a number is beyond the clear cases, and so what a comparison of
 complex numbers gives (#3501). `NaN` equals nothing (boolean.compare).
 
@@ -1278,7 +1281,31 @@ expectedFailures:
 ### boolean.sign-errors: `numSignErrorsMatched` forgives that many sign errors
 
 **Statement.** With `numSignErrorsMatched`, two maths match when they differ only by at most that
-many signs: `x-y = y-x` holds with `1`.
+many signs: `x-y = y-x` holds with `1`, and so does `x-y = x-y`, which differ by none.
+
+```yaml case
+name: with numSignErrorsMatched, maths that differ by no sign are equal too, in an answer as well
+doenetML: |
+    <p name="p"><boolean numSignErrorsMatched="1">a-b = a-b</boolean> <boolean numSignErrorsMatched="2">a-b = b-a</boolean> <boolean numSignErrorsMatched="1">a-b = a-2b</boolean></p>
+    <answer name="a" numSignErrorsMatched="1"><award>a-b</award></answer><p name="q">$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "true true false" }, { name: q, shows: "0" }] }
+steps:
+    - { do: typeMath, name: a, value: a-b, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#6036"
+        reason: "exactly that many sign errors are asked for"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 2 (submit): q shows'
+    js:
+        ref: "#6036"
+        reason: "exactly that many sign errors are asked for"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 2 (submit): q shows'
+```
 
 ```yaml case
 name: numSignErrorsMatched forgives a sign error

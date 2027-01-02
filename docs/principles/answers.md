@@ -4554,6 +4554,101 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }] } }
 ```
 
+### ANSWERS-1.10: a `<when>` is a `<boolean>`
+
+**Rule.** A `<when>` does what a `<boolean>` with the same content and the same settings does: it
+reads its content the same way, compares it the same way, has the same value at every moment, and
+gives the same diagnostics, at the `<when>` where the `<boolean>`'s are at the `<boolean>`. So an
+author can try a condition in a `<boolean>`, see whether it is `true`, and move it into an award
+unchanged. Whatever is stated of a `<boolean>`'s content or settings, here or in the `<boolean>`
+spec, holds of a `<when>` without being said again, and a comparison or a setting added to one is
+added to both.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<boolean>$a = $b</boolean>` and `<when>$a = $b</when>` | the same value, whatever `a` and `b` hold: maths, numbers, texts, booleans, points, lists, sets |
+| `<boolean>$m, $n = 1, 2</boolean>` and `<when>$m, $n = 1, 2</when>` | an error at each, saying to write a `<list>` (boolean.lists) |
+| `<boolean symbolicEquality>$m = 2x</boolean>` and `<when symbolicEquality>$m = 2x</when>` | the same comparison as written |
+
+**Exceptions.** Only these, each because a `<when>` is an award's condition:
+- **Partial credit:** a `<when>` has `matchPartial` and `fractionSatisfied`, which a `<boolean>`
+  doesn't (answer.match-partial). They change no value: a `<when>` is true only when the whole
+  condition holds.
+- **Settings:** a `<when>` takes the comparison settings written on its award, its answer or a
+  `<when>` around it, where it writes none (answer.compare-settings). A `<boolean>` has only those
+  written on it, in a `<when>` too.
+- **Shown:** a `<when>` draws nothing where it is written. `$w` shows its value.
+- **Changed:** a `<when>` takes no change, from an input, an `<updateValue>` or anything else: a
+  condition is met, not set. A `<boolean>` takes one (boolean.change).
+
+What an award does with its condition isn't the `<when>`'s: an answer with nothing entered earns no
+credit though the condition is true (ANSWERS-1.9), and credit waits for a submission (ANSWERS-1.1).
+
+**Related.** ANSWERS-1.1, ANSWERS-1.9, VALUES-1.3, VALUES-1.4.
+
+**Status.** Known violations: #6031 (the cells core: texts written side by side in a `<when>` aren't one
+text, and two diagnostics differ; the JavaScript core: no warning at a setting that does nothing).
+
+**Cases.** Every case of the `<boolean>` spec ([boolean.md](../tags/boolean.md)) is also run with a
+`<when>` for each `<boolean>`, and must give the same results, except those about a change
+(`packages/doenetml-worker-javascript/src/test/principles/whenCases.test.ts`). So a case of what a
+condition computes is written there, for a `<boolean>`; the cases here are of the exceptions.
+
+```yaml case
+name: a when with matchPartial is true only when its whole condition holds, as a boolean is, and fractionSatisfied says how much of it does
+principle: answer.match-partial
+doenetML: |
+    <mathInput name="i" prefill="1"/><mathInput name="j"/>
+    <answer name="a"><award><when name="w" matchPartial>$i=1 and $j=2</when></award></answer>
+    <p name="p"><boolean>$i=1 and $j=2</boolean> $w $w.fractionSatisfied</p>
+expect: { showsOf: [{ name: p, shows: "false false 0.5" }] }
+steps:
+    - { do: typeMath, name: j, value: "2", expect: { showsOf: [{ name: p, shows: "true true 1" }] } }
+```
+
+```yaml case
+name: a when takes the answer's comparison setting unless it writes its own, and a boolean in it doesn't take it
+principle: answer.compare-settings
+doenetML: |
+    <setup><math name="m">2x</math></setup>
+    <answer symbolicEquality>
+      <award><when name="w">$m = x+x</when></award>
+      <award><when name="v"><boolean>$m = x+x</boolean></when></award>
+      <award><when name="u" symbolicEquality="false">$m = x+x</when></award>
+    </answer>
+    <p name="p">$w $v $u</p>
+expect: { showsOf: [{ name: p, shows: "false true true" }] }
+```
+
+```yaml case
+name: a when takes no change, from an input or an updateValue, where a boolean does
+principle: [INTERACTION-1.1, ACTIONS-1.2]
+doenetML: |
+    <setup><boolean name="b">false</boolean><answer><award><when name="w">false</when></award></answer></setup>
+    <booleanInput name="bi" bindValueTo="$b"/><booleanInput name="wi" bindValueTo="$w"/><updateValue target="$w" newValue="true"/>
+    <p name="p">$b $w</p>
+expect:
+    showsOf: [{ name: p, shows: "false false" }]
+    diagnostics: &d
+        - { level: warning, marks: '<booleanInput name="wi" bindValueTo="$w"/>' }
+        - { level: error, marks: '<updateValue target="$w" newValue="true"/>' }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "true false" }], diagnostics: *d } }
+    - { do: setBoolean, name: wi, value: true, expect: { showsOf: [{ name: p, shows: "true false" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178, #4120"
+        reason: "no warning at the input, and no error at the updateValue"
+        fails:
+            - 'after the load: no warning at "<booleanInput name=\"wi\" bindValueTo=\"$w\"/>"'
+            - 'after the load: no error at "<updateValue target=\"$w\" newValue=\"true\"/>"'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"wi\" bindValueTo=\"$w\"/>"'
+            - 'after step 1 (setBoolean): no error at "<updateValue target=\"$w\" newValue=\"true\"/>"'
+            - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"wi\" bindValueTo=\"$w\"/>"'
+            - 'after step 2 (setBoolean): no error at "<updateValue target=\"$w\" newValue=\"true\"/>"'
+```
+
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
 
 **Rule.** An answer with no input of its own records, as its responses, the references in its

@@ -7818,7 +7818,7 @@ only says how bare text becomes options.
 
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
-**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #5613 (the cells core:
+**Status.** Known violations: #6039 (the cells core: a text that reads a selection changes what a collect gives), #2674 (`$cc.numItems` is a warning and a blank), #5613 (the cells core:
 `numItems` of a one-pick select that shows a list is an error; the JavaScript core: where only some
 options hold one, the warning is only in the variants that pick another), #5628 (the cells
 core: a reference to a conditional of written text has no value), #5217 (the cells core: an input
@@ -7830,6 +7830,26 @@ one has no `text`, `latex` or `math`), #5687 (the cells core: one number selecte
 `value` or `text`).
 
 **Cases.**
+
+```yaml case
+name: what reads a select or a conditionalContent changes neither what the page shows nor what a text or a collect reads from it
+doenetML: |
+    <booleanInput name="b"/>
+    <p name="p"><select name="s"><option><math>1</math> and <text>two</text></option></select>|<conditionalContent name="c" condition="$b"><text>hi</text></conditionalContent></p>
+    <p name="q"><text>$s</text>|<text>$c</text></p><p name="r"><collect componentType="text" from="$p"/></p>
+expect: { showsOf: [{ name: p, shows: "1 and two|" }, { name: q, shows: "1 and two|" }, { name: r, shows: "two" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1 and two|hi" }, { name: q, shows: "1 and two|hi" }, { name: r, shows: "two, hi" }] } }
+expectedFailures:
+    cells:
+        ref: "#6039"
+        reason: "with a text that reads each, the select's text is lost and the collect misses it"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: showsOf r: no element is drawn for it (it is in a <setup>, hidden or inside something hidden, or it draws only its children, as a <group> does), so it shows'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): r shows'
+```
 
 ```yaml case
 name: an index after a conditional reaches into what it shows
