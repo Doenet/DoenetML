@@ -740,7 +740,7 @@ impl Copier<'_> {
         }
         let as_text = self.b.intern(AS_TEXT);
         for &m in &kept.texts {
-            self.b.lengthen_path(m, &[as_text]);
+            self.b.lengthen_path(m, as_text);
         }
         // While no case is shown, its text is empty, as what it shows is.
         let of = kept.choice;

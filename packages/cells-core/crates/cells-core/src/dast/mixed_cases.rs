@@ -46,10 +46,9 @@ impl Dast {
                     "conditionalContent" => self.case_bodies(n),
                     _ => return None,
                 };
-                let several =
-                    (self.attrs(n)).any(|a| self.attr_name(a).eq_ignore_ascii_case("numToSelect"));
-                let text_alone =
-                    self.str(n) == "select" && !several && self.are_text_alone(&bodies);
+                let text_alone = self.str(n) == "select"
+                    && !self.picks_several(n)
+                    && self.are_text_alone(&bodies);
                 (text_alone || bodies.iter().any(|&b| self.is_mixed(b))).then_some(())?;
                 let name = self.written_name(n)?;
                 Some(Mixed {
@@ -176,14 +175,10 @@ impl Dast {
                 let in_a_value = std::iter::successors(bodies.first().copied(), up)
                     .any(|n| (self.reads_as_value(n, None, self.children(n))).is_some());
                 // A text reads the text of each, unless its value is that.
-                // Of several picks, all at once.
-                let several = (self.attrs(f.at))
-                    .any(|a| self.attr_name(a).eq_ignore_ascii_case("numToSelect"));
-                let texts = match tag {
-                    Some("text") => Vec::new(),
-                    _ if several => Vec::new(),
-                    _ => f.texts,
-                };
+                // Of several picks, one by its index (`$c[1]`).
+                let several = self.picks_several(f.at);
+                let mut texts = f.texts;
+                texts.retain(|&m| tag != Some("text") && (!several || self.macro_has_index(m)));
                 (!(in_a_value && f.text_alone)).then_some(())?;
                 let cases = match (in_a_value, tag) {
                     (false, tag) => MathCases::Kept(Kept {
@@ -233,6 +228,16 @@ impl Dast {
             .filter(|&k| !self.shows_nothing(k))
             .map(|k| self.is_tag(k, "option").then(|| self.case_body(k)))
             .collect()
+    }
+
+    /// Whether select `n` may pick more than one option.
+    fn picks_several(&self, n: NodeId) -> bool {
+        (self.attrs(n))
+            .filter(|&a| self.attr_name(a).eq_ignore_ascii_case("numToSelect"))
+            .any(|a| {
+                !matches!(self.attr_children(a), &[k]
+                    if self.kind(k) == NodeKind::Text && self.str(k).trim() == "1")
+            })
     }
 
     /// Whether each of `bodies` holds text and nothing else.

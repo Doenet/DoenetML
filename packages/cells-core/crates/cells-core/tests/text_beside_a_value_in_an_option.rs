@@ -202,3 +202,22 @@ fn one_named_through_what_holds_it_is_read_whole() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "3 + 2|5|1 + 3 + 3");
 }
+
+/// Of a select that says how many it picks, a pick is read so too.
+#[test]
+fn a_text_and_a_math_each_read_a_pick_of_a_number_to_select() {
+    let mixed = "3+<number>4</number>";
+    for (option, count, pick) in [
+        ("3+4", 1, "$d"),
+        (mixed, 1, "$d"),
+        (mixed, 2, "$d[1]"),
+        (mixed, 2, "$d[2]"),
+    ] {
+        let doc = load(&format!(
+            r#"<select name="d" numToSelect="{count}" withReplacement><option>{option}</option></select><p name="p"><text>{pick}</text>|<math>{pick}</math></p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "3+4|3 + 4", "{option} {count} {pick}");
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    }
+}

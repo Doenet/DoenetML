@@ -2649,18 +2649,21 @@ impl DastWriter {
         id
     }
 
-    /// Writes `names` after the names of macro `n`'s path, which has no
-    /// index.
-    pub(crate) fn lengthen_path(&mut self, n: NodeId, names: &[StrId]) {
+    /// Writes `name` after the names of macro `n`'s path, each of which
+    /// keeps its indices.
+    pub(crate) fn lengthen_path(&mut self, n: NodeId, name: StrId) {
         let d = &mut self.dast;
         let (s, c) = (d.a_start[n.index()] as usize, d.a_count[n.index()] as usize);
-        let path: Vec<_> = (d.path[s..s + c].iter().chain(names))
-            .map(|&name| (name, Vec::new()))
-            .collect();
-        let longer = self.macro_(path);
-        let d = &mut self.dast;
-        d.a_start[n.index()] = d.a_start[longer.index()];
-        d.a_count[n.index()] = d.a_count[longer.index()];
+        d.a_start[n.index()] = d.path.len() as u32;
+        d.a_count[n.index()] = c as u32 + 1;
+        for k in s..s + c {
+            d.path.push(d.path[k]);
+            d.path_i_start.push(d.path_i_start[k]);
+            d.path_i_count.push(d.path_i_count[k]);
+        }
+        d.path.push(name);
+        d.path_i_start.push(d.idx_c_start.len() as u32);
+        d.path_i_count.push(0);
     }
 
     /// A writer that goes on writing `dast`: its nodes and strings after
