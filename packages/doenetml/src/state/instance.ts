@@ -7,6 +7,7 @@ import type { DiagnosticFormatter } from "@doenet/i18n";
 import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import type { HostSettings } from "../host";
 import { defaultHost, flushPendingStateReport } from "../host";
+import type { HandshakeBudget } from "./boot";
 
 /** The cells core's worker, wrapped in Comlink. */
 export type CoreWorker = Comlink.Remote<DoenetCoreWorker>;
@@ -29,6 +30,12 @@ export type DoenetInstance = {
     styleOverrides?: ReaderStyleOverrides | null;
     /** The core's worker, once a load has started one (`_loadWorker`). */
     worker?: CoreWorker;
+    /** Whether `worker` is still to be given the wasm the page compiles
+     * (`_loadWorker`). */
+    workerWantsWasm?: boolean;
+    /** The budget of the handshake running now: what downloads for it is
+     * waited for outside it (`../boot`). */
+    handshakeBudget?: HandshakeBudget;
     /** Ends the worker's core, and its thread unless other documents share
      * it; `suspectWedge` when the core stopped answering. None for a worker
      * this did not start. */

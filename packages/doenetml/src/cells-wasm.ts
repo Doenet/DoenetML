@@ -6,6 +6,7 @@
  * entry of its own (no imports), not the worker's bundle.
  */
 import { compileCellsWasm } from "@doenet/doenetml-worker/sharedCellsWasm.js";
+import type { HandshakeBudget } from "./state/boot";
 
 export { compileCellsWasm };
 
@@ -122,36 +123,26 @@ export async function compilePageCellsWasm(
     }
 }
 
-/** How long a document waits for the page's compiled wasm before its worker
- * goes on to fetch its own. */
-export const SHARE_WASM_TIMEOUT_MS = 10_000;
-
 /**
  * Give `worker` the cells core's wasm compiled in the page from `wasmUrl`,
  * before its core is first instantiated. Resolves `true` when the worker took
  * it. Anything else (no URL, no `setWasmModule`, a fetch or compile that
- * fails or takes longer than `timeoutMs`, a worker that already instantiated
- * its own) resolves `false`, and the worker fetches the wasm beside itself,
- * as before. Never rejects.
+ * fails, a worker that already instantiated its own) resolves `false`, and
+ * the worker fetches the wasm beside itself, as before. Never rejects.
+ * `whileDownloading` is the handshake's, which has a limit of its own for
+ * the download; the worker's answer counts in the handshake's budget.
  */
 export async function shareCompiledWasm(
     // The document's worker through Comlink, whose type for an optional
     // method isn't a plain function; called as one.
     worker: { setWasmModule?: unknown },
     wasmUrl: string | null,
-    timeoutMs = SHARE_WASM_TIMEOUT_MS,
+    whileDownloading: HandshakeBudget["whileDownloading"] = (d) => d,
 ): Promise<boolean> {
     if (!wasmUrl || typeof worker.setWasmModule !== "function") return false;
     if (typeof WebAssembly === "undefined") return false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-        const module = await Promise.race([
-            compilePageCellsWasm(wasmUrl),
-            new Promise<null>((resolve) => {
-                timer = setTimeout(() => resolve(null), timeoutMs);
-            }),
-        ]);
-        if (module === null) return false;
+        const module = await whileDownloading(compilePageCellsWasm(wasmUrl));
         const setWasmModule = worker.setWasmModule as (
             module: WebAssembly.Module,
         ) => Promise<boolean> | boolean;
@@ -160,7 +151,5 @@ export async function shareCompiledWasm(
         return (await Reflect.apply(setWasmModule, worker, [module])) === true;
     } catch {
         return false;
-    } finally {
-        clearTimeout(timer);
     }
 }

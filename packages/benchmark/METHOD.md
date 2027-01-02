@@ -527,8 +527,9 @@ build of 2026-12-24, so that nobody retries them:
   renderers' chunk until after the wasm: +0.1 s.
 - Content-hashed file names for the cells worker and wasm
   (`cells_wasm_bg-<hash>.wasm`): +2.5 s on Slow 4G cold. Past
-  `SHARE_WASM_TIMEOUT_MS` the worker fetches its own wasm by its fixed
-  name beside itself, a second URL and a second download; the standalone
+  a limit of 10 s (since removed, #6009) the worker fetched its own wasm by
+  its fixed name beside itself, a second URL and a second download; the
+  standalone
   uses a hashed directory instead, `doenetml-worker/<hash>/`, where the
   two URLs are one.
 - MathJax served with the standalone (`mathjax@4.1.3` and its font

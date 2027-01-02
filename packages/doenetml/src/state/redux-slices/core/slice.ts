@@ -35,6 +35,9 @@ export interface CoreState {
      * saved the work.
      */
     savedStateRefused: SavedStateRefused | null;
+    /** Whether a file the core needs is taking a while to download: the
+     * page says so, rather than stay blank (#6009). */
+    stillLoading: boolean;
 }
 
 // Define the initial state using that type
@@ -44,6 +47,7 @@ const initialState: CoreState = {
     loadError: null,
     loadErrorKind: null,
     savedStateRefused: null,
+    stillLoading: false,
 };
 
 const coreSlice = createSlice({
@@ -67,6 +71,9 @@ const coreSlice = createSlice({
         _setMissingFileError: (state, action: PayloadAction<string>) => {
             state.loadError = action.payload;
             state.loadErrorKind = "file";
+        },
+        _setStillLoading: (state, action: PayloadAction<boolean>) => {
+            state.stillLoading = action.payload;
         },
         _setSavedStateRefused: (
             state,

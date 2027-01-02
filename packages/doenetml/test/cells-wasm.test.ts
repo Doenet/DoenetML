@@ -81,7 +81,7 @@ describe("the page's compiled cells wasm", () => {
                 "https://cdn.example/d/x.wasm",
             ),
         ).toBe(false);
-        // A fetch that fails, and one that never answers.
+        // A fetch that fails, and a download the handshake gave up on.
         fetchMock.mockRejectedValueOnce(new TypeError("offline"));
         expect(
             await shareCompiledWasm(
@@ -89,12 +89,13 @@ describe("the page's compiled cells wasm", () => {
                 "https://cdn.example/e/x.wasm",
             ),
         ).toBe(false);
-        fetchMock.mockReturnValueOnce(new Promise(() => {}));
         expect(
             await shareCompiledWasm(
                 { setWasmModule },
                 "https://cdn.example/f/x.wasm",
-                20,
+                async () => {
+                    throw Error("took too long");
+                },
             ),
         ).toBe(false);
         // A worker whose call fails.

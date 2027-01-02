@@ -267,26 +267,33 @@ function keepClock(
 export const coreThunks = {
     /**
      * Create the document's instance of the DoenetCore webworker, unless it
-     * has one. No initialization is done.
+     * has one, and give it its wasm. No initialization is done.
      */
     _loadWorker: createLoggingAsyncThunk(
         "core/loadWorker",
         async (_: void, { extra: instance }) => {
-            if (instance.worker) {
-                // There's already a worker loaded
-                return;
+            if (!instance.worker) {
+                const { worker, terminate, takesWasm } =
+                    createWrappedCoreWorker();
+                instance.worker = worker;
+                instance.terminate = terminate;
+                instance.workerWantsWasm = takesWasm;
             }
-            const { worker, terminate, dedicated } = createWrappedCoreWorker();
-            instance.worker = worker;
-            instance.terminate = terminate;
-            // A worker of the document's own takes the wasm the page compiled
-            // once for all its documents (about 9 MB a worker saved), before
-            // its core starts; on any failure it fetches its own.
-            if (dedicated) {
+            // It takes the wasm the page compiled once for all its documents
+            // (about 9 MB a worker saved), before its core starts; on any
+            // failure it fetches its own. A load that overtakes another may
+            // find the worker still waiting for it. A worker the host lends
+            // does as the host has it.
+            if (instance.workerWantsWasm) {
+                const { worker } = instance;
                 await shareCompiledWasm(
                     worker,
                     doenetGlobalConfig.doenetCellsWasmUrl,
+                    instance.handshakeBudget?.whileDownloading,
                 );
+                if (instance.worker === worker) {
+                    instance.workerWantsWasm = false;
+                }
             }
         },
     ),

@@ -5,7 +5,8 @@
  * the source, the flags and the attempt) is time-boxed, and a handshake
  * that neither finishes nor fails in its budget is taken for a wedged
  * worker, which is ended and the handshake tried again with a fresh one,
- * after a backoff. The evaluation that follows (`retrieveDast`) is not
+ * after a backoff. The budget stands still while a file the handshake needs
+ * downloads, which has a limit of its own (#6009). The evaluation that follows (`retrieveDast`) is not
  * time-boxed: it is legitimately slow on a large document.
  *
  * The page-wide `doenetGlobalConfig` keys `DocViewer` reads are read here
@@ -157,41 +158,114 @@ function pageCores(): number {
     return Math.max(1, (globalThis as any).navigator?.hardwareConcurrency || 1);
 }
 
+/** How long a file the core needs may take to download, before the load
+ * gives up on it: enough for the cells core's wasm, about 12 MB from a server
+ * that doesn't compress it, at 0.2 Mbit/s. */
+export const DOWNLOAD_LIMIT_MS = 600_000;
+
+/** How long a download runs before the page says it is still loading. */
+export const SLOW_DOWNLOAD_NOTICE_MS = 3_000;
+
+/** One handshake's budget, which stands still while a file downloads: a
+ * slow connection is not a wedged worker (#6009). */
+export type HandshakeBudget = {
+    /** `download`'s result. Meanwhile the budget doesn't run; it starts
+     * anew after. A download past `DOWNLOAD_LIMIT_MS` ends the handshake,
+     * as a file that could not be loaded. */
+    whileDownloading<T>(download: Promise<T>): Promise<T>;
+};
+
 /**
  * Run `handshake` within its budget: its result, or a `HandshakeTimeout`
  * once the budget is spent. The handshake counts toward the page's
- * pressure while it runs.
+ * pressure while its budget runs. `onSlowDownload` is called with true once
+ * a download has run for `SLOW_DOWNLOAD_NOTICE_MS`, and with false when it
+ * is over.
  */
 export async function withHandshakeBudget<T>(
-    handshake: () => Promise<T>,
+    handshake: (budget: HandshakeBudget) => Promise<T>,
+    onSlowDownload: (slow: boolean) => void = () => {},
 ): Promise<T> {
-    const ms = handshakeBudgetMs();
-    handshakesInFlight++;
-    // Busy if more ran than the page has cores when it started, or when its
-    // budget ran out: of handshakes that time out together, the first to
-    // be ended leaves the rest fewer.
-    const busyAtStart = handshakesInFlight > pageCores();
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let over = false;
+    let downloads = 0;
+    let slow = false;
+    let stop = () => {};
+    let giveUp!: (e: Error) => void;
+    const gaveUp = new Promise<never>((_, reject) => (giveUp = reject));
+    // It may give up after the handshake is over.
+    gaveUp.catch(() => {});
+
+    const run = () => {
+        const ms = handshakeBudgetMs();
+        handshakesInFlight++;
+        // Busy if more ran than the page has cores when it started, or when
+        // its budget ran out: of handshakes that time out together, the
+        // first to be ended leaves the rest fewer.
+        const busyAtStart = handshakesInFlight > pageCores();
+        const timer = setTimeout(
+            () =>
+                giveUp(
+                    new HandshakeTimeout(
+                        ms,
+                        busyAtStart || handshakesInFlight > pageCores(),
+                    ),
+                ),
+            ms,
+        );
+        stop = () => {
+            stop = () => {};
+            clearTimeout(timer);
+            handshakesInFlight--;
+        };
+    };
+    const wait = () => {
+        const notice = setTimeout(() => {
+            slow = true;
+            onSlowDownload(true);
+        }, SLOW_DOWNLOAD_NOTICE_MS);
+        const limit = setTimeout(
+            () => giveUp(downloadTookTooLong()),
+            DOWNLOAD_LIMIT_MS,
+        );
+        stop = () => {
+            stop = () => {};
+            clearTimeout(notice);
+            clearTimeout(limit);
+            if (slow) onSlowDownload(false);
+            slow = false;
+        };
+    };
+    const budget: HandshakeBudget = {
+        async whileDownloading(download) {
+            if (!over && downloads++ === 0) {
+                stop();
+                wait();
+            }
+            try {
+                return await download;
+            } finally {
+                if (!over && --downloads === 0) {
+                    stop();
+                    run();
+                }
+            }
+        },
+    };
+    run();
     try {
-        return await Promise.race([
-            handshake(),
-            new Promise<never>((_, reject) => {
-                timer = setTimeout(
-                    () =>
-                        reject(
-                            new HandshakeTimeout(
-                                ms,
-                                busyAtStart || handshakesInFlight > pageCores(),
-                            ),
-                        ),
-                    ms,
-                );
-            }),
-        ]);
+        return await Promise.race([handshake(budget), gaveUp]);
     } finally {
-        clearTimeout(timer);
-        handshakesInFlight--;
+        over = true;
+        stop();
     }
+}
+
+function downloadTookTooLong(): Error {
+    const e = new Error(
+        `it was still downloading after ${DOWNLOAD_LIMIT_MS / 60_000} minutes`,
+    );
+    e.name = MISSING_FILE_ERROR_NAME;
+    return e;
 }
 
 /**

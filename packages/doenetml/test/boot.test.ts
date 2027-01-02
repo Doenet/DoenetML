@@ -9,7 +9,7 @@
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
 import "../src/index";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDoenetStore } from "../src/state/store";
 import { defaultFlags } from "../src/DoenetML";
 import { dastActions } from "../src/state/redux-slices/dast";
@@ -17,8 +17,10 @@ import { selfSelector as coreSelector } from "../src/state/redux-slices/core";
 import {
     CORE_START_FAILED_MESSAGE,
     DEFAULT_CORE_HANDSHAKE_WATCHDOG_MS,
+    DOWNLOAD_LIMIT_MS,
     handshakeBudgetMs,
     maxBootAttempts,
+    SLOW_DOWNLOAD_NOTICE_MS,
 } from "../src/state/boot";
 import { missingFileMessage } from "../src/viewer/page-viewer";
 
@@ -398,5 +400,133 @@ describe("the worker's handshake", () => {
         const core = coreSelector(store.getState());
         expect(core.loadError).toBe("plain");
         expect(core.loadErrorKind).toBe(null);
+    });
+});
+
+describe("the worker's wasm on a slow connection (#6009)", () => {
+    const EMPTY_WASM = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
+    let urls = 0;
+    /** The answer to the wasm's fetch, when a test sends it. */
+    let arrive: (response: Response) => void;
+    let fail: (e: Error) => void;
+    let warn: ReturnType<typeof vi.spyOn>;
+    const workerUrl = config.doenetCellsWorkerUrl;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const url = `https://cdn.example/slow-${urls++}/cells_wasm_bg.wasm`;
+        const realFetch = globalThis.fetch;
+        vi.stubGlobal("fetch", (input: any, init: any) =>
+            String(input) === url
+                ? new Promise<Response>((resolve, reject) => {
+                      arrive = resolve;
+                      fail = reject;
+                  })
+                : realFetch(input, init),
+        );
+        config.doenetCellsWorkerUrl = url.replace(
+            "cells_wasm_bg.wasm",
+            "index.js",
+        );
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        warn.mockRestore();
+        delete config.coreBootMaxAttempts;
+        config.doenetCellsWorkerUrl = workerUrl;
+    });
+
+    /** A load whose worker waits for the page's wasm, as one just started. */
+    function slowLoad(overrides: Record<string, unknown> = {}) {
+        const worker = fakeWorker({
+            setWasmModule: vi.fn(async () => true),
+            ...overrides,
+        });
+        const made = storeWith(worker);
+        made.store.instance.workerWantsWasm = true;
+        const core = () => coreSelector(made.store.getState());
+        return { ...made, worker, core, done: load(made.store) };
+    }
+
+    it("waits for a download longer than the handshake's budget, and says so meanwhile", async () => {
+        const { worker, terminate, failed, core, done } = slowLoad();
+        await vi.advanceTimersByTimeAsync(SLOW_DOWNLOAD_NOTICE_MS - 1_000);
+        expect(core().stillLoading).toBe(false);
+        await vi.advanceTimersByTimeAsync(
+            4 * DEFAULT_CORE_HANDSHAKE_WATCHDOG_MS,
+        );
+        expect(core().stillLoading).toBe(true);
+        expect(terminate).not.toHaveBeenCalled();
+        expect(worker.setSource).not.toHaveBeenCalled();
+
+        arrive(new Response(EMPTY_WASM));
+        await done;
+        expect(worker.setWasmModule).toHaveBeenCalledTimes(1);
+        expect(worker.returnDast).toHaveBeenCalledTimes(1);
+        expect(core().stillLoading).toBe(false);
+        expect(core().inErrorState).toBe(false);
+        expect(failed).not.toHaveBeenCalled();
+    });
+
+    it("still ends a worker that hangs once it could have its wasm", async () => {
+        config.coreBootMaxAttempts = 1;
+        const { terminate, core, done } = slowLoad({
+            setWasmModule: vi.fn(() => new Promise(() => {})),
+        });
+        await vi.advanceTimersByTimeAsync(
+            2 * DEFAULT_CORE_HANDSHAKE_WATCHDOG_MS,
+        );
+        expect(terminate).not.toHaveBeenCalled();
+        arrive(new Response(EMPTY_WASM));
+        await vi.advanceTimersByTimeAsync(
+            DEFAULT_CORE_HANDSHAKE_WATCHDOG_MS + 1_000,
+        );
+        await done;
+        expect(terminate).toHaveBeenCalledTimes(1);
+        expect(core().loadError).toBe(CORE_START_FAILED_MESSAGE);
+    });
+
+    it("gives up on a download that never ends, as a file that is missing", async () => {
+        const { failed, core, done } = slowLoad();
+        await vi.advanceTimersByTimeAsync(DOWNLOAD_LIMIT_MS + 1_000);
+        await done;
+        expect(core().loadErrorKind).toBe("file");
+        expect(core().stillLoading).toBe(false);
+        expect(failed).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows a download that fails at once, as the worker, left to fetch its own, says it", async () => {
+        const missing = new Error("404 x.wasm");
+        missing.name = "DoenetMissingFileError";
+        const { failed, core, done } = slowLoad({
+            initialize: vi.fn(async () => {
+                throw missing;
+            }),
+        });
+        await vi.waitFor(() => expect(fail).toBeTruthy());
+        fail(new TypeError("offline"));
+        await done;
+        expect(core().loadErrorKind).toBe("file");
+        expect(core().loadError).toBe("404 x.wasm");
+        expect(failed).toHaveBeenCalledTimes(1);
+    });
+
+    it("has a load that overtakes another wait for the same download", async () => {
+        const { store, worker, core, done } = slowLoad();
+        await vi.advanceTimersByTimeAsync(5_000);
+        const second = load(store);
+        await vi.advanceTimersByTimeAsync(
+            2 * DEFAULT_CORE_HANDSHAKE_WATCHDOG_MS,
+        );
+        expect(worker.setSource).not.toHaveBeenCalled();
+        expect(core().stillLoading).toBe(true);
+        arrive(new Response(EMPTY_WASM));
+        await Promise.all([done, second]);
+        expect(worker.setSource).toHaveBeenCalledTimes(1);
+        expect(worker.returnDast).toHaveBeenCalledTimes(1);
+        expect(core().stillLoading).toBe(false);
+        expect(core().inErrorState).toBe(false);
     });
 });

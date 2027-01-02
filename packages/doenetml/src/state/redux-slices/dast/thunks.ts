@@ -10,6 +10,7 @@ import { coreThunks, failLoad, leaveErrorState } from "../core/thunks";
 import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
 import { selfSelector as coreSelector } from "../core";
+import { _coreReducerActions } from "../core/slice";
 import { isStaleLoad, startNewLoad } from "../../instance";
 import {
     CORE_START_FAILED_MESSAGE,
@@ -118,7 +119,10 @@ export const dastThunks = {
             }
 
             try {
-                await mathWasmReady;
+                const budget = instance.handshakeBudget;
+                await (budget
+                    ? budget.whileDownloading(mathWasmReady)
+                    : mathWasmReady);
             } catch (e) {
                 // Without it, what draws math on this thread throws.
                 console.error("The math engine could not be started.", e);
@@ -177,6 +181,10 @@ export const dastThunks = {
             // it hangs, as `DocViewer` does (`../../boot`). Each attempt is a
             // load of its own, so a hung one that wakes up late is stale.
             const maxAttempts = maxBootAttempts();
+            const sayStillLoading = (slow: boolean) => {
+                if (slow && isStaleLoad(instance, generation)) return;
+                dispatch(_coreReducerActions._setStillLoading(slow));
+            };
             for (let tries = 0; ; tries++) {
                 try {
                     // This attempt's own, which a retry overtakes.
@@ -184,7 +192,8 @@ export const dastThunks = {
                     const live = () =>
                         !isStaleLoad(instance, g) &&
                         !coreSelector(getState()).inErrorState;
-                    await withHandshakeBudget(async () => {
+                    await withHandshakeBudget(async (budget) => {
+                        instance.handshakeBudget = budget;
                         const handshakeHook = bootHook("handshake", tries);
                         if (handshakeHook) await handshakeHook;
                         if (!live()) return;
@@ -199,7 +208,7 @@ export const dastThunks = {
                                 generation: g,
                             }),
                         );
-                    });
+                    }, sayStillLoading);
                     break;
                 } catch (e) {
                     if (isStaleLoad(instance, generation)) return;

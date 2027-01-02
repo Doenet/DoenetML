@@ -374,6 +374,10 @@ core-start-failed-document = This document could not be built. There is a proble
 # parentheses, untranslated.
 core-start-missing-file = This document could not be started, because a file it needs could not be loaded. Please reload the page.
 
+# Shown while a file the viewer needs takes more than a few seconds to
+# download, in the place the document will appear.
+document-still-loading = This document is still loading. On a slow connection, this can take a few minutes.
+
 # Shown in place of a document that was working until something the reader
 # did created a circular dependency in it, which stops the document. It says
 # nothing about reloading: a reload starts the document again, but the same
