@@ -673,18 +673,29 @@ impl<'a> Planning<'a> {
             // Awards each decided by a `<when>`, which reads the choice
             // input as the text of the choice chosen (#4604), credit as
             // any answer's whens do (#3754).
-            let all_whens = !awards.is_empty()
-                && awards.iter().all(|&a| {
-                    self.rd
-                        .award_form(&self.ar, t, a)
-                        .is_ok_and(|f| f.when.is_some())
-                });
-            if !text_nodes.is_empty() || (!awards.is_empty() && !all_whens) {
+            if !text_nodes.is_empty() {
                 return Err(Error::Unsupported(
-                    "an <answer> with a <choiceInput> and content or awards".into(),
+                    "an <answer> with a <choiceInput> and content of its own".into(),
                 ));
             }
-            if !all_whens {
+            // One with content and no `<when>` can't earn credit: an error
+            // at it, and the answer records what is chosen all the same
+            // (ANSWERS-1.3).
+            let has_awards = !awards.is_empty();
+            for a in std::mem::take(&mut awards) {
+                match self.rd.award_form(&self.ar, t, a) {
+                    Ok(f) if f.when.is_none() => {
+                        let error = Error::Unsupported(
+                            "the content of an <award> of an <answer> with a <choiceInput>: compare the choice input's value in a <when>"
+                                .into(),
+                        );
+                        self.box_in_place(t, a, error);
+                        boxed_awards = true;
+                    }
+                    _ => awards.push(a),
+                }
+            }
+            if !has_awards {
                 // What a `<parsons>` in it records, beside its choice.
                 self.plan_written_responses(t, e, &mut Vec::new());
                 self.plan_considered(t, e, &[], &[])?;
@@ -924,7 +935,10 @@ impl<'a> Planning<'a> {
         // One whose every condition is boxed for reading the answer has no
         // input either: outlining makes it none (`conditions_alone`).
         // Nor has one whose input is another, or that holds nothing.
+        // A choice input whose awards are all boxed is one only a `<when>`
+        // reads: it is recorded as a response below, and earns nothing.
         let nothing_beside_input = nothing
+            && !whens_read_choice
             && (!inputs.is_empty()
                 || (self.rd.elem_children(t, e).into_iter()).any(|k| {
                     let row = self.rd.owned_row(t, e, k);
@@ -1080,7 +1094,7 @@ impl<'a> Planning<'a> {
         let mut submitted = Source::Leaf(Leaf::given_math(None));
         let weight = wiring.held_weight(self.plan_weight(t, e, el)?);
 
-        if forms.is_empty() && lone_when.is_none() {
+        if forms.is_empty() && lone_when.is_none() && !whens_read_choice {
             self.plan_written_responses(t, e, &mut responses);
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
@@ -1108,7 +1122,7 @@ impl<'a> Planning<'a> {
                     response,
                     correct,
                     submitted,
-                    credit: if nothing || unread {
+                    credit: if nothing || unread || never.contains(&e) {
                         Source::constant(0.0)
                     } else {
                         compared
@@ -2587,7 +2601,8 @@ impl<'a> Planning<'a> {
     /// child, at the one element written as its value, or at the one
     /// reference the content is. The answer's own content is checked too,
     /// and, with no input written, against the input its `type` adds
-    /// (ANSWERS-1.3). Returns the awards that can never earn credit.
+    /// (ANSWERS-1.3). Returns the awards that can never earn credit, and the
+    /// answer itself where its own content can't.
     /// A list of maths, the answer's content or an award's, compared with
     /// the answer's one `<mathInput>`, which takes one value and refuses a
     /// list entered (LISTS-1.7, ANSWERS-1.8): `doenet-w0221` at the content.
@@ -2805,7 +2820,7 @@ impl<'a> Planning<'a> {
                     ("inputType", input_word.to_string()),
                 ]);
                 self.ar.warn_with(m, "doenet-w0205", &message, args);
-                never.extend(award);
+                never.push(award.unwrap_or(e));
                 continue;
             }
             if d.kind(m) != crate::dast::NodeKind::Macro {
@@ -2847,7 +2862,7 @@ impl<'a> Planning<'a> {
                 ("inputType", input_word.to_string()),
             ]);
             self.ar.warn_with(m, "doenet-w0205", &message, args);
-            never.extend(award);
+            never.push(award.unwrap_or(e));
         }
         never
     }
@@ -4488,9 +4503,12 @@ impl<'a> Planning<'a> {
                 }
             }
             None if form.from_text => {
-                return Err(Error::Unsupported(
-                    "a <text> in an <award> of a math answer".into(),
-                ));
+                // A text beside a math input equals no math entered: an
+                // error at it, and compared with nothing (ANSWERS-1.3).
+                if !never {
+                    self.warn_no_math(form.content_el, "text");
+                }
+                wiring.hidden(Source::constant(0.0))
             }
             None if form.boolean.is_some() => {
                 return Err(Error::Unsupported("a <boolean> inside an <award>".into()));
@@ -6785,6 +6803,10 @@ fn award_awarded(
 /// With `credited` 0 (`numAwardsCredited` given by a reference, #3760),
 /// the count the answer's last submission took is the first input.
 fn credited_awards(wiring: &mut ElemWiring, awards: &[ElemId], credited: u8) -> Port {
+    // Each of its awards boxed: nothing it can earn.
+    if awards.is_empty() {
+        return wiring.hidden(Source::constant(0.0));
+    }
     let counted = credited != 1 && awards.len() < usize::from(u8::MAX);
     if !counted {
         return best_award(wiring, awards);

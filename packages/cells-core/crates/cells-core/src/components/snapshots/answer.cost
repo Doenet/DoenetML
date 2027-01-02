@@ -70,7 +70,7 @@ refused: nothing to check: cells 8 · essential 0 · constant 8 · instrs 0 · c
 an award outside an answer does nothing, and gets no warning: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: an award with both a when and content: cells 8 · essential 0 · constant 8 · instrs 0 · components 2
 a text in an award decides a text answer (ANSWERS-1.3): cells 57 · essential 17 · constant 20 · instrs 19 · components 6
-refused: a text in a math answer's award: cells 8 · essential 0 · constant 8 · instrs 0 · components 2
+a text in a math answer's award is an error at it, and earns nothing (ANSWERS-1.3): cells 46 · essential 15 · constant 18 · instrs 12 · components 5
 an award extending one with a when is an error at it: cells 48 · essential 15 · constant 17 · instrs 15 · components 7
 an award extending another with content of its own is an error at it: cells 48 · essential 15 · constant 17 · instrs 15 · components 5
 referencesAreResponses may name a point: cells 54 · essential 17 · constant 19 · instrs 17 · components 7
