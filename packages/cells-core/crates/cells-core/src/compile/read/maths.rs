@@ -130,6 +130,15 @@ impl SourceReader<'_> {
         };
         // What a reference in it names.
         let names_ok = |m: NodeId| {
+            // A tag written there, `3+<number>4</number>`: a number, or a
+            // math of the same kind.
+            if d.kind(m) == NodeKind::Element && numbers == Numbers::Lowered {
+                let kind = ComponentType::from_tag(d.str(m))
+                    .and_then(|ty| crate::components::PropType::Is(ty).value_kind());
+                return kind == Some(crate::compile::api::ValueKind::Number)
+                    || d.str(m) == "math"
+                        && self.content_one_number(rt, scope, m, numbers, depth - 1);
+            }
             if d.kind(m) != NodeKind::Macro {
                 return false;
             }
