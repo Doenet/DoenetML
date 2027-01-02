@@ -378,6 +378,21 @@ source's (COPIES-1.11, REFERENCES-1.9, REFERENCES-1.7). This holds for an answer
 whose input is named by the copy's own.
 
 ```yaml case
+name: an extend of a graph, where another section has a graph of the same name, has its own source's short description
+principle: REFERENCES-1.5
+doenetML: |
+    <section><graph name="g"><shortDescription>A</shortDescription></graph></section>
+    <section><graph name="g"><shortDescription>B</shortDescription></graph><graph name="h" extend="$g"/></section>
+expect: { renders: { h: { shortDescription: B } }, accessibility: [] }
+expectedFailures:
+    cells:
+        ref: "#6017"
+        reason: "the extend is reported as having no short description"
+        fails:
+            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph": For accessibility, `<graph>` must either have a short description or be specified as decorative.'
+```
+
+```yaml case
 name: an image's extend and copy are named by their own short description, or by the source's
 principle: [COPIES-1.11, REFERENCES-1.9]
 doenetML: |

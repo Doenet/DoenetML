@@ -208,7 +208,8 @@ its content gives, from the first, and the rest filled with `defaultEntry`; so i
 is a matrix. In a matrix with no
 content, the one not written is 1, so `<matrix numRows="2"/>` is a column of two zeros. A size written
 as text that isn't a number, as `0` or as a negative number, is an error at the attribute, read as not
-written (DIAGNOSTICS-2.8). There is an info at a size or a `defaultEntry` a reader can clear
+written (DIAGNOSTICS-2.8); one that isn't whole is rounded to the nearest whole number, with no diagnostic, as a matrix
+input's is (matrixInput.size-attribute). There is an info at a size or a `defaultEntry` a reader can clear
 (DIAGNOSTICS-2.9).
 
 ```yaml case
@@ -239,6 +240,14 @@ expectedFailures:
             - "after the load: shows"
             - 'no error at "numRows=\"abc\""'
             - 'no error at "numColumns=\"-1\""'
+```
+
+```yaml case
+name: a size that isn't whole is rounded to the nearest whole number
+principle: ATTRIBUTES-1.1
+doenetML: |
+    <p name="p"><matrix numRows="1.5" numColumns="2"/>|<matrix numRows="1.4" numColumns="2"/></p>
+expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 0 & 0 \\ 0 & 0 \\end{bmatrix}|\\begin{bmatrix} 0 & 0 \\end{bmatrix}" }] }
 ```
 
 ```yaml case
@@ -535,7 +544,6 @@ expectedFailures:
 
 ## Open items
 
-- **A size that isn't whole**: not stated. With `numRows="1.5"` both cores make two rows, with no diagnostic.
 - **What a cleared `defaultEntry` gives**: not stated. On the JavaScript core the entries filled in are blanks,
   not `0`.
 
