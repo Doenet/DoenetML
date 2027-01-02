@@ -761,6 +761,33 @@ pub(crate) fn plan_one_input(
     let [operand_at, expr_at] = at;
     let (operand, expr, symbolic, number) = one_input(ctx, children, post)?;
     let mut wiring = ElemWiring::of(ctx.component_type());
+    // An abs holds the expression written in it, or the math a reference in
+    // it names, and its bars are put around that: a value written to it is
+    // its content (abs.write-back, #5994, #5995).
+    let held = match children.value {
+        ChildValue::Text { .. } | ChildValue::Math
+            if number == (false, false) && ctx.literal_text(&children.nodes).is_some() =>
+        {
+            symbolic.map(|(id, _)| {
+                let written = Source::math_handle(id, Post::None);
+                Wire::given_as(GivenId::Children(1), written)
+            })
+        }
+        ChildValue::Reference(p) if ctx.ref_kind(p) == Some(ValueKind::Math) => {
+            symbolic.map(|(id, _)| Source::sym_expr(id, Post::None).into())
+        }
+        _ => None,
+    };
+    let expr = match (symbolic, held) {
+        (Some((_, post)), Some(held)) if crate::sym::math_ops::is_abs(post) => {
+            let held = wiring.hidden_wire(held);
+            Wire::computed(
+                crate::program::OpSpec::Sym(crate::program::SymKind::Normalize { post }),
+                vec![held],
+            )
+        }
+        _ => expr,
+    };
     // Its value's tuples made vectors, its pairs intervals, after the
     // operator, as the current core's (#2866): where it is math, its
     // operand no number (a number holds no tuple, so a literal one takes

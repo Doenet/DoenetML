@@ -2778,7 +2778,14 @@ impl RequestEngine<'_> {
                     ) =>
                 {
                     let inputs = self.program.operands_at(start, 1);
-                    let d = desired[0].expect("the first output is asked: checked above");
+                    let mut d = desired[0].expect("the first output is asked: checked above");
+                    if let SymKind::Normalize { post } = self.program.syms[s.index()].kind
+                        && math_ops::is_abs(post)
+                        && !d.is_nan()
+                    {
+                        let asked = Handle::from_value(d);
+                        d = math_ops::held_by_abs(self.sym.engine, asked).to_value();
+                    }
                     produced.write(inputs[0], d);
                     true
                 }
