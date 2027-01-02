@@ -241,6 +241,8 @@ impl Outlining<'_> {
                 && self.ar.refs[p.index()].prop.is_none()
             || rd.names_repeat_of_points(&self.ar, t, p)
                 && rd.repeat_iteration_points(&mut self.ar, t, p).is_none()
+            // Of several points an iteration, each in turn (#4852).
+            || rd.names_repeat_of_several_points(&mut self.ar, t, p)
             || matches!(
                 rd.collect_points(&mut self.ar, t, p, node),
                 crate::compile::read::CollectPoints::Live

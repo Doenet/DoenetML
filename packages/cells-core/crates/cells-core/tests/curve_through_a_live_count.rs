@@ -136,3 +136,26 @@ fn points_after_them_are_refused() {
         d.diagnostics()
     );
 }
+
+/// Of several points an iteration, a step curve's, through each of them in
+/// turn (#4852).
+#[test]
+fn a_repeat_of_two_points_an_iteration_gives_both() {
+    let mut d = load(
+        r#"<mathInput name="n" prefill="2"/><graph><repeatForSequence name="r" length="$n" valueName="x"><point>($x,0)</point><point>($x,$x)</point></repeatForSequence>
+        <curve name="c" through="$r"/><curve name="e" through="(0,5) $r"/></graph><p name="t">$c.throughPoints | $e.throughPoints</p>"#,
+    )
+    .unwrap();
+    let wanted = |n: u32| {
+        let points: Vec<_> = (1..=n).map(|k| format!("({k}, 0), ({k}, {k})")).collect();
+        let points = points.join(", ");
+        format!("{points} | (0, 5), {points}")
+    };
+    assert_eq!(text(&d, "t"), wanted(2));
+    assert_eq!(ends(&d, "c"), [[1.0, 0.0], [2.0, 2.0]]);
+    for n in [1, 3, 9] {
+        count(&mut d, f64::from(n));
+        assert_eq!(text(&d, "t"), wanted(n));
+        assert_eq!(ends(&d, "c"), [[1.0, 0.0], [f64::from(n); 2]]);
+    }
+}
