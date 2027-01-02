@@ -660,6 +660,13 @@ impl<'a> SourceReader<'a> {
         let crate::components::Live::Prop(live) = shape.live_of(sel)? else {
             return None;
         };
+        // A side by side's layout has one entry a panel, where the compile
+        // knows how many, as any other sequence (#5554).
+        if ty.def().list_item == Some(crate::components::ListItemRole::Panels)
+            && self.panels_of(rt, x).is_some()
+        {
+            return None;
+        }
         let choices = (crate::components::is_choice_input(ty))
             .then(|| self.choices_written(ar, rt, x))
             .flatten();
