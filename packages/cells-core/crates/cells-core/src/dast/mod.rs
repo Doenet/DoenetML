@@ -1119,6 +1119,15 @@ impl Dast {
         format!("$${}", m.map_or(String::new(), |&m| self.macro_written(m)))
     }
 
+    /// What the function macro element `n` stands for calls and what it gives
+    /// it, as written (`$$f` and `1, 2` of `$$f(1, 2)`); None for an
+    /// `<evaluate>` written as a tag.
+    pub(crate) fn call_written(&self, n: NodeId) -> Option<[String; 2]> {
+        let input = || Some(self.source(self.attr_children(self.attr_peek(n, "input")?)));
+        (self.is_from_function_macro(n))
+            .then(|| [self.bare_call_written(n), input().unwrap_or_default()])
+    }
+
     /// Whether macro `m` is the function of a function macro written with
     /// no parentheses (`$$s`, [`Dast::is_bare_call`]): it names nothing,
     /// as its `<evaluate>` is the error.

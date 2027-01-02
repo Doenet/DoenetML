@@ -57,12 +57,6 @@ expect:
         - { level: info, marks: '<binCounts bins="0 10">-5 0 5 10 15</binCounts>' }
         - { level: info, marks: <number>25</number> }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<binCounts bins=\"0 10\">-5 0 5 10 15</binCounts>"'
-            - 'after the load: no info at "<number>25</number>"'
     js:
         ref: "#5981"
         reason: "no info"

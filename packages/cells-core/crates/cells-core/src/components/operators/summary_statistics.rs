@@ -121,6 +121,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "`<summaryStatistics>` has no items, so its count and its sum are 0 and its other statistics are blank. Write its data in it.",
         );
     }
+    // An item that isn't a number is left out (summaryStatistics.missing).
+    const LEFT_OUT: &str = "`<summaryStatistics>` leaves out an item that is not a finite number.";
+    let code = "cells-statistics-item-left-out";
+    for node in super::bin_counts::written_items(ctx, &attrs.children, |x| x.is_none()) {
+        super::bin_counts::warn_at(ctx, node, code, LEFT_OUT);
+    }
+    for (node, _) in ctx.content_refs_reading_an_input() {
+        ctx.info_at_attribute_of(node, None, code, LEFT_OUT, &[]);
+    }
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // Items a reader can leave none: an info at load (DIAGNOSTICS-2.9,
     // #3798).

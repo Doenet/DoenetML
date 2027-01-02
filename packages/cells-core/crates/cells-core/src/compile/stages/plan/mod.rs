@@ -39,7 +39,7 @@ pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
 pub(crate) use ctx::{ColumnSetting, LayoutGiven, LayoutSetting};
 pub(crate) use ctx::{HeldFunction, LIVE_PIECES, MOST_PANELS, Reached, Written};
-pub(crate) use ctx::{LineEquation, PlanCtx};
+pub(crate) use ctx::{InputsGiven, LineEquation, PlanCtx};
 pub(crate) use display::constant_math;
 pub(crate) use display::{is_setting_word, text_not_a_word};
 pub(crate) use items::ItemCtx;

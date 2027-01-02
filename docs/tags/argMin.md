@@ -161,11 +161,6 @@ principle: [LISTS-2.5, DIAGNOSTICS-2.1]
 doenetML: <p><argMin><math>2+()</math> <number>5</number> <number>1</number></argMin>|<argMin><math/></argMin></p>
 expect: { shows: "3|＿", diagnostics: [{ level: warning, marks: <argMin><math/></argMin> }] }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "items all written as blanks have no warning"
-        fails:
-            - 'after the load: no warning at "<argMin><math/></argMin>"'
     js:
         ref: "#5981"
         reason: "items all written as blanks give 1, with no warning"

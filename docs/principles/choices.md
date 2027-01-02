@@ -8199,17 +8199,6 @@ expect:
         - { level: error, marks: 'input="$none 4"' }
         - { level: error, marks: "$$h($gr)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$$f($none, 4)"'
-            - 'after the load: no error at "input=\"$none 4\""'
-            - 'after the load: no error at "$$h($gr)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($none, 4)"'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$h($gr)"'
     js:
         ref: "#3311, #5981"
         reason: "a warning, with no error box; a wrong number of arguments is a warning, with no error box"

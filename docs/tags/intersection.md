@@ -462,17 +462,6 @@ doenetML: |
     </graph>
     <p name="p">[<intersection>$g$h</intersection>] [<intersection>$l$m</intersection>] [<intersection>$b</intersection>]</p>
 expect: { showsOf: [{ name: p, shows: "[(1,1)] [(1,1)] [(1,1)]" }] }
-expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a second group, or a list, is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected warning doenet-w0107 at "$g"'
-            - 'after the load: unexpected warning doenet-w0107 at "$h"'
-            - 'after the load: unexpected warning doenet-w0107 at "$l"'
-            - 'after the load: unexpected warning doenet-w0107 at "$m"'
-            - 'after the load: unexpected warning doenet-w0107 at "$b"'
 ```
 
 ```yaml case

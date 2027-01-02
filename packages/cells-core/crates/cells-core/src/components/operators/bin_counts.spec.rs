@@ -28,7 +28,10 @@ spec! {
     }
 
     case "bare math is read as numbers, and values outside every bin are not counted" {
-        doenet r#"<binCounts name="b" bins="0 1 2">-1 0 1/2 1 3/2 2 5</binCounts>"#;
+        doenet r#"<binCounts name="b" bins="0 1 2">-1 0 1/2 1 3/2 2 5</binCounts>
+                  <binCounts bins="0 1 2"><number>1</number><number>3</number></binCounts>"#;
+        // One for plain text, and one at an item (#5981).
+        diagnostics["cells-outside-cut-points", "cells-outside-cut-points"]
         expect { "b.numbers" = [2, 3] }
     }
 

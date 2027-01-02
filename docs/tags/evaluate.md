@@ -125,28 +125,6 @@ steps:
               - { level: error, marks: 'input="(2, 3)"' }
               - { level: error, marks: "$$f((2, 3))" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no error at "input=\"$t\""'
-            - 'after the load: no error at "$$f($t)"'
-            - 'after the load: no error at "$$f(($a, $b))"'
-            - 'after the load: no error at "$$f((2, 3))"'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"$t\"/>"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($t)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(($a, $b))"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f((2, 3))"'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 1 (typeMath): no error at "input=\"$t\""'
-            - 'after step 1 (typeMath): no error at "$$f($t)"'
-            - 'after step 1 (typeMath): no error at "$$f(($a, $b))"'
-            - 'after step 1 (typeMath): no error at "$$f((2, 3))"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"$t\"/>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0249 at "$$f($t)"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0249 at "$$f(($a, $b))"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0249 at "$$f((2, 3))"'
     js:
         ref: "#5234, #5423, #5981"
         reason: "a warning or an info at the tag, with no error box, and an info at the reference; a wrong number of arguments is a warning, with no error box"

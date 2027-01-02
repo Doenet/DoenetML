@@ -583,7 +583,13 @@ fn warn_if_all_blank(ctx: &mut PlanCtx<'_, '_>, tag: &str, items: &[ListEntry]) 
             matches!(
                 ctx.entry_kind(item),
                 Some(ValueKind::Math | ValueKind::Number)
-            ) && ctx.entry_written(item).is_some_and(|text| {
+            ) && (match item {
+                // `<math/>`, which holds no text to read.
+                ListEntry::Ref(p) => ctx.piece_written(*p).and_then(|w| w.1),
+                _ => None,
+            })
+            .or_else(|| ctx.entry_written(item))
+            .is_some_and(|text| {
                 text.trim().is_empty()
                     || engine.parse(text.trim()).is_ok_and(|h| engine.is_blank(h))
             })

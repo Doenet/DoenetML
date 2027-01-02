@@ -47,11 +47,6 @@ doenetML: |
     <p><hasSameFactoring monomialFactorMustMatch><math>pi(x-1)(x+1)</math> <math>(x-1)(pi x+pi)</math></hasSameFactoring>|<hasSameFactoring><math>y(x-1)(x+1)</math> <math>(x-1)(y x+y)</math></hasSameFactoring></p>
 expect: { shows: "true|true|true|true false|false" }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "each is counted as a variable"
-        fails:
-            - 'after the load: shows'
     js:
         ref: "#5984"
         reason: "each is counted as a variable"
@@ -65,14 +60,6 @@ principle: LISTS-1.6
 doenetML: <p><hasSameFactoring>(x-1)(x+1) (x+1)(x-1)</hasSameFactoring>|<hasSameFactoring>(x-1)(x+1), (x+1)(x-1)</hasSameFactoring>|<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring></p>
 expect: { shows: "true|true|false" }
 expectedFailures:
-    cells:
-        ref: "#5984"
-        reason: "text in it isn't split, with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring>(x-1)(x+1) (x+1)(x-1)</hasSameFactoring>"'
-            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring>(x-1)(x+1), (x+1)(x-1)</hasSameFactoring>"'
-            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring>"'
     js:
         ref: "#5984"
         reason: "text in it is refused, with a warning"
@@ -169,15 +156,6 @@ expect:
         - { level: error, marks: <hasSameFactoring><math>x</math></hasSameFactoring> }
         - { level: error, marks: <hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring> }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "one math, or three, is a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
-            - 'after the load: no error at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
-            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
-            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
     js:
         ref: "#5235, #5981"
         reason: "no diagnostic; one math, or three, has no diagnostic"

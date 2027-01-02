@@ -58,19 +58,18 @@ fn an_evaluation_inlining_cannot_read_stays_refused() {
 }
 
 /// One given another number of inputs than its function takes is a blank
-/// where it stands, with the count's diagnostic at it: a warning at a call,
-/// an error at the `input` an `<evaluate>` writes (LISTS-1.7,
-/// DIAGNOSTICS-2.5, #5353).
+/// where it stands, with an error at the call, or at the `input` an
+/// `<evaluate>` writes (LISTS-1.7, DIAGNOSTICS-2.5, #5353, #5981).
 #[test]
 fn an_evaluation_of_a_wrong_count_is_a_blank_there() {
     use cells_core::DiagnosticKind as Kind;
     let defs = r#"<setup><function name="f" variables="s t">s t</function><mathInput name="mi" prefill="3"/></setup>"#;
-    for (call, kind) in [
-        ("$$f(1)", Kind::Warning),
-        ("$$f((1,2))", Kind::Warning),
-        ("$$f(1,2,3)", Kind::Warning),
-        ("$$f($mi)", Kind::Warning),
-        (r#"<evaluate function="$f" input="1"/>"#, Kind::Error),
+    for call in [
+        "$$f(1)",
+        "$$f((1,2))",
+        "$$f(1,2,3)",
+        "$$f($mi)",
+        r#"<evaluate function="$f" input="1"/>"#,
     ] {
         let src = format!(
             r#"{defs}<graph><point name="P">({call},1)</point></graph><function name="g" variables="s">{call}+s</function><p name="p">$P|$$g(1)</p>"#
@@ -81,7 +80,11 @@ fn an_evaluation_of_a_wrong_count_is_a_blank_there() {
             .filter(|d| !d.code.starts_with("doenet-a"))
             .map(|d| (d.code.to_string(), d.kind))
             .collect();
-        assert_eq!(said, vec![("doenet-w0249".to_string(), kind); 2], "{call}");
+        assert_eq!(
+            said,
+            vec![("doenet-w0249".to_string(), Kind::Error); 2],
+            "{call}"
+        );
     }
 }
 

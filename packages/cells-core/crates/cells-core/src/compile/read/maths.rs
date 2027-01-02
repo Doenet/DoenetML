@@ -1340,16 +1340,20 @@ impl SourceReader<'_> {
         }
         // Too few or too many, each one input whatever it is worth: a blank
         // there, with the count's diagnostic at the evaluation (LISTS-1.7,
-        // DIAGNOSTICS-2.5, #5353). An input that may be a list or a
-        // conditional gives a count this can't say.
-        if entries.len() != vars.len()
-            && !entries.is_empty()
-            && entries.iter().flatten().all(|tok| match tok {
-                Token::Cell(p) => self.one_input(ar, t, *p),
-                _ => true,
+        // DIAGNOSTICS-2.5, #5353). A list written gives as many as it holds;
+        // one that may hold any number, or a conditional, a count this
+        // can't say.
+        let given: Option<usize> = (entries.iter())
+            .map(|entry| match entry[..] {
+                [Token::Cell(p)] if !self.one_input(ar, t, p) => self.list_written_len(ar, t, p),
+                _ => (entry.iter())
+                    .all(|tok| !matches!(tok, Token::Cell(p) if !self.one_input(ar, t, *p)))
+                    .then_some(1),
             })
-        {
-            self.miscounted_evaluation(ar, ev, &entries, vars.len());
+            .sum();
+        if let Some(given) = given.filter(|&n| n != vars.len()) {
+            let tuple = matches!(&entries[..], [one] if expr::tuple_entries(one).is_some());
+            self.miscounted_evaluation(ar, ev, (given, tuple), vars.len());
             let nothing = ar.push_ref(RefPlan {
                 then: None,
                 hops: 0,
@@ -1401,25 +1405,24 @@ impl SourceReader<'_> {
     }
 
     /// `doenet-w0249` (LISTS-1.7) for evaluation `ev`, inlined in math,
-    /// given `entries` where its function takes `takes`: a warning at a
-    /// call, an error at the `input` an `<evaluate>` writes, as for one
-    /// that is not inlined.
+    /// given `given` inputs, one of them alone a tuple where `tuple`, where
+    /// its function takes `takes`: an error at a call, or at the `input` an
+    /// `<evaluate>` writes, as for one that is not inlined.
     fn miscounted_evaluation(
         &self,
         ar: &mut Arenas,
         ev: NodeId,
-        entries: &[Vec<Token>],
+        (given, tuple): (usize, bool),
         takes: usize,
     ) {
-        let tuple = entries.len() == 1 && expr::tuple_entries(&entries[0]).is_some();
+        let call = self.dast.call_written(ev);
+        let at = call.is_none().then(|| "input".to_string());
         let (message, args) =
-            crate::components::values::evaluate::argument_count_words(entries.len(), takes, tuple);
+            crate::components::values::evaluate::argument_count_words(given, takes, tuple, call);
         let mut d = crate::diagnostics::Diagnostic::warning("doenet-w0249", Some(ev), message);
-        d.args = crate::diagnostics::texts(args.to_vec());
-        if !self.dast.is_from_function_macro(ev) {
-            d.kind = crate::diagnostics::Kind::Error;
-            d.attribute = Some("input".into());
-        }
+        d.args = crate::diagnostics::texts(args);
+        d.kind = crate::diagnostics::Kind::Error;
+        d.attribute = at;
         ar.report(d);
     }
 
@@ -2893,6 +2896,17 @@ impl SourceReader<'_> {
             })
             .sum::<Option<usize>>()
             .filter(|&n| n > 0)
+    }
+
+    /// How many entries the list reference `p` names whole is written with
+    /// ([`Self::fixed_length`]).
+    fn list_written_len(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<usize> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.static_target(ar, t, p)?;
+        self.fixed_length(rt, x)
     }
 
     /// References to each entry of the value list reference `p`, planned

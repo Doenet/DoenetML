@@ -243,8 +243,8 @@ spec! {
     }
 
     // A point, an entry and a value are each one argument, and a list its
-    // items (LISTS-1.7): a wrong count of them is a warning.
-    case "a wrong count of referenced arguments is a warning" {
+    // items (LISTS-1.7): a wrong count of them is an error.
+    case "a wrong count of referenced arguments is an error" {
         doenet r#"<function name="f" variables="x y">x+y</function><function name="g">x^2</function>
                   <point name="P">(1,2)</point><list name="l">2 5</list>
                   <evaluate name="a" function="$f" input="$P"/><evaluate name="b" function="$g" input="$l"/>
@@ -254,8 +254,8 @@ spec! {
     }
 
     // A math input's value, and a tuple, are one input whatever they hold
-    // (LISTS-1.7): a function of two variables given one is a blank, a
-    // warning, or an error at a written `input` (#5234).
+    // (LISTS-1.7): a function of two variables given one is a blank, an
+    // error (#5234, #5981).
     case "an input's value and a tuple are one input" {
         doenet r#"<setup><function name="f" variables="x y">x^2/y^3</function></setup>
                   <mathInput name="t" prefill="(2,3)"><label>t</label></mathInput><mathInput name="a" prefill="2"><label>a</label></mathInput><mathInput name="b" prefill="3"><label>b</label></mathInput>

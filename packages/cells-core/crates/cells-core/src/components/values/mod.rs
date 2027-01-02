@@ -1327,7 +1327,7 @@ pub(crate) mod math_value {
 
 pub(crate) mod evaluate {
     use super::*;
-    use crate::compile::api::Port;
+    use crate::compile::api::{InputsGiven, Port};
     use crate::components::{ComponentType, ConstrainTarget, FUNCTION_PROPS};
     use crate::error::Result;
 
@@ -1686,36 +1686,73 @@ pub(crate) mod evaluate {
     }
 
     /// `doenet-w0249` (LISTS-1.7, #4759): an `<evaluate>` given `given`
-    /// inputs where its function takes `takes`, a blank: an info where a
-    /// list input's value decides the count (DIAGNOSTICS-2.2); else the
-    /// DoenetML decides both, another input's value being one input
-    /// whatever it is (LISTS-1.7), so an error at a written `input`, else
-    /// a warning, at compile.
-    fn argument_count(ctx: &mut PlanCtx<'_, '_>, given: usize, takes: usize, count: &Count) {
-        let (message, args) = argument_count_words(given, takes, count.tuple);
-        if count.by_value {
+    /// inputs where its function takes `takes`, as `by` gives it, a blank:
+    /// an info where what a reader enters decides either count
+    /// (DIAGNOSTICS-2.2), a warning where a fixed value read by a reference
+    /// decides how many it takes; else it can never work, another input's
+    /// value being one input whatever it is, so an error, at a call or at
+    /// an `<evaluate>`'s `input` (#5981).
+    fn argument_count(
+        ctx: &mut PlanCtx<'_, '_>,
+        given: usize,
+        (takes, by): (usize, InputsGiven),
+        count: &Count,
+    ) {
+        let call = ctx.written_as_call();
+        let called = call.is_some();
+        let (message, args) = argument_count_words(given, takes, count.tuple, call);
+        if count.by_value || by == InputsGiven::ByReader {
             ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
-        } else if !ctx.written_as_call()
-            && (count.tuple || ctx.written_attr_text("input").is_some())
-        {
-            // Inputs written in an `<evaluate>`'s `input`, as text or a
-            // tuple: an error at it (DIAGNOSTICS-2.8, #5234); in a call
-            // (`$$f(…)`), or where a reference gives the count, a warning.
-            ctx.error_at_attribute("input", "doenet-w0249", &message, &args);
-        } else {
+        } else if by == InputsGiven::ByReference {
             ctx.warn_decided("doenet-w0249", &message, &args);
+        } else if called {
+            ctx.error_listing("doenet-w0249", &message, &args, Vec::new());
+        } else {
+            ctx.error_at_attribute("input", "doenet-w0249", &message, &args);
         }
     }
 
     /// What `doenet-w0249` says, and its values: `given` inputs, one of them
-    /// alone a tuple where `tuple`, for a function that takes `takes`.
+    /// alone a tuple where `tuple`, for a function that takes `takes`, in an
+    /// `<evaluate>` or in the call `call` (`Dast::call_written`).
     pub(crate) fn argument_count_words(
         given: usize,
         takes: usize,
         tuple: bool,
-    ) -> (String, [(&'static str, String); 4]) {
+        call: Option<[String; 2]>,
+    ) -> (String, Vec<(&'static str, String)>) {
         let plural =
             |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        if let Some([function, input]) = call {
+            let input = input.trim();
+            let entries = input.strip_prefix('(').and_then(|s| s.strip_suffix(')'));
+            let separate = format!("{function}({})", entries.unwrap_or(input));
+            let advice = match takes {
+                _ if tuple => format!(
+                    "A tuple is one argument. To give its entries as the arguments, write them separately, as in `{separate}`."
+                ),
+                0 => "Give it no arguments.".to_string(),
+                1 => "Give it 1 argument.".to_string(),
+                _ => format!(
+                    "Give it {takes} arguments, separated by commas, or a list of {takes} items."
+                ),
+            };
+            let reference = format!("{function}({input})");
+            let message = format!(
+                "`{reference}` gives the function {}, and it takes {takes}, so it is a blank. {advice}",
+                plural(given, "argument", "arguments")
+            );
+            let args = vec![
+                ("form", "call".to_string()),
+                ("reference", reference),
+                ("given", given.to_string()),
+                ("count", takes.to_string()),
+                ("kind", if tuple { "tuple" } else { "other" }.to_string()),
+                ("separate", separate),
+                ("list", "none".to_string()),
+            ];
+            return (message, args);
+        }
         let advice = if tuple {
             "A tuple is one input. To give its entries, write them separately in `input`, or give a list of them.".to_string()
         } else if takes == 0 {
@@ -1735,7 +1772,7 @@ pub(crate) mod evaluate {
             "This `<evaluate>` gives the function {}, and it takes {takes}, so it is a blank. {advice}",
             plural(given, "input", "inputs")
         );
-        let args = [
+        let args = vec![
             ("form", "tag".to_string()),
             ("given", given.to_string()),
             ("count", takes.to_string()),
@@ -1787,8 +1824,8 @@ pub(crate) mod evaluate {
         let mut miscounted = false;
         if count.fixed
             && !count.blank
-            && k > 0
-            && let Some((takes, by_reader)) = ctx.referent_num_inputs(p)
+            && (k > 0 || ctx.written_as_call().is_some())
+            && let Some((takes, by)) = ctx.referent_num_inputs(p)
             && takes != k
         {
             // One input too many only while a conditional shows one.
@@ -1801,9 +1838,9 @@ pub(crate) mod evaluate {
                     "a function given a conditional that shows nothing in place of an input".into(),
                 ));
             }
+            argument_count(ctx, k, (takes, by), &count);
             // A reader gives its variable: an info (DIAGNOSTICS-2.2, #5354).
-            count.by_value |= by_reader;
-            argument_count(ctx, k, takes, &count);
+            count.by_value |= by == InputsGiven::ByReader;
             // One math is one input even where its value is a list, which
             // the evaluation would take apart (LISTS-1.7).
             miscounted = k == 1 && !count.by_value;

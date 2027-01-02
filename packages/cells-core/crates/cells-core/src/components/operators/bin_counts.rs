@@ -17,6 +17,7 @@ use super::tally::counted_in_parts;
 use super::{MAX_REDUCED, PieceKind, operands, operands_up_to};
 use crate::compile::api::*;
 use crate::components::define::*;
+use crate::dast::NodeId;
 use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{OpSpec, VecOp};
@@ -194,6 +195,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // An item that isn't a number is in no bin, with a warning at it, or at
     // the tag for plain text; a text is the number it writes (#5704).
     warn_not_numbers(ctx, &attrs.children);
+    if ascend == Some(true) {
+        note_outside(ctx, &written_bins, &attrs.children);
+    }
     let values = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // Of a collection whose count a value gives, as many items as the load
     // finds, each past its count missing and so in no bin; past what is
@@ -271,58 +275,102 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// A warning at each item `pieces` write that is no number, as written: a
-/// `<number>`, a `<math>` or a `<text>` of text that is none (`x`,
-/// `apple`, nothing), at it; a word of plain text, once at the tag
-/// (binCounts.not-a-number, DIAGNOSTICS-2.1, #5704). A reference to what
-/// a reader enters is an info at it; any other says nothing here.
+/// A warning at each item `pieces` write that is no number, and an info at
+/// a reference to what a reader enters, which may come to be none
+/// (binCounts.not-a-number, DIAGNOSTICS-2.1, #5704, #5180).
 fn warn_not_numbers(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
     const MESSAGE: &str = "`binCounts` can only count numeric values into bins, so a value that is not a number is in no bin.";
-    let mut engine = crate::sym::Engine::new();
-    let mut number = |t: &str| {
-        let t = t.trim();
-        t.parse::<f64>()
-            .ok()
-            .or_else(|| engine.parse(t).ok().map(|h| engine.evaluate(h, None)))
-            .is_some_and(f64::is_finite)
+    for node in written_items(ctx, pieces, |x| x.is_none()) {
+        warn_at(ctx, node, NOT_NUMERIC, MESSAGE);
+    }
+    for (node, _) in ctx.content_refs_reading_an_input() {
+        ctx.info_at_attribute_of(node, None, NOT_NUMERIC, MESSAGE, &[]);
+    }
+}
+
+/// An info at each item `pieces` write that is outside the cut points
+/// `bins`, where those are written as numbers (binCounts.counts, #5981).
+fn note_outside(ctx: &mut PlanCtx<'_, '_>, bins: &[ListPiece], pieces: &[ListPiece]) {
+    let cuts: Vec<f64> = (bins.iter())
+        .filter_map(|p| match p {
+            ListPiece::Text(text) => real_number(text),
+            _ => None,
+        })
+        .collect();
+    let (&[first, .., last], true) = (&cuts[..], cuts.len() == bins.len()) else {
+        return;
     };
-    let mut in_text = false;
+    for node in written_items(ctx, pieces, |x| x.is_some_and(|x| x < first || x > last)) {
+        const MESSAGE: &str =
+            "An item outside the `bins` cut points is in no bin, so it is not counted.";
+        let code = "cells-outside-cut-points";
+        match node {
+            Some(node) => ctx.info_at_attribute_of(node, None, code, MESSAGE, &[]),
+            None => ctx.info_at_attribute(None, code, MESSAGE, &[]),
+        }
+    }
+}
+
+/// A warning at item `node`, or at the element.
+pub(super) fn warn_at(
+    ctx: &mut PlanCtx<'_, '_>,
+    node: Option<NodeId>,
+    code: &'static str,
+    message: &str,
+) {
+    match node {
+        Some(node) => ctx.warn_at_attribute_of(node, None, code, message, &[]),
+        None => {
+            ctx.warn(code, message);
+        }
+    }
+}
+
+/// Where the items `pieces` write are `found` by their number, None for one
+/// that is no finite number (`x`, `1/0`, nothing): a `<number>`, a `<math>`
+/// or a `<text>` of text, and once None, the element itself, for its plain text.
+pub(super) fn written_items(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: &[ListPiece],
+    found: impl Fn(Option<f64>) -> bool,
+) -> Vec<Option<NodeId>> {
+    use crate::components::ComponentType;
+    let mut engine = crate::sym::Engine::new();
+    let mut is_found = |t: &str| {
+        let t = t.trim();
+        let number = (t.parse::<f64>().ok())
+            .or_else(|| engine.parse(t).ok().map(|h| engine.evaluate(h, None)));
+        found(number.filter(|x| x.is_finite()))
+    };
+    let (mut at, mut in_text) = (Vec::new(), false);
     for piece in pieces {
         match piece {
             ListPiece::Text(text) => {
                 in_text |= (text.split(|c: char| c.is_whitespace() || c == ','))
                     .filter(|w| !w.is_empty())
-                    .any(|w| !number(w));
+                    .any(&mut is_found);
             }
-            ListPiece::Element(p) => {
-                let ty = ctx.reference_type(*p).ok().flatten();
-                if !matches!(
-                    ty,
-                    Some(
-                        crate::components::ComponentType::Math
-                            | crate::components::ComponentType::Number
-                            | crate::components::ComponentType::Text
-                    )
-                ) {
-                    continue;
-                }
+            ListPiece::Element(p)
+                if matches!(
+                    ctx.reference_type(*p),
+                    Ok(Some(
+                        ComponentType::Math | ComponentType::Number | ComponentType::Text
+                    ))
+                ) =>
+            {
                 if let Some((node, Some(text))) = ctx.piece_written(*p)
-                    && !number(&text)
+                    && is_found(&text)
                 {
-                    ctx.warn_at_attribute_of(node, None, NOT_NUMERIC, MESSAGE, &[]);
+                    at.push(Some(node));
                 }
             }
             _ => {}
         }
     }
     if in_text {
-        ctx.warn(NOT_NUMERIC, MESSAGE);
+        at.push(None);
     }
-    // A reference to what a reader enters may come to be none: an info at
-    // it, there for good (DIAGNOSTICS-2.9, #5180).
-    for (node, _) in ctx.content_refs_reading_an_input() {
-        ctx.info_at_attribute_of(node, None, NOT_NUMERIC, MESSAGE, &[]);
-    }
+    at
 }
 
 /// The numbers `bins` lists, as one math, a list; an empty list for none.

@@ -98,11 +98,6 @@ principle: [LISTS-2.5, DIAGNOSTICS-2.1]
 doenetML: <p><argMax><math>2+()</math> <number>5</number> <number>1</number></argMax>|<argMax><math/></argMax></p>
 expect: { shows: "2|＿", diagnostics: [{ level: warning, marks: <argMax><math/></argMax> }] }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "items all written as blanks have no warning"
-        fails:
-            - 'after the load: no warning at "<argMax><math/></argMax>"'
     js:
         ref: "#5981"
         reason: "a value with a blank is the largest, and items all written as blanks give 1, with no warning"

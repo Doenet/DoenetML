@@ -135,10 +135,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::computed(OpSpec::Sym(SymKind::SameFactoring { opts }), inputs)
         }
         _ => {
-            ctx.warn_content_needed(
-                "twoMaths",
-                "`<hasSameFactoring>` compares two maths, and this one has another number of them, so it is false. Write two in it.",
-            );
+            let message = "`<hasSameFactoring>` compares two maths, and this one has another number of them, so it is false. Write two in it.";
+            if maths.is_empty() {
+                ctx.warn_content_needed("twoMaths", message);
+            } else {
+                // It can never be anything else (hasSameFactoring.value).
+                let args = [
+                    ("componentType", "hasSameFactoring".to_string()),
+                    ("needs", "twoMaths".to_string()),
+                ];
+                ctx.error_listing("cells-content-needed", message, &args, Vec::new());
+            }
             Wire::constant(0.0)
         }
     };

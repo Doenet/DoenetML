@@ -5972,11 +5972,6 @@ expect:
     shows: "4 316 | 3 228"
     diagnostics: [{ level: warning, marks: <text>absent</text> }]
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<text>absent</text>"'
     js:
         ref: "#5981"
         reason: "no warning"
@@ -5994,11 +5989,6 @@ expect:
     shows: "1 + a b c | \\frac{1 + a b c}{2} | \\operatorname{min}( 7, a b c ) | \\operatorname{max}( 1, a b c ) | 1, 1 + a b c | 1 1 1"
     diagnostics: [{ level: warning, marks: <text>abc</text> }]
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<text>abc</text>"'
     js:
         ref: "#5981"
         reason: "no warning"
@@ -8370,13 +8360,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$$f(1,2)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$$f(1,2)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(1,2)"'
     js:
         ref: "#5981"
         reason: "a wrong number of arguments is a warning, with no error box"
@@ -8687,17 +8670,6 @@ expect:
         - { level: error, marks: "$$g($l)" }
         - { level: error, marks: 'input="$l"' }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$$f($m)"'
-            - 'after the load: no error at "$$g($l)"'
-            - 'after the load: no error at "input=\"$l\""'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($m)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$g($l)"'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$g\" input=\"$l\"/>"'
     js:
         ref: "#5981"
         reason: "a wrong number of arguments is a warning, with no error box"
@@ -8723,15 +8695,6 @@ expect:
         - { level: error, marks: "$$f($P.x)" }
         - { level: error, marks: "$$g($P.xs)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$$f($P.x)"'
-            - 'after the load: no error at "$$g($P.xs)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($P.x)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$g($P.xs)"'
     js:
         ref: "#5981"
         reason: "a wrong number of arguments is a warning, with no error box"
@@ -8925,13 +8888,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$$f($P)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$$f($P)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($P)"'
     js:
         ref: "#3312, #5981"
         reason: "no comma between the <m>s; a wrong number of arguments is a warning, with no error box"
@@ -9358,25 +9314,6 @@ expect:
         - { level: error, marks: "$$f($d.center)" }
         - { level: error, marks: "$$f($P.x)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$$f($P)"'
-            - 'after the load: no error at "$$f($v)"'
-            - 'after the load: no error at "$$f($m)"'
-            - 'after the load: no error at "$$f($P.coords)"'
-            - 'after the load: no error at "$$f($c.center)"'
-            - 'after the load: no error at "$$f($d.center)"'
-            - 'after the load: no error at "$$f($P.x)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($P)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($v)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($m)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($P.coords)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($c.center)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($d.center)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($P.x)"'
     js:
         ref: "#2851, #3949, #5981"
         reason: "an info where the circle's center comes from an input, though it always has two coordinates; no info at load where a reader could cause it; a wrong number of arguments is a warning, with no error box"
@@ -9412,14 +9349,6 @@ expect:
         - { level: error, marks: "$$f((x, y))" }
         - { level: error, marks: "$$f(1)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: no error at "$$f((x, y))"'
-            - 'after the load: no error at "$$f(1)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f((x, y))"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(1)"'
     js:
         ref: "#5981"
         reason: "a wrong number of arguments is a warning, with no error box"
@@ -9590,12 +9519,6 @@ expect:
     showsOf: [{ name: p, shows: "(＿, 2)" }]
     diagnostics: [{ level: error, marks: "$$f($l)" }]
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: no error at "$$f($l)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($l)"'
     js:
         ref: "#5353, #5981"
         reason: "an info in place of the warning; a wrong number of arguments is a warning, with no error box"
@@ -9613,13 +9536,6 @@ expect:
     showsOf: [{ name: p, shows: "＿⟦⟧" }]
     diagnostics: [{ level: error, marks: "$$f($l)" }]
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$$f($l)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f($l)"'
     js:
         ref: "#3210, #5981"
         reason: "NaN, not a blank; a wrong number of arguments is a warning, with no error box"
@@ -9638,12 +9554,6 @@ expect:
     showsOf: [{ name: p, shows: "＿" }]
     diagnostics: [{ level: error, marks: "$$f(x,$l)" }]
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: no error at "$$f(x,$l)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(x,$l)"'
     js:
         ref: "#5981"
         reason: "a wrong number of arguments is a warning, with no error box"

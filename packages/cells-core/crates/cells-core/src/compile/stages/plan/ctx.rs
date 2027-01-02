@@ -249,6 +249,18 @@ pub(crate) struct NamesCapped {
     pub in_cases: bool,
 }
 
+/// What gives how many inputs a function takes
+/// ([`PlanCtx::referent_num_inputs`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum InputsGiven {
+    /// Its tag, as written.
+    Written,
+    /// A reference to a fixed value (`variables="$v"`).
+    ByReference,
+    /// A reference to what a reader enters.
+    ByReader,
+}
+
 impl<'a> PlanCtx<'_, 'a> {
     fn elem(&self) -> &Elem {
         self.p.rd.own_row(self.t, self.e)
@@ -2818,11 +2830,11 @@ impl<'a> PlanCtx<'_, 'a> {
         d.is_bare_call(n).then(|| d.bare_call_written(n))
     }
 
-    /// Whether the element is the `<evaluate>` a function macro (`$$f(2)`)
-    /// stands for, not one written as a tag.
-    pub(crate) fn written_as_call(&self) -> bool {
+    /// The function macro (`$$f(2)`) the element, an `<evaluate>`, stands
+    /// for, as `Dast::call_written` gives it; None for one written as a tag.
+    pub(crate) fn written_as_call(&self) -> Option<[String; 2]> {
         let n = self.node();
-        n != NodeId::NONE && self.p.rd.dast.is_from_function_macro(n)
+        (n != NodeId::NONE).then(|| self.p.rd.dast.call_written(n))?
     }
 
     /// Reference `p` to an element child that is notation a math reads as
@@ -4940,8 +4952,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// one. None where a reference or a value may decide it, but for
     /// `variables` that are one reference (`variables="$v"`, #5354), to a
     /// text or a math written as one symbol or to an input of one value:
-    /// one. And whether a reader gives it.
-    pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<(usize, bool)> {
+    /// one. And what gives it.
+    pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<(usize, InputsGiven)> {
         let plan = &self.p.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
@@ -4986,10 +4998,10 @@ impl<'a> PlanCtx<'_, 'a> {
             .and_then(|a| rd.attr_text(a))
             .and_then(|t| crate::components::values::curve::whole_inputs(&t));
         match (count, written("variables").or(written("variable"))) {
-            (Some(n), _) => Some((n, false)),
-            (None, Some(a)) if rd.attr_text(a).is_some() => {
-                names(a).filter(|&n| n > 0).map(|n| (n, false))
-            }
+            (Some(n), _) => Some((n, InputsGiven::Written)),
+            (None, Some(a)) if rd.attr_text(a).is_some() => names(a)
+                .filter(|&n| n > 0)
+                .map(|n| (n, InputsGiven::Written)),
             (None, Some(a)) => {
                 let m = rd.single_macro(a)?;
                 let &[name] = d.macro_path(m) else {
@@ -5002,13 +5014,13 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
                 if given.component_type.response().is_some() {
                     let list = rd.is_list_input(&self.p.ar, rd.template_up(rt, hops), x);
-                    return (!list).then_some((1, true));
+                    return (!list).then_some((1, InputsGiven::ByReader));
                 }
                 let (text, _) = self.written_content_of(given)?;
                 crate::components::values::curve::is_variable_name(text.trim())
-                    .then_some((1, false))
+                    .then_some((1, InputsGiven::ByReference))
             }
-            (None, None) => Some((1, false)),
+            (None, None) => Some((1, InputsGiven::Written)),
         }
     }
 
