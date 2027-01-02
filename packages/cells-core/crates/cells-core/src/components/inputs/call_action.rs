@@ -3,7 +3,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::components::structure::added_children::Props as AddedProps;
+use crate::components::structure::added_children::{Props as AddedProps, log_char};
 use crate::dast::list_actions;
 use crate::document::ActionView;
 use crate::error::{Error, Result};
@@ -30,7 +30,8 @@ component! {
         // target's `_addedChildren`'s (ADR 0138): what its `addChildren`
         // writes.
         added: by_planner { private, written_by_action },
-        // Its digit in the log of its target's additions (#5416).
+        // Its place among its target's adders, which the log of the additions
+        // names it by (#5416).
         addedDigit: by_planner { private, read_by_action },
         // Attributes read back as the current core shows them (ADR 0124).
         actionName: echo(""),
@@ -279,28 +280,19 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let args: &[f64] = if number.is_nan() { &[] } else { &[number] };
     let name = view.attr_through_of(view.comp(), "actionName");
     let name = name.as_deref().map(str::trim).unwrap_or_default();
-    // One more of its children after its target's, its digit put in
-    // the log at the addition's place (ADR 0138, #5416); refused once the
-    // log would pass what a number holds exactly.
+    // One more of its children after its target's, its own character put at
+    // the end of the log (ADR 0138, #5416).
     if name.eq_ignore_ascii_case("addChildren") {
         let Some(k) = view.owner_of(Props::AT.added, ComponentType::AddedChildren, 0) else {
             return Vec::new();
         };
         let n = finite_or_zero(view.value_of(k, 0));
-        let base = view.value_of(k, AddedProps::AT.addedBase).max(1.0);
-        if base == 1.0 {
-            return vec![view.request_of(k, 0, n + 1.0)];
+        if view.value_of(k, AddedProps::AT.logged) == 1.0 {
+            let mut log = view.text_of_value(view.value_of(k, AddedProps::AT.addedLog));
+            log.push(log_char(view.value(Props::AT.addedDigit) as u32));
+            view.request_text_of(k, AddedProps::AT.addedLog, log);
         }
-        let unit = crate::fmath::powf(base, n);
-        if unit * base > 2f64.powi(53) {
-            return vec![view.refused()];
-        }
-        let log = finite_or_zero(view.value_of(k, AddedProps::AT.addedLog));
-        let digit = view.value(Props::AT.addedDigit);
-        return vec![
-            view.request_of(k, 0, n + 1.0),
-            view.request_of(k, AddedProps::AT.addedLog, log + digit * unit),
-        ];
+        return vec![view.request_of(k, 0, n + 1.0)];
     }
     // The last `number` (1 by default) of the children added to its
     // target, the last added first, never one written there (ADR 0138).
@@ -345,12 +337,11 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
             let take = n.min(left);
             if take > 0.0 {
                 out.push(view.request_of(k, 0, n - take));
-                // The log keeps the digits of the additions left.
-                let base = view.value_of(k, AddedProps::AT.addedBase);
-                if base > 1.0 {
-                    let log = finite_or_zero(view.value_of(k, AddedProps::AT.addedLog));
-                    let kept = log % crate::fmath::powf(base, n - take);
-                    out.push(view.request_of(k, AddedProps::AT.addedLog, kept));
+                // The log keeps the additions left.
+                if view.value_of(k, AddedProps::AT.logged) == 1.0 {
+                    let log = view.text_of_value(view.value_of(k, AddedProps::AT.addedLog));
+                    let kept = log.chars().take((n - take) as usize).collect();
+                    view.request_text_of(k, AddedProps::AT.addedLog, kept);
                 }
                 left -= take;
             }

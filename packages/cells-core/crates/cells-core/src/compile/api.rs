@@ -22,4 +22,5 @@ pub(crate) use super::stages::plan::{ListEntry, LiveCount, WrittenText};
 pub(crate) use super::stages::plan::{
     constant_math, is_setting_word, text_not_a_word, words_listed,
 };
+pub(crate) use crate::compile::ir::AddedPart;
 pub(crate) use crate::components::ConstrainTarget;

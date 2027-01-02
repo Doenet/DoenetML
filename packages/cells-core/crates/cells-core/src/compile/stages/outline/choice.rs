@@ -2410,7 +2410,15 @@ impl Outlining<'_> {
             if row.cloned {
                 continue;
             }
-            let Some(&x) = by_node.get(&row.node) else {
+            // What several adders add has no node, and the same place in each
+            // (`add_added_bodies`).
+            let gate = self.settled.added_parts.contains_key(&(ys, y))
+                && self.settled.added_parts.contains_key(&(xs, y));
+            let Some(x) = by_node
+                .get(&row.node)
+                .copied()
+                .or_else(|| gate.then_some(y))
+            else {
                 continue;
             };
             let mut steps = at.steps.clone();

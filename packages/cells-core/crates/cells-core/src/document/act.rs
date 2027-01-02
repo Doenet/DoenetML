@@ -24,7 +24,7 @@ use crate::build::ScopeId;
 use crate::components::{ActionDecl, AttrKind, Event, StructureKind};
 use crate::dast::NodeId;
 use crate::index::CellIdx;
-use crate::limits::MAX_FOLLOW_UPS;
+use crate::limits::{MAX_FOLLOW_UPS, MAX_PRESSES};
 use crate::tick::invert::PointRequest;
 use crate::tick::{Request, TickOutcome};
 use math_expressions::Expr;
@@ -161,7 +161,13 @@ impl ActionView<'_> {
     /// A request for `text` on text prop `prop` of the component, as
     /// [`Self::request_math`]'s.
     pub(crate) fn request_text(&self, prop: usize, text: String) {
-        let cell = self.doc.comp_cells(self.comp)[prop];
+        self.request_text_of(self.comp, prop, text);
+    }
+
+    /// [`Self::request_text`] on text prop `prop` of component `comp`, as
+    /// [`Self::request_of`]'s.
+    pub(crate) fn request_text_of(&self, comp: CompIdx, prop: usize, text: String) {
+        let cell = self.doc.comp_cells(comp)[prop];
         self.math.borrow_mut().push((cell, Made::Text(text)));
     }
 
@@ -507,9 +513,7 @@ impl ActionView<'_> {
     /// A bare reference to a button (`$ca`) is that button (ACTIONS-2.2),
     /// and has the target of the one it shows.
     pub fn target(&self) -> Option<CompIdx> {
-        let shown = std::iter::successors(Some(self.comp), |&c| self.doc.referent(c));
-        let named = (shown.take(64)).find(|&c| self.doc.components.targets(c).next().is_some())?;
-        (self.doc.components.targets(named)).find(|&t| self.doc.shown_to_copy(t))
+        self.doc.target_of(self.comp)
     }
 
     /// The requests `comp`'s action `name` makes, with no arguments: none
@@ -574,6 +578,13 @@ impl ActionView<'_> {
 
 /// Actions: what a type lists, carried out as one tick.
 impl Document {
+    /// The component `comp`'s `target` names ([`ActionView::target`]).
+    fn target_of(&self, comp: CompIdx) -> Option<CompIdx> {
+        let shown = std::iter::successors(Some(comp), |&c| self.referent(c));
+        let named = (shown.take(64)).find(|&c| self.components.targets(c).next().is_some())?;
+        (self.components.targets(named)).find(|&t| self.shown_to_copy(t))
+    }
+
     /// The action of `comp`'s type called `name`, matched without regard
     /// to case.
     pub fn action(&self, comp: CompIdx, name: &str) -> Option<&'static ActionDecl> {
@@ -608,8 +619,8 @@ impl Document {
         if comp.index() >= self.n_components() {
             return TickOutcome::default();
         }
-        if let Some(children) = self.pressed_in_turn(comp, name) {
-            return self.press_in_turn(comp, children);
+        if let Some(presses) = self.pressed_in_turn(comp, name, 0) {
+            return self.press_in_turn(comp, presses, checked);
         }
         let (fired, math, refused): Collected = Default::default();
         let sinks = (&fired, &math, &refused);
@@ -961,16 +972,11 @@ impl Document {
             let Some(c) = self.pressed.iter().copied().find(|&c| self.key(c) == key) else {
                 continue;
             };
-            if let Some(children) = self.pressed_in_turn(c, "trigger") {
-                let before = self.conditions();
-                let tick = self.press_in_turn(c, children);
-                out.follow_ups += 1;
+            if let Some(presses) = self.pressed_in_turn(c, "trigger", 0) {
+                // What waits on it is pressed in its turn (#6015).
+                let tick = self.press_in_turn(c, presses, true);
+                out.follow_ups += 1 + tick.follow_ups;
                 fold(&mut out, tick);
-                let acted = match self.find_key(key) {
-                    Some(c) => self.keyed(&[(c, Event::Act)]),
-                    None => HashSet::default(),
-                };
-                queue.extend(self.follow_ups(&before, &acted));
                 continue;
             }
             let before = self.conditions();
@@ -1001,18 +1007,28 @@ impl Document {
         out
     }
 
-    /// The children a `<triggerSet>`'s press presses, by key, each in a
-    /// tick of its own (ACTIONS-2.1): what each does sees what the one
-    /// before it did. None for any other action.
-    fn pressed_in_turn(&self, comp: CompIdx, name: &str) -> Option<Vec<Key>> {
-        if !self.component_type(comp).def().flags.presses_in_turn
-            || !matches!(name, "trigger" | "triggerActions")
-        {
+    /// What `comp`'s action `name` presses, by key, each with the action of
+    /// it, in a tick of its own (ACTIONS-2.1): what each does sees what the
+    /// one before it did. A `<triggerSet>` presses its children, and a
+    /// `<callAction>` of one presses that set (#6022), as does one of
+    /// another such call. None for any other action.
+    fn pressed_in_turn(&self, comp: CompIdx, name: &str, depth: u32) -> Option<Vec<(Key, String)>> {
+        let ty = self.component_type(comp);
+        let named = |names: &[&str]| names.iter().any(|n| name.eq_ignore_ascii_case(n));
+        if ty.def().flags.presses_in_turn && named(&["trigger", "triggerActions"]) {
+            let mut pressed = Vec::new();
+            self.each_held(comp, &mut |k| {
+                pressed.push((self.key(k), "trigger".to_string()));
+            });
+            return Some(pressed);
+        }
+        if !ty.adds_children() || !named(&["trigger", "callAction"]) || depth > MAX_ACTION_DEPTH {
             return None;
         }
-        let mut keys = Vec::new();
-        self.each_held(comp, &mut |k| keys.push(self.key(k)));
-        Some(keys)
+        let action = self.attr_through(comp, "actionName")?.trim().to_string();
+        let target = self.target_of(comp)?;
+        self.pressed_in_turn(target, &action, depth + 1)?;
+        Some(vec![(self.key(target), action)])
     }
 
     /// Each component `comp` holds, in order: its children, and in place of
@@ -1035,34 +1051,47 @@ impl Document {
         CompIdx::below(self.n_components()).find(|&c| self.key(c) == key)
     }
 
-    /// Press `<triggerSet>` `comp`: each of `children` in turn, as a tick
-    /// of its own with its follow-ups, found again by key after the one
-    /// before (which may rebuild); then what waits on the set itself. A
-    /// disabled set presses nothing, and fires nothing that waits on it;
-    /// which children are disabled is decided before any runs, so one
-    /// that a child before it disables still runs (ACTIONS-2.1, ADR 0122).
-    fn press_in_turn(&mut self, comp: CompIdx, children: Vec<Key>) -> TickOutcome {
+    /// Press `comp`, a `<triggerSet>` or a call of one: each of `presses` in
+    /// turn, as a tick of its own with its follow-ups, found again by key
+    /// after the one before (which may rebuild); then what waits on `comp`
+    /// itself. A disabled one presses nothing, and fires nothing that waits
+    /// on it, unless that was `checked` before; which of `presses` are
+    /// disabled is decided before any runs, so one that a press before it
+    /// disables still runs (ACTIONS-2.1, ADR 0122).
+    fn press_in_turn(
+        &mut self,
+        comp: CompIdx,
+        presses: Vec<(Key, String)>,
+        checked: bool,
+    ) -> TickOutcome {
         let own = self.key(comp);
         let mut out = TickOutcome::default();
         // A read-only document is drawn disabled throughout: each child's
         // press is then dropped unless it is a reader's navigation
         // (`tick_and_follow`, CORE-REQUESTS row 78).
         let disabled = |c: CompIdx| !self.read_only && self.comp_disabled(c);
-        if disabled(comp) {
+        // One that calls itself, or is chained to itself, goes on until a
+        // value disables it, or as deep as a call goes.
+        if checked && disabled(comp) || self.presses_open >= MAX_FOLLOW_UPS {
             return out;
         }
-        let enabled: Vec<Key> = children
+        let enabled: Vec<(Key, String)> = presses
             .into_iter()
-            .filter(|&key| self.find_key(key).is_some_and(|c| !disabled(c)))
+            .filter(|&(key, _)| self.find_key(key).is_some_and(|c| !disabled(c)))
             .collect();
-        for key in enabled {
+        if self.presses_open == 0 {
+            self.presses_made = 0;
+        }
+        self.presses_open += 1;
+        for (key, name) in enabled {
             let Some(c) = self.find_key(key) else {
                 continue;
             };
-            if self.action(c, "trigger").is_none() {
+            if self.action(c, &name).is_none() || self.presses_made >= MAX_PRESSES {
                 continue;
             }
-            let tick = self.act_at(c, "trigger", &[], 0, false);
+            self.presses_made += 1;
+            let tick = self.act_at(c, &name, &[], 0, false);
             out.follow_ups += tick.follow_ups;
             fold(&mut out, tick);
         }
@@ -1071,6 +1100,7 @@ impl Document {
             out.follow_ups += tick.follow_ups;
             fold(&mut out, tick);
         }
+        self.presses_open -= 1;
         out
     }
 

@@ -2,3 +2,5 @@ a press presses every button inside it, in one tick: cells 13 · essential 2 · 
 its condition's rise presses it: cells 30 · essential 8 · constant 13 · instrs 9 · components 7
 a button waiting on it is pressed after it: cells 13 · essential 2 · constant 9 · instrs 2 · components 9
 a disabled set presses nothing; which children are disabled is decided before any runs: cells 18 · essential 4 · constant 9 · instrs 5 · components 11
+called by triggerActions, its children run in order, each seeing the one before (ACTIONS-2.1, #6022): cells 34 · essential 8 · constant 21 · instrs 5 · components 26
+what is chained to a set another button runs is run once (#6015): cells 16 · essential 2 · constant 10 · instrs 4 · components 9

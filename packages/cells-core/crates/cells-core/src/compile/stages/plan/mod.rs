@@ -371,6 +371,21 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// An adder a container copy cloned without its target, planned as its
+    /// original, adds as the copy's own (`clone_adder`, #6016).
+    fn place_cloned_adders(&mut self) {
+        let ty = ComponentType::adder();
+        let at = |name| ty.prop_index(name).expect("an adder's prop");
+        let (count, place) = (at("added"), at("addedDigit"));
+        for (t, e, (q, digit)) in self.rd.cloned_adders() {
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            if props.len() > count.max(place) {
+                props[count] = Source::reference(q);
+                props[place] = Source::constant(f64::from(digit));
+            }
+        }
+    }
+
     /// A number an attribute writes of a list in a function's parentheses or
     /// in brackets (`to="max($l)"`, `xMax="sum($l)+1"`): what the engine
     /// evaluates, as a number's content of one is (LISTS-2.9).
@@ -449,6 +464,7 @@ impl<'a> Planning<'a> {
                 self.plan_elem(t, e);
             }
             self.evaluate_lists(&to_plan);
+            self.place_cloned_adders();
             self.seed_rebuilt_iterations();
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();

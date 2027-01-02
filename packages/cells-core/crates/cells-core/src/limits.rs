@@ -148,6 +148,12 @@ pub(crate) const MAX_TEXT_TABLE: usize = 256 << 20;
 /// condition's rise or by what they wait on, which may press others.
 pub(crate) const MAX_FOLLOW_UPS: u32 = 64;
 
+/// The most presses one press of a `<triggerSet>` or of a call of one makes,
+/// those of the sets in it and of what is chained to them included: one that
+/// calls itself twice would double them at each of its `MAX_FOLLOW_UPS`
+/// levels.
+pub(crate) const MAX_PRESSES: u32 = 4096;
+
 /// The most levels of exponent `sym::workarounds::regroup_powers`
 /// rewrites, a signed exponent or a chain of powers each a level, before it
 /// leaves the rest to the engine: it recurses once a level. math-expressions

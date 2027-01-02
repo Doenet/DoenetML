@@ -58,22 +58,31 @@ Each runs as an action does, so `triggerWith`, `triggerWhen` and a
   target keep the order of the clicks, as the approved design's single
   saved log had it: outlining makes one `_addedChildren` per target, not
   one per adder, and with several adders it also keeps `addedLog`, saved
-  with the count, which records which adder made each addition: a digit
-  in base `addedBase` (the number of adders), the first addition in the
-  lowest place. Each iteration holds one gate per adder, an
-  `_addedChildren` holding that adder's children, whose count is 1 where
-  the log's digit at the iteration's place is that adder's and 0 elsewhere.
-  An adder knows its digit (`addedDigit`): its `addChildren` writes the
-  count plus 1 and adds its digit at the new place. `deleteChildren` cuts
-  the log down to the additions left. The log is a number, exact only
-  below 2^53, so an `addChildren` that would pass that (53 additions with
-  two adders, 33 with three) is refused, not wrong. With one adder there
-  is no log and no gate, and nothing saved changes.
+  with the count, which records which adder made each addition. Each
+  iteration holds one gate per adder, an `_addedChildren` holding that
+  adder's children, whose count is 1 where the log's entry at the
+  iteration's place is that adder's and 0 elsewhere. An adder knows its
+  digit (`addedDigit`). `deleteChildren` cuts the log down to the additions
+  left. With one adder there is no log and no gate.
+- (Amended 2027-01-02, #6021.) The log is a text, one character for each
+  addition. It was a number in base the number of adders, read with the
+  author's `mod`, which takes a value within rounding of a multiple for
+  one: from about 2^40 an entry read as another's, so what the first adder
+  had added was gone or lost its values. A text has no such length, and no
+  addition is refused for it.
 - In an extend or a copy of the target, or of what holds it (amended
   2026-12-25), the `_addedChildren` is cloned with a body outlined again
   from the adder's children (`Outlining::clone_added_body`). An extend's
   has its original's count, and each iteration extends the original's; a
   copy's has a count of its own, which a button copied with it writes. A
   copy or an extend of the button alone acts on its source's target.
+- (Amended 2027-01-02, #6016.) A copy of the button without its target,
+  as in a copied module that adds to a graph outside it, is one more adder
+  of that target, with a gate of its own, since what it adds reads what the
+  copy holds (COPIES-1.4). An extend of the button shares its source's. The
+  names written in what is added are looked up from the button, not from
+  the target. A copy in another template than its target's (in a case or an
+  iteration, with the target outside) is not one yet: it adds as its
+  source does.
 - `addChildren` with a `value` (#2690) and a target named through
   another template are not done; they keep the warning.

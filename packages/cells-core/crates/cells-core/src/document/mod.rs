@@ -116,6 +116,10 @@ pub struct Document {
     /// How deep in `tick_and_follow` the document is: its engine reclaims
     /// handles only once the outermost ends (ADR 0142).
     tick_depth: u32,
+    /// How many presses in turn are open, one within another
+    /// (`press_in_turn`), and how many were made since the outermost began.
+    presses_open: u32,
+    presses_made: u32,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -508,6 +512,8 @@ impl Document {
             submitters: Default::default(),
             visibility: Default::default(),
             tick_depth: 0,
+            presses_open: 0,
+            presses_made: 0,
         }
     }
 

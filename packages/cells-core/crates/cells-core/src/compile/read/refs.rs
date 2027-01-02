@@ -4,6 +4,7 @@
 
 use super::source::{Description, description_name};
 use crate::compile::*;
+use crate::order::InOrder;
 
 mod walk;
 
@@ -1511,6 +1512,15 @@ impl<'a> SourceReader<'a> {
             let Some((pt, pe)) = tpl.parent else {
                 return Ok(None);
             };
+            // Out of what an adder adds to its target: on from where the
+            // adder stands (#6016).
+            if let Some(&(at, adder)) = self.settled.added_by.get(&t)
+                && self.hops_to(start.0, at).is_some()
+            {
+                (t, from) = (at, self.outlined(at).elems[adder.index()].name_scope);
+                moved = true;
+                continue 'up;
+            }
             from = pe;
             t = pt;
             hops += 1;
@@ -9001,23 +9011,25 @@ impl<'a> SourceReader<'a> {
         self.settled.linked_lists.get(&(t, e)).copied()
     }
 
-    /// What `_addedChildren` `e` of template `t` is (ADR 0138, as amended):
-    /// its log's base, and for a gate its digit and the log's reference.
-    pub(in crate::compile) fn added_part(
-        &self,
-        t: TemplateId,
-        e: ElemId,
-    ) -> Option<(u32, Option<(u32, RefId)>)> {
-        Some(match *self.settled.added_parts.get(&(t, e))? {
-            AddedPart::Outer { base } => (base, None),
-            AddedPart::Gate { digit, base, log } => (base, Some((digit, log))),
-        })
+    /// What `_addedChildren` `e` of template `t` is (ADR 0138, as amended).
+    pub(in crate::compile) fn added_part(&self, t: TemplateId, e: ElemId) -> Option<AddedPart> {
+        self.settled.added_parts.get(&(t, e)).copied()
+    }
+
+    /// The adders container copies cloned that are their target's own, each
+    /// with what [`Self::added_count_ref`] gives it, in order.
+    pub(in crate::compile) fn cloned_adders(&self) -> Vec<(TemplateId, ElemId, (RefId, u32))> {
+        let mut out: Vec<_> = (self.settled.added.iter())
+            .filter(|&(&(t, e), _)| self.outlined(t).elems[e.index()].cloned)
+            .map(|(&(t, e), &added)| (t, e, added))
+            .collect();
+        out.order_by_key(|&(t, e, _)| (t.index(), e.index()));
+        out
     }
 
     /// The reference adder `e` of template `t` has to the count of the
-    /// children it adds, and its digit in the log, when its target is
-    /// static (ADR 0138): its source's
-    /// for a copy or an extend of its template that writes no target and no
+    /// children it adds, and its place among its target's adders, when its
+    /// target is static (ADR 0138): its source's for a copy or an extend of its template that writes no target and no
     /// children, which adds the same.
     pub(in crate::compile) fn added_count_ref(
         &self,

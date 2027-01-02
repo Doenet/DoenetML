@@ -3023,6 +3023,10 @@ impl ComponentType {
     pub fn adds_children(self) -> bool {
         matches!(self, ComponentType::CallAction)
     }
+    /// The type whose action adds children.
+    pub(crate) fn adder() -> ComponentType {
+        ComponentType::CallAction
+    }
 
     /// The type of the children an adder adds to its target (ADR 0138).
     pub fn added_children() -> ComponentType {

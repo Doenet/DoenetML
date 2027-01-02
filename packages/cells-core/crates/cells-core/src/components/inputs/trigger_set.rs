@@ -65,8 +65,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// `trigger` (and the current core's `triggerActions`): presses each
-/// child, in order, in one tick, when another action calls it; a press of
-/// the set itself presses them in turn (`Flags::presses_in_turn`).
+/// child, in order, in one tick. That is what is left when its children
+/// don't run in turn, as they do in a press of the set and in a call of it
+/// (`Flags::presses_in_turn`, `Document::pressed_in_turn`).
 fn press(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     (view.held().into_iter())
         .flat_map(|c| view.act(c, "trigger"))

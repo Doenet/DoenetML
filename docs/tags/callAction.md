@@ -136,13 +136,6 @@ expect: { showsOf: [{ name: q, shows: "k" }] }
 steps:
     - { do: click, name: x.c, expect: { showsOf: [{ name: q, shows: "k 4 7" }] } }
     - { do: click, name: x.c, expect: { showsOf: [{ name: q, shows: "k 4 7 5 7" }] } }
-expectedFailures:
-    cells:
-        ref: "#6016"
-        reason: "the rows have the values of the module that was copied"
-        fails:
-            - 'after step 1 (click): q shows'
-            - 'after step 2 (click): q shows'
 ```
 
 ```yaml case

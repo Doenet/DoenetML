@@ -44,6 +44,7 @@ pub(crate) use names::NameId;
 pub(in crate::compile) use planned::*;
 pub(crate) use port::*;
 pub(crate) use refs::*;
+pub(crate) use settled::AddedPart;
 pub(in crate::compile) use settled::*;
 pub(crate) use source::*;
 pub use template::TemplateSlot;

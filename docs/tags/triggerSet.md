@@ -86,12 +86,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "0 0 0" }] }
 steps:
     - { do: click, name: A, expect: { showsOf: [{ name: p, shows: "1 10 100" }] } }
-expectedFailures:
-    cells:
-        ref: "#6015"
-        reason: "what is chained to the set runs twice, and again at each link"
-        fails:
-            - 'after step 1 (click): p shows'
 ```
 
 ```yaml case

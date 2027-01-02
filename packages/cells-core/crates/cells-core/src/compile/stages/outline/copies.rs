@@ -3175,7 +3175,7 @@ impl Outlining<'_> {
                     let derived = component_type.def().flags.derived_items
                         && matches!(el.body, Body::Repeat { .. });
                     // What an adder adds is outlined again from the adder.
-                    let added = self.adder_nodes.contains_key(&(ft, c));
+                    let added = self.adders.contains_key(&(ft, c));
                     let repeat = matches!(el.body, Body::Repeat { .. }) && !derived && !added;
                     // A repeat rebuilt on a copy is rebuilt here too, from
                     // its DoenetML, where its clone stands (COPIES-1.10).
@@ -3425,8 +3425,9 @@ impl Outlining<'_> {
                         self.clone_item_body(t, ne)?;
                     }
                     if added {
-                        self.clone_added_body(t, ne, (ft, c), ep);
+                        self.clone_added_body((t, ne), (ft, c), ep, root);
                     }
+                    self.clone_adder((t, ne), (ft, c), (copied[0].0, root));
                     self.work.to_plan.push((t, ne));
                     out.push(Child::Elem(ne));
                 }

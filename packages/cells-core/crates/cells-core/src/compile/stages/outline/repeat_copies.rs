@@ -277,7 +277,7 @@ impl Outlining<'_> {
 
     /// The names a reference with no index ends in (`cc` of `$cc`,
     /// `$g.cc`).
-    fn names_referenced(&self) -> HashSet<StrId> {
+    pub(super) fn names_referenced(&self) -> HashSet<StrId> {
         let d = self.dast;
         NodeId::below(d.len())
             .filter(|&n| d.kind(n) == NodeKind::Macro && !d.macro_has_index(n))
