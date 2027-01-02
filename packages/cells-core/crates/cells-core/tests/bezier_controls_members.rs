@@ -37,21 +37,21 @@ fn vectors_and_maths_in_bezier_controls_are_controls() {
     assert!(!codes.iter().any(|c| c.starts_with("cells-")), "{codes:?}");
 }
 
-/// A copy of a member with no content of its own is still refused, loud.
+/// A copy of a member with no content of its own is the member again, in the
+/// curve it is in.
 #[test]
-fn a_copy_of_a_member_with_no_content_is_refused() {
+fn a_copy_of_a_member_with_no_content_gives_its_controls() {
     let doc = load(
         r#"<graph>
-  <curve through="(0,0) (2,2)"><bezierControls name="b">(1,1) (1,1)</bezierControls></curve>
-  <curve through="(0,0) (2,2)"><bezierControls copy="$b"/></curve>
-</graph>"#,
+  <curve through="(0,0) (2,2)"><bezierControls name="b">(3,1) (1,5)</bezierControls></curve>
+  <curve name="c" through="(0,0) (2,2)"><bezierControls copy="$b"/></curve>
+</graph><p name="p">$c.controlVectors</p>"#,
     )
     .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported-attribute"),
-        "{:?}",
-        doc.diagnostics().iter().map(|d| d.code).collect::<Vec<_>>()
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(!codes.iter().any(|c| c.starts_with("cells-")), "{codes:?}");
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(3, 1), (-3, -1), (1, 5), (-1, -5)"
     );
 }
