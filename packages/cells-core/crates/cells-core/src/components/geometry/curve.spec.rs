@@ -311,6 +311,15 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
+    // Up an axis that goes down (graph.crossed-bounds), the range is still from
+    // the smaller number to the larger (curve.function-range).
+    case "a function's curve between reversed bounds has its range in order" {
+        doenet r#"<graph xMin="8" xMax="-6"><curve name="c"><function>x^2</function></curve>
+                    <curve name="d"><function domain="(0,30)">x^2</function></curve></graph>"#;
+        diagnostics["cells-graph-bounds-cross"]
+        expect { "c.parMin" = -6, "c.parMax" = 8, "d.parMin" = 0, "d.parMax" = 8 }
+    }
+
     // A parameter range that is no number is an error at it, and the curve
     // is drawn as if it weren't written; an infinite one is a number
     // (DIAGNOSTICS-2.8, #5234).
@@ -343,5 +352,24 @@ spec! {
                   <curve through="(1,2) (3,4)"><bezierControls><controlVectors pointNumber="$n">(1,0)</controlVectors></bezierControls></curve></graph>"#;
         diagnostics["cells-unsupported", "cells-unsupported"]
         expect { "n.value" = 2 }
+    }
+
+    // Its form and its tension from other values (#3010): each as if it
+    // weren't written while it is none a spline takes, and a drag of a
+    // control goes to the form shown.
+    case "a spline's form and tension follow the values they are read from" {
+        doenet r#"<textInput name="f" prefill="uniform"/><mathInput name="t" prefill="0.8"/>
+                  <graph><curve name="c" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineForm="$f" splineTension="$t"/>
+                    <curve name="u" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineForm="uniform"/>
+                    <curve name="d" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)"/>
+                    <point name="P" x="0" y="9"><constrainTo>$c</constrainTo></point>
+                    <point name="U" x="0" y="9"><constrainTo>$u</constrainTo></point>
+                    <point name="D" x="0" y="9"><constrainTo>$d</constrainTo></point></graph>
+                  <boolean name="u1">$c.controlVectors = $u.controlVectors and $P.x = $U.x and $P.y = $U.y</boolean>
+                  <boolean name="d1">$c.controlVectors = $d.controlVectors and $P.x = $D.x and $P.y = $D.y</boolean>"#;
+        diagnostics["cells-setting-default", "cells-setting-default"]
+        expect { "u1.value" = 1, "d1.value" = 0, "c.splineForm" = "uniform" }
+        request { "f.value" = "zigzag", "t.expr" = "a" }
+        expect { "u1.value" = 0, "d1.value" = 1, "c.splineForm" = "centripetal", "c.splineTension" = 0.8 }
     }
 }

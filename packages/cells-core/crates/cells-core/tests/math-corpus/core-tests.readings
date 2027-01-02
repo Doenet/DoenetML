@@ -157,7 +157,7 @@ N	0.6
 N	0.8
 N	00
 N	1
-S	1 +
+! a missing operand	1 +
 N	1 + 1
 N	1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 
 N	1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 
@@ -238,7 +238,7 @@ N	2 * cellN72 * cellN7
 N	2 * cellN73
 N	2 * cellN8
 N	2 * cellN9
-S	2 +
+! a missing operand	2 +
 N	2 + 3
 N	2 + cellN0
 N	2 + cellN1
@@ -316,7 +316,7 @@ N	3
 N	3 * cellN2
 N	3 * cellN3
 N	3 * cellN7
-S	3 +
+! a missing operand	3 +
 N	3 / 2
 N	3 / 4
 N	3 / 7

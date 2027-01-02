@@ -1,13 +1,31 @@
+import me from "math-expressions";
 import { find_effective_domains_piecewise_children } from "../../components/domain";
-import { escapeXml, pushWarning } from "../common";
+import {
+    domainText,
+    emptyGroup,
+    escapeXml,
+    inMirroredCoordinates,
+    pushWarning,
+} from "../common";
 import {
     astToVariableName,
+    formulaHasNoValue,
     parseFormulaDefinition,
     rewriteExpressionVariable,
     type ParsedFormulaDefinition,
 } from "../formulaUtils";
 import { labelMarkup } from "../label";
-import type { ConverterArgs, CurveFunctionDefinition } from "../types";
+import { differsAtWholeNumbers, pythonValues } from "../pythonRaise";
+import {
+    graphSections,
+    parametricSections,
+    type SampledFunction,
+} from "../sections";
+import type {
+    ConverterArgs,
+    CurveFunctionDefinition,
+    PrefigureStateValues,
+} from "../types";
 
 /** An interval with explicit open/closed endpoint flags. */
 interface IntervalPiece {
@@ -21,12 +39,19 @@ interface IntervalPiece {
 interface ParsedFormulaPiece {
     parsed: ParsedFormulaDefinition;
     interval: IntervalPiece;
+    /** Its values as PreFigure comes to them; none for the polynomials of an
+     * interpolated function or a Bezier curve, which have one everywhere. */
+    values?: SampledFunction;
+    /** Its definition, beside its values. */
+    definition?: CurveFunctionDefinition;
 }
 
 /** Result of parsing a function definition into pieces. */
 interface ParsedFormulaPiecesResult {
     sourceType: string;
     hasOpenEndpoints: boolean;
+    /** Set when there is no piece as each has no value (`formulaHasNoValue`). */
+    hasNoValue?: boolean;
     pieces: ParsedFormulaPiece[];
 }
 
@@ -669,6 +694,37 @@ function intervalPiecesFromMathTree(tree: unknown): IntervalPiece[] {
 }
 
 /**
+ * `bounds` cut to the domain written on the function `definition`: null for a
+ * curve with none of it. A domain that isn't one interval of numbers leaves
+ * them as they are.
+ */
+function boundsWithinDomain(
+    bounds: { min: number; max: number },
+    definition: CurveFunctionDefinition | null,
+): { min: number; max: number } | null {
+    const written = Array.isArray(definition?.domain)
+        ? definition.domain[0]
+        : null;
+    const interval = (written?.tree ?? written) as unknown;
+    if (!Array.isArray(interval) || interval[0] !== "interval") {
+        return bounds;
+    }
+    const ends = interval[1] as unknown[];
+    const [low, high] = [1, 2].map((i) => {
+        const end = ends?.[i];
+        if (typeof end === "number") return end;
+        try {
+            return Number(me.fromAst(end as never).evaluate_to_constant());
+        } catch {
+            return NaN;
+        }
+    });
+    const min = Number.isNaN(low) ? bounds.min : Math.max(bounds.min, low);
+    const max = Number.isNaN(high) ? bounds.max : Math.min(bounds.max, high);
+    return min <= max ? { min, max } : null;
+}
+
+/**
  * Determine which interval's open/closed endpoint flags should be used for
  * the result of an interval intersection operation.
  *
@@ -759,6 +815,67 @@ function domainFromIntervalPiece(interval: IntervalPiece): string {
     const min = formatDomainBound(interval.min) ?? "-inf";
     const max = formatDomainBound(interval.max) ?? "inf";
     return `(${min},${max})`;
+}
+
+/**
+ * The domains to give PreFigure a function's graph on: all of the piece's
+ * interval, or the parts where it has a value, where PreFigure would lose the
+ * rest of the graph from one with none on.
+ */
+function graphDomains(
+    { values, interval }: ParsedFormulaPiece,
+    { graphBounds }: PrefigureStateValues,
+): string[] {
+    if (!graphBounds) {
+        return [domainFromIntervalPiece(interval)];
+    }
+    // With no end, it goes to the graph's.
+    const [xFrom, , xTo] = graphBounds;
+    const inGraph = {
+        ...interval,
+        min: interval.min === -Infinity ? Math.min(xFrom, xTo) : interval.min,
+        max: interval.max === Infinity ? Math.max(xFrom, xTo) : interval.max,
+    };
+    const sections = values ? graphSections(values, inGraph) : null;
+    // PreFigure takes `-inf` for the graph's first bound, the larger of the
+    // two on a reversed axis (`graph.crossed-bounds`).
+    const whole = xFrom > xTo ? inGraph : interval;
+    return (
+        sections?.map((section) => domainText(section, false)) ?? [
+            domainFromIntervalPiece(whole),
+        ]
+    );
+}
+
+/**
+ * The domains to give PreFigure a curve of two functions on: all of
+ * `interval`, or where it would stop at a value they don't have or never
+ * finish (#5673, #5678), the parts it can draw. Null where some of the curve
+ * that is in the graph can't be drawn.
+ */
+function parametricDomains(
+    [x, y]: Pick<ParsedFormulaPiece, "values" | "definition">[],
+    { min, max }: IntervalPiece,
+    { graphBounds, graphDimensions }: PrefigureStateValues,
+): string[] | null {
+    const cut =
+        x.values && y.values && graphBounds && graphDimensions
+            ? parametricSections(
+                  [x.values, y.values],
+                  { min, max },
+                  { bounds: graphBounds, dimensions: graphDimensions },
+              )
+            : null;
+    if (cut && !cut.isWhole) {
+        return null;
+    }
+    const asFloats = [x, y].some(
+        ({ definition }) =>
+            definition && differsAtWholeNumbers(definition, [min, max]),
+    );
+    return (cut?.sections ?? [{ min, max }]).map((section) =>
+        domainText(section, asFloats),
+    );
 }
 
 /**
@@ -853,6 +970,8 @@ function parsedFormulaPiecesFromDefinition({
             pieces: [
                 {
                     parsed,
+                    values: pythonValues(definition, fallbackVariableName),
+                    definition,
                     interval: {
                         min: curveBounds.min,
                         max: curveBounds.max,
@@ -904,9 +1023,15 @@ function parsedFormulaPiecesFromDefinition({
 
     const pieces: ParsedFormulaPiece[] = [];
     let hasOpenEndpoints = false;
+    let hasNoValue = false;
 
     for (let i = 0; i < childDefinitions.length; i += 1) {
         const childDefinition = childDefinitions[i] as CurveFunctionDefinition;
+        // A piece with no value is drawn by no graph (#5700).
+        if (formulaHasNoValue(childDefinition, fallbackVariableName)) {
+            hasNoValue = true;
+            continue;
+        }
         const childPiecesResult = parsedFormulaPiecesFromDefinition({
             definition: childDefinition,
             fallbackVariableName,
@@ -981,7 +1106,7 @@ function parsedFormulaPiecesFromDefinition({
                     hasOpenEndpoints = true;
                 }
                 pieces.push({
-                    parsed: childPiece.parsed,
+                    ...childPiece,
                     interval: overlap,
                 });
             }
@@ -991,6 +1116,7 @@ function parsedFormulaPiecesFromDefinition({
     return {
         sourceType: "piecewise",
         hasOpenEndpoints,
+        hasNoValue: hasNoValue && pieces.length === 0,
         pieces,
     };
 }
@@ -1130,12 +1256,18 @@ function convertFunctionCurve({
 }: ConverterArgs): string | null {
     const definition = curveDefinitionAtIndex(sv.fDefinitions, 0);
 
-    const curveBounds = domainBoundsFromStateValues({
+    const parameterBounds = domainBoundsFromStateValues({
         parMin: sv.parMin,
         parMax: sv.parMax,
     });
-    if (!curveBounds) {
+    if (!parameterBounds) {
         return null;
+    }
+    // A written range past the function's domain stops at its ends
+    // (`curve.function-domain`).
+    const curveBounds = boundsWithinDomain(parameterBounds, definition);
+    if (!curveBounds || formulaHasNoValue(definition, "x")) {
+        return emptyGroup(handle);
     }
 
     const result = parsedFormulaPiecesFromDefinition({
@@ -1147,6 +1279,9 @@ function convertFunctionCurve({
         warningPosition,
         pieceRole: "function",
     });
+    if (result?.hasNoValue) {
+        return emptyGroup(handle);
+    }
 
     if (
         !validatePiecesResult(
@@ -1163,18 +1298,44 @@ function convertFunctionCurve({
     // After validation check, result is guaranteed to be non-null
     const validResult = result as ParsedFormulaPiecesResult;
 
-    const reserveBaseHandle = validResult.pieces.length > 1;
-    const pieces = validResult.pieces.map(({ parsed, interval }, i) =>
+    const isParametric = Boolean(sv.flipFunction);
+    // PreFigure draws nothing of a graph up an axis from a larger number to a
+    // smaller one: it is given the function's negative on the axis turned over.
+    const bounds = sv.graphBounds;
+    const isTurnedOver =
+        !isParametric && bounds !== undefined && bounds[1] > bounds[3];
+    const drawn: { parsed: ParsedFormulaDefinition; domain: string }[] = [];
+    for (const piece of validResult.pieces) {
+        const { parsed, interval } = piece;
+        const domains = isParametric
+            ? parametricDomains([piece, { values: (t) => t }], interval, sv)
+            : graphDomains(piece, sv);
+        if (!domains) {
+            return null;
+        }
+        drawn.push(...domains.map((domain) => ({ parsed, domain })));
+    }
+    if (drawn.length === 0) {
+        return emptyGroup(handle);
+    }
+
+    const reserveBaseHandle = drawn.length > 1;
+    const pieces = drawn.map(({ parsed, domain }, i) =>
         emitCurveElement({
             handle: makePieceHandle(handle, i, reserveBaseHandle),
             styleAttrs,
-            parsed,
-            domain: domainFromIntervalPiece(interval),
-            isParametric: Boolean(sv.flipFunction),
+            parsed: isTurnedOver
+                ? { ...parsed, expression: `-(${parsed.expression})` }
+                : parsed,
+            domain,
+            isParametric,
         }),
     );
 
-    return wrapCurvePieces({ handle, pieces });
+    const xml = wrapCurvePieces({ handle, pieces });
+    return xml !== null && isTurnedOver
+        ? inMirroredCoordinates(xml, bounds, { y: true })
+        : xml;
 }
 
 /**
@@ -1204,6 +1365,13 @@ function convertParametricCurve({
     if (!curveBounds) {
         return null;
     }
+    if (
+        [xDefinition, yDefinition].some((definition) =>
+            formulaHasNoValue(definition, "t"),
+        )
+    ) {
+        return emptyGroup(handle);
+    }
 
     const xPiecesResult = parsedFormulaPiecesFromDefinition({
         definition: xDefinition,
@@ -1224,6 +1392,9 @@ function convertParametricCurve({
         warningPosition,
         pieceRole: "y",
     });
+    if (xPiecesResult?.hasNoValue || yPiecesResult?.hasNoValue) {
+        return emptyGroup(handle);
+    }
 
     if (
         !validatePiecesResult(
@@ -1268,6 +1439,7 @@ function convertParametricCurve({
     const pieceDefinitions: ParametricCurvePieceDefinition[] = [];
     let xIndex = 0;
     let yIndex = 0;
+    let overlaps = false;
 
     // Sweep both sorted piece lists to emit only overlapping interval pairs.
     while (xIndex < xPieces.length && yIndex < yPieces.length) {
@@ -1287,12 +1459,19 @@ function convertParametricCurve({
                 fromVariable: yPiece.parsed.variableName,
                 toVariable: parameterVariable,
             });
-            pieceDefinitions.push({
-                parameterVariable,
-                xExpression,
-                yExpression,
-                domain: domainFromIntervalPiece(overlap),
-            });
+            const domains = parametricDomains([xPiece, yPiece], overlap, sv);
+            if (!domains) {
+                return null;
+            }
+            overlaps = true;
+            pieceDefinitions.push(
+                ...domains.map((domain) => ({
+                    parameterVariable,
+                    xExpression,
+                    yExpression,
+                    domain,
+                })),
+            );
         }
 
         if (xPiece.interval.max < yPiece.interval.max) {
@@ -1306,7 +1485,8 @@ function convertParametricCurve({
     }
 
     if (pieceDefinitions.length === 0) {
-        return null;
+        // With no value anywhere in the graph, there is nothing to draw.
+        return overlaps ? emptyGroup(handle) : null;
     }
 
     const reserveBaseHandle = pieceDefinitions.length > 1;
@@ -1369,7 +1549,7 @@ export function convertCurveToPrefigure(args: ConverterArgs): string | null {
         labelHasLatex: sv.labelHasLatex,
         diagnostics: args.diagnostics,
         warningPrefix: args.warningPrefix,
-        warningPosition: args.warningPosition,
+        warningPosition: sv.labelWrittenAt ?? args.warningPosition,
     });
 
     if (sv.curveType === "function") {

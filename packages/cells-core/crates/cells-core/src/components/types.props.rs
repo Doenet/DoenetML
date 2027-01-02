@@ -48,6 +48,25 @@ pub const POINTS_AS_MATH: &[&str] = &[
     "data",
 ];
 
+/// The props held as a number that are maths to an author, as in the
+/// current core, which computes them from coordinates that are maths: a
+/// `<collect>` of maths gathers a reference to one. A segment's slope is a
+/// number there.
+pub const MEASURES_AS_MATH: &[(C, &str)] = &[
+    (C::Circle, "area"),
+    (C::Line, "slope"),
+    (C::Line, "xIntercept"),
+    (C::Line, "yIntercept"),
+    (C::Line, "coeff0"),
+    (C::Line, "coeffvar1"),
+    (C::Line, "coeffvar2"),
+    (C::Vector, "magnitude"),
+    (C::OdeSystem, "initialIndependentVariableValue"),
+];
+
+/// The names, after a point or a vector, of the math of its coordinates.
+pub const COORDS_AS_MATH: &[&str] = &["coords", "displacement"];
+
 /// The names that mean the same on every type that has them. A type's own
 /// declaration of a name takes its place.
 pub const COMMON: &[(&str, PropType)] = &[
@@ -95,12 +114,14 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("authorName", Is(C::Text)),
     ("authorUrl", Is(C::Text)),
     ("bezierControlsAlwaysVisible", Is(C::Boolean)),
+    ("boxAll", Is(C::Boolean)),
     ("caseInsensitiveMatch", Is(C::Boolean)),
     ("chooseReflexAngle", Is(C::Text)),
     ("colNum", Is(C::Text)),
     ("colSpan", Is(C::Integer)),
     ("controlOrder", Is(C::Integer)),
     ("controlsPosition", Is(C::Text)),
+    ("createButton", Is(C::Boolean)),
     ("decorative", Is(C::Boolean)),
     ("disableAfterCorrect", Is(C::Boolean)),
     ("disableWrongChoices", Is(C::Boolean)),
@@ -144,6 +165,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("markers", Is(C::Boolean)),
     ("maskLabel", Is(C::Boolean)),
     ("matchBlanks", Is(C::Boolean)),
+    ("nearestPointAsCurve", Is(C::Boolean)),
     ("matchByExactPositions", Is(C::Boolean)),
     ("matchCase", Is(C::Boolean)),
     ("matchExpressionWithBlanks", Is(C::Boolean)),
@@ -657,14 +679,14 @@ impl ComponentType {
                 ("licenseNames", Is(Text)),
                 ("licenseUrls", Is(Text)),
                 ("size", Is(Text)),
-                ("width", Is(Number)),
+                ("width", Is(Text)),
                 ("rotate", Is(Number)),
                 ("source", Is(Text)),
                 ("aspectRatio", Is(Number)),
             ],
             Video => &[
                 ("size", Is(Text)),
-                ("width", Is(Number)),
+                ("width", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("youtube", Is(Text)),
                 ("source", Is(Text)),
@@ -842,6 +864,9 @@ impl ComponentType {
                 ("height", Is(Text)),
             ],
             SubsetOfRealsInput => &[
+                ("width", Is(Text)),
+                ("height", Is(Text)),
+                ("xLabel", Is(Text)),
                 ("subsetValue", Is(SubsetOfReals)),
                 ("subsetEntered", Is(Math)),
                 ("points", Is(Math)),
@@ -1076,17 +1101,23 @@ impl ComponentType {
                 ("immediateValueChanged", Is(Boolean)),
                 ("rawRendererValue", Is(Text)),
             ],
-            MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
+            MatrixInputCell | FractionInputPart => {
+                &[("value", Is(Math)), ("immediateValue", Is(Math))]
+            }
             FractionInput => &[
                 ("value", Is(Math)),
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("immediateValue", Is(Math)),
+                ("immediateValueChanged", Is(Boolean)),
                 ("minComponentWidth", Is(Text)),
             ],
             MatrixInput | BoundMatrixInput => &[
                 ("value", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("immediateValue", Is(Math)),
+                ("immediateValueChanged", Is(Boolean)),
                 ("minComponentWidth", Is(Text)),
             ],
             MatrixInputRow | SpreadsheetGrid => &[],
@@ -1304,7 +1335,7 @@ impl ComponentType {
                 ("vertices", ListOf(Point)),
             ],
             // Its vertices are the iterations' points (ADR 0075).
-            PolylineOverIterations | PolygonOverIterations => &[],
+            PolylineOverIterations | PolygonOverIterations => &[("vertices", Is(Math))],
             // Its points' values, as a collect's are (#5629).
             PointListOverIterations => &[("values", Is(Math))],
             ConsiderAsResponses => &[("numResponses", Is(Integer))],
@@ -1606,6 +1637,7 @@ impl ComponentType {
                 ("rows", Is(OrbitalDiagram)),
                 ("selectedRowIndex", Is(Integer)),
                 ("selectedBoxIndex", Is(Integer)),
+                ("entered", Is(Boolean)),
                 // What it holds, rows of a label and packed boxes.
                 ("grid", Code),
             ],
@@ -1767,7 +1799,6 @@ impl ComponentType {
                 ("size", Is(Text)),
                 ("width", Is(Number)),
                 ("values", ListOf(Number)),
-                ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),
                 ("showLegend", Is(Boolean)),
                 ("xLabel", Is(Text)),

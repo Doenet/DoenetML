@@ -3,8 +3,8 @@
 //! children; its constraints apply to them in order (ADR 0080).
 
 use crate::compile::api::*;
-use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::{ComponentType, Flipped};
 use crate::error::{Error, Result};
 use crate::limits::MAX_POINT_DIMS;
 use crate::program::constrain::code;
@@ -381,6 +381,7 @@ pub(super) fn plan_as(
         Some(p)
             if any_dims
                 && ctx.ref_kind(p) == Some(ValueKind::Math)
+                && !super::names_one_number(ctx, p)
                 && (matches!(
                     ctx.reference_type(p)?,
                     Some(ComponentType::MathInput | ComponentType::MathChoiceInput)
@@ -393,6 +394,12 @@ pub(super) fn plan_as(
         }
         _ => None,
     };
+    // A math written as a tuple, whole: the point has as many coordinates
+    // as it is given (INTERACTION-1.6, #3444).
+    let held = lone
+        .filter(|_| any_dims && follows.is_none())
+        .and_then(|p| ctx.held_tuple(p));
+    let follows = follows.or(held);
     if let Some(p) = lone {
         let attribute = attrs.coords.as_ref().map(|_| "coords");
         referent_not_coordinates(ctx, component_type, attribute, p)?;
@@ -415,11 +422,19 @@ pub(super) fn plan_as(
     // Content that isn't coordinates (`[5,6]`) is said once, by its
     // `doenet-i0053`: no warning that attributes override it (#4853).
     let mut not_coords = false;
-    let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
+    let base: Option<Vec<Wire>> = if let Some(p) = held {
+        Some(vec![Source::coord(p, 0).into(), Source::coord(p, 1).into()])
+    } else if let Some(coords) = attrs.coords {
         match coords {
             PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
                 GivenId::Attr(attr::coords, j as u32)
             })),
+            // A math of one number (`coords="$c"`): one coordinate.
+            PointAttr::Point(GivenPoint::Ref(p)) if any_dims && super::names_one_number(ctx, p) => {
+                Some(given_coords(vec![Source::reference(p)], |j| {
+                    GivenId::Attr(attr::coords, j as u32)
+                }))
+            }
             coords => {
                 let p = coords.point()?;
                 // A list in place of coordinates is one blank coordinate.
@@ -480,7 +495,8 @@ pub(super) fn plan_as(
         // One reference to a point (or a `<point>` written there) of one
         // or three coordinates, fixed at the load: those (#2989); a
         // coordinate it doesn't give, the point's own.
-        // So is a `<math>` of one number: one coordinate, the math.
+        // So is a `<math>` or a `<coords>` of one number: one coordinate,
+        // the math.
         let other = match lone {
             Some(p) if any_dims && ctx.ref_kind(p) == Some(ValueKind::Point) => {
                 match ctx.referent_dims(p, component_type) {
@@ -488,15 +504,7 @@ pub(super) fn plan_as(
                     _ => None,
                 }
             }
-            Some(p)
-                if any_dims
-                    && ctx.ref_kind(p) == Some(ValueKind::Math)
-                    && ctx.ref_elem_type(p) == Some(ComponentType::Math)
-                    && !ctx.names_live_math(p)
-                    && ctx.ref_content_one_number(p, Numbers::Lowered) =>
-            {
-                Some((p, 0))
-            }
+            Some(p) if any_dims && super::names_one_number(ctx, p) => Some((p, 0)),
             // A number, written there or named whole: one coordinate, the
             // number, as on the tag written alone (COPIES-1.10, #4969).
             Some(p)
@@ -517,7 +525,9 @@ pub(super) fn plan_as(
             }
             out
         } else if any_dims {
-            ctx.coords(nodes)?
+            let coords = ctx.coords(nodes)?;
+            ctx.warn_of_missing_operand(nodes);
+            coords
         } else {
             ctx.tuple(nodes)?.into()
         };
@@ -546,7 +556,7 @@ pub(super) fn plan_as(
     let writes = |name: &str| ctx.written_attr_nodes(name).is_some();
     if !not_coords
         && attrs.children.as_ref().is_some_and(|n| !n.is_empty())
-        && !ctx.content_nodes().is_empty()
+        && !ctx.content_nodes_of(None).is_empty()
     {
         let tag = component_type.tag();
         // Content that is a math input's value, which starts as one
@@ -672,8 +682,10 @@ pub(super) fn plan_as(
                         id,
                         crate::program::Post::None,
                     )));
-                    let blank =
-                        wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+                    let blank = wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::IsBlank { matrix: false }),
+                        vec![expr],
+                    ));
                     let shown = wiring.hidden(match is_made_from {
                         true => Source::op(OpSpec::Lt, vec![Arg::Const(1.0), Arg::Own(held)]),
                         false => Source::computed(OpSpec::Not, vec![blank]),
@@ -681,7 +693,11 @@ pub(super) fn plan_as(
                     let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![shown, dims]));
                     let every = last_given.max(2);
                     let given = (0..every).all(|j| overrides_given[j]);
-                    let fallback = if given { every as f64 } else { NO_VALUE };
+                    let fallback = if given {
+                        every as f64
+                    } else {
+                        crate::program::MISSING
+                    };
                     Source::op(OpSpec::ZeroTo, vec![Arg::Own(kept), Arg::Const(fallback)]).into()
                 }
                 None => Wire::own(dims),
@@ -760,7 +776,7 @@ pub(super) fn plan_as(
         // An attraction to a grid's points takes the three coordinates or
         // none: the plane's two only while the third is near its own.
         if let [c] = &kept[..]
-            && let Some(near) = near_third(&mut wiring, raw, c)?
+            && let Some(near) = near_third(ctx, &mut wiring, raw, c)?
         {
             lines = Some(near);
         }
@@ -774,7 +790,7 @@ pub(super) fn plan_as(
         constrain_near(ctx, &mut wiring, [x, y], &constraints, lines)?
     };
     let constraint_used = if n == 3 && !constraints.is_empty() {
-        let [third, used] = constrain_third(&mut wiring, z, constraint_used, &constraints)?;
+        let [third, used] = constrain_third(ctx, &mut wiring, z, constraint_used, &constraints)?;
         z = third;
         used
     } else {
@@ -820,8 +836,13 @@ pub(super) fn plan_as(
 /// (`($ml[1], 2)`), whose cell may hold math, the number that math is, or
 /// the math itself when it is none, as a `<math>`'s is (LISTS-1.2, #4440);
 /// a text, the math it writes.
-fn as_coordinate(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
+fn as_coordinate(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
     match coord {
+        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))
+            if ctx.blank_label(p) =>
+        {
+            Source::constant(crate::program::MISSING)
+        }
         Source::Flow(Flow::Alias(arg @ Arg::Ref(p, crate::compile::ir::Sel::Whole)))
             if matches!(
                 ctx.entry_kind(&ListEntry::Ref(p)),
@@ -1155,22 +1176,27 @@ fn with_gridlines(c: &Member) -> bool {
 
 /// The third coordinate's part of a grid constraint, as a program of one
 /// coordinate.
-fn third_of_grid(program: &mut Program, wiring: &mut ElemWiring, c: &Member) {
+fn third_of_grid(
+    ctx: &PlanCtx<'_, '_>,
+    program: &mut Program,
+    wiring: &mut ElemWiring,
+    c: &Member,
+) {
     if c.component_type == ComponentType::ConstrainToGrid {
         let g = super::constrain_to_grid::Attrs::of(&c.record);
         program.code(code::GRID);
-        program.scalar(wiring, g.dz, 1.0);
+        program.scalar(ctx, wiring, (c, "dz"), g.dz, 1.0);
         program.code(1.0);
-        program.scalar(wiring, g.zoffset, 0.0);
+        program.scalar(ctx, wiring, (c, "zOffset"), g.zoffset, 0.0);
         program.code(0.0);
     } else {
         let g = super::attract_to_grid::Attrs::of(&c.record);
         program.code(code::ATTRACT_GRID);
-        program.scalar(wiring, g.dz, 1.0);
+        program.scalar(ctx, wiring, (c, "dz"), g.dz, 1.0);
         program.code(1.0);
-        program.scalar(wiring, g.zoffset, 0.0);
+        program.scalar(ctx, wiring, (c, "zOffset"), g.zoffset, 0.0);
         program.code(0.0);
-        program.threshold(wiring, g.zthreshold, 0.2);
+        program.threshold(ctx, wiring, (c, "zThreshold"), g.zthreshold, 0.2);
         program.code(0.0);
         // Alone: whether the others are near is asked apart.
         program.code(1.0);
@@ -1180,12 +1206,17 @@ fn third_of_grid(program: &mut Program, wiring: &mut ElemWiring, c: &Member) {
 /// For an `<attractToGrid>` of a point of three without its gridlines,
 /// whether the third coordinate `z` is near the grid's; None for another
 /// constraint.
-fn near_third(wiring: &mut ElemWiring, z: Port, c: &Member) -> Result<Option<Port>> {
+fn near_third(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    z: Port,
+    c: &Member,
+) -> Result<Option<Port>> {
     if c.component_type != ComponentType::AttractToGrid || with_gridlines(c) {
         return Ok(None);
     }
     let mut program = Program::at(None);
-    third_of_grid(&mut program, wiring, c);
+    third_of_grid(ctx, &mut program, wiring, c);
     let mut args = vec![Arg::Own(z), Arg::Const(NO_VALUE)];
     args.extend(program.args);
     Ok(Some(constrained(wiring, args, 1)?[2]))
@@ -1196,6 +1227,7 @@ fn near_third(wiring: &mut ElemWiring, z: Port, c: &Member) -> Result<Option<Por
 /// whose first two it applied to when `used`: a grid's own third
 /// coordinate, and 0 on an object in the plane.
 fn constrain_third(
+    ctx: &PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     z: Wire,
     used: Wire,
@@ -1208,7 +1240,7 @@ fn constrain_third(
         match c.component_type {
             ComponentType::ConstrainToGrid | ComponentType::AttractToGrid => {
                 let mut inner = Program::at(None);
-                third_of_grid(&mut inner, wiring, c);
+                third_of_grid(ctx, &mut inner, wiring, c);
                 let mut program = Program::at(None);
                 if c.component_type == ComponentType::AttractToGrid && !with_gridlines(c) {
                     // Only while the other two are drawn to it.
@@ -1410,17 +1442,39 @@ impl Program {
         self.args.push(Arg::Const(code));
     }
 
-    /// A scalar operand: what the attribute gives, else `default`.
-    fn scalar(&mut self, wiring: &mut ElemWiring, source: Option<Source>, default: f64) {
-        match source {
+    /// A scalar operand, setting `name` of constraint `c`: its prop where it
+    /// is one a reference names, which a change of it writes
+    /// (ATTRIBUTES-2.1, #5625); else what the attribute gives, `source`,
+    /// or `default`.
+    fn scalar(
+        &mut self,
+        ctx: &PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        (c, name): (&Member, &str),
+        source: Option<Source>,
+        default: f64,
+    ) {
+        let named = ctx.member_prop(c, name);
+        match named.or(source) {
             Some(s) => self.args.push(Arg::Own(wiring.hidden(s))),
             None => self.args.push(Arg::Const(default)),
         }
     }
 
     /// A threshold, as [`Self::scalar`]: read as not written while it is
-    /// negative (INTERACTION-2.5, #5605).
-    fn threshold(&mut self, wiring: &mut ElemWiring, source: Option<Source>, default: f64) {
+    /// negative (INTERACTION-2.5, #5605), as its prop is.
+    fn threshold(
+        &mut self,
+        ctx: &PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        (c, name): (&Member, &str),
+        source: Option<Source>,
+        default: f64,
+    ) {
+        if let Some(s) = ctx.member_prop(c, name) {
+            self.args.push(Arg::Own(wiring.hidden(s)));
+            return;
+        }
         match source {
             Some(s) => {
                 let p = wiring.hidden(s);
@@ -1472,10 +1526,10 @@ impl Program {
                     ],
                 );
                 self.code(code::GRID);
-                self.scalar(wiring, g.dx, 1.0);
-                self.scalar(wiring, g.dy, 1.0);
-                self.scalar(wiring, g.xoffset, 0.0);
-                self.scalar(wiring, g.yoffset, 0.0);
+                self.scalar(ctx, wiring, (c, "dx"), g.dx, 1.0);
+                self.scalar(ctx, wiring, (c, "dy"), g.dy, 1.0);
+                self.scalar(ctx, wiring, (c, "xOffset"), g.xoffset, 0.0);
+                self.scalar(ctx, wiring, (c, "yOffset"), g.yoffset, 0.0);
             }
             ComponentType::AttractToGrid => {
                 let g = super::attract_to_grid::Attrs::of(&c.record);
@@ -1501,13 +1555,19 @@ impl Program {
                     super::threshold_checks(ctx, Some(c.node), name, t.as_ref(), info);
                 }
                 self.code(code::ATTRACT_GRID);
-                self.scalar(wiring, g.dx, 1.0);
-                self.scalar(wiring, g.dy, 1.0);
-                self.scalar(wiring, g.xoffset, 0.0);
-                self.scalar(wiring, g.yoffset, 0.0);
-                self.threshold(wiring, g.xthreshold, 0.2);
-                self.threshold(wiring, g.ythreshold, 0.2);
-                self.scalar(wiring, Some(g.includeGridlines), 0.0);
+                self.scalar(ctx, wiring, (c, "dx"), g.dx, 1.0);
+                self.scalar(ctx, wiring, (c, "dy"), g.dy, 1.0);
+                self.scalar(ctx, wiring, (c, "xOffset"), g.xoffset, 0.0);
+                self.scalar(ctx, wiring, (c, "yOffset"), g.yoffset, 0.0);
+                self.threshold(ctx, wiring, (c, "xThreshold"), g.xthreshold, 0.2);
+                self.threshold(ctx, wiring, (c, "yThreshold"), g.ythreshold, 0.2);
+                self.scalar(
+                    ctx,
+                    wiring,
+                    (c, "includeGridlines"),
+                    Some(g.includeGridlines),
+                    0.0,
+                );
             }
             ComponentType::ConstrainToGraph => {
                 let g = super::constrain_to_graph::Attrs::of(&c.record);
@@ -1519,7 +1579,7 @@ impl Program {
                 for b in bounds {
                     self.args.push(Arg::Own(wiring.hidden(b)));
                 }
-                self.scalar(wiring, g.buffer, 0.01);
+                self.scalar(ctx, wiring, (c, "buffer"), g.buffer, 0.01);
             }
             ComponentType::ConstrainTo
             | ComponentType::ConstrainToInterior
@@ -1606,7 +1666,7 @@ impl Program {
                 match threshold {
                     Some(t) => {
                         super::threshold_checks(ctx, Some(c.node), "threshold", t.as_ref(), true);
-                        self.threshold(wiring, t, 0.3)
+                        self.threshold(ctx, wiring, (c, "threshold"), t, 0.3)
                     }
                     None => self.code(f64::INFINITY),
                 }
@@ -1625,7 +1685,7 @@ impl Program {
                 };
                 super::threshold_checks(ctx, Some(c.node), "threshold", a.threshold.as_ref(), true);
                 self.code(code::ATTRACT_CONSTRAINT);
-                self.threshold(wiring, a.threshold, 0.5);
+                self.threshold(ctx, wiring, (c, "threshold"), a.threshold, 0.5);
                 self.nested(ctx, wiring, std::slice::from_ref(inner))?;
             }
             ComponentType::ConstraintUnion => {
@@ -1681,7 +1741,7 @@ impl Program {
                 } else {
                     0.5
                 };
-                self.threshold(wiring, a.threshold, default);
+                self.threshold(ctx, wiring, (c, "threshold"), a.threshold, default);
             }
         }
         self.targets(ctx, wiring, objects)
@@ -2137,7 +2197,7 @@ fn nearest_as_curve(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
                 (None, Some(member)) => of_function(member.component_type, &member.record),
                 (None, None) => {
                     let nodes = attrs.children.unwrap_or_default();
-                    let (toks, _) = ctx.math_tokens(&nodes)?;
+                    let toks = ctx.target_tokens(p, &nodes)?;
                     return match toks[..] {
                         [Token::Cell(f)] if f != p => nearest_as_curve(ctx, f),
                         _ => Ok(false),
@@ -2179,6 +2239,29 @@ fn on_graph(
     else {
         return Err(Error::Internal("a place on what is no graph".into()));
     };
+    // As the curve's `flipFunction` says (#3010): the place on each graph,
+    // the one of what it says.
+    let flipped = match flipped {
+        Flipped::No => false,
+        Flipped::Yes => true,
+        Flipped::AsSaid => {
+            let on = Source::reference(ctx.with_prop(p, "flipFunction")?);
+            let on = wiring.hidden(on);
+            let mut place = |wiring: &mut ElemWiring, flipped: Flipped| {
+                let target = ConstrainTarget::Graph {
+                    expr,
+                    function,
+                    flipped,
+                };
+                on_graph(ctx, wiring, [raw_x, raw_y], p, target, scales)
+            };
+            let across = place(wiring, Flipped::No)?.map(|w| wiring.hidden_wire(w));
+            let along = place(wiring, Flipped::Yes)?.map(|w| wiring.hidden_wire(w));
+            return Ok(
+                [0, 1].map(|j| Wire::own(super::curve::chosen(wiring, on, [across[j], along[j]])))
+            );
+        }
+    };
     // What an evaluation of a function reads: its formula, or an
     // interpolated function's pieces (`evalExpr`, ADR 0095).
     let evaluated = match ctx.reference_type(p)? {
@@ -2205,7 +2288,21 @@ fn on_graph(
     let mut props = vec![evaluated];
     props.extend(crate::components::FUNCTION_PROPS);
     let f = refs(wiring, &props)?;
-    let domain = [f[2], f[3], f[4], f[5]];
+    // A curve's, held to what is drawn: from its written `parMin` to its
+    // written `parMax` (curve.constraint-target, #5302).
+    let mut ends = [None; 2];
+    if matches!(
+        ctx.target_record(p)?,
+        Some((ComponentType::Curve | ComponentType::EquilibriumCurve, _))
+    ) {
+        for (end, name) in ends.iter_mut().zip(["parMin", "parMax"]) {
+            if ctx.target_writes_number(p, name) {
+                let port = Source::reference(ctx.with_prop(p, name)?);
+                *end = Some(wiring.hidden(port));
+            }
+        }
+    }
+    let domain = super::curve::drawn_domain(wiring, [f[2], f[3], f[4], f[5]], ends);
     // Flipped (ADR 0092), the function is of `y`: `y` is what was asked,
     // held in the domain, and `x` the function there.
     let of = crate::components::values::curve::one_piece(wiring, f[0], f[1], domain);
@@ -2266,7 +2363,9 @@ fn on_parametric(
     // entry of its formula in its variable and over its domain.
     if ctx.reference_type(p)? == Some(ComponentType::Function) {
         let entries = match ctx.target_record(p)? {
-            Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, &record)?,
+            Some((_, record)) => {
+                crate::components::values::curve::tuple_coordinates(ctx, p, &record)?
+            }
             None => None,
         };
         let Some(entries) = entries.filter(|e| e.len() == 2) else {

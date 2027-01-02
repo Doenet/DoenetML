@@ -99,6 +99,54 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// What boolean parameter `attr` of a selection, written as `a` on
+    /// element `at`, says (CHOICES-2.6): None where one other selection's
+    /// pick says it.
+    pub(super) fn flag_param(
+        &mut self,
+        a: AttrId,
+        (t, e): (TemplateId, ElemId),
+        attr: &str,
+    ) -> Result<Option<bool>> {
+        let d = self.rd.dast;
+        let row = self.rd.referent_row(t, e);
+        let (scope, tag) = (row.name_scope, row.component_type.tag());
+        match (self.rd).flag_param(&self.ar, t, scope, d.attr_children(a)) {
+            FlagParam::Known(b) => Ok(Some(b)),
+            FlagParam::Picked(..) => Ok(None),
+            // No boolean (VALUES-1.4): a blank, which is false.
+            FlagParam::Mixed(m, kind) => {
+                let shown = d.macro_written(m);
+                self.ar.type_mix(m, &not_a_boolean(&shown, kind));
+                Ok(Some(false))
+            }
+            FlagParam::NotAnalysable => Err(Error::ChoiceNotAnalysable {
+                tag: tag.into(),
+                attr: attr.into(),
+                part: d.content_written(self.rd.condition_written(d.attr_children(a))),
+                within: None,
+            }
+            .at_attr(attr)),
+            FlagParam::Nameless(m) => Err(Error::AtNode {
+                mark: m,
+                error: Box::new(Error::UnknownName(d.macro_written(m))),
+            }),
+            FlagParam::Unknown => Err(Error::AttributeWrittenAsReference { attr: attr.into() }),
+        }
+    }
+
+    /// `error` of an option's `selectWeight`, `a`: marked at the reference
+    /// it reads, where it holds one.
+    fn weight_error(&self, a: AttrId, error: Error) -> Error {
+        match self.rd.single_macro(a) {
+            Some(mark) => Error::AtNode {
+                mark,
+                error: Box::new(error),
+            },
+            None => error,
+        }
+    }
+
     /// A choice's props: a select's `hide`; for a reactive choice also a
     /// hidden port per case condition (an else is a constant 1) and
     /// `choice`, the first of them that holds.
@@ -160,7 +208,7 @@ impl<'a> Planning<'a> {
                                 ),
                                 neg,
                             ),
-                            IndexTerm::Iter(_) => {
+                            IndexTerm::Iter(_) | IndexTerm::Holding(_) => {
                                 return Err(Error::Unsupported(
                                     "an iteration picked by a value and its own position".into(),
                                 ));
@@ -336,6 +384,38 @@ impl<'a> Planning<'a> {
             .into_vec();
             debug_assert_eq!(props.len(), num_to_select_port(own_type));
             props.push(num);
+            // Each option's weight written with a reference, a document
+            // constant too (`num_to_select_port` and on).
+            for (_, _, a) in self.rd.choice(cid).weights_at.clone() {
+                let nodes = d.attr_children(a);
+                let weight = self
+                    .rd
+                    .plan_scalar(&mut self.ar, t, scope, nodes)
+                    .map_err(|e| self.weight_error(a, e))?;
+                if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = weight
+                    && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
+                {
+                    let mark = self.ar.refs[p.index()].node;
+                    let shown = format!("${}", d.macro_written(mark));
+                    return Err(self.weight_error(a, Error::BooleanAsCount { shown }));
+                }
+                props.push(match weight {
+                    Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
+                    weight => weight,
+                });
+            }
+            // A pick that says whether it picks with replacement is read,
+            // so one that reads itself is a cycle.
+            if let Some((a, at)) = self.rd.choice(cid).replacement_at
+                && self.flag_param(a, at, "withReplacement")?.is_none()
+            {
+                props.push(self.rd.plan_scalar(
+                    &mut self.ar,
+                    at.0,
+                    self.rd.own_row(at.0, at.1).name_scope,
+                    d.attr_children(a),
+                )?);
+            }
             self.tables[t.index()].plans[e.index()].props = props;
             return Ok(());
         }

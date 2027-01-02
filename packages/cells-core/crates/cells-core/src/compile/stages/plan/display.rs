@@ -107,6 +107,13 @@ impl Planning<'_> {
             if crate::compile::unread_derived(def) {
                 continue;
             }
+            // What the one shown says, of those a case or an option holds
+            // (#5918).
+            let of_cases = self.rd.attrs_of_cases(t, e);
+            if let Some(&(_, q)) = of_cases.iter().find(|(name, _)| name == def.name) {
+                self.tables[t.index()].plans[e.index()].props[pi] = self.rd.shown_attr(t, e, q);
+                continue;
+            }
             let written = if node == NodeId::NONE {
                 None
             } else {
@@ -138,6 +145,13 @@ impl Planning<'_> {
                     // (ATTRIBUTES-1.4, #5714).
                     None => match def.choices {
                         Some(choices) => self.plan_echo_setting(t, e, a, def.name, choices)?,
+                        // A layout's (`colNum`, a tabular's `width`): the
+                        // text of what is written together (#4032).
+                        None if kind == Some(ValueKind::Text)
+                            && crate::components::containers::layout::lays_out(component_type) =>
+                        {
+                            self.echo_joined(t, e, a)?
+                        }
                         None => self.echo_reference(t, e, a, def.name, kind)?,
                     },
                 },
@@ -168,7 +182,14 @@ impl Planning<'_> {
             if shown_by && told.insert(row.name) {
                 self.info_rounding_from_input(t, scope, node, row.name);
             }
-            if !shown_by && !crate::compile::name_read(row.name) {
+            // One written is read by the text of a value of it too, where a
+            // reference names one (`$P.x.text`, INHERITANCE-1.8).
+            let shows_text = node != NodeId::NONE
+                && crate::document::DISPLAY_SETTINGS.contains(&row.name)
+                && ["text", "latex"].into_iter().any(crate::compile::name_read)
+                && (crate::document::DISPLAY_SETTINGS.iter())
+                    .any(|name| d.attr_peek(node, name).is_some());
+            if !shown_by && !shows_text && !crate::compile::name_read(row.name) {
                 continue;
             }
             if !self.planned.echo_defaults.contains_key(&op) {
@@ -185,6 +206,14 @@ impl Planning<'_> {
                 continue;
             }
             let Some(a) = d.attr_peek(node, echo.specified.unwrap_or(row.name)) else {
+                // What the one shown says, of those a case or an option
+                // holds (#5918).
+                let of_cases = self.rd.attrs_of_cases(t, e);
+                if let Some(&(_, q)) = of_cases.iter().find(|(name, _)| name == row.name) {
+                    let port = self.hide(t, e, self.rd.shown_attr(t, e, q));
+                    self.planned.echoes.insert((node, op), port);
+                    continue;
+                }
                 // Whether a drag moves a value a graph draws at its anchor,
                 // and where it is from its anchor, not written: a value of
                 // its own, the default to start, which a request may set
@@ -265,19 +294,7 @@ impl Planning<'_> {
                 Some(text) => self.echo_literal(kind, &text),
                 // What the renderer alone draws by, a text: what is written
                 // together, a number as it shows.
-                None if echo.drawn && echo.text() => {
-                    let (scope, nodes) = (
-                        self.rd.own_row(t, e).name_scope,
-                        (d.attr_children(a).iter().copied())
-                            .filter(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
-                            .collect::<Vec<NodeId>>(),
-                    );
-                    let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
-                    let mut wiring = ElemWiring::resume(component_type, ports);
-                    let held = self.plan_text_of(t, e, scope, &mut wiring, &nodes, true);
-                    self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
-                    Source::own(held?)
-                }
+                None if echo.drawn && echo.text() => self.echo_joined(t, e, a)?,
                 // A reference in one of words: the word it stands for
                 // (ATTRIBUTES-1.4, #5714).
                 None if echo.choices.is_some() && echo.specified.is_none() => {
@@ -325,8 +342,18 @@ impl Planning<'_> {
         } else {
             node
         };
+        // What it holds, and where that is read: what a module's attribute
+        // gives in place of what is written in it (ADR 0117).
+        let content = match self.rd.module_attr(&self.ar, t, e) {
+            Some((_, a)) => (
+                d.attr_children(a),
+                self.rd.module_attr_scope(&self.ar, t, e),
+            ),
+            None if node == NodeId::NONE => return Ok(()),
+            None => (d.children(node), scope),
+        };
         if node == NodeId::NONE {
-            return Ok(());
+            return self.plan_given_display(t, e, content);
         }
         if let Some(whole) = self.extends_by_index(t, e) {
             let holds = crate::components::HOLD_PROPS;
@@ -382,7 +409,7 @@ impl Planning<'_> {
             && !for_entries
             && self.tables[t.index()].plans[e.index()].settings().is_none()
             && let Some((owner, entry)) =
-                self.sole_entry_owner(t, scope, node, shows_one_value(component_type))?
+                self.sole_entry_owner(t, content.1, content.0, shows_one_value(component_type))?
         {
             let plan = &mut self.tables[t.index()].plans[e.index()];
             plan.set_settings(Some(SettingsOf { from: owner, entry }));
@@ -448,7 +475,8 @@ impl Planning<'_> {
                 } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
                     && !component_type.def().flags.own_display_settings
-                    && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
+                    && let Some(source) =
+                        self.sole_child_setting(t, e, content.1, content.0, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
@@ -580,7 +608,7 @@ impl Planning<'_> {
                         def.name,
                         "displayDigits" | "displayDecimals" | "displaySmallAsZero"
                     ) {
-                        self.rd.number_of_text_ref(&self.ar, t, v)
+                        self.rd.number_of_text_ref(&mut self.ar, t, v)
                     } else {
                         v
                     }
@@ -597,20 +625,17 @@ impl Planning<'_> {
     }
 
     /// `source`, what a `displaySmallAsZero` is written as, where that is no
-    /// number, which leaves small numbers as they are: a boolean, a type mix
-    /// with a warning (VALUES-1.4), not a threshold of 1; and an
-    /// expression, while it is none. None for any other.
+    /// number: a boolean stands for the thresholds `true` and `false` are,
+    /// `1e-14` and `0` (ATTRIBUTES-1.4, #5715); and an expression leaves
+    /// small numbers as they are while it is none. None for any other.
     fn no_threshold(&mut self, t: TemplateId, e: ElemId, source: &Source) -> Option<Source> {
         match *source {
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
                 if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Boolean) {
                     return None;
                 }
-                let node = self.ar.refs[p.index()].node;
-                let message =
-                    crate::compile::read::boolean_as_number(&self.rd.dast.macro_display(node));
-                self.ar.type_mix(node, &message);
-                Some(Source::constant(0.0))
+                let on = self.hide(t, e, source.clone());
+                Some(Source::computed_k(OpSpec::Mul, on, 1e-14))
             }
             Source::Flow(_) => {
                 let held = self.hide(t, e, source.clone());
@@ -658,13 +683,13 @@ impl Planning<'_> {
         &mut self,
         t: TemplateId,
         scope: ElemId,
-        node: NodeId,
+        nodes: &[NodeId],
         shows_one: bool,
     ) -> Result<Option<(RefId, Option<RefId>)>> {
         // One planned through a choice's names to find no owner would have
         // them built, though nothing reads it.
         let n = self.ar.refs.len();
-        let owner = self.entry_owner(t, scope, node, shows_one)?;
+        let owner = self.entry_owner(t, scope, nodes, shows_one)?;
         let named = |plan: &RefPlan| plan.steps.iter().any(|s| matches!(s, Step::Iface(..)));
         if owner.is_none() && self.ar.refs[n..].iter().any(named) {
             self.ar.truncate_refs(n);
@@ -677,12 +702,12 @@ impl Planning<'_> {
         &mut self,
         t: TemplateId,
         scope: ElemId,
-        node: NodeId,
+        nodes: &[NodeId],
         shows_one: bool,
     ) -> Result<Option<(RefId, Option<RefId>)>> {
         let d = self.rd.dast;
         let mut sole = None;
-        for &n in d.children(node) {
+        for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 NodeKind::Macro if sole.is_none() => sole = Some(n),
@@ -1165,6 +1190,11 @@ impl Planning<'_> {
         let Ok(q) = self.rd.plan_with_prop(&mut self.ar, t, p, name) else {
             return Ok(None);
         };
+        // Spelled by the compile, so not given stays not given: decimals its
+        // source has none of are not the 2 an author's `$m.displayDecimals`
+        // reads, which would show more digits than it does (#2978).
+        let spelled = format!("{}.{name}", self.ar.ref_display(self.rd.dast, p));
+        self.ar.ref_mut(q).display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
             Arg::Ref(q, Sel::Whole),
         )))))
@@ -1289,6 +1319,151 @@ impl Planning<'_> {
         })
     }
 
+    /// The display settings container `e` writes, which what is in it shows
+    /// by (INHERITANCE-1.5, #3214), noted for the build, the template graph
+    /// and the view. Only literal ones: one a value gives is refused, at the
+    /// attribute.
+    pub(super) fn container_settings(&mut self, t: TemplateId, e: ElemId) {
+        if !self.settings_said.contains(&true) {
+            return;
+        }
+        let row = self.rd.own_row(t, e);
+        let (node, d) = (row.node, self.rd.dast);
+        if node == NodeId::NONE || !crate::components::derived::passes_settings(row.component_type)
+        {
+            return;
+        }
+        for &name in &crate::document::DISPLAY_SETTINGS {
+            let Some(a) = d.attr_peek(node, name) else {
+                continue;
+            };
+            let attr = d.attr_name(a).to_string();
+            let error = match self.rd.attr_text(a) {
+                Some(text) if !literal_setting(name, &text).is_nan() => continue,
+                Some(text) => Error::BadNumber {
+                    attr,
+                    text: text.trim().to_string(),
+                },
+                None => Error::UnsupportedAttribute {
+                    tag: self.rd.written_tag(t, e),
+                    attr,
+                },
+            };
+            self.ar.error_at(node, &error);
+        }
+        let said = self.container_says(t, e);
+        if !said.is_none() {
+            self.planned.container_settings.0.insert(node, said);
+        }
+    }
+
+    /// The literal display settings container `e` writes, and after them
+    /// what the container it is a copy of writes.
+    fn container_says(&self, t: TemplateId, e: ElemId) -> crate::document::Settings {
+        let d = self.rd.dast;
+        let mut at = (t, e);
+        let mut said = crate::document::Settings::NONE;
+        // A copy of a copy, as far as one written in a source goes.
+        for _ in 0..64 {
+            let row = self.rd.referent_row(at.0, at.1);
+            if row.node == NodeId::NONE
+                || !crate::components::derived::passes_settings(row.component_type)
+            {
+                break;
+            }
+            let here = crate::document::DISPLAY_SETTINGS.map(|name| {
+                (d.attr_peek(row.node, name))
+                    .and_then(|a| self.rd.attr_text(a))
+                    .map_or(f64::NAN, |text| literal_setting(name, &text))
+            });
+            said = said.or(&crate::document::Settings(here));
+            let Some(of) = (row.extend).and_then(|p| self.rd.static_target(&self.ar, at.0, p))
+            else {
+                break;
+            };
+            at = of;
+        }
+        said
+    }
+
+    /// What the containers around element `e` of template `t` write of the
+    /// display settings; None where they write none.
+    pub(super) fn settings_around(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<crate::document::Settings> {
+        if !self.settings_said.contains(&true) {
+            return None;
+        }
+        let mut said = crate::document::Settings::NONE;
+        let mut at = (t, e);
+        while let Some((t, e, _)) = self.rd.enclosing_row(at.0, at.1) {
+            said = said.or(&self.container_says(t, e));
+            at = (t, e);
+        }
+        (!said.is_none()).then_some(said)
+    }
+
+    /// The texts element `e` makes of its value by its display settings (a
+    /// math's `text` and `latex`), by those the containers around it write
+    /// where it has none (INHERITANCE-1.5, #3214). Its settings stay as they
+    /// are: a reference takes no container's of its source.
+    pub(super) fn texts_by_container(&mut self, t: TemplateId, e: ElemId) {
+        let Some(around) = self.settings_around(t, e) else {
+            return;
+        };
+        let ty = self.rd.own_row(t, e).component_type;
+        let rounded = ty.def().flags.shows_rounded_digits;
+        let at = crate::document::DISPLAY_SETTINGS.map(|name| ty.prop_index(name));
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        let texts: Vec<usize> = (props.iter().enumerate())
+            .filter(|(_, s)| {
+                matches!(s, Source::Flow(Flow::Op(op, _))
+                    if matches!(**op, OpSpec::Sym(SymKind::MathText { .. })))
+            })
+            .map(|(pi, _)| pi)
+            .collect();
+        if texts.is_empty() {
+            return;
+        }
+        let mut filled: [Option<Port>; 6] = [None; 6];
+        for (k, &v) in around.0.iter().enumerate() {
+            let (Some(pi), false) = (at[k], v.is_nan() || (k < 2 && rounded)) else {
+                continue;
+            };
+            let own = Port::saturating(pi);
+            let mut push = |source: Source| {
+                props.push(source);
+                Port::saturating(props.len() - 1)
+            };
+            let mut fill = push(Source::constant(v));
+            // Digits and decimals are one: neither where the other is given.
+            if let Some(other) = [1, 0].get(k).and_then(|&o| at[o]) {
+                let given = push(Source::computed_k(
+                    OpSpec::Mul,
+                    Port::saturating(other),
+                    0.0,
+                ));
+                let free = push(Source::computed_k(OpSpec::NanTo, given, 1.0));
+                let some = push(Source::computed_k(OpSpec::Mul, free, v));
+                fill = push(Source::computed(OpSpec::Div, vec![some, free]));
+            }
+            filled[k] = Some(push(Source::computed(OpSpec::NanTo, vec![own, fill])));
+        }
+        for pi in texts {
+            if let Source::Flow(Flow::Op(_, args)) = &mut props[pi] {
+                for arg in args.iter_mut() {
+                    let Arg::Own(p) = *arg else { continue };
+                    let k = at.iter().position(|&a| a == Some(p.index()));
+                    if let Some(port) = k.and_then(|k| filled[k]) {
+                        *arg = Arg::Own(port);
+                    }
+                }
+            }
+        }
+    }
+
     /// A `hide` written as an expression (`hide="not $b"`), a condition
     /// (ATTRIBUTES-1.3, ADR 0113), or as text that is not `true` or `false`
     /// (`hide="1"`, a type mix, #4485), of a type whose planner reads only a
@@ -1372,6 +1547,18 @@ impl Planning<'_> {
             _ => Source::reference(q),
         };
         self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
+    /// One that holds what a case or an option holds is hidden as the
+    /// component shown says, where the cases say it differently (#5918).
+    pub(super) fn hide_as_the_one_shown(&mut self, t: TemplateId, e: ElemId) {
+        let of_cases = self.rd.attrs_of_cases(t, e);
+        let Some(&(_, q)) = of_cases.iter().find(|(name, _)| name == "hide") else {
+            return;
+        };
+        if let Some(pi) = self.rd.own_row(t, e).component_type.prop_index("hide") {
+            self.tables[t.index()].plans[e.index()].props[pi] = self.rd.shown_attr(t, e, q);
+        }
     }
 
     /// What extends or copies a group of one, read as its one component,
@@ -1590,17 +1777,70 @@ impl Planning<'_> {
         }
     }
 
+    /// The display settings of clone `e`, a component of a module's copy
+    /// whose content that copy's attribute gives, `content` and the scope it
+    /// is read in: those of what is the whole attribute (`k="$n"`), as of
+    /// one written in it (VALUES-2.1), where the component as the module
+    /// declares it, or what that extends, writes none.
+    fn plan_given_display(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        (nodes, scope): (&[NodeId], ElemId),
+    ) -> Result<()> {
+        let ty = self.rd.own_row(t, e).component_type;
+        if ty.def().flags.shows_rounded_digits
+            || ty.def().flags.own_display_settings
+            || (ty.prop_index("displayDigits")).is_none_or(|pi| ty.prop_defs()[pi].unnamed)
+        {
+            return Ok(());
+        }
+        let Some(p) = self.rd.own_row(t, e).extend else {
+            return Ok(());
+        };
+        let sites = self.copy_sites(t, e, p).unwrap_or_default();
+        let d = self.rd.dast;
+        let writes = |name: &str| super::copies::site_attr(d, &sites, name).is_some();
+        if self.tables[t.index()].plans[e.index()].settings().is_none()
+            && let Some((from, entry)) =
+                self.sole_entry_owner(t, scope, nodes, shows_one_value(ty))?
+        {
+            let plan = &mut self.tables[t.index()].plans[e.index()];
+            plan.set_settings(Some(SettingsOf { from, entry }));
+        }
+        for (pi, def) in ty.prop_defs().iter().enumerate() {
+            if def.from != PropFrom::Display
+                || !crate::document::DISPLAY_SETTINGS.contains(&def.name)
+                || !(self.tables[t.index()].plans[e.index()].props.get(pi)).is_some_and(is_absent)
+                || writes(def.name)
+                || match def.name {
+                    "displayDigits" => writes("displayDecimals"),
+                    "displayDecimals" => writes("displayDigits"),
+                    _ => false,
+                }
+            {
+                continue;
+            }
+            if let Some(source) = self.sole_child_setting(t, e, scope, nodes, def.name)? {
+                self.tables[t.index()].plans[e.index()].props[pi] = source;
+            }
+        }
+        Ok(())
+    }
+
+    /// Setting `name` of what is the whole content of element `e`, `nodes`
+    /// read in `scope`, when that is one reference or one element.
     fn sole_child_setting(
         &mut self,
         t: TemplateId,
         e: ElemId,
         scope: ElemId,
-        node: NodeId,
+        nodes: &[NodeId],
         name: &'static str,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
         let mut sole = None;
-        for &n in d.children(node) {
+        for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 NodeKind::Macro | NodeKind::Element if sole.is_none() => sole = Some(n),
@@ -1969,6 +2209,25 @@ impl Planning<'_> {
         Source::computed_k(OpSpec::NanTo, rounded, none)
     }
 
+    /// An echoed attribute of text written with references: what is written
+    /// together, a number as it shows.
+    fn echo_joined(&mut self, t: TemplateId, e: ElemId, a: AttrId) -> Result<Source> {
+        let d = self.rd.dast;
+        let Elem {
+            component_type,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let nodes: Vec<NodeId> = (d.attr_children(a).iter().copied())
+            .filter(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+            .collect();
+        let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+        let mut wiring = ElemWiring::resume(component_type, ports);
+        let held = self.plan_text_of(t, e, scope, &mut wiring, &nodes, true);
+        self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+        Ok(Source::own(held?))
+    }
+
     /// An echoed attribute written with references (ADR 0124): one
     /// reference as the value it names, a boolean one fitted to a boolean,
     /// a text one to the text a `true` or `false` shows; a number or a
@@ -2003,7 +2262,7 @@ impl Planning<'_> {
                 Ok(if kind == Some(ValueKind::Boolean) {
                     self.fit_boolean(t, source)
                 } else {
-                    self.rd.number_of_text_ref(&self.ar, t, source)
+                    self.rd.number_of_text_ref(&mut self.ar, t, source)
                 })
             }
             _ => {
@@ -2012,6 +2271,7 @@ impl Planning<'_> {
                     text: String::new(),
                 })?;
                 let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+                let p = self.rd.word_shown(&mut self.ar, t, p);
                 match self.rd.ref_value_kind(&self.ar, t, p) {
                     Some(ValueKind::Text) => Ok(Source::reference(p)),
                     Some(ValueKind::Boolean) => {
@@ -2162,6 +2422,11 @@ impl Planning<'_> {
         {
             return;
         }
+        // `format` says how the source is read, so a reference there is an
+        // error at it (ATTRIBUTES-1.2), and nothing of it is followed (#3010).
+        if name == "format" {
+            return;
+        }
         let Some(a) = d.attr_peek(node, name) else {
             return;
         };
@@ -2176,7 +2441,8 @@ impl Planning<'_> {
             // A choice input holds none until a choice is made (#4210),
             // unless one is chosen from the start, each of its settings.
             Some(crate::components::ResponseKind::Index(_))
-                if !self.choice_input_holds_a_setting(input, choices) => {}
+                if !self
+                    .choice_input_always_gives(input, |t| pick_choice(choices, t).is_some()) => {}
             _ => return,
         }
         let attr = d.attr_name(a).to_string();
@@ -2194,10 +2460,14 @@ impl Planning<'_> {
         self.ar.report(info);
     }
 
-    /// Whether the choice input written at `node` holds one of `choices`
-    /// from the start and for good: a choice chosen from the start, no
-    /// `bindValueTo`, and each choice the literal text of a setting.
-    fn choice_input_holds_a_setting(&self, node: NodeId, choices: &'static [&'static str]) -> bool {
+    /// Whether the choice input written at `node` holds a text `takes`
+    /// accepts from the start and for good: a choice chosen from the start,
+    /// no `bindValueTo`, and each choice the literal text of one.
+    pub(super) fn choice_input_always_gives(
+        &self,
+        node: NodeId,
+        takes: impl Fn(&str) -> bool,
+    ) -> bool {
         let d = self.rd.dast;
         if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
             return false;
@@ -2219,11 +2489,7 @@ impl Planning<'_> {
         let setting = |k: NodeId| {
             d.str(k).eq_ignore_ascii_case("choice")
                 && d.children(k).iter().all(|&c| d.kind(c) == NodeKind::Text)
-                && pick_choice(
-                    choices,
-                    &d.children(k).iter().map(|&c| d.str(c)).collect::<String>(),
-                )
-                .is_some()
+                && takes(&d.children(k).iter().map(|&c| d.str(c)).collect::<String>())
         };
         chosen
             && d.attr_peek(node, "bindValueTo").is_none()
@@ -2269,9 +2535,6 @@ impl Planning<'_> {
     /// text is read in the tick (`SymKind::TextChoice`), its inputs
     /// hidden ports after the plan's; a reference to anything else is
     /// refused.
-    /// That setting `a` of element `node` is written as reference `m` to a
-    /// point, which is no setting: an error at the attribute
-    /// (DIAGNOSTICS-2.8, #3072).
     /// Reference `m`, written in setting `name`, whose value is of a type
     /// none of the setting's words is: a type mix at the reference
     /// (VALUES-1.4, ATTRIBUTES-1.4).
@@ -2297,33 +2560,6 @@ impl Planning<'_> {
             self.rd.dast.macro_display(m)
         );
         self.ar.type_mix(m, &message);
-    }
-
-    fn point_setting_error(
-        &mut self,
-        node: NodeId,
-        component_type: ComponentType,
-        a: AttrId,
-        m: NodeId,
-    ) {
-        let attr = self.rd.dast.attr_name(a).to_string();
-        let tag = component_type.tag().to_string();
-        self.ar.report(crate::Diagnostic {
-            kind: crate::diagnostics::Kind::Error,
-            sealed: crate::diagnostics::Sealed,
-            level: None,
-            code: "doenet-w0106",
-            message: format!(
-                "Invalid format for attribute {attr} of `<{tag}>`: `${}` is a point, so the tag is made as if {attr} were not written.",
-                self.rd.dast.macro_display(m)
-            ),
-            node: Some(node),
-            args: crate::diagnostics::texts(vec![
-                ("attribute", attr.clone()),
-                ("componentType", tag),
-            ]),
-            attribute: Some(attr),
-        });
     }
 
     /// The settings of element `e` written as one reference to a point,
@@ -2357,7 +2593,7 @@ impl Planning<'_> {
                 continue;
             };
             if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point) {
-                self.point_setting_error(node, component_type, a, m);
+                self.setting_type_mix(m, def.name);
             }
         }
     }
@@ -2532,7 +2768,6 @@ impl Planning<'_> {
         let Elem {
             node,
             name_scope: scope,
-            component_type,
             ..
         } = *self.rd.own_row(t, e);
         let default = choice_value(choices[0]);
@@ -2542,6 +2777,7 @@ impl Planning<'_> {
         let takes_booleans = choices
             .iter()
             .any(|&c| c.split_once('=').map_or(c, |(k, _)| k) == "true");
+        let p = self.rd.word_shown(&mut self.ar, t, p);
         let kind = self.rd.ref_value_kind(&self.ar, t, p);
         // A text is compared with the words alone: `true` and `false` are
         // none of them (ATTRIBUTES-1.4, #5711). One that can't change and
@@ -2565,14 +2801,7 @@ impl Planning<'_> {
                 let yes = self.hide(t, e, yes);
                 Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, no, yes])
             }
-            // A point is no setting: an error at the attribute, and the tag
-            // is made as if it were not written (DIAGNOSTICS-2.8, #3072), as
-            // the current core reports a child the attribute can't hold.
-            Some(ValueKind::Point) => {
-                self.point_setting_error(node, component_type, a, m);
-                return Ok(self.choice_text(default));
-            }
-            // Another type is none of its words: a type mix at the
+            // Another type, a point's among them, is none of its words: a type mix at the
             // reference, and the attribute read as not written
             // (ATTRIBUTES-1.4, VALUES-1.4, #5713).
             _ => {

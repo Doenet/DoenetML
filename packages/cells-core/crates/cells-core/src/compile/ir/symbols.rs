@@ -39,13 +39,14 @@ impl Plans {
             Flow::VecOut(head, _) => each(Arg::Own(*head)),
             Flow::Op(op, args) => {
                 let read = match **op {
-                    OpSpec::Sym(SymKind::Coordinate) => return true,
+                    OpSpec::Sym(SymKind::Coordinate | SymKind::LineCoeffs) => return true,
                     OpSpec::Copy
                     | OpSpec::Shown
                     | OpSpec::ReadOnly
                     | OpSpec::BlankTo
                     | OpSpec::ZeroTo
                     | OpSpec::NumberOrMath
+                    | OpSpec::NonNegTo
                     | OpSpec::SubCoord
                     | OpSpec::MulCoord
                     | OpSpec::Length
@@ -53,7 +54,8 @@ impl Plans {
                         VecOp::Pair { .. }
                         | VecOp::Centroid { .. }
                         | VecOp::SegmentMeasures
-                        | VecOp::CircleCenterPoint,
+                        | VecOp::CircleCenterPoint
+                        | VecOp::Magnitude,
                     ) => args.len(),
                     // The point constrained, which it leaves where it is no
                     // number; the constraint's own after.

@@ -9,7 +9,7 @@
  * are drawn by the document (`<text name="miLatex">$mi.rawRendererValue</text>`)
  * and read there. Where it drove the core with `callAction1`, the reader's
  * action is done instead: raw LaTeX is typed, an input in a graph is dragged.
- * A reload keeps the state in the local store (`allowLocalState`).
+ * A reload keeps the state in the page, as a host does (`hostKeepsState`).
  *
  * Not ported here: the two keystroke races ("keeps every key when core
  * replies before the renderer update", and the same in an answer). They
@@ -98,7 +98,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2995",
-        "a negative minWidth is an error drawn at the default 50px (mathInput.min-width), where the JS viewer draws 0px",
+        "the cells core refuses a minWidth written with a reference",
         "minWidth attribute",
         () => {
             loadPrototype(`
@@ -166,6 +166,8 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
                 "47px",
             );
 
+            // It can't be read as a size, so the box has the default width
+            // (mathInput.min-width).
             cy.get("#mw" + " textarea").type(
                 "{end}{backspace}{backspace}-20{enter}",
                 { force: true },
@@ -173,7 +175,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             cy.get("#result" + " .mq-editable-field").should(
                 "have.css",
                 "min-width",
-                "0px",
+                "50px",
             );
         },
     );
@@ -578,29 +580,24 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         );
     });
 
-    knownFailure(
-        "#3677",
-        "an input has no focused prop on the cells core",
-        "focused state variable updates on focus and blur",
-        () => {
-            loadPrototype(`
+    it("focused state variable updates on focus and blur", () => {
+        loadPrototype(`
     <p><mathInput name="mi">
       <label>hello</label>
     </mathInput></p>
     <p name="fv">focused: <boolean extend="$mi.focused" /></p>
     `);
 
-            cy.get("#fv").should("have.text", "focused: false");
+        cy.get("#fv").should("have.text", "focused: false");
 
-            cy.log("Focus the math input: focused becomes true");
-            cy.get("#mi textarea").focus();
-            cy.get("#fv").should("have.text", "focused: true");
+        cy.log("Focus the math input: focused becomes true");
+        cy.get("#mi textarea").focus();
+        cy.get("#fv").should("have.text", "focused: true");
 
-            cy.log("Blur the math input: focused becomes false");
-            cy.get("#mi textarea").blur();
-            cy.get("#fv").should("have.text", "focused: false");
-        },
-    );
+        cy.log("Blur the math input: focused becomes false");
+        cy.get("#mi textarea").blur();
+        cy.get("#fv").should("have.text", "focused: false");
+    });
 
     it("mathInput in a graph renders at its anchor, is editable, and binds its value", () => {
         postDoenetMLWithMathJaxPrimed(`
@@ -744,7 +741,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     `;
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 
@@ -781,27 +778,22 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#piv").should("have.text", "immediate value: 1");
     });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "preview shows parse error message for invalid raw latex",
-        () => {
-            // The original sent the raw LaTeX `\frac{1` with `callAction1`;
-            // here a fraction with no denominator is typed, which doesn't parse
-            // either.
-            postDoenetMLWithMathJaxPrimed(`
+    it("preview shows parse error message for invalid raw latex", () => {
+        // The original sent the raw LaTeX `\frac{1` with `callAction1`;
+        // here what doesn't parse is typed (mathInput.invalid): an empty
+        // denominator, as in that LaTeX, now reads as a blank.
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p name="piv">$mi.immediateValue</p>
     `);
 
-            cy.get("#mi textarea").type("1/", { force: true });
+        cy.get("#mi textarea").type("a@", { force: true });
 
-            cy.get("#piv").should("contain.text", "\uff3f");
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            cy.get("#mi-preview .MathJax").should("not.exist");
-            cy.get("#mi-preview").invoke("text").should("not.be.empty");
-        },
-    );
+        cy.get("#piv").should("contain.text", "\uff3f");
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi-preview .MathJax").should("not.exist");
+        cy.get("#mi-preview").should("contain.text", "Invalid expression:");
+    });
 
     it("preview shows parse error message: start with invalid symbol", () => {
         postDoenetMLWithMathJaxPrimed(`
@@ -1068,14 +1060,10 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         );
     });
 
-    knownFailure(
-        "#3359",
-        "an input's rawRendererValue reads blank on the cells core",
-        "typed \\vert is a parseable bar; a forgotten | pairs with only the nearest given bar",
-        () => {
-            // `\vert` must keep producing the LaTeX `|`: the math parser rejects
-            // `\vert`, which would leave the input with no value.
-            loadPrototype(`
+    it("typed \\vert is a parseable bar; a forgotten | pairs with only the nearest given bar", () => {
+        // `\vert` must keep producing the LaTeX `|`: the math parser rejects
+        // `\vert`, which would leave the input with no value.
+        loadPrototype(`
     <mathInput name="vert" />
     <mathInput name="two" />
     <p><math name="vertValue" extend="$vert.value" /></p>
@@ -1083,30 +1071,34 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <p><text name="twoLatex">$two.rawRendererValue</text></p>
     `);
 
-            cy.get("#vert textarea").type("a\\vert b{enter}", { force: true });
-            cy.get("#vert .mq-editable-field").should("contain.text", "a|b");
+        cy.get("#vert textarea").type("a\\vert b{enter}", { force: true });
+        cy.get("#vert .mq-editable-field").should("contain.text", "a|b");
 
-            // Two given bars in one block: unwrap the parentheses of
-            // (a|b)+(c|d), leaving a∣b+c∣d. A | typed at the end pairs with only
-            // the nearest bar, giving a∣b+c|d|.
-            cy.get("#two textarea").type(
-                "(a|b)+(c|d){home}{rightArrow}{backspace}" +
-                    "{rightArrow}{rightArrow}{rightArrow}{rightArrow}{rightArrow}{backspace}",
-                { force: true },
-            );
-            cy.get("#two .mq-root-block")
-                .should("contain.text", "c∣d")
-                .and("not.contain.text", "(");
-            cy.get("#two textarea").type("{end}|{enter}", { force: true });
+        // Two given bars in one block: unwrap the parentheses of
+        // (a|b)+(c|d), leaving a∣b+c∣d. A | typed at the end pairs with only
+        // the nearest bar, giving a∣b+c|d|.
+        cy.get("#two textarea").type(
+            "(a|b)+(c|d){home}{rightArrow}{backspace}" +
+                "{rightArrow}{rightArrow}{rightArrow}{rightArrow}{rightArrow}{backspace}",
+            { force: true },
+        );
+        cy.get("#two .mq-root-block")
+            .should("contain.text", "c∣d")
+            .and("not.contain.text", "(");
+        cy.get("#two textarea").type("{end}|{enter}", { force: true });
 
-            cy.get("#vertLatex").should("have.text", "a|b");
-            cy.get("#twoLatex").should(
-                "have.text",
-                "a\\mid b+c\\left|d\\right|",
+        cy.get("#vertLatex").should("have.text", "a|b");
+        cy.get("#twoLatex").should("have.text", "a\\mid b+c\\left|d\\right|");
+        // The bar of math, which MathJax draws with its spacing.
+        cy.get("#vertValue")
+            .invoke("text")
+            .should(
+                "match",
+                new RegExp(
+                    `^${toMathJaxString("a")}\\s*\u2223\\s*${toMathJaxString("b")}$`,
+                ),
             );
-            cy.get("#vertValue").should("contain.text", "a|b");
-        },
-    );
+    });
 
     it("deleting one bar of an absolute value leaves a single bar; typing | pairs it again", () => {
         // Students see bars, not which bars MathQuill has paired. Leaving

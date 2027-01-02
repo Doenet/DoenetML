@@ -4,6 +4,8 @@
 //! (`docs/tags/tabular.md`): the words each setting takes, how many columns
 //! a cell covers, and the column a `<column>` lands at.
 
+use crate::compile::api::LayoutSetting;
+
 /// The vertical alignments a row or a tabular takes, the default first.
 pub(crate) const VALIGNS: &[&str] = &["middle", "top", "bottom"];
 /// The horizontal alignments, the default first.
@@ -18,47 +20,23 @@ pub(crate) struct Size {
     pub(crate) is_absolute: bool,
 }
 
-/// Each unit's size in pixels, or in percent for `%` and `em`.
-fn unit(u: &str) -> f64 {
-    match u {
-        "em" => 100.0,
-        "in" | "inch" | "inches" => 96.0,
-        "pt" => 1.333_333_333_333,
-        "mm" | "millimeter" | "millimeters" => 3.779_529_6,
-        "cm" | "centimeter" | "centimeters" => 37.795_296,
-        _ => 1.0,
-    }
-}
-
-/// A size as written (`40%`, `2em`, `100px`, `100`), or none. Any unit but
-/// `%` and `em` is absolute.
+/// A size as written (`40%`, `2em`, `100px`, `100`), or none, as every
+/// size is read ([`crate::components::Length::parse`]). Any unit but `%`
+/// and `em` is absolute.
 pub(crate) fn parse_size(text: &str) -> Option<Size> {
-    let t = text.trim();
-    let digits = t
-        .strip_prefix('-')
-        .map_or(t, |rest| rest)
-        .chars()
-        .take_while(|ch| ch.is_ascii_digit() || *ch == '.')
-        .count();
-    let start = usize::from(t.starts_with('-'));
-    if digits == 0 {
-        return None;
-    }
-    let number = &t[..start + digits];
-    let value: f64 = number.parse().ok()?;
-    if !value.is_finite() {
-        return None;
-    }
-    let u = t[start + digits..].trim();
+    let length = crate::components::Length::parse(text)?;
     Some(Size {
-        size: unit(u) * value,
-        is_absolute: !(u == "%" || u == "em"),
+        size: length.size,
+        is_absolute: length.absolute,
     })
 }
 
-/// The sizes a list attribute writes, one per word.
+/// The sizes a list attribute writes, separated by spaces or commas.
 pub(crate) fn size_list(text: &str) -> Vec<Option<Size>> {
-    text.split_whitespace().map(parse_size).collect()
+    text.split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|word| !word.is_empty())
+        .map(parse_size)
+        .collect()
 }
 
 /// A size's number, or none for none or a non-finite one.
@@ -262,6 +240,233 @@ pub(crate) fn setting_words(name: &str) -> Option<&'static [&'static str]> {
     }
 }
 
+/// Whether `text` is a value layout setting `name` takes, not read as not
+/// written.
+pub(crate) fn takes(name: &str, text: &str) -> bool {
+    if let Some(words) = setting_words(name) {
+        return vocabulary(text, words).is_some();
+    }
+    match name.to_ascii_lowercase().as_str() {
+        "widths" | "width" => sizes_readable(text),
+        "margins" => margins_readable(text),
+        "valigns" | "valign" => valigns_readable(text),
+        "height" => parse_size(text).is_some(),
+        "colspan" => !col_span_value(Some(text)).is_nan(),
+        "colnum" => matches!(col_num(Some(text)), ColNum::At(_)),
+        _ => false,
+    }
+}
+
+/// The private prop that holds the text a setting written with a reference
+/// reads (`hAlign="$a"`, #4032), of a tabular, a row, a column, a cell or
+/// an `<sbsGroup>`; none for a name that is no such setting.
+pub(crate) fn read_prop(name: &str) -> Option<&'static str> {
+    Some(match name.to_ascii_lowercase().as_str() {
+        "halign" => "hAlignRead",
+        "valign" => "vAlignRead",
+        "topborder" => "topBorderRead",
+        "startborder" => "startBorderRead",
+        "bottomborder" => "bottomBorderRead",
+        "endborder" => "endBorderRead",
+        "colspan" => "colSpanRead",
+        "colnum" => "colNumRead",
+        "width" => "widthRead",
+        "height" => "heightRead",
+        "widths" => "widthsRead",
+        "margins" => "marginsRead",
+        "valigns" => "vAlignsRead",
+        _ => return None,
+    })
+}
+
+/// The words a setting a `<column>` gives its cells takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Words {
+    /// An alignment's ([`HALIGNS`]).
+    HAlign,
+    /// A border's ([`BORDERS`]).
+    Border,
+}
+
+impl Words {
+    /// The words, the default first.
+    fn values(self) -> &'static [&'static str] {
+        match self {
+            Words::HAlign => HALIGNS,
+            Words::Border => BORDERS,
+        }
+    }
+}
+
+/// What `SymKind::TableSetting` reads of a tabular's texts, where one is
+/// written with a reference (ATTRIBUTES-1.2, #4032), by the rules one
+/// written as literal text is read by. A text not written is the missing
+/// value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TableRead {
+    /// The word a cell takes from its tabular's `<column>`s, blank for
+    /// none (`tabular.column-placement`): from the `colSpan`s of the
+    /// `before` cells before it in its row, its own, and each `<column>`'s
+    /// `colNum` and setting.
+    Column {
+        /// The words it takes.
+        words: Words,
+        /// How many cells are before it in its row.
+        before: u8,
+        /// How many `<column>`s the tabular has.
+        columns: u8,
+        /// Whether the column is the last the cell covers, not the first.
+        last: bool,
+    },
+    /// A `colSpan` as its property reads it ([`col_span_value`]).
+    ColSpan,
+    /// How many columns a `colSpan` covers ([`col_span`]).
+    Covers,
+    /// The furthest column that `<column>`s of these `n` `colNum`s land
+    /// at ([`place_columns`]).
+    Reach {
+        /// How many `<column>`s.
+        n: u8,
+    },
+    /// A size as its property reads it ([`size_text`]).
+    Size,
+}
+
+impl TableRead {
+    /// How many texts it reads.
+    pub(crate) const fn n_in(self) -> usize {
+        match self {
+            TableRead::Column {
+                before, columns, ..
+            } => 1 + before as usize + 2 * columns as usize,
+            TableRead::Reach { n } => n as usize,
+            TableRead::ColSpan | TableRead::Covers | TableRead::Size => 1,
+        }
+    }
+
+    /// Whether what it reads is a text.
+    pub(crate) fn makes_text(self) -> bool {
+        matches!(self, TableRead::Column { .. } | TableRead::Size)
+    }
+
+    /// The number it reads from its `text`s, by input; NaN where it makes
+    /// a text.
+    pub(crate) fn number<'a>(self, text: impl Fn(usize) -> Option<&'a str>) -> f64 {
+        match self {
+            TableRead::ColSpan => col_span_value(text(0)),
+            TableRead::Covers => col_span(text(0)) as f64,
+            TableRead::Reach { n } => place_columns((0..usize::from(n)).map(|k| col_num(text(k))))
+                .into_iter()
+                .flatten()
+                .max()
+                .unwrap_or(0) as f64,
+            TableRead::Column { .. } | TableRead::Size => crate::compile::api::NO_VALUE,
+        }
+    }
+
+    /// The text it reads from its `text`s, by input; none where it makes a
+    /// number, or where there is none.
+    pub(crate) fn text<'a>(self, text: impl Fn(usize) -> Option<&'a str>) -> Option<String> {
+        match self {
+            TableRead::Size => text(0).and_then(size_text),
+            TableRead::Column {
+                words,
+                before,
+                columns,
+                last,
+            } => {
+                let (before, columns) = (usize::from(before), usize::from(columns));
+                let span = |k: usize| col_span(text(k));
+                let start = 1 + (0..before).map(span).sum::<usize>();
+                let at = match last {
+                    true => start + span(before) - 1,
+                    false => start,
+                };
+                let of = |k: usize| 1 + before + 2 * k;
+                place_columns((0..columns).map(|k| col_num(text(of(k)))))
+                    .into_iter()
+                    .enumerate()
+                    .filter(|&(_, landed)| landed == Some(at))
+                    .filter_map(|(k, _)| vocabulary(text(of(k) + 1)?, words.values()))
+                    .next_back()
+                    .map(str::to_string)
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The element's own setting `name`: the wire of its [`read_prop`], planned
+/// at `read`, not made where its attribute holds no reference; and what it
+/// gives, first of what [`settled`] looks through.
+pub(crate) fn own_setting(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    wiring: &mut crate::compile::api::ElemWiring,
+    name: &str,
+    read: crate::compile::api::Port,
+) -> crate::error::Result<(crate::compile::api::Wire, Vec<LayoutSetting>)> {
+    use crate::compile::api::{Source, Wire};
+    if let Some(text) = ctx.layout_setting_read(name, wiring)? {
+        return Ok((
+            Wire::from(text),
+            vec![LayoutSetting::Text(Source::own(read))],
+        ));
+    }
+    let word = ctx.own_layout_setting(name).map(LayoutSetting::Word);
+    Ok((Wire::absent(), word.into_iter().collect()))
+}
+
+/// The word setting `name` is by `given`, what gives it in the order it is
+/// looked for: the first word, one a reference reads when it is a word
+/// `name` takes (`tabular.cell-halign`), else `default`.
+pub(crate) fn settled(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    wiring: &mut crate::compile::api::ElemWiring,
+    name: &str,
+    given: Vec<LayoutSetting>,
+    default: &'static str,
+) -> crate::compile::api::Wire {
+    use crate::compile::api::{Leaf, Port, Source, Wire};
+    use crate::program::{OpSpec, SymKind};
+    let mut texts = Vec::new();
+    let mut word = default;
+    for setting in given {
+        match setting {
+            LayoutSetting::Text(text) => texts.push(text),
+            LayoutSetting::Word(w) => {
+                word = w;
+                break;
+            }
+        }
+    }
+    let written = |ctx: &mut crate::compile::api::PlanCtx<'_, '_>, w: &str| {
+        Source::Leaf(Leaf::GivenText(Some(ctx.intern(w))))
+    };
+    let mut source = written(ctx, word);
+    // Not read: not made (ADR 0127).
+    if texts.is_empty() || !ctx.reads_prop(name) {
+        return Wire::from(source);
+    }
+    let values = setting_words(name).unwrap_or(&[]);
+    let words: Vec<Port> = values
+        .iter()
+        .map(|w| {
+            let word = written(ctx, w);
+            wiring.hidden(word)
+        })
+        .collect();
+    let n = values.len() as u8;
+    for text in texts.into_iter().rev() {
+        let mut asked = vec![wiring.hidden(text)];
+        asked.extend(&words);
+        let place = Source::computed(OpSpec::Sym(SymKind::TextPlace { n }), asked);
+        let mut chosen = vec![wiring.hidden(place), wiring.hidden(source)];
+        chosen.extend(&words);
+        source = Source::computed(OpSpec::Sym(SymKind::PlaceText { n }), chosen);
+    }
+    Wire::from(source)
+}
+
 /// `x` rounded to the nearest whole number, a half up (NAMES-1.3).
 pub(crate) fn round_half_up(x: f64) -> f64 {
     (x + 0.5).floor()
@@ -420,6 +625,32 @@ mod tests {
         );
         assert_eq!(col_num(Some("0.4")), ColNum::Bad);
         assert_eq!(col_num(Some("aa")), ColNum::At(27.0));
+    }
+
+    #[test]
+    fn a_cell_reads_its_column_by_the_cells_before_it() {
+        // Two cells before it, the second covering two columns: it starts
+        // in column 4 and covers 4 and 5.
+        let texts = [
+            None,
+            Some("2"),
+            Some("2"),
+            Some("D"),
+            Some("minor"),
+            None,
+            Some("Medium"),
+        ];
+        let read = |last| TableRead::Column {
+            words: Words::Border,
+            before: 2,
+            columns: 2,
+            last,
+        };
+        assert_eq!(read(false).n_in(), texts.len());
+        let text = |k: usize| texts[k];
+        assert_eq!(read(false).text(text).as_deref(), Some("minor"));
+        assert_eq!(read(true).text(text).as_deref(), Some("medium"));
+        assert_eq!(TableRead::Reach { n: 2 }.number(|k| texts[3 + 2 * k]), 5.0);
     }
 
     #[test]

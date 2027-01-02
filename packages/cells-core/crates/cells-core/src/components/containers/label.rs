@@ -32,6 +32,10 @@ component! {
         // Whether its text holds LaTeX in `\(` and `\)`, as the view
         // draws it (#2866).
         hasLatex: computed(OpSpec::Sym(crate::program::SymKind::HasLatex), [value]) { derived },
+        // Whether its component is missing, one made from what an index picks
+        // while it picks nothing, and so is the label, whatever it holds
+        // (`Planning::missing_with_its_component`, #4902).
+        componentMissing: by_planner { boolean, private },
         // Attributes read back as the current core shows them (ADR 0124).
         maskLabel: echo("false"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
@@ -132,7 +136,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             false => Wire::absent(),
         };
         let (text, latex) = (same(ctx, "text"), same(ctx, "latex"));
-        wiring.set_planned(Planned { value, text, latex });
+        wiring.set_planned(Planned {
+            value,
+            text,
+            latex,
+            componentMissing: Wire::constant(0.0),
+        });
         return Ok(wiring);
     }
     if let Some((id, None)) = marked {
@@ -144,7 +153,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             false => Wire::absent(),
         };
         let (text, latex) = (same(ctx, "text"), same(ctx, "latex"));
-        wiring.set_planned(Planned { value, text, latex });
+        wiring.set_planned(Planned {
+            value,
+            text,
+            latex,
+            componentMissing: Wire::constant(0.0),
+        });
         return Ok(wiring);
     }
     let value = match ctx.children_shown(&mut wiring)? {
@@ -162,7 +176,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let text = as_text(ctx, false)?;
     let latex = as_text(ctx, true)?;
-    wiring.set_planned(Planned { value, text, latex });
+    wiring.set_planned(Planned {
+        value,
+        text,
+        latex,
+        componentMissing: Wire::constant(0.0),
+    });
     Ok(wiring)
 }
 

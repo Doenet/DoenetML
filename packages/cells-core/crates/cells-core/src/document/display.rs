@@ -21,6 +21,53 @@ pub(crate) const SETTINGS: [&str; 6] = [
     "displayBlanks",
 ];
 
+/// What is written of [`DISPLAY_SETTINGS`], in their order, NaN for one not
+/// written.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Settings(pub(crate) [f64; SETTINGS.len()]);
+
+impl Settings {
+    pub(crate) const NONE: Settings = Settings([f64::NAN; SETTINGS.len()]);
+
+    pub(crate) fn is_none(&self) -> bool {
+        self.0.iter().all(|v| v.is_nan())
+    }
+
+    /// These, filled in by those written farther out: digits and decimals
+    /// as one, each other by itself.
+    pub(crate) fn or(mut self, outer: &Settings) -> Settings {
+        if self.0[0].is_nan() && self.0[1].is_nan() {
+            self.0[..2].copy_from_slice(&outer.0[..2]);
+        }
+        for (v, o) in self.0.iter_mut().zip(outer.0).skip(2) {
+            if v.is_nan() {
+                *v = o;
+            }
+        }
+        self
+    }
+}
+
+/// The display settings containers write, by their DAST nodes
+/// (INHERITANCE-1.5, #3214): the build, the template graph and the view each
+/// read what is around a component here.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ContainerSettings(pub(crate) HashMap<NodeId, Settings>);
+
+impl ContainerSettings {
+    /// What the containers with nodes `around`, nearest first, say; none
+    /// where they write none.
+    pub(crate) fn of(&self, around: impl IntoIterator<Item = NodeId>) -> Option<Settings> {
+        if self.0.is_empty() {
+            return None;
+        }
+        let said = (around.into_iter())
+            .filter_map(|n| self.0.get(&n))
+            .fold(Settings::NONE, |s, outer| s.or(outer));
+        (!said.is_none()).then_some(said)
+    }
+}
+
 /// Display settings, as a reader resolves them.
 impl Document {
     /// Whether components of `c`'s type round what they show by their
@@ -39,6 +86,24 @@ impl Document {
         let mut reads = Vec::new();
         let mut d = Display::default();
         let chain = self.settings_chain(c, &mut reads);
+        // Last, what the containers it is in write (INHERITANCE-1.5): in
+        // place of the usual default only (INHERITANCE-1.8).
+        let parents = std::iter::successors(self.parent(c), |&k| self.parent(k));
+        let around = (self.loaded.container_settings)
+            .of(parents.map(|k| self.components.dast_node[k.index()]))
+            .unwrap_or(Settings::NONE);
+        if !around.0[0].is_nan() || !around.0[1].is_nan() {
+            d.digits = if around.0[0].is_nan() {
+                0.0
+            } else {
+                around.0[0]
+            };
+            d.decimals = if around.0[1].is_nan() {
+                f64::NEG_INFINITY
+            } else {
+                around.0[1]
+            };
+        }
         // Of an input a function holds as its content, the settings the
         // input writes, not its type's own defaults (#3630).
         let takes = self.components.holds_input.contains(&c)
@@ -50,6 +115,7 @@ impl Document {
             .any(|&k| self.component_type(k).def().flags.shows_rounded_digits)
         {
             d.digits = 14.0;
+            d.decimals = Display::default().decimals;
         }
         for &at in &chain {
             let digits = self
@@ -81,22 +147,26 @@ impl Document {
                 break;
             }
         }
-        let through = |name: &str, if_true: f64, reads: &mut Vec<CellIdx>| {
-            chain.iter().find_map(|&at| {
-                self.own_setting(at, name, if_true, reads)
-                    .filter(|&v| !(takes && self.is_type_default(at, name, v)))
-            })
+        let through = |k: usize, if_true: f64, reads: &mut Vec<CellIdx>| {
+            let name = SETTINGS[k];
+            chain
+                .iter()
+                .find_map(|&at| {
+                    self.own_setting(at, name, if_true, reads)
+                        .filter(|&v| !(takes && self.is_type_default(at, name, v)))
+                })
+                .or_else(|| Some(around.0[k]).filter(|v| !v.is_nan()))
         };
-        if let Some(v) = through(SETTINGS[2], d.small_as_zero, &mut reads) {
+        if let Some(v) = through(2, d.small_as_zero, &mut reads) {
             d.small_as_zero = v;
         }
-        if let Some(v) = through(SETTINGS[3], 1.0, &mut reads) {
+        if let Some(v) = through(3, 1.0, &mut reads) {
             d.pad_zeros = v != 0.0;
         }
-        if let Some(v) = through(SETTINGS[4], 1.0, &mut reads) {
+        if let Some(v) = through(4, 1.0, &mut reads) {
             d.avoid_scientific_notation = v != 0.0;
         }
-        if let Some(v) = through(SETTINGS[5], 1.0, &mut reads) {
+        if let Some(v) = through(5, 1.0, &mut reads) {
             d.show_blanks = v != 0.0;
         }
         (d, reads)
@@ -287,23 +357,11 @@ impl Document {
             }
         }
         // One entry of a list (`$l[2]`, `$l[$i]`): what the entry shows by.
-        let entry = chain.iter().find_map(|at| {
-            let shown = &self.components;
-            shown
-                .entry_of
-                .get(at)
-                .or_else(|| shown.row_of_entry.get(at))
-                .map(|&(of, j)| (of, j as usize))
-                .or_else(|| {
-                    let &(of, base, cell) = shown.entry_by_cell.get(at)?;
-                    reads.push(cell);
-                    let k = self.cells[cell.index()] + base as f64;
-                    (k >= 1.0 && k.fract() == 0.0).then(|| (of, k as usize - 1))
-                })
-        });
-        if let Some((of, j)) = entry
-            && let Some(source) = self.component_children(of).nth(j)
-            && (self.entry_list(source) == Some(of) || is_over_value(self.component_type(of)))
+        let entry = chain
+            .iter()
+            .position(|&at| self.names_an_entry(at))
+            .and_then(|k| self.entry_shown(chain[k], reads));
+        if let Some(source) = entry
             && !chain.contains(&source)
         {
             chain.extend(self.settings_chain_within(source, reads, within));
@@ -329,6 +387,50 @@ impl Document {
         chain
     }
 
+    /// Whether `c` shows one entry of a list, by a place written or one a
+    /// cell gives.
+    fn names_an_entry(&self, c: CompIdx) -> bool {
+        let shown = &self.components;
+        shown.entry_of.contains_key(&c)
+            || shown.row_of_entry.contains_key(&c)
+            || shown.entry_by_cell.contains_key(&c)
+    }
+
+    /// The entry of a list that `c` shows now, where it shows one (`$l[2]`,
+    /// `$l[$i]`): the list's own component there. `reads` takes the cell of
+    /// an index a value gives.
+    pub(super) fn entry_shown(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Option<CompIdx> {
+        let shown = &self.components;
+        let (of, j) = match shown
+            .entry_of
+            .get(&c)
+            .or_else(|| shown.row_of_entry.get(&c))
+        {
+            Some(&(of, j)) => (of, j as usize),
+            None => {
+                let &(of, base, cell) = shown.entry_by_cell.get(&c)?;
+                reads.push(cell);
+                let k = self.cells[cell.index()] + base as f64;
+                if k < 1.0 || k.fract() != 0.0 {
+                    return None;
+                }
+                (of, k as usize - 1)
+            }
+        };
+        self.component_children(of).nth(j).filter(|&source| {
+            self.entry_list(source) == Some(of) || is_over_value(self.component_type(of))
+        })
+    }
+
+    /// What row `c` of a list shows now: the operand a sort's or a
+    /// shuffle's order puts there, or the component that gives the entry.
+    /// `reads` as [`Self::settings_chain`]'s.
+    pub(super) fn shown_by_row(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Option<CompIdx> {
+        self.operand_of(c, reads)
+            .or_else(|| self.row_stands_for(c))
+            .or_else(|| self.entry_source(c))
+    }
+
     /// What the index cells of `chosen` name now.
     pub(super) fn chosen_now(&self, chosen: &ChosenSettings) -> Option<CompIdx> {
         let mut k = chosen.base as f64;
@@ -352,14 +454,32 @@ impl Document {
     /// names, which is nothing now: missing, whatever it adds
     /// (REFERENCES-1.1). One that is a value is a blank of its own.
     pub(crate) fn extends_none(&self, c: CompIdx) -> bool {
-        !self.components.chosen.is_empty()
-            && (self.components.referent(c))
-                .and_then(|r| self.components.chosen.get(&r))
-                .is_some_and(|chosen| {
-                    let ty = self.component_type(c);
-                    (ty.is_input() || !crate::components::types::chosen_by_index(ty))
-                        && self.chosen_now(chosen).is_none()
-                })
+        self.labels_none(c)
+            || !self.components.chosen.is_empty()
+                && (self.components.referent(c))
+                    .and_then(|r| self.components.chosen.get(&r))
+                    .is_some_and(|chosen| {
+                        let ty = self.component_type(c);
+                        (ty.is_input() || !crate::components::types::chosen_by_index(ty))
+                            && self.chosen_now(chosen).is_none()
+                    })
+    }
+
+    /// Whether `c` is the `<label>` of a component made from what an index
+    /// picks, or extends that label, while the index picks nothing: missing
+    /// as its component is (REFERENCES-1.1, #4902), whatever it holds.
+    fn labels_none(&self, c: CompIdx) -> bool {
+        self.component_missing(c)
+            .is_some_and(|cell| self.cells[cell.index()] == 1.0)
+    }
+
+    /// The cell that says whether the component of a `<label>` is missing,
+    /// where it may be ([`Self::labels_none`]).
+    pub(crate) fn component_missing(&self, c: CompIdx) -> Option<CellIdx> {
+        let ty = self.component_type(c);
+        let pi = ty.prop_index("componentMissing")?;
+        let cell = *self.comp_cells(c).get(pi)?;
+        self.is_live(cell).then_some(cell)
     }
 
     /// Where entry `row` of a list is an item of a list or a sequence

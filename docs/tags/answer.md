@@ -733,12 +733,6 @@ expectedFailures:
             - 'no warning at "<answer name=\"a\">A+</answer>"'
             - "after step 2 (submit): p shows"
             - "after step 4 (submit): p shows"
-    cells:
-        ref: "#3490"
-        reason: "`A+` is one symbol, which equals itself"
-        fails:
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): p shows"
 ```
 
 ```yaml case
@@ -5038,11 +5032,6 @@ expectedFailures:
         reason: "no info while the credit isn't a number"
         fails:
             - 'no info at "credit=\"$$f($x)\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "credit=\"$$f($x)\""'
 ```
 
 ```yaml case
@@ -5069,11 +5058,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "credit=\"$$f($x)\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "credit=\"$$f($x)\""'
 ```
@@ -5140,13 +5124,6 @@ expectedFailures:
             - 'no warning at "credit=\"$n\""'
             - 'no warning at "credit=\"$k\""'
             - 'no warning at "credit=\"$z\""'
-    cells:
-        ref: "#5410"
-        reason: "no warning"
-        fails:
-            - 'no warning at "credit=\"$n\""'
-            - 'no warning at "credit=\"$k\""'
-            - 'no warning at "credit=\"$z\""'
 ```
 
 ```yaml case
@@ -5173,11 +5150,6 @@ expectedFailures:
     js:
         ref: "#3733"
         reason: "no info"
-        fails:
-            - 'no info at "credit=\"$$f($x)\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "credit=\"$$f($x)\""'
 ```
@@ -5618,13 +5590,6 @@ expectedFailures:
     js:
         ref: "#3683"
         reason: "r1 isn't one of the answer's responses"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.r1"'
-            - "after step 2 (submit): p shows"
-    cells:
-        ref: "#3683"
-        reason: "r1 names no response of the answer"
         fails:
             - "after the load: p shows"
             - 'unexpected error doenet-e0101 at "$a.submittedResponses.r1"'
@@ -6928,11 +6893,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "credit=\"$mi\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "credit=\"$mi\""'
 ```
 
 ```yaml case
@@ -7087,12 +7047,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "numAwardsCredited=\"$nAwards\""'
-            - 'no info at "credit=\"$combined\""'
-    cells:
-        ref: "#5180, #3734"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numAwardsCredited=\"$nAwards\""'
             - 'no info at "credit=\"$combined\""'
@@ -7464,11 +7418,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "credit=\"$catCredit\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "credit=\"$catCredit\""'
 ```
 
 ```yaml case
@@ -7513,7 +7462,7 @@ expectedFailures:
             - 'no info at "to=\"$num-1\""'
             - 'no info at "credit=\"$m/($num-1)\""'
     cells:
-        ref: "#3694, #3798, #3734"
+        ref: "#3694, #3734"
         reason: "a repeat among the choices is cells-unsupported; no info at load where a reader could cause it"
         fails:
             - 'after the load (variant 1): shows'
@@ -8253,11 +8202,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "maxNumAttempts=\"$limit\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "maxNumAttempts=\"$limit\""'
 ```
 
 ```yaml case
@@ -8779,12 +8723,6 @@ expect: { renders: { s: { checkWork: { state: unsubmitted } } } }
 steps:
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: submit, name: s, expect: { renders: { s: { checkWork: { state: submitted } } } } }
-expectedFailures:
-    cells:
-        ref: "#5846"
-        reason: "the button says that the answer is right"
-        fails:
-            - "after step 2 (submit): renders s: checkWork.state"
 ```
 
 ```yaml case
@@ -8882,13 +8820,6 @@ steps:
     - { do: submit, name: d, expect: { renders: { q: { titleColor: "var(--lightGreen)" } } } }
 expectedFailures:
     js:
-        ref: "#5941"
-        reason: "the heading's color follows the credit"
-        fails:
-            - "after step 4 (submit): renders p: titleColor"
-            - "after step 6 (submit): renders s: titleColor"
-            - "after step 8 (submit): renders s: titleColor"
-    cells:
         ref: "#5941"
         reason: "the heading's color follows the credit"
         fails:
@@ -10077,13 +10008,6 @@ steps:
     - { do: typeMath, name: c, value: "2", expect: {} }
     - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1" }], renders: { d: { checkWork: { state: submitted } } } } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "1" }], renders: { d: { checkWork: null }, a: { checkWork: { state: submitted } }, c: { checkWork: { state: submitted } } } } }
-expectedFailures:
-    cells:
-        ref: "#5846"
-        reason: "the document's button says Check Work, and correct once clicked"
-        fails:
-            - "after step 3 (setBoolean): renders d: checkWork.label"
-            - "after step 5 (submit): renders d: checkWork.state"
 ```
 
 ```yaml case

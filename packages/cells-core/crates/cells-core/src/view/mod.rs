@@ -84,7 +84,7 @@ impl From<&Flags> for DisplayFlags {
 
 /// The boxes of the errors no `_error` component shows (DIAGNOSTICS-1.2)
 /// at one component: the diagnostics' indices, by place.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 struct Boxes {
     instead: Vec<usize>,
     before: Vec<usize>,
@@ -121,8 +121,12 @@ pub struct View {
     refs: HashMap<u32, Vec<u32>>,
     /// The document's diagnostics, read per build.
     diagnostics: crate::diagnostics::Diagnostics,
-    /// The error boxes by the component each goes at, read per build.
+    /// The error boxes by the component each goes at, placed at each build
+    /// and again when a cell of `shown_by` changes.
     boxes: HashMap<CompIdx, Boxes>,
+    /// The cells that say what the document shows, which is what decides
+    /// where its error boxes go: empty with no error. Per build.
+    shown_by: crate::fx::HashSet<CellIdx>,
     /// The nodes whose error has a box placed elsewhere: their own error
     /// component is not drawn too (an award made by reference, boxed
     /// before its answer, ANSWERS-2.2). Per build.
@@ -135,7 +139,7 @@ pub struct View {
     /// while a tick describes them.
     before: Option<BTreeMap<u32, Option<Element>>>,
     /// Each component's html id in this build, by component index.
-    html_id_of: Vec<Option<String>>,
+    html_id_of: Rc<[Option<String>]>,
     /// The opaque html ids handed out, for the life of the view.
     opaque: ids::Opaque,
     /// What is being typed into each math input (#3359), and the inputs
@@ -349,6 +353,9 @@ impl View {
                     affected.extend(ids.iter().copied());
                 }
             }
+            if !self.shown_by.is_empty() && tick.changed.iter().any(|c| self.shown_by.contains(c)) {
+                affected.extend(self.move_boxes(doc));
+            }
             let mut seen = BTreeSet::new();
             for id in affected {
                 if !seen.insert(id) {
@@ -392,6 +399,53 @@ impl View {
     fn read_diagnostics(&mut self, doc: &Document) {
         self.read_withheld(doc);
         self.diagnostics = doc.loaded.diagnostics.clone();
+        self.place_boxes(doc);
+        self.shown_by = match doc.loaded.error_chains.is_empty() {
+            true => Default::default(),
+            false => doc.shown_by(),
+        };
+    }
+
+    /// Place the error boxes again, as what is shown changed (a case
+    /// turned, what holds a box was hidden): the elements to describe
+    /// again, those that draw a box that came, went or moved.
+    fn move_boxes(&mut self, doc: &Document) -> Vec<u32> {
+        let boxes = std::mem::take(&mut self.boxes);
+        let elsewhere = std::mem::take(&mut self.boxed_elsewhere);
+        self.place_boxes(doc);
+        let mut at: Vec<CompIdx> = (boxes.keys().chain(self.boxes.keys()).copied())
+            .filter(|k| boxes.get(k) != self.boxes.get(k))
+            .collect();
+        if elsewhere != self.boxed_elsewhere {
+            at.extend(CompIdx::below(doc.n_components()).filter(|c| {
+                let node = &doc.components.dast_node[c.index()];
+                elsewhere.contains(node) != self.boxed_elsewhere.contains(node)
+            }));
+        }
+        at.into_iter()
+            .filter_map(|k| self.drawn_by(doc, k))
+            .collect()
+    }
+
+    /// The element sent that draws component `k` among its children: the
+    /// nearest around it, and around any tag drawn with no children, whose
+    /// boxes follow it (`refused_inside`).
+    fn drawn_by(&self, doc: &Document, k: CompIdx) -> Option<u32> {
+        let mut found = None;
+        let mut up = doc.parent(k);
+        while let Some(p) = up {
+            if elements::contract(doc.component_type(p)).is_some_and(|k| k.no_children) {
+                found = None;
+            } else if found.is_none() {
+                found = self.id_of(p).filter(|id| self.sent.contains_key(id));
+            }
+            up = doc.parent(p);
+        }
+        found
+    }
+
+    /// Where the box of each error goes now.
+    fn place_boxes(&mut self, doc: &Document) {
         self.boxes.clear();
         self.boxed_elsewhere.clear();
         if !self
@@ -493,7 +547,7 @@ impl View {
             }
         }
         self.ids = ids.into();
-        self.html_id_of = self.html_ids(doc, &keys);
+        self.html_id_of = self.html_ids(doc, &keys).into();
     }
 
     /// Record that element `id` is described again this tick: what it was

@@ -10,8 +10,10 @@ use super::math_operand::held;
 use super::over_math;
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::values::curve::post_code;
+use crate::components::values::math::simplified_by;
 use crate::components::values::text::text_of_children;
 use crate::error::{Error, Result, Wanted};
 use crate::program::{SymKind, substitute_post};
@@ -24,8 +26,8 @@ component! {
     /// the math its children are with the symbol `match` replaced by
     /// `replacement` everywhere (`alpha + b^2`), then simplified as
     /// `simplify` says (not by default); a `match` that is no symbol
-    /// is an error at it, or replaces nothing while a value gives it. Without a `match` or a
-    /// `replacement` it is its math. A request writes its math the value
+    /// is an error at it, or replaces nothing while a value gives it.
+    /// Without a `match` or a `replacement` it is an error. A request writes its math the value
     /// with the replacement made the match again, where both are symbols,
     /// the replacement is not in the math and the match not in the value
     /// asked for; else it is dropped.
@@ -53,7 +55,7 @@ component! {
         r#type: Choice(TYPES),
         r#match: Content,
         replacement: Content,
-        simplify: Text,
+        simplify: TextOrRef,
         // How a text substitute matches: a math one replaces a symbol as
         // it is, so they change nothing here, as in the current core.
         matchCase: Flag(false),
@@ -96,16 +98,37 @@ fn info_inputs(ctx: &mut PlanCtx<'_, '_>, text: bool) {
     ctx.info_if_reader_decides("replacement", replaced.0, replaced.1);
 }
 
+/// An error at a substitute written without a `match` or a `replacement`,
+/// which it can't work without (substitute.missing, DIAGNOSTICS-2.1,
+/// #5361): the first that is `missing`.
+fn needs(missing: [(&str, bool); 2]) -> Result<()> {
+    let Some((attr, _)) = missing.into_iter().find(|(_, missing)| *missing) else {
+        return Ok(());
+    };
+    let why = match attr {
+        "match" => "with nothing to look for, it replaces nothing",
+        _ => "it has nothing to put in a match's place",
+    };
+    Err(Error::MissingAttribute {
+        tag: "substitute".into(),
+        attr: attr.into(),
+        why: why.into(),
+    })
+}
+
 /// Its `expr`: `Substitute` of its children held as math, its match and
-/// its replacement, each a math cell (absent when not written).
+/// its replacement, each a math cell.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     info_inputs(ctx, false);
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
+    needs([
+        ("match", attrs.r#match.is_none()),
+        ("replacement", attrs.replacement.is_none()),
+    ])?;
     // What is replaced is one symbol: a match that can never be one is an
     // error at it (substitute.math, #5420).
-    if attrs.replacement.is_some()
-        && let Some(text) = ctx.attr_fixed_text("match")
+    if let Some(text) = ctx.attr_fixed_text("match")
         && !text.trim().is_empty()
         && !crate::sym::math_ops::is_one_symbol(text.trim())
     {
@@ -116,7 +139,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
     }
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let post = substitute_post(post_code(attrs.simplify.as_deref(), false, false));
+    let (written, level) = match &attrs.simplify {
+        Some(OrRef::Literal(text)) => (Some(text.as_str()), None),
+        Some(OrRef::Ref(p)) => (None, Some(*p)),
+        None => (None, None),
+    };
+    let post = substitute_post(post_code(written, false, false));
     let mut operand = |ctx: &mut PlanCtx<'_, '_>, children: Option<&ValueChildren>| {
         let held = match children {
             Some(children) => held(ctx, &mut wiring, children)?,
@@ -130,16 +158,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let original = operand(ctx, Some(&attrs.children))?;
     let matched = operand(ctx, attrs.r#match.as_ref())?;
     let replacement = operand(ctx, attrs.replacement.as_ref())?;
-    // Without a replacement written there is nothing to match, and the math
-    // stays as it is; a written one that is blank is a blank.
-    let matched = match attrs.replacement {
-        Some(_) => matched,
-        None => replacement,
-    };
     let expr = Wire::computed(
         OpSpec::Sym(SymKind::Substitute { post }),
         vec![original, matched, replacement],
     );
+    let expr = match level {
+        Some(p) => simplified_by(ctx, &mut wiring, expr, p, false),
+        None => expr,
+    };
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());
     wiring.set_planned(Planned { expr, value });
     Ok(wiring)
@@ -182,8 +208,7 @@ pub(crate) mod text {
         /// `match` replaced by `replacement`, regardless of case unless
         /// `matchCase`, only as a whole word with `matchWholeWord`, and in
         /// the case of what it replaces with `preserveCase`. Without a
-        /// `match` or a `replacement` it is its text. A request on it is
-        /// dropped.
+        /// `match` or a `replacement` it is an error.
         tags: ["substitute"],
         flags: [internal, copyable],
         value: Text,
@@ -210,11 +235,14 @@ pub(crate) mod text {
     }
 
     /// Its `value`: `SubstituteText` of its children's text, its match's
-    /// and its replacement's (absent when not written), and how it finds a
-    /// match, each setting a value or what a reference names.
+    /// and its replacement's, and how it finds a match, each setting a value or what a reference names.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         super::info_inputs(ctx, true);
         let attrs = Attrs::of(ctx.record());
+        super::needs([
+            ("match", attrs.r#match.is_none()),
+            ("replacement", attrs.replacement.is_none()),
+        ])?;
         let mut wiring = ElemWiring::of(ctx.component_type());
         let mut operand = |ctx: &mut PlanCtx<'_, '_>, children: Option<&ValueChildren>| {
             let wire = match children {

@@ -90,7 +90,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "a vectorList's copy ($vl) draws as ＿ (CORE-REQUESTS row 70)",
+            "the tails of a vectorList's vectors read (NaN,NaN)",
             "draws and moves each vector of a vector list",
             () => {
                 const doenetML = `

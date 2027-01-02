@@ -71,12 +71,6 @@ steps:
     - { do: editMath, name: fi, box: denominator, value: "3", expect: { showsOf: [{ name: p, shows: "2 ＿|2/＿|\\frac{2}{3}" }] } }
     - { do: typeMath, name: fi, box: denominator, value: "3", expect: { showsOf: [{ name: p, shows: "2 3|2/3|\\frac{2}{3}" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2 3|2/3|\\frac{2}{3}" }] } }
-expectedFailures:
-    cells:
-        ref: "#5820"
-        reason: "what is typed isn't in the immediate value until it is entered"
-        fails:
-            - 'after step 2 (editMath): p shows'
 ```
 
 ### fractionInput.bound: bound to a math, a fraction goes into its two boxes, and anything else over a denominator of 1
@@ -201,12 +195,6 @@ expect: { showsOf: [{ name: p, shows: "false false" }] }
 steps:
     - { do: editMath, name: fi, box: numerator, value: "2", expect: { showsOf: [{ name: p, shows: "false true" }] } }
     - { do: typeMath, name: fi, box: numerator, value: "2", expect: { showsOf: [{ name: p, shows: "true true" }] } }
-expectedFailures:
-    cells:
-        ref: "#5820"
-        reason: "immediateValueChanged stays false"
-        fails:
-            - 'after step 1 (editMath): p shows'
 ```
 
 ```yaml case
@@ -218,12 +206,6 @@ steps:
     - { do: editMath, name: fi, box: numerator, value: "2", expect: { showsOf: [{ name: p, shows: "＿ [[＿]]" }] } }
     - { do: editMath, name: mi, box: [1, 1], value: "x", expect: { showsOf: [{ name: p, shows: "＿ [[＿]]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2/＿ [[x]]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5820"
-        reason: "the reload loses it"
-        fails:
-            - 'after step 3 (reload): p shows'
 ```
 
 ## In an answer
@@ -284,12 +266,6 @@ expectedFailures:
         reason: "no error at a credit above 1"
         fails:
             - 'no error at "credit=\"2\""'
-    cells:
-        ref: "#5821"
-        reason: "both boxes are colored by the answer's credit"
-        fails:
-            - 'after step 3 (submit): renders f: boxCorrectness'
-            - 'after step 6 (submit): renders g: boxCorrectness'
 ```
 
 ## References to it

@@ -42,7 +42,8 @@ component! {
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
-        switchable: echo("false"),
+        // Whether a click switches it, which the renderer reads (#5536).
+        switchable: by_planner { rendered, boolean },
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
         // Whether a reader may drag it (ADR 0070): true unless written
@@ -77,14 +78,12 @@ component! {
         interactive: true,
         sequences: [variables],
     }
-    // Whether a click switches it: read by the renderer from the literal
-    // attribute.
     alternate_names {
         // As the current core spells them.
         coeffVar1: coeffvar1,
         coeffVar2: coeffvar2,
     }
-    presentation { switchable, lineWidth, applyStyleToLabel, maskLabel }
+    presentation { lineWidth, applyStyleToLabel, maskLabel }
     // A point constrained to it is projected onto it.
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
@@ -96,6 +95,7 @@ component! {
         variables: Text,
         stable: Flag(true),
         draggable: Flag(true),
+        switchable: Flag(false),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042), as on a line's.
@@ -134,10 +134,13 @@ const _: () = {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Attrs::of(ctx.record()).stable;
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
+    let switchable = Attrs::of(ctx.record()).switchable;
+    let switchable = Wire::scalar(switchable, GivenId::Attr(attr::switchable, 0));
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, _) = super::line::plan_as(ctx, ComponentType::EquilibriumLine, vec![stable])?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
+    wiring.set_prop(Props::PORTS.switchable, switchable);
     Ok(wiring)
 }
 

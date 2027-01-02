@@ -54,7 +54,7 @@ function lineElement({
 }
 
 /**
- * True if a point lies within inclusive graph bounds.
+ * True if a point lies within inclusive graph bounds, reversed or not.
  *
  * Used by clipped-segment logic to decide whether endpoint clipping has
  * changed which geometry should be used for label placement.
@@ -90,7 +90,12 @@ function pointInsideBounds(
         return false;
     }
 
-    return x >= xMin && x <= xMax && y >= yMin && y <= yMax;
+    return (
+        x >= Math.min(xMin, xMax) &&
+        x <= Math.max(xMin, xMax) &&
+        y >= Math.min(yMin, yMax) &&
+        y <= Math.max(yMin, yMax)
+    );
 }
 
 /**
@@ -132,7 +137,11 @@ export function convertLineToPrefigure({
         return null;
     }
     const [p1Point, p2Point] = points;
-    const [ep1, ep2] = orientEndpointsForLineLabel(p1Point, p2Point);
+    const [ep1, ep2] = orientEndpointsForLineLabel(
+        p1Point,
+        p2Point,
+        sv.graphBounds,
+    );
     const p1 = formatPoint(ep1);
     const p2 = formatPoint(ep2);
     if (p1 === null || p2 === null) {
@@ -147,7 +156,7 @@ export function convertLineToPrefigure({
         tMax: Infinity,
     });
     const [labelEp1, labelEp2] = clippedForLabel
-        ? orientEndpointsForLineLabel(clippedForLabel[0], clippedForLabel[1])
+        ? orientEndpointsForLineLabel(...clippedForLabel, sv.graphBounds)
         : [ep1, ep2];
 
     const { labelAttrs, label } = getLabelForLine({
@@ -202,7 +211,11 @@ export function convertLineSegmentToPrefigure({
         return null;
     }
     const [segmentP1, segmentP2] = endpoints;
-    const [ep1, ep2] = orientEndpointsForLineLabel(segmentP1, segmentP2);
+    const [ep1, ep2] = orientEndpointsForLineLabel(
+        segmentP1,
+        segmentP2,
+        sv.graphBounds,
+    );
     const p1 = formatPoint(ep1);
     const p2 = formatPoint(ep2);
     if (p1 === null || p2 === null) {
@@ -238,8 +251,8 @@ export function convertLineSegmentToPrefigure({
 
         if (clippedVisibleSegment) {
             [labelEp1, labelEp2] = orientEndpointsForLineLabel(
-                clippedVisibleSegment[0],
-                clippedVisibleSegment[1],
+                ...clippedVisibleSegment,
+                sv.graphBounds,
             );
 
             const t0 = paramAlongSegment({
@@ -325,7 +338,7 @@ export function convertRayToPrefigure({
         return null;
     }
 
-    const [ep1, ep2] = orientEndpointsForLineLabel(clipped[0], clipped[1]);
+    const [ep1, ep2] = orientEndpointsForLineLabel(...clipped, sv.graphBounds);
     const c1 = formatPoint(ep1);
     const c2 = formatPoint(ep2);
     if (c1 === null || c2 === null) {

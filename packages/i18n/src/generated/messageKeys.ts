@@ -662,6 +662,7 @@ export type MessageKey =
     | "prefigure-slope-field-mark-length-ignored"
     | "prefigure-vector-field-normalize-unequal-scales"
     | "prefigure-field-line-style-ignored"
+    | "prefigure-field-line-opacity-ignored"
     | "prefigure-fill-style-unsupported"
     | "prefigure-line-style-unknown"
     | "prefigure-marker-style-mapped-to-diamond"
@@ -680,6 +681,7 @@ export type MessageKey =
     | "copy-children-ignored"
     | "action-target-not-one-value"
     | "latex-not-read-as-math"
+    | "latex-from-input"
     | "content-unused-attributes-give-value"
     | "matrix-math-child-ignored"
     | "copy-attribute-invalid-for-component"
@@ -906,9 +908,12 @@ export type MessageKey =
     | "collect-missing-from-or-component-type"
     | "select-from-sequence-coprime-ignored-for-one"
     | "circle-through-points-in-a-line"
+    | "function-formula-ignored"
     | "line-through-one-point-twice"
     | "parabola-through-points-above-one-another"
     | "parabola-through-points-may-stand-above-one-another"
+    | "angle-lines-never-meet"
+    | "angle-lines-may-not-meet"
     | "cobweb-polyline-point-invalid"
     | "label-labels-nothing"
     | "ref-no-text"
@@ -945,6 +950,8 @@ export type MessageKey =
     | "attribute-unsupported"
     | "slider-range-empty"
     | "slider-reader-can-empty"
+    | "subset-of-reals-not-a-subset"
+    | "subset-of-reals-may-be-none"
     | "clamp-number-range-empty"
     | "wrap-number-range-empty"
     | "random-numbers-range-empty"
@@ -952,6 +959,7 @@ export type MessageKey =
     | "graph-bounds-cross"
     | "position-from-input"
     | "shape-reader-can-unmake"
+    | "shape-points-coincide"
     | "input-may-be-held"
     | "fit-data-from-input"
     | "intersection-objects-vary"
@@ -960,6 +968,9 @@ export type MessageKey =
     | "point-blank-coordinate"
     | "coords-overridden-now"
     | "chart-value-from-input"
+    | "chart-bounds-crossed"
+    | "chart-value-past-bound"
+    | "chart-bound-may-hide"
     | "graph-bounds-may-cross"
     | "anchor-may-be-no-point"
     | "constraint-may-have-no-object"
@@ -995,9 +1006,15 @@ export type MessageKey =
     | "not-allowed-here"
     | "larger-than-can-be-built"
     | "attribute-needed-missing"
+    | "annotation-ref-not-usable"
+    | "annotation-never-read"
     | "ode-system-no-equation"
+    | "component-needs-content"
     | "region-between-curves-needs-two-functions"
     | "operator-items-may-be-none"
+    | "operator-items-may-be-unsorted"
+    | "tally-item-may-be-uncounted"
+    | "tally-category-may-repeat"
     | "region-boundary-values-written-empty"
     | "parabola-given-too-many-points"
     | "region-between-curves-function-ignored"
@@ -1006,6 +1023,8 @@ export type MessageKey =
     | "chemical-element-none-named"
     | "ion-atom-passed-over"
     | "ionic-compound-charges-same-sign"
+    | "ionic-compound-may-be-none"
+    | "start-open-may-be-ignored"
     | "orbital-diagram-entry-not-a-box"
     | "list-draws-only-items"
     | "sort-by-no-coordinate"
@@ -1752,6 +1771,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "prefigure-slope-field-mark-length-ignored",
     "prefigure-vector-field-normalize-unequal-scales",
     "prefigure-field-line-style-ignored",
+    "prefigure-field-line-opacity-ignored",
     "prefigure-fill-style-unsupported",
     "prefigure-line-style-unknown",
     "prefigure-marker-style-mapped-to-diamond",
@@ -1770,6 +1790,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "copy-children-ignored",
     "action-target-not-one-value",
     "latex-not-read-as-math",
+    "latex-from-input",
     "content-unused-attributes-give-value",
     "matrix-math-child-ignored",
     "copy-attribute-invalid-for-component",
@@ -1996,9 +2017,12 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "collect-missing-from-or-component-type",
     "select-from-sequence-coprime-ignored-for-one",
     "circle-through-points-in-a-line",
+    "function-formula-ignored",
     "line-through-one-point-twice",
     "parabola-through-points-above-one-another",
     "parabola-through-points-may-stand-above-one-another",
+    "angle-lines-never-meet",
+    "angle-lines-may-not-meet",
     "cobweb-polyline-point-invalid",
     "label-labels-nothing",
     "ref-no-text",
@@ -2035,6 +2059,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "attribute-unsupported",
     "slider-range-empty",
     "slider-reader-can-empty",
+    "subset-of-reals-not-a-subset",
+    "subset-of-reals-may-be-none",
     "clamp-number-range-empty",
     "wrap-number-range-empty",
     "random-numbers-range-empty",
@@ -2042,6 +2068,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "graph-bounds-cross",
     "position-from-input",
     "shape-reader-can-unmake",
+    "shape-points-coincide",
     "input-may-be-held",
     "fit-data-from-input",
     "intersection-objects-vary",
@@ -2050,6 +2077,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "point-blank-coordinate",
     "coords-overridden-now",
     "chart-value-from-input",
+    "chart-bounds-crossed",
+    "chart-value-past-bound",
+    "chart-bound-may-hide",
     "graph-bounds-may-cross",
     "anchor-may-be-no-point",
     "constraint-may-have-no-object",
@@ -2085,9 +2115,15 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "not-allowed-here",
     "larger-than-can-be-built",
     "attribute-needed-missing",
+    "annotation-ref-not-usable",
+    "annotation-never-read",
     "ode-system-no-equation",
+    "component-needs-content",
     "region-between-curves-needs-two-functions",
     "operator-items-may-be-none",
+    "operator-items-may-be-unsorted",
+    "tally-item-may-be-uncounted",
+    "tally-category-may-repeat",
     "region-boundary-values-written-empty",
     "parabola-given-too-many-points",
     "region-between-curves-function-ignored",
@@ -2096,6 +2132,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "chemical-element-none-named",
     "ion-atom-passed-over",
     "ionic-compound-charges-same-sign",
+    "ionic-compound-may-be-none",
+    "start-open-may-be-ignored",
     "orbital-diagram-entry-not-a-box",
     "list-draws-only-items",
     "sort-by-no-coordinate",

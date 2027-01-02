@@ -150,8 +150,8 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
     cells:
-        ref: "#5777, #3798"
-        reason: "an arity error in place of the line, and no info at load where a reader could cause it"
+        ref: "#5777"
+        reason: "an arity error in place of the line"
         fails:
             - 'after the load: renders l: it is not drawn'
             - 'after the load: unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
@@ -1963,16 +1963,6 @@ expectedFailures:
             - 'after step 3 (drag): no info at "through=\"$O\""'
             - 'after step 4 (drag): no info at "through=\"$O\""'
             - 'after step 5 (drag): no info at "through=\"$O\""'
-    cells:
-        ref: "#4168"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "through=\"$O\""'
-            - 'after step 1 (drag): no info at "through=\"$O\""'
-            - 'after step 2 (drag): no info at "through=\"$O\""'
-            - 'after step 3 (drag): no info at "through=\"$O\""'
-            - 'after step 4 (drag): no info at "through=\"$O\""'
-            - 'after step 5 (drag): no info at "through=\"$O\""'
 ```
 
 ```yaml case
@@ -2093,7 +2083,7 @@ expectedFailures:
             - 'no info at "parallelTo=\"$d\""'
             - 'no info at "perpendicularTo=\"$e\""'
     cells:
-        ref: "#3798"
+        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "parallelTo=\"$d\""'

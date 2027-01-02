@@ -26,8 +26,9 @@ export interface CoreState {
     loadErrorKind: "document" | null;
     /**
      * Set when the worker could not restore the saved state it was given
-     * (`stateRestore`), so the document started fresh (#1944): the page
-     * says so beside it. `held` is whether the reports are held back
+     * (`stateRestore`: another core or release wrote it, or the core could
+     * not follow it, ADR 0148), so the document started fresh (#1944): the
+     * page says so beside it. `held` is whether the reports are held back
      * meanwhile (#2759), and `older` whether an earlier version of Doenet
      * saved the work.
      */

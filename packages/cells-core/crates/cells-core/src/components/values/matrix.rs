@@ -3,11 +3,12 @@
 //! `<column>` under a matrix, ADR 0055).
 
 use crate::compile::api::*;
+use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::components::values::math::level_post;
 use crate::error::{Error, Result};
 use crate::limits::MAX_MATRIX_ENTRIES;
-use crate::program::{Post, Simplify, SymKind};
+use crate::program::{MatrixBy, Post, Simplify, SymKind};
 
 component! {
     /// `<matrix>`: a math cell holding a matrix, of its `<row>`s (each a
@@ -43,7 +44,6 @@ component! {
         unordered: computed(OpSpec::Copy, [(0.0)]) { boolean, derived },
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
-        displayBlanks: echo("true"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         // How its numbers show (ADR 0058), as the current core's (#2866).
         displayDigits: display,
@@ -51,6 +51,8 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // Its text shows no blank where it is false (#5364).
+        displayBlanks: display,
         // What a full simplify assumes, as written, else the blank, as a
         // `<math>`'s (ADR 0102); made only where read.
         assumptions: by_planner { derived, expr_of: assumptions },
@@ -148,6 +150,49 @@ pub(crate) mod line {
     }
 }
 
+/// The row or column `p`, that is in `cases` where it isn't written in the
+/// matrix itself: how many entries it has and one more, 0 while it isn't
+/// there, and the entries.
+fn live_line(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+    cases: Option<(bool, Vec<(RefId, usize)>)>,
+) -> Result<(Port, Vec<ExprId>)> {
+    let mut there = Vec::new();
+    let entries = match cases {
+        None => ctx.list_entries(vec![ListPiece::Element(p)], f64::INFINITY)?,
+        Some((picked, cases)) => {
+            for (shown, case) in cases {
+                let shown = wiring.hidden(Source::reference(shown));
+                there.push(wiring.hidden(Source::computed_k(OpSpec::Eq, shown, case as f64)));
+            }
+            if picked {
+                // Missing, and so not more, where it isn't picked.
+                let count = ctx.with_prop(p, "numComponents")?;
+                let count = wiring.hidden(Source::reference(count));
+                let least = wiring.hidden(Source::constant(-1.0));
+                there.push(wiring.hidden(Source::computed(OpSpec::Lt, vec![least, count])));
+            }
+            ctx.placed_entries(p).ok_or_else(|| {
+                Error::Unsupported(
+                    "a row or a column of a <matrix>, of a length a value gives, in a <select> or a <conditionalContent>".into(),
+                )
+            })?
+        }
+    };
+    let mut count = wiring.hidden(Source::constant(entries.len() as f64 + 1.0));
+    for shown in there {
+        count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, shown]));
+    }
+    let entries: Result<Vec<ExprId>> = entries.iter().map(|e| entry_expr(ctx, e)).collect();
+    Ok((count, entries?))
+}
+
+/// Refused: a level of `simplify` is applied to no shapes made first.
+const SHAPES_AND_LEVEL: &str =
+    "a <matrix> of one math with createVectors or createIntervals and a simplify short of full";
+
 /// A size attribute: a literal number, None when absent or no size a
 /// matrix has, an error at it (DIAGNOSTICS-2.8); a size that follows a
 /// value would make the matrix's shape structural (ADR 0041, decision 2),
@@ -179,39 +224,70 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut others = Vec::new();
     // How many of `others` are `<math>` children (REFERENCES-1.7).
     let mut maths = 0;
+    // Where each is written.
+    let mut maths_at = Vec::new();
     // A repeat of rows or of columns counted literally: each iteration's
     // one (#5093).
     let mut pieces = Vec::with_capacity(attrs.children.len());
+    // Text beside `<math>`s makes one math of them all (`1+<math>2</math>`):
+    // none is superseded (matrix.entries, #5384).
+    let text_beside =
+        (attrs.children.iter()).any(|p| matches!(p, ListPiece::Text(_) | ListPiece::Math(_)));
     for piece in attrs.children {
         if let ListPiece::Element(p) = piece
-            && let Some((
-                ty @ (crate::components::ComponentType::MatrixRow
-                | crate::components::ComponentType::MatrixColumn),
-                Some(refs),
-            )) = ctx.repeat_objects(p, crate::limits::MAX_VEC_IN)
+            && let Some((ty @ (ComponentType::MatrixRow | ComponentType::MatrixColumn), Some(refs))) =
+                ctx.repeat_objects(p, crate::limits::MAX_VEC_IN)
         {
-            pieces.extend(refs.into_iter().map(|q| (ListPiece::Element(q), Some(ty))));
+            pieces.extend(
+                refs.into_iter()
+                    .map(|q| (ListPiece::Element(q), Some(ty), None)),
+            );
+        } else if let ListPiece::Element(p) = piece
+            && let Some(placed) = ctx.placed_lines(p)?
+        {
+            // What a group, a select or a conditional holds (#5381).
+            pieces.extend(placed.into_iter().map(|placed| {
+                let live = placed.picked || !placed.cases.is_empty();
+                let (piece, line) = (ListPiece::Element(placed.piece), placed.line);
+                (piece, line, live.then_some((placed.picked, placed.cases)))
+            }));
         } else {
-            pieces.push((piece, None));
+            pieces.push((piece, None, None));
         }
     }
-    for (piece, made) in pieces {
+    let mut lines_there = Vec::new();
+    let mut live = false;
+    for (piece, made, cases) in pieces {
         let kind = match &piece {
             _ if made.is_some() => made,
             // A `<math>` the matrix supersedes is not read.
-            ListPiece::Element(p) if ctx.superseded_ref(*p) => continue,
+            ListPiece::Element(p) if !text_beside && ctx.superseded_ref(*p) => continue,
             ListPiece::Element(p) => ctx.reference_type(*p)?,
             _ => None,
         };
         let lines = match kind {
-            Some(crate::components::ComponentType::MatrixRow) => &mut rows,
-            Some(crate::components::ComponentType::MatrixColumn) => &mut columns,
+            Some(ComponentType::MatrixRow) => &mut rows,
+            Some(ComponentType::MatrixColumn) => &mut columns,
             _ => {
-                maths += usize::from(kind == Some(crate::components::ComponentType::Math));
+                if kind == Some(ComponentType::Math) {
+                    maths += 1;
+                    if let ListPiece::Reference(p) | ListPiece::Element(p) = &piece {
+                        maths_at.extend(ctx.piece_written(*p).map(|w| w.0));
+                    }
+                }
                 others.push(piece);
                 continue;
             }
         };
+        if let (Some(ty), ListPiece::Reference(p) | ListPiece::Element(p)) = (kind, &piece) {
+            live |= cases.is_some();
+            lines_there.push((ty, *p, cases.clone()));
+        }
+        // One that may not be there is read whole, below.
+        if cases.is_some() {
+            lines.push(Vec::new());
+            continue;
+        }
         let mut line = Vec::new();
         for entry in ctx.list_entries(vec![piece], f64::INFINITY)? {
             line.push(entry_expr(ctx, &entry)?);
@@ -239,42 +315,131 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         intervals,
     };
     // A `<math>` beside rows or columns is ignored, a warning
-    // (`doenet-w0194`). Of several `<math>` children, the last is used,
+    // at it (`doenet-w0194`, #5232). Of several `<math>` children, the last is used,
     // an info at each other, at load (REFERENCES-1.7, #5444).
     if maths > 0 && !(rows.is_empty() && columns.is_empty()) {
-        ctx.warn_with(
-            "doenet-w0194",
-            "A <math> written beside the <row> or <column> children of a <matrix> is ignored: the rows or columns give the matrix its entries.",
-            &[("reason", "rows".into())],
-        );
+        for at in maths_at {
+            ctx.warn_at_attribute_of(
+                at,
+                None,
+                "doenet-w0194",
+                "A <math> written beside the <row> or <column> children of a <matrix> is ignored: the rows or columns give the matrix its entries.",
+                &[("reason", "rows".into())],
+            );
+        }
+    }
+    // Rows or columns that come and go (#5381), and one math that may be a
+    // matrix, cut or filled out to the size written (#5373): the matrix of
+    // those there, its size known as it runs.
+    let sized = num_rows.is_some() || num_columns.is_some();
+    let one_number = match others[..] {
+        [ListPiece::Reference(p) | ListPiece::Element(p)] => {
+            ctx.ref_kind(p) == Some(ValueKind::Number)
+        }
+        _ => false,
+    };
+    let content = rows.is_empty() && columns.is_empty() && !others.is_empty();
+    if live || content && sized && !one_number {
+        let fill = default_entry(ctx, attrs.defaultEntry.as_deref())?;
+        let post = Post::normalized(simplify, attrs.expand);
+        if matches!(simplify, Simplify::Level(_)) && (vectors || intervals) {
+            return Err(Error::Unsupported(SHAPES_AND_LEVEL.into()));
+        }
+        let post = match simplify {
+            Simplify::Level(_) => post,
+            _ => post.with_shapes(vectors, intervals),
+        };
+        let mut wiring = wiring_of(fill, post);
+        let mut own_entries = Filled::default();
+        let mut args = vec![wiring.hidden(Source::sym_expr(fill, Post::None))];
+        let size = |n: Option<usize>| n.unwrap_or(0) as u32;
+        let (n_rows, n_cols) = (size(num_rows), size(num_columns));
+        let kind = if live {
+            // Rows, where there are some, as below.
+            let (by, ty) = match rows.is_empty() {
+                true => (MatrixBy::Columns, ComponentType::MatrixColumn),
+                false => (MatrixBy::Rows, ComponentType::MatrixRow),
+            };
+            let mut lines = Vec::new();
+            for (_, p, cases) in lines_there.into_iter().filter(|(of, ..)| *of == ty) {
+                lines.push(live_line(ctx, &mut wiring, p, cases)?);
+            }
+            let asked = match by {
+                MatrixBy::Columns => num_rows,
+                _ => num_columns,
+            };
+            let longest = lines.iter().map(|(_, entries)| entries.len()).max();
+            let width = asked.unwrap_or(longest.unwrap_or(0));
+            if lines.len().saturating_mul(width) > MAX_MATRIX_ENTRIES {
+                return Err(too_large(lines.len(), width));
+            }
+            args.extend(lines.iter().map(|(there, _)| *there));
+            for (k, (_, entries)) in lines.iter().enumerate() {
+                for i in 0..width {
+                    args.push(match entries.get(i) {
+                        Some(&id) => wiring.hidden(Source::sym_expr(id, Post::None)),
+                        None => own_entries.port(&mut wiring, fill, k * width + i),
+                    });
+                }
+            }
+            SymKind::MatrixFit {
+                by,
+                rows: n_rows,
+                cols: n_cols,
+                lines: lines.len() as u32,
+                width: width as u32,
+            }
+        } else {
+            let id = match content_text(ctx, &others) {
+                Some(tree) => own_content(ctx, &mut wiring, tree),
+                None => one_math(ctx, &others, text_beside)?,
+            };
+            args.push(wiring.hidden(Source::sym_expr(id, Post::None)));
+            let (rows, cols) = (num_rows.unwrap_or(1), num_columns.unwrap_or(1));
+            if rows.saturating_mul(cols) > MAX_MATRIX_ENTRIES {
+                return Err(too_large(rows, cols));
+            }
+            for k in 0..rows * cols {
+                args.push(own_entries.port(&mut wiring, fill, k));
+            }
+            SymKind::MatrixFit {
+                by: MatrixBy::Whole,
+                rows: n_rows,
+                cols: n_cols,
+                lines: 0,
+                width: 0,
+            }
+        };
+        let made = wiring.hidden(Source::computed(OpSpec::Sym(kind), args));
+        let id = ctx.own_port_leaf(made);
+        wiring.replace(Props::PORTS.expr, Source::sym_expr(id, post));
+        if let (Some(r), Some(c)) = (num_rows, num_columns) {
+            wiring.replace(Props::PORTS.numRows, Source::constant(r as f64));
+            wiring.replace(Props::PORTS.numColumns, Source::constant(c as f64));
+        }
+        told_of_a_readers_default(ctx);
+        assuming(
+            ctx,
+            &mut wiring,
+            simplify,
+            attrs.expand,
+            attrs.assumptions.as_deref(),
+            (id, post),
+        )?;
+        return Ok(wiring);
     }
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let mut ref_functions = Vec::new();
     // With no row, column or size, its value is the matrix its content, one
     // math, is read as: a matrix itself, a vector its column, a transposed
     // one its row, anything else one entry. Its size is known as it runs.
-    let one = if !(rows.is_empty() && columns.is_empty())
-        || num_rows.is_some()
-        || num_columns.is_some()
-        || others.is_empty()
-    {
-        None
-    } else if let [ListPiece::Reference(p) | ListPiece::Element(p)] = others[..] {
-        // One to a number is the one entry of a grid, below.
-        match ctx.ref_kind(p) {
-            Some(ValueKind::Number) => None,
-            _ => Some((entry_expr(ctx, &ListEntry::Ref(p))?, Some(p))),
-        }
-    } else if others.iter().any(|p| matches!(p, ListPiece::Element(_))) {
+    let one = if !content || sized || one_number {
         None
     } else {
-        let nodes = ctx.content_nodes();
-        let opts = crate::sym::ParseOpts {
-            ref_functions: ctx.ref_function_symbols(&[]),
-            ..ctx.list_read_opts().unwrap_or_default()
+        let lone = match others[..] {
+            [ListPiece::Reference(p) | ListPiece::Element(p)] => Some(p),
+            _ => None,
         };
-        let id = ctx.reading_one_value(|ctx| ctx.math_read_with(&nodes, opts))?;
-        Some((id, None))
+        Some((one_math(ctx, &others, text_beside)?, lone))
     };
     if let Some((id, lone)) = one {
         let post = Post::normalized(simplify, attrs.expand);
@@ -282,17 +447,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // A level is applied to no shapes made first: refused rather
             // than one of the two left out.
             Simplify::Level(_) if vectors || intervals => {
-                return Err(Error::Unsupported(
-                    "a <matrix> of one math with createVectors or createIntervals and a simplify short of full"
-                        .into(),
-                ));
+                return Err(Error::Unsupported(SHAPES_AND_LEVEL.into()));
             }
             _ => post.with_shapes(vectors, intervals),
         };
         let mut wiring = wiring_of(id, post);
-        let is_matrix = lone.is_some_and(|p| {
-            ctx.ref_elem_type(p) == Some(crate::components::ComponentType::Matrix)
-        });
+        // Its text is its own, a change to an entry kept (#5374).
+        let id = match content_text(ctx, &others) {
+            Some(tree) => own_content(ctx, &mut wiring, tree),
+            None => id,
+        };
+        let is_matrix = lone.is_some_and(|p| ctx.ref_elem_type(p) == Some(ComponentType::Matrix));
         if !is_matrix {
             // A math lowered to numbers has no handle to name: as written,
             // or read as math where it is simplified or expanded.
@@ -317,30 +482,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // Its rows, by row: of its rows, its columns turned, or its children
     // as one entry.
-    let mut grid: Vec<Vec<ExprId>> = if !rows.is_empty() {
-        rows
+    let mut grid: Vec<Vec<Option<ExprId>>> = if !rows.is_empty() {
+        rows.into_iter()
+            .map(|row| row.into_iter().map(Some).collect())
+            .collect()
     } else if !columns.is_empty() {
+        // One shorter than the others is filled in where it ends.
         let n = columns.iter().map(Vec::len).max().unwrap_or(0);
         (0..n)
-            .map(|i| columns.iter().filter_map(|c| c.get(i).copied()).collect())
+            .map(|i| columns.iter().map(|c| c.get(i).copied()).collect())
             .collect()
     } else if others.is_empty() {
         Vec::new()
     } else {
-        // Its text, with the references its `referencesAreFunctionSymbols`
-        // names function symbols (#2986); not beside an element, which this
-        // reads apart.
-        if !others.iter().any(|p| matches!(p, ListPiece::Element(_))) {
-            ref_functions = ctx.ref_function_symbols(&[]);
-        }
-        let mut ids = Vec::new();
-        for piece in others {
-            for entry in ctx.list_entries(vec![piece], f64::INFINITY)? {
-                ids.push(entry_expr(ctx, &entry)?);
-            }
-        }
-        // Written one after another, they multiply (`2<math>x</math>`).
-        vec![vec![ctx.operator_expr(&ids, |texts| texts.join(" "))]]
+        vec![vec![Some(one_math(ctx, &others, text_beside)?)]]
     };
     let width = grid.iter().map(Vec::len).max().unwrap_or(0);
     let n_rows = num_rows.unwrap_or(if grid.is_empty() && num_columns.is_some() {
@@ -354,77 +509,34 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         width
     });
     if n_rows.saturating_mul(n_cols) > MAX_MATRIX_ENTRIES {
-        return Err(Error::TooLarge(format!(
-            "a <matrix> of {n_rows} rows and {n_cols} columns is larger than the core \
-             builds: more than {MAX_MATRIX_ENTRIES} entries"
-        )));
+        return Err(too_large(n_rows, n_cols));
     }
-    // `defaultEntry`, 0 where not written.
-    // Literal text is read as an entry is, and is an error where it is
-    // none; with a reference, as math.
-    let written = attrs.defaultEntry.as_deref();
-    let fill = match written.map(|nodes| (nodes, ctx.literal_text(nodes))) {
-        Some((nodes, None)) => {
-            let opts = ctx.list_read_opts().unwrap_or_default();
-            ctx.math_read_with(nodes, opts)?
-        }
-        Some((_, Some(text))) => ctx
-            .entry_math(&ListEntry::Text(0, text.clone()))
-            .ok_or_else(|| Error::BadValue {
-                attr: "defaultEntry".into(),
-                text,
-            })?,
-        None => ctx
-            .entry_math(&ListEntry::Text(0, "0".into()))
-            .expect("0 is math"),
-    };
-    // Each entry filled in follows `defaultEntry` until a change is written
-    // to it, then holds that, saved (SAVING-2.1, #5363): an entry of its
-    // own, not the one all of them share.
-    let mut followed = None;
-    let mut filled = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, k: usize| {
-        let followed =
-            *followed.get_or_insert_with(|| wiring.hidden(Source::sym_expr(fill, Post::None)));
-        let k = k as u32;
-        let entered =
-            wiring.hidden_wire(Wire::given(GivenId::ParamAt(param::FILL_ENTERED, k), 0.0));
-        let held = wiring.hidden_wire(Wire::given_math(GivenId::ParamAt(param::FILLED, k), None));
-        let port = wiring.hidden(Source::vector(
-            crate::program::VecOp::Follow,
-            vec![entered, followed, held],
-        ));
+    let fill = default_entry(ctx, attrs.defaultEntry.as_deref())?;
+    let mut filled = Filled::default();
+    let mut entry = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, k: usize| {
+        let port = filled.port(wiring, fill, k);
         ctx.own_port_leaf(port)
     };
     grid.resize(n_rows, Vec::new());
     let mut entries = Vec::with_capacity(n_rows * n_cols);
     for mut row in grid {
-        row.truncate(n_cols);
-        while row.len() < n_cols {
-            let k = entries.len() + row.len();
-            row.push(filled(ctx, &mut wiring, k));
+        row.resize(n_cols, None);
+        for id in row {
+            let k = entries.len();
+            entries.push(match id {
+                Some(id) => id,
+                None => entry(ctx, &mut wiring, k),
+            });
         }
-        entries.extend(row);
     }
     if entries.is_empty() {
-        entries.push(filled(ctx, &mut wiring, 0));
+        entries.push(entry(ctx, &mut wiring, 0));
     }
-    // A `defaultEntry` a reader sets, some entry filled with it: what they
-    // enter, a blank or a value of several entries included, is that
-    // entry's until a change is written to it (DIAGNOSTICS-2.9, #5180).
-    if followed.is_some() && ctx.attr_reads_an_input("defaultEntry") {
-        ctx.info_at_attribute(
-            Some("defaultEntry"),
-            "cells-default-entry-from-a-reader",
-            "A reader can set this `<matrix>`'s `defaultEntry`: the entries filled in with it show what they enter, a blank while it is blank.",
-            &[],
-        );
+    if filled.any() {
+        told_of_a_readers_default(ctx);
     }
     let id = ctx.operator_expr(&entries, |texts| texts.join(", "));
-    let opts = crate::sym::ParseOpts {
-        ref_functions,
-        ..ctx.list_read_opts().unwrap_or_default()
-    };
-    if !opts.is_default() {
+    if let Some(opts) = ctx.list_read_opts().filter(|opts| !opts.is_default()) {
         ctx.read_as(id, opts);
     }
     let post = post(n_rows as u32, n_cols as u32);
@@ -445,6 +557,154 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (id, post),
     )?;
     Ok(wiring)
+}
+
+/// What fills an entry nothing gives: `defaultEntry`, 0 where not written.
+/// Literal text is read as an entry is, and is an error where it is none;
+/// with a reference, as math.
+fn default_entry(
+    ctx: &mut PlanCtx<'_, '_>,
+    written: Option<&[crate::dast::NodeId]>,
+) -> Result<ExprId> {
+    Ok(
+        match written.map(|nodes| (nodes, ctx.literal_text(nodes))) {
+            Some((nodes, None)) => {
+                let opts = ctx.list_read_opts().unwrap_or_default();
+                ctx.math_read_with(nodes, opts)?
+            }
+            Some((_, Some(text))) => ctx
+                .entry_math(&ListEntry::Text(0, text.clone()))
+                .ok_or_else(|| Error::BadValue {
+                    attr: "defaultEntry".into(),
+                    text,
+                })?,
+            None => ctx
+                .entry_math(&ListEntry::Text(0, "0".into()))
+                .expect("0 is math"),
+        },
+    )
+}
+
+/// The entries filled in. Each follows `defaultEntry` until a change is
+/// written to it, then holds that, saved (SAVING-2.1, #5363): an entry of
+/// its own, not the one all of them share.
+#[derive(Default)]
+struct Filled {
+    /// `defaultEntry`, made with the first of them.
+    followed: Option<Port>,
+}
+
+impl Filled {
+    /// The cell of the one at place `k`, of what `fill` gives.
+    fn port(&mut self, wiring: &mut ElemWiring, fill: ExprId, k: usize) -> Port {
+        let followed = *self
+            .followed
+            .get_or_insert_with(|| wiring.hidden(Source::sym_expr(fill, Post::None)));
+        let k = k as u32;
+        let entered =
+            wiring.hidden_wire(Wire::given(GivenId::ParamAt(param::FILL_ENTERED, k), 0.0));
+        let held = wiring.hidden_wire(Wire::given_math(GivenId::ParamAt(param::FILLED, k), None));
+        wiring.hidden(Source::vector(
+            crate::program::VecOp::Follow,
+            vec![entered, followed, held],
+        ))
+    }
+
+    /// Whether there is one.
+    fn any(&self) -> bool {
+        self.followed.is_some()
+    }
+}
+
+/// Where a reader sets the `defaultEntry` some entry is filled with: what
+/// they enter, a blank or a value of several entries included, is that
+/// entry's until a change is written to it (DIAGNOSTICS-2.9, #5180).
+fn told_of_a_readers_default(ctx: &mut PlanCtx<'_, '_>) {
+    if ctx.attr_reads_an_input("defaultEntry") {
+        ctx.info_at_attribute(
+            Some("defaultEntry"),
+            "cells-default-entry-from-a-reader",
+            "A reader can set this `<matrix>`'s `defaultEntry`: the entries filled in with it show what they enter, a blank while it is blank.",
+            &[],
+        );
+    }
+}
+
+fn too_large(rows: usize, columns: usize) -> Error {
+    Error::TooLarge(format!(
+        "a <matrix> of {rows} rows and {columns} columns is larger than the core \
+         builds: more than {MAX_MATRIX_ENTRIES} entries"
+    ))
+}
+
+/// Its content `pieces`, no rows or columns, as the one math they are: one
+/// reference, what it names; with an element among them, one after another,
+/// joined with the text there (#5384); else as text.
+fn one_math(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece], text_beside: bool) -> Result<ExprId> {
+    if let [ListPiece::Reference(p) | ListPiece::Element(p)] = pieces[..] {
+        return entry_expr(ctx, &ListEntry::Ref(p));
+    }
+    if !pieces.iter().any(|p| matches!(p, ListPiece::Element(_))) {
+        // With the references its `referencesAreFunctionSymbols` names
+        // function symbols (#2986).
+        let nodes = ctx.content_nodes_of(None);
+        let opts = crate::sym::ParseOpts {
+            ref_functions: ctx.ref_function_symbols(&[]),
+            ..ctx.list_read_opts().unwrap_or_default()
+        };
+        return ctx.reading_one_value(|ctx| ctx.math_read_with(&nodes, opts));
+    }
+    if text_beside {
+        return joined_content(ctx, pieces);
+    }
+    let mut ids = Vec::new();
+    for piece in pieces {
+        for entry in ctx.list_entries(vec![piece.clone()], f64::INFINITY)? {
+            ids.push(entry_expr(ctx, &entry)?);
+        }
+    }
+    // Written one after another, they multiply (`$x<math>y</math>`).
+    Ok(ctx.operator_expr(&ids, |texts| texts.join(" ")))
+}
+
+/// Its content `pieces` read as math where it is text alone, as its
+/// settings read it.
+fn content_text(ctx: &PlanCtx<'_, '_>, pieces: &[ListPiece]) -> Option<crate::sym::Tree<RefId>> {
+    let texts: Option<Vec<&str>> = (pieces.iter())
+        .map(|piece| match piece {
+            ListPiece::Text(text) => Some(&**text),
+            _ => None,
+        })
+        .collect();
+    let text = texts.filter(|texts| !texts.is_empty())?.join(" ");
+    let opts = ctx.list_read_opts().unwrap_or_default();
+    crate::components::inputs::literal_math(&text, &opts).ok()
+}
+
+/// A leaf of a cell of its own that starts as `tree` and takes a change:
+/// the one entry it writes as text (matrix.change, #5374).
+fn own_content(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    tree: crate::sym::Tree<RefId>,
+) -> ExprId {
+    let port = wiring.hidden_wire(Wire::given_math(GivenId::Children(0), Some(tree)));
+    ctx.own_port_leaf(port)
+}
+
+/// Its content, text and the elements and references beside it, read as one
+/// math, as a `<math>`'s is (#5384).
+fn joined_content(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) -> Result<ExprId> {
+    let mut frags = Vec::new();
+    for piece in pieces {
+        match piece {
+            ListPiece::Text(text) => frags.push(PieceFrag::Text(format!(" {text} "))),
+            ListPiece::Math(inner) => frags.extend(inner.iter().cloned()),
+            ListPiece::Reference(p) | ListPiece::Element(p) => frags.push(PieceFrag::Ref(*p)),
+        }
+    }
+    let entries = ctx.list_entries(vec![ListPiece::Math(frags)], f64::INFINITY)?;
+    entry_expr(ctx, &entries[0])
 }
 
 /// Its `assumptions` (ADR 0102): its expression `held` simplified under
@@ -487,7 +747,7 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
             vec![at.expr],
         )
     };
-    let mut wiring = ElemWiring::of(crate::components::ComponentType::Matrix);
+    let mut wiring = ElemWiring::of(ComponentType::Matrix);
     wiring.set_planned(Planned {
         expr: Source::Flow(Flow::MathHandle(id, post)).into(),
         value: Source::value_of(at.expr, at.expr).into(),

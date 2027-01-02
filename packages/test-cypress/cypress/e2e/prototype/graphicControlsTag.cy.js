@@ -1,11 +1,8 @@
 /**
  * `tagSpecific/graphicControls.cy.js`, ported whole to the prototype viewer
  * on the cells core (#2934): the same cases, each load sent to the prototype.
- * Its prefigure cases load the prototype too. A case that fails for a
- * recorded reason is a known failure naming its issue (`knownFailure` in
- * `./prototype.js`).
+ * Its prefigure cases load the prototype too.
  */
-import { knownFailure } from "./prototype";
 import {
     installMockPrefigureModule,
     installPrefigureBuildIntercept,
@@ -829,12 +826,8 @@ describe(
             cy.get('[aria-label="width for Rectangle 3"]').should("exist");
         });
 
-        knownFailure(
-            "#5282",
-            "a regular polygon's radius control doesn't set it to 0",
-            "regular polygon radius slider dragged to zero and back recovers shape",
-            () => {
-                loadGraphTest(`
+        it("regular polygon radius slider dragged to zero and back recovers shape", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <regularPolygon name="RP" labelIsName vertices="(1,0) (3,0)" numSides="5" addControls="centerAndRadius" />
@@ -842,81 +835,78 @@ describe(
 <number name="RPRadius" extend="$RP.circumRadius" />
 `);
 
-                const radiusSlider = '[aria-label="radius for RP"]';
-                const radiusInput = '[aria-label="radius input for RP"]';
+            const radiusSlider = '[aria-label="radius for RP"]';
+            const radiusInput = '[aria-label="radius input for RP"]';
 
-                cy.get("#RPRadius")
-                    .scrollIntoView()
-                    .should("not.have.text", "NaN");
+            cy.get("#RPRadius").scrollIntoView().should("not.have.text", "NaN");
 
-                cy.get(radiusSlider).trigger("pointerdown", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    buttons: 1,
-                    force: true,
-                });
-                cy.get(radiusSlider).invoke("val", "0").trigger("input", {
-                    force: true,
-                });
-                cy.get(radiusSlider).trigger("pointerup", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    force: true,
-                });
+            cy.get(radiusSlider).trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get(radiusSlider).invoke("val", "0").trigger("input", {
+                force: true,
+            });
+            cy.get(radiusSlider).trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get("#RPRadius").scrollIntoView().should("have.text", "0");
-                cy.get(radiusInput).should("have.attr", "value", "0");
-                cy.get(radiusSlider).should("have.attr", "aria-valuetext", "0");
+            cy.get("#RPRadius").scrollIntoView().should("have.text", "0");
+            cy.get(radiusInput).should("have.attr", "value", "0");
+            cy.get(radiusSlider).should("have.attr", "aria-valuetext", "0");
 
-                // Now drag back to a positive radius and verify the polygon recovers
-                cy.get(radiusSlider).trigger("pointerdown", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    buttons: 1,
-                    force: true,
-                });
-                cy.get(radiusSlider).invoke("val", "3").trigger("input", {
-                    force: true,
-                });
-                cy.get(radiusSlider).trigger("pointerup", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    force: true,
-                });
+            // Now drag back to a positive radius and verify the polygon recovers
+            cy.get(radiusSlider).trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get(radiusSlider).invoke("val", "3").trigger("input", {
+                force: true,
+            });
+            cy.get(radiusSlider).trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                // Radius should recover close to the target value. Known drift after
-                // collapsing to near-zero is tracked in issue #1019.
-                cy.get("#RPRadius")
-                    .scrollIntoView()
-                    .should(($el) => {
-                        const radius = Number($el.text());
-                        expect(Number.isFinite(radius)).to.equal(true);
-                        expect(radius).to.be.closeTo(3, 0.5);
-                    });
-                cy.get(radiusInput)
-                    .invoke("val")
-                    .then((displayedValue) => {
-                        cy.get(radiusSlider).should(
-                            "have.attr",
-                            "aria-valuetext",
-                            String(displayedValue),
-                        );
-                    });
-
-                cy.get(radiusSlider).invoke("val", "3").trigger("input", {
-                    force: true,
+            // Radius should recover close to the target value. Known drift after
+            // collapsing to near-zero is tracked in issue #1019.
+            cy.get("#RPRadius")
+                .scrollIntoView()
+                .should(($el) => {
+                    const radius = Number($el.text());
+                    expect(Number.isFinite(radius)).to.equal(true);
+                    expect(radius).to.be.closeTo(3, 0.5);
                 });
-                cy.get(radiusSlider).trigger("pointerup", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    force: true,
+            cy.get(radiusInput)
+                .invoke("val")
+                .then((displayedValue) => {
+                    cy.get(radiusSlider).should(
+                        "have.attr",
+                        "aria-valuetext",
+                        String(displayedValue),
+                    );
                 });
 
-                cy.get("#RPRadius").scrollIntoView().should("have.text", "3");
-                cy.get(radiusInput).should("have.attr", "value", "3");
-                cy.get(radiusSlider).should("have.attr", "aria-valuetext", "3");
-            },
-        );
+            cy.get(radiusSlider).invoke("val", "3").trigger("input", {
+                force: true,
+            });
+            cy.get(radiusSlider).trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
+
+            cy.get("#RPRadius").scrollIntoView().should("have.text", "3");
+            cy.get(radiusInput).should("have.attr", "value", "3");
+            cy.get(radiusSlider).should("have.attr", "aria-valuetext", "3");
+        });
 
         it("renders headOnly and tailOnly vector controls", () => {
             cy.clearIndexedDB();

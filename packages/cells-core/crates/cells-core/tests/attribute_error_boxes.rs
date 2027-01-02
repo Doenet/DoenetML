@@ -22,3 +22,29 @@ fn an_error_at_an_attribute_has_a_box() {
         assert_eq!(doc.error_boxes().len(), 1, "{d}: {:?}", doc.diagnostics());
     }
 }
+
+/// What a math or a number holds in a group or a case is part of its value,
+/// which draws no children: the box follows the math (VALUES-1.4, #3311).
+#[test]
+fn an_error_in_a_group_in_a_math_has_a_box_after_the_math() {
+    for (d, tag) in [
+        (
+            "<p><math><group><boolean>true</boolean> <math>x</math></group></math></p>",
+            "math",
+        ),
+        (
+            "<p><math><group><group><boolean>true</boolean></group></group> + 1</math></p>",
+            "math",
+        ),
+        (
+            r#"<p><number><conditionalContent><case condition="true"><line/></case></conditionalContent></number></p>"#,
+            "number",
+        ),
+    ] {
+        let doc = load(d).unwrap();
+        let boxes = doc.error_boxes();
+        assert_eq!(boxes.len(), 1, "{d}: {:?}", doc.diagnostics());
+        assert_eq!(boxes[0].place, cells_core::BoxPlace::After, "{d}");
+        assert_eq!(doc.component_type(boxes[0].at).tag(), tag, "{d}");
+    }
+}

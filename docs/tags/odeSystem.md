@@ -167,12 +167,6 @@ expectedFailures:
         fails:
             - 'no info at "independentVariable=\"$iv\""'
             - 'no info at "variables=\"$dv\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "independentVariable=\"$iv\""'
-            - 'no info at "variables=\"$dv\""'
 ```
 
 ### odeSystem.variables-invalid: a variable that isn't a symbol, or is used twice, leaves no solution
@@ -228,14 +222,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "variables=\"x x\""'
             - 'after the load: unexpected warning doenet-w0046 at "<odeSystem name=\"b\" variables=\"x x\">'
-    cells:
-        ref: "#5538"
-        reason: "the warning is at the tag"
-        fails:
-            - 'after the load: no warning at "variables=\"y\""'
-            - 'after the load: no warning at "variables=\"x x\""'
-            - 'after the load: unexpected warning doenet-w0045 at "<odeSystem name=\"a\" variables=\"y\" independentVariable=\"y\">'
-            - 'after the load: unexpected warning doenet-w0046 at "<odeSystem name=\"b\" variables=\"x x\">'
 ```
 
 ```yaml case
@@ -253,12 +239,6 @@ expectedFailures:
         reason: "the document does not load"
         fails:
             - "does not load: Error: dopri"
-    cells:
-        ref: "#5538"
-        reason: "the warning is at the tag"
-        fails:
-            - 'after the load: no warning at "variables=\"x x\""'
-            - 'after the load: unexpected warning doenet-w0046 at "<odeSystem name=\"b\"'
 ```
 
 ```yaml case
@@ -295,12 +275,6 @@ expectedFailures:
             - 'after step 5 (typeMath): no info at "independentVariable=\"$iv\""'
             - 'after step 6 (typeMath): no info at "independentVariable=\"$iv\""'
             - 'after step 6 (typeMath): no info at "variables=\"$dv\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "independentVariable=\"$iv\""'
-            - 'no info at "variables=\"$dv\""'
 ```
 
 ### odeSystem.initial-conditions: `initialConditions` are the values at the start, 0 unless written
@@ -348,11 +322,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "initialIndependentVariableValue=\"$t0\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "initialIndependentVariableValue=\"$t0\""'
@@ -498,19 +467,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "-0.672 5.557" }]
     renders: { c: { passesThrough: [[1, 3], [-0.6716, 5.5572]] } }
-expectedFailures:
-    cells:
-        ref: "#5539, #5263"
-        reason: "a function in a curve takes no extend and no name"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders c: passesThrough"
-            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"f1\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "extend=\"$ode.numericalSolutions[1]\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"f2\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "extend=\"$ode.numericalSolutions[2]\""'
-            - 'after the load: unexpected error doenet-e0104 at "$$f1(2)"'
-            - 'after the load: unexpected error doenet-e0104 at "$$f2(2)"'
 ```
 
 ```yaml case
@@ -584,13 +540,6 @@ expectedFailures:
             - 'no info at "maxIterations=\"$mi\""'
             - 'no info at "tolerance=\"$tol\""'
             - 'no info at "chunkSize=\"$cs\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "maxIterations=\"$mi\""'
-            - 'no info at "tolerance=\"$tol\""'
-            - 'no info at "chunkSize=\"$cs\""'
 ```
 
 ```yaml case
@@ -607,11 +556,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "tolerance=\"$tol\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "tolerance=\"$tol\""'
@@ -734,12 +678,6 @@ expectedFailures:
             - "after step 4 (typeMath): p shows"
             - 'after step 4 (typeMath): no info at "variables=\"$v\""'
             - 'after step 5 (typeMath): no info at "variables=\"$v\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "variables=\"$v\""'
-            - 'no info at "independentVariable=\"$iv\""'
 ```
 
 ```yaml case
@@ -768,13 +706,6 @@ expectedFailures:
             - 'no info at "tolerance=\"$tol\""'
             - "after step 1 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "initialIndependentVariableValue=\"$t0\""'
-            - 'no info at "maxIterations=\"$mi\""'
-            - 'no info at "tolerance=\"$tol\""'
 ```
 
 ```yaml case
@@ -797,11 +728,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "chunkSize=\"$cs\""'
             - 'after step 1 (typeMath): Error: The core refused the action "updateValue": workspace.calculatedNumericSolutions[chunk] is not a function'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "chunkSize=\"$cs\""'
 ```
 
 ## Properties

@@ -93,6 +93,12 @@ pub(crate) trait Graph {
     fn first_only(&self, _node: Self::Node) -> bool {
         false
     }
+    /// Whether symbolic node `node` is a sort's order, which says where each
+    /// of its keys comes, not what a value is: the paths through it are the
+    /// most through one key, as a choice between values takes them. One
+    /// source several keys read (a repeat's `for`) is so written through the
+    /// one entry a request is on, and the sort sorts again (LISTS-1.2, #5140).
+    fn orders(&self, node: Self::Node) -> bool;
     /// What `node` does with the entries of a value.
     fn entries(&self, node: Self::Node) -> Entries;
     /// Of the inputs symbolic node `node` reads, those its inverse writes
@@ -257,7 +263,7 @@ impl Graph for ProgramGraph<'_> {
             Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. } | VecOp::ChosenPlaces { .. })
         ) || matches!(
             self.instrs[node.index()].op,
-            Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::OnFunction { .. })
+            Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::OnFunction { .. } | super::SymKind::TextsRanked { .. })
         )
     }
 
@@ -279,6 +285,7 @@ impl Graph for ProgramGraph<'_> {
                         | super::SymKind::ListOf { .. }
                         | super::SymKind::LiveList { .. }
                         | super::SymKind::Bracketed { .. }
+                        | super::SymKind::Join { writes: true, .. }
                 )
             )
     }
@@ -302,6 +309,13 @@ impl Graph for ProgramGraph<'_> {
             Op::NumberOrMath(..) => true,
             _ => false,
         }
+    }
+
+    fn orders(&self, node: InstrIdx) -> bool {
+        matches!(
+            self.instrs[node.index()].op,
+            Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::Order { .. })
+        )
     }
 
     fn entries(&self, node: InstrIdx) -> Entries {
@@ -819,8 +833,13 @@ impl<G: Graph> Walker<'_, G> {
             };
             let shape_only = graph.shape_only(node);
             let first_only = graph.first_only(node);
+            let orders = graph.orders(node);
             for (i, (c, &k)) in graph.inputs(node).zip(&counts).enumerate() {
                 if shape_only || (first_only && i > 0) {
+                    continue;
+                }
+                if orders {
+                    sum = sum.max(k);
                     continue;
                 }
                 if first_wins {

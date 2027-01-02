@@ -3,6 +3,7 @@
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::operators::over_math;
 use crate::error::{Error, Result};
@@ -73,7 +74,7 @@ component! {
         unordered: Flag(false),
         // A `<math>`'s, read back: a subset is written merged into
         // intervals and points whatever they say.
-        simplify: Text,
+        simplify: TextOrRef,
         expand: On,
         createVectors: On,
         createIntervals: On,
@@ -170,16 +171,52 @@ fn wiring_of(
     wiring
 }
 
-fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let ParsedMath::Expr(id) = ctx.parsed_math()? else {
-        return Err(Error::Internal("a subset is one expression".into()));
+/// Content that is no subset of the real numbers has a warning at the
+/// element, or an info at load where it reads what a reader enters
+/// (DIAGNOSTICS-2.1, DIAGNOSTICS-2.9, #5543).
+/// `variable`: its symbol, `None` where a reference's, not known here.
+fn tell_no_subset(ctx: &mut PlanCtx<'_, '_>, id: ExprId, variable: Option<&str>) {
+    if ctx.subset_may_be_none() {
+        ctx.info_at_attribute(
+            None,
+            "cells-subset-may-be-none",
+            "This `<subsetOfReals>` is read from what a reader enters. While that is not a subset of the real numbers, it is a blank, `＿`.",
+            &[],
+        );
+        return;
+    }
+    if let Some(variable) = variable
+        && ctx.holds_no_subset(id, variable)
+    {
+        ctx.warn_with(
+            "cells-not-a-subset",
+            "This `<subsetOfReals>` doesn't hold a subset of the real numbers, so it is a blank, `＿`. Write one, such as `(1, 2]`, `{3}` or `x > 1`.",
+            &[],
+        );
+    }
+}
+
+/// The variable the attribute `variable` gives, `x` where it gives none,
+/// and its symbol where the load knows it: a `<subsetOfRealsInput>`'s too.
+pub(crate) fn plan_variable(
+    ctx: &mut PlanCtx<'_, '_>,
+    variable: Option<&ValueChildren>,
+) -> (Source, Option<String>) {
+    let written = match variable.map(|v| &v.value) {
+        Some(ChildValue::Text { text, .. }) => Some(super::curve::variable_named(ctx, text)),
+        _ => None,
     };
-    let attrs = Attrs::of(ctx.record());
-    let variable = match attrs.variable.as_ref().map(|v| &v.value) {
-        Some(ChildValue::Text { text, .. }) => {
-            let name = super::curve::variable_named(ctx, text);
-            ctx.symbol(&name)
-        }
+    let known = match variable.map(|v| &v.value) {
+        Some(ChildValue::Reference(_)) => ctx.attr_fixed_text("variable"),
+        _ => Some(written.clone().unwrap_or_else(|| "x".into())),
+    };
+    ctx.info_if_reader_decides(
+        "variable",
+        crate::diagnostics::Meanwhile::Unwritten,
+        "`variable` is read from what a reader enters. While that is no value it takes, it is read as not written.",
+    );
+    let source = match variable.map(|v| &v.value) {
+        Some(ChildValue::Text { .. }) => ctx.symbol(written.as_deref().unwrap_or("x")),
         // A reference: the expression it stands for (a math input's).
         Some(ChildValue::Reference(p)) => {
             let source = Source::reference(*p);
@@ -190,6 +227,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => ctx.symbol("x"),
     };
+    (source, known)
+}
+
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let ParsedMath::Expr(id) = ctx.parsed_math()? else {
+        return Err(Error::Internal("a subset is one expression".into()));
+    };
+    let attrs = Attrs::of(ctx.record());
+    let (variable, known) = plan_variable(ctx, attrs.variable.as_ref());
+    tell_no_subset(ctx, id, known.as_deref());
     let mode = match attrs.displayMode.as_ref().map(|v| &v.value) {
         Some(ChildValue::Text { text, .. }) => {
             DisplayMode::Written(match text.trim().to_ascii_lowercase().as_str() {
@@ -223,7 +270,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .as_deref()
         .is_none_or(|nodes| ctx.literal_text(nodes).is_some());
     let mut wiring = wiring_of(ctx, id, variable, mode, held);
-    crate::components::values::math::told_simplify(ctx, attrs.simplify.as_deref());
+    match &attrs.simplify {
+        Some(OrRef::Ref(p)) => super::math::told_word(ctx, "simplify", *p, super::math::SIMPLIFY),
+        Some(OrRef::Literal(text)) => super::math::told_simplify(ctx, Some(text)),
+        None => {}
+    }
     let assumptions = attrs.assumptions.as_deref();
     let (_, prop) =
         over_math::assuming(ctx, &mut wiring, assumptions, None, false, Wire::absent())?;

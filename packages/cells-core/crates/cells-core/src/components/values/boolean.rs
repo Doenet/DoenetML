@@ -144,6 +144,16 @@ pub(crate) fn referenced(
     if ctx.group_of_several(p) {
         return Ok(Wire::own(ctx.condition(nodes, wiring)?));
     }
+    // So is one of text alone, as a boolean's own text is read (#5646).
+    if let Some(text) = ctx.text_of_group(p) {
+        let children = ValueChildren {
+            nodes: nodes.into(),
+            value: ChildValue::Text { text, id: None },
+            element: None,
+            references: 1,
+        };
+        return content(ctx, children, wiring);
+    }
     // A list is not one value, whatever its count: a type mismatch, and
     // false (LISTS-1.7, LISTS-2.8, #4458).
     if let Some(message) = ctx.list_as_one_value(p) {

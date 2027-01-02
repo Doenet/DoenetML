@@ -422,6 +422,7 @@ is in a call or its result:
 | `submitted` | `object.componentIdx`, `answerNumber`, `rootName` | `AnswerChange` `component`, `answerNumber`, `name` |
 | | `result.response`, `responseText`, `componentTypes` | `AnswerChange.submitted` |
 | | `result.creditAchieved`, `numSubmissions`, `maxNumAttempts`, `numAttemptsLeft` | `AnswerChange` |
+| | `context.componentNumber`, `componentCreditAchieved`, `docCreditAchieved` | `AnswerChange.submitted.context` (added for #5944) |
 | `interacted` (a point moved) | `object.componentIdx`, the coordinates | the `request` the consumer made, and the diff for where the point landed |
 | `viewed` (a solution opened) | `object.componentIdx` | the `revealSolution` call, with `ok` true |
 
@@ -811,9 +812,9 @@ interface DocumentAnalysis {
 `AnalysisResolution` is what the language server's adapter needs: resolved,
 `notFound`, `notUnique` or `indeterminate`, with the unresolved rest of the
 path. It is the same resolver a document uses, so the language server
-resolves names as the core does (#2951, #3047). The cells core already has
-whole-document functions with no TypeScript caller that cover part of this
-(`diagnose_json`, `dast_positions_json`). The language server already runs in
+resolves names as the core does (#2951, #3047). The cells core already has a
+whole-document function with no TypeScript caller that covers part of this
+(`diagnose_json`). The language server already runs in
 its own web worker, so the synchronous calls never block an editor.
 
 Analysis computes no values. If the language server later needs some (a

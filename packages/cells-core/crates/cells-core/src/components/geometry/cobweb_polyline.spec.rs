@@ -73,7 +73,9 @@ spec! {
         // on one is dropped.
 
         expect { "cw.numPoints" = 18, "cw.lockToSolution" = 1, "cw.fractionCorrectVertices" = 1,
-                 "cw.vertex2" = (f64::NAN, f64::NAN), "cw.vertex18" = (f64::NAN, f64::NAN) }
+                 // From a blank, a blank (VALUES-2.3, #5535).
+                 "cw.vertex2" = (crate::program::MISSING, crate::program::MISSING),
+                 "cw.vertex18" = (crate::program::MISSING, crate::program::MISSING) }
         request { "x0.expr" = "0.9" }
         expect { "cw.vertex1" = (0.9, 0), "cw.vertex2" = (0.9, 0.81),
                  "cw.vertex3" = (0.81, 0.81) }
@@ -83,6 +85,34 @@ spec! {
         expect { "cw.vertex2" = (0.9, 0.81) }
         request { "x0.expr" = "(1.1,3)" }
         expect { "cw.vertex1" = (1.1, 3), "cw.vertex2" = (1.1, 1.2100000000000002) }
+    }
+
+    // `lockToSolution` from a value that changes (#3010, ATTRIBUTES-1.2):
+    // held where they belong while it is true, back where they were placed
+    // once it isn't. One past a live count is no part of either.
+    case "locked while an input says so" {
+        doenet r#"<function name="f">x/2</function><booleanInput name="L" prefill="true"/>
+                  <mathInput name="n" prefill="3"/>
+                  <graph>
+                    <cobwebPolyline name="cw" numPoints="3" function="$f" initialPoint="(4,0)" lockToSolution="$L"/>
+                    <cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(4,0)" lockToSolution="not $L"/>
+                  </graph>"#;
+        diagnostics["cells-setting-default"]
+        expect { "cw.lockToSolution" = 1, "cw.vertex2" = (4, 2), "cw.vertex3" = (2, 2),
+                 "cw.fractionCorrectVertices" = 1, "cv.lockToSolution" = 0,
+                 "cv.vertex2" = (0, 0), "cv.fractionCorrectVertices" = 0.5 }
+        request { "cw.vertex2" = (7, 7) }
+        dropped(2)
+        expect { "cw.vertex1" = (4, 0), "cw.vertex2" = (4, 2), "cw.vertex3" = (2, 2) }
+        request { "L.value" = 0 }
+        expect { "cw.vertex2" = (0, 0), "cw.fractionCorrectVertices" = 0.5,
+                 "cv.vertex2" = (4, 2), "cv.vertex3" = (2, 2), "cv.fractionCorrectVertices" = 1 }
+        request { "cw.vertex2" = (4.1, 2.1) }
+        expect { "cw.vertex2" = (4, 2), "cw.fractionCorrectVertices" = 0.5 }
+        request { "cw.vertex3" = (7, 7) }
+        expect { "cw.vertex3" = (7, 7) }
+        request { "L.value" = 1 }
+        expect { "cw.vertex3" = (2, 2), "cw.fractionCorrectVertices" = 1 }
     }
 
     case "more points than a cobweb holds" {

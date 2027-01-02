@@ -11,7 +11,7 @@ use crate::program::ValueType;
 use super::elements::{Contract, Props, atom_prop_name, props};
 use super::graph::insert_text_style;
 use super::read::{BLANK, Reader, prop_cell};
-use super::values::{embedded_input, md_rows, number_latex};
+use super::values::{embedded_input, holds_rows, md_rows, number_latex};
 
 /// Whether the cell of `c`'s prop `name` holds text (the bridge's
 /// `cell_holds(cell) === "text"`).
@@ -64,6 +64,15 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
         return false;
     }
     let ty = doc.component_type(owner);
+    // A measure that is a math (`$v.magnitude`), which may hold a symbol
+    // (`sqrt(a^2 + b^2)`).
+    if let Some(name) = doc.components.prop_of.get(&c)
+        && crate::components::types::MEASURES_AS_MATH
+            .iter()
+            .any(|&(of, prop)| of == ty && prop == &**name)
+    {
+        return true;
+    }
     // A prop of its own that is no part of a point (`$q.a` of a
     // parabola) is no coordinate, though its cell may be one a point of
     // the owner shares (a constant, as NaN where the parabola has none).
@@ -207,10 +216,15 @@ fn summary_statistics(r: &mut Reader<'_>, c: CompIdx) -> Props {
             continue;
         }
         let text = if r.missing(c, name) {
-            BLANK.to_string()
+            // One of no numbers: an empty cell (#5706).
+            String::new()
         } else {
             let v = r.num(c, name);
-            display.number_text(v)
+            match *name {
+                // Whole, whatever the digits.
+                "count" => v.to_string(),
+                _ => display.number_text(v),
+            }
         };
         out.insert((*name).to_string(), text.into());
     }
@@ -282,6 +296,16 @@ fn insert_template(template: Option<(String, Vec<u32>)>, out: &mut Props) {
     }
 }
 
+/// The html id of each row `<md>` or `<mdn>` `c` shows, in order: its rows
+/// are no elements of their own, and a `<ref>` to one links to its id.
+fn insert_row_ids(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let rows = md_rows(r, c);
+    let ids: Vec<&str> = rows.iter().filter_map(|&row| r.html_id(row)).collect();
+    if !ids.is_empty() && ids.len() == rows.len() {
+        out.insert("rowHtmlIds".into(), ids.into());
+    }
+}
+
 /// What a display keeps of its children: an input written in it (an
 /// `<me>`'s), or a row that holds one (an `<md>`'s), those of what stands as
 /// its children (a repeat's) too.
@@ -296,7 +320,7 @@ fn display_input_or_row(doc: &Document, k: CompIdx) -> bool {
 /// Whether number `c` is typeset as a math (`renderAsMath`): its prop,
 /// where something reads it and so it has a cell, else the attribute
 /// written on it, or on what it was made from (`$n` is typeset as `n`
-/// is), a flag written bare or `true`.
+/// is), a flag written bare or `true`, or a reference that is.
 fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
     if prop_cell(r.doc, c, "renderAsMath").is_some() {
         return r.bool(c, "renderAsMath");
@@ -304,9 +328,13 @@ fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let mut k = Some(c);
     for _ in 0..32 {
         let Some(at) = k else { break };
-        if let Some(text) = r.doc.attr_text(at, "renderAsMath") {
+        if let Some(text) = r.doc.setting_written(at, "renderAsMath") {
             let text = text.trim();
             return text.is_empty() || text.eq_ignore_ascii_case("true");
+        }
+        // A property (`$n.value`) is a value of its own (PROPERTIES-1.1).
+        if r.doc.components.of_property.contains(&at) {
+            break;
         }
         k = r.doc.referent(at);
     }
@@ -314,23 +342,29 @@ fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
 }
 
 /// The contracts of the values and math, by tag.
-pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
-    let with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        ..Contract::default()
-    };
-    let bare_with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        no_children: true,
-        ..Contract::default()
-    };
-    let as_math = |no_children| Contract {
-        name: Some("math"),
-        props: Some(math_props),
-        no_children,
-        ..Contract::default()
-    };
-    let mut out = vec![
+pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
+    const fn with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            ..Contract::PLAIN
+        }
+    }
+    const fn bare_with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            no_children: true,
+            ..Contract::PLAIN
+        }
+    }
+    const fn as_math(no_children: bool) -> Contract {
+        Contract {
+            name: Some("math"),
+            props: Some(math_props),
+            no_children,
+            ..Contract::PLAIN
+        }
+    }
+    static ALL: &[(&str, Contract)] = &[
         // Whether a click on it presses something, as the core says (ADR
         // 0092); fixed by the build, so it reads no cell.
         (
@@ -345,7 +379,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     } else {
                         props([
                             ("text", number_text(r, c).into()),
-                            ("clickTarget", r.doc.click_target(c).into()),
+                            ("clickTarget", r.click_target(c).into()),
                         ])
                     };
                     // With `renderAsMath`, typeset as a math with the same
@@ -359,7 +393,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out
                 }),
                 name_of: Some(|doc, c, _| is_coordinate(doc, c).then_some("math")),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -400,7 +434,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out
                 }),
                 only_children: Some(embedded_input),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -418,12 +452,13 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 ..bare_with(|r, c| {
                     // Rows, one or more, are aligned, those a repeat, a
                     // group or a reference gives too.
-                    let rows = !md_rows(r, c).is_empty();
+                    let rows = holds_rows(r.doc, c);
                     let mut out = props([
                         ("latex", r.md_latex(c).into()),
                         ("renderMode", if rows { "align" } else { "display" }.into()),
                     ]);
                     insert_template(r.md_template(c), &mut out);
+                    insert_row_ids(r, c, &mut out);
                     insert_text_style(r, c, &mut out);
                     out
                 })
@@ -438,7 +473,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             Contract {
                 props: Some(|_, _| props([("typesetByParent", true.into())])),
                 only_children: Some(embedded_input),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // A numbered equation (ADR 0044, amended): `<men>` is drawn
@@ -471,6 +506,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("renderMode", "align".into()),
                     ]);
                     insert_template(r.md_template(c), &mut out);
+                    insert_row_ids(r, c, &mut out);
                     insert_text_style(r, c, &mut out);
                     out
                 })
@@ -507,7 +543,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     }
                 }),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -573,15 +609,19 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         } else {
                             r.text(c, "value")
                         };
-                        return props([("value", value.into())]);
+                        let mut out = props([("value", value.into())]);
+                        insert_text_style(r, c, &mut out);
+                        return out;
                     }
                     // As the math it shows is typeset (LISTS-1.5, #5813).
-                    props([
+                    let mut out = props([
                         ("latex", displayed_held_latex(r, c, cell).into()),
                         ("renderMode", render_mode(r, c).into()),
-                    ])
+                    ]);
+                    insert_text_style(r, c, &mut out);
+                    out
                 }),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // Values with entries inside a math (ADR 0041, decision 8): each
@@ -605,7 +645,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     props([("latex", latex.into()), ("renderMode", "inline".into())])
                 }),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // Summary statistics (ADR 0067): the statistics `statisticsShown`
@@ -613,8 +653,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // (ADR 0071); its operands are never drawn.
         ("summaryStatistics", bare_with(summary_statistics)),
         // Deleted and inserted text: no props, each drawn by its own tag.
-        ("delete", Contract::default()),
-        ("insert", Contract::default()),
+        ("delete", Contract::PLAIN),
+        ("insert", Contract::PLAIN),
         // Placeholder text: its items are texts, each a paragraph, a
         // sentence or a word (`unit` 2, 1 or 0; ADR 0119).
         (
@@ -622,19 +662,27 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             with(|r, c| props([("paragraphs", (r.num(c, "unit") == 2.0).into())])),
         ),
     ];
-    // The operators (`components/operators` in the core): a number drawn
-    // as math notation, a boolean as `true` or `false`. Their children
-    // are their operands, never drawn.
-    for tag in OPERATORS {
-        out.push((tag, bare_with(operator_props)));
-    }
-    for tag in BOOLEAN_OPERATORS {
-        out.push((
-            tag,
-            bare_with(|r, c| props([("value", bool_value(r, c, "value"))])),
-        ));
-    }
-    out
+    ALL
+}
+
+/// The operators (`components/operators` in the core): a number drawn as
+/// math notation, a boolean as `true` or `false`. Their children are their
+/// operands, never drawn.
+pub(crate) fn operator_contracts() -> impl Iterator<Item = (&'static str, &'static Contract)> {
+    static OPERATOR: Contract = Contract {
+        props: Some(operator_props),
+        no_children: true,
+        ..Contract::PLAIN
+    };
+    static BOOLEAN: Contract = Contract {
+        props: Some(|r, c| props([("value", bool_value(r, c, "value"))])),
+        no_children: true,
+        ..Contract::PLAIN
+    };
+    OPERATORS
+        .iter()
+        .map(|&tag| (tag, &OPERATOR))
+        .chain(BOOLEAN_OPERATORS.iter().map(|&tag| (tag, &BOOLEAN)))
 }
 
 const OPERATORS: [&str; 25] = [

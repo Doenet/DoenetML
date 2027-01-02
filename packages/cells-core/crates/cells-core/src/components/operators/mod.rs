@@ -151,6 +151,9 @@ pub(crate) fn operands_up_to(
         .into_iter()
         .map(|piece| {
             let wire = match piece {
+                ListEntry::Ref(p) if !matches!(kind, PieceKind::Boolean) && ctx.blank_label(p) => {
+                    Source::constant(crate::program::MISSING).into()
+                }
                 // A boolean is no number (VALUES-1.4, ADR 0076 §4): a type mix,
                 // the missing value in its place.
                 ListEntry::Ref(p)
@@ -264,6 +267,18 @@ pub(crate) fn no_items_written_as(ctx: &mut PlanCtx<'_, '_>, tag: String) {
     );
 }
 
+/// Whether a reader decides what some of an operator's `items` are, not
+/// just how many there are: one read from what they enter, or a slider's
+/// value (DIAGNOSTICS-2.9).
+fn reader_decides_items(ctx: &PlanCtx<'_, '_>, items: &[crate::compile::api::ListEntry]) -> bool {
+    use crate::compile::api::ListEntry;
+    ctx.content_values_read_an_input()
+        || items.iter().any(|item| {
+            matches!(*item, ListEntry::Ref(p)
+                if ctx.texts_a_reader_gives(p).is_some_and(|t| t.len() > 1))
+        })
+}
+
 /// An info at load at an operator over its items whose items are all
 /// collections a reader can leave empty (#4235, DIAGNOSTICS-2.2): with
 /// none it is the blank (a `<mean>`, a `<max>`), said at load and there
@@ -273,23 +288,26 @@ pub(crate) fn info_if_items_may_be_none(
     pieces: &[crate::compile::api::ListEntry],
 ) {
     let tag = ctx.component_type().tag().to_string();
-    info_if_items_may_be_none_then(ctx, pieces, &format!("`<{tag}>` is a blank"));
+    info_if_items_may_be_none_then(ctx, pieces, "blank", &format!("`<{tag}>` is a blank"));
 }
 
 /// [`info_if_items_may_be_none`], saying what the operator is while it
 /// holds none as `meanwhile` (a `<summaryStatistics>`'s count 0 and its
-/// other statistics blank).
+/// other statistics blank), and as `gives` for the catalog. Whether there
+/// is one.
 pub(crate) fn info_if_items_may_be_none_then(
     ctx: &mut PlanCtx<'_, '_>,
     pieces: &[crate::compile::api::ListEntry],
+    gives: &'static str,
     meanwhile: &str,
-) {
+) -> bool {
     use crate::compile::api::ListEntry;
     let all_live = !pieces.is_empty()
         && pieces.iter().all(
             |piece| matches!(*piece, ListEntry::Ref(p) if over_math::names_live_items(ctx, p)),
         );
-    if all_live && ctx.content_reads_an_input() {
+    let may = all_live && ctx.content_reads_an_input();
+    if may {
         let tag = ctx.component_type().tag().to_string();
         ctx.info_at_attribute(
             None,
@@ -297,9 +315,10 @@ pub(crate) fn info_if_items_may_be_none_then(
             &format!(
                 "what `<{tag}>` computes from is read from what a reader enters: while it holds no items, {meanwhile}"
             ),
-            &[("component", tag.clone())],
+            &[("component", tag.clone()), ("gives", gives.to_string())],
         );
     }
+    may
 }
 
 /// The reduction `op` of `args`, after `head` (a variance's population):

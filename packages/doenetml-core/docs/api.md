@@ -7,6 +7,11 @@ ADR 0120 (`packages/cells-core/docs/adr/0120-one-core-api-a-synchronous-call-ret
 and, for what an element is, ADR 0146
 (`packages/cells-core/docs/adr/0146-renderers-draw-a-vocabulary-of-what-is-shown-not-the-authors-components.md`).
 
+The package is internal to this repository. Programs outside it use the
+published packages built on it (`@doenet/standalone`,
+`@doenet/doenetml-iframe`, `@doenet/doenetml-headless`, ...), so a call or
+name here can change without breaking them. A snapshot can't: hosts store it.
+
 > **Names.** This page uses the names of ADR 0120's amendment of
 > 2026-12-28. Its rows A1–A4, A11, A14, A17 and A18 are implemented. The
 > others are not yet: until they are, an element carries `htmlId` for
@@ -530,7 +535,9 @@ only the core that made it reads. Resume from it with
 `load({ ..., snapshot })` or `restore(snapshot)`. A snapshot restores
 under any patch of the minor release that made it: a patch keeps every
 key a snapshot can hold, and restores every value into a usable
-document, though what a student sees may differ slightly (ADR 0148). A
+document, though what a student sees may differ slightly (ADR 0148). The
+release is DoenetML's own: one version says what is backwards
+incompatible, for documents and for snapshots alike. A
 document refuses a snapshot made by another core or another minor
 release, and says why (`snapshotMismatch`).
 

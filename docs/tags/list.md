@@ -139,13 +139,6 @@ expect:
         - { level: warning, marks: '<textList name="e" extend="$ml"/>', code: doenet-w0267 }
         - { level: warning, marks: '<textList name="e2" extend="$m2"/>', code: doenet-w0267 }
         - { level: warning, marks: '<textList name="c2" copy="$m2"/>', code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4766, #4767"
-        reason: "the extend of the list of maths shows 0, 1; a copy by a typed list tag of another type is an error (e0065)"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error doenet-e0065 at "<textList name=\"c2\" copy=\"$m2\"/>"'
 ```
 
 ```yaml case
@@ -776,17 +769,6 @@ doenetML: |
 expect: { renders: { "g/math[2]": { anchor: [4, 5] }, "g/math[3]": { anchor: [0, 0] }, "g/math[4]": { anchor: [6, 7] }, "h/math[1]": { anchor: [4, 5] } } }
 steps:
     - { do: drag, name: m, to: [1, 2], expect: { renders: { "g/math[2]": { anchor: [1, 2] }, "h/math[1]": { anchor: [1, 2] } } } }
-expectedFailures:
-    cells:
-        ref: "#5799"
-        reason: "an entry not written in the list as a component has no anchor"
-        fails:
-            - 'after the load: renders g/math[2]: anchor is [null,null], expected [4,5]'
-            - 'after the load: renders g/math[3]: anchor is [null,null], expected [0,0]'
-            - 'after the load: renders g/math[4]: anchor is [null,null], expected [6,7]'
-            - 'after the load: renders h/math[1]: anchor is [null,null], expected [4,5]'
-            - 'after step 1 (drag): renders g/math[2]: anchor is [null,null], expected [1,2]'
-            - 'after step 1 (drag): renders h/math[1]: anchor is [null,null], expected [1,2]'
 ```
 
 ```yaml case
@@ -802,19 +784,6 @@ steps:
     - { do: drag, name: "g/math[5]", to: [9, 9], expect: { references: [{ ref: $a.anchor, value: "(5,5)" }] } }
     - { do: drag, name: "g/math[6]", to: [9, 9], expect: { references: [{ ref: $b.anchor, value: "(6,6)" }] } }
     - { do: drag, name: "g/math[7]", to: [9, 9], expect: { references: [{ ref: $free.anchor, value: "(9,9)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5799"
-        reason: "an entry not written in the list as a component has no anchor, and a drag of it does nothing"
-        fails:
-            - 'after step 5 (drag): $free.anchor is'
-            - 'after the load: renders g/math[3]: anchor is [null,null], expected [0,0]'
-            - 'after the load: renders g/math[4]: anchor is [null,null], expected [0,0]'
-            - 'after the load: renders g/math[5]: anchor is [null,null], expected [5,5]'
-            - 'after the load: renders g/math[5]: movable is true, expected false'
-            - 'after the load: renders g/math[6]: anchor is [null,null], expected [6,6]'
-            - 'after the load: renders g/math[6]: movable is true, expected false'
-            - 'after the load: renders g/math[7]: anchor is [null,null], expected [7,7]'
 ```
 
 ```yaml case
@@ -835,24 +804,6 @@ steps:
     - { do: drag, name: "c/number[1]", to: [5, 5], expect: { references: [{ ref: $a.anchor, value: "(5,5)" }] } }
     - { do: drag, name: "o/number[1]", to: [-6, 7], expect: { references: [{ ref: $b.anchor, value: "(-6,7)" }], renders: { "o/number[1]": { anchor: [-6, 7] } } } }
     - { do: drag, name: "f/number[1]", to: [8, 8], expect: { references: [{ ref: $a.anchor, value: "(8,8)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5799"
-        reason: "an entry read by a reference, or from a component of another type, has no anchor, and a drag of it does nothing"
-        fails:
-            - 'after the load: renders t/text[1]: anchor is [null,null], expected [3,4]'
-            - 'after the load: renders t/text[1]: movable is true, expected false'
-            - 'after step 1 (drag): $m.anchor is'
-            - 'after step 2 (drag): $n.anchor is'
-            - 'after step 3 (drag): $n.anchor is'
-            - 'after step 4 (drag): $p.anchor is'
-            - 'after step 7 (drag): $b.anchor is'
-            - 'after step 8 (drag): $a.anchor is'
-            - 'after the load: renders g/math[1]: anchor is [null,null], expected [1,2]'
-            - 'after the load: renders g/math[2]: anchor is [null,null], expected [3,4]'
-            - 'after the load: renders t/math[1]: anchor is [null,null], expected [1,2]'
-            - 'after the load: renders o/number[1]: anchor is [0,0], expected [2,2]'
-            - 'after the load: renders f/number[1]: anchor is [0,0], expected [1,1]'
 ```
 
 ```yaml case
@@ -926,11 +877,6 @@ expectedFailures:
         reason: "with the input blank the list keeps every entry, but with no info"
         fails:
             - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -956,11 +902,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "maxNumber=\"$n\""'
 ```
@@ -996,11 +937,6 @@ expectedFailures:
         reason: "with the input blank the list keeps every entry, but with no info"
         fails:
             - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -1034,11 +970,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "maxNumber=\"$n\""'
 ```
@@ -1092,12 +1023,6 @@ expectedFailures:
         reason: "the extend's larger maxNumber is ignored, and no info where a reader could leave a maxNumber blank"
         fails:
             - "after the load: p shows"
-            - 'no info at "maxNumber=\"$m\""'
-            - 'no info at "maxNumber=\"$k\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "maxNumber=\"$m\""'
             - 'no info at "maxNumber=\"$k\""'
 ```

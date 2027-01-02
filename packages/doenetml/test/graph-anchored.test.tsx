@@ -3,8 +3,8 @@
  * What a graph places at an anchor: one that is `fixed` or has
  * `fixLocation` can't be dragged, whatever kind it is; a text of a larger
  * `layer` is stacked over one of a smaller (graph.painting-order), as an
- * image is, and under a control; and an object's label is over an image or
- * a shape of any layer. A cobweb polyline draws its `<label>`. From the
+ * image is, and under a control; a button is dragged by a press on it; and
+ * an object's label is over an image or a shape of any layer. A cobweb polyline draws its `<label>`. From the
  * cells core's view.
  */
 import "../src/index";
@@ -58,6 +58,9 @@ afterEach(() => {
     unmount = undefined;
 });
 
+/** Send what `draw` last drew with its view altered. */
+let sendAgain: (change: (elements: any[]) => void) => Promise<void>;
+
 /** Draws `source`, as a page in a browser does, and gives what it is
  * drawn in; `change` alters the view first. */
 async function draw(
@@ -71,6 +74,13 @@ async function draw(
     change?.(flat.elements);
     const store = createDoenetStore();
     store.dispatch(_dastReducerActions._setFlatDastRoot(flat));
+    sendAgain = async (change) => {
+        const next = structuredClone(flat);
+        change(next.elements);
+        await act(async () => {
+            store.dispatch(_dastReducerActions._setFlatDastRoot(next));
+        });
+    };
     const page = {
         ...store,
         getState: () => {
@@ -151,6 +161,24 @@ const KINDS: [string, (attributes: string) => string, string][] = [
     ],
 ];
 
+/** Whether a press on what `selector` finds in a control at an anchor
+ * reaches the board, which would start a drag. */
+function pressReachesBoard(host: HTMLElement, selector: string): boolean {
+    const text = host.querySelector<HTMLElement>(
+        `.JXGtext:has(button, input)`,
+    )!;
+    let reached = false;
+    const onPress = () => {
+        reached = true;
+    };
+    text.parentElement!.addEventListener("pointerdown", onPress);
+    text.querySelector(selector)!.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+    );
+    text.parentElement!.removeEventListener("pointerdown", onPress);
+    return reached;
+}
+
 describe("an object at an anchor", () => {
     test.each(KINDS)("a %s is dragged unless it is held", async (_, of, el) => {
         // An axis's or an object's own label is a text of the board too.
@@ -170,6 +198,86 @@ describe("an object at an anchor", () => {
             unmount?.();
             unmount = undefined;
         }
+    });
+
+    // Its `positionFromAnchor` may change: it isn't drawn anew for that,
+    // which would lose what is typed in it.
+    test.each(KINDS.filter(([, , el]) => el === "text"))(
+        "a %s moves to the side its positionFromAnchor now says",
+        async (name, of) => {
+            const [object] = (
+                await drawn(of(`positionFromAnchor="upperright"`), "text")
+            ).filter((o) => o.X() === 1 && o.Y() === 2);
+            const side = () => [
+                object.getAttribute("anchorX"),
+                object.getAttribute("anchorY"),
+            ];
+            expect(side()).toEqual(["left", "bottom"]);
+            await sendAgain((elements) => {
+                elements.find(
+                    (e) => e.name === name,
+                ).data.props.positionFromAnchor = "lowerleft";
+            });
+            expect(side()).toEqual(["right", "top"]);
+            expect(object.rendNode.isConnected).toBe(true);
+        },
+    );
+
+    // The board would otherwise be panned by it, and the button clicked at
+    // the end of that.
+    test("a press on a button that stays put does not reach the board", async () => {
+        for (const [attributes, reaches] of [
+            ["", true],
+            ["fixLocation", false],
+            [`draggable="false"`, false],
+        ] as const) {
+            const host = await draw(
+                `<graph><updateValue anchor="(1,2)" ${attributes} target="$n" newValue="1" type="number"/></graph>`,
+            );
+            expect(pressReachesBoard(host, "button"), attributes).toBe(reaches);
+            unmount?.();
+            unmount = undefined;
+        }
+    });
+
+    test("a press on a boolean input drags its toggle button, and not its checkbox", async () => {
+        for (const [attributes, within, reaches] of [
+            ["asToggleButton", ".doenet-button", true],
+            ["asToggleButton", ".doenet-button input", true],
+            ["asToggleButton fixLocation", ".doenet-button input", false],
+            ["", "input", false],
+        ] as const) {
+            const host = await draw(
+                `<graph><booleanInput anchor="(1,2)" ${attributes}><label>L</label></booleanInput></graph>`,
+            );
+            expect(pressReachesBoard(host, within), attributes).toBe(reaches);
+            unmount?.();
+            unmount = undefined;
+        }
+    });
+
+    // INHERITANCE-1.4: in a graph or in text, a checkbox or a toggle button.
+    test.each([
+        `<booleanInput disabled asToggleButton/>`,
+        `<booleanInput disabled/>`,
+        `<graph><booleanInput disabled asToggleButton anchor="(1,2)"/></graph>`,
+    ])("%s takes no click", async (source) => {
+        const host = await draw(source);
+        const boxes = host.querySelectorAll<HTMLInputElement>(
+            "input[type=checkbox][id$=_input]",
+        );
+        expect(boxes).toHaveLength(1);
+        expect(boxes[0].disabled).toBe(true);
+    });
+
+    // JSXGraph takes the press's default, which is the focus.
+    test("a click on a button gives it the focus", async () => {
+        const host = await draw(
+            `<graph><updateValue anchor="(1,2)" target="$n" newValue="1" type="number"/></graph>`,
+        );
+        const button = host.querySelector<HTMLElement>(".JXGtext button")!;
+        await act(async () => button.click());
+        expect(document.activeElement).toBe(button);
     });
 
     test("one of a larger layer is stacked over one of a smaller", async () => {

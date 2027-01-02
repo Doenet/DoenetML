@@ -88,6 +88,15 @@ export interface PrefigureStateValues extends Record<string, unknown> {
     graphDimensions?: GraphDimensions;
     /** Whether the document is drawn in its dark theme. */
     darkMode?: boolean;
+    /**
+     * Where each attribute a warning may be about is written, by name; where
+     * it isn't, the warning is at the element.
+     */
+    attributePositions?: Record<string, Position | undefined>;
+    /** Whether a field's `lineOpacity` is an author's, not its style's own. */
+    lineOpacityWritten?: boolean;
+    /** Where what gives a curve its label is written. */
+    labelWrittenAt?: Position | null;
     lineLabelLocationOverride?: number;
     lineLabelAlignmentLocationOverride?: number;
     lineLabelAbsoluteEndpointOffset?: boolean;
@@ -106,6 +115,12 @@ export interface Descendant {
     componentName?: string;
     componentIdx?: number;
     position?: Position;
+    /**
+     * Its place in the order written, for what overlaps
+     * (`graph.painting-order`), where that isn't its place among the
+     * descendants, which its handle is numbered by.
+     */
+    paintOrder?: number;
     stateValues?: Record<string, unknown>;
 }
 
@@ -161,6 +176,9 @@ export interface GraphDependencyValues extends Record<string, unknown> {
     grid?: unknown;
     displayXAxis?: unknown;
     displayYAxis?: unknown;
+    /** `"full"`, `"positiveOnly"` or `"negativeOnly"`. */
+    xAxisPortion?: unknown;
+    yAxisPortion?: unknown;
     xLabel?: unknown;
     xLabelHasLatex?: unknown;
     xLabelPosition?: unknown;

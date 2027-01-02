@@ -114,7 +114,13 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
     // circle's center) shows them.
     if missing.iter().all(|&m| m)
         && r.doc.parent(c).is_some_and(|l| {
-            crate::components::values::list::is_settled_list(r.doc.component_type(l))
+            let ty = r.doc.component_type(l);
+            // One of a spreadsheet's places too, as many as an index's row
+            // has (#2970); not any whose count a value gives, whose points
+            // may have blank coordinates (a cobweb's vertices).
+            crate::components::values::list::is_settled_list(ty)
+                || ty.plays(crate::components::Role::CappedPointValues)
+                    && prop_cell(r.doc, l, "ofPlaces").is_some_and(|cell| r.cell(cell) == 1.0)
         })
     {
         return BLANK.into();
@@ -197,15 +203,47 @@ pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props)
     out.insert("selectedStyle".into(), Value::Object(colors));
 }
 
-/// The text colors of `c`'s label (its last `<label>` child's style, else
-/// its own), as a renderer colors the label's text.
+/// The text colors of `c`'s label, as a renderer colors the label's text:
+/// its `<label>`'s style; where it shows the label of what it extends or
+/// copies, the one that label writes, else its own (INHERITANCE-1.9).
 fn label_text_style(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
     // The label it uses (REFERENCES-1.7): of several, the one not superseded.
-    let style = style_of(r, kept_child(r.doc, c, "label").unwrap_or(c));
+    let styled = kept_child(r.doc, c, "label")
+        .or_else(|| {
+            let (label, reads) = shown_label(r.doc, c)?;
+            for cell in reads {
+                r.follow(cell);
+            }
+            Some(label)
+        })
+        .unwrap_or(c);
+    let style = style_of(r, styled);
     ["textColor", "textColorDarkMode"]
         .into_iter()
         .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
         .gathered()
+}
+
+/// The `<label>` that `c`, which holds none, shows of what it extends or
+/// copies, where that label is given a style of its own; and the cells read.
+fn shown_label(doc: &Document, c: CompIdx) -> Option<(CompIdx, Vec<CellIdx>)> {
+    let mut reads = Vec::new();
+    let mut at = c;
+    for _ in 0..64 {
+        if doc
+            .setting_written(at, "labelIsName")
+            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+        {
+            return None;
+        }
+        at = doc.style_source(at, &mut reads)?;
+        if let Some(label) = kept_child(doc, at, "label") {
+            return doc
+                .is_given_style(label, &mut reads)
+                .then_some((label, reads));
+        }
+    }
+    None
 }
 
 /// Whether the hold flag `name` (`fixed`, `fixLocation`) holds `c`,
@@ -374,19 +412,31 @@ fn under(doc: &Document, c: CompIdx, tag: &str, out: &mut Vec<CompIdx>) {
 /// A graph's annotations for screen readers, which the renderer walks
 /// (ADR 0119, CORE-REQUESTS rows 188 and 238): the annotations of its last
 /// `<annotations>`, in order, each with its texts, its two settings,
-/// whether it writes a reference as its `ref`, the elements its `ref`
-/// names (none when it, or the first of several, names nothing or nothing
+/// whether it writes a `ref` it can use, the element its `ref`
+/// names (none when it names nothing, or nothing
 /// shown), and its own annotations. None for a
 /// graph with no `<annotations>`; an empty list for one with an empty one.
 fn annotations(r: &mut Reader<'_>, graph: CompIdx) -> Option<Value> {
     let mut holders = Vec::new();
     under(r.doc, graph, "annotations", &mut holders);
     let last = *holders.last()?;
-    Some(Value::Array(annotation_nodes(r, last)))
+    Some(Value::Array(annotation_nodes(r, graph, last)))
 }
 
-/// The annotations under `c`, each as [`annotations`] sends it.
-fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
+/// Whether PreFigure draws an object for component `c` in graph `graph`,
+/// while it is shown, or it is that graph.
+fn an_annotation_may_name(doc: &Document, graph: CompIdx, c: CompIdx) -> bool {
+    use crate::components::containers::graph::{prefigure_draws, stands_as_its_children};
+    c == graph
+        || prefigure_draws(doc.component_type(c))
+            && std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+                .find(|&p| p == graph || !stands_as_its_children(doc.component_type(p)))
+                == Some(graph)
+}
+
+/// The annotations under `c`, in graph `graph`, each as [`annotations`] sends
+/// it.
+fn annotation_nodes(r: &mut Reader<'_>, graph: CompIdx, c: CompIdx) -> Vec<Value> {
     let mut found = Vec::new();
     under(r.doc, c, "annotation", &mut found);
     found
@@ -397,11 +447,17 @@ fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 .components
                 .linked(k, crate::components::containers::annotation::REF)
                 .collect();
-            // The renderer attaches it to the first, so one after a first
-            // not shown is not sent in its place.
+            // One that names what it can't is read as one with no `ref`
+            // (annotations.ref).
+            let usable = match targets[..] {
+                [] => r.doc.writes_ref(k),
+                [t] => an_annotation_may_name(r.doc, graph, t),
+                _ => false,
+            };
             let resolutions: Vec<Value> = targets
                 .iter()
-                .map_while(|&t| r.id_of(t))
+                .filter(|_| usable)
+                .filter_map(|&t| r.id_of(t))
                 .map(|id| json!({ "componentIdx": id, "unresolvedPath": null }))
                 .collect();
             json!({
@@ -409,9 +465,9 @@ fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 "speech": r.text(k, "speech"),
                 "sonify": r.bool(k, "sonify"),
                 "circular": r.bool(k, "circular"),
-                "hasRefAttribute": !targets.is_empty() || r.doc.writes_ref(k),
+                "hasRefAttribute": usable,
                 "refResolutions": resolutions,
-                "children": annotation_nodes(r, k),
+                "children": annotation_nodes(r, graph, k),
             })
         })
         .collect()
@@ -682,9 +738,18 @@ fn curve_formula(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Option<Value> 
     if let [Some(knots), Some(coefficients)] = spline {
         return Some(interpolated_definition(&knots, &coefficients, domain));
     }
+    // A piecewise function with a piece through points has no formula, a
+    // blank in its place: its pieces, as the function alone sends (#5668).
+    let formula = formula?;
+    if suffix.is_empty()
+        && formula == BLANK
+        && let Some(definition) = piecewise_function_definition(r, c)
+    {
+        return Some(definition);
+    }
     Some(json!({
         "functionType": "formula",
-        "formula": formula?,
+        "formula": formula,
         "variables": [variable],
         "numInputs": 1,
         "numOutputs": 1,
@@ -972,6 +1037,21 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     {
         out.insert("bezierControlsAlwaysVisible".into(), true.into());
     }
+    // Whether each point's controls are never drawn (`hide` on its
+    // `<controlVectors>`), and whether the curve goes on past each end, which
+    // draws that end's outer control (#3346).
+    let hidden: Vec<bool> = seq("hiddenControls")
+        .into_iter()
+        .map(|cell| r.cell(cell) == 1.0)
+        .collect();
+    if hidden.contains(&true) {
+        out.insert("hiddenControls".into(), hidden.into());
+    }
+    for name in ["extrapolateBackward", "extrapolateForward"] {
+        if prop_cell(doc, c, name).is_some() && r.bool(c, name) {
+            out.insert(name.into(), true.into());
+        }
+    }
     out
 }
 
@@ -992,41 +1072,58 @@ fn flagged_point(r: &mut Reader<'_>, c: CompIdx, open: bool) -> Props {
         // conversion names what it draws by it (#2925). View only.
         out.insert("componentType".into(), r.doc.component_type(c).tag().into());
         out.insert("open".into(), open.into());
-        out.insert(
-            "switchable".into(),
-            flag_or(r.doc, c, "switchable", false).into(),
-        );
+        out.insert("switchable".into(), r.bool(c, "switchable").into());
     }
     out
+}
+
+/// Whether the angle at `vertex` that measures `radians` is the turn
+/// counterclockwise from the side of `third` to that of `first`, and not
+/// the other way around.
+fn measured_from_the_third(
+    first: [f64; 2],
+    vertex: [f64; 2],
+    third: [f64; 2],
+    radians: f64,
+) -> bool {
+    use std::f64::consts::TAU;
+    let toward = |p: [f64; 2]| crate::fmath::atan2(p[1] - vertex[1], p[0] - vertex[0]);
+    let turn = (toward(third) - toward(first)).rem_euclid(TAU);
+    let measured = radians.rem_euclid(TAU);
+    // How far apart two turns are, a full one no turn at all. NaN, of a
+    // side or a measure there isn't, is neither.
+    let apart = |a: f64, b: f64| {
+        let d = (a - b).rem_euclid(TAU);
+        d.min(TAU - d)
+    };
+    apart(turn, measured) > 1e-6 && apart(TAU - turn, measured) < 1e-6
 }
 
 fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if r.in_graph {
         // Its arc's radius and whether a right angle shows as a square, as
         // the core holds them (ADR 0107).
-        let radius = r.num(c, "radius");
+        // Its radius as it is, null for a blank or a math that is no
+        // number (#5429).
+        let radius = Some(r.num(c, "radius")).filter(|v| v.is_finite());
+        let mut first = [r.num(c, "x1"), r.num(c, "y1")];
+        let vertex = [r.num(c, "x2"), r.num(c, "y2")];
+        let mut third = [r.num(c, "x3"), r.num(c, "y3")];
+        let radians = r.num(c, "radians");
+        // The arc goes counterclockwise from the first point sent by the
+        // measure: from the side written second, where the angle measured
+        // goes that way (#5427).
+        if measured_from_the_third(first, vertex, third, radians) {
+            std::mem::swap(&mut first, &mut third);
+        }
         return props([
-            (
-                "numericalFirstPoint",
-                json!([r.num(c, "x1"), r.num(c, "y1")]),
-            ),
-            ("numericalVertex", json!([r.num(c, "x2"), r.num(c, "y2")])),
+            ("numericalFirstPoint", json!(first)),
+            ("numericalVertex", json!(vertex)),
             // Its second ray's point, which the PreFigure conversion draws
             // the angle through (#2925): view only.
-            (
-                "numericalThirdPoint",
-                json!([r.num(c, "x3"), r.num(c, "y3")]),
-            ),
-            ("radians", r.num(c, "radians").into()),
-            (
-                "radius",
-                (if radius.is_finite() && radius > 0.0 {
-                    radius
-                } else {
-                    1.0
-                })
-                .into(),
-            ),
+            ("numericalThirdPoint", json!(third)),
+            ("radians", radians.into()),
+            ("radius", json!(radius)),
             (
                 "emphasizeRightAngle",
                 r.bool(c, "emphasizeRightAngle").into(),
@@ -1111,7 +1208,11 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         };
         return props([("latex", latex.into()), ("renderMode", "inline".into())]);
     }
-    // Each end's coordinates, as many as it has (#2989).
+    // Each end's coordinates, as many as it has (#2989), which it may gain
+    // or lose: it is described again when it does.
+    if let Some(n) = prop_cell(r.doc, c, "numDimensions") {
+        r.cell(n);
+    }
     let end = |r: &mut Reader<'_>, prop: &str, x: &str, y: &str| -> Value {
         match r.doc.prop_cells(c, prop) {
             Some(cells) if !cells.is_empty() => cells
@@ -1133,33 +1234,43 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 /// The contracts of the graph types, by tag.
-pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
-    let with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        ..Contract::default()
-    };
-    let bare_with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        no_children: true,
-        ..Contract::default()
-    };
-    let curve = || Contract {
-        name_of: Some(curve_name),
-        props: Some(curve_props),
-        no_children: true,
-        ..Contract::default()
-    };
-    let line = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        name: Some("line"),
-        props: Some(props),
-        ..Contract::default()
-    };
-    let point_named = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        name: Some("point"),
-        props: Some(props),
-        ..Contract::default()
-    };
-    vec![
+pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
+    const fn with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            ..Contract::PLAIN
+        }
+    }
+    const fn bare_with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            no_children: true,
+            ..Contract::PLAIN
+        }
+    }
+    const fn curve() -> Contract {
+        Contract {
+            name_of: Some(curve_name),
+            props: Some(curve_props),
+            no_children: true,
+            ..Contract::PLAIN
+        }
+    }
+    const fn line(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            name: Some("line"),
+            props: Some(props),
+            ..Contract::PLAIN
+        }
+    }
+    const fn point_named(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            name: Some("point"),
+            props: Some(props),
+            ..Contract::PLAIN
+        }
+    }
+    static ALL: &[(&str, Contract)] = &[
         (
             "graph",
             Contract {
@@ -1188,7 +1299,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     // Leading a list item, beside its number, it has no top
                     // margin, as DoenetViewer's (`renderInlineForListItem`).
                     out.extend(
-                        super::layout::list_item_lead(r.doc, c).map(|(k, v)| (k.to_string(), v)),
+                        super::layout::list_item_lead(r, c).map(|(k, v)| (k.to_string(), v)),
                     );
                     description_element(r, c, &mut out);
                     if let Some(annotations) = annotations(r, c) {
@@ -1196,7 +1307,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     }
                     out
                 }),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         ("point", with(point_props)),
@@ -1212,10 +1323,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let mut out = line_props(r, c);
                     if r.in_graph {
                         out.insert("dashed".into(), (!r.bool(c, "stable")).into());
-                        out.insert(
-                            "switchable".into(),
-                            flag_or(r.doc, c, "switchable", false).into(),
-                        );
+                        out.insert("switchable".into(), r.bool(c, "switchable").into());
                     }
                     out
                 })
@@ -1311,7 +1419,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     }
                 }),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         ("piecewiseFunction", curve()),
@@ -1321,7 +1429,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 name_of: Some(curve_name),
                 props: Some(plane_curve_props),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -1335,14 +1443,11 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     }
                     let mut out = plane_curve_props(r, c);
                     out.insert("dashed".into(), (!r.bool(c, "stable")).into());
-                    out.insert(
-                        "switchable".into(),
-                        flag_or(r.doc, c, "switchable", false).into(),
-                    );
+                    out.insert("switchable".into(), r.bool(c, "switchable").into());
                     out
                 }),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -1351,15 +1456,16 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 if !r.in_graph {
                     return Props::new();
                 }
+                // One whose parts disagree on how many coordinates they
+                // have has no value, and isn't drawn (`ray.dimensions`).
+                let none = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n));
+                let mut end = |x, y| match none {
+                    true => json!([]),
+                    false => json!([r.num(c, x), r.num(c, y)]),
+                };
                 let mut out = props([
-                    (
-                        "numericalEndpoint",
-                        json!([r.num(c, "endpointX"), r.num(c, "endpointY")]),
-                    ),
-                    (
-                        "numericalThroughpoint",
-                        json!([r.num(c, "throughX"), r.num(c, "throughY")]),
-                    ),
+                    ("numericalEndpoint", end("endpointX", "endpointY")),
+                    ("numericalThroughpoint", end("throughX", "throughY")),
                 ]);
                 draggable_prop(r, c, &mut out);
                 out
@@ -1381,7 +1487,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 flagged_point(r, c, open)
             }),
         ),
-    ]
+    ];
+    ALL
 }
 
 /// How a graph is laid out and drawn (#3345), as the bridge's
@@ -2006,7 +2113,9 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 "fillOpacity",
             ]);
             e.insert("swatchType".into(), "rectangle".into());
-            e.insert("filled".into(), flag_or(doc, k, "filled", false).into());
+            // An angle is always drawn filled, with no attribute for it.
+            let filled = doc.component_type(k).tag() == "angle" || flag_or(doc, k, "filled", false);
+            e.insert("filled".into(), filled.into());
             e
         } else {
             let mut e = pick(&[

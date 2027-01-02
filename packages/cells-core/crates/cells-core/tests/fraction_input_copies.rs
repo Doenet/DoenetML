@@ -123,3 +123,36 @@ fn a_copy_of_an_extend_is_its_own() {
         assert_eq!(common::text(&doc, "p"), want, "after {name}");
     }
 }
+
+/// An extend's boxes are its source's: what is being typed in one is in the
+/// other, and typing in either writes what the source is bound to; in a
+/// copied section, its copy's (REFERENCES-1.3, COPIES-1.4).
+#[test]
+fn an_extend_shares_what_is_typed_and_has_boxes_in_a_copied_section() {
+    let src = r#"<fractionInput name="f"/><fractionInput name="g" extend="$f"/>
+<math name="m">x/2</math><fractionInput name="b" bindValueTo="$m"/><fractionInput name="c" extend="$b"/>
+<section name="s"><fractionInput name="i" prefillNumerator="2"/><fractionInput name="j" extend="$i"/></section><section name="t" copy="$s"/>
+<p name="p">$f.immediateValue $g.immediateValue $f.immediateValueChanged $f</p><p name="q">$m $b $c</p><p name="r">$s.i $t.i $t.j</p>"#;
+    let mut doc = load(src).unwrap();
+    // But that it has no label.
+    let told = doc.diagnostics();
+    assert!(told.iter().all(|d| d.code == "doenet-a0003"), "{told:?}");
+    let g = doc.resolve_path("g").unwrap();
+    // Its boxes, in order.
+    let boxes: Vec<_> = (doc.children(g))
+        .filter_map(|k| match k {
+            cells_core::Child::Component(x) => Some(x),
+            _ => None,
+        })
+        .collect();
+    let &[_, den] = &boxes[..] else {
+        panic!("two boxes: {boxes:?}")
+    };
+    let h = doc.parse_math_for(g, "5").unwrap();
+    doc.act(den, "updateImmediateValue", &[h]);
+    assert_eq!(common::text(&doc, "p"), "＿/5 ＿/5 true ＿");
+    type_in_box(&mut doc, "c", "numerator", "3");
+    assert_eq!(common::text(&doc, "q"), "3/2 3/2 3/2");
+    type_in_box(&mut doc, "t.j", "denominator", "7");
+    assert_eq!(common::text(&doc, "r"), "2/＿ 2/7 2/7");
+}

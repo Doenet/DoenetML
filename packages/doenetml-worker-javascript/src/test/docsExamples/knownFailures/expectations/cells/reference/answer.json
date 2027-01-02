@@ -1,7 +1,0 @@
-{
-    "reference/answer.mdx#58fdb52773": {
-        "ref": "#2991",
-        "reason": "a bare $ans is a copy of the answer",
-        "fails": ["after step 2 (submit): shows"]
-    }
-}

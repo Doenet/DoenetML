@@ -37,7 +37,8 @@ component! {
         maskLabel: echo("false"),
         // How many coordinates its points have, a constant in the plane;
         // three for a ray given by points of three (ADR 0137).
-        numDimensions: by_planner,
+        // Rendered: a ray with none has no value and isn't drawn.
+        numDimensions: by_planner { rendered },
         // Whether a reader may drag it (ADR 0070): true unless written
         // false, or false on a container around it.
         draggable: by_planner { rendered, boolean },
@@ -93,6 +94,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // entry of a list (`$l[1]`) has its own (ADR 0137).
     for name in ["endpoint", "through", "direction"] {
         if ctx.attr_ref_written(name).is_some_and(|r| r.contains('[')) {
+            continue;
+        }
+        // What a case holds is no value a reader enters: that it may show
+        // none is told at the reference (VALUES-1.2).
+        if !ctx.position_reads_an_input(Some(name)) {
             continue;
         }
         ctx.info_if_reader_decides(

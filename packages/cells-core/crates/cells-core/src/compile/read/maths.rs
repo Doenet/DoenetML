@@ -10,8 +10,9 @@ use crate::sym::Shape;
 pub(crate) enum Numbers {
     /// Anything but an input (ADR 0141): the math may still be symbolic.
     Exact,
-    /// Nothing: no reference at all (`<math>2</math>`), a math the build
-    /// lowers whatever else.
+    /// No reference (`<math>2</math>`), or one alone, to a math of the same
+    /// kind (`<math>$m</math>`): a math the build lowers whatever else,
+    /// whose value is a number written in a math.
     Literal,
     /// A number, or a math of the same kind: a math the build lowers to a
     /// chain of numbers.
@@ -28,6 +29,33 @@ pub(in crate::compile) fn no_value_in_math(ty: ComponentType) -> String {
         "a <{}> has no value math can read. To read one of its properties, name it and write $name.prop",
         ty.tag()
     )
+}
+
+/// The tokens of text in an interval, added to `toks`: `∞` a word.
+fn interval_tokens(text: &str, toks: &mut Vec<Token>) -> std::result::Result<(), String> {
+    expr::tokenize(&text.replace('\u{221e}', " infinity "), toks)
+}
+
+/// The infinity an endpoint of an interval writes (`-inf`); None for any
+/// other endpoint.
+fn infinite_end(toks: &[Token]) -> Option<f64> {
+    let (sign, name) = match toks {
+        [Token::Ident(name)] | [Token::Op('+'), Token::Ident(name)] => (1.0, name),
+        [Token::Op('-'), Token::Ident(name)] => (-1.0, name),
+        _ => return None,
+    };
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "infinity" | "inf" | "oo"
+    )
+    .then_some(sign * f64::INFINITY)
+}
+
+/// [`infinite_end`] of an endpoint's text.
+pub(in crate::compile) fn infinite_end_written(text: &str) -> Option<f64> {
+    let mut toks = Vec::new();
+    interval_tokens(text, &mut toks).ok()?;
+    infinite_end(&toks)
 }
 
 impl SourceReader<'_> {
@@ -116,7 +144,13 @@ impl SourceReader<'_> {
             let row = rd.elem(t, e);
             let ty = row.component_type;
             match numbers {
-                Numbers::Literal => false,
+                Numbers::Literal => {
+                    names.len() == 1
+                        && mt.tokens().len() == 1
+                        && row.node != NodeId::NONE
+                        && d.str(row.node) == "math"
+                        && self.content_one_number(t, e, row.node, numbers, depth - 1)
+                }
                 // An input's value is the expression entered: a math, not a
                 // number.
                 Numbers::Exact => !ty.def().flags.worked,
@@ -499,21 +533,17 @@ impl SourceReader<'_> {
                     continue;
                 }
             }
-            // An input stands for no value: an error at it, and the math
-            // made as if it were not written (REFERENCES-1.11).
+            // An input, which stands for no value, an error at it
+            // (REFERENCES-1.11), or an unknown tag, in error where it is
+            // written (NAMES-1.1): the blank where it is read, nothing more
+            // reported (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, #5080).
+            let unknown = || {
+                !self.dast.str(m).starts_with('_')
+                    && crate::components::ComponentType::from_tag(self.dast.str(m)).is_none()
+            };
             if self.dast.kind(m) == NodeKind::Element
-                && self.value_elem(t, m).is_none()
-                && self.report_input_in_value(ar, m)
-            {
-                pieces.push(Vec::new());
-                continue;
-            }
-            // An unknown tag, in error where it is written (NAMES-1.1):
-            // the blank where it is read, nothing more reported
-            // (DIAGNOSTICS-2.4, #5080).
-            if self.dast.kind(m) == NodeKind::Element
-                && !self.dast.str(m).starts_with('_')
-                && crate::components::ComponentType::from_tag(self.dast.str(m)).is_none()
+                && ((self.value_elem(t, m).is_none() && self.report_input_in_value(ar, m))
+                    || unknown())
             {
                 let nothing = ar.push_ref(RefPlan {
                     then: None,
@@ -640,6 +670,7 @@ impl SourceReader<'_> {
                 true => self.word_cases_math(ar, t, p),
                 false => None,
             };
+            let words = words.or_else(|| self.function_cases_in_math(ar, t, p));
             let p = match words.or_else(|| self.stand_in_plan(ar, t, p)) {
                 Some(q)
                     if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
@@ -794,6 +825,7 @@ impl SourceReader<'_> {
                 // A list input, or, by a path through an iteration
                 // (`$o[2].r`), a repeat in it.
                 if self.names_list_input(ar, t, p)
+                    || self.names_a_list_math(ar, t, p)
                     || (self.static_target(ar, t, p).is_none()
                         && self.names_what_holds_several(ar, t, p))
                 {
@@ -880,15 +912,17 @@ impl SourceReader<'_> {
         if !el.component_type.plays(Role::Group) {
             return None;
         }
-        let (mut elems, mut text) = (0, false);
+        let (mut elems, mut text, mut aside) = (0, false, false);
         for c in &el.children {
             match c {
+                // A setup is no component of it (LISTS-2.4).
+                c if self.never_shown(gt, c) => aside = true,
                 Child::Elem(_) => elems += 1,
                 Child::Text(s) => text |= !self.dast.strings.get(*s).trim().is_empty(),
                 Child::Macro(_) => return None,
             }
         }
-        (elems >= 2 || elems == 1 && text).then_some((gt, ge))
+        (elems >= 2 || (elems == 1 || aside) && text).then_some((gt, ge))
     }
 
     /// The group reference `p`, planned from `t`, names, when it holds
@@ -1667,7 +1701,16 @@ impl SourceReader<'_> {
         // The references in the entries before.
         let mut before = 0;
         for part in &parts {
-            let id = self.parse_tokens(ar, part, mt.src())?;
+            let id = match self.parse_tokens(ar, part, mt.src()) {
+                // An entry with an operand missing (`(1+, 2)`) is one the
+                // engine reads, with a blank there, in the whole.
+                Err(Error::BadMath { reason, .. })
+                    if reason == crate::compile::ir::lower::MISSING =>
+                {
+                    return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+                }
+                parsed => parsed?,
+            };
             // A symbolic entry is read by its text, spelled as the compile
             // reads it, with the math's settings; its references that are
             // function symbols by their place in it.
@@ -1730,6 +1773,7 @@ impl SourceReader<'_> {
                 if self.names_a_list_anywhere(ar, t, *p)
                     || self.names_a_collect(ar, t, *p)
                     || self.names_live_list(ar, t, *p)
+                    || self.names_a_list_math(ar, t, *p)
                     // Points: a list of them, a shape's.
                     || matches!(self.array_items_of_plan(ar, t, *p), Ok(Some(_))) =>
             {
@@ -1816,8 +1860,7 @@ impl SourceReader<'_> {
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text => {
-                    let text = d.str(n).replace('\u{221e}', " infinity ");
-                    if expr::tokenize(&text, &mut toks).is_err() {
+                    if interval_tokens(d.str(n), &mut toks).is_err() {
                         return Ok(None);
                     }
                 }
@@ -1880,21 +1923,9 @@ impl SourceReader<'_> {
             return Ok(None);
         }
         let mut endpoint = |toks: &[Token]| -> Result<Source> {
-            let infinite = |name: &str| {
-                matches!(
-                    name.to_ascii_lowercase().as_str(),
-                    "infinity" | "inf" | "oo"
-                )
-            };
-            Ok(match toks {
-                [Token::Ident(name)] if infinite(name) => Source::constant(f64::INFINITY),
-                [Token::Op('+'), Token::Ident(name)] if infinite(name) => {
-                    Source::constant(f64::INFINITY)
-                }
-                [Token::Op('-'), Token::Ident(name)] if infinite(name) => {
-                    Source::constant(f64::NEG_INFINITY)
-                }
-                _ => {
+            Ok(match infinite_end(toks) {
+                Some(end) => Source::constant(end),
+                None => {
                     let id = self.parse_tokens(ar, toks, src)?;
                     // Its text for the engine, for a reader that keeps it
                     // as written (ADR 0043) and evaluates it.
@@ -1959,6 +1990,20 @@ impl SourceReader<'_> {
             .or_else(|| self.cases_in_math(ar, t, p))
     }
 
+    /// What a setting of words reads through reference `p`, planned from
+    /// `t`: of a conditional, the text or the boolean its case shows, none
+    /// while it shows none (CHOICES-1.8, #5713); else `p`.
+    pub(in crate::compile) fn word_shown(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> RefId {
+        if !self.names_reactive_choice(ar, t, p) {
+            return p;
+        }
+        let words = [Some(ValueKind::Text), Some(ValueKind::Boolean)];
+        match self.shown_by_choice(ar, t, p) {
+            Some(q) if words.contains(&self.ref_value_kind(ar, t, q)) => q,
+            _ => p,
+        }
+    }
+
     /// Whether reference `p`, planned from `t`, names a conditional whole.
     pub(in crate::compile) fn names_reactive_choice(
         &self,
@@ -1973,6 +2018,47 @@ impl SourceReader<'_> {
                 matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re)
                     && matches!(self.outlined(rt).elems[re.index()].body,
                         Body::Choice(c) if self.choice(c).reactive)
+            })
+    }
+
+    /// `source`, given to an attribute read from `t`, or `default` while
+    /// it is one reference to a conditional with no else that shows nothing:
+    /// the attribute is then read as not written (ATTRIBUTES-1.2, #5716). A
+    /// change still goes to what it references (ATTRIBUTES-2.2).
+    pub(in crate::compile) fn or_default(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        source: Source,
+        default: Arg,
+    ) -> Source {
+        match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                if self.shows_nothing_at_times(ar, t, p) =>
+            {
+                let shown = Arg::Ref(self.word_shown(ar, t, p), Sel::Whole);
+                Source::op(OpSpec::NanTo, vec![shown, default])
+            }
+            source => source,
+        }
+    }
+
+    /// Whether `p`, planned from `t`, names a conditional with no else, or
+    /// something in one by its name.
+    fn shows_nothing_at_times(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let no_else = |cid: ChoiceId| {
+            let def = self.choice(cid);
+            def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
+        };
+        let plan = &ar.refs[p.index()];
+        plan.steps
+            .iter()
+            .any(|s| matches!(s, Step::Iface(cid, _) if no_else(*cid)))
+            || self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+                match self.outlined(rt).elems[re.index()].body {
+                    Body::Choice(cid) => no_else(cid),
+                    _ => false,
+                }
             })
     }
 
@@ -2022,6 +2108,104 @@ impl SourceReader<'_> {
         self.cases_in_math(ar, t, p)
     }
 
+    /// The formula of the function the case shown holds, the blank for one
+    /// with none, of the conditional `p` names bare, with an else, each of its
+    /// cases holding a function (VALUES-1.2, #5205). A function made of it
+    /// reads the function itself from this ([`Self::function_of_a_case`]).
+    fn function_cases_in_math(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.static_target(ar, t, p)?;
+        if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
+            return None;
+        }
+        let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body else {
+            return None;
+        };
+        self.holds_functions(cid)
+            .then(|| self.case_values(ar, p, cid))?
+    }
+
+    /// Whether choice `cid` is a conditional each of whose cases holds one
+    /// `<function>`.
+    fn holds_functions(&self, cid: ChoiceId) -> bool {
+        let def = self.choice(cid);
+        def.reactive
+            && !def.branches.is_empty()
+            && def.branches.iter().all(|&b| {
+                self.one_elem(b).is_some_and(|x| {
+                    self.outlined(b).elems[x.index()].component_type.tag() == "function"
+                })
+            })
+    }
+
+    /// The variables the function `p` is the formula of writes, where a
+    /// conditional's case holds it ([`Self::function_of_a_case`]): the ones
+    /// every case's writes. Refused where one has several and another writes
+    /// others, whose places would not be the same (#5205).
+    pub(in crate::compile) fn case_variables(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Result<Option<Vec<String>>> {
+        let Some(Step::Iface(cid, path)) = ar.refs[p.index()].steps.last() else {
+            return Ok(None);
+        };
+        if !path.is_empty() || !self.holds_functions(*cid) {
+            return Ok(None);
+        }
+        let mut of_cases = (self.choice(*cid).branches.iter()).map(|&b| {
+            self.one_elem(b)
+                .and_then(|x| self.written_function_variables(b, x))
+        });
+        let first = of_cases.next().flatten();
+        let several = |names: &Option<Vec<String>>| names.as_ref().is_some_and(|n| n.len() > 1);
+        let mut differ = false;
+        let mut any = several(&first);
+        for names in of_cases {
+            differ |= names != first;
+            any |= several(&names);
+        }
+        match (differ, any) {
+            (true, true) => Err(Error::Unsupported(
+                "a function of a conditional whose cases hold functions of different variables"
+                    .into(),
+            )),
+            (true, false) => Ok(None),
+            _ => Ok(first),
+        }
+    }
+
+    /// Of `p`, the formula of the function a conditional's case shown holds:
+    /// that function, read by its props alone, and the conditional
+    /// (function.from-function, #5205). None for any other reference.
+    pub(in crate::compile) fn function_of_a_case(
+        &self,
+        ar: &mut Arenas,
+        p: RefId,
+    ) -> Option<(RefId, RefId)> {
+        let plan = &ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        if !path.is_empty()
+            || plan.prop.is_none()
+            || !plan.entries.is_empty()
+            || !self.holds_functions(*cid)
+        {
+            return None;
+        }
+        let mut function = plan.clone();
+        function.prop = None;
+        let mut conditional = function.clone();
+        conditional.steps.pop();
+        let function = ar.push_ref(function);
+        ar.evaluated_refs.insert(function);
+        Some((function, ar.push_ref(conditional)))
+    }
+
     /// The conditional reference `p`, planned from `t`, names bare, with
     /// no else and every case holding one element of types that join:
     /// the shown case's value, read through its interface by its default
@@ -2055,9 +2239,15 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let ty = self.branches_type(&def.branches)?;
+        self.case_values(ar, p, cid)
+    }
+
+    /// The value of what the case shown holds, of conditional `cid`, which
+    /// `p` names: its default prop, read through its interface.
+    fn case_values(&self, ar: &mut Arenas, p: RefId, cid: ChoiceId) -> Option<RefId> {
+        let ty = self.branches_type(&self.choice(cid).branches)?;
         let sel = ty.default_sel()?;
-        let mut q = plan.clone();
+        let mut q = ar.refs[p.index()].clone();
         q.steps.push(Step::Iface(cid, Box::new([])));
         q.prop = Some(RefProp::of(ty, sel));
         Some(ar.push_ref(q))
@@ -2349,7 +2539,7 @@ impl SourceReader<'_> {
             }
             let mut kids = el.children.iter().filter(|c| match c {
                 Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-                _ => true,
+                c => !self.never_shown(rt, c),
             });
             let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
                 break;
@@ -2482,6 +2672,24 @@ impl SourceReader<'_> {
         Ok(p)
     }
 
+    /// The reference element `n`, a `<group>` that writes nothing of its own
+    /// but a `name`, is made from by one of the attributes `by`.
+    pub(in crate::compile) fn bare_group_of(&self, n: NodeId, by: &[&str]) -> Option<NodeId> {
+        let d = self.dast;
+        if n == NodeId::NONE || d.kind(n) != NodeKind::Element || d.str(n) != "group" {
+            return None;
+        }
+        let mut attrs = d.attrs(n).filter(|&a| d.attr_name(a) != "name");
+        let (Some(a), None) = (attrs.next(), attrs.next()) else {
+            return None;
+        };
+        let bare = (d.children(n).iter())
+            .all(|&c| d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty());
+        (bare && by.contains(&d.attr_name(a)))
+            .then(|| self.single_macro(a))
+            .flatten()
+    }
+
     /// The one reference option `b` holds, nothing else beside it, as
     /// planned from the option.
     fn option_ref(&self, ar: &Arenas, b: TemplateId) -> Option<RefPlan> {
@@ -2489,16 +2697,23 @@ impl SourceReader<'_> {
             Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
             c => !self.never_shown(b, c),
         });
-        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
-            return None;
+        let node = match (kids.next(), kids.next()) {
+            (Some(&Child::Macro(id)), None) => {
+                let child = self.outlined(b).ref_children[id.index()];
+                if child.owner.is_some() {
+                    return None;
+                }
+                child.node
+            }
+            // A group that only extends another is what that is, linked.
+            (Some(&Child::Elem(x)), None) => {
+                self.bare_group_of(self.outlined(b).elems[x.index()].node, &["extend"])?
+            }
+            _ => return None,
         };
-        let child = self.outlined(b).ref_children[id.index()];
-        if child.owner.is_some() {
-            return None;
-        }
         // Planned apart: the option's own plan reports it.
         let mut apart = ar.apart();
-        let q = self.plan_ref(&mut apart, b, ROOT_SCOPE, child.node).ok()?;
+        let q = self.plan_ref(&mut apart, b, ROOT_SCOPE, node).ok()?;
         Some(apart.refs[q.index()].clone())
     }
 
@@ -3069,6 +3284,7 @@ pub(in crate::compile) fn not_a_boolean(display: &str, kind: ValueKind) -> Strin
     let w = written(display);
     let (what, test) = match kind {
         ValueKind::Text => ("a text", format!("{w} = true")),
+        ValueKind::List => return format!("`{w}` is a list, not true or false"),
         _ => ("a number", format!("{w} != 0")),
     };
     format!("`{w}` is {what}, not true or false. To test it, write a comparison such as `{test}`")

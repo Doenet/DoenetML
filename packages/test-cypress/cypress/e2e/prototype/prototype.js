@@ -151,7 +151,7 @@ export function releaseInGraph(selector, to, bounds = [-10, -10, 10, 10]) {
 
 /**
  * Turn on a flag of the test runner by its checkbox, `#testRunner_<flag>`
- * (`allowLocalState`, `readOnly`, `autoSubmit`, …), as the original specs
+ * (`hostKeepsState`, `readOnly`, `autoSubmit`, …), as the original specs
  * do before they load a document.
  */
 export function setRunnerFlag(flag) {

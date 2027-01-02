@@ -1894,7 +1894,9 @@ impl<'a> Analysis<'a> {
             return self.none_selected(t, e);
         }
         let branches = def.branches.clone();
-        let weighted = def.weights.iter().any(|&w| w != 1.0) || !def.for_variants.is_empty();
+        let weighted = def.weights.iter().any(|&w| w != 1.0)
+            || !def.weights_at.is_empty()
+            || !def.for_variants.is_empty();
         // Literal `numToSelect` and `withReplacement` only, its own or
         // those it takes from the select it is made from.
         let num = match d.attr_peek(n, "numToSelect") {

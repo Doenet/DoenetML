@@ -335,6 +335,35 @@ pub(crate) fn combination_entries(combos: &[Vec<Option<f64>>]) -> Vec<f64> {
         .collect()
 }
 
+/// The most values left to draw from that are listed to find a draw that
+/// avoids what it must.
+pub(crate) const MAX_LEFT: u64 = 100_000;
+
+/// Replaces the value at `place` of `drawn` with one of the `values`, the
+/// first from position `from` on, around, that shares no factor with all the
+/// rest, and, without `replace`, is none of them: whether there is one.
+pub(crate) fn make_coprime(
+    drawn: &mut [f64],
+    place: usize,
+    values: &[f64],
+    from: usize,
+    replace: bool,
+) -> bool {
+    let mut rest = drawn.to_vec();
+    if place >= rest.len() || from >= values.len() {
+        return false;
+    }
+    rest.swap_remove(place);
+    let shared = gcd(&rest);
+    let (after, before) = (&values[from..], &values[..from]);
+    let found = (after.iter().chain(before))
+        .find(|&&v| gcd(&[shared, v]) == 1.0 && (replace || !rest.contains(&v)));
+    if let Some(&v) = found {
+        drawn[place] = v;
+    }
+    found.is_some()
+}
+
 /// How many ordered draws of `n` of `avail` values there are, with or
 /// without replacement.
 pub(crate) fn draws_of(avail: usize, n: usize, replace: bool) -> f64 {

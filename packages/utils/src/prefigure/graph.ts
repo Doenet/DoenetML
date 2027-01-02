@@ -1,12 +1,11 @@
 import {
     asFiniteNumber,
-    darkModeAxisStrokeAttr,
     escapeXml,
     formatNumber,
     pushWarning,
     warningSubjectForDescendant,
 } from "./common";
-import { labelMarkup, THEME_AWARE_LABEL_COLOR_ATTR } from "./label";
+import { axesElementFromGraph } from "./axes";
 import { gridElementFromGrid } from "./grid";
 import { convertGraphicalDescendantToPrefigure } from "./descendant";
 import { convertDoenetMLAnnotationsToPreFigureXml } from "./annotations";
@@ -19,25 +18,6 @@ import type {
 } from "./types";
 import type { DiagnosticRecord } from "../diagnostics/types";
 import { codedDiagnostic } from "../diagnostics/coded";
-
-function axisModeFromVisibility({
-    displayXAxis,
-    displayYAxis,
-}: GraphDependencyValues): "all" | "horizontal" | "vertical" | null {
-    const showXAxis = Boolean(displayXAxis);
-    const showYAxis = Boolean(displayYAxis);
-
-    if (showXAxis && showYAxis) {
-        return "all";
-    }
-    if (showXAxis) {
-        return "horizontal";
-    }
-    if (showYAxis) {
-        return "vertical";
-    }
-    return null;
-}
 
 function pushUnsupportedAxisPositionWarnings({
     dependencyValues,
@@ -65,43 +45,28 @@ function pushUnsupportedAxisPositionWarnings({
     }
 }
 
-function axesElementFromLabels({
-    dependencyValues,
-    axesMode,
-    darkMode,
-}: {
-    dependencyValues: GraphDependencyValues;
-    axesMode: "all" | "horizontal" | "vertical";
-    darkMode: boolean;
-}): string {
-    const axisLabelElements = [];
+/** The types painted as points, over the lines and shapes of their layer. */
+const POINT_TYPES = new Set(["point", "endpoint", "equilibriumPoint"]);
 
-    const xLabel = labelMarkup({
-        label: dependencyValues.xLabel,
-        labelHasLatex: dependencyValues.xLabelHasLatex,
-    });
-    if (xLabel && dependencyValues.displayXAxis) {
-        axisLabelElements.push(
-            `<xlabel alignment="nw" ${THEME_AWARE_LABEL_COLOR_ATTR}>${xLabel}</xlabel>`,
-        );
-    }
+/**
+ * What orders the painting of `descendant`, as an interactive graph paints it
+ * (`graph.painting-order`; the `*_LAYER_OFFSET`s of the graph's renderer):
+ * text over everything, then by `layer`, points over lines and shapes in one,
+ * and then as written.
+ */
+function paintingKey(descendant: Descendant, order: number): number[] {
+    return [
+        descendant.textType === undefined ? 0 : 1,
+        asFiniteNumber(descendant.stateValues?.layer) ?? 0,
+        POINT_TYPES.has(descendant.componentType) ? 1 : 0,
+        descendant.paintOrder ?? order,
+        order,
+    ];
+}
 
-    const yLabel = labelMarkup({
-        label: dependencyValues.yLabel,
-        labelHasLatex: dependencyValues.yLabelHasLatex,
-    });
-    if (yLabel && dependencyValues.displayYAxis) {
-        axisLabelElements.push(
-            `<ylabel alignment="se" ${THEME_AWARE_LABEL_COLOR_ATTR}>${yLabel}</ylabel>`,
-        );
-    }
-
-    const strokeAttr = darkModeAxisStrokeAttr(darkMode);
-
-    if (axisLabelElements.length > 0) {
-        return `<axes axes="${axesMode}"${strokeAttr}>${axisLabelElements.join("")}</axes>`;
-    }
-    return `<axes axes="${axesMode}"${strokeAttr} />`;
+function compareKeys(a: number[], b: number[]): number {
+    const i = a.findIndex((n, k) => n !== b[k]);
+    return i < 0 ? 0 : a[i] - b[i];
 }
 
 /**
@@ -109,7 +74,8 @@ function axesElementFromLabels({
  *
  * Algorithm outline:
  * 1. Convert unsupported descendants into warnings.
- * 2. Convert supported descendants to element XML in stable order.
+ * 2. Convert supported descendants to element XML in stable order, then put
+ *    them in the order they are painted in.
  * 3. Compute bbox/dimensions with defensive defaults.
  * 4. Build the grid from the bbox.
  * 5. Build axis metadata + labels (including unsupported-position warnings).
@@ -138,7 +104,7 @@ export function createPrefigureXML({
     const diagnostics: DiagnosticRecord[] = [];
     const usedHandles = new Set<string>();
     const handleByComponentIdx = new Map<number, string>();
-    const elements = [];
+    const elements: { key: number[]; xml: string }[] = [];
 
     const rawXMin = asFiniteNumber(dependencyValues.xMin);
     const rawYMin = asFiniteNumber(dependencyValues.yMin);
@@ -207,7 +173,10 @@ export function createPrefigureXML({
             darkMode,
         });
         if (converted) {
-            elements.push(converted.xml);
+            elements.push({
+                key: paintingKey(descendant, index),
+                xml: converted.xml,
+            });
 
             if (Number.isFinite(descendant.componentIdx)) {
                 handleByComponentIdx.set(
@@ -217,6 +186,8 @@ export function createPrefigureXML({
             }
         }
     }
+
+    elements.sort((a, b) => compareKeys(a.key, b.key));
 
     const graphDescendantComponentIndices = new Set(
         (dependencyValues.allDescendants ?? [])
@@ -241,16 +212,13 @@ export function createPrefigureXML({
         diagnostics,
     });
 
-    let axesElement = "";
-    const axesMode = axisModeFromVisibility(dependencyValues);
-
-    if (axesMode) {
+    const axesElement = axesElementFromGraph({
+        dependencyValues,
+        graphBounds,
+        darkMode,
+    });
+    if (axesElement !== "") {
         pushUnsupportedAxisPositionWarnings({ dependencyValues, diagnostics });
-        axesElement = axesElementFromLabels({
-            dependencyValues,
-            axesMode,
-            darkMode,
-        });
     }
 
     const annotationsElement = convertDoenetMLAnnotationsToPreFigureXml({
@@ -262,7 +230,7 @@ export function createPrefigureXML({
         functionToCurveComponentIdx,
     });
 
-    const xml = `<diagram dimensions="${escapeXml(dimensions)}"><coordinates bbox="${escapeXml(bbox)}">${gridElement}${axesElement}${elements.join("")}</coordinates>${annotationsElement}</diagram>`;
+    const xml = `<diagram dimensions="${escapeXml(dimensions)}"><coordinates bbox="${escapeXml(bbox)}">${gridElement}${axesElement}${elements.map(({ xml }) => xml).join("")}</coordinates>${annotationsElement}</diagram>`;
 
     return { xml, diagnostics };
 }

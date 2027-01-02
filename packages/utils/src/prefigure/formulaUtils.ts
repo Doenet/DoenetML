@@ -157,7 +157,7 @@ const EMITTED_FUNCTION_NAMES: ReadonlySet<string> = new Set([
 
 /**
  * The longest expression a rewrite that writes its argument twice (`round`,
- * `arccot`) may produce. Each nested one doubles the output, so 24 nested
+ * `arccot`, an odd root) may produce. Each nested one doubles the output, so 24 nested
  * `round`s would otherwise grow to hundreds of millions of characters. A
  * longer one is reported as unsupported.
  */
@@ -179,7 +179,7 @@ const INVERSE_FUNCTIONS: Record<string, string> = {
     coth: "arccoth",
 };
 
-/** Names Python rejects as identifiers, so they cannot be variable names. */
+/** Names Python rejects as identifiers. */
 const PYTHON_KEYWORDS = new Set([
     "False",
     "None",
@@ -255,9 +255,15 @@ function symbolName(ast: unknown): string | null {
     return null;
 }
 
-/** The Python identifier for a variable or other free symbol `name`. */
+/**
+ * The Python identifier for a variable or other free symbol `name`: itself,
+ * or with a trailing underscore for a word of Python's, such as `lambda`, and
+ * for the name of a function an expression can call.
+ */
 function pythonIdentifier(name: string): string {
-    return EMITTED_FUNCTION_NAMES.has(name) ? `${name}_` : name;
+    return EMITTED_FUNCTION_NAMES.has(name) || PYTHON_KEYWORDS.has(name)
+        ? `${name}_`
+        : name;
 }
 
 function emitNumber(value: number): Emitted {
@@ -312,6 +318,73 @@ function emitRoundToPlaces(
     return { text, prec: PREC_ATOM };
 }
 
+/**
+ * Of an exponent that is a fraction with an odd denominator, other than a
+ * whole number, whether its numerator is odd: `"odd"` for `1/3` and `-3/5`,
+ * `"even"` for `2/3`. A negative number to such a power is the real root, with
+ * the number's sign or none (`number.odd-roots`, #5674). Null for any other
+ * exponent.
+ */
+export function oddRootNumerator(exponent: unknown): "odd" | "even" | null {
+    if (!Array.isArray(exponent)) {
+        return null;
+    }
+    if (exponent[0] === "-" && exponent.length === 2) {
+        return oddRootNumerator(exponent[1]);
+    }
+    const whole = (ast: unknown): number =>
+        Array.isArray(ast) && ast[0] === "-" && ast.length === 2
+            ? whole(ast[1])
+            : typeof ast === "number" && Number.isSafeInteger(ast)
+              ? Math.abs(ast)
+              : 0;
+    let [numerator, denominator] = [whole(exponent[1]), whole(exponent[2])];
+    if (exponent[0] !== "/" || !numerator || !denominator) {
+        return null;
+    }
+    while (numerator % 2 === 0 && denominator % 2 === 0) {
+        numerator /= 2;
+        denominator /= 2;
+    }
+    if (denominator % 2 === 0 || numerator % denominator === 0) {
+        return null;
+    }
+    return numerator % 2 === 0 ? "even" : "odd";
+}
+
+/**
+ * `base` to the power `exponent`. Python's `**` is right-associative and
+ * binds tighter than a leading minus, so any base and exponent that is not
+ * atomic is in parentheses.
+ *
+ * Python takes a negative number to a fraction to be a complex number, so the
+ * real odd root is written with the size and the sign apart.
+ */
+function emitPower(
+    base: Emitted,
+    exponent: unknown,
+    allowedSymbols: ReadonlySet<string> | undefined,
+): Emitted {
+    const power = wrap(emit(exponent, allowedSymbols), PREC_ATOM);
+    const numerator = oddRootNumerator(exponent);
+    // A number written without a sign is not negative.
+    if (numerator !== null && !/^[\d.]+$/.test(base.text)) {
+        const size = `abs(${base.text})^${power}`;
+        if (numerator === "even") {
+            return { text: size, prec: PREC_POWER };
+        }
+        const text = `copysign(${size}, ${base.text})`;
+        if (text.length > MAX_DUPLICATING_EXPRESSION_LENGTH) {
+            throw new UnsupportedFormulaError("^");
+        }
+        return { text, prec: PREC_ATOM };
+    }
+    return {
+        text: `${wrap(base, PREC_ATOM)}^${power}`,
+        prec: PREC_POWER,
+    };
+}
+
 function emitApply(
     fn: unknown,
     arg: unknown,
@@ -325,11 +398,7 @@ function emitApply(
             return emitApply(INVERSE_FUNCTIONS[name], arg, allowedSymbols);
         }
         const base = emitApply(name, arg, allowedSymbols);
-        const power = emit(exponent, allowedSymbols);
-        return {
-            text: `${wrap(base, PREC_ATOM)}^${wrap(power, PREC_ATOM)}`,
-            prec: PREC_POWER,
-        };
+        return emitPower(base, exponent, allowedSymbols);
     }
 
     // `log_b(x)` arrives as apply(["_", "log", b], x).
@@ -424,10 +493,7 @@ function emit(
             return { text: name, prec: PREC_ATOM };
         }
         const identifier = pythonIdentifier(name);
-        if (
-            PYTHON_KEYWORDS.has(name) ||
-            (allowedSymbols && !allowedSymbols.has(identifier))
-        ) {
+        if (allowedSymbols && !allowedSymbols.has(identifier)) {
             throw new UnsupportedFormulaError(name);
         }
         return { text: identifier, prec: PREC_ATOM };
@@ -489,14 +555,11 @@ function emit(
             if (operands.length !== 2) {
                 throw new UnsupportedFormulaError("^");
             }
-            // Python's `**` is right-associative and binds tighter than a
-            // leading minus, so parenthesize any non-atomic base and exponent.
-            const base = emit(operands[0], allowedSymbols);
-            const exponent = emit(operands[1], allowedSymbols);
-            return {
-                text: `${wrap(base, PREC_ATOM)}^${wrap(exponent, PREC_ATOM)}`,
-                prec: PREC_POWER,
-            };
+            return emitPower(
+                emit(operands[0], allowedSymbols),
+                operands[1],
+                allowedSymbols,
+            );
         }
         case "apply": {
             if (operands.length !== 2) {
@@ -545,10 +608,46 @@ export function astToPythonExpression(
  */
 export function astToVariableName(ast: unknown): string | null {
     const name = symbolName(ast);
-    if (name === null || PYTHON_KEYWORDS.has(name)) {
-        return null;
+    return name === null ? null : pythonIdentifier(name);
+}
+
+/**
+ * Whether a formula has no value whatever its variables are, for a symbol in
+ * it that is none of `allowedSymbols` (as `astToVariableName` writes them) and
+ * no constant, or for a blank. No graph draws such a formula, so it isn't
+ * PreFigure that can't evaluate it, and there is no warning to give (#5700).
+ *
+ * The name of an applied function is not such a symbol: one PreFigure
+ * doesn't have, such as `sign`, may have a value. Nor is `i`, the imaginary
+ * unit.
+ */
+export function hasUnknownSymbol(
+    ast: unknown,
+    allowedSymbols: ReadonlySet<string>,
+): boolean {
+    if (ast === "\uff3f") {
+        return true;
     }
-    return pythonIdentifier(name);
+    const name = symbolName(ast);
+    if (name !== null) {
+        return (
+            !PYTHON_CONSTANTS.has(name) &&
+            name !== "i" &&
+            !allowedSymbols.has(pythonIdentifier(name))
+        );
+    }
+    if (!Array.isArray(ast)) {
+        return false;
+    }
+    let operands = ast.slice(1);
+    if (ast[0] === "apply") {
+        // `sin^2(x)` and `log_b(x)` have an operand beside the name.
+        const [fn, ...args] = operands;
+        operands = Array.isArray(fn) ? [...fn.slice(2), ...args] : args;
+    }
+    return operands.some((operand) =>
+        hasUnknownSymbol(operand, allowedSymbols),
+    );
 }
 
 function escapeRegex(value: string): string {
@@ -628,6 +727,43 @@ export function rewriteExpressionVariables({
     );
 }
 
+/** The variable of a formula definition, and every symbol it may use. */
+function definitionSymbols(
+    definition: CurveFunctionDefinition,
+    fallbackVariableName: string,
+): { variableName: string; allowedSymbols: Set<string> } {
+    const variables = Array.isArray(definition.variables)
+        ? definition.variables
+        : [];
+    const variableNames = variables.map(astToVariableName);
+    const variableName = variableNames[0] || fallbackVariableName;
+    return {
+        variableName,
+        allowedSymbols: new Set([
+            variableName,
+            ...variableNames.filter((name): name is string => name !== null),
+        ]),
+    };
+}
+
+/**
+ * Whether a definition is a formula with no value (`hasUnknownSymbol`), which
+ * no graph draws. Takes what `parseFormulaDefinition` does.
+ */
+export function formulaHasNoValue(
+    definition: unknown,
+    fallbackVariableName: string,
+): boolean {
+    const def = definition as CurveFunctionDefinition | null | undefined;
+    return (
+        def?.functionType === "formula" &&
+        hasUnknownSymbol(
+            def.formula,
+            definitionSymbols(def, fallbackVariableName).allowedSymbols,
+        )
+    );
+}
+
 /**
  * Parse a simple formula-based curve function definition.
  * Extracts the expression and variable name; returns null if the value is
@@ -660,13 +796,10 @@ export function parseFormulaDefinition(
         return null;
     }
 
-    const variables = Array.isArray(def.variables) ? def.variables : [];
-    const variableNames = variables.map(astToVariableName);
-    const variableName = variableNames[0] || fallbackVariableName;
-    const allowedSymbols = new Set([
-        variableName,
-        ...variableNames.filter((name): name is string => name !== null),
-    ]);
+    const { variableName, allowedSymbols } = definitionSymbols(
+        def,
+        fallbackVariableName,
+    );
 
     const result = astToPythonExpression(def.formula, allowedSymbols);
     if (result.unsupportedFeature !== undefined) {

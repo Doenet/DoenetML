@@ -1,5 +1,5 @@
-//! A setting written as a reference to a point is an error at its
-//! attribute, also where another attribute's reference in error boxes the
+//! A setting written as a reference to a point is a type mix, an error at
+//! the reference (VALUES-1.4, #3311), also where another attribute's reference in error boxes the
 //! tag (DIAGNOSTICS-2.8, #3072).
 
 use cells_core::testing::test_utils::load;
@@ -17,5 +17,5 @@ fn a_grid_of_a_point_is_reported_beside_the_error_that_boxes_the_graph() {
         .map(|d| d.code)
         .collect();
     codes.sort();
-    assert_eq!(codes, ["doenet-e0094", "doenet-w0106"]);
+    assert_eq!(codes, ["doenet-e0094", "doenet-w0203"]);
 }

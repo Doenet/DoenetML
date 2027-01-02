@@ -166,6 +166,154 @@ describe("graphToPrefigure on the cells view", () => {
         );
     });
 
+    // PreFigure leaves out grid lines and functions' graphs on an axis that
+    // goes down (#5649).
+    it("draws a function and a grid between reversed bounds", () => {
+        const drawing = (graph: Record<string, unknown>) => {
+            const f = el("polyline", {
+                componentType: "curve",
+                curveType: "function",
+                numericalVertices: [],
+                selectedStyle: STYLE,
+                fDefinitions: [
+                    {
+                        functionType: "formula",
+                        formula: ["^", "x", 2],
+                        variables: ["x"],
+                        domain: [
+                            [
+                                "interval",
+                                ["tuple", -1, 50],
+                                ["tuple", false, false],
+                            ],
+                        ],
+                    },
+                ],
+            });
+            return graphToPrefigure(viewOf([f], graph)).xml;
+        };
+        const across = drawing({ xMin: 8, xMax: -2, grid: [3, 5] });
+        expect(across).toContain(
+            '<coordinates bbox="(-8,-10,2,10)"><grid spacings="((-6,3,0),(-10,5,10))" /></coordinates>',
+        );
+        expect(across).toMatch(/<graph [^>]*=x\^2" domain="\(-1,9\)"/);
+        const up = drawing({ yMin: 10, yMax: -4, grid: "medium" });
+        expect(up).toContain(
+            '<coordinates bbox="(-10,-10,10,4)"><grid /></coordinates>',
+        );
+        expect(up).toMatch(
+            /<coordinates bbox="\(-10,-10,10,4\)"><graph [^>]*=-\(x\^2\)" domain="\(-1,12\)"[^>]*><\/coordinates>/,
+        );
+    });
+
+    it("draws a text whose anchor is two numbers, or none sent (#5644)", () => {
+        const anchorsDrawn = (numericalAnchor?: unknown) =>
+            graphToPrefigure(
+                viewOf([el("text", { value: "T", numericalAnchor })]),
+            ).xml.match(/ anchor="[^"]*"/g);
+        expect(anchorsDrawn([1, 2])).toEqual([' anchor="(1,2)"']);
+        expect(anchorsDrawn()).toEqual([' anchor="(0,0)"']);
+        expect(anchorsDrawn([null, 2])).toBeNull();
+        expect(anchorsDrawn([null, null])).toBeNull();
+    });
+
+    it("draws a boolean as its word, and an operator's math", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("boolean", { value: true }),
+                el("isBetween", { value: false }),
+                el("substitute", { latex: "y+1", numericalAnchor: [1, 2] }),
+                el("indexOf", { latex: "2", numericalAnchor: [3, 4] }),
+            ]),
+        );
+        expect(
+            [...xml.matchAll(/ anchor="([^"]*)"[^>]*>(.*?)<\/label>/g)].map(
+                ([, at, drawn]) => [at, drawn],
+            ),
+        ).toEqual([
+            ["(0,0)", "true"],
+            ["(0,0)", "false"],
+            ["(1,2)", "<m>y+1</m>"],
+            ["(3,4)", "<m>2</m>"],
+        ]);
+        expect(warnings).toEqual([]);
+    });
+
+    /** The axes of a graph, and the numbers on each. */
+    const axesOf = (graph: Record<string, unknown>) => {
+        const { xml } = graphToPrefigure(viewOf([], graph));
+        const numbers = (axis: string) =>
+            [
+                ...xml.matchAll(
+                    new RegExp(
+                        `axis="${axis}" location="([^"]*)"[^>]*><m>\\\\text\\{([^}]*)\\}</m>`,
+                        "g",
+                    ),
+                ),
+            ].map(([, at, text]) => [at, text]);
+        return {
+            axes: xml.match(
+                /<coordinates [^>]* destination[^>]*><axes [^>]*>|<axes [^>]*>/g,
+            ),
+            across: numbers("horizontal"),
+            up: numbers("vertical"),
+        };
+    };
+
+    it("draws half of an axis, with its numbers", () => {
+        const box = (ends: string) => `bbox="${ends}" destination="${ends}"`;
+        expect(
+            axesOf({
+                xAxisPortion: "positiveOnly",
+                yAxisPortion: "negativeOnly",
+                xMax: 16000,
+            }),
+        ).toEqual({
+            axes: [
+                `<coordinates ${box("(0,-10,16000,10)")}><axes axes="horizontal" decorations="no" />`,
+                `<coordinates ${box("(-10,-10,16000,0)")}><axes axes="vertical" decorations="no" />`,
+            ],
+            across: [
+                ["5000", "5,000"],
+                ["10000", "10,000"],
+                ["15000", "15,000"],
+            ],
+            up: [["-5", "-5"]],
+        });
+        // The other axis off, 0 is on it; the half out of the graph isn't
+        // drawn; a half that is all of the axis in the graph is drawn whole.
+        expect(
+            axesOf({ xAxisPortion: "negativeOnly", displayYAxis: false })
+                .across,
+        ).toEqual([
+            ["-5", "-5"],
+            ["0", "0"],
+        ]);
+        expect(
+            axesOf({
+                xMin: 2,
+                xAxisPortion: "negativeOnly",
+                yMin: 0,
+                yAxisPortion: "positiveOnly",
+            }),
+        ).toEqual({ axes: ['<axes axes="vertical" />'], across: [], up: [] });
+    });
+
+    it("numbers a reversed axis, as PreFigure doesn't (#5649)", () => {
+        expect(axesOf({ xMin: 8, xMax: -6 })).toEqual({
+            axes: ['<axes axes="all" />'],
+            across: [
+                ["-5", "-5"],
+                ["5", "5"],
+            ],
+            up: [],
+        });
+        // Bounds too large and close for a step between them to be a number.
+        expect(
+            axesOf({ xMin: 1.0000000000000002e300, xMax: 1e300 }).across.length,
+        ).toBeLessThan(21);
+    });
+
     it("draws a spline from its through points and control points", () => {
         const { xml } = graphToPrefigure(
             viewOf([
@@ -193,6 +341,55 @@ describe("graphToPrefigure on the cells view", () => {
             ]),
         );
         expect(xml).toContain("<parametric-curve");
+    });
+
+    it("draws a spline on past the ends its range is past", () => {
+        // `y = x - x^2/3` between its points, a parabola it stays on.
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "curve",
+                    curveType: "bezier",
+                    parMin: -1,
+                    parMax: 2,
+                    selectedStyle: STYLE,
+                    numericalThroughPoints: [
+                        [0, 0],
+                        [3, 0],
+                    ],
+                    numericalControlPoints: [
+                        [
+                            [-1, -1],
+                            [1, 1],
+                        ],
+                        [
+                            [2, 1],
+                            [4, -1],
+                        ],
+                    ],
+                }),
+            ]),
+        );
+        // Each end's `x = x0 + speed s` and `y = y0 + slope s + bend s^2`,
+        // for `s` past the end.
+        const quadratic =
+            /=\(\(([^+]+)\+\(([^)]+)\)\*\S+?\+\(0\)\*\S+?\^2\),\(([^+]+)\+\(([^)]+)\)\*\S+?\+\(([^)]+)\)\*\S+?\^2\)\)" domain="([^"]+)"/g;
+        const ends = [...xml.matchAll(quadratic)].map((m) => ({
+            coeffs: m.slice(1, 6).map(Number),
+            domain: m[6],
+        }));
+        expect(ends.map((e) => e.domain)).toEqual(["(-1,0)", "(1,2)"]);
+        for (const [{ coeffs }, past] of [
+            [ends[0], -1],
+            [ends[1], 1],
+        ] as const) {
+            const [x0, speed, y0, slope, bend] = coeffs;
+            const x = x0 + speed * past;
+            const y = y0 + slope * past + bend;
+            expect(y).toBeCloseTo(x - x ** 2 / 3);
+            // Out of the graph, 20 tall, by the end of its range.
+            expect(Math.abs(y - y0)).toBeGreaterThan(20);
+        }
     });
 
     it("reports a graphical type it does not draw, and leaves out what is not graphical", () => {

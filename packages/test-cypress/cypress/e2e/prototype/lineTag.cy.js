@@ -24,7 +24,7 @@ describe("Prototype Line Tag Tests", { tags: ["@group3"] }, function () {
     <p><math extend="$l.equation" name="le" /></p>
     `;
 
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
 
         cy.window().then(async (win) => {
             win.postMessage(

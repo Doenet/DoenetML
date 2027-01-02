@@ -526,17 +526,6 @@ expect:
         - { name: k, shows: '\operatorname{max}(3, 17, 1)|\operatorname{min}(3, 17, 1)|\operatorname{mean}(3, 17, 1)|\operatorname{median}(3, 17, 1)|\operatorname{sum}(3, 17, 1)|\operatorname{prod}(3, 17, 1)|\operatorname{variance}(3, 17, 1)|\operatorname{std}(13, 25, 1)|\operatorname{count}(3, 17, 1)|\operatorname{mod}(17, 3)' }
         - { name: s, shows: "17|1|7|3|21|51|76|12|3|2" }
         - { name: c, shows: '\operatorname{max}(x, 3)|\operatorname{min}(x, 3)|7|3' }
-expectedFailures:
-    cells:
-        ref: "#5950"
-        reason: "each name is a symbol times what is in the parentheses, and `\\max` and `\\min` are blanks with a warning"
-        fails:
-            - 'after the load: s shows'
-            - 'after the load: c shows'
-            - 'after the load: unexpected warning cells-bad-math at "<math format=\"latex\">\\max(x,3)</math>"'
-            - 'after the load: unexpected warning cells-bad-math at "<math format=\"latex\">\\min(x,3)</math>"'
-            - 'after the load: unexpected warning cells-bad-math at "<math format=\"latex\" simplify>\\max(7,3)</math>"'
-            - 'after the load: unexpected warning cells-bad-math at "<math format=\"latex\" simplify>\\min(7,3)</math>"'
 ```
 
 ```yaml case
@@ -1813,11 +1802,6 @@ expectedFailures:
             - 'after the load: no warning at "<math>x-</math>"'
             - 'after the load: no warning at "<math>2x+</math>"'
             - 'after the load: no warning at "<math>x+y+</math>"'
-    cells:
-        ref: "#3490"
-        reason: "x+ is read as one symbol, \\operatorname{x+}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2161,19 +2145,6 @@ steps:
     - { do: typeMath, name: i5, value: "y", expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 8)^{T}|\langle y, 6 \rangle|\begin{bmatrix} 5 \ z \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 7 & 4 \end{bmatrix}' }] } }
     - { do: typeMath, name: i4, value: "6", expect: {} }
     - { do: drag, name: d, part: head, to: [7, 8], expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 8)^{T}|\langle y, 6 \rangle|\begin{bmatrix} 7 \ 8 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 7 & 4 \end{bmatrix}' }] } }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a vector made from a math's vector is an error"
-        fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 5 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 6 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - "after step 7 (drag): Error: a <_error> has no part head to drag"
 ```
 
 ```yaml case

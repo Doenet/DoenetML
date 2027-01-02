@@ -250,14 +250,6 @@ doenetML: |
     <p name="q"><math><conditionalContent><case condition="$n > 1"><conditionalContent><case condition="$n = 5">20</case><else>10</else></conditionalContent></case><else>30</else></conditionalContent></math></p>
 expect:
     showsOf: [{ name: p, shows: "25 - 1" }, { name: q, shows: "20" }]
-expectedFailures:
-    cells:
-        ref: "#5626"
-        reason: "the math is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>'
 ```
 
 ## Extends

@@ -2893,12 +2893,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'no error at "$v.head[3]"'
-    cells:
-        ref: "#5333"
-        reason: "a blank, with no diagnostic"
-        fails:
-            - "after the load: q shows"
-            - 'no error at "$v.head[3]"'
 ```
 
 ```yaml case

@@ -483,6 +483,9 @@ impl<'a> Remap<'a> {
         for p in plan.piece_of_mut().iter_mut().flatten() {
             *p = self.reference(ar, *p);
         }
+        for p in plan.more_from_mut() {
+            *p = self.reference(ar, *p);
+        }
         for (_, p) in &mut plan.links {
             *p = self.reference(ar, *p);
         }
@@ -492,7 +495,7 @@ impl<'a> Remap<'a> {
                 EntryOf::Elem(x) => self.elem(ar, x).map(|y| (k, EntryOf::Elem(y))),
                 EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
                 EntryOf::HiddenWith(p) => Some((k, EntryOf::HiddenWith(self.reference(ar, p)))),
-                EntryOf::MayBeNone => Some((k, EntryOf::MayBeNone)),
+                EntryOf::MayBeNone | EntryOf::Constrained(_) => Some((k, x)),
                 EntryOf::Piece(p) => Some((k, EntryOf::Piece(self.reference(ar, p)))),
                 EntryOf::Operand(p) => Some((k, EntryOf::Operand(self.reference(ar, p)))),
             })
@@ -793,6 +796,13 @@ impl Planning<'_> {
         {
             remap.graph = Some((from, to));
         }
+        // What a module's attribute gives names what it names where the
+        // attribute is written, in the clone's template.
+        if let Some(g) = self.given_here.filter(|g| g.pasted) {
+            for &n in self.rd.dast.attr_children(g.attr) {
+                super::ctx::nodes_under(self.rd.dast, n, &mut remap.own);
+            }
+        }
         // `w` and what is under it: the rows `w`'s planning may write.
         let mut under = vec![w];
         let mut i = 0;
@@ -822,21 +832,32 @@ impl Planning<'_> {
             original: (wt, w),
             clone: (t, ne),
             refs: Vec::new(),
+            math: None,
         });
-        let mut r = self.plan_elem_body(wt, w);
+        let mut r = self.math_as_placed((wt, w), (t, ne)).and_then(|math| {
+            if let Some(placing) = &mut self.placing {
+                placing.math = math;
+            }
+            self.plan_elem_body(wt, w)
+        });
         // Its `initialValue` read once, as the original's (#3244).
         if r.is_ok() {
             self.seed_initial_value(wt, w);
         }
         // An owned element its owner leaves to plan itself (a bare
         // `<when>` in an answer, read as a boolean, #4591) is planned
-        // here too, so its clone has a plan.
+        // here too, so its clone has a plan. Not one whose clone has its
+        // own already: the award of an answer deeper in `w`, which the
+        // answer's clone planned.
         for &x in &under[1..] {
             let row = self.rd.own_row(wt, x);
             if r.is_ok()
                 && row.node != NodeId::NONE
                 && row.planned_as.def().flags.owned
                 && self.tables[wt.index()].plans[x.index()].props.is_empty()
+                && remap
+                    .elem(&mut self.ar, x)
+                    .is_none_or(|y| self.tables[t.index()].plans[y.index()].props.is_empty())
             {
                 r = self.plan_elem_body(wt, x);
             }
@@ -897,7 +918,9 @@ impl Planning<'_> {
             if plan.extend.is_none() {
                 plan.extend = self.rd.own_row(t, to).extend;
             }
-            if self.rd.own_row(t, to).copy == CopyKind::CopyWithState {
+            if self.rd.own_row(t, to).copy == CopyKind::CopyWithState
+                && !self.given_here.is_some_and(|g| g.pasted)
+            {
                 self.seed_from_source(t, to, &mut plan);
             }
             self.tables[t.index()].plans[to.index()] = plan;

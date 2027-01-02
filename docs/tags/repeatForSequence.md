@@ -279,8 +279,8 @@ expectedFailures:
             - 'no info at "from=\"$s\""'
             - "after step 3 (typeMath): q[1].mi shows"
     cells:
-        ref: "#5239, #3798"
-        reason: "the value written comes back, and no info at load where a reader could cause it"
+        ref: "#5239"
+        reason: "the value written comes back"
         fails:
             - "after step 3 (typeMath): q[1].mi shows"
 ```

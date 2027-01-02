@@ -733,12 +733,10 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: 'q, z, 7|x, \sin(t)|q^{2}' }, { name: q, shows: "9, 2" }] } }
 expectedFailures:
     cells:
-        ref: "#5863, #4378"
-        reason: "an entry of a sequence of letters or maths, or of one whose container writes fixed, takes no change; a math or a number after an index is refused"
+        ref: "#5863"
+        reason: "an entry of a sequence of letters or maths, or of one whose container writes fixed, takes no change"
         fails:
             - 'unexpected warning cells-request-lands-nowhere at "<textInput name=\"i1\" bindValueTo=\"$l[1]\"/>"'
-            - 'unexpected error cells-path-too-deep at "$l[2].math"'
-            - 'unexpected error cells-path-too-deep at "$l[3].number"'
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i4\" bindValueTo=\"$m[2]\"/>"'
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i6\" bindValueTo=\"$g[1]\"/>"'
             - "after step 1 (typeText): p shows"

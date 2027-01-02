@@ -1,9 +1,10 @@
 a polyline holds the vertices given, and its length is its edges': cells 30 · essential 10 · constant 18 · instrs 1 · components 3
 vertices that are points move the points: cells 34 · essential 10 · constant 22 · instrs 1 · components 5
 over a repeat's points: one vertex per iteration, rebuilt with the count (ADR 0075): cells 39 · essential 8 · constant 27 · instrs 2 · components 22
-points beside a repeat's are vertices before and after its, each written by a request (#4852, ADR 0075): cells 167 · essential 15 · constant 66 · instrs 84 · components 19
-a vertex beside a repeat's that reads its count refuses a request on that coordinate of every vertex (#4852): cells 102 · essential 10 · constant 47 · instrs 43 · components 13
+points beside a repeat's are vertices before and after its, each written by a request (#4852, ADR 0075): cells 159 · essential 15 · constant 66 · instrs 76 · components 19
+a repeat of several points an iteration gives each as a vertex, in order, alone or beside others (#4852, ADR 0075): cells 471 · essential 25 · constant 190 · instrs 252 · components 56
+a vertex beside a repeat's that reads its count changes it, and a vertex that can't move stays (#4852): cells 98 · essential 10 · constant 47 · instrs 39 · components 13
 an extend of one, and a clone in a copied graph, follow it (ADR 0075): cells 42 · essential 11 · constant 27 · instrs 2 · components 25
-a repeat of anything but one point per iteration is no structural sequence of points: cells 33 · essential 10 · constant 21 · instrs 2 · components 10
+a repeat of anything but points is no structural sequence of points: cells 39 · essential 14 · constant 21 · instrs 4 · components 10
 vertices of vector arithmetic; a whole drag one shift cannot make is dropped: cells 32 · essential 8 · constant 20 · instrs 3 · components 4
 a whole drag moves every vertex: cells 30 · essential 10 · constant 18 · instrs 1 · components 3

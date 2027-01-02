@@ -20,7 +20,6 @@ fn shown(tag: &str) -> (String, Vec<String>) {
 fn several_points_are_not_one_value() {
     for tag in [
         "<point>$f.maxima</point>",
-        r#"<point coords="$f.maxima"/>"#,
         "<vector>$f.maxima</vector>",
         "<math>$f.maxima</math>",
         "<number>$f.extrema</number>",
@@ -31,6 +30,12 @@ fn several_points_are_not_one_value() {
         assert_eq!(text, "＿", "{tag}");
         assert_eq!(codes, ["doenet-w0203"], "{tag}");
     }
+    // An attribute that holds them is as not written (LISTS-1.3, #3311).
+    let (text, codes) = shown(r#"<point coords="$f.maxima"/>"#);
+    assert_eq!(
+        (text.as_str(), codes),
+        ("(0, 0)", vec!["doenet-w0203".to_string()])
+    );
     let (_, codes) = shown(r#"<point extend="$f.maxima"/>"#);
     assert_eq!(codes, ["doenet-e0064"]);
 }

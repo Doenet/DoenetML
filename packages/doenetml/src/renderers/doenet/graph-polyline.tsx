@@ -6,6 +6,7 @@ import { useAppSelector } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import {
     finite,
+    gestureArgs,
     isPoints,
     onClick,
     refresh,
@@ -169,22 +170,22 @@ function Curve({
             if (nThrough > 0) curve.on("down", () => press());
             sendFocused(
                 [curve],
-                (action) => {
-                    if (!latest.current.fixed) send(action);
+                (action, args) => {
+                    if (!latest.current.fixed) send(action, args);
                 },
                 "curveFocused",
             );
             // A click of a curve not fixed switches it, where it is
             // switchable, then sends `curveClicked` (#3346), as
             // DoenetViewer's.
-            onClick(curve, () => {
+            onClick(curve, (e) => {
                 if (latest.current.fixed) {
                     return;
                 }
                 if (latest.current.switchable) {
                     send("switchCurve");
                 }
-                send("curveClicked");
+                send("curveClicked", gestureArgs(e));
             });
             const handles = Array.from({ length: nThrough }, (_, i) => {
                 const handle: JSG.Point = board.create(

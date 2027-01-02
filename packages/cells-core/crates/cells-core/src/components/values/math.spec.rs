@@ -111,7 +111,7 @@ spec! {
     case "text that does not parse is a warning and a blank (DIAGNOSTICS-2.2); a missing operand is a blank, with a warning" {
         doenet r#"<math name="m">(1 + 2</math><math name="b">3 +</math><boolean name="k">isblank($m)</boolean>"#;
         diagnostics["cells-bad-math", "cells-missing-operand"]
-        expect { "b.expr" = "3+", "k.value" = 1 }
+        expect { "b.expr" = "3 + ＿", "k.value" = 1 }
     }
 
     case "a relation or a connective over references is held as written" {
@@ -666,6 +666,13 @@ spec! {
                   <text name="t">$v.vector|$w.vector|$c.vector|$v.vector[2]|$v.y|$m.assumptions|[$n.assumptions]|$m.functionSymbols|$n.functionSymbols</text>"#;
         expect { "t.value" = "(1, 2, 3)|(1, 2)|(4, 5)|2|2|x > 0|[＿]|h, k|f, g", "g.value" = "true false" }
         diagnostics []
+    }
+
+    // A text that is a math's vector alone is that tuple as the math shows
+    // it (#3444).
+    case "a math's vector as the whole of a text" {
+        doenet r#"<math name="m" displayDigits="2">(3.14159,4)</math><text name="t">$m.vector</text>"#;
+        expect { "t.value" = "(3.1, 4)" }
     }
 
     // Where a type drawn at its anchor is, a point, on each such type

@@ -309,6 +309,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut live = None;
     let mut unread = None;
     let mut at_times = Vec::new();
+    // Whether a tag it can't use has its warning, the one for what it then
+    // lacks (DIAGNOSTICS-2.4).
+    let mut told = false;
     for object in objects {
         let (r, within, ty) = match object {
             Object::One { r, within, ty } => (r, within, ty),
@@ -347,6 +350,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // Another tag does nothing, a warning at it or at the
             // reference to it (DIAGNOSTICS-2.1).
             Err(what) => {
+                told = true;
                 let at = ctx.piece_written(within.unwrap_or(r)).map(|w| w.0);
                 let message = format!(
                     "Invalid children for `<intersection>`: Found invalid children: {what}"
@@ -406,6 +410,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // Fewer than two items: no intersection, as in the current core.
     let Ok([(a, ca), (b, cb)]) = <[_; 2]>::try_from(figures) else {
+        if live.is_none() && !told {
+            ctx.warn_content_needed(
+                "twoObjects",
+                "`<intersection>` is of two objects, and this one has fewer, so it has no points. Write or refer to two in it.",
+            );
+        }
         return Ok(none(author_hide));
     };
     let op = VecOp::Intersect { a, b };

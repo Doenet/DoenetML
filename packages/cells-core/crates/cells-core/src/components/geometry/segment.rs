@@ -377,8 +377,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
     }
     let (num_dimensions, in_space) = super::polygon::Space::wires(space);
+    let own_draggable = ctx.draggable(attrs.draggable)?;
     let [draggable, endpoints_draggable] = super::drag::flags(
-        ctx.draggable(attrs.draggable)?,
+        ctx,
+        own_draggable,
         attr::draggable,
         attrs.endpointsDraggable,
         attr::endpointsDraggable,

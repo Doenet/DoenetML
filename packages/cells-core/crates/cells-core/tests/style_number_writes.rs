@@ -104,6 +104,24 @@ fn a_write_to_a_container_stays_in_it() {
     assert_eq!(after(source, "g", &["g", "p", "q"]), [2.0, 2.0, 1.0]);
 }
 
+/// A 0 written on a graphical object is no style of it (INHERITANCE-1.5):
+/// it is read, and changed, as if it wrote none.
+#[test]
+fn a_zero_on_a_graphical_object_is_as_none_written() {
+    let source = "<graph styleNumber=\"5\"><point name=\"p\" styleNumber=\"0\"/></graph><graph styleNumber=\"3\"><point name=\"q\" extend=\"$p\"/></graph>";
+    assert_eq!(
+        load(source)
+            .unwrap()
+            .style_number(load(source).unwrap().resolve_path("q").unwrap())
+            .0,
+        3.0
+    );
+    assert_eq!(
+        after(source, "p", &["p", "q"]),
+        after(&source.replace(" styleNumber=\"0\"", ""), "p", &["p", "q"])
+    );
+}
+
 #[test]
 fn each_iteration_has_its_own() {
     let source = r#"<graph><repeat name="r" for="1 2" valueName="k"><point name="c" styleNumber="3">($k,1)</point></repeat></graph>

@@ -15,7 +15,9 @@ use crate::compile::*;
 impl SourceReader<'_> {
     /// How many entries element `e` of template `t` is written with: a
     /// `<math>` whose own text is a parenthesized tuple has its entries,
-    /// one whose own text has no brackets or top-level commas none. `None`
+    /// one whose own text has no brackets or top-level commas none, and one
+    /// of a reference alone those of what it names, where that is written
+    /// so ([`Self::entries_of_named`]). `None`
     /// for an element not written with its entries: one with no text of its
     /// own or its referent's, a reference in its text, a bracketed value,
     /// any other type.
@@ -38,6 +40,17 @@ impl SourceReader<'_> {
         e: ElemId,
         path: &[usize],
     ) -> Option<usize> {
+        self.entries_followed(ar, t, e, path, 0)
+    }
+
+    fn entries_followed(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        path: &[usize],
+        depth: usize,
+    ) -> Option<usize> {
         let (t, e) = self.written_as(ar, t, e);
         let el = self.elem(t, e);
         if el.node != NodeId::NONE && el.component_type.tag() == "matrix" {
@@ -52,7 +65,57 @@ impl SourceReader<'_> {
         if let Some(n) = self.written_latex_matrix_entries(el.node, path) {
             return Some(n);
         }
-        let mt = self.math_text(self.dast.children(el.node)).ok()?;
+        let children = self.dast.children(el.node);
+        if let &[m] = children
+            && self.dast.is_macro(m)
+        {
+            return self.entries_of_named(ar, t, e, m, path, depth);
+        }
+        self.entries_in_text(children, path)
+    }
+
+    /// [`Self::written_entries_at`] of math `e` of template `t` made of
+    /// reference `m` alone, by what that names: a math as it is written, a
+    /// `<text>` as its text is as math, and one number none, a `<number>`
+    /// or a coordinate of a point written with its own (#5378).
+    fn entries_of_named(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        m: NodeId,
+        path: &[usize],
+        depth: usize,
+    ) -> Option<usize> {
+        let d = self.dast;
+        if depth > 64 || d.macro_has_index(m) {
+            return None;
+        }
+        let (of, (rt, r)) = self.source_named(t, self.elem(t, e).name_scope, m)?;
+        if d.copy_kind(of).is_some() {
+            return None;
+        }
+        match (d.str(of), d.macro_path(m)) {
+            ("math", [_]) => self.entries_followed(ar, rt, r, path, depth + 1),
+            ("number", [_]) => path.is_empty().then_some(0),
+            ("text", [_]) => self.entries_in_text(d.children(of), path),
+            ("point", &[_, prop]) if matches!(d.strings.get(prop), "x" | "y") => {
+                let numbers = |&n: &NodeId| {
+                    d.kind(n) == NodeKind::Text && !d.str(n).contains(char::is_alphabetic)
+                };
+                (path.is_empty()
+                    && d.children(of).iter().all(numbers)
+                    && self.written_dims(rt, r) == Some(2))
+                .then_some(0)
+            }
+            _ => None,
+        }
+    }
+
+    /// [`Self::written_entries_at`] of the math text `nodes`; none with a
+    /// reference in it.
+    fn entries_in_text(&self, nodes: &[NodeId], path: &[usize]) -> Option<usize> {
+        let mt = self.math_text(nodes).ok()?;
         if !mt.macros.is_empty() {
             return None;
         }
@@ -257,6 +320,12 @@ impl SourceReader<'_> {
     /// `<repeatForSequence>`) when its parameters are written literally,
     /// as numbers or, of letters, as letters, and it excludes none; None otherwise.
     pub(in crate::compile) fn literal_sequence_count(&self, row: &Elem) -> Option<f64> {
+        self.literal_sequence_run(row).map(|(_, _, n)| n)
+    }
+
+    /// Its first value, its step and how many it has, where
+    /// [`Self::literal_sequence_count`] is known: of letters, their numbers.
+    pub(in crate::compile) fn literal_sequence_run(&self, row: &Elem) -> Option<(f64, f64, f64)> {
         let d = self.dast;
         let letters = d
             .attr_peek(row.attr_node(d, "type"), "type")
@@ -285,13 +354,12 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let (_, _, n) = crate::program::sequence_parameters(
+        crate::program::sequence_parameters(
             number("from")?,
             number("to")?,
             number("step")?,
             number("length")?,
-        )?;
-        Some(n)
+        )
     }
 
     /// The first number of the sequence that element `e` of template `t`,

@@ -201,4 +201,20 @@ spec! {
         request { "n.value" = 200 }
         expect { "p.numVertices" = 100 }
     }
+
+    // A size by its other name (`radius`) written empty is read as not
+    // written (DIAGNOSTICS-2.8, #4169).
+    case "an empty radius gives way to the area" {
+        doenet r#"<graph><regularPolygon name="p" numVertices="4" radius="" area="8"/></graph>"#;
+        diagnostics["doenet-e0072"]
+        expect { "p[1].coords" = (2, 0) }
+    }
+
+    // A number is no center: an error at it, and the polygon is made
+    // (#4070).
+    case "a number for the center" {
+        doenet r#"<graph><regularPolygon name="p" numVertices="4" center="3"/></graph><text name="t">$p.numVertices</text>"#;
+        diagnostics["cells-bad-math"]
+        expect { "t.value" = "4" }
+    }
 }

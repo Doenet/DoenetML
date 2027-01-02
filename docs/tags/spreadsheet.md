@@ -808,12 +808,6 @@ expectedFailures:
             - 'after the load: no error at "width=\"-5px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-10%\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-5px\""'
-    cells:
-        ref: "#5092"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "width=\"-10%\""'
-            - 'after the load: no error at "width=\"-5px\""'
 ```
 
 ### spreadsheet.cell-block: a `<cellBlock>` places its cells, rows and columns from its own corner

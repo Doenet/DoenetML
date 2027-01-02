@@ -2,17 +2,21 @@
 
 use super::combinations::{self, ComboEntry};
 use super::select_prime_numbers::order;
-use super::select_random_numbers::{draw_count, picks, plan_draws_avoiding, plan_draws_with};
+use super::select_random_numbers::{
+    Decides, draw_count, picks, plan_draws_avoiding, plan_draws_with,
+};
 use crate::compile::api::*;
 use crate::compile::ir::Sel;
 use crate::components::define::*;
+use crate::components::values::structural_sequence::MAX_LETTERS;
 use crate::components::values::typed_sequence::{
     SeqKind, TypedParams, choose, letter_run, letters_to_number, math_port, math_values_probed,
 };
 use crate::error::{Error, Result};
 use crate::limits::{MAX_WIDE_VEC_IN, byte};
 use crate::program::{
-    Avoid, Dist, Order, VecOp, sequence_count, sequence_index, sequence_parameters,
+    Avoid, Dist, Order, Post, SymKind, VecOp, WHOLE_STEPS, run_values, sequence_count,
+    sequence_index, sequence_parameters,
 };
 
 component! {
@@ -68,8 +72,8 @@ component! {
         r#type: Text,
         exclude: Entries,
         excludeCombinations: Entries,
-        coprime: Bool(false),
-        sort: Text,
+        coprime: Flag(false),
+        sort: TextOrRef,
         withReplacement: Flag(false),
         hide: Flag(false),
     }
@@ -197,9 +201,9 @@ enum Bounds {
 /// The `from`, `step` and `to` of the sequence `given` (`from`, `to`,
 /// `step` and `length`, those written) makes, worked out in `wiring`
 /// (`VecOp::SequenceParams`): `to` is its last value, `from + step
-/// (length - 1)`.
-fn worked_out(wiring: &mut ElemWiring, given: [Option<Source>; 4]) -> Vec<Source> {
-    let mut mask = 0u8;
+/// (length - 1)`. Of letters, by [`WHOLE_STEPS`].
+fn worked_out(wiring: &mut ElemWiring, given: [Option<Source>; 4], steps: u8) -> Vec<Source> {
+    let mut mask = steps;
     let mut inputs = Vec::new();
     for (bit, source) in given.into_iter().enumerate() {
         if let Some(source) = source {
@@ -230,6 +234,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // In an iteration in a `copyWithState`, what a module attribute
     // written on it passes is not taken (`PlanCtx::known_list_texts`).
     ctx.warn_held_module_attrs();
+    // One that reads what is no number (a label, a boolean) is told at the
+    // reference: nothing is drawn, and nothing more said (CHOICES-2.6,
+    // DIAGNOSTICS-2.7).
+    if ctx.has_a_mix(&["from", "to", "step", "length", "exclude"]) {
+        return Err(Error::BoxedReferent("selectFromSequence".into()));
+    }
     let mut attrs = Attrs::of(ctx.record());
     let kind = SeqKind::of(attrs.r#type.as_deref());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
@@ -241,59 +251,69 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         super::select_random_numbers::DRAWS_AT_ONCE,
     )?;
     let written = std::mem::take(&mut attrs.excludeCombinations);
-    if live.is_some() && (!written.is_empty() || kind != SeqKind::Number) {
+    if live.is_some() && !written.is_empty() {
         return Err(Error::Unsupported(
-            "<selectFromSequence> of letters or math, or with excludeCombinations, and a numToSelect that is no literal".into(),
+            "<selectFromSequence> with excludeCombinations and a numToSelect that is no literal"
+                .into(),
         ));
     }
     let has_combos = !written.is_empty();
     let combos = combinations::parse(ctx, written, n)?;
     // `coprime` is the current core's warning, and ignored, beside
     // `excludeCombinations` and on letters or math (ADR 0079).
-    let mut coprime = attrs.coprime;
-    if coprime && kind != SeqKind::Number {
+    let mut coprime = Decides::of(ctx, "coprime", &attrs.coprime)?;
+    if coprime.at_hardest(true) && kind != SeqKind::Number {
         ctx.warn_at_attribute(
             "coprime",
             "doenet-w0051",
             "coprime ignored since not selecting numbers",
             &[],
         );
-        coprime = false;
-    } else if coprime && has_combos {
+        coprime = false.into();
+    } else if coprime.at_hardest(true) && has_combos {
         ctx.warn_at_attribute(
             "coprime",
             "doenet-w0052",
             "coprime ignored since excludeCombinations specified",
             &[],
         );
-        coprime = false;
+        coprime = false.into();
     }
     if kind != SeqKind::Number {
+        if live.is_some() || !all_known(ctx, &attrs)? {
+            return plan_typed_live(ctx, attrs, kind, n, live, combos);
+        }
         return plan_typed(ctx, attrs, kind, n, combos);
     }
-    let exclude = exclude_sources(ctx, std::mem::take(&mut attrs.exclude))?;
+    let pieces = std::mem::take(&mut attrs.exclude);
+    let runs = exclude_runs(ctx, &pieces);
+    let exclude = match &runs {
+        Some(runs) => run_values(runs).map(Source::given).collect(),
+        None => exclude_sources(ctx, pieces)?,
+    };
     let bounds = bounds(&attrs)?;
-    let order = order(attrs.sort)?;
+    let order = order(ctx, attrs.sort)?;
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
+    let replace = Decides::of(ctx, "withReplacement", &attrs.withReplacement)?;
     let (from, step, to) = match bounds {
         Bounds::Ready(from, step, to) => (from, step, to),
         Bounds::Written(given) => {
-            if has_combos || coprime {
+            if has_combos || coprime.at_hardest(true) {
                 return Err(Error::Unsupported(
                     "<selectFromSequence> with excludeCombinations or coprime, and a `length`, or no `to`, read from elsewhere".into(),
                 ));
             }
-            let dist = Dist::Sequence {
+            let dist = replace.dists(false, |replace| Dist::Sequence {
                 replace,
                 order,
                 avoid: Avoid::Nothing,
-            };
+                runs: false,
+            });
             let mut wiring = plan_draws_with(
                 ctx,
                 dist,
                 n,
-                |w| worked_out(w, given),
+                |w| worked_out(w, given, 0),
                 exclude,
                 Vec::new(),
                 DRAW_ON,
@@ -314,25 +334,47 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // One number drawn has no factor in common with another: `coprime`
     // does nothing, a warning at it (#3933).
-    if coprime && live.is_none() && n <= 1 {
+    if coprime.at_hardest(true) && live.is_none() && n <= 1 {
         ctx.warn_at_attribute("coprime", COPRIME_ONE.0, COPRIME_ONE.1, &[]);
-        coprime = false;
+        coprime = false.into();
     }
     // With a count read from elsewhere, whether its values can be
     // coprime is the check's, by every count it can take (ADR 0129).
-    let avoid = if coprime && live.is_some() {
+    let hard = coprime.at_hardest(true);
+    let avoid = if hard && live.is_some() {
         Avoid::Factor
     } else {
-        avoid_numbers(&combos, coprime, n, replace, (&from, &step, &to), &exclude)?
+        avoid_numbers(
+            &combos,
+            hard,
+            n,
+            replace.at_hardest(false),
+            (&from, &step, &to),
+            &exclude,
+        )?
     };
-    let mut wiring = if n == 1 && avoid == Avoid::Nothing && live.is_none() {
+    // Avoided as values, drawn from as the runs they are.
+    let exclude = match &runs {
+        Some(runs) => runs.iter().map(|&v| Source::given(v)).collect(),
+        None => exclude,
+    };
+    let runs = runs.is_some();
+    let mut wiring = if !runs && n == 1 && avoid == Avoid::Nothing && live.is_none() {
         one_pick(ctx, from, step, to, exclude)?
     } else {
-        let dist = Dist::Sequence {
+        // Where a pick says whether they are coprime, any of them when
+        // it doesn't.
+        let known = matches!(coprime, Decides::Known(_));
+        let dist = coprime.dists_with(true, (replace, false), |coprime, replace| Dist::Sequence {
             replace,
             order,
-            avoid,
-        };
+            runs,
+            avoid: if coprime || known {
+                avoid
+            } else {
+                Avoid::Nothing
+            },
+        });
         let combos = combinations::sources(&combos, |t| t.parse().ok())?;
         let params = vec![from, step, to];
         plan_draws_avoiding(ctx, dist, n, params, exclude, combos, DRAW_ON, live)?.0
@@ -350,6 +392,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned { value, hide });
     Ok(wiring)
 }
+
+/// The most values a selection of math with a parameter that is no literal
+/// leaves out.
+const MAX_LEFT_OUT: usize = 10;
 
 /// The most values of a sequence of literal parameters the planner lists
 /// to decide, as the current core does before it draws, whether a
@@ -454,6 +500,26 @@ fn avoid_numbers(
     Ok(Avoid::Factor)
 }
 
+/// Its excludes as runs of values ([`run_values`]), where they are more than
+/// an operator reads one by one (#5447): each a number written, a run of
+/// one, or a `<sequence>` of literal numbers; None where one is anything
+/// else.
+fn exclude_runs(ctx: &PlanCtx<'_, '_>, pieces: &[ListPiece]) -> Option<Vec<f64>> {
+    let mut runs = Vec::with_capacity(3 * pieces.len());
+    for piece in pieces {
+        let (from, step, count) = match piece {
+            ListPiece::Text(text) => (text.trim().parse().ok()?, 1.0, 1.0),
+            ListPiece::Reference(p) => ctx.known_run(*p)?,
+            _ => return None,
+        };
+        runs.extend([from, step, count]);
+    }
+    // Its draw, its parameters and a count beside them.
+    let most = MAX_WIDE_VEC_IN - 5;
+    let count: f64 = runs.chunks_exact(3).map(|run| run[2]).sum();
+    (count > most as f64 && runs.len() <= most).then_some(runs)
+}
+
 /// Its excludes, each piece a number or a reference, as a list writes
 /// them (with spaces), a reference to a static sequence its entries (ADR
 /// 0041, decision 9), or math of references (`2$n`). Math without one
@@ -467,6 +533,11 @@ fn exclude_sources(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<
         })?
         .into_iter()
         .map(|entry| match entry {
+            // A label is no number: told at it, and nothing is drawn
+            // (REFERENCES-2.2, #4976).
+            ListEntry::Ref(p) if ctx.blank_label(p) => {
+                Err(Error::BoxedReferent("selectFromSequence".into()))
+            }
             ListEntry::Ref(p) => Ok(Source::reference(p)),
             ListEntry::Text(_, text) => {
                 text.parse::<f64>()
@@ -501,6 +572,16 @@ fn plan_typed(
     let written = attrs.r#type.as_deref().unwrap_or("").trim().to_string();
     let text = |ctx: &PlanCtx<'_, '_>, name: &str, source: &Option<Source>| match source {
         None => Ok(None),
+        // A number written as math is that math (`4/3`, `sqrt(2)`), not its
+        // value.
+        Some(Source::Leaf(Leaf::Given(..)))
+            if kind == SeqKind::Math
+                && let Some(nodes) = ctx.written_attr_nodes(name)
+                && let Some(text) = ctx.literal_text(&nodes)
+                && text.trim().parse::<f64>().is_err() =>
+        {
+            Ok(Some(text))
+        }
         Some(s) => (ctx.source_text(s))
             .or_else(|| ctx.known_text(reference_of(s)?))
             .map(Some)
@@ -594,7 +675,7 @@ fn plan_typed(
         })
         .collect();
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
+    let replace = Decides::of(ctx, "withReplacement", &attrs.withReplacement)?;
     // One letter drawn is a text, as the current core reads it: beside a
     // `<text>` in a branch interface, the two join (CORE-REQUESTS row 71).
     if kind == SeqKind::Letters && n == 1 {
@@ -616,13 +697,13 @@ fn plan_typed(
                     MAX_WIDE_VEC_IN - 5
                 )));
             }
-            let order = order(attrs.sort)?;
+            let order = order(ctx, attrs.sort)?;
             let letters = |t: &str| letters_to_number(t);
             let numbers = run.numbers()?;
-            avoid_typed(&combos, letters, &numbers, replace, n)?;
+            avoid_typed(&combos, letters, &numbers, replace.at_hardest(false), n)?;
             let combos = combinations::sources(&combos, letters)?;
             let combos = all_reading(&mut wiring, combos, &combo_reads);
-            let picks = draws(&mut wiring, n, replace, order, combos, |w| {
+            let picks = draws(&mut wiring, n, None, replace, order, combos, |w| {
                 let mut params = vec![
                     reading(w, run.from, &from_reads),
                     reading(w, run.step, &step_reads),
@@ -651,7 +732,7 @@ fn plan_typed(
                 Some(places[k].map_or(0.0, |i| (i + 1) as f64))
             };
             let places: Vec<f64> = (1..=trees.len()).map(|k| k as f64).collect();
-            avoid_typed(&combos, place, &places, replace, n)?;
+            avoid_typed(&combos, place, &places, replace.at_hardest(false), n)?;
             let combos = combinations::sources(&combos, place)?;
             let combos = all_reading(&mut wiring, combos, &combo_reads);
             let values: Vec<Port> = trees
@@ -659,15 +740,23 @@ fn plan_typed(
                 .map(|t| math_port(&mut wiring, t))
                 .collect();
             let m = values.len() as f64;
-            let picks = draws(&mut wiring, n, replace, Order::Unsorted, combos, |w| {
-                let mut params = vec![
-                    reading(w, 1.0, &from_reads),
-                    reading(w, 1.0, &step_reads),
-                    reading(w, m, &to_reads),
-                ];
-                exclude_read(w, &mut params, &exclude_reads);
-                params
-            });
+            let picks = draws(
+                &mut wiring,
+                n,
+                None,
+                replace,
+                Order::Unsorted,
+                combos,
+                |w| {
+                    let mut params = vec![
+                        reading(w, 1.0, &from_reads),
+                        reading(w, 1.0, &step_reads),
+                        reading(w, m, &to_reads),
+                    ];
+                    exclude_read(w, &mut params, &exclude_reads);
+                    params
+                },
+            );
             picks
                 .into_iter()
                 .map(|p| choose(&mut wiring, p, &values).into())
@@ -690,6 +779,373 @@ fn plan_typed(
     };
     wiring.set_planned(Planned { value, hide });
     Ok(wiring)
+}
+
+/// Whether every parameter of a selection of letters or math is known when
+/// compiled, or names nothing, which [`plan_typed`] reports.
+fn all_known(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<bool> {
+    let known = |ctx: &PlanCtx<'_, '_>, source: &Option<Source>| match source {
+        None => true,
+        Some(s) => {
+            ctx.source_text(s).is_some()
+                || reference_of(s).is_some_and(|p| ctx.known_text(p).is_some() || ctx.is_nothing(p))
+        }
+    };
+    Ok([&attrs.from, &attrs.to, &attrs.step, &attrs.length]
+        .into_iter()
+        .all(|s| known(ctx, s))
+        && ctx
+            .list_entries(attrs.exclude.clone(), f64::INFINITY)?
+            .into_iter()
+            .all(|entry| match entry {
+                ListEntry::Text(..) => true,
+                ListEntry::Ref(p) => {
+                    ctx.known_text(p).is_some() || ctx.known_list_texts(p).is_some()
+                }
+                ListEntry::Math(_) => false,
+            }))
+}
+
+/// A selection of letters or math one of whose parameters, or whose count,
+/// is another selection's pick or an index (CHOICES-2.6, #5396): drawn as
+/// numbers, the letters' or the terms' places, from what the parameters
+/// give as the document loads, which the check proves can be drawn from.
+fn plan_typed_live(
+    ctx: &mut PlanCtx<'_, '_>,
+    attrs: Attrs,
+    kind: SeqKind,
+    n: usize,
+    live: Option<Source>,
+    combos: Vec<Vec<ComboEntry>>,
+) -> Result<ElemWiring> {
+    let tag = ctx.component_type().tag();
+    let refused = |what: &str| {
+        Error::Unsupported(format!(
+            "<{tag} type=\"{}\"> {what}, with a parameter that is no literal",
+            if kind == SeqKind::Letters {
+                "letters"
+            } else {
+                "math"
+            }
+        ))
+    };
+    if !combos.is_empty() {
+        return Err(refused("with excludeCombinations"));
+    }
+    if [&attrs.from, &attrs.to, &attrs.step, &attrs.length]
+        .iter()
+        .all(|s| s.is_some())
+    {
+        return Err(Error::UnsupportedFor {
+            reason: "allFour",
+            message: "<selectFromSequence> with from, to, step and length all given".into(),
+        });
+    }
+    let hide = Wire::scalar(attrs.hide.clone(), GivenId::Attr(attr::hide, 0));
+    let replace = Decides::of(ctx, "withReplacement", &attrs.withReplacement)?;
+    if kind == SeqKind::Letters && n == 1 && live.is_none() {
+        ctx.reads_as(crate::components::Role::TextValue.ty());
+    }
+    let mut wiring = ElemWiring::with_entries(ctx.component_type(), n, kind.entry());
+    let count = live.map(|source| {
+        let count = number_read(ctx, &mut wiring, source);
+        let count = wiring.hidden(count);
+        let whole = wiring.hidden(Source::computed(OpSpec::Round, vec![count]));
+        wiring.set_live(whole);
+        whole
+    });
+    let entries = match kind {
+        SeqKind::Letters => letters_live(ctx, &mut wiring, attrs, n, count, replace)?,
+        _ => maths_live(ctx, &mut wiring, attrs, n, count, replace)?,
+    };
+    let value = if n == 0 {
+        Wire::absent()
+    } else {
+        wiring.set_entries(entries);
+        if ctx.fixed_written() {
+            wiring.written_over_entries(match kind {
+                SeqKind::Letters => Leaf::missing_text(),
+                _ => Leaf::given_math(None),
+            });
+        }
+        Wire::own(wiring.entry(0))
+    };
+    wiring.set_planned(Planned { value, hide });
+    Ok(wiring)
+}
+
+/// The number a parameter of [`plan_typed_live`] is: a text's, the number
+/// it writes (VALUES-1.4); a math's, its value.
+fn number_read(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, source: Source) -> Source {
+    match reference_of(&source) {
+        Some(p) if ctx.ref_kind(p) == Some(ValueKind::Text) => {
+            let text = wiring.hidden(source);
+            Source::computed(
+                OpSpec::Sym(SymKind::TextAsNumber {
+                    nan: false,
+                    latex: false,
+                }),
+                vec![text],
+            )
+        }
+        Some(p) if ctx.ref_kind(p) == Some(ValueKind::Math) => ctx.as_number(wiring, source),
+        _ => source,
+    }
+}
+
+/// The one text reference `p` names: a text, or a selection of one letter's.
+fn one_text(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<RefId>> {
+    let text = |ctx: &PlanCtx<'_, '_>, p| ctx.ref_kind(p) == Some(ValueKind::Text);
+    if text(ctx, p) {
+        return Ok(Some(p));
+    }
+    let entries = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+    Ok(match entries[..] {
+        [ListEntry::Ref(q)] if text(ctx, q) => Some(q),
+        _ => None,
+    })
+}
+
+/// The letters drawn: `n` numbers of the sequence its `from` and `to`, read
+/// as numbers, make, each the letters of its number, in the case its
+/// `from`, else its `to`, is in.
+fn letters_live(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    mut attrs: Attrs,
+    n: usize,
+    count: Option<Port>,
+    replace: Decides,
+) -> Result<Vec<Wire>> {
+    let tag = ctx.component_type().tag();
+    let mut lowercase = Source::constant(1.0);
+    let mut cases = vec![true];
+    // `to` first, so that `from`, read last, says the case.
+    let mut ends = [None, None];
+    for (at, name, source) in [(1, "to", attrs.to.take()), (0, "from", attrs.from.take())] {
+        let Some(source) = source else { continue };
+        ends[at] = Some(match ctx.source_text(&source) {
+            Some(text) => {
+                let number = letters_to_number(&text).ok_or_else(|| Error::BadValue {
+                    attr: name.into(),
+                    text: text.trim().into(),
+                })?;
+                let lower = !text.trim().chars().all(|c| c.is_ascii_uppercase());
+                lowercase = Source::constant(if lower { 1.0 } else { 0.0 });
+                cases = vec![lower];
+                Source::constant(number)
+            }
+            None => {
+                // A number is no letters.
+                let text = match reference_of(&source) {
+                    Some(p) => one_text(ctx, p)?,
+                    None => None,
+                };
+                let Some(text) = text else {
+                    return Err(Error::Unsupported(format!(
+                        "<{tag} type=\"letters\"> whose `{name}` is no text"
+                    )));
+                };
+                let held = wiring.hidden(Source::reference(text));
+                let lower = OpSpec::Sym(SymKind::LettersLowercase);
+                lowercase = Source::computed(lower, vec![held]);
+                cases = vec![true, false];
+                Source::computed(OpSpec::Sym(SymKind::LetterNumber), vec![held])
+            }
+        });
+    }
+    // Any of them may be drawn: each one's letters, interned now, so an
+    // entry makes no string.
+    for &lower in &cases {
+        for k in 1..=MAX_LETTERS {
+            ctx.intern(&crate::program::texts::letters(k, lower));
+        }
+    }
+    let [from, to] = ends;
+    // A step and a length are whole numbers.
+    let whole = |ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, source: Option<Source>| {
+        source.map(|s| {
+            let number = number_read(ctx, wiring, s);
+            let held = wiring.hidden(number);
+            Source::computed(OpSpec::Round, vec![held])
+        })
+    };
+    let step = whole(ctx, wiring, attrs.step.take());
+    let length = whole(ctx, wiring, attrs.length.take());
+    let mut params: Vec<Port> = worked_out(wiring, [from, to, step, length], WHOLE_STEPS)
+        .into_iter()
+        .map(|s| wiring.hidden(s))
+        .collect();
+    for entry in ctx.list_entries(std::mem::take(&mut attrs.exclude), f64::INFINITY)? {
+        let texts = match entry {
+            ListEntry::Text(_, text) => vec![text],
+            ListEntry::Ref(p) if let Some(text) = ctx.known_text(p) => vec![text],
+            ListEntry::Ref(p) if let Some(texts) = ctx.known_list_texts(p) => texts
+                .into_iter()
+                .filter(|x| letters_to_number(x).is_some())
+                .collect(),
+            ListEntry::Ref(p) if ctx.ref_kind(p) == Some(ValueKind::Text) => {
+                let held = wiring.hidden(Source::reference(p));
+                let number = Source::computed(OpSpec::Sym(SymKind::LetterNumber), vec![held]);
+                params.push(wiring.hidden(number));
+                continue;
+            }
+            _ => {
+                return Err(Error::Unsupported(format!(
+                    "<{tag} type=\"letters\"> excluding a value that is no text"
+                )));
+            }
+        };
+        for text in texts {
+            let number = letters_to_number(&text).ok_or_else(|| Error::BadValue {
+                attr: "exclude".into(),
+                text: text.trim().into(),
+            })?;
+            params.push(wiring.hidden(Source::constant(number)));
+        }
+    }
+    within_width(tag, &params, count)?;
+    let order = order(ctx, attrs.sort)?;
+    let picks = draws(wiring, n, count, replace, order, Vec::new(), |_| params);
+    let lowercase = wiring.hidden(lowercase);
+    Ok(picks
+        .into_iter()
+        .map(|p| Wire::computed(OpSpec::Sym(SymKind::Letters), vec![p, lowercase]))
+        .collect())
+}
+
+/// A vector operator reads as many as the wide width (#5447).
+fn within_width(tag: &str, params: &[Port], count: Option<Port>) -> Result<()> {
+    let others = 1 + 3 + usize::from(count.is_some());
+    if params.len() - 3 + others > MAX_WIDE_VEC_IN {
+        return Err(Error::Unsupported(format!(
+            "<{tag}> excluding more than {} values",
+            MAX_WIDE_VEC_IN - others
+        )));
+    }
+    Ok(())
+}
+
+/// The maths drawn: places from 1 among the terms `from + (k - 1) step` its
+/// excludes leave (`SymKind::SequenceTermsLeft`), each the term there. A
+/// `to` counts the terms by the numbers its ends and step are.
+fn maths_live(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    mut attrs: Attrs,
+    n: usize,
+    count: Option<Port>,
+    replace: Decides,
+) -> Result<Vec<Wire>> {
+    let tag = ctx.component_type().tag();
+    let refused = |what: &str| {
+        Error::Unsupported(format!(
+            "<{tag} type=\"math\"> {what}, with a parameter that is no literal"
+        ))
+    };
+    // Counted down from its `to`, by 1.
+    let back = attrs.to.is_some() && attrs.from.is_none();
+    if back && attrs.step.is_some() {
+        return Err(refused("with a `to` and a `step`, and no `from`"));
+    }
+    if attrs.to.is_some() && attrs.from.is_some() && attrs.length.is_some() {
+        return Err(refused("with a `from`, a `to` and a `length`"));
+    }
+    // Its excludes as math; one written twice leaves out one value.
+    let mut written = Vec::new();
+    let mut exclude: Vec<Source> = Vec::new();
+    for entry in ctx.list_entries(std::mem::take(&mut attrs.exclude), f64::INFINITY)? {
+        let entry = match entry {
+            ListEntry::Text(_, text) => {
+                let text = text.trim().to_string();
+                if written.contains(&text) {
+                    continue;
+                }
+                written.push(text.clone());
+                ctx.entry_math(&ListEntry::Text(0, text))
+            }
+            ListEntry::Math(id) => Some(id),
+            ListEntry::Ref(p) => ctx.operand_expr(&Source::reference(p)),
+        };
+        let id = entry.ok_or_else(|| refused("excluding a value that is no math"))?;
+        exclude.push(Source::sym_expr(id, Post::None));
+    }
+    if exclude.len() > MAX_LEFT_OUT {
+        return Err(refused(&format!(
+            "excluding more than {MAX_LEFT_OUT} values"
+        )));
+    }
+    // How many terms there are, before any is left out.
+    let length = match (attrs.length.take(), attrs.to.take()) {
+        (Some(length), _) => {
+            let held = number_read(ctx, wiring, length);
+            let held = wiring.hidden(held);
+            Source::computed(OpSpec::Round, vec![held])
+        }
+        (None, Some(to)) => {
+            let one = || Source::constant(1.0);
+            let from = attrs.from.clone().unwrap_or_else(one);
+            let step = attrs.step.clone().unwrap_or_else(one);
+            let [from, to, step] = [from, to, step].map(|s| {
+                let s = number_read(ctx, wiring, s);
+                wiring.hidden(s)
+            });
+            let span = wiring.hidden(Source::computed(OpSpec::Sub, vec![to, from]));
+            let steps = wiring.hidden(Source::computed(OpSpec::Div, vec![span, step]));
+            let last = wiring.hidden(Source::computed_k(OpSpec::Add, steps, 1.0));
+            Source::computed(OpSpec::SnapFloor, vec![last])
+        }
+        (None, None) => Source::constant(10.0),
+    };
+    let length = wiring.hidden(length);
+    let math = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &str| -> Result<Port> {
+        Ok(match ctx.written_attr_nodes(name) {
+            Some(nodes) => {
+                let text = ctx.math_text(&nodes)?;
+                let id = ctx.sym_math(&nodes, &text)?;
+                wiring.hidden(Source::sym_expr(id, Post::None))
+            }
+            None => math_port(wiring, crate::sym::Tree::Num(1.0)),
+        })
+    };
+    let from = if back {
+        let to = math(ctx, wiring, "to")?;
+        let down = math_port(wiring, crate::sym::Tree::Num(-1.0));
+        let term = OpSpec::Sym(SymKind::SequenceTerm);
+        wiring.hidden(Source::computed(term, vec![length, to, down]))
+    } else {
+        math(ctx, wiring, "from")?
+    };
+    let step = math(ctx, wiring, "step")?;
+    let exclude: Vec<Port> = exclude.into_iter().map(|s| wiring.hidden(s)).collect();
+    let n_exclude = byte(exclude.len());
+    let left = |count| OpSpec::Sym(SymKind::SequenceTermsLeft { n_exclude, count });
+    let terms = [&[length, from, step][..], &exclude[..]].concat();
+    let last = match exclude.is_empty() {
+        true => length,
+        false => wiring.hidden(Source::computed(left(true), terms.clone())),
+    };
+    let one = wiring.hidden(Source::constant(1.0));
+    let params = vec![one, one, last];
+    let picks = draws(
+        wiring,
+        n,
+        count,
+        replace,
+        Order::Unsorted,
+        Vec::new(),
+        |_| params,
+    );
+    Ok(picks
+        .into_iter()
+        .map(|p| match exclude.is_empty() {
+            true => Wire::computed(OpSpec::Sym(SymKind::SequenceTerm), vec![p, from, step]),
+            false => {
+                let args = [&[p][..], &terms[..]].concat();
+                Wire::computed(left(false), args)
+            }
+        })
+        .collect())
 }
 
 /// The reference source `s` is, whole; None for any other.
@@ -779,7 +1235,8 @@ fn avoid_typed(
 fn draws(
     wiring: &mut ElemWiring,
     n: usize,
-    replace: bool,
+    count: Option<Port>,
+    replace: Decides,
     order: Order,
     combos: Vec<Source>,
     params: impl FnOnce(&mut ElemWiring) -> Vec<Port>,
@@ -798,20 +1255,24 @@ fn draws(
             m: byte(combos.len() / n),
         }
     };
-    let op = VecOp::Draws {
-        dist: Dist::Sequence {
-            replace,
-            order,
-            avoid,
-        },
+    let n_exclude = byte(params.len() - 3);
+    let dists = replace.dists(false, |replace| Dist::Sequence {
+        replace,
+        order,
+        avoid,
+        runs: false,
+    });
+    let op = |dist| VecOp::Draws {
+        dist,
         n: byte(n),
-        n_exclude: byte(params.len() - 3),
-        counted: false,
+        n_exclude,
+        counted: count.is_some(),
     };
     let mut args = vec![draw];
     args.extend(params);
     args.extend(combos.into_iter().map(|s| wiring.hidden(s)));
-    wiring.hidden_vector(op, args)
+    args.extend(count);
+    dists.drawn(wiring, op, args)
 }
 
 /// One pick: a `VecOp::SequencePick`, as every select of one number has

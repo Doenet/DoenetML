@@ -182,9 +182,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // (VALUES-1.2, DIAGNOSTICS-2.1, #5121). Points whose coordinates a
     // reader enters can come to be so: an info at `through`, at load
     // (parabola.no-parabola, DIAGNOSTICS-2.9, #5180). Points only free
-    // drags move have no diagnostic.
+    // drags move have one only where they stand so at the load.
+    let above = |p: &[f64; 2], q: &[f64; 2]| p[0] == q[0] && p[1] != q[1];
+    let any_above = |points: &[[f64; 2]]| {
+        (points.iter().enumerate()).any(|(i, p)| points[i + 1..].iter().any(|q| above(p, q)))
+    };
+    // Whether a reader can drag some of them, and where all start.
+    let mut dragged = false;
+    let starts: Vec<[f64; 2]> = (vertex.iter().chain(&through[..used]))
+        .filter_map(|p| match p {
+            GivenPoint::Ref(p) => ctx.dragged_from(*p).inspect(|_| dragged = true),
+            p => p.literal(),
+        })
+        .collect();
     if vertex.iter().count() + used > 1
-        && (ctx.attr_reads_an_input("through") || ctx.attr_reads_an_input("vertex"))
+        && (ctx.attr_reads_an_input("through")
+            || ctx.attr_reads_an_input("vertex")
+            || dragged && any_above(&starts))
     {
         ctx.info_at_attribute(
             Some("through"),
@@ -199,13 +213,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .chain(&through[..used])
             .map(GivenPoint::literal)
             .collect();
-        let above = |p: &[f64; 2], q: &[f64; 2]| p[0] == q[0] && p[1] != q[1];
-        if let Some(points) = written
-            && points
-                .iter()
-                .enumerate()
-                .any(|(i, p)| points[i + 1..].iter().any(|q| above(p, q)))
-        {
+        if written.is_some_and(|points| any_above(&points)) {
             ctx.warn_at_attribute(
                 "through",
                 "cells-parabola-above",

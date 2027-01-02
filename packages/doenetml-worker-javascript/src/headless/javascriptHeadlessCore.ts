@@ -42,8 +42,7 @@ import { showReferenceInCore } from "./showReference";
  * The viewer's defaults (`defaultFlags` in `packages/doenetml-legacy/src/flags.ts`,
  * which this package cannot import), except that it sends no events
  * (`allowSaveEvents`), since no host is listening. The viewer's defaults
- * already keep no local state (`allowLocalState`), post no messages to a
- * parent frame and do not auto-submit. `allowSaveState` stays on, because
+ * already post no messages to a parent frame and do not auto-submit. `allowSaveState` stays on, because
  * `serializeState` reads the state through the same report a host receives.
  * A test keeps these equal to the viewer's but for `allowSaveEvents`, so a
  * change to the viewer's defaults is decided here too.
@@ -57,7 +56,6 @@ export const HEADLESS_DEFAULT_FLAGS: Record<string, unknown> = {
     allowLoadState: true,
     allowSaveState: true,
     saveRendererState: false,
-    allowLocalState: false,
     allowSaveEvents: false,
     messageParent: false,
     autoSubmit: false,

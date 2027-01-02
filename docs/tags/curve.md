@@ -181,12 +181,6 @@ expectedFailures:
             - 'after the load: $c.parMin is'
             - 'after the load: $c.parMax is'
             - 'after the load: no info at "<graph xMin'
-    cells:
-        ref: "#5649"
-        reason: "the range runs from 8 to -6"
-        fails:
-            - 'after the load: $c.parMin is'
-            - 'after the load: $c.parMax is'
 ```
 
 ```yaml case
@@ -340,11 +334,6 @@ expect:
         p: { passesThrough: [[0, -3], [1, -4], [2, 3]] }
 expectedFailures:
     js:
-        ref: "#5417"
-        reason: "the product is drawn"
-        fails:
-            - "after the load: renders c: passesThrough"
-    cells:
         ref: "#5417"
         reason: "the product is drawn"
         fails:
@@ -586,15 +575,6 @@ expectedFailures:
             - "after step 3 (drag): p shows"
             - "after step 4 (drag): p shows"
             - "after step 5 (drag): p shows"
-    cells:
-        ref: "#5302"
-        reason: "the point keeps its x past the ends drawn, and its nearest point is on the whole curve"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
-            - "after step 4 (drag): p shows"
-            - "after step 5 (drag): p shows"
 ```
 
 ```yaml case
@@ -616,13 +596,6 @@ expectedFailures:
         reason: "the point keeps its x past the end drawn, and no info"
         fails:
             - 'no info at "parMax=\"$b\""'
-            - "after step 1 (drag): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-    cells:
-        ref: "#5302"
-        reason: "the point keeps its x past the end drawn"
-        fails:
             - "after step 1 (drag): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
@@ -800,8 +773,8 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
     cells:
-        ref: "#5262, #3798"
-        reason: "the curve is refused, and no info at load"
+        ref: "#5262"
+        reason: "the curve is refused"
         fails:
             - 'after the load: p shows'
             - 'after the load: renders c: it'
@@ -1023,35 +996,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "splineForm=\"$form\""'
             - 'after step 4 (typeMath): no info at "splineTension=\"$t\""'
             - 'after step 4 (typeMath): unexpected info doenet-i0048 at "<curve name=\"c\" through=\"(-3,1) (-2.5,3.5) (2,5) (2.5,1)\" splineForm=\"$form\" splineTension=\"$t\"/>"'
-    cells:
-        ref: "#3010, #3072"
-        reason: "splineForm written as a reference is refused, and the tension has no info"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no info at "splineForm=\"$form\""'
-            - 'after the load: no info at "splineTension=\"$t\""'
-            - 'after the load: unexpected error doenet-e0090 at "splineForm=\"$form\""'
-            - "after step 1 (typeText): p shows"
-            - "after step 1 (typeText): q shows"
-            - 'after step 1 (typeText): no info at "splineForm=\"$form\""'
-            - 'after step 1 (typeText): no info at "splineTension=\"$t\""'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "splineForm=\"$form\""'
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): q shows"
-            - 'after step 2 (typeMath): no info at "splineForm=\"$form\""'
-            - 'after step 2 (typeMath): no info at "splineTension=\"$t\""'
-            - 'after step 2 (typeMath): unexpected error doenet-e0090 at "splineForm=\"$form\""'
-            - "after step 3 (typeText): p shows"
-            - "after step 3 (typeText): q shows"
-            - 'after step 3 (typeText): no info at "splineForm=\"$form\""'
-            - 'after step 3 (typeText): no info at "splineTension=\"$t\""'
-            - 'after step 3 (typeText): unexpected error doenet-e0090 at "splineForm=\"$form\""'
-            - "after step 4 (typeMath): p shows"
-            - "after step 4 (typeMath): q shows"
-            - 'after step 4 (typeMath): no info at "splineForm=\"$form\""'
-            - 'after step 4 (typeMath): no info at "splineTension=\"$t\""'
-            - 'after step 4 (typeMath): unexpected error doenet-e0090 at "splineForm=\"$form\""'
 ```
 
 ```yaml case
@@ -1073,15 +1017,6 @@ expectedFailures:
         fails:
             - 'no error at "splineForm=\"bad\""'
             - 'unexpected info doenet-i0048 at "<curve name=\"b\" through=\"(0,0) (1,2) (3,1)\" splineForm=\"bad\"/>"'
-    cells:
-        ref: "#5287"
-        reason: "the curve is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'no error at "splineForm=\"bad\""'
-            - 'unexpected error cells-unsupported at "<curve name=\"a\" through=\"(0,0) (1,2) (3,1)\" splineForm=\"Uniform\"/>"'
-            - 'unexpected error cells-unsupported at "<curve name=\"b\" through=\"(0,0) (1,2) (3,1)\" splineForm=\"bad\"/>"'
 ```
 
 ### curve.extrapolate: `extrapolateBackward` and `extrapolateForward` draw a curve on past its ends
@@ -1641,12 +1576,6 @@ doenetML: |
     <p name="p">$c.controlVectors</p>
 expect:
     showsOf: [{ name: p, shows: "(7, 8), (-7, -8), (3, 1), (-3, -1), (4, 1), (0, 2)" }]
-expectedFailures:
-    cells:
-        ref: "#5277"
-        reason: "the vectors written alone are taken first"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1740,12 +1669,6 @@ expect:
     showsOf:
         - { name: p, shows: "(-0.533, -0.533), (5, 3)" }
         - { name: q, shows: "(-1, 5), (-2.13, 0.533)" }
-expectedFailures:
-    cells:
-        ref: "#5259"
-        reason: "it is toward the previous point"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -1996,24 +1919,6 @@ steps:
           showsOf:
               - { name: p, shows: "(3, 5), (-3, -5), (9, -9), (-9, 9), (-3, 1), (3, -1), (-4, 3), (4, -3)" }
               - { name: q, shows: "(3, 1), (-3, -1), (9, -9), (-3, 1), (-4, 3), (4, -3)" }
-expectedFailures:
-    cells:
-        ref: "#5260"
-        reason: "each pair of brackets is read as a vector"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after step 1 (drag): p shows'
-            - 'after step 2 (drag): p shows'
-            - 'after step 2 (drag): q shows'
-            - 'after step 2 (drag): $P.x is'
-            - 'after step 2 (drag): $P.y is'
-            - 'after step 3 (drag): p shows'
-            - 'after step 3 (drag): q shows'
-            - 'after step 3 (drag): $P.x is'
-            - 'after step 3 (drag): $P.y is'
-            - 'after step 4 (drag): p shows'
-            - 'after step 4 (drag): q shows'
 ```
 
 ```yaml case
@@ -2084,15 +1989,6 @@ steps:
       part: [2, 2]
       to: [4, 3]
       expect: { showsOf: [{ name: q, shows: "(-4, 4); (4, -4)" }] }
-expectedFailures:
-    cells:
-        ref: "#5260"
-        reason: "a formula in a coordinate is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"a\" through=\"(1,2) (3,4) (-5,6) (3,5)\"><bezierControls><controlVectors direction=\"both\">(3,4) (-$a.controlVectors[1][1][2],$a.controlVectors[1][1][1])</controlVectors><controlVectors>($a.controlVectors[2][2][2],5)</controlVectors><controlVectors>($a.controlVectors[4][1][2],4)</controlVectors><controlVectors>($a.controlVectors[3][1][2],-2)</controlVectors></bezierControls></curve>"'
-            - "after step 1 (drag): Error: a <_error> has no part"
 ```
 
 ```yaml case
@@ -2134,15 +2030,6 @@ expect:
     showsOf: [{ name: p, shows: "(-2, 4) (4, -2)" }]
 steps:
     - { do: drag, name: c, part: [2, 1], to: [5, 7], expect: { showsOf: [{ name: p, shows: "(5, 7) (7, 5)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5278"
-        reason: "refused as a cycle"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (drag): Error: a <_error> has no part'
-            - 'after the load: unexpected error doenet-e0005 at "$c.controlVectors[3][1][2]"'
-            - 'after the load: unexpected error doenet-e0005 at "$c.controlVectors[2][1][2]"'
 ```
 
 ```yaml case

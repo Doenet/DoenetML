@@ -2,7 +2,7 @@ real and complex eigenvalues, in order of magnitude: cells 37 · essential 0 · 
 a defective matrix has fewer eigenvectors: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
 no square matrix of numbers has none: cells 31 · essential 0 · constant 31 · instrs 0 · components 20
 a matrix that follows a value: cells 18 · essential 1 · constant 14 · instrs 3 · components 10
-an eigenvector's coordinates by name: cells 75 · essential 6 · constant 67 · instrs 2 · components 14
+an eigenvector's coordinates by name: cells 83 · essential 6 · constant 75 · instrs 2 · components 14
 no other name of an eigenvector's coordinate: cells 24 · essential 0 · constant 24 · instrs 0 · components 13
 the reference page's eigenvector coordinates: cells 21 · essential 0 · constant 21 · instrs 0 · components 6
-it shows 3 digits by default, whatever its child shows: cells 42 · essential 8 · constant 15 · instrs 19 · components 12
+it shows 3 digits by default, whatever its child shows: cells 67 · essential 21 · constant 15 · instrs 31 · components 12

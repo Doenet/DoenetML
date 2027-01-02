@@ -2,8 +2,9 @@ its values are its children, whatever its type: cells 42 · essential 1 · const
 a title is no value, and series are series: cells 105 · essential 0 · constant 105 · instrs 0 · components 28
 no type is an error, and one it does not know is none: cells 21 · essential 0 · constant 21 · instrs 0 · components 5
 a type written with a reference is an error: cells 38 · essential 6 · constant 29 · instrs 3 · components 6
-showLegend: cells 137 · essential 0 · constant 137 · instrs 0 · components 30
-hidden series and titles: cells 206 · essential 0 · constant 206 · instrs 0 · components 47
+showLegend: cells 166 · essential 0 · constant 166 · instrs 0 · components 39
+showLegend says what is drawn: cells 155 · essential 7 · constant 135 · instrs 13 · components 37
+hidden series and titles: cells 202 · essential 0 · constant 202 · instrs 0 · components 47
 the series' style numbers: cells 118 · essential 0 · constant 118 · instrs 0 · components 23
 xLabel and yLabel: cells 41 · essential 0 · constant 41 · instrs 0 · components 10
 a chart's aspectRatio, barWidth and title: cells 94 · essential 0 · constant 94 · instrs 0 · components 15

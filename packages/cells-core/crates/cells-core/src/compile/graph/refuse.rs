@@ -82,6 +82,13 @@ impl<'a> Cells<'a> {
         self.engine.get_or_init(Default::default)
     }
 
+    /// What `node` stands for one of, where it is what a load-time pick of
+    /// several options shows (`Stamp::reading`): the build reads the one
+    /// picked alone.
+    fn options(&self, node: GraphNode) -> Option<&[GraphNode]> {
+        (self.g.select_reads.get(&node)).map(|options| &options[..])
+    }
+
     fn def(&self, cell: GraphNode) -> &Def {
         &self.g.defs[self.d.def(cell).index()]
     }
@@ -122,8 +129,9 @@ impl Graph for Cells<'_> {
     }
 
     fn inputs(&self, node: GraphNode) -> impl Iterator<Item = GraphNode> + '_ {
-        let inputs: &[GraphNode] = match &self.g.defs[node.index()] {
-            Def::Op(o) => o.inputs(),
+        let inputs: &[GraphNode] = match (&self.g.defs[node.index()], self.options(node)) {
+            (_, Some(options)) => options,
+            (Def::Op(o), None) => o.inputs(),
             _ => &[],
         };
         inputs.iter().map(|&s| self.d.cell_of(s))
@@ -152,6 +160,9 @@ impl Graph for Cells<'_> {
     }
 
     fn writes(&self, node: GraphNode) -> u64 {
+        if self.options(node).is_some() {
+            return u64::MAX;
+        }
         match &self.g.defs[node.index()] {
             Def::Op(op) => match **op {
                 GraphOp::Spec(spec) => spec.writes(),
@@ -165,6 +176,11 @@ impl Graph for Cells<'_> {
     }
 
     fn kind(&self, node: GraphNode) -> RefuseKind {
+        // As a choice among values: a path through one option, not through
+        // all of them.
+        if self.options(node).is_some() {
+            return RefuseKind::Vector;
+        }
         match &self.g.defs[node.index()] {
             Def::Op(op) => match **op {
                 // A sequence's entry has no way back, as a scalar with none.
@@ -223,6 +239,7 @@ impl Graph for Cells<'_> {
                             | crate::program::SymKind::ListOf { .. }
                             | crate::program::SymKind::LiveList { .. }
                             | crate::program::SymKind::Bracketed { .. }
+                            | crate::program::SymKind::Join { writes: true, .. }
                     ))
                 )
             )
@@ -248,6 +265,16 @@ impl Graph for Cells<'_> {
                 **op,
                 GraphOp::Spec(OpSpec::Sym(kind))
                     if kind.reads_fallback() || kind == crate::program::SymKind::PointInSpace
+            )
+        )
+    }
+
+    fn orders(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op) if matches!(
+                **op,
+                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Order { .. }))
             )
         )
     }
@@ -874,11 +901,14 @@ pub(in crate::compile) fn refuse_warnings(
                 && refuse::may_be_held(&cells, d.cell_of(comp.base.offset(pi)))
         });
         if held {
+            // What it names, and why (DIAGNOSTICS-2.3, #4101).
+            let target = target_written(c, Some(node))
+                .map_or_else(|| "its target".into(), |t| format!("its target, `{t}`,"));
             warnings.push(Diagnostic::info(
                 "doenet-w0223",
                 Some(node),
                 format!(
-                    "this <{}> changes nothing while what its target is made of is fixed, which a value that can change decides",
+                    "this <{}> changes nothing while {target} or what it is made of is `fixed`, which a value that can change decides",
                     ty.tag()
                 ),
             ));
@@ -1111,6 +1141,32 @@ fn unfilled(g: &TemplateGraph, cells: &Cells<'_>, n: GraphNode, depth: u32) -> b
         })
 }
 
+/// Whether `node`, through each operator that writes one input (a number's
+/// text to its number), is a constant or what has no way back.
+fn no_way_back(cells: &Cells<'_>, node: GraphNode) -> bool {
+    let mut at = cells.d.cell_of(node);
+    for _ in 0..64 {
+        if cells.constant(at).is_some() {
+            return true;
+        }
+        let Some(p) = cells.producer(at) else {
+            return false;
+        };
+        let writes = cells.writes(p);
+        if writes == 0 {
+            return true;
+        }
+        if writes.count_ones() != 1 {
+            return false;
+        }
+        match cells.inputs(p).nth(writes.trailing_zeros() as usize) {
+            Some(input) => at = input,
+            None => return false,
+        }
+    }
+    false
+}
+
 /// Whether `def` computes one value from several with no way back to any:
 /// the max or min of several values, a text joined from several pieces, or
 /// the value a repeat's iteration takes from a generated sequence, whose
@@ -1143,6 +1199,11 @@ fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
             .inputs()
             .iter()
             .all(|&s| matches!(*cells.def(cells.d.cell_of(s)), Def::Const(v) if v.get().is_some())),
+        // A text that is one list of what takes no change, a `<sequence>`
+        // (text.change).
+        GraphOp::Spec(OpSpec::Sym(SymKind::Join { writes: true, .. })) => {
+            op.inputs().iter().all(|&s| no_way_back(cells, s))
+        }
         // A list of the maths a `<collect>` gathers, which no write
         // reaches as a whole (#3178).
         GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,

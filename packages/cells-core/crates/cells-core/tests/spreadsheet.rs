@@ -226,10 +226,12 @@ fn a_cells_prefill_may_hold_references() {
 
     let doc = load(
         r#"<text name="a">left</text><tabular><row><cell name="c" hAlign="$a">B</cell></row></tabular>
-        <text name="x">$c.text</text>"#,
+        <text name="x">$c.text $c.hAlign</text>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().iter().any(|d| d.code == "cells-banned"));
+    // An alignment may be a reference too (#4032): one that is no
+    // alignment is read as not written.
+    assert_eq!(doc.rendered_text(doc.resolve_path("x").unwrap()), "B start");
 }
 
 /// What is typed into a copied range lands on the source's places, a
@@ -314,6 +316,32 @@ fn the_cells_read_as_points() {
     let shows = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
     assert_eq!(shows("p"), "(1, 2) (3, 4) (1, 2) (3, 4) (3, 4)");
     assert_eq!(shows("q"), "＿");
+}
+
+/// A list made from one place read as a point holds that point, by any
+/// address a place has (spreadsheet.points-in-cells).
+#[test]
+fn a_list_of_one_place_read_as_a_point() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+          <row><cell>(1,2)</cell><cell>3</cell></row>
+          <row><cell>(3,4)</cell><cell>(5,6)</cell></row>
+        </spreadsheet><mathInput name="n" prefill="1"/>
+        <p name="p"><pointList extend="$s.pointsInCellA2"/> <pointList extend="$s.pointsInCells[2][1]"/></p>
+        <p name="q"><pointList extend="$s.pointsInCellB1"/></p>
+        <p name="r"><pointList name="l" extend="$s.pointsInRow2[$n]"/> $l[1].x</p>"#,
+    )
+    .unwrap();
+    let shows =
+        |doc: &cells_core::Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shows(&doc, "p"), "(3, 4) (3, 4)");
+    assert_eq!(shows(&doc, "q"), "＿");
+    assert_eq!(shows(&doc, "r"), "(3, 4) 3");
+    let n = doc.resolve_path("n").unwrap();
+    let two = doc.parse_math_for(n, "2").unwrap();
+    doc.act(n, "updateImmediateValue", &[two]);
+    doc.act(n, "updateValue", &[]);
+    assert_eq!(shows(&doc, "r"), "(5, 6) 5");
 }
 
 /// A spreadsheet in a copy of what holds it has places of its own
@@ -407,4 +435,102 @@ fn the_number_of_a_blank_cell_is_nan() {
     type_into(&mut doc, "mi", "4");
     assert_eq!(shown(&doc, "p"), "NaN|NaN|NaN|4|5|NaN|3|NaN|NaN|5");
     assert_eq!(shown(&doc, "q"), "＿|＿|5|4");
+}
+
+/// A cell's coordinates may be letters, shown as a point's are, and a list
+/// may be made from the points of the row or column an index names
+/// (spreadsheet.points-in-cells, #2970).
+#[test]
+fn points_with_letters_and_the_points_of_an_indexed_row() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+          <row><cell>(x,q)</cell><cell>(1,2)</cell></row>
+          <row><cell>hi</cell><cell>(3,4)</cell></row>
+        </spreadsheet>
+        <mathInput name="n" prefill="1"/>
+        <p name="p">$s.pointsInCellA1</p>
+        <p name="q"><pointList extend="$s.pointsInCells"/></p>
+        <p name="r"><pointList extend="$s.pointsInRows[$n]"/></p>
+        <p name="c"><pointList extend="$s.pointsInColumns[$n]"/></p>"#,
+    )
+    .unwrap();
+    let shows =
+        |doc: &cells_core::Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shows(&doc, "p"), "(x, q)");
+    assert_eq!(shows(&doc, "q"), "(x, q), (1, 2), ＿, (3, 4)");
+    assert_eq!(shows(&doc, "r"), "(x, q), (1, 2)");
+    assert_eq!(shows(&doc, "c"), "(x, q), ＿");
+    let n = doc.resolve_path("n").unwrap();
+    let two = doc.parse_math_for(n, "2").unwrap();
+    doc.act(n, "updateImmediateValue", &[two]);
+    doc.act(n, "updateValue", &[]);
+    assert_eq!(shows(&doc, "r"), "＿, (3, 4)");
+    assert_eq!(shows(&doc, "c"), "(1, 2), (3, 4)");
+}
+
+/// Such a list drawn in a graph is shown in a paragraph by a reference as
+/// the points it holds (#2970).
+#[test]
+fn a_graphs_list_of_a_cells_point_is_shown_in_a_paragraph() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+          <row><cell>(x,q)</cell><cell>(1,2)</cell></row>
+        </spreadsheet><mathInput name="n" prefill="2"/>
+        <graph><pointList name="l" extend="$s.pointsInCellB1"/>
+          <pointList name="k" extend="$s.pointsInRow1[$n]"/>
+          <pointList name="m" extend="$s.pointsInCells"/></graph>
+        <p name="p">$l</p><p name="q">$k</p><p name="r">$m</p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let shows = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shows("p"), "(1, 2)");
+    assert_eq!(shows("q"), "(1, 2)");
+    assert_eq!(shows("r"), "(x, q), (1, 2), ＿, ＿");
+}
+
+/// A list of the points of the row or column an index names holds one blank
+/// while the index names none, as the current core does (#2970).
+#[test]
+fn an_index_that_names_no_row_gives_one_blank() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="3" minNumColumns="2">
+          <row><cell>(1,2)</cell><cell>(3,4)</cell></row>
+        </spreadsheet><mathInput name="n"/>
+        <p name="r"><pointList name="l" extend="$s.pointsInRows[$n]"/></p>
+        <p name="c"><pointList name="m" extend="$s.pointsInColumns[$n]"/></p>
+        <p name="k">$l.numItems $m.numItems</p>
+        <p name="w"><pointList extend="$s.pointsInRows[$n]">(7,8)</pointList></p>
+        <p name="two"><pointList extend="$s.pointsInRows[1]"/></p>"#,
+    )
+    .unwrap();
+    let shows =
+        |doc: &cells_core::Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    let n = doc.resolve_path("n").unwrap();
+    for (typed, r, c, k, w) in [
+        ("", "＿", "＿", "1 1", "＿, (7, 8)"),
+        (
+            "1",
+            "(1, 2), (3, 4)",
+            "(1, 2), ＿, ＿",
+            "2 3",
+            "(1, 2), (3, 4), (7, 8)",
+        ),
+        ("4", "＿", "＿", "1 1", "＿, (7, 8)"),
+        ("0", "＿", "＿", "1 1", "＿, (7, 8)"),
+    ] {
+        if !typed.is_empty() {
+            let v = doc.parse_math_for(n, typed).unwrap();
+            doc.act(n, "updateImmediateValue", &[v]);
+            doc.act(n, "updateValue", &[]);
+        }
+        assert_eq!(shows(&doc, "r"), r, "{typed}");
+        assert_eq!(shows(&doc, "c"), c, "{typed}");
+        assert_eq!(shows(&doc, "k"), k, "{typed}");
+        assert_eq!(shows(&doc, "w"), w, "{typed}");
+        assert_eq!(shows(&doc, "two"), "(1, 2), (3, 4)");
+    }
 }

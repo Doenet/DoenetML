@@ -172,12 +172,6 @@ steps:
     - { do: click, name: A, expect: { showsOf: [{ name: p, shows: false true }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: true true }] } }
     - { do: click, name: A, expect: { showsOf: [{ name: p, shows: true false }] } }
-expectedFailures:
-    cells:
-        ref: "#5536"
-        reason: "a switchable from a value is not followed"
-        fails:
-            - "after step 3 (click): p shows"
 ```
 
 ### equilibriumLine.line: in everything else it is a line
@@ -253,11 +247,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5536"
-        reason: "the lineStyle it refuses is drawn"
-        fails:
-            - "after the load: renders A: style.lineStyle"
 ```
 
 ```yaml case

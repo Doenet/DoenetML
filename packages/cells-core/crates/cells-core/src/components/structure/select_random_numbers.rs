@@ -141,13 +141,15 @@ pub(super) struct RandomProps {
     pub(super) probability: Wire,
 }
 
-/// The most values a selection whose `numToSelect` is no literal holds:
-/// a capped list of this many, its live length the count (ADR 0129).
+/// The most values a selection whose `numToSelect` is no literal holds,
+/// unless the check finds its count can be more: a capped list of this
+/// many, its live length the count (ADR 0129).
 pub(crate) const MAX_PICKS: usize = 32;
 
 /// How many a selection draws from its count attribute `n`, a literal
 /// or a reference to a document constant (`Literal`): its count; or, for
-/// a reference the record refuses (to a selection, say), [`MAX_PICKS`]
+/// a reference the record refuses (to a selection, say), [`MAX_PICKS`],
+/// or as many as the check says it can be, up to `most`
 /// (for a sampler, whose count may change after the load, as many as it has
 /// been asked for, up to `most`)
 /// and the attribute read as a value, the live length of a capped list,
@@ -166,46 +168,161 @@ pub(super) fn picks(
                     let held = ctx.live_cap_up_to(MAX_LIVE_ITEMS, most);
                     Ok((held, Some(ctx.scalar_of(&nodes)?)))
                 }
-                Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
+                Some(nodes) => {
+                    let held = ctx.live_cap_up_to(MAX_PICKS, most);
+                    Ok((held, Some(ctx.scalar_of(&nodes)?)))
+                }
                 // A copy writing none follows its referent's count.
                 None => match ctx.copied_live_count(attr) {
                     Some(count) if sampler => {
                         Ok((ctx.live_cap_up_to(MAX_LIVE_ITEMS, most), Some(count)))
                     }
-                    Some(count) => Ok((MAX_PICKS, Some(count))),
+                    Some(count) => Ok((ctx.live_cap_up_to(MAX_PICKS, most), Some(count))),
                     None => Err(error),
                 },
             }
         }
-        n => Ok((draw_count(attr, n, most)?, None)),
+        n => {
+            let n = draw_count(attr, n, most)?;
+            if !sampler {
+                ctx.check_count(attr)?;
+            }
+            Ok((n, None))
+        }
     }
 }
 
-/// Whether a selection draws with replacement, from its `withReplacement`:
-/// as written, or one reference to a boolean whose text is known at load
-/// (`withReplacement="$b"`, `<boolean name="b">true</boolean>`, #3004).
-/// What it draws is planned by it, so one a build alone knows is an error
-/// at it, as before.
-pub(super) fn replacement(ctx: &PlanCtx<'_, '_>, written: &Source) -> Result<bool> {
-    let known = match written {
-        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v != 0.0),
-        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
-            ctx.known_text(*p).and_then(|t| {
-                let t = t.trim();
-                if t.eq_ignore_ascii_case("true") {
-                    Some(true)
-                } else if t.eq_ignore_ascii_case("false") {
-                    Some(false)
-                } else {
-                    None
-                }
-            })
+/// A boolean parameter of a selection that decides how it is drawn
+/// (`withReplacement`, `coprime`): known at load, or another selection's
+/// pick (CHOICES-2.6), its value a port of the element.
+#[derive(Debug, Clone)]
+pub(super) enum Decides {
+    Known(bool),
+    Picked(Source),
+}
+
+impl From<bool> for Decides {
+    fn from(b: bool) -> Self {
+        Decides::Known(b)
+    }
+}
+
+impl Decides {
+    /// Selection attribute `attr`, whose value is `written`.
+    pub(super) fn of(ctx: &mut PlanCtx<'_, '_>, attr: &str, written: &Source) -> Result<Self> {
+        if let Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) = written {
+            return Ok(Decides::Known(*v != 0.0));
         }
-        _ => None,
-    };
-    known.ok_or_else(|| Error::AttributeWrittenAsReference {
-        attr: "withReplacement".into(),
-    })
+        Ok(match ctx.flag_param(attr)? {
+            Some(b) => Decides::Known(b),
+            None => Decides::Picked(written.clone()),
+        })
+    }
+
+    /// Its value, or, where a pick gives it, `hardest`: the one a selection
+    /// is hardest to make with, checked for both (CHOICES-2.5).
+    pub(super) fn at_hardest(&self, hardest: bool) -> bool {
+        match self {
+            Decides::Known(b) => *b,
+            Decides::Picked(_) => hardest,
+        }
+    }
+
+    /// The distribution `dist` gives of its value; both, where a pick gives
+    /// it, `hardest`'s first, which the check reads.
+    pub(super) fn dists(self, hardest: bool, dist: impl Fn(bool) -> Dist) -> Dists {
+        Dists::from(dist(self.at_hardest(hardest))).or(self, hardest, &[dist(!hardest)])
+    }
+
+    /// The distributions `dist` gives of its value and of `other`'s, as
+    /// [`Self::dists`] gives those of one, each at its `hardest` first.
+    pub(super) fn dists_with(
+        self,
+        hardest: bool,
+        (other, others_hardest): (Self, bool),
+        dist: impl Fn(bool, bool) -> Dist,
+    ) -> Dists {
+        let (a, b) = (self.at_hardest(hardest), other.at_hardest(others_hardest));
+        let picked = matches!(self, Decides::Picked(_));
+        let dists = Dists::from(dist(a, b)).or(self, hardest, &[dist(!hardest, b)]);
+        let not = !others_hardest;
+        match picked {
+            true => dists.or(other, others_hardest, &[dist(a, not), dist(!a, not)]),
+            false => dists.or(other, others_hardest, &[dist(a, not)]),
+        }
+    }
+}
+
+/// What a selection draws from: one distribution, or one of two for each
+/// pick that says which.
+pub(super) struct Dists {
+    /// The one checked first. Each of `says` doubles them: those drawn from
+    /// where it is not its `when`, then those where it is.
+    dists: Vec<Dist>,
+    says: Vec<Says>,
+}
+
+/// The pick that says, of two distributions, that it is the second: where it
+/// is `when`.
+struct Says {
+    says: Source,
+    when: bool,
+}
+
+impl From<Dist> for Dists {
+    fn from(first: Dist) -> Self {
+        Dists {
+            dists: vec![first],
+            says: Vec::new(),
+        }
+    }
+}
+
+impl Dists {
+    /// These, or, where `decides` is a pick that is not `hardest`, `others`,
+    /// one for each.
+    fn or(mut self, decides: Decides, hardest: bool, others: &[Dist]) -> Self {
+        if let Decides::Picked(says) = decides {
+            self.dists.extend_from_slice(others);
+            let when = !hardest;
+            self.says.push(Says { says, when });
+        }
+        self
+    }
+
+    /// The values `op` draws of `args`, in hidden ports: of the one
+    /// distribution, or, entry by entry, of the one its picks say.
+    pub(super) fn drawn(
+        &self,
+        wiring: &mut ElemWiring,
+        op: impl Fn(Dist) -> VecOp,
+        args: Vec<Port>,
+    ) -> Vec<Port> {
+        let mut drawn: Vec<Vec<Port>> = (self.dists.iter())
+            .map(|&dist| wiring.hidden_vector(op(dist), args.clone()))
+            .collect();
+        for Says { says, when } in self.says.iter().rev() {
+            let says = wiring.hidden(says.clone());
+            // 1 for false, 2 for true.
+            let at = wiring.hidden(Source::computed_k(OpSpec::Add, says, 1.0));
+            // The last pick doubled those of the picks before it.
+            let others = drawn.split_off(drawn.len() / 2);
+            drawn = (drawn.into_iter().zip(others))
+                .map(|(first, other)| {
+                    (first.into_iter().zip(other))
+                        .map(|(a, b)| {
+                            let (no, yes) = if *when { (a, b) } else { (b, a) };
+                            wiring.hidden(Source::computed(
+                                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                                vec![at, no, yes],
+                            ))
+                        })
+                        .collect()
+                })
+                .collect();
+        }
+        drawn.pop().unwrap_or_default()
+    }
 }
 
 /// How many values a sampler draws, from its literal count attribute
@@ -225,7 +342,7 @@ pub(super) fn draw_count(attr: &str, n: Result<f64>, most: usize) -> Result<usiz
 }
 
 /// The most values one operator draws.
-pub(super) const DRAWS_AT_ONCE: usize = u8::MAX as usize;
+pub(crate) const DRAWS_AT_ONCE: usize = u8::MAX as usize;
 
 /// The most values a sampler draws, whether its count is written or a value
 /// gives it (docs/size-limits.md).
@@ -307,13 +424,41 @@ const TYPES: &[&str] = &[
     "poisson",
 ];
 
+/// `source`, a parameter of a random selection, read as one number:
+/// where it is a reference to a point (`mean="$n.anchor"`), no number,
+/// but made of both its coordinates, so that the check finds what may
+/// change them (CHOICES-2.1, #5345).
+fn one_number(ctx: &PlanCtx<'_, '_>, source: Source) -> Source {
+    use crate::compile::ir::Sel;
+    let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+        return source;
+    };
+    if ctx.ref_cells(p) != Some(2) {
+        return source;
+    }
+    let xy = [0, 1].map(|j| Arg::Ref(p, Sel::Coord(j)));
+    let none = Arg::Const(NO_VALUE);
+    let args = std::iter::once(none).chain(xy).collect();
+    Source::op(OpSpec::Vec(VecOp::Choose { n: 2 }), args)
+}
+
 /// A random-number sampler's list of `n` values ([`plan_draws`]), from
 /// the distribution `p` names, and what it reports of it.
 pub(super) fn plan_random(
     ctx: &mut PlanCtx<'_, '_>,
     n: usize,
-    p: RandomParams,
+    mut p: RandomParams,
 ) -> Result<(ElemWiring, RandomProps)> {
+    for param in [
+        &mut p.from,
+        &mut p.to,
+        &mut p.step,
+        &mut p.mean,
+        &mut p.standard_deviation,
+        &mut p.variance,
+    ] {
+        *param = param.take().map(|source| one_number(ctx, source));
+    }
     let mut kind = p.kind.as_deref().map(|t| t.trim().to_ascii_lowercase());
     let tag = ctx.component_type().tag();
     // A type naming no distribution: an error at it, read as not written,
@@ -427,6 +572,7 @@ pub(super) fn plan_random(
                     replace: true,
                     order: Order::Unsorted,
                     avoid: Avoid::Nothing,
+                    runs: false,
                 };
                 (dist, vec![from, step, to], p.exclude)
             }
@@ -618,7 +764,7 @@ fn discrete_bounds(
 /// parameters and the excludes, in order, which the moments read.
 pub(super) fn plan_draws(
     ctx: &mut PlanCtx<'_, '_>,
-    dist: Dist,
+    dist: impl Into<Dists>,
     n: usize,
     params: Vec<Source>,
     excludes: Vec<Source>,
@@ -634,7 +780,7 @@ pub(super) fn plan_draws(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn plan_draws_avoiding(
     ctx: &mut PlanCtx<'_, '_>,
-    dist: Dist,
+    dist: impl Into<Dists>,
     n: usize,
     params: Vec<Source>,
     excludes: Vec<Source>,
@@ -651,7 +797,7 @@ pub(super) fn plan_draws_avoiding(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn plan_draws_with(
     ctx: &mut PlanCtx<'_, '_>,
-    dist: Dist,
+    dist: impl Into<Dists>,
     n: usize,
     params: impl FnOnce(&mut ElemWiring) -> Vec<Source>,
     excludes: Vec<Source>,
@@ -659,13 +805,14 @@ pub(super) fn plan_draws_with(
     on: DrawOn,
     live: Option<Source>,
 ) -> Result<(ElemWiring, Vec<Port>)> {
+    let dists = dist.into();
     let ty = ctx.component_type();
     let mut wiring = ElemWiring::with_list(ty, n);
     let params = params(&mut wiring);
     // A multivariate hypergeometric's "excludes" are its categories'
     // counts, one per value it draws, which its planner counts as
     // written: no list among them is spliced here.
-    let excludes = if dist == Dist::MultivariateHypergeometric {
+    let excludes = if dists.dists[0] == Dist::MultivariateHypergeometric {
         excludes
     } else {
         list_excludes(ctx, &mut wiring, excludes)?
@@ -820,12 +967,18 @@ pub(super) fn plan_draws_with(
                 let some = wiring.hidden(Source::computed_k(OpSpec::Max, left, 0.0));
                 wiring.hidden(Source::computed_k(OpSpec::Min, some, here as f64))
             }));
-            let op = VecOp::Draws {
+            let op = |dist| VecOp::Draws {
                 dist,
                 n: byte(here),
                 n_exclude,
                 counted: live.is_some(),
             };
+            if !dists.says.is_empty() {
+                let drawn = dists.drawn(&mut wiring, op, args);
+                entries.extend(drawn.into_iter().map(Wire::own));
+                continue;
+            }
+            let op = op(dists.dists[0]);
             let head = wiring.entry(first);
             entries.extend(ElemWiring::vector_from(head, op, args, &[]));
         }

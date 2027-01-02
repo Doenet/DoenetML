@@ -3,10 +3,11 @@
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::values::curve::{self, graph_range, plan_domain};
 use crate::error::{Error, Result};
-use crate::program::{SymKind, VecOp};
+use crate::program::{Post, SymKind, VecOp};
 
 component! {
     /// `<piecewiseFunction><function domain="(0, Infinity)">1</function>
@@ -111,7 +112,7 @@ component! {
         symbolic: Bool(false),
         // Read back; a piecewise function is evaluated numerically and
         // shows its pieces as written, so they change no value of it.
-        simplify: Text,
+        simplify: TextOrRef,
         expand: Bool(false),
         // The slopes at its through points, which it has none of: the
         // current core's takes it and changes nothing (#2866).
@@ -129,10 +130,76 @@ component! {
     planner: Plan(plan),
 }
 
+/// Whether `piece` may not be there.
+fn comes_and_goes(piece: &HeldFunction) -> bool {
+    piece.picked || !piece.cases.is_empty()
+}
+
+/// Prop `name` of `piece`, the missing value while a conditional it is in
+/// shows another case (#5210); None if its type has none.
+fn prop_there(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    piece: &HeldFunction,
+    name: &'static str,
+) -> Result<Option<Source>> {
+    let Some(mut own) = ctx.held_prop(piece, name)? else {
+        return Ok(None);
+    };
+    for &(shown, case) in &piece.cases {
+        let shown = wiring.hidden(Source::reference(shown));
+        let there = wiring.hidden(Source::computed_k(OpSpec::Eq, shown, case as f64));
+        let port = wiring.hidden(own);
+        own = super::typed_sequence::choose(wiring, there, &[port]);
+    }
+    // An end that is no number leaves its piece out of the least interval
+    // holding them all; the missing value would leave that missing.
+    if comes_and_goes(piece) && name.starts_with("domain") {
+        let ports = vec![
+            wiring.hidden(own),
+            wiring.hidden(Source::constant(NO_VALUE)),
+        ];
+        own = Source::computed(OpSpec::BlankTo, ports);
+    }
+    Ok(Some(own))
+}
+
+/// Prop `name` of the first of `pieces` that is there: the first, unless
+/// it may not be (one in a case, #5210).
+fn first_there(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[HeldFunction],
+    name: &'static str,
+) -> Result<Option<Source>> {
+    let n = match pieces.iter().position(|piece| !comes_and_goes(piece)) {
+        Some(k) => k + 1,
+        None => pieces.len(),
+    };
+    let mut first: Option<Source> = None;
+    for piece in pieces[..n].iter().rev() {
+        let Some(own) = prop_there(ctx, wiring, piece, name)? else {
+            continue;
+        };
+        first = Some(match first {
+            Some(next) => {
+                let ports = vec![wiring.hidden(own), wiring.hidden(next)];
+                Source::computed(OpSpec::NanTo, ports)
+            }
+            None => own,
+        });
+    }
+    Ok(first)
+}
+
 /// Its domain, its own or its pieces' hull, and its curve sampled from
 /// its pieces' expressions, variables and domains.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    if let Some(OrRef::Ref(p)) = attrs.simplify {
+        let words = crate::components::derived::FUNCTION_SIMPLIFY;
+        super::math::told_word(ctx, "simplify", p, words);
+    }
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ctx.component_type());
     let mut pieces = Vec::new();
@@ -148,12 +215,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .into_iter()
         .next()
         .flatten();
-    let of_first = |name: &str| children.first().and_then(|f| f.prop(name));
-    let num_outputs = match of_first("numOutputs") {
+    let num_outputs = match first_there(ctx, &mut wiring, &children, "numOutputs")? {
         Some(n) => Wire::from(n),
         None => Wire::constant(1.0),
     };
-    let variable = match (written, of_first("variable")) {
+    let first_variable = first_there(ctx, &mut wiring, &children, "variable")?;
+    let variable = match (written, first_variable) {
         (Some(v), _) => Some(v.wire),
         (None, Some(first)) => Some(Wire::from(first)),
         (None, None) => None,
@@ -165,11 +232,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Whether each piece is a piecewise function, whose pieces its extrema
     // search in its place (`Pieces::Nested`).
     let mut nested = Vec::new();
+    // The ends of each piece's domain, where one is a letter: the line of
+    // the cases it has holds them as written (#5272).
+    let mut letters: Vec<Option<[Port; 4]>> = Vec::new();
     for piece in &children {
+        letters.push(ctx.letters_of_domain(piece).map(|(ends, closed)| {
+            let [lo, hi] = ends.map(|id| wiring.hidden(Source::sym_expr(id, Post::None)));
+            let [lo_in, hi_in] = closed.map(|c| {
+                let flag = crate::sym::piecewise::WRITTEN_END + f64::from(u8::from(c));
+                wiring.hidden(Source::constant(flag))
+            });
+            [lo, hi, lo_in, hi_in]
+        }));
         nested.push(piece.ty == ComponentType::PiecewiseFunction);
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
-            let port = piece
-                .prop(name)
+            let port = prop_there(ctx, &mut wiring, piece, name)?
                 .ok_or_else(|| Error::Unsupported(format!("a <{}> as a piece", piece.ty.tag())))?;
             pieces.push(wiring.hidden(port));
         }
@@ -203,6 +280,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut cases = vec![at.variable];
     cases.extend(pieces.iter().copied());
     let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), cases.clone());
+    let (own, _) = cases[1..].as_chunks_mut::<{ crate::program::PIECE_CELLS }>();
+    for (piece, ends) in own.iter_mut().zip(&letters) {
+        if let Some(ends) = ends {
+            piece[2..].copy_from_slice(ends);
+        }
+    }
     // A function operator has a value and no formula to write, so the whole
     // has none, as with an interpolated piece.
     let operator = |ty| {

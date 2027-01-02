@@ -81,6 +81,12 @@ pub struct LoadOptions {
     /// neither can be changed. A change of it is a new load: it is planned
     /// into the compile.
     pub solution_display_mode: crate::api::SolutionDisplayMode,
+    /// The host's `initializeCounters` (#3996): the number the document's
+    /// first division on a counter takes, by the tag of a division it
+    /// counts (`section`, `problem`), the first given for a counter. The
+    /// sections share one, and the titled blocks another (PROPERTIES-2.2).
+    /// A change of it is a new load: it is planned into the compile.
+    pub initialize_counters: Vec<(String, f64)>,
     /// References to show apart from the document (a core API
     /// `showReference`, ADR 0120): each its reference and the path to
     /// where it stands as if its last child (none: the root), each a DAST
@@ -104,6 +110,9 @@ impl LoadOptions {
             show_correctness: self.show_correctness,
             show_feedback: self.show_feedback,
             solution_display_mode: self.solution_display_mode,
+            counters_start: crate::components::containers::counters_start(
+                &self.initialize_counters,
+            ),
             live_needs,
         }
     }
@@ -167,6 +176,7 @@ impl Default for LoadOptions {
             show_correctness: true,
             show_feedback: true,
             solution_display_mode: crate::api::SolutionDisplayMode::Button,
+            initialize_counters: Vec::new(),
             sites: Vec::new(),
         }
     }
@@ -236,7 +246,8 @@ fn deserialize(bytes: &[u8]) -> crate::Result<Dast> {
 impl Built {
     /// Whether every repeat was expanded with the iteration count its
     /// `count` cell now holds, and every collect gathered from the cases
-    /// now shown and the entries lists now have.
+    /// now shown, the entries lists now have and what its indexed
+    /// references now name.
     pub fn structure_settled(&self) -> bool {
         self.structure
             .repeats
@@ -252,6 +263,26 @@ impl Built {
                 .lengths
                 .iter()
                 .all(|l| self.live_length(l) == l.gathered)
+            && self
+                .structure
+                .weights
+                .iter()
+                .all(|w| self.weight(w) == w.drawn)
+            && self
+                .structure
+                .indexed
+                .iter()
+                .all(|i| self.indexed_present(i) == i.open)
+    }
+
+    /// Whether what an indexed reference a collect gathers names exists.
+    pub fn indexed_present(&self, i: &crate::build::Indexed) -> bool {
+        self.cells[i.present.index()] == 1.0
+    }
+
+    /// The option's weight `w` now is, as a count.
+    pub fn weight(&self, w: &crate::build::Weight) -> u32 {
+        crate::build::Weight::bits(self.cells[w.cell.index()])
     }
 
     /// How many entries list `l`, which a collect gathers from, now has.

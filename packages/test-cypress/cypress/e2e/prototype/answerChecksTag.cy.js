@@ -6,7 +6,7 @@
  * case that fails for a recorded reason is a known failure naming its issue.
  */
 import { toMathJaxString } from "../../../src/util/mathDisplay";
-import { knownFailure, loadPrototype, openInlineChoiceMenu } from "./prototype";
+import { loadPrototype, openInlineChoiceMenu } from "./prototype";
 
 describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     beforeEach(() => {
@@ -385,12 +385,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         cy.get(`#ca`).should("have.text", "1");
     });
 
-    knownFailure(
-        "#3352",
-        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
-        "with description, math",
-        () => {
-            loadPrototype(`
+    it("with description, math", () => {
+        loadPrototype(`
     <answer name="ans">
         x
         <shortDescription>Enter something</shortDescription>
@@ -402,41 +398,34 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#ans [data-test='Description Button']").should(
-                "be.visible",
-            );
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-            cy.get("#m").should("not.be.visible");
-            cy.get("#ans textarea")
-                .should("have.attr", "aria-details")
-                .then((ariaDetailsId) => {
-                    cy.get(`#${ariaDetailsId}`).should(
-                        "contain.text",
-                        "Type what you like.",
-                    );
-                });
+        cy.get("#ans [data-test='Description Button']").should("be.visible");
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+        cy.get("#m").should("not.be.visible");
+        cy.get("#ans textarea")
+            .should("have.attr", "aria-details")
+            .then((ariaDetailsId) => {
+                cy.get(`[id="${ariaDetailsId}"]`).should(
+                    "contain.text",
+                    "Type what you like.",
+                );
+            });
 
-            cy.get("#ans [data-test='Description Button']").click();
+        cy.get("#ans [data-test='Description Button']").click();
 
-            cy.get("#ans [data-test='Description']").should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#ans [data-test='Description']").should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            cy.get("#m").should("have.text", toMathJaxString("x2+1"));
+        cy.get("#m").should("have.text", toMathJaxString("x2+1"));
 
-            cy.get("#ans textarea").focus();
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-            cy.get("#m").should("not.be.visible");
-        },
-    );
+        cy.get("#ans textarea").focus();
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+        cy.get("#m").should("not.be.visible");
+    });
 
-    knownFailure(
-        "#3352",
-        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
-        "with description, text",
-        () => {
-            loadPrototype(`
+    it("with description, text", () => {
+        loadPrototype(`
     <answer name="ans" type="text">
         x
         <shortDescription>Enter something</shortDescription>
@@ -447,36 +436,29 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#ans [data-test='Description Button']").should(
-                "be.visible",
-            );
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-            cy.get("#ans input")
-                .should("have.attr", "aria-details")
-                .then((ariaDetailsId) => {
-                    cy.get(`#${ariaDetailsId}`).should(
-                        "contain.text",
-                        "Type what you like.",
-                    );
-                });
-            cy.get("#ans [data-test='Description Button']").click();
+        cy.get("#ans [data-test='Description Button']").should("be.visible");
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+        cy.get("#ans input")
+            .should("have.attr", "aria-details")
+            .then((ariaDetailsId) => {
+                cy.get(`[id="${ariaDetailsId}"]`).should(
+                    "contain.text",
+                    "Type what you like.",
+                );
+            });
+        cy.get("#ans [data-test='Description Button']").click();
 
-            cy.get("#ans [data-test='Description']").should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#ans [data-test='Description']").should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            cy.get("#ans input").focus();
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-        },
-    );
+        cy.get("#ans input").focus();
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+    });
 
-    knownFailure(
-        "#3352",
-        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
-        "with description, boolean",
-        () => {
-            loadPrototype(`
+    it("with description, boolean", () => {
+        loadPrototype(`
     <answer name="ans" type="boolean">
         true
         <shortDescription>Click something</shortDescription>
@@ -487,37 +469,30 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#ans [data-test='Description Button']").should(
-                "be.visible",
-            );
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-            cy.get("#ans input")
-                .should("have.attr", "aria-details")
-                .then((ariaDetailsId) => {
-                    cy.get(`#${ariaDetailsId}`).should(
-                        "contain.text",
-                        "Click when you like.",
-                    );
-                });
+        cy.get("#ans [data-test='Description Button']").should("be.visible");
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+        cy.get("#ans input")
+            .should("have.attr", "aria-details")
+            .then((ariaDetailsId) => {
+                cy.get(`[id="${ariaDetailsId}"]`).should(
+                    "contain.text",
+                    "Click when you like.",
+                );
+            });
 
-            cy.get("#ans [data-test='Description Button']").click();
+        cy.get("#ans [data-test='Description Button']").click();
 
-            cy.get("#ans [data-test='Description']").should(
-                "contain.text",
-                "Click when you like.",
-            );
+        cy.get("#ans [data-test='Description']").should(
+            "contain.text",
+            "Click when you like.",
+        );
 
-            cy.get("#ans input").focus();
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-        },
-    );
+        cy.get("#ans input").focus();
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+    });
 
-    knownFailure(
-        "#3352",
-        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
-        "with description, choices",
-        () => {
-            loadPrototype(`
+    it("with description, choices", () => {
+        loadPrototype(`
     <answer name="ans">
         <shortDescription>Select something</shortDescription>
         <choice>a</choice>
@@ -529,37 +504,30 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#ans [data-test='Description Button']").should(
-                "be.visible",
-            );
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-            cy.get("#ans fieldset")
-                .should("have.attr", "aria-details")
-                .then((ariaDetailsId) => {
-                    cy.get(`#${ariaDetailsId}`).should(
-                        "contain.text",
-                        "Select what you like.",
-                    );
-                });
+        cy.get("#ans [data-test='Description Button']").should("be.visible");
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+        cy.get("#ans fieldset")
+            .should("have.attr", "aria-details")
+            .then((ariaDetailsId) => {
+                cy.get(`[id="${ariaDetailsId}"]`).should(
+                    "contain.text",
+                    "Select what you like.",
+                );
+            });
 
-            cy.get("#ans [data-test='Description Button']").click();
+        cy.get("#ans [data-test='Description Button']").click();
 
-            cy.get("#ans [data-test='Description']").should(
-                "contain.text",
-                "Select what you like.",
-            );
+        cy.get("#ans [data-test='Description']").should(
+            "contain.text",
+            "Select what you like.",
+        );
 
-            cy.get("#ans input").eq(0).focus();
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-        },
-    );
+        cy.get("#ans input").eq(0).focus();
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+    });
 
-    knownFailure(
-        "#3352",
-        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
-        "with description, choices, inline",
-        () => {
-            loadPrototype(`
+    it("with description, choices, inline", () => {
+        loadPrototype(`
     <answer name="ans" inline>
         <shortDescription>Select something</shortDescription>
         <choice>a</choice>
@@ -571,30 +539,27 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#ans [data-test='Description Button']").should(
-                "be.visible",
-            );
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-            cy.get("#ans input")
-                .should("have.attr", "aria-details")
-                .then((ariaDetailsId) => {
-                    cy.get(`#${ariaDetailsId}`).should(
-                        "contain.text",
-                        "Select what you like.",
-                    );
-                });
+        cy.get("#ans [data-test='Description Button']").should("be.visible");
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+        cy.get("#ans input")
+            .should("have.attr", "aria-details")
+            .then((ariaDetailsId) => {
+                cy.get(`[id="${ariaDetailsId}"]`).should(
+                    "contain.text",
+                    "Select what you like.",
+                );
+            });
 
-            cy.get("#ans [data-test='Description Button']").click();
+        cy.get("#ans [data-test='Description Button']").click();
 
-            cy.get("#ans [data-test='Description']").should(
-                "contain.text",
-                "Select what you like.",
-            );
+        cy.get("#ans [data-test='Description']").should(
+            "contain.text",
+            "Select what you like.",
+        );
 
-            cy.get("#ans input").focus();
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-        },
-    );
+        cy.get("#ans input").focus();
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+    });
 
     it("with description, full answer button", () => {
         loadPrototype(`
@@ -613,7 +578,7 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         cy.get("#ans [data-test='Details Associated")
             .should("have.attr", "aria-details")
             .then((ariaDetailsId) => {
-                cy.get(`#${ariaDetailsId}`).should(
+                cy.get(`[id="${ariaDetailsId}"]`).should(
                     "contain.text",
                     "Click when you like.",
                 );
@@ -1047,15 +1012,11 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         });
     });
 
-    knownFailure(
-        "#4042",
-        "an answer's submittedResponses before a submission is empty on the cells core, where the JS core shows a blank (＿)",
-        "mathInput with forAnswer colors border and determines response",
-        () => {
-            // Also test that bug where current responses was not rendering correctly.
-            // Since update renderer calls were in the wrong order,
-            // the change to one current response was getting overwritten by the original calculation of two responses.
-            loadPrototype(`
+    it("mathInput with forAnswer colors border and determines response", () => {
+        // Also test that bug where current responses was not rendering correctly.
+        // Since update renderer calls were in the wrong order,
+        // the change to one current response was getting overwritten by the original calculation of two responses.
+        loadPrototype(`
 <p>
     Enter <math name="a">x</math>: <mathInput name="b" forAnswer="$ans" />
     <answer name="ans"><award><when>$b = $a</when></award></answer>
@@ -1068,110 +1029,105 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 <p name="pText">$pCur.text</p>
     `);
 
-            cy.window().then((win) => {
-                // Get CSS variable values from the root element
-                const correctColor = getCSSVariableAsRGB(win, "--mainGreen");
-                const incorrectColor = getCSSVariableAsRGB(win, "--mainRed");
+        cy.window().then((win) => {
+            // Get CSS variable values from the root element
+            const correctColor = getCSSVariableAsRGB(win, "--mainGreen");
+            const incorrectColor = getCSSVariableAsRGB(win, "--mainRed");
 
-                const defaultColor = "rgb(0, 0, 0)"; // black
+            const defaultColor = "rgb(0, 0, 0)"; // black
 
-                cy.get("#b textarea").as("mathInput");
-                cy.get("#b .mq-editable-field").as("mathInputField");
+            cy.get("#b textarea").as("mathInput");
+            cy.get("#b .mq-editable-field").as("mathInputField");
 
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
 
-                cy.get("#pNum").should("have.text", "Number of responses: 1");
-                cy.get("#pCur").should(
-                    "have.text",
-                    "Current responses: \uff3f",
-                );
-                cy.get("#pSub").should("have.text", "Submitted responses: ");
-                cy.get("#pText").should(
-                    "have.text",
-                    "Current responses: \uff3f",
-                );
+            cy.get("#pNum").should("have.text", "Number of responses: 1");
+            cy.get("#pCur").should("have.text", "Current responses: \uff3f");
+            // Missing until a submission (answer.submitted-response), where the
+            // JavaScript core shows nothing.
+            cy.get("#pSub").should("have.text", "Submitted responses: \uff3f");
+            cy.get("#pText").should("have.text", "Current responses: \uff3f");
 
-                cy.get("@mathInput").type("x{enter}", { force: true });
+            cy.get("@mathInput").type("x{enter}", { force: true });
 
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
 
-                cy.get("#pNum").should("have.text", "Number of responses: 1");
-                cy.get("#pCur").should(
-                    "have.text",
-                    `Current responses: ${toMathJaxString("x")}`,
-                );
-                cy.get("#pSub").should("have.text", "Submitted responses: ");
-                cy.get("#pText").should("have.text", "Current responses: x");
+            cy.get("#pNum").should("have.text", "Number of responses: 1");
+            cy.get("#pCur").should(
+                "have.text",
+                `Current responses: ${toMathJaxString("x")}`,
+            );
+            cy.get("#pSub").should("have.text", "Submitted responses: \uff3f");
+            cy.get("#pText").should("have.text", "Current responses: x");
 
-                cy.get("#ans").click(); // submit answer
+            cy.get("#ans").click(); // submit answer
 
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    correctColor,
-                );
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                correctColor,
+            );
 
-                cy.get("#pNum").should("have.text", "Number of responses: 1");
-                cy.get("#pCur").should(
-                    "have.text",
-                    `Current responses: ${toMathJaxString("x")}`,
-                );
-                cy.get("#pSub").should(
-                    "have.text",
-                    `Submitted responses: ${toMathJaxString("x")}`,
-                );
-                cy.get("#pText").should("have.text", "Current responses: x");
+            cy.get("#pNum").should("have.text", "Number of responses: 1");
+            cy.get("#pCur").should(
+                "have.text",
+                `Current responses: ${toMathJaxString("x")}`,
+            );
+            cy.get("#pSub").should(
+                "have.text",
+                `Submitted responses: ${toMathJaxString("x")}`,
+            );
+            cy.get("#pText").should("have.text", "Current responses: x");
 
-                cy.get("@mathInput").type("{end}{backspace}y{enter}", {
-                    force: true,
-                });
-
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-
-                cy.get("#pNum").should("have.text", "Number of responses: 1");
-                cy.get("#pCur").should(
-                    "have.text",
-                    `Current responses: ${toMathJaxString("y")}`,
-                );
-                cy.get("#pSub").should(
-                    "have.text",
-                    `Submitted responses: ${toMathJaxString("x")}`,
-                );
-                cy.get("#pText").should("have.text", "Current responses: y");
-
-                cy.get("#ans").click(); // submit answer
-
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    incorrectColor,
-                );
-
-                cy.get("#pNum").should("have.text", "Number of responses: 1");
-                cy.get("#pCur").should(
-                    "have.text",
-                    `Current responses: ${toMathJaxString("y")}`,
-                );
-                cy.get("#pSub").should(
-                    "have.text",
-                    `Submitted responses: ${toMathJaxString("y")}`,
-                );
-                cy.get("#pText").should("have.text", "Current responses: y");
+            cy.get("@mathInput").type("{end}{backspace}y{enter}", {
+                force: true,
             });
-        },
-    );
+
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+
+            cy.get("#pNum").should("have.text", "Number of responses: 1");
+            cy.get("#pCur").should(
+                "have.text",
+                `Current responses: ${toMathJaxString("y")}`,
+            );
+            cy.get("#pSub").should(
+                "have.text",
+                `Submitted responses: ${toMathJaxString("x")}`,
+            );
+            cy.get("#pText").should("have.text", "Current responses: y");
+
+            cy.get("#ans").click(); // submit answer
+
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                incorrectColor,
+            );
+
+            cy.get("#pNum").should("have.text", "Number of responses: 1");
+            cy.get("#pCur").should(
+                "have.text",
+                `Current responses: ${toMathJaxString("y")}`,
+            );
+            cy.get("#pSub").should(
+                "have.text",
+                `Submitted responses: ${toMathJaxString("y")}`,
+            );
+            cy.get("#pText").should("have.text", "Current responses: y");
+        });
+    });
 
     it("forceSmallCheckWorkButton attribute forces small check work button", () => {
         loadPrototype(`
@@ -1355,6 +1311,53 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     // Rust/WASM math engine grades faster than React paints, so the button reads
     // `Correct` by the time the assertion runs. See the note on
     // `accessibility/answerPendingAccessibility.cy.js`.
+
+    for (const [type, field] of [
+        ["mathInput", "#in textarea"],
+        ["textInput", "#in_input"],
+    ]) {
+        it(`Enter in a ${type} submits each new entry, however quickly typed, and an unchanged one no more (#3973)`, () => {
+            const numAttempts = 20;
+            loadPrototype(`
+  <p><answer name="ans" maxNumAttempts="${numAttempts}">
+    <${type} name="in" />
+    <award><when>$in = 12345678</when></award>
+  </answer></p>
+  <p name="submitted">Submissions: $ans.numSubmissions</p>
+  `);
+            const submitted = (n) => {
+                cy.get("#submitted").should("have.text", `Submissions: ${n}`);
+                cy.get("[data-test=attempts-remaining]").should(
+                    "contain.text",
+                    `${numAttempts - n} attempts remaining`,
+                );
+            };
+            const button = (kind) =>
+                cy.get("#in_button").should("have.class", `check-work-${kind}`);
+            submitted(0);
+
+            // Eight entries, each a digit longer than the last, with no
+            // wait for a verdict between them.
+            cy.get(field).type(
+                [..."12345678"].map((digit) => `${digit}{enter}`).join(""),
+                { force: true, delay: 0 },
+            );
+            button("correct");
+            submitted(8);
+
+            // The last entry is checked: Enter again uses no attempt.
+            cy.get(field).type("{enter}{enter}", { force: true });
+            cy.wait(500);
+            submitted(8);
+
+            // The next new entry is submitted, once.
+            cy.get(field).type("{end}9{enter}{enter}", { force: true });
+            button("incorrect");
+            submitted(9);
+            cy.wait(500);
+            submitted(9);
+        });
+    }
 });
 
 function getCSSVariableAsRGB(win, varName) {

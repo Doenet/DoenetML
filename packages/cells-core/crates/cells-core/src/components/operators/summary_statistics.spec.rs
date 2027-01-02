@@ -25,9 +25,10 @@ spec! {
         }
     }
 
+    // No sample's variance of one value (`variance.sample`, #1862).
     case "one value: no spread" {
         doenet r#"<summaryStatistics name="s"><number>7</number></summaryStatistics>"#;
-        expect { "s.variance" = 0, "s.stdev" = 0, "s.stderr" = 0, "s.quartile1" = 7, "s.range" = 0 }
+        expect { "s.variance" = f64::NAN, "s.stdev" = f64::NAN, "s.stderr" = f64::NAN, "s.quartile1" = 7, "s.range" = 0 }
     }
 
     case "math children by their value, a value that is no finite number passed over" {
@@ -43,7 +44,7 @@ spec! {
 
     case "none: a count of 0 and no value for the rest" {
         doenet r#"<list type="number" name="none"/><summaryStatistics name="s">$none</summaryStatistics>"#;
-        expect { "s.count" = 0, "s.mean" = f64::NAN, "s.range" = f64::NAN }
+        expect { "s.count" = 0, "s.mean" = crate::program::MISSING, "s.range" = crate::program::MISSING }
     }
 
     case "follows its operands" {

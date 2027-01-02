@@ -40,6 +40,7 @@
                 "crates/**/*.rs",
                 "crates/**/Cargo.toml",
                 "../static-assets/src/data/atom-database.csv",
+                "../standalone/package.json",
                 "Cargo.toml",
                 "Cargo.lock"
             ],
@@ -56,6 +57,7 @@
                 "scripts/build-wasm.mjs",
                 "crates/**/*.rs",
                 "crates/**/Cargo.toml",
+                "../standalone/package.json",
                 "Cargo.toml",
                 "Cargo.lock"
             ],
@@ -79,6 +81,7 @@
                 "../static-assets/src/data/atom-database.csv",
                 "fuzz/seeds/**",
                 "fuzz/regressions/**",
+                "../standalone/package.json",
                 "Cargo.toml",
                 "Cargo.lock"
             ],

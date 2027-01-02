@@ -141,11 +141,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after the load: r shows"
-    cells:
-        ref: "#4451"
-        reason: "the property value read in a comparison keeps the math's unordered"
-        fails:
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -199,12 +194,6 @@ doenetML: |
     <number name="n" renderAsMath displayDigits="3">1.23456</number><number name="m" extend="$n.value"/><number name="k" extend="$n"/>
     <p name="p">$m.renderAsMath $k.renderAsMath</p>
 expect: { shows: "1.23 1.23 1.23 false true" }
-expectedFailures:
-    cells:
-        ref: "#5242"
-        reason: "renderAsMath follows the value"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -658,11 +647,6 @@ expectedFailures:
             - 'no info at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
             - 'no info at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
             - 'no info at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-    cells:
-        ref: "#3949"
-        reason: "an info at a copy, which holds the value it was made with, so no reader can make it missing"
-        fails:
-            - 'unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
 ```
 
 ```yaml case
@@ -1057,19 +1041,6 @@ expect:
         - { level: error, marks: $poly.Vertex2, quotes: ["`$poly.vertices[2]`"] }
         - { level: error, marks: $poly.VertexX2_1, quotes: ["`$poly.vertices[2][1]`"] }
         - { level: error, marks: $poly.VERTEX100000, quotes: ["`$poly.vertices[100000]`"] }
-expectedFailures:
-    cells:
-        ref: "#5343"
-        reason: "the errors suggest no name"
-        fails:
-            - 'after the load: no error at "$P.X1"'
-            - 'after the load: no error at "$poly.Vertex2"'
-            - 'after the load: no error at "$poly.VertexX2_1"'
-            - 'after the load: no error at "$poly.VERTEX100000"'
-            - 'after the load: unexpected error doenet-e0106 at "$P.X1"'
-            - 'after the load: unexpected error doenet-e0106 at "$poly.Vertex2"'
-            - 'after the load: unexpected error doenet-e0106 at "$poly.VertexX2_1"'
-            - 'after the load: unexpected error doenet-e0106 at "$poly.VERTEX100000"'
 ```
 
 ```yaml case
@@ -1114,13 +1085,6 @@ expectedFailures:
             - 'no warning at "$Q.x1"'
             - 'no warning at "$P.x2"'
             - 'no error at "$P.x3"'
-    cells:
-        ref: "#2674"
-        reason: "an entry name that names nothing is no error, only the warning that it is an old name"
-        fails:
-            - "p shows"
-            - 'no error at "$P.x3"'
-            - 'unexpected warning cells-entry-name at "$P.x3"'
 ```
 
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
@@ -1490,12 +1454,6 @@ expectedFailures:
 name: a section in an extend of a div is numbered where it is shown
 doenetML: <div extend="$d" name="e"/><section name="s"/><div name="d"><section name="y"/></div><p name="p">$e.y.sectionNumber $s.sectionNumber $d.y.sectionNumber</p>
 expect: { showsOf: [{ name: p, shows: "1 2 3" }] }
-expectedFailures:
-    cells:
-        ref: "#4377"
-        reason: "the source's number is read"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

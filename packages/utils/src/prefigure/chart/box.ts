@@ -25,6 +25,7 @@ import type { DiagnosticRecord } from "../../diagnostics/types";
 import { boxPlotSummary, type BoxPlotSummary } from "../../summaryStatistics";
 import {
     autoAxisBounds,
+    pastBounds,
     reconcileBounds,
     snapNumber,
     tickStepForBounds,
@@ -176,15 +177,18 @@ export function computeBoxChartGeometry({
             wholeValues = wholeValues && Number.isInteger(observation);
         }
 
+        const spread =
+            observations.reduce((a, c) => (c > a ? c : a)) -
+            observations.reduce((a, c) => (c < a ? c : a));
         boxes.push({
             seriesIndex,
             slot,
             label,
             summary: {
                 ...exact,
-                quartile1: snapNumber(exact.quartile1),
-                median: snapNumber(exact.median),
-                quartile3: snapNumber(exact.quartile3),
+                quartile1: snapNumber(exact.quartile1, spread),
+                median: snapNumber(exact.median, spread),
+                quartile3: snapNumber(exact.quartile3, spread),
             },
             halfWidth,
         });
@@ -202,8 +206,8 @@ export function computeBoxChartGeometry({
     const [yMin, yMax] = reconcileBounds(
         yMinAttr,
         yMaxAttr,
-        autoYMin,
-        autoYMax,
+        [autoYMin, autoYMax],
+        wholeValues,
     );
 
     return {
@@ -370,8 +374,21 @@ export function createBoxChartPrefigureXML({
         const style = styleForSeries[seriesIndex];
         const withSpace = (attrs: string) => (attrs ? ` ${attrs}` : "");
 
-        const elements = seriesElements[seriesIndex];
         const handle = `box-${seriesIndex + 1}`;
+
+        const boxBottom = Math.min(summary.quartile1, summary.quartile3);
+        const boxTop = Math.max(summary.quartile1, summary.quartile3);
+
+        // A box with its whiskers wholly past a bound isn't seen, so it isn't
+        // said.
+        const seen = !pastBounds(
+            Math.min(boxBottom, summary.lowerWhisker),
+            Math.max(boxTop, summary.upperWhisker),
+            yMin,
+            yMax,
+        );
+        const elements = seriesElements[seriesIndex];
+        const annotations = seen ? seriesAnnotations[seriesIndex] : [];
 
         // Quartile to quartile. Clipped to the box it is drawn in, since a
         // `yMin` above the first quartile or a `yMax` below the third leaves
@@ -395,8 +412,6 @@ export function createBoxChartPrefigureXML({
         // it is what lets `boxHeight` fall back to an unsigned height. The
         // annotation below goes on reporting the pair as it came out, which is
         // the honest thing for it to say.
-        const boxBottom = Math.min(summary.quartile1, summary.quartile3);
-        const boxTop = Math.max(summary.quartile1, summary.quartile3);
         elements.push(
             `<rectangle at="${escapeXml(handle)}" lower-left="${escapeXml(
                 coordinates(slot - halfWidth, boxBottom),
@@ -467,7 +482,7 @@ export function createBoxChartPrefigureXML({
         // edges, and there is nothing separate to annotate. A reader stopping
         // here hears the distribution in one phrase, which is what a box plot
         // is read for.
-        seriesAnnotations[seriesIndex].push(
+        annotations.push(
             `<annotation ref="${escapeXml(handle)}" text="${escapeXml(
                 boxAnnotationText({
                     label: box.label,

@@ -162,13 +162,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "＿|＿" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "＿|＿" }] } }
-expectedFailures:
-    cells:
-        ref: "#5205"
-        reason: "a function in a case is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent><case condition=\"$b\"><function through=\"(0,1) (5,7)\"/></case><else><function maxima=\"(3,1)\"/></else></conditionalContent>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent><case condition=\"$b\"><function through=\"(0,1) (5,7)\"/></case><else><function maxima=\"(3,1)\"/></else></conditionalContent>"'
 ```
 
 ### function.variables: `variable` or `variables` names the variable; any other symbol is a constant
@@ -678,13 +671,6 @@ expectedFailures:
         reason: "no info: a reader could leave the variables unusable, and nothing says so at load"
         fails:
             - 'no info at "variables=\"$v\""'
-    cells:
-        ref: "#5835"
-        reason: "numInputs is 1"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ### function.outputs: a formula that is a tuple or a vector gives the function several outputs
@@ -1062,15 +1048,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no warning at "$$g()"'
-    cells:
-        ref: "#5390"
-        reason: "a function of one input is evaluated at letters that aren't there, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'no warning at "$$g()"'
-            - 'after the load: no warning at "$$f()"'
-            - 'after the load: unexpected error doenet-e0072 at "$$f()"'
-            - 'after the load: unexpected error doenet-e0072 at "$$g()"'
 ```
 
 ```yaml case
@@ -1868,13 +1845,6 @@ doenetML: |
     <graph><function name="f">x^2</function><point name="P">(2,_)<constrainTo>$f</constrainTo></point></graph>
     <p name="p">($P.x,$P.y)</p>
 expect: { showsOf: [{ name: p, shows: "(2,4)" }] }
-expectedFailures:
-    cells:
-        ref: "#5274"
-        reason: "not parsed"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(2,_)<constrainTo>$f</constrainTo></point>"'
 ```
 
 ### function.piecewise-piece: a function in a `<piecewiseFunction>` is the piece on its domain
@@ -1958,13 +1928,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
-    cells:
-        ref: "#4803"
-        reason: "the point is left out, with an error in place of a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "through=\"(1,2) (5,6,7) (3,0)\""'
 ```
 
 ```yaml case
@@ -1977,12 +1940,6 @@ expect:
     diagnostics: [{ level: warning, marks: '<function name="f" maxima="(2,3)">x^2</function>' }, { level: warning, marks: '<function name="g" through="(0,0) (1,1)">x^2</function>' }]
 expectedFailures:
     js:
-        ref: "#5870"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "<function name=\"f\" maxima=\"(2,3)\">x^2</function>"'
-            - 'after the load: no warning at "<function name=\"g\" through=\"(0,0) (1,1)\">x^2</function>"'
-    cells:
         ref: "#5870"
         reason: "no diagnostic"
         fails:
@@ -2340,11 +2297,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "minima=\"B\""'
             - 'after the load: unexpected warning doenet-w0106 at "maxima=\"C\""'
             - 'after the load: unexpected warning doenet-w0106 at "extrema=\"D\""'
-    cells:
-        ref: "#5201"
-        reason: "no diagnostic at throughSlopes"
-        fails:
-            - 'after the load: no error at "throughSlopes=\"E\""'
 ```
 
 ```yaml case
@@ -2877,12 +2829,6 @@ expectedFailures:
         fails:
             - "after the load: s shows"
             - "after the load: u shows"
-    cells:
-        ref: "#5198"
-        reason: "nothing is shown, not a blank"
-        fails:
-            - "after the load: s shows"
-            - "after the load: u shows"
 ```
 
 ```yaml case
@@ -2994,13 +2940,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] [＿]" }] } }
 expectedFailures:
     js:
-        ref: "#5198"
-        reason: "nothing is shown, not a blank"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-    cells:
         ref: "#5198"
         reason: "nothing is shown, not a blank"
         fails:

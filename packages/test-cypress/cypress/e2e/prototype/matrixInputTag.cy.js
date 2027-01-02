@@ -142,4 +142,22 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
             .last()
             .should("have.attr", "id", "mr-label");
     });
+
+    it("a reader's focus on any box is the matrix input's (#3677)", () => {
+        loadPrototype(`
+    <matrixInput name="mat" numRows="2" numColumns="2"><label>Enter a matrix</label></matrixInput>
+    <p name="pFocused">focused: $mat.focused</p>
+    <p><textInput name="other"><label>Other</label></textInput></p>
+    `);
+        cy.get("#pFocused").should("have.text", "focused: false");
+        cy.get("#mat textarea").should("have.length", 4);
+        for (const box of [0, 3]) {
+            cy.get("#mat textarea").eq(box).focus();
+            cy.get("#pFocused").should("have.text", "focused: true");
+            cy.get("body").should("not.contain.text", "has no action");
+            cy.get("#other_input").focus();
+            cy.get("#pFocused").should("have.text", "focused: false");
+        }
+        cy.get("body").should("not.contain.text", "has no action");
+    });
 });

@@ -189,7 +189,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let empty = ctx.intern("");
     // Written on it, else an expanded answer's input is expanded
     // (textInput.expanded).
+    let follows_flag = match &attrs.expanded {
+        Some(_) => ctx.written_attr_nodes("expanded"),
+        None => ctx.parent_attr_nodes("expanded"),
+    }
+    .filter(|nodes| ctx.written_text(nodes).is_none());
     let expanded = match (&attrs.expanded, ctx.written_attr_text("expanded")) {
+        // One a value gives: planned as expanded, and as one line while it
+        // isn't ([`follow_expanded`]).
+        _ if follows_flag.is_some() => true,
         (Some(_), Some(text)) => !text.trim().eq_ignore_ascii_case("false"),
         (Some(_), None) => true,
         (None, _) => ctx.parent_flag("expanded"),
@@ -220,6 +228,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         width: ctx.intern(&width),
         height: ctx.intern(&height),
     };
+    let full_width = sizes.width;
     let mut wiring = wiring_of(value, empty, sizes);
     let at = Props::PORTS;
     if let Some((spec, math, mut args)) = lowered {
@@ -291,14 +300,35 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::vector(VecOp::Follow, vec![entered, at.prefill, held]),
         );
     }
+    // Its width while it is one line; its height is what it is either way.
+    let one_line = match (&width_text, &attrs.width) {
+        _ if follows_flag.is_none() => None,
+        (None, Some(written)) => Some(size_followed(ctx, &mut wiring, "width", written, false)?),
+        (Some(Some(text)), _) => {
+            read_size(text)
+                .filter(|&(_, unit)| unit != "%")
+                .map(|(v, unit)| {
+                    let id = ctx.intern(&format!("{}{unit}", number_text(v)));
+                    Source::Leaf(Leaf::GivenText(Some(id)))
+                })
+        }
+        _ => None,
+    };
+    let mut full = Source::Leaf(Leaf::GivenText(Some(full_width)));
     for (name, text, written, port) in [
         ("width", width_text, &attrs.width, at.width),
         ("height", height_text, &attrs.height, at.height),
     ] {
         if let (None, Some(written)) = (text, written) {
             let source = size_of_reference(ctx, &mut wiring, name, written, expanded)?;
+            if name == "width" {
+                full = source.clone();
+            }
             wiring.replace(port, source);
         }
+    }
+    if let Some(nodes) = follows_flag {
+        follow_expanded(ctx, &mut wiring, &nodes, full, one_line)?;
     }
     // The prefill of one that does not start as it, where a document reads
     // it.
@@ -330,6 +360,33 @@ pub(crate) struct Sizes {
     pub(crate) expanded: bool,
     pub(crate) width: crate::dast::StrId,
     pub(crate) height: crate::dast::StrId,
+}
+
+/// Have a text input planned as expanded, `width` wide, be so only while
+/// the flag `nodes` write (`expanded="$b"`) holds, and one line while it
+/// doesn't, `one_line` wide, or the default (textInput.expanded,
+/// ATTRIBUTES-1.2).
+pub(crate) fn follow_expanded(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    width: Source,
+    one_line: Option<Source>,
+) -> Result<()> {
+    let at = Props::PORTS;
+    let on = ctx.condition(nodes, wiring)?;
+    wiring.replace(at.expanded, Source::own(on));
+    let one = wiring.hidden(Source::constant(1.0));
+    let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, on]));
+    let one_line = one_line.unwrap_or_else(|| {
+        let default = ctx.intern(default_size("width", false));
+        Source::Leaf(Leaf::GivenText(Some(default)))
+    });
+    let line = wiring.hidden(one_line);
+    let full = wiring.hidden(width);
+    let of = Source::vector(VecOp::Choose { n: 2 }, vec![pick, line, full]);
+    wiring.replace(at.width, of);
+    Ok(())
 }
 
 /// The default `name` (`width` or `height`) of a one-line or an expanded
@@ -395,10 +452,7 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
         ctx.warn_at_attribute(
             name,
             "doenet-w0269",
-            &format!(
-                "The `{name}` attribute is `{}`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.",
-                text.trim()
-            ),
+            &share_of_a_line(name, text.trim()),
             &[("attribute", name.into()), ("value", text.trim().into())],
         );
         return default;
@@ -417,6 +471,13 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
         return unwritten(ctx, default);
     }
     format!("{}{unit}", number_text(v))
+}
+
+/// The message at a percentage width, `text`, on a one-line input.
+fn share_of_a_line(name: &str, text: &str) -> String {
+    format!(
+        "The `{name}` attribute is `{text}`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored."
+    )
 }
 
 /// A `height` on a one-line input, which is drawn one line tall: a
@@ -458,20 +519,53 @@ fn size_of_reference(
     // One the DoenetML fixes through its references (`width="$neg px"` of
     // a number written as -20) that is no size: a warning at it, and the
     // default is used (DIAGNOSTICS-2.2, #5253).
-    if let Some(fixed) = ctx.attr_fixed_text(name)
-        && read_size(&fixed).is_none()
-    {
-        let error = Error::BadSize {
-            attr: name.into(),
-            text: fixed.trim().into(),
+    // So is one that is a size but can't be used there, a share of more
+    // than all the space or of nothing fixed, which `size` reports written.
+    if let Some(fixed) = ctx.attr_fixed_text(name) {
+        let fixed = fixed.trim();
+        let warning = match read_size(fixed) {
+            None => Some((
+                "cells-bad-size",
+                Error::BadSize {
+                    attr: name.into(),
+                    text: fixed.into(),
+                }
+                .to_string(),
+            )),
+            Some((_, "%")) if name == "height" && expanded => Some((
+                "doenet-w0269",
+                format!(
+                    "The `{name}` attribute is `{fixed}`, a percentage, which does nothing: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is ignored."
+                ),
+            )),
+            Some((_, "%")) if name == "width" && !expanded => {
+                Some(("doenet-w0269", share_of_a_line(name, fixed)))
+            }
+            Some((v, "%")) if name == "width" && v > 100.0 => Some((
+                "doenet-w0220",
+                format!(
+                    "The `{name}` attribute is `{fixed}`, more than all the space available, so it is read as `100%`."
+                ),
+            )),
+            Some(_) => None,
         };
-        ctx.warn_at_attribute(
-            name,
-            "cells-bad-size",
-            &error.to_string(),
-            &[("attribute", name.into()), ("value", fixed.trim().into())],
-        );
+        if let Some((code, message)) = warning {
+            let args = [("attribute", name.into()), ("value", fixed.into())];
+            ctx.warn_at_attribute(name, code, &message, &args);
+        }
     }
+    size_followed(ctx, wiring, name, written, expanded)
+}
+
+/// What size attribute `name`, written with a reference, reads as the
+/// document runs ([`size_of_reference`]).
+fn size_followed(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    name: &str,
+    written: &ValueChildren,
+    expanded: bool,
+) -> Result<Source> {
     let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
     let text = wiring.hidden_wire(text);
     let default = ctx.intern(default_size(name, expanded));
@@ -601,11 +695,42 @@ fn point_math(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Source>> {
         .map(|id| Source::Flow(Flow::MathHandle(id, crate::program::Post::None))))
 }
 
+/// The text of the value reference `p` names, which a text written to it
+/// changes, as an input bound to it (a spreadsheet's `<cell>$n</cell>`).
+/// None for a number or a math of a type not told here (a repeat's `$v`).
+pub(crate) fn text_written_through(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+) -> Result<Option<Wire>> {
+    use ComponentType::{Integer, Math, Number};
+    if matches!(ctx.ref_kind(p), Some(ValueKind::Number | ValueKind::Math))
+        && !matches!(
+            ctx.reference_type(p).ok().flatten(),
+            Some(Number | Integer | Math)
+        )
+    {
+        return Ok(None);
+    }
+    match lowered_text(ctx, p)? {
+        Some((spec, math, mut args)) => {
+            if let Some(first) = args.first_mut() {
+                *first = Arg::Own(wiring.hidden(math));
+            }
+            Ok(Some(Source::op(spec, args).into()))
+        }
+        None => bound_value(ctx, p).map(Some),
+    }
+}
+
 /// The input's value bound by reference `p` ([`bound`]): a number, an
 /// integer or a math named whole is bound by its text, as its `text`
 /// writes it, which an entry is read back into: as a number's content, or
 /// as math in text notation, one that is neither refused (#3613). A
-/// boolean is bound by its word (#3552). Any other aliases what it names.
+/// boolean is bound by its word (#3552). A choice input that selects
+/// several, by the texts chosen, joined by commas, and an entry chooses
+/// those it names (choiceInput.write, #3695). Any other aliases what it
+/// names.
 fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
     use crate::components::derived::{MATH_SHOWN, NUMBER_SHOWN, NUMBER_SHOWN_NEVER_BLANK};
     let q = bound(ctx, p)?;
@@ -614,6 +739,9 @@ fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
     if ctx.ref_kind(q) == Some(ValueKind::Boolean) {
         let word = OpSpec::Sym(crate::program::SymKind::BooleanWord { local: false });
         return Ok(Source::op(word, vec![Arg::Ref(q, crate::compile::ir::Sel::Whole)]).into());
+    }
+    if let Some(chosen) = ctx.chosen_texts(q) {
+        return Ok(chosen.into());
     }
     let ty = ctx.reference_type(q).ok().flatten();
     let (ty, number, names) = match ty {

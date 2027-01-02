@@ -968,14 +968,6 @@ expectedFailures:
             - 'no info at "width=\"$mi PX\""'
             - 'no info at "height=\"$mi In\""'
             - 'no info at "width=\"$ti\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "width=\"$mi%\""'
-            - 'no info at "width=\"$mi PX\""'
-            - 'no info at "height=\"$mi In\""'
-            - 'no info at "width=\"$ti\""'
 ```
 
 ```yaml case

@@ -228,12 +228,6 @@ doenetML: |
     <problem name="a"><p>x</p></problem><problem extend="$a" name="b"/><exercise name="c"><p>y</p></exercise><exercise extend="$c" name="d"/><example name="e"><p>z</p></example><example extend="$e" name="f"/>
     <p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber</p>
 expect: { showsOf: [{ name: p, shows: "1 2 3 4 5 6" }] }
-expectedFailures:
-    cells:
-        ref: "#5953"
-        reason: "the extend takes its source's number"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ## Title
@@ -512,12 +506,6 @@ expectedFailures:
         fails:
             - 'p shows'
             - 'renders w: heading'
-    cells:
-        ref: "#5683, #4091"
-        reason: "the proof is not drawn, and an item has no number"
-        fails:
-            - "p shows"
-            - "renders w"
 ```
 
 ```yaml case
@@ -829,11 +817,6 @@ expectedFailures:
     js:
         ref: "#4115"
         reason: "no info while startOpen does nothing"
-        fails:
-            - 'no info at "startOpen=\"false\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "startOpen=\"false\""'
 ```

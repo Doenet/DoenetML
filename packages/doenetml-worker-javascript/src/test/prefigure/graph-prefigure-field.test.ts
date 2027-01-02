@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { textToAst } from "../../utils/math";
+import { pythonOutcomes } from "../../utils/prefigure/pythonRaise";
 import { getPrefigureXML, getWarnings } from "./graph-prefigure.helpers";
 import {
     prefigureGraph,
@@ -143,10 +145,10 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
         expect(await warningCodes(doenetML)).toEqual([]);
     });
 
-    it("warns about a formula with a symbol that is not a variable, as for a curve", async () => {
+    it("draws nothing, with no warning, for a formula with a symbol that is not a variable", async () => {
         // Undefined everywhere, so the JSXGraph renderer draws nothing; renaming
-        // `t` to `x` must not make PreFigure draw the field of `x + x`. The
-        // formula translation rejects the free `x`, as it does in a curve.
+        // `t` to `x` must not make PreFigure draw the field of `x + x`. It has
+        // no value, so what draws the graph makes no difference to it (#5700).
         const doenetML = prefigureGraph(
             '<slopeField><function variables="t s">x + t</function></slopeField>',
         );
@@ -154,11 +156,7 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
 
         expect(prefigureXML).not.toContain("<slope-field");
         expect(prefigureXML).not.toContain("<definition>");
-        const diagnostics = await getWarnings(doenetML);
-        expect(diagnostics.warnings.map((w) => w.code)).toEqual([
-            "doenet-w0170",
-        ]);
-        expect(diagnostics.warnings[0].message).toContain("'x'");
+        expect(await warningCodes(doenetML)).toEqual([]);
     });
 
     it("draws nothing for a hidden field", async () => {
@@ -224,53 +222,129 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
         expect(diagnostics.warnings[0].message).toContain("piecewise");
     });
 
-    it("warns when a function such as sqrt is undefined at a lattice point", async () => {
-        const doenetML = prefigureGraph(`
+    /** The fields of a document's diagram: each one's `spacings`, or those
+     * of the parts it is given in, with `!` before those of a constant. */
+    async function spacingsOf(doenetML: string) {
+        expect(await warningCodes(doenetML)).toEqual([]);
+        const xml = await getPrefigureXML(doenetML);
+        const fields =
+            xml.match(
+                /<group at="(slope|vector)field_[^>]*>.*?<\/group>|<(slope|vector)-field [^>]*>/g,
+            ) ?? [];
+        return fields.map((field) =>
+            [
+                ...field.matchAll(
+                    /function="\w+_f(_\d+)?" spacings="([^"]*)"/g,
+                ),
+            ].map(([, constant, spacings]) =>
+                constant ? `!${spacings}` : spacings,
+            ),
+        );
+    }
+    const ALL = "((-10.0,1.0,10.5),(-10.0,1.0,10.5))";
+    const UPPER = "((-10.0,1.0,10.5),(0.0,1.0,10.5))";
+
+    // PreFigure loses a field, and all after it, to one point where its
+    // formula raises (#5673).
+    it("gives PreFigure a field only where its function has a value", async () => {
+        expect(
+            await spacingsOf(
+                prefigureGraph(`
   <slopeField>sqrt(y)</slopeField>
   <slopeField><function variables="x y" domain="(-inf, inf) [0, inf)">sqrt(y)</function></slopeField>
-  <slopeField>y/x</slopeField>`);
-        const diagnostics = await getWarnings(doenetML);
-
-        // Only the first: the second is restricted to where it is defined, and
-        // the third is undefined only by division, which loses PreFigure no
-        // more than a mark.
-        expect(diagnostics.warnings.map((w) => w.code)).toEqual([
-            "doenet-w0172",
-        ]);
-        expect(diagnostics.warnings[0].message).toContain("(-10, -10)");
-    });
-
-    it("names the undefined lattice point without floating-point dust", async () => {
-        // The first lattice point is -96 * 0.1, which is -9.600000000000001.
-        const doenetML = prefigureGraph(
-            '<slopeField dx="0.1" dy="0.1" maxMarks="100000">sqrt(y)</slopeField>',
-            { attrs: 'xMin="-9.7" yMin="-9.7"' },
-        );
-        const diagnostics = await getWarnings(doenetML);
-
-        expect(diagnostics.warnings.map((w) => w.code)).toEqual([
-            "doenet-w0172",
-        ]);
-        expect(diagnostics.warnings[0].message).toContain("(-9.6, -9.6)");
-    });
-
-    it("warns when a vectorField's function is undefined at a lattice point", async () => {
-        const doenetML = prefigureGraph(`
+  <slopeField>y/x</slopeField>
   <vectorField>(1, sqrt(y))</vectorField>
-  <vectorField><function variables="x y" domain="(-inf, inf) [0, inf)">(1, sqrt(y))</function></vectorField>`);
-        const diagnostics = await getWarnings(doenetML);
-
-        // Only the first: the second is restricted to where it is defined.
-        expect(diagnostics.warnings.map((w) => w.code)).toEqual([
-            "doenet-w0172",
+  <vectorField><function variables="x y" domain="(-inf, inf) [0, inf)">(1, sqrt(y))</function></vectorField>
+  <vectorField>(1, 1/sin(x))</vectorField>
+  <slopeField>arcsin(x/5)</slopeField>
+  <slopeField><function domain="[-5,5]">arcsin(x/5)</function></slopeField>
+  <slopeField><function variables="x y" domain="(-inf,inf) (0,inf)">sqrt(y)/x</function></slopeField>`),
+            ),
+        ).toEqual([
+            [UPPER],
+            [UPPER],
+            [ALL],
+            [UPPER],
+            [UPPER],
+            [
+                "((-10.0,1.0,-0.5),(-10.0,1.0,10.5))",
+                "((1.0,1.0,10.5),(-10.0,1.0,10.5))",
+            ],
+            ["((-5.0,1.0,5.5),(-10.0,1.0,10.5))"],
+            ["((-5.0,1.0,5.5),(-10.0,1.0,10.5))"],
+            ["((-10.0,1.0,10.5),(1.0,1.0,10.5))"],
         ]);
-        expect(diagnostics.warnings[0].message).toContain("(-10, -10)");
-        // Both are still drawn; the second only from y = 0 up.
-        const prefigureXML = await getPrefigureXML(doenetML);
-        expect(prefigureXML.match(/<vector-field /g)).toHaveLength(2);
-        expect(prefigureXML).toContain(
-            'spacings="((-10.0,1.0,10.5),(0.0,1.0,10.5))"',
+
+        // One of line width 0 draws nothing, wherever it has a value.
+        const noWidth = prefigureGraph(
+            '<vectorField lineWidth="0">(1, 1/sin(x))</vectorField>',
         );
+        expect(await spacingsOf(noWidth)).toEqual([]);
+        expect(await getPrefigureXML(noWidth)).toContain(
+            '<group at="vectorfield_0" />',
+        );
+    });
+
+    it("draws a field in parts on its own lattice", async () => {
+        const [parts] = await spacingsOf(
+            prefigureGraph(
+                '<slopeField dx="0.1" dy="-0.1" maxMarks="100000">sqrt(y)</slopeField>',
+                { attrs: 'xMin="-9.7" yMin="-9.7"' },
+            ),
+        );
+        expect(parts).toEqual([
+            "((-9.600000000000001,0.1,10.05),(0.0,0.1,10.05))",
+        ]);
+    });
+
+    it("draws an upright mark where a slope is infinite, and none at 0/0", async () => {
+        const doenetML = prefigureGraph(`
+  <slopeField><function domain="[0,10]">ln(x)</function></slopeField>
+  <slopeField><function domain="(0,10]">ln(x)</function></slopeField>
+  <vectorField><function variables="x y" domain="[0,10] (-inf,inf)">(1, ln(x))</function></vectorField>
+  <slopeField>1/sin(x)</slopeField>
+  <slopeField><function domain="[0,1] (-inf,inf)" variables="x y">sin(y)/sin(x)</function></slopeField>`);
+        const positive = "((1.0,1.0,10.5),(-10.0,1.0,10.5))";
+        // `ln(0)` raises in Python, so its infinity is written there. Of
+        // `1/sin(0)` PreFigure draws the upright mark itself, as of
+        // `sin(0)/sin(0)`, where there is none to draw (#5753).
+        expect(await spacingsOf(doenetML)).toEqual([
+            ["!((0.0,1.0,0.5),(-10.0,1.0,10.5))", positive],
+            [positive],
+            [positive],
+            [ALL],
+            [
+                "((0.0,1.0,1.5),(-10.0,1.0,-0.5))",
+                "((1.0,1.0,1.5),(0.0,1.0,10.5))",
+                "((0.0,1.0,0.5),(1.0,1.0,10.5))",
+            ],
+        ]);
+        expect(await getPrefigureXML(doenetML)).toContain(
+            "<definition>slopefield_0_f_0(x,y)=inf</definition>",
+        );
+    });
+
+    it("writes a value that Python raises instead of", async () => {
+        const doenetML = prefigureGraph(`
+  <slopeField>floor(3exp(-1/sin(x)^2))</slopeField>
+  <vectorField>(1, exp(-1/sin(x)^2))</vectorField>`);
+        const parts = [
+            "((-10.0,1.0,-0.5),(-10.0,1.0,10.5))",
+            "!((0.0,1.0,0.5),(-10.0,1.0,10.5))",
+            "((1.0,1.0,10.5),(-10.0,1.0,10.5))",
+        ];
+        expect(await spacingsOf(doenetML)).toEqual([parts, parts]);
+        const prefigureXML = await getPrefigureXML(doenetML);
+        expect(prefigureXML).toContain("slopefield_0_f_0(x,y)=0.0<");
+        expect(prefigureXML).toContain("vectorfield_1_f_0(x,y)=(1.0,0.0)<");
+    });
+
+    it("draws nothing for a field whose only arrows have no length", async () => {
+        const doenetML = prefigureGraph(
+            "<vectorField>(x, 0*sqrt(-x^2))</vectorField>",
+        );
+        expect(await warningCodes(doenetML)).toEqual([]);
+        expect(await getPrefigureXML(doenetML)).not.toContain("<vector-field");
     });
 
     it("draws a vectorField with the longest arrow markLength pixels long", async () => {
@@ -493,87 +567,89 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
         );
     });
 
-    it("warns when ln is given zero, which is an infinity here but raises in PreFigure", async () => {
-        const doenetML = prefigureGraph(`
-  <slopeField><function domain="[0,10]">ln(x)</function></slopeField>
-  <slopeField><function domain="(0,10]">ln(x)</function></slopeField>
-  <vectorField><function variables="x y" domain="[0,10] (-inf,inf)">(1, ln(x))</function></vectorField>`);
-        const diagnostics = await getWarnings(doenetML);
+    /** The first point of the default lattice where PreFigure's Python raises
+     * on each field, null for none; `ZeroDivisionError` counts only in a
+     * vector field, as a slope field catches it. */
+    function firstRaises(fields: string): (string | null)[] {
+        const lattice = Array.from({ length: 21 }, (_, i) => i - 10);
+        return [
+            ...fields.matchAll(
+                /<(slope|vector)Field(?: name="\w+")?>(.*)<\/\1Field>/g,
+            ),
+        ].map(([, kind, formula]) => {
+            const tree = textToAst.convert(formula) as any;
+            const outcomes = pythonOutcomes(
+                kind === "vector" ? tree.slice(1) : [tree],
+                ["x", "y"],
+            );
+            for (const x of lattice) {
+                for (const y of lattice) {
+                    const outcome = outcomes?.(x, y);
+                    if (
+                        outcome === "error" ||
+                        (outcome === "division" && kind === "vector")
+                    ) {
+                        return `(${x}, ${y})`;
+                    }
+                }
+            }
+            return null;
+        });
+    }
 
-        // The second is restricted to where ln is defined.
-        expect(diagnostics.warnings.map((w) => w.code)).toEqual([
-            "doenet-w0172",
-            "doenet-w0172",
-        ]);
-        for (const warning of diagnostics.warnings) {
-            expect(warning.message).toContain("(0, -10)");
-        }
-    });
-
-    it("warns only where PreFigure raises, not wherever the function is infinite", async () => {
-        const doenetML = prefigureGraph(`
-  <slopeField><function variables="x y" domain="(-inf,inf) (0,inf)">sqrt(y)/x</function></slopeField>
+    it("knows PreFigure to raise only where Python does, not wherever the function is infinite", () => {
+        const raises = firstRaises(`
+  <slopeField>|y|/x</slopeField>
   <slopeField>1/sin(x)</slopeField>
   <vectorField>(1/x, 0)</vectorField>
   <vectorField>(1, 1/sin(x))</vectorField>
   <vectorField>(sqrt(x^2+y^2), 1/sqrt(x^2+y^2))</vectorField>`);
-        const diagnostics = await getWarnings(doenetML);
 
-        // sqrt(y)/x on y > 0 is infinite at x = 0, which PreFigure draws as a
+        // |y|/x is infinite at x = 0, which PreFigure draws as a
         // vertical mark. A slope field also catches the ZeroDivisionError of
         // 1/sin(x) at x = 0, and 1/x divides a numpy float, giving an
         // infinity, so neither loses more than a mark. But sin returns a
         // Python float, and a vector field does not catch the division by
         // it, so (1, 1/sin(x)) loses the whole field, and so does dividing
         // by sqrt(x^2 + y^2) at the origin.
-        expect(diagnostics.warnings.map((w) => w.code)).toEqual([
-            "doenet-w0172",
-            "doenet-w0172",
-        ]);
-        expect(diagnostics.warnings[0].message).toContain("(0, -10)");
-        expect(diagnostics.warnings[1].message).toContain("(0, 0)");
+        expect(raises).toEqual([null, null, null, "(0, -10)", "(0, 0)"]);
     });
 
-    it("warns on division only when both sides are Python numbers, on csc and cot, and on exp overflow", async () => {
-        const doenetML = prefigureGraph(`
+    it("knows division to raise only when both sides are Python numbers, on csc and cot, and on exp overflow", () => {
+        const raises = firstRaises(`
   <vectorField>(1, x/sin(y))</vectorField>
   <vectorField>(1, csc(x))</vectorField>
   <slopeField>cot(x)</slopeField>
   <vectorField>(1, cot(x))</vectorField>
   <slopeField>exp(x^3)</slopeField>
-  <vectorField lineWidth="0">(1, 1/sin(x))</vectorField>
   <vectorField>(1, exp(x^3))</vectorField>
   <vectorField>(1, 2/sin(x))</vectorField>
   <vectorField>(1, e/sin(x))</vectorField>
   <slopeField>exp(1/x)</slopeField>
   <vectorField>(1, exp(1/x))</vectorField>
   <slopeField>exp(1/sin(x))</slopeField>`);
-        const diagnostics = await getWarnings(doenetML);
 
         // x/sin(y) divides a numpy float by sin(y), which gives an infinity.
         // PreFigure defines csc and cot as 1/sin and 1/tan in Python floats,
         // which a vector field does not survive at x = 0 but a slope field
-        // does. exp(1000) overflows in either. A field with a line width of 0
-        // draws nothing, so there is nothing to warn about losing. A constant
-        // over sin(x) is a Python division too. But exp of an infinite
+        // does. exp(1000) overflows in either. A constant over sin(x) is a
+        // Python division too. But exp of an infinite
         // argument does not raise: exp(1/x) divides a numpy float, and
         // math.exp(inf) is inf, and a slope field catches the division in
         // exp(1/sin(x)) before exp is reached.
-        expect(diagnostics.warnings.map((w) => w.code)).toEqual([
-            "doenet-w0172",
-            "doenet-w0172",
-            "doenet-w0172",
-            "doenet-w0172",
-            "doenet-w0172",
-            "doenet-w0172",
+        expect(raises).toEqual([
+            null,
+            "(0, -10)",
+            null,
+            "(0, -10)",
+            "(9, -10)",
+            "(9, -10)",
+            "(0, -10)",
+            "(0, -10)",
+            null,
+            null,
+            null,
         ]);
-        expect(diagnostics.warnings[0].message).toContain("(0, -10)");
-        expect(diagnostics.warnings[1].message).toContain("(0, -10)");
-        // The first lattice point where x^3 exceeds about 709.8.
-        expect(diagnostics.warnings[2].message).toContain("(9, -10)");
-        expect(diagnostics.warnings[3].message).toContain("(9, -10)");
-        expect(diagnostics.warnings[4].message).toContain("(0, -10)");
-        expect(diagnostics.warnings[5].message).toContain("(0, -10)");
     });
 
     it("writes the formula as PreFigure's Python, as a curve's is", async () => {
@@ -591,40 +667,34 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
         );
     });
 
-    it("warns where a function the translation makes reachable raises", async () => {
-        const doenetML = prefigureGraph(`
+    it("knows where a function the translation makes reachable raises", () => {
+        const raises = firstRaises(`
   <slopeField>arcsin(x/5)</slopeField>
-  <slopeField><function domain="[-5,5]">arcsin(x/5)</function></slopeField>
   <vectorField>(1, arccoth(x))</vectorField>
   <vectorField>(1, csch(x))</vectorField>
   <slopeField>csch(x)</slopeField>
   <slopeField>x!</slopeField>
   <slopeField>log(x, 2)</slopeField>
   <slopeField>sinh(x^3)</slopeField>`);
-        const diagnostics = await getWarnings(doenetML);
 
         // Python's asin raises outside [-1, 1], atanh(1/x) (arccoth) for
         // |x| <= 1, gamma(x + 1) (x!) at negative integers, log(x, 2) for
         // x <= 0, and sinh where it overflows. csch is 1/sinh in Python
         // floats, which a slope field survives at 0 and a vector field
         // does not.
-        expect(
-            diagnostics.warnings.map((w) => [
-                w.code,
-                w.message.match(/\(-?[0-9.]+, -?[0-9.]+\)/)?.[0],
-            ]),
-        ).toEqual([
-            ["doenet-w0172", "(-10, -10)"],
-            ["doenet-w0172", "(-1, -10)"],
-            ["doenet-w0172", "(0, -10)"],
-            ["doenet-w0172", "(-10, -10)"],
-            ["doenet-w0172", "(-10, -10)"],
-            ["doenet-w0172", "(-10, -10)"],
+        expect(raises).toEqual([
+            "(-10, -10)",
+            "(-1, -10)",
+            "(0, -10)",
+            null,
+            "(-10, -10)",
+            "(-10, -10)",
+            "(-10, -10)",
         ]);
     });
 
-    it("warns on a numpy infinity given to a trigonometric function, and types min and max per point", async () => {
-        const doenetML = prefigureGraph(`
+    it("knows a trigonometric function to raise on a numpy infinity, and types min and max per point", () => {
+        const raises = firstRaises(`
   <slopeField>sin(1/x)</slopeField>
   <vectorField>(1, csc(1/x))</vectorField>
   <slopeField>floor(1/x)</slopeField>
@@ -633,7 +703,6 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
   <vectorField>(1, 1/min(x,0))</vectorField>
   <vectorField>(1, x/max(0,y))</vectorField>
   <vectorField>(1, 1/max(1,x))</vectorField>`);
-        const diagnostics = await getWarnings(doenetML);
 
         // 1/x at x = 0 is a numpy infinity, on which math.sin and math.floor
         // raise. In sin(1/sin(x)) the inner division is in Python numbers,
@@ -641,44 +710,32 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
         // return the argument they select, the first of any tied: max(0, x)
         // is the Python 0 where x < 0, and min(x, 0) where x > 0, but at
         // x = 0 they are the numpy x, as is any dividend x.
-        expect(
-            diagnostics.warnings.map((w) => [
-                w.code,
-                w.message.match(/\(-?[0-9.]+, -?[0-9.]+\)/)?.[0],
-            ]),
-        ).toEqual([
-            ["doenet-w0172", "(0, -10)"],
-            ["doenet-w0172", "(0, -10)"],
-            ["doenet-w0172", "(0, -10)"],
-            ["doenet-w0172", "(-10, -10)"],
-            ["doenet-w0172", "(1, -10)"],
+        expect(raises).toEqual([
+            "(0, -10)",
+            "(0, -10)",
+            "(0, -10)",
+            null,
+            "(-10, -10)",
+            "(1, -10)",
+            null,
+            null,
         ]);
     });
 
-    it("warns on floor of a numpy NaN and on round(x, n), but not on factorial of infinity", async () => {
-        const doenetML = prefigureGraph(`
+    it("knows floor of a numpy NaN and round(x, n) to raise, but not factorial of infinity", () => {
+        const raises = firstRaises(`
   <vectorField>(1, floor(x y/(x^2+y^2)))</vectorField>
   <slopeField>round(x y/(x^2+y^2))</slopeField>
   <vectorField>(1, round(1/x, 2))</vectorField>
   <slopeField>(1/x^2)!</slopeField>`);
-        const diagnostics = await getWarnings(doenetML);
 
         // x y/(x^2 + y^2) is a numpy NaN at the origin, on which math.floor
         // raises; round(x, n) is written with floor, of its first argument.
         // But math.gamma(inf) is inf, so (1/x^2)! at x = 0 is drawn.
-        expect(
-            diagnostics.warnings.map((w) => [
-                w.code,
-                w.message.match(/\(-?[0-9.]+, -?[0-9.]+\)/)?.[0],
-            ]),
-        ).toEqual([
-            ["doenet-w0172", "(0, 0)"],
-            ["doenet-w0172", "(0, 0)"],
-            ["doenet-w0172", "(0, -10)"],
-        ]);
+        expect(raises).toEqual(["(0, 0)", "(0, 0)", "(0, -10)", null]);
     });
 
-    it("follows infinities, NaNs and complex numbers through Python's math functions", async () => {
+    it("follows infinities, NaNs and complex numbers through Python's math functions", () => {
         const fields = {
             gammaInf: "<slopeField>sin((1/x^2)!)</slopeField>",
             expInf: "<slopeField>floor(exp(1/x^2))</slopeField>",
@@ -686,28 +743,21 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
             maxNaN: "<slopeField>floor(max(x, y/y))</slopeField>",
             divisionFirst: "<slopeField>(csc(x)^2)!</slopeField>",
             gammaLarge: "<slopeField>sin((x/100+170.5)!)</slopeField>",
-            sinComplex: "<slopeField>sin(sin(x)^(1/3))</slopeField>",
-            absComplex: "<slopeField>abs(sin(x)^(1/3))</slopeField>",
-            complexPlusNumpy: "<slopeField>sin(sin(y)^(1/3) + x)</slopeField>",
-            numpyPlusComplex: "<slopeField>sin(x + sin(y)^(1/3))</slopeField>",
+            sinComplex: "<slopeField>sin(sin(x)^(1/2))</slopeField>",
+            absComplex: "<slopeField>abs(sin(x)^(1/2))</slopeField>",
+            complexPlusNumpy: "<slopeField>sin(sin(y)^(1/2) + x)</slopeField>",
+            numpyPlusComplex: "<slopeField>sin(x + sin(y)^(1/2))</slopeField>",
             numpyTimesComplex:
-                "<slopeField>max(x sin(y)^(1/3), 1)</slopeField>",
-            complexOverNumpy: "<vectorField>(sin(x)^(1/3)/y, 1)</vectorField>",
+                "<slopeField>max(x sin(y)^(1/2), 1)</slopeField>",
+            complexOverNumpy: "<vectorField>(sin(x)^(1/2)/y, 1)</vectorField>",
             complexPlusNumpyComplex:
-                "<slopeField>sin(sin(y)^(1/3) + x sin(y)^(1/3))</slopeField>",
-            maxComplexPython: "<slopeField>max(sin(x)^(1/3), 1)</slopeField>",
-            maxComplexNumpy: "<slopeField>max(sin(x)^(1/3), y)</slopeField>",
+                "<slopeField>sin(sin(y)^(1/2) + x sin(y)^(1/2))</slopeField>",
+            maxComplexPython: "<slopeField>max(sin(x)^(1/2), 1)</slopeField>",
+            maxComplexNumpy: "<slopeField>max(sin(x)^(1/2), y)</slopeField>",
             zeroToMinusInfinity:
                 "<vectorField>(sin(pi x)^(-exp(1/x^2)), 1)</vectorField>",
         };
-        const doenetML = prefigureGraph(
-            Object.entries(fields)
-                .map(([name, field]) =>
-                    field.replace(/^<(\w+)>/, `<$1 name="${name}">`),
-                )
-                .join("\n"),
-        );
-        const diagnostics = await getWarnings(doenetML);
+        const raises = firstRaises(Object.values(fields).join("\n"));
 
         // A math function passes an infinity or a NaN on as a Python float,
         // on which the next function raises as on a numpy one: gamma(inf)
@@ -723,21 +773,20 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
         // 0 raises, and so does comparing it with a Python number, but numpy
         // compares it with a numpy number. And 0.0**-inf is inf.
         expect(
-            diagnostics.warnings.map((w) => [
-                w.code,
-                // Each field is on its own line, after the <graph> tag's.
-                Object.keys(fields)[(w.position?.start.line ?? 0) - 2],
-                w.message.match(/\(-?[0-9.]+, -?[0-9.]+\)/)?.[0],
-            ]),
-        ).toEqual([
-            ["doenet-w0172", "gammaInf", "(0, -10)"],
-            ["doenet-w0172", "expInf", "(0, -10)"],
-            ["doenet-w0172", "sinNaN", "(0, 0)"],
-            ["doenet-w0172", "sinComplex", "(-9, -10)"],
-            ["doenet-w0172", "complexPlusNumpy", "(-10, -9)"],
-            ["doenet-w0172", "complexOverNumpy", "(-9, 0)"],
-            ["doenet-w0172", "maxComplexPython", "(-9, -10)"],
-        ]);
+            Object.fromEntries(
+                Object.keys(fields)
+                    .map((name, i) => [name, raises[i]])
+                    .filter(([, at]) => at !== null),
+            ),
+        ).toEqual({
+            gammaInf: "(0, -10)",
+            expInf: "(0, -10)",
+            sinNaN: "(0, 0)",
+            sinComplex: "(-9, -10)",
+            complexPlusNumpy: "(-10, -9)",
+            complexOverNumpy: "(-9, 0)",
+            maxComplexPython: "(-9, -10)",
+        });
     });
 
     it("draws the component a one-output function selects from a tuple", async () => {

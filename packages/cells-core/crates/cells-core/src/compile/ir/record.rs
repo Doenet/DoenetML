@@ -378,6 +378,13 @@ impl Record {
         }
     }
 
+    /// This record, of the tag `of` is written with: a clone's, which no
+    /// tag writes, is its original's.
+    pub(in crate::compile) fn tagged_as(mut self, of: &Record) -> Record {
+        self.tag.clone_from(&of.tag);
+        self
+    }
+
     /// The tag the element is written with.
     pub(crate) fn tag(&self) -> &str {
         &self.tag
@@ -404,14 +411,6 @@ impl Record {
     pub(crate) fn choice(&self, attr: Attr) -> Option<&'static str> {
         match self.get(attr) {
             AttrValue::Choice(c) => Some(c),
-            _ => None,
-        }
-    }
-
-    /// A `Length`: the length written, none when absent or no length.
-    pub(crate) fn length(&self, attr: Attr) -> Option<crate::components::Length> {
-        match self.get(attr) {
-            AttrValue::Length(l) => Some(*l),
             _ => None,
         }
     }
@@ -634,6 +633,24 @@ impl Record {
         self
     }
 
+    /// The record with attribute `i` (its position among the type's
+    /// declarations) `value`, which the element didn't write, whatever it is
+    /// where none is written.
+    pub(in crate::compile) fn reading_attr(mut self, i: usize, value: AttrValue) -> Record {
+        if self.values.len() <= i {
+            self.values.resize(i + 1, AttrValue::Absent);
+        }
+        self.values[i] = value;
+        self
+    }
+
+    /// This record without content that is its value, as though neither the
+    /// element nor what it extends wrote any.
+    pub(in crate::compile) fn without_content(mut self) -> Record {
+        self.children.content = Content::Absent;
+        self
+    }
+
     /// The record with reference `p` as its one child where the element
     /// wrote no content, read as a type that reads its children as a list
     /// (`List`) or as a value (`Value`) reads one: an extend of a prop
@@ -752,8 +769,18 @@ impl Record {
         // (`Arenas::written_at`); an element among them, or a member, a
         // path cannot rewrite, so the copy takes none and its planning
         // says so.
-        let members = self.children.groups.iter().any(|g| !g.is_empty());
-        self.children.groups.clear();
+        // A `<choice>`'s own record is rewritten as this one is (#5386);
+        // another member may name a component, which no path reaches.
+        let mut members = false;
+        for m in self.children.groups.iter_mut().flatten() {
+            members |= !m.component_type.plays(Role::Choice) || !m.cases.is_empty() || {
+                let lost = m.record.rebase(rw);
+                lost.content || lost.members
+            };
+        }
+        if members {
+            self.children.groups.clear();
+        }
         let keeps = match &mut self.children.content {
             Content::Absent => true,
             Content::Math(nodes) => rw.no_elements(nodes),
@@ -980,6 +1007,22 @@ impl Reader<'_> {
         }
         self.one_value_commas(node, self.outlined(t).elems[e.index()].component_type)?;
         let mut record = self.parse_node_record(ar, t, scope, node, planned_as)?;
+        // A copy of one of another `type`: its source's DoenetML read as
+        // its own type, under what the copy writes (COPIES-1.8, #4754).
+        if let Some(&r) = self.settled().retyped_copies.get(&(t, e)) {
+            let Elem {
+                node, name_scope, ..
+            } = self.outlined(t).elems[r.index()];
+            let said = ar.warnings.len();
+            let of = self.parse_node_record(ar, t, name_scope, node, planned_as)?;
+            ar.warnings.truncate(said);
+            record.children = of.children;
+            for (own, of) in record.values.iter_mut().zip(of.values) {
+                if matches!(own, AttrValue::Absent) {
+                    *own = of;
+                }
+            }
+        }
         // A list of a repeat written as its `extend` or `copy` alone: the
         // reference is its content (names.md, #3015).
         if self.settled().extend_as_content.contains(&(t, e))
@@ -1024,8 +1067,8 @@ impl Reader<'_> {
                 }
             };
         }
-        // A list holding the copy of a repeat its `copy` names: that copy,
-        // its one piece (#5896).
+        // A list holding the copy of a repeat, or of a list of another
+        // type, its `copy` names: that copy, a piece of it (#5896).
         if let Some(&x) = self.settled().pasted_lists.get(&(t, e)) {
             let p = ar.push_ref(RefPlan::made(
                 0,
@@ -1033,10 +1076,18 @@ impl Reader<'_> {
                 None,
                 RefDisplay::Spelled("<repeat>".into()),
             ));
-            record.children = Children {
-                content: Content::List(vec![ListPiece::Element(p)]),
-                groups: vec![Vec::new(); planned_as.def().children.groups.len()],
-            };
+            // Before what is written in it (COPIES-1.9, #4767).
+            match &mut record.children.content {
+                Content::List(pieces) if self.dast.extend_attr_count(node) > 0 => {
+                    pieces.insert(0, ListPiece::Element(p));
+                }
+                _ => {
+                    record.children = Children {
+                        content: Content::List(vec![ListPiece::Element(p)]),
+                        groups: vec![Vec::new(); planned_as.def().children.groups.len()],
+                    };
+                }
+            }
         }
         if let Some(a) = given {
             record.children = self.given_children(ar, t, given_scope, a, planned_as)?;
@@ -1502,10 +1553,10 @@ impl Reader<'_> {
             let value = self.parse_attr(ar, t, scope, node, decl)?;
             record.values.push(value);
         }
-        // A sort's or shuffle's operands split as a list's (LISTS-1.6,
-        // #5686); its plan splits those not numbers or maths again.
-        let sorts = component_type.joins_references();
-        let joins = sorts
+        // An operator's operands split as a list's (LISTS-1.6, #5686,
+        // #5718); its plan splits those not numbers or maths again
+        // (`Planning::split_joined`).
+        let joins = component_type.joins_references()
             || matches!(
                 component_type.list_entry(),
                 Some(crate::components::EntryKind::Number | crate::components::EntryKind::Math)
@@ -1561,6 +1612,15 @@ impl Reader<'_> {
                 if !self.adds_no_choice(ar, t, scope, n, decl, tag) {
                     content.push(n);
                 }
+                continue;
+            }
+            // A curve's function with a name or an `extend` is an element
+            // of its own, read as a reference to it (#5263, #5539).
+            if ComponentType::from_tag(tag)
+                .is_some_and(ComponentType::draws_functions_written_in_it)
+                && d.is_function_apart(n)
+            {
+                content.push(n);
                 continue;
             }
             let tag = d.str(n);
@@ -1685,16 +1745,28 @@ impl Reader<'_> {
                 let spaced = self.with_inner_blanks(kids, &content);
                 // A `<number>`'s one reference to a select of several names
                 // it whole, a list where one value is read (LISTS-1.7).
-                let several = matches!(
+                let number = matches!(
                     ComponentType::from_tag(tag).and_then(ComponentType::text_kind),
                     Some(crate::components::TextKind::Number(_))
-                ) && spaced
-                    .iter()
-                    .any(|&n| self.several_picks(ar, t, scope, n).is_some());
+                );
+                let several = number
+                    && spaced
+                        .iter()
+                        .any(|&n| self.several_picks(ar, t, scope, n).is_some());
                 let was = std::mem::replace(&mut ar.whole_select, several);
                 let children = self.parse_value_children(ar, t, scope, spaced);
                 ar.whole_select = was;
-                Content::Value(children?)
+                let mut children = children?;
+                // A reference to a group of what is written in it is read
+                // as that content, as in a `<math>` (REFERENCES-1.3, #5646).
+                if number
+                    && let ChildValue::Reference(p) = children.value
+                    && (self.group_of_text(ar, t, p).is_some()
+                        || self.group_of_several(ar, t, p).is_some())
+                {
+                    children.value = ChildValue::Math;
+                }
+                Content::Value(children)
             }
             // The blank text between two references is kept too: it
             // separates them (`$a $b` is two entries, `$a$b` one, #4885).
@@ -2348,7 +2420,6 @@ impl Reader<'_> {
                 | AttrKind::Number { .. }
                 | AttrKind::Text
                 | AttrKind::Choice(_)
-                | AttrKind::Length
         );
         if literal_only && self.attr_text(a).is_none() {
             let attr = d.attr_name(a).to_string();
@@ -2470,7 +2541,9 @@ impl Reader<'_> {
                 // A coordinate keeps the exact number it is written as
                 // (`x="1/2"`, ADR 0141).
                 // One written as a symbol (`x="2a"`) is its math.
-                if matches!(decl.name, "x" | "y" | "z") {
+                // So is a radius (`radius="a"`), whose number is written as
+                // any other.
+                if matches!(decl.name, "x" | "y" | "z" | "radius") {
                     let toks = || Result::Ok(self.math_text(d.attr_children(a))?.toks);
                     // A value named, `$m`, as in the content (`($m, 2)`): an
                     // entry's math comes evaluated (`plan_scalar`).
@@ -2483,6 +2556,12 @@ impl Reader<'_> {
                         _ => None,
                     };
                     match v {
+                        // A label, a type mix (#4976).
+                        _ if let Some(p) = named
+                            && self.names_what_shows_its_text(ar, t, p).is_some() =>
+                        {
+                            v = self.no_boolean(ar, t, v);
+                        }
                         _ if let Some(p) = named
                             && self.coord_may_be_math(ar, t, p)
                             && !self.names_a_list_value(ar, t, p) =>
@@ -2509,7 +2588,7 @@ impl Reader<'_> {
                                 v = self.plan_coord(ar, t, id, &toks);
                             }
                         }
-                        ref given if given.literal().is_some() => {
+                        ref given if given.literal().is_some() && decl.name != "radius" => {
                             v = self.exact_literal(ar, v, &toks()?);
                         }
                         _ => {}
@@ -2612,7 +2691,11 @@ impl Reader<'_> {
                             self.warn_credit_of_blank(ar, t, node, &v);
                             crate::compile::diagnostics::credit_out_of_range(ar, d, node);
                         }
-                        AttrValue::Scalar(self.number_of_text_ref(ar, t, v))
+                        let v = self.number_of_text_ref(ar, t, v);
+                        if decl.name == "credit" {
+                            self.note_credit(ar, node, &v);
+                        }
+                        AttrValue::Scalar(v)
                     }
                 }
             }
@@ -2707,11 +2790,15 @@ impl Reader<'_> {
                     commas,
                 )?)
             }
-            AttrKind::Flag { .. } => AttrValue::Scalar(match self.single_macro(a) {
+            AttrKind::Flag { default } => AttrValue::Scalar(match self.single_macro(a) {
                 // A reference is bound, where it fits (ADR 0076 §4).
                 Some(_) => {
                     let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
-                    self.fitted(ar, t, decl, source)
+                    let source = self.fitted(ar, t, decl, source);
+                    match default {
+                        true => self.or_default(ar, t, source, Arg::Const(1.0)),
+                        false => source,
+                    }
                 }
                 // A literal: a bare attribute is true; text that is no
                 // boolean is an error at it, read as not written
@@ -2778,6 +2865,13 @@ impl Reader<'_> {
                     default
                 }))
             }
+            // A width with text beside its reference (`width="$w%"`): the
+            // planner reads what is written (`media::layout_following`).
+            AttrKind::LengthOrRef
+                if self.attr_text(a).is_none() && self.single_macro(a).is_none() =>
+            {
+                AttrValue::Absent
+            }
             // One reference, for the planner to read as the document runs;
             // an expression is refused (ATTRIBUTES-1.2).
             AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef | AttrKind::TextOrRef
@@ -2802,7 +2896,7 @@ impl Reader<'_> {
                     }
                 }
             }
-            AttrKind::Length | AttrKind::LengthOrRef => {
+            AttrKind::LengthOrRef => {
                 let text = self.attr_text(a).unwrap_or_default();
                 match crate::components::Length::parse(&text) {
                     Some(l) => AttrValue::Length(l),
@@ -3037,8 +3131,8 @@ impl SourceReader<'_> {
         // an empty one in the middle (LISTS-1.6); `filled` is whether an
         // element child was the entry since the last comma.
         let mut filled = false;
-        // A list's references side by side are one entry; an operator's
-        // are operands of their own.
+        // References side by side are one entry, or one operand, where the
+        // owner's type takes them so.
         let joins = ar.refs_join
             && ComponentType::from_tag(owner).is_some_and(|ty| {
                 crate::components::values::list::is_list(ty) || ty.joins_references()
@@ -3099,9 +3193,8 @@ impl SourceReader<'_> {
                 // Split by spaces, a reference with no space beside it is
                 // part of the entry the text there is (`2$a` is one
                 // entry, `2 $a` two; LISTS-1.6), and so is one right after
-                // another in a list (`$a$b` is their product, #4885). In an
-                // operator each is an operand of its own (`<sum>$a$b</sum>`
-                // adds two).
+                // another in a list or an operator (`$a$b` is their
+                // product, #4885, #5718). Elsewhere each is its own.
                 NodeKind::Macro if depth <= 0 && !commas => {
                     if piece.is_empty() && !frags.is_empty() && !joins {
                         end(&mut frags, &mut piece, &mut pieces, false);

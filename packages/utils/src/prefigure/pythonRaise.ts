@@ -1,5 +1,7 @@
 import me from "math-expressions";
-import { resolveAppliedFunctionName } from "./formulaUtils";
+import { oddRootNumerator, resolveAppliedFunctionName } from "./formulaUtils";
+import type { SampledFunction } from "./sections";
+import type { CurveFunctionDefinition } from "./types";
 
 /**
  * Where PreFigure raises while evaluating a formula written by
@@ -20,7 +22,7 @@ import { resolveAppliedFunctionName } from "./formulaUtils";
  * Not modelled: Python integers, which `floor` returns and which never
  * overflow (a power of them is taken to overflow as a float's would), and
  * the value of a complex number, which a Python power of a negative number
- * gives (`sin(x)^(1/3)`). A Python complex number is followed only so far as
+ * gives (`sin(x)^(1/2)`). A Python complex number is followed only so far as
  * to know that a `math` function, a comparison in `min` or `max` with
  * another Python number, or a division by zero raises on it; `abs` of one is a real number whose value
  * is not followed. Arithmetic with a numpy number on its left (or a numpy
@@ -30,7 +32,7 @@ import { resolveAppliedFunctionName } from "./formulaUtils";
  */
 
 /** How evaluating a formula raises in PreFigure. */
-export type PythonRaise = "error" | "division";
+type PythonRaise = "error" | "division";
 
 /**
  * `"error"` is a `ValueError`, `OverflowError` or `TypeError`, which loses
@@ -372,14 +374,32 @@ function compile(ast: unknown, variableNames: string[]): Evaluate {
             return (x, y) => divide(numerator(x, y), denominator(x, y));
         }
         case "^": {
-            const [base, exponent] = operands.map(sub);
-            return (x, y) => power(base(x, y), exponent(x, y));
+            return compilePower(sub(operands[0]), operands[1], variableNames);
         }
         case "apply":
             return compileApply(operands[0], operands[1], variableNames);
     }
     const value = { value: NaN, python: true, kind: "unknown" as const };
     return () => value;
+}
+
+/** `base` to a power: an odd root is `copysign(abs(x)^(1/3), x)`, or
+ * `abs(x)^(2/3)`. */
+function compilePower(
+    base: Evaluate,
+    exponentAst: unknown,
+    variableNames: string[],
+): Evaluate {
+    const exponent = compile(exponentAst, variableNames);
+    const numerator = oddRootNumerator(exponentAst);
+    if (numerator === null) {
+        return (x, y) => power(base(x, y), exponent(x, y));
+    }
+    return (x, y) => {
+        const a = base(x, y);
+        const size = power(absolute(a), exponent(x, y));
+        return numerator === "even" ? size : applyMath2(copysign, size, a);
+    };
 }
 
 const ONE: Evaluate = () => python(1);
@@ -398,8 +418,7 @@ function compileApply(
         resolveAppliedFunctionName(fn) === null
     ) {
         const base = compileApply(fn[1], argumentAst, variableNames);
-        const exponent = sub(fn[2]);
-        return (x, y) => power(base(x, y), exponent(x, y));
+        return compilePower(base, fn[2], variableNames);
     }
     // `log_b(x)` is written `log(x, b)`.
     if (Array.isArray(fn) && fn[0] === "_" && fn[1] === "log") {
@@ -541,9 +560,9 @@ function compileApply(
 }
 
 /**
- * Whether `ast` has a part that can raise in Python at all: a function call,
- * a division, or a power. A formula without one, such as `(y, -x)`, need not
- * be evaluated.
+ * Whether `ast` has a part that can raise in Python at all, or be a complex
+ * number: a function call, a division, or a power. A formula without one,
+ * such as `(y, -x)`, need not be evaluated.
  */
 function canRaise(ast: unknown): boolean {
     if (!Array.isArray(ast)) {
@@ -556,46 +575,87 @@ function canRaise(ast: unknown): boolean {
 }
 
 /**
- * The first lattice point, `x` from `xs` and `y` from `ys`, at which PreFigure
- * raises while evaluating `asts` in turn, losing the whole field, or null if
- * there is none. Each AST is a formula `astToPythonExpression` translated, in
- * the variables `variableNames`. A `ZeroDivisionError` counts only if
- * `divisionRaises`: a slope field catches it and draws a vertical mark.
+ * What evaluating formulas in turn comes to in PreFigure: how it raises, or
+ * `"complex"` when one is a complex number or may be, which a field isn't
+ * drawn of; null when each is a real number, an infinity or NaN.
  */
-export function firstRaisingLatticePoint({
-    asts,
-    variableNames,
-    xs,
-    ys,
-    divisionRaises,
-}: {
-    asts: unknown[];
-    variableNames: string[];
-    xs: number[];
-    ys: number[];
-    divisionRaises: boolean;
-}): [number, number] | null {
+export type PythonOutcome = PythonRaise | "complex" | null;
+
+/**
+ * A function that says what evaluating `asts` in turn comes to in PreFigure at
+ * a lattice point, or null if they are real numbers at every one. Each AST is
+ * a formula `astToPythonExpression` translated, in the variables
+ * `variableNames`.
+ */
+export function pythonOutcomes(
+    asts: unknown[],
+    variableNames: string[],
+): ((x: number, y: number) => PythonOutcome) | null {
     const evaluators = asts
         .filter(canRaise)
         .map((ast) => compile(ast, variableNames));
     if (evaluators.length === 0) {
         return null;
     }
-    for (const x of xs) {
-        for (const y of ys) {
-            try {
-                for (const evaluate of evaluators) {
-                    evaluate(x, y);
-                }
-            } catch (e) {
-                if (!(e instanceof Raised)) {
-                    throw e;
-                }
-                if (e.raise === "error" || divisionRaises) {
-                    return [x, y];
-                }
+    return (x, y) => {
+        try {
+            const values = evaluators.map((evaluate) => evaluate(x, y));
+            return values.some(({ kind }) => kind) ? "complex" : null;
+        } catch (e) {
+            if (!(e instanceof Raised)) {
+                throw e;
             }
+            return e.raise;
         }
-    }
-    return null;
+    };
+}
+
+/**
+ * The values PreFigure comes to for a formula of one variable, called
+ * `fallbackVariableName` where the definition names none.
+ */
+export function pythonValues(
+    { formula, variables }: CurveFunctionDefinition,
+    fallbackVariableName: string,
+): SampledFunction {
+    const variable = Array.isArray(variables) ? variables[0] : undefined;
+    const name =
+        variable === undefined || variable === null
+            ? fallbackVariableName
+            : String(me.fromAst(variable).subscripts_to_strings().tree);
+    const evaluate = compile(formula, [name]);
+    let numeric: ((bindings: Record<string, number>) => unknown) | null = null;
+    return (t) => {
+        try {
+            const { value, kind } = evaluate(t, 0);
+            if (kind !== "unknown") return value;
+            // The real part of what comes of a complex number, or its size.
+            numeric ??= me
+                .fromAst(formula as never)
+                .subscripts_to_strings()
+                .f() as unknown as typeof numeric;
+            return realOrNaN(numeric!({ [name]: t }));
+        } catch (e) {
+            if (e instanceof Raised) return null;
+            throw e;
+        }
+    };
+}
+
+/**
+ * Whether a formula can come to something else at a whole number than at the
+ * same number as a float. PreFigure reads a domain of whole numbers as numpy's,
+ * and evaluates a region or a curve of two functions at its first end as it
+ * is. A whole number to a negative power raises, and one too large for 64 bits
+ * comes out as another number.
+ */
+export function differsAtWholeNumbers(
+    { formula }: CurveFunctionDefinition,
+    ends: number[],
+): boolean {
+    const hasOtherPower = (ast: unknown): boolean =>
+        Array.isArray(ast) &&
+        ((ast[0] === "^" && ![0, 1, 2, 3].includes(ast[2])) ||
+            ast.some(hasOtherPower));
+    return ends.some((end) => Math.abs(end) > 1000) || hasOtherPower(formula);
 }

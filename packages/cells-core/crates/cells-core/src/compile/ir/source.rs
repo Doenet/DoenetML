@@ -250,6 +250,47 @@ impl Flow {
 }
 
 impl Source {
+    /// Of a source among the ports from `n` of element `of`, moved to those
+    /// from `first` of another of its template: what it reads there.
+    pub(crate) fn move_ports(&mut self, n: usize, first: usize, of: ElemId) {
+        let own = |p: &mut Port| *p = Port::table(p.index() - n + first);
+        let arg = |a: &mut Arg| {
+            if let Arg::Own(p) = a {
+                match p.index() < n {
+                    true => *a = Arg::Elem(of, *p),
+                    false => own(p),
+                }
+            }
+        };
+        match self {
+            Source::Flow(Flow::Alias(a)) => arg(a),
+            Source::Flow(Flow::Op(_, args)) => args.iter_mut().for_each(arg),
+            Source::Flow(Flow::VecOut(a, _)) => own(a),
+            Source::Flow(Flow::ValueOf(a, b) | Flow::HeldOf(a, b)) => {
+                [a, b].into_iter().for_each(own);
+            }
+            Source::Flow(Flow::HeldBy(a, b, c)) => [a, b, c].into_iter().for_each(own),
+            _ => {}
+        }
+    }
+
+    /// Of a source that reads its element's ports from `n`, now those from
+    /// `first` of element `at` ([`Self::move_ports`]): what it reads there.
+    pub(crate) fn read_ports_of(&mut self, n: usize, first: usize, at: ElemId) {
+        let arg = |a: &mut Arg| {
+            if let Arg::Own(p) = *a
+                && p.index() >= n
+            {
+                *a = Arg::Elem(at, Port::table(p.index() - n + first));
+            }
+        };
+        match self {
+            Source::Flow(Flow::Alias(a)) => arg(a),
+            Source::Flow(Flow::Op(_, args)) => args.iter_mut().for_each(arg),
+            _ => {}
+        }
+    }
+
     /// The number a planned value is as written: a literal's.
     pub(crate) fn literal(&self) -> Option<f64> {
         match self {

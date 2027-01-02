@@ -35,6 +35,9 @@ struct Leads {
     /// flag holds, or computed from one (`sum($r)`), not a parameter (a
     /// sequence's `from`).
     value: bool,
+    /// It is a value a constant flag holds (an entry of a fixed list), or
+    /// one picked among such: a constant, whatever picks it.
+    fixed: bool,
 }
 
 /// Orientation: a binary operator lowered from the author's math turned round
@@ -160,13 +163,22 @@ impl SlotCells {
             _ => def.request_targets().any(leads_from),
         };
         // Computed, it changes with every value it reads, whatever its
-        // inverse writes (`$l[$k]` with `$k`, the entries fixed).
+        // inverse writes; but what picks among fixed values isn't one:
+        // `$l[$k]` with the entries fixed is a constant, whatever `$k` is.
         let reads_one = |of: &dyn Fn(SlotId) -> bool| {
             !def.held_always() && def.source.reads(&x.op_inputs).any(of)
         };
+        let is_fixed = |s: SlotId| leads[self.cell_of(s).index()].fixed;
+        let fixed = match def.source {
+            BuiltSource::Alias(s) => is_fixed(*s),
+            BuiltSource::Op(op, ..) if matches!(**op, PlannedOp::Spec(OpSpec::Vec(v)) if v.picks()) => {
+                def.request_targets().all(is_fixed)
+            }
+            _ => def.held_always() && values[at.index()],
+        };
         let value = match def.source {
             BuiltSource::Given(_) => written && values[at.index()],
-            _ => reads_one(&|s| leads[self.cell_of(s).index()].value),
+            _ => !fixed && reads_one(&|s| leads[self.cell_of(s).index()].value),
         };
         let changes = written
             || value
@@ -178,6 +190,7 @@ impl SlotCells {
             written,
             changes,
             value,
+            fixed,
         }
     }
 }

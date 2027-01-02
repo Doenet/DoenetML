@@ -9,11 +9,13 @@ mod blank_text;
 mod branch_props;
 mod choice;
 mod copies;
+mod entry_rows;
 mod index_exprs;
 mod inner;
 mod lists;
 mod over_iterations;
 mod over_values;
+mod pasted_inputs;
 pub(in crate::compile) use over_values::is_whole;
 mod repeat_copies;
 mod repeat_items;
@@ -95,6 +97,9 @@ struct Outlining<'a> {
     /// The bare `$ref` children that may name a container, and read
     /// through a container copy whose clones were not made yet.
     awaiting_container_refs: Vec<(TemplateId, RefChildId)>,
+    /// The bare `$ref` child each group showing what a name in a
+    /// conditional's cases names (`$cc.x`) was made for.
+    case_refs: HashMap<(TemplateId, ElemId), RefChildId>,
     /// The names registered for a choice shown again
     /// (`register_shown_names`).
     shown_names: HashSet<(TemplateId, ElemId, NameId)>,
@@ -127,6 +132,11 @@ struct Outlining<'a> {
     /// (`$a.submittedResponses.L`, ADR 0098): planned again once the
     /// answers' responses are made.
     response_extends: Vec<(TemplateId, ElemId)>,
+    /// The copies of a repeat's item named from outside the repeat
+    /// (`<group extend="$r[1].v"/>`), which wait for the repeats' items.
+    item_copies: Vec<(TemplateId, ElemId)>,
+    /// The repeats' items are typed.
+    items_settled: bool,
     /// The extends of an answer that write what they can't, with the error.
     answer_errors: Vec<(TemplateId, ElemId, Error)>,
     /// The lists that read as one reference, each a list over a math
@@ -323,6 +333,7 @@ impl<'a> Outlining<'a> {
             ar: {
                 let mut ar = Arenas::default();
                 ar.naming_nothing = boxes.naming_nothing.cloned().unwrap_or_default();
+                ar.never_given = boxes.never_given.cloned().unwrap_or_default();
                 ar
             },
             boxes,
@@ -344,6 +355,7 @@ impl<'a> Outlining<'a> {
             awaiting_choice_refs: Vec::new(),
             awaiting_extends: Vec::new(),
             awaiting_container_refs: Vec::new(),
+            case_refs: HashMap::default(),
             shown_names: HashSet::default(),
             repeat_items: Vec::new(),
             clones_outlined: Vec::new(),
@@ -353,6 +365,8 @@ impl<'a> Outlining<'a> {
             answer_extends: Vec::new(),
             answer_extend_clones: HashMap::default(),
             response_extends: Vec::new(),
+            item_copies: Vec::new(),
+            items_settled: false,
             answer_errors: Vec::new(),
             over_values: Vec::new(),
             uncapped_lists: Vec::new(),
@@ -416,11 +430,13 @@ impl<'a> Outlining<'a> {
         self.mark_superseded();
         // Before a bare `$s` is made what the sequence it names is.
         self.type_copies_of_sequences();
+        self.refuse_pasted_inputs();
         // A list copying a repeat holds a copy of it (#3015).
         self.list_copies_of_repeats();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         self.rebuild_choice_extends();
         self.make_case_lists(0);
+        self.name_case_descriptions(0);
         self.type_copies_of_substitutes();
         self.repeat_computed_picks();
         self.wrap_indexed_refs(true);
@@ -445,6 +461,7 @@ impl<'a> Outlining<'a> {
             self.make_inner_names(0);
             self.make_branch_props(0);
             self.make_case_maths(0);
+            self.make_case_texts(0);
             self.make_branch_items(0);
         });
         let with_props = self.settled.choices.len();
@@ -452,7 +469,7 @@ impl<'a> Outlining<'a> {
         let waits = self.find_copies_of_values();
         self.find_extends_in_cases();
         let templates = self.settled.templates.len();
-        self.add_pretzel_boxes();
+        self.add_unwritten_boxes();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -469,6 +486,7 @@ impl<'a> Outlining<'a> {
                 self.expand_container_copies();
             }
         }
+        self.name_case_descriptions(with_props);
         self.repeat_computed_picks();
         // The lists a copied choice's options hold settle now, as the
         // source's did, those made of what its cases hold among them.
@@ -490,12 +508,21 @@ impl<'a> Outlining<'a> {
         self.make_inner_names(with_props);
         self.make_branch_props(with_props);
         self.make_case_maths(with_props);
+        self.make_case_texts(with_props);
         self.make_branch_items(with_props);
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
         crate::trace::span("repeat items").run(|| self.settle_repeat_items());
+        self.items_settled = true;
+        for (t, e) in std::mem::take(&mut self.item_copies) {
+            // A failure is boxed in place, as the spreadsheets' below.
+            let _ = self.expand_container_copy(t, e);
+        }
         self.make_record_item_refs();
+        // A property after an entry of a list, before what names nothing is
+        // reported; and of the lists settled after.
+        crate::trace::span("entry rows").run(|| self.add_entry_rows());
         for (t, scope, m) in std::mem::take(&mut self.unnamed_refs) {
             let n = self.ar.refs.len();
             let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
@@ -512,6 +539,7 @@ impl<'a> Outlining<'a> {
         }
         self.settle_lists_of_copies();
         self.make_grid_refs();
+        crate::trace::span("entry rows").run(|| self.add_entry_rows());
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("drawn refs").run(|| self.make_drawn_refs());
@@ -555,8 +583,10 @@ impl<'a> Outlining<'a> {
                 }
             }
         }
+        self.mark_compared_clones();
         self.settle_clones_outlined();
         self.settle_case_clones();
+        self.settle_replacements();
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
         self.report_superseded();
@@ -1103,12 +1133,18 @@ impl<'a> Outlining<'a> {
             self.operand_reads.insert(el, read.clone());
         }
         let ty = ComponentType::from_tag(&tag);
-        if ty.is_some_and(crate::components::operators::over_math::gives_math_read) {
+        // A `<row>` or `<column>` in one that gives them is a matrix's, not
+        // a table's (#5364).
+        let matrix_line = given.is_some() && matches!(&*tag, "row" | "column");
+        if matrix_line || ty.is_some_and(crate::components::operators::over_math::gives_math_read) {
             self.operator_read = Some(self.operator_read_of(el, given.clone()));
         } else if ty.is_some_and(|ty| ty.takes_submissions() || ty.plays(Role::Award)) {
             // So do an answer's and its award's, a `<when>`'s aside
             // (#3740, #3704).
             self.operator_read = Some(self.operator_read_of(el, given.clone()));
+        } else if blank_text::stands_as_children(&tag) {
+            // What holds it is its parent (INHERITANCE-1.8, PLACEMENT-1.1).
+            self.operator_read = given.clone();
         } else if ty.is_some_and(crate::components::operators::over_math::gives_function_refs) {
             // Only its `referencesAreFunctionSymbols`, read here.
             let around = given.clone().unwrap_or_default();
@@ -1213,6 +1249,14 @@ impl<'a> Outlining<'a> {
     fn add_elem_inner(&mut self, t: TemplateId, el: NodeId, name_scope: ElemId) -> Result<ElemId> {
         let d = self.dast;
         let tag = d.str(el);
+        // A case, an else or an option extended outside its choice, which
+        // reads its own (REFERENCES-1.9, #4990).
+        if d.attr_peek(el, "extend").is_some()
+            && d.copy_kind(el) == Some(CopyKind::Extend)
+            && let Some(error) = part_of_a_choice(tag)
+        {
+            return Err(error);
+        }
         // What the parent declares a child of the tag is, else the tag's
         // own type (ADR 0055).
         let parent = (name_scope != ROOT_SCOPE)
@@ -1222,6 +1266,12 @@ impl<'a> Outlining<'a> {
         // At an iteration's top, what the repeat's parent declares it (a
         // `<row>` a matrix's repeat makes is the matrix's row, #5093).
         let declared = match parent {
+            // A matrix's row or column, as if written in it (#5381).
+            _ if matches!(tag, "row" | "column" | "cell")
+                && let Some(matrix) = self.matrix_placing(t, name_scope) =>
+            {
+                matrix.child_type(tag)
+            }
             Some(p) => p.child_type(tag),
             None => self
                 .repeat_parent(t)
@@ -1356,15 +1406,19 @@ impl<'a> Outlining<'a> {
             });
         }
         // An input made of boxes (a `<matrixInput>`): an extend's boxes are
-        // its source's, so it has no size or start of its own, and a
-        // `copyWithState`'s would start as the `prefill`, not as they are.
+        // its source's, so it has no size or start of its own. A
+        // `copyWithState`'s start as its source's are (`seed_matrix`,
+        // #5826), so it has no prefill of its own, and its source none that
+        // is followed: which of its boxes still follow it isn't copied.
         if repeats && component_type.is_input() {
             let own = ["numRows", "numColumns", "prefill", "defaultEntry"]
                 .into_iter()
                 .find(|n| d.attr_peek(el, n).is_some());
             match (d.copy_kind(el), own) {
-                (Some(CopyKind::CopyWithState), _) => {
-                    return Err(Error::Unsupported(format!("copyWithState of a <{tag}>")));
+                (Some(CopyKind::CopyWithState), _) if d.attr_peek(el, "prefill").is_some() => {
+                    return Err(Error::Unsupported(format!(
+                        "`prefill` on a copyWithState of a <{tag}>, whose boxes start as its source's"
+                    )));
                 }
                 (Some(CopyKind::Extend), Some(name)) => {
                     return Err(Error::Unsupported(format!(
@@ -1566,6 +1620,10 @@ impl<'a> Outlining<'a> {
                     if d.kind(n) != NodeKind::Element {
                         continue;
                     }
+                    // A conditional it compares, each case a math (#5626).
+                    if d.str(n) == "conditionalContent" && self.reads_choice_as_math(el, n) {
+                        self.math_choices.insert(n, el);
+                    }
                     // An input in an award, which reads a value, is never
                     // shown: an error at it (REFERENCES-1.11, #5340).
                     if component_type.plays(Role::Award)
@@ -1673,8 +1731,21 @@ impl<'a> Outlining<'a> {
                         !out
                     })
                     .collect();
+                // What a constraint of a list of points reads
+                // (`<attractTo><point>(5,5)</point></attractTo>`), built as
+                // the list's own, never drawn and no entry (#5314). A
+                // `<list>` is one of points only once its items are known.
+                let owner = match crate::components::values::list::is_list(component_type) {
+                    true => Role::PointValues.ty(),
+                    false => component_type,
+                };
+                let mut member_values = Vec::new();
+                self.member_value_elements(owner, el, &mut member_values);
                 if !elements.is_empty() {
-                    let kids = self.add_children(t, Some(e), child_scope, &elements, false);
+                    let mut kids = self.add_children(t, Some(e), child_scope, &elements, false);
+                    let members = self.add_children(t, Some(e), child_scope, &member_values, false);
+                    self.mark_values(t, &members);
+                    kids.extend(members);
                     self.outlined_mut(t).elems[e.index()].children = kids;
                 }
             }
@@ -1855,7 +1926,7 @@ impl<'a> Outlining<'a> {
     /// The elements among `kids`, children of an element of type `owner`,
     /// written where it reads a value (ADR 0113), and those a `<group>`
     /// among them holds, which is its content there (PLACEMENT-1.1).
-    fn value_kids(
+    pub(super) fn value_kids(
         &self,
         t: TemplateId,
         owner: ComponentType,
@@ -2132,7 +2203,15 @@ impl<'a> Outlining<'a> {
     fn choice_holder(&self, t: TemplateId, owner: Option<ElemId>) -> Option<NodeId> {
         let d = self.dast;
         let node = match owner {
-            Some(o) => self.outlined(t).elems[o.index()].node,
+            // Of a case's math, the element the case's choice is written in
+            // (#5626).
+            Some(o) => {
+                let el = &self.outlined(t).elems[o.index()];
+                match el.node {
+                    NodeId::NONE if el.component_type.default_prop().is_some() => el.source(),
+                    node => node,
+                }
+            }
             None => {
                 let (pt, pe) = self.outlined(t).parent?;
                 let row = &self.outlined(pt).elems[pe.index()];
@@ -2150,6 +2229,80 @@ impl<'a> Outlining<'a> {
             }
         };
         (node != NodeId::NONE).then_some(node)
+    }
+
+    /// Whether each case of conditional `n` holds one reference or one
+    /// `<function>` alone, which a function made of the conditional takes
+    /// whole, its domain and its variables with it (#5205).
+    fn cases_may_be_functions(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        let shown = |n: NodeId| {
+            (d.children(n).iter().copied()).filter(move |&k| match d.kind(k) {
+                NodeKind::Text => !d.str(k).trim().is_empty(),
+                kind => matches!(kind, NodeKind::Element | NodeKind::Macro),
+            })
+        };
+        let is_case =
+            |k: NodeId| d.kind(k) == NodeKind::Element && matches!(d.str(k), "case" | "else");
+        let one = |n: NodeId| {
+            // The group the parser may wrap a case's content in.
+            let mut at = n;
+            loop {
+                let mut kids = shown(at);
+                match (kids.next(), kids.next()) {
+                    (Some(k), None) if d.kind(k) == NodeKind::Macro => return true,
+                    (Some(k), None) if d.str(k) == "function" => return true,
+                    (Some(k), None) if d.str(k) == "group" => at = k,
+                    _ => return false,
+                }
+            }
+        };
+        let cases: Vec<NodeId> = shown(n).filter(|&k| is_case(k)).collect();
+        match cases[..] {
+            [] => one(n),
+            _ => cases.into_iter().all(one),
+        }
+    }
+
+    /// Whether conditional `n`, written in `holder`, an `<answer>` or an
+    /// `<award>`, is math the answer compares: the answer is of no other
+    /// type by its `type` or an input written in it, and no case holds a
+    /// text, a boolean, an award or an input (#5626).
+    fn reads_choice_as_math(&self, holder: NodeId, n: NodeId) -> bool {
+        let d = self.dast;
+        let answer = match d.str(holder) {
+            "answer" => Some(holder),
+            "award" => NodeId::below(d.len()).find(|&p| {
+                d.kind(p) == NodeKind::Element
+                    && d.str(p) == "answer"
+                    && d.children(p).contains(&holder)
+            }),
+            _ => None,
+        };
+        let Some(answer) = answer else {
+            return false;
+        };
+        let elements =
+            |n: NodeId| (d.children(n).iter().copied()).filter(|&k| d.kind(k) == NodeKind::Element);
+        let of_math = |k: NodeId| {
+            ComponentType::from_tag(d.str(k)).is_none_or(|ty| !ty.is_input())
+                || matches!(d.str(k), "mathInput" | "matrixInput")
+        };
+        let mut within: Vec<NodeId> = elements(n).collect();
+        while let Some(k) = within.pop() {
+            if matches!(d.str(k), "text" | "boolean" | "award" | "when")
+                || ComponentType::from_tag(d.str(k)).is_some_and(ComponentType::is_input)
+            {
+                return false;
+            }
+            within.extend(elements(k));
+        }
+        !matches!(
+            self.rd().written_answer_type(answer),
+            Some(
+                crate::compile::read::AnswerType::Text | crate::compile::read::AnswerType::Boolean
+            )
+        ) && elements(answer).all(of_math)
     }
 
     pub(super) fn add_children(
@@ -2311,6 +2464,22 @@ impl<'a> Outlining<'a> {
                                         Some(crate::components::TextKind::Math(..))
                                     )
                         })
+                    {
+                        self.math_choices.insert(n, o_node);
+                    }
+                    // So does an answer of math, or an award of one (#5626).
+                    if tag == "conditionalContent"
+                        && let Some(o_node) = self.choice_holder(t, owner)
+                        && self.reads_choice_as_math(o_node, n)
+                    {
+                        self.math_choices.insert(n, o_node);
+                    }
+                    // So does a function, of its formula, but where each
+                    // case may be a function whole (#5205).
+                    if tag == "conditionalContent"
+                        && let Some(o_node) = self.choice_holder(t, owner)
+                        && d.str(o_node) == "function"
+                        && !self.cases_may_be_functions(n)
                     {
                         self.math_choices.insert(n, o_node);
                     }
@@ -2477,6 +2646,31 @@ impl<'a> Outlining<'a> {
                 && !matches!(self.dast.str(el.node), "list" | "sort" | "shuffle");
         }
         false
+    }
+
+    /// The type of the matrix, or the row or column of one, that a child
+    /// written in `parent` of template `t` is placed in through groups,
+    /// options, cases and repeats (PLACEMENT-1.1, #5381). None for one
+    /// written in another element, or in the matrix itself.
+    fn matrix_placing(&self, t: TemplateId, parent: ElemId) -> Option<ComponentType> {
+        let (mut t, mut at) = (t, parent);
+        let mut through = false;
+        loop {
+            if at == ROOT_SCOPE {
+                (t, at) = self.outlined(t).parent?;
+            }
+            let el = self.outlined(t).elems.get(at.index())?;
+            let ty = el.component_type;
+            if through && ty.def().flags.matrix {
+                return Some(ty);
+            }
+            // A setup's is its own (PLACEMENT-1.4).
+            if ty.structure_kind().is_none() || ty.is_aside() {
+                return None;
+            }
+            through = true;
+            at = el.name_scope;
+        }
     }
 
     /// The type of the element a repeat whose iteration template is `t`

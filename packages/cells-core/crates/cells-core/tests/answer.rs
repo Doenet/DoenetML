@@ -1640,7 +1640,12 @@ fn an_entry_of_a_list_field_is_the_responses_entry() {
         <p name="p">$a.submittedResponses.mi | $a.submittedResponse[2] | $a.submittedResponses.mi[2] | $a.currentResponses.mi[1]</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // An entry of what a reader enters, blank until then (#5180).
+    assert!(
+        (doc.diagnostics().iter()).all(|d| d.code == "doenet-i0054"),
+        "{:?}",
+        doc.diagnostics()
+    );
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "＿ | ＿ | ＿ | ＿");
     let mi = doc.resolve_path("mi").unwrap();
@@ -1935,9 +1940,9 @@ fn a_copy_of_a_math_in_an_award_is_its_content() {
 }
 
 /// A collection of texts or booleans in an award of a math answer can
-/// never earn credit, and as a collection is no warning: compared with
-/// nothing (#3668). A `<list>` of texts written in a group or a select
-/// there is the warning a list of texts written alone is, at the list. A
+/// never earn credit: compared with nothing (#3668), an error at it, as a
+/// list of texts written alone is (#3311). One in a group in a group, or
+/// in a group named, is not told. A
 /// `<collect>` with no `componentType` is its own error, nothing more.
 #[test]
 fn a_collection_of_texts_in_an_award_of_a_math_answer_earns_nothing() {
@@ -1950,12 +1955,18 @@ fn a_collection_of_texts_in_an_award_of_a_math_answer_earns_nothing() {
         <select name="s1"><option><list type="text">a b</list></option></select>
     </setup>"#;
     for (award, codes) in [
-        (r#"<collect from="$g" componentType="text"/>"#, &[][..]),
-        ("$c", &[]),
-        ("$r", &[]),
+        (
+            r#"<collect from="$g" componentType="text"/>"#,
+            &["doenet-w0205"][..],
+        ),
+        ("$c", &["doenet-w0205"]),
+        ("$r", &["doenet-w0205"]),
         ("$gr", &[]),
-        ("$s1", &[]),
-        (r#"<sequence type="letters" length="2"/>"#, &[]),
+        ("$s1", &["doenet-w0205"]),
+        (
+            r#"<sequence type="letters" length="2"/>"#,
+            &["doenet-w0205"],
+        ),
         (
             r#"<group><group><collect from="$g" componentType="text"/></group></group>"#,
             &[],
@@ -2365,4 +2376,25 @@ fn an_answer_with_no_response_shows_a_blank() {
         doc.act(a, "submitAnswer", &[]);
         assert_eq!(common::text(&doc, "p"), "＿ ＿ ＿", "{answer}");
     }
+}
+
+/// An entry of a response of a fixed count, `<list isResponse>$m1 $m2</list>`,
+/// is there whatever a reader enters: no info at it. One in a list a reader
+/// enters may not be (DIAGNOSTICS-2.9).
+#[test]
+fn an_entry_every_submission_fills_has_no_info() {
+    let infos = |inputs: &str, list: &str, read: &str| {
+        let src = format!(
+            r#"{inputs}<answer name="a"><award><when><list isResponse>{list}</list> = <list>1 2</list></when></award></answer><p>{read}</p>"#
+        );
+        let doc = cells_core::testing::test_utils::load(&src).unwrap();
+        (doc.diagnostics().iter())
+            .filter(|d| d.code == "doenet-i0054")
+            .count()
+    };
+    let two = r#"<mathInput name="m1"/><mathInput name="m2"/>"#;
+    let read = "$a.submittedResponse[1] $a.submittedResponse[2]";
+    assert_eq!(infos(two, "$m1 $m2", read), 0);
+    let one_a_list = r#"<mathInput name="m1"/><mathInput name="m2" list/>"#;
+    assert_eq!(infos(one_a_list, "$m1 $m2", read), 2);
 }

@@ -180,11 +180,10 @@ names. The item picks its coordinates by its iteration with a `Choose`:
 
 A request writes through the pick to the branch it shows: the literal's
 cell, the named point, or the repeat's point. The vertices share one
-template. So a request a coordinate of one vertex can't take is refused
-for that coordinate of every vertex: when a vertex reads the count
-(`($n,5)`), a request on any vertex's `x` reaches `n` twice
-(`cells-request-reaches-its-source-twice`). Still not done:
-- `rigid` and the other attributes such a shape lacks;
+template. A vertex may read the count (`($n,5)`): the pick of its place
+reads the count once, so a request on it is not refused, and moving it
+changes how many there are. Still not done:
+- the attributes such a shape lacks (`allowReflection`, a `label`);
 - a collect, a list a value sizes, or a math of points beside other
   points;
 - such a repeat beside points elsewhere (a curve's `through`), which
@@ -192,3 +191,46 @@ for that coordinate of every vertex: when a vertex reads the count
 
 Tested by the `polyline.spec.rs` cases on points beside a repeat's and
 `tests/polygon_with_a_repeat.rs`.
+
+2026-12-31 (#4852): each iteration of the repeat may hold several points
+(`<point/><point/>`, a step curve's two), alone or beside other points,
+where a value gives the repeat's count. The shape has `m` vertices for each
+iteration. Vertex `i` is in iteration `⌈(i - before)/m⌉`, an index term of
+its own (`IndexTerm::Holding`), and its `Choose` picks which of that
+iteration's points it is by `(i - before - 1) mod m`. A repeat whose count
+the DoenetML fixes stays a static shape over each point. A clone of a shape
+in a copied container plans its item over the copy's own points, and a copy
+may hold several such shapes: a clone's iterations are keyed by its element
+key (`repeat_node`), no longer by the copy.
+A coordinate of a point written beside the repeat's is saved by its place
+among them (`_vertices3`), where before a moved one was lost on reload.
+
+2026-12-31 (#4852): what is read of such a shape is what a shape of as many
+vertices written out has. Its center (`cx`, `cy`), its `length`, or its
+`perimeter` and `area`, are aggregates over its iterations' points
+(`AggOp::PointsMean`, `AggOp::PointsMeasure`), which the build wires as the
+same `Centroid` and `PolygonMeasures` over the coordinates there are, so a
+change to the center moves every vertex. Its `vertices` read whole is the
+list of their values (`AggOp::Values`), made only where the document reads
+it, each with as many coordinates as it has. While a point has other than
+two, the center and the measures are blanks (ADR 0137). An index still names
+the vertex itself. A shape or a list that takes
+`$pl.vertices` is over that shape's points, as `$pl` was; what extends
+`$pl.vertices[2]`, planned before the shape settles, is aimed at the point of
+that iteration once it does. A vertex is held by its shape's `fixed`, and has
+flags of its own, which what extends it reads. Still an error: `$pl.vertices`
+beside other points, or read as points elsewhere (a line's `through`, a
+best-fit line's `data`). Tested by
+`tests/what_a_shape_over_a_repeat_measures.rs`.
+
+2026-12-31 (#4852): such a shape may be `rigid` or keep its similarity, with
+the attributes that go with them, as a polygon of points written out. The
+build wires one `Shape` instruction over the coordinates its iterations'
+points are given (`AggOp::Rigid`, a hidden port of the shape's with the
+pivot and the least shrink after it), and each vertex is one of its outputs
+(`AggOp::RigidVertex`), so a drag, a snap and a mirror of it are a written
+polygon's. The template graph wires the same over its one iteration. One of
+more vertices than an instruction takes (126) is an error at the shape once
+its count reaches that. With points written beside the repeat's, the
+instruction also reads the count (`RigidOpts::counted`), and a drag that
+would change it is refused. Tested by `tests/a_rigid_shape_over_a_repeat.rs`.

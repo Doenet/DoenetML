@@ -94,7 +94,7 @@ none of their 38 tests.
    nothing (ADR 0021):
    - A reference in one of them would do nothing, as the renderer reads
      only what is written: it is refused on its element (`cells-banned`,
-     `layout::literal_layout`, in the unread check). No reference names
+     in the unread check). No reference names
      them either: `$sbs.width1` or `$c.halign` names no prop
      (`doenet-e0106`, the missing value), so an input bound to one
      writes nothing.
@@ -102,6 +102,25 @@ none of their 38 tests.
      as relative, with the current core's warnings (`doenet-w0018` for
      the widths, `doenet-w0019` for the margins), which lint gives
      (`layout::absolute_sizes`).
+
+   *Amended (#4032, ATTRIBUTES-1.2):* every layout attribute of a
+   `<tabular>`, a `<row>`, a `<column>`, a `<cell>` and an `<sbsGroup>` may
+   hold a reference. The text it reads is a private text prop of the element
+   (`hAlignRead`, `colSpanRead`; `table_layout::read_prop`), not made where
+   the setting is written as a literal, which the view, the public
+   properties and what is around the element read by the rules a literal is
+   read by, each falling back while it is no value the setting takes. A
+   `colSpan` or a `colNum` so written moves the cells after it, and which
+   `<column>` a cell takes its settings from is worked out as the document
+   runs (`SymKind::TableSetting`). An `<sbsGroup>`'s layout is laid out as
+   its side-by-sides' is (`SymKind::PanelLayout`). A `<sideBySide>`'s layout
+   and a `<row>`'s `header` follow a reference too.
+
+   Still refused with a reference in it (`cells-banned`,
+   `layout::places_in_a_sheet`): a `rowNum` or a `colNum` inside a
+   `<spreadsheet>`, whose grid is laid out at the compile (ADR 0134).
+   The sizes, `colSpan`, `rowNum` and `colNum`, and an `<sbsGroup>`'s
+   layout are still read as written, and a reference in one is refused.
 
 ## Considered options
 

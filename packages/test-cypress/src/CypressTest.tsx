@@ -1,10 +1,22 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import type {
     DoenetEditor,
     DoenetEditorHandle,
     DoenetViewer,
 } from "@doenet/doenetml";
 import { Button } from "@doenet/ui-components";
+
+// A spec posts its document once the page has loaded, which can be before React
+// has drawn `CypressTest` and so before anything handles it: the document was
+// then lost, and the page stayed empty. What comes that early is kept, and
+// posted again once the page handles messages.
+const earlyMessages: unknown[] = [];
+function keepEarlyMessage(e: MessageEvent) {
+    if (!window.onmessage) {
+        earlyMessages.push(e.data);
+    }
+}
+window.addEventListener("message", keepEarlyMessage);
 
 /**
  * The page the specs drive: it draws the DoenetML a spec posts with the viewer
@@ -29,7 +41,7 @@ export function CypressTest({
         allowLoadState: boolean;
         allowSaveState: boolean;
         saveRendererState: boolean;
-        allowLocalState: boolean;
+        hostKeepsState: boolean;
         allowSaveEvents: boolean;
         autoSubmit: boolean;
         render: boolean;
@@ -48,7 +60,7 @@ export function CypressTest({
         allowLoadState: false,
         allowSaveState: false,
         saveRendererState: false,
-        allowLocalState: false,
+        hostKeepsState: false,
         allowSaveEvents: false,
         autoSubmit: false,
         render: true,
@@ -113,8 +125,10 @@ export function CypressTest({
     const [saveRendererState, setSaveRendererState] = useState(
         testSettings.saveRendererState,
     );
-    const [allowLocalState, setAllowLocalState] = useState(
-        testSettings.allowLocalState,
+    // Whether this page keeps the state the viewer reports, through a
+    // reload too, and gives it back, as a host does.
+    const [hostKeepsState, setHostKeepsState] = useState(
+        testSettings.hostKeepsState,
     );
     const [allowSaveEvents, setAllowSaveEvents] = useState(
         testSettings.allowSaveEvents,
@@ -184,6 +198,13 @@ export function CypressTest({
     }, []);
 
     // Reset diagnostics tracking when new DoenetML is posted to avoid stale values
+    useEffect(() => {
+        window.removeEventListener("message", keepEarlyMessage);
+        for (const data of earlyMessages.splice(0)) {
+            window.postMessage(data, "*");
+        }
+    }, []);
+
     useEffect(() => {
         diagnosticsSummaryRef.current = null;
         diagnosticsSummaryCallsRef.current = [];
@@ -280,6 +301,15 @@ export function CypressTest({
             });
         }
     };
+
+    // Kept per attempt and document, in the page's `localStorage`, which
+    // Cypress clears before each test. Read once per load of a document:
+    // what is reported after that is for the next one.
+    const keptStateKey = `kept state|${attemptNumber}|${doenetMLstring}`;
+    const keptState = useMemo(() => {
+        const kept = hostKeepsState && localStorage.getItem(keptStateKey);
+        return kept ? JSON.parse(kept) : undefined;
+    }, [hostKeepsState, keptStateKey, updateNumber]);
 
     let controls: React.JSX.Element | null = null;
     let buttonText = "show";
@@ -492,21 +522,21 @@ export function CypressTest({
                     <label>
                         {" "}
                         <input
-                            id="testRunner_allowLocalState"
+                            id="testRunner_hostKeepsState"
                             type="checkbox"
-                            checked={allowLocalState}
+                            checked={hostKeepsState}
                             onChange={() => {
-                                testSettings.allowLocalState =
-                                    !testSettings.allowLocalState;
+                                testSettings.hostKeepsState =
+                                    !testSettings.hostKeepsState;
                                 localStorage.setItem(
                                     "test settings",
                                     JSON.stringify(testSettings),
                                 );
-                                setAllowLocalState((was: boolean) => !was);
+                                setHostKeepsState((was: boolean) => !was);
                                 setUpdateNumber((was: number) => was + 1);
                             }}
                         />
-                        Allow Local Page State
+                        Keep Reported State, as a Host
                     </label>
                 </div>
                 <div>
@@ -722,15 +752,25 @@ export function CypressTest({
                 solutionDisplayMode,
                 showFeedback,
                 showHints,
-                allowLoadState,
-                allowSaveState,
+                allowLoadState: allowLoadState || hostKeepsState,
+                allowSaveState: allowSaveState || hostKeepsState,
                 saveRendererState,
-                allowLocalState,
                 allowSaveEvents,
                 autoSubmit,
             },
             attemptNumber,
-            initialState,
+            // `null` when the page keeps the state and has none yet: nothing is
+            // saved, so the viewer needn't ask a host and wait for its answer.
+            initialState:
+                initialState ??
+                keptState ??
+                (hostKeepsState ? null : undefined),
+            // The last report, and at `pagehide` one still held back, reach
+            // a callback before the page is gone, as a message would not.
+            reportScoreAndStateCallback: hostKeepsState
+                ? ({ state }: { state: unknown }) =>
+                      localStorage.setItem(keptStateKey, JSON.stringify(state))
+                : undefined,
             requestedVariantIndex: requestedVariantIndex.current,
             documentStructureCallback: (args: unknown) => {
                 if (typeof args === "object" && args !== null) {

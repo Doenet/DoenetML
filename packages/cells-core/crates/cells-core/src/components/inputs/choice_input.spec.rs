@@ -241,6 +241,60 @@ spec! {
         expect { "ci.selectedIndex" = M }
     }
 
+    // An extend that writes only settings of its own, how it looks, whether
+    // it shows and what holds it, is its source again: the two share one
+    // selection, and each has its own setting (REFERENCES-1.9, #4989).
+    case "an extend that writes settings shares its source's selection" {
+        doenet r#"<choiceInput name="ci" disabled><choice>a</choice><choice>b</choice></choiceInput>
+                  <choiceInput extend="$ci" name="s" styleNumber="2" hide="false" disabled="false"/>
+                  <choiceInput extend="$ci" name="i" inline labelPosition="end"/>
+                  <choiceInput extend="$s" name="t" hide/>
+                  <text name="at">$i.labelPosition $ci.labelPosition</text>"#;
+        expect { "s.disabled" = 0, "ci.disabled" = 1, "s.styleNumber" = 2, "i.inline" = 1,
+                 "ci.inline" = 0, "at.value" = "end start", "t.hide" = 1 }
+        request { "s.selectedIndex" = 2 }
+        expect { "ci.selectedValue" = "b", "s.selectedValue" = "b", "i.selectedValue" = "b", "t.selectedValue" = "b" }
+    }
+
+    // One computed is computed beside its source, or in what it sits in
+    // (#4989); directly in a repeat there is neither: refused, never a
+    // choice input with a selection of its own.
+    case "an extend with a computed setting has it, and its source's selection" {
+        doenet r#"<choiceInput name="ci" hide="false"><choice>a</choice><choice>b</choice></choiceInput>
+                  <choiceInput extend="$ci" name="h" hide="$ci.selectedIndex=1" fixed="$ci=b"/>
+                  <choiceInput extend="$h" name="d" hide="false" disabled="$h.selectedIndex=1 or $h=b"/>
+                  <repeat name="r" for="1 2" valueName="v"><p><choiceInput extend="$ci" name="e" disabled="$ci.selectedIndex=$v"/></p></repeat>"#;
+        expect { "h.hide" = 0, "h.fixed" = 0, "d.disabled" = 0, "ci.fixed" = 0 }
+        request { "h.selectedIndex" = 1 }
+        expect { "ci.selectedValue" = "a", "h.hide" = 1, "h.fixed" = 0, "ci.hide" = 0, "d.hide" = 0,
+                 "d.disabled" = 1, "ci.disabled" = 0, "r[1].e.disabled" = 1, "r[2].e.disabled" = 0 }
+        request { "ci.selectedIndex" = 2 }
+        expect { "h.selectedValue" = "b", "h.hide" = 0, "h.fixed" = 1, "ci.fixed" = 0,
+                 "d.disabled" = 1, "r[1].e.disabled" = 0, "r[2].e.disabled" = 1 }
+    }
+
+    case "an extend with a computed setting directly in a repeat is refused" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><repeat for="1 2" valueName="v"><choiceInput extend="$ci" hide="$ci.selectedIndex=$v"/></repeat>"#;
+        diagnostics["cells-unsupported"]
+        expect { "ci.selectedIndex" = M }
+    }
+
+    case "an extend that writes its source's selectMultiple again is its source" {
+        doenet r#"<choiceInput name="ci" selectMultiple><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
+                  <choiceInput extend="$ci" name="s" styleNumber="2"/><choiceInput extend="$s" name="t" selectMultiple/>"#;
+        act("t", "updateSelectedIndices", [1, 3])
+        expect { "ci.numSelectedIndices" = 2, "t.numSelectedIndices" = 2, "ci.selectedValue" = "a", "t.selectedValue" = "a" }
+    }
+
+    // One selection held two ways, which the JS core does: refused, not a
+    // selection of its own that says nothing of its source's.
+    case "an extend that changes selectMultiple is refused" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" selectMultiple/>
+                  <choiceInput name="cm" selectMultiple><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$cm" selectMultiple="false"/>
+                  <choiceInput extend="$ci" selectMultiple><label>again</label></choiceInput>"#;
+        diagnostics["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+    }
+
     case "an extend writing a label is no error" {
         doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="e" extend="$ci"><label>again</label></choiceInput>"#;
         act("e", "updateSelectedIndices", [2])
@@ -312,6 +366,7 @@ spec! {
                   <point name="P" extend="$ci.selectedValue"/>
                   <choiceInput name="w"><label>w</label><choice> <math>x</math> </choice><choice><math>y</math></choice></choiceInput>
                   <text name="t">$w</text>"#;
+        diagnostics ["doenet-i0053"]
         request { "m.expr" = "2z" }
         expect { "ci.selectedIndex" = 3, "n.expr" = "z + z", "m.expr" = "z + z" }
         request { "n.expr" = "x" }

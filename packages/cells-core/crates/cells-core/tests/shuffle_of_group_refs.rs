@@ -65,3 +65,24 @@ fn a_sort_of_references_to_groups_stays_an_error() {
         doc.diagnostics()
     );
 }
+
+/// `$sh[1]` is the group its order puts first, whole, and a place past the
+/// last item is an error with a blank.
+#[test]
+fn an_index_names_the_group_shown_there() {
+    let sh = r#"<p name="p"><shuffle name="sh"><group><math>1</math> <math>2</math></group><group><math>3</math> <math>4</math></group><group><math>5</math> <math>6</math></group></shuffle></p>"#;
+    let doc = format!(r#"{sh}<p name="q">$sh[1], $sh[2], $sh[3]</p>"#);
+    let order = shown(&doc, "p");
+    assert_eq!(shown(&doc, "q"), order);
+
+    let doc = load(&format!(r#"{sh}<p name="q">[$sh[4]]</p>"#)).unwrap();
+    let codes: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, ["cells-no-entry"]);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("q").unwrap()),
+        "[\u{ff3f}]"
+    );
+}

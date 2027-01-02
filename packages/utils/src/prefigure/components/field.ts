@@ -5,15 +5,21 @@ import {
 } from "../../components/fieldLattice";
 import { find_effective_domain } from "../../components/domain";
 import { vectorOperators } from "../../math/mathexpressions";
-import { asFiniteNumber, emptyGroup, escapeXml, pushWarning } from "../common";
-import { snapNumber } from "../chart/scale";
+import {
+    asFiniteNumber,
+    emptyGroup,
+    escapeXml,
+    pushWarning,
+    pythonFloat,
+} from "../common";
 import { wholePixelThickness, wholePixelThicknessAttributes } from "../style";
 import {
     astToPythonExpression,
+    formulaHasNoValue,
     astToVariableName,
     rewriteExpressionVariables,
 } from "../formulaUtils";
-import { firstRaisingLatticePoint } from "../pythonRaise";
+import { pythonOutcomes } from "../pythonRaise";
 import { SLOPE_FIELD_DEFAULT_MARK_LENGTH } from "../../components/fieldLattice";
 import type {
     ConverterArgs,
@@ -38,7 +44,8 @@ import type {
  * silently: a slope field's `markLength` (PreFigure sizes a slope mark from the
  * spacing), a vector field's `normalize` on unequally scaled axes (PreFigure
  * normalizes in graph units, not pixels), and a dashed or dotted `lineStyle`
- * (PreFigure passes only `stroke` and `thickness` on to the marks).
+ * or a `lineOpacity` an author wrote (PreFigure passes only `stroke` and
+ * `thickness` on to the marks).
  */
 
 /** The style attributes PreFigure copies onto each mark of a field. */
@@ -75,17 +82,6 @@ function inInterval(x: number, interval: DomainInterval): boolean {
         (interval.openMin && x === interval.minx) ||
         (interval.openMax && x === interval.maxx)
     );
-}
-
-/**
- * A number as Python reads a float. `spacings` is evaluated into a numpy
- * array, which is an integer array when every entry is written as an integer,
- * and a lattice coordinate taken from one is then an integer too — on which a
- * negative power such as `x^(-1)` raises rather than giving a number.
- */
-function pythonFloat(value: number): string {
-    const text = `${value}`;
-    return /[.eE]/.test(text) ? text : `${text}.0`;
 }
 
 /**
@@ -255,8 +251,8 @@ function fieldFunctionDefinitions({
     name,
     definitions,
     grid,
-    divisor = 1,
-    normalize = false,
+    unitName = null,
+    wrap = (value) => value,
     diagnostics,
     warningPrefix,
     warningPosition,
@@ -264,10 +260,10 @@ function fieldFunctionDefinitions({
     name: string;
     definitions: CurveFunctionDefinition[];
     grid: FieldLattice["grid"];
-    /** A number PreFigure's function divides the field's values by. */
-    divisor?: number;
-    /** Whether PreFigure's function makes each value a unit vector. */
-    normalize?: boolean;
+    /** The name of the function that makes a vector a unit one, if any. */
+    unitName?: string | null;
+    /** What PreFigure's function does to a value of the field. */
+    wrap?: (value: string) => string;
 }): string | null {
     const warnNotFormula = (definition: CurveFunctionDefinition) => {
         pushWarning({
@@ -334,58 +330,189 @@ function fieldFunctionDefinitions({
     const snap = (variable: string, step: number, offset: number) =>
         `0*${variable}+round((${variable}-${pythonFloat(offset)})/${pythonFloat(step * grid.stride)})*${grid.stride}*${pythonFloat(step)}+${pythonFloat(offset)}`;
     const formulaName = `${name}_formula`;
-    // PreFigure's `normalize` squares the components, which underflows to 0
-    // for a vector shorter than about 1e-160, so each vector is first
-    // divided by its largest component. A zero or infinite vector becomes
-    // NaN, which PreFigure skips, as the JSXGraph renderer does.
-    const unitName = `${name}_unit`;
-    const wrap = (call: string) => {
-        const divided =
-            divisor === 1 ? call : `${call}/${pythonFloat(divisor)}`;
-        return normalize ? `${unitName}(${divided})` : divided;
-    };
-
     return [
         `${formulaName}(x,y)=${body}`,
-        ...(normalize ? [`${unitName}(v)=normalize(v/max(abs(v)))`] : []),
+        // PreFigure's `normalize` squares the components, which underflows to
+        // 0 for a vector shorter than about 1e-160, so each vector is first
+        // divided by its largest component. A zero or infinite vector becomes
+        // NaN, which PreFigure skips, as the JSXGraph renderer does.
+        ...(unitName ? [`${unitName}(v)=normalize(v/max(abs(v)))`] : []),
         `${name}(x,y)=${wrap(`${formulaName}(${snap("x", grid.dx, grid.xOffset)},${snap("y", grid.dy, grid.yOffset)})`)}`,
     ]
         .map((text) => `<definition>${escapeXml(text)}</definition>`)
         .join("");
 }
 
+/** What a field has at a lattice point: the values of its formulas, null for
+ * no mark, or a constant that PreFigure is given in place of them, in Python. */
+type MarkSource = "formula" | { constant: string } | null;
+
+/** A part of a field PreFigure is given as a field of its own. */
+interface FieldPiece {
+    /** The constant it is of, or null for the field's formulas. */
+    constant: string | null;
+    xs: number[];
+    ys: number[];
+}
+
 /**
- * Warn that PreFigure raises at the lattice point `undefinedAt` and so may
- * draw none of the field (see {@link firstRaisingLatticePoint}).
+ * The parts of a field to give PreFigure, each of a rectangle of lattice
+ * points; null for all of it as it is.
+ *
+ * PreFigure loses a field, and all that is drawn after it, to one point where
+ * its formula raises, such as `sqrt(y)` below the x-axis (#5673). A field with
+ * such a point, or with one PreFigure would mark wrongly, is given to it in
+ * parts, without the points where it has no mark. There may be a mark where
+ * Python raises, too: an upright one where `ln(y)` is infinite, or that of
+ * `floor(exp(-1/x^2))`. Its value is written there as a constant.
  */
-function warnIfUndefinedAtLatticePoint({
-    undefinedAt,
-    diagnostics,
-    warningPrefix,
-    warningPosition,
-}: ConverterWarningContext & {
-    undefinedAt: [number, number] | null;
-}): void {
-    if (undefinedAt === null) {
-        return;
+function fieldPieces(
+    lattice: FieldLattice,
+    sourceAt: ((x: number, y: number) => MarkSource) | null,
+): FieldPiece[] | null {
+    if (sourceAt === null) {
+        return null;
     }
-    pushWarning({
-        diagnostics,
-        code: "doenet-w0172",
-        args: {
-            subject: warningPrefix,
-            // A lattice coordinate is a multiple of the spacing, so it can
-            // carry floating-point dust (`-9.600000000000001`).
-            point: `(${snapNumber(undefinedAt[0])}, ${snapNumber(undefinedAt[1])})`,
-        },
-        position: warningPosition,
-    });
+    const { xs, ys } = lattice;
+    const constants = new Map<string, number>();
+    // Of each point, which constant it has, -1 for the formulas, or null.
+    const keys = xs.map((x) =>
+        ys.map((y) => {
+            const source = sourceAt(x, y);
+            if (source === null || source === "formula") {
+                return source && -1;
+            }
+            const key = constants.get(source.constant) ?? constants.size;
+            constants.set(source.constant, key);
+            return key;
+        }),
+    );
+    if (keys.every((column) => column.every((key) => key === -1))) {
+        return null;
+    }
+    const names = [...constants.keys()];
+    const across = rectangles(xs.length, ys.length, (i, j) => keys[i][j]);
+    const up = rectangles(ys.length, xs.length, (j, i) => keys[i][j]).map(
+        ({ key, from: [j, i], to: [l, k] }) => ({
+            key,
+            from: [i, j],
+            to: [k, l],
+        }),
+    );
+    return (up.length < across.length ? up : across).map(
+        ({ key, from: [i, j], to: [k, l] }) => ({
+            constant: key < 0 ? null : names[key],
+            xs: xs.slice(i, k),
+            ys: ys.slice(j, l),
+        }),
+    );
+}
+
+/**
+ * Rectangles that cover the cells of a grid that have a key, each of cells
+ * with the same one: each as long as it can be along the first axis, then
+ * along the second. `to` is one past the last cell.
+ */
+function rectangles(
+    width: number,
+    height: number,
+    keyAt: (i: number, j: number) => number | null,
+): { key: number; from: number[]; to: number[] }[] {
+    const covered = Array.from({ length: width }, () =>
+        new Array<boolean>(height).fill(false),
+    );
+    const found: { key: number; from: number[]; to: number[] }[] = [];
+    for (let j = 0; j < height; j++) {
+        for (let i = 0; i < width; i++) {
+            const key = keyAt(i, j);
+            const isFree = (k: number, l: number) =>
+                !covered[k][l] && keyAt(k, l) === key;
+            if (key === null || !isFree(i, j)) {
+                continue;
+            }
+            let k = i + 1;
+            while (k < width && isFree(k, j)) k++;
+            const isRowFree = (l: number) => {
+                for (let m = i; m < k; m++) {
+                    if (!isFree(m, l)) return false;
+                }
+                return true;
+            };
+            let l = j + 1;
+            while (l < height && isRowFree(l)) l++;
+            for (let m = i; m < k; m++) {
+                covered[m].fill(true, j, l);
+            }
+            found.push({ key, from: [i, j], to: [k, l] });
+        }
+    }
+    return found;
+}
+
+/**
+ * The XML of a field given in `pieces`, or as a whole for null: its tag, or a
+ * group of one for each piece, with the definitions of their constants.
+ */
+function fieldXml({
+    tag,
+    handle,
+    functionName,
+    lattice,
+    pieces,
+    attrs,
+    wrap = (value) => value,
+}: {
+    tag: "slope-field" | "vector-field";
+    handle: string;
+    functionName: string;
+    lattice: FieldLattice;
+    pieces: FieldPiece[] | null;
+    attrs: string[];
+    /** What PreFigure's function does to a value of the field. */
+    wrap?: (value: string) => string;
+}): string {
+    const at = `at="${escapeXml(handle)}"`;
+    const field = (name: string, spacings: string, own: string[] = []) =>
+        `<${[
+            tag,
+            ...own,
+            `function="${escapeXml(name)}"`,
+            `spacings="${escapeXml(spacings)}"`,
+            ...attrs,
+        ].join(" ")} />`;
+    if (pieces === null) {
+        return field(functionName, lattice.spacings ?? "", [at]);
+    }
+
+    const constants = [
+        ...new Set(pieces.flatMap(({ constant }) => constant ?? [])),
+    ];
+    const constantName = (constant: string) =>
+        `${functionName}_${constants.indexOf(constant)}`;
+    const definitionXml = constants
+        .map(
+            (constant) =>
+                `<definition>${escapeXml(`${constantName(constant)}(x,y)=${wrap(constant)}`)}</definition>`,
+        )
+        .join("");
+    const { dx, dy, stride } = lattice.grid;
+    const own = pieces.length === 1 ? [at] : [];
+    const fields = pieces.map(({ constant, xs, ys }) =>
+        field(
+            constant === null ? functionName : constantName(constant),
+            `(${spacingTriple(xs, Math.abs(dx * stride))},${spacingTriple(ys, Math.abs(dy * stride))})`,
+            own,
+        ),
+    );
+    return pieces.length === 1
+        ? `${definitionXml}${fields[0]}`
+        : `${definitionXml}<group ${at}>${fields.join("")}</group>`;
 }
 
 /**
  * The `stroke` and `thickness` attributes of `styleAttrs`, the only ones
  * PreFigure copies onto a field's marks, warning if a dashed or dotted line
- * style is among those dropped.
+ * style, or an opacity an author wrote, is among those dropped.
  */
 function fieldStyleAttributes({
     sv,
@@ -407,7 +534,16 @@ function fieldStyleAttributes({
                 subject: warningPrefix,
                 lineStyle: String(sv.selectedStyle?.lineStyle),
             },
-            position: warningPosition,
+            position: sv.attributePositions?.lineStyle ?? warningPosition,
+        });
+    }
+    const lineOpacity = asFiniteNumber(sv.selectedStyle?.lineOpacity);
+    if (sv.lineOpacityWritten && lineOpacity !== null && lineOpacity < 1) {
+        pushWarning({
+            diagnostics,
+            code: "doenet-w0280",
+            args: { subject: warningPrefix, lineOpacity: String(lineOpacity) },
+            position: sv.attributePositions?.lineOpacity ?? warningPosition,
         });
     }
 
@@ -421,7 +557,8 @@ function fieldStyleAttributes({
  *
  * A field with no usable function draws nothing in the JSXGraph renderer, and
  * whether the function has the wrong number of outputs is already warned about
- * by the component itself.
+ * by the component itself. Nor is there a mark of a formula with no value, such
+ * as `k x` where `k` is no variable (#5700).
  */
 function usableDefinitions(
     sv: PrefigureStateValues,
@@ -433,7 +570,12 @@ function usableDefinitions(
     const definitions = sv.fDefinitions as CurveFunctionDefinition[];
     if (
         definitions.length !== numOutputs ||
-        definitions.some((d) => !d || typeof d !== "object")
+        definitions.some(
+            (d) =>
+                !d ||
+                typeof d !== "object" ||
+                formulaHasNoValue({ ...d, formula: selectedOutputAst(d) }, "x"),
+        )
     ) {
         return null;
     }
@@ -482,7 +624,7 @@ export function convertSlopeFieldToPrefigure({
             diagnostics,
             code: "doenet-w0173",
             args: { subject: warningPrefix },
-            position: warningPosition,
+            position: sv.attributePositions?.markLength ?? warningPosition,
         });
     }
 
@@ -499,31 +641,47 @@ export function convertSlopeFieldToPrefigure({
 
     if (!anyDefined) {
         // The JSXGraph renderer draws no mark either, for a function such as
-        // sqrt(-1 - x^2) that has no real value anywhere. (A formula with a
-        // symbol that is not one of its variables never gets here: the
-        // translation rejects it.)
+        // sqrt(-1 - x^2) that has no real value anywhere.
         return emptyGroup(handle);
     }
 
-    warnIfUndefinedAtLatticePoint({
-        undefinedAt: firstRaisingLatticePoint({
-            asts: definitions.map(selectedOutputAst),
-            variableNames: variableNamesOf(definitions[0]),
-            xs: lattice.xs,
-            ys: lattice.ys,
-            divisionRaises: false,
-        }),
-        ...warningContext,
-    });
+    const outcomes = pythonOutcomes(
+        [selectedOutputAst(definition)],
+        variableNamesOf(definition),
+    );
+    const pieces = fieldPieces(
+        lattice,
+        outcomes &&
+            ((x, y) => {
+                const outcome = outcomes(x, y);
+                const slope = f(x, y);
+                // Of a division by 0 PreFigure draws an upright mark, as it
+                // should where the slope is infinite, but not at 0/0 (#5753).
+                if (
+                    outcome === null ||
+                    (outcome === "division" && Math.abs(slope) === Infinity)
+                ) {
+                    return "formula";
+                }
+                return isUndefinedValue(slope)
+                    ? null
+                    : {
+                          constant:
+                              Math.abs(slope) === Infinity
+                                  ? "inf"
+                                  : pythonFloat(slope),
+                      };
+            }),
+    );
 
-    const fieldAttrs = [
-        `at="${escapeXml(handle)}"`,
-        `function="${escapeXml(functionName)}"`,
-        `spacings="${escapeXml(lattice.spacings)}"`,
-        ...attrs,
-    ];
-
-    return `${definitionXml}<slope-field ${fieldAttrs.join(" ")} />`;
+    return `${definitionXml}${fieldXml({
+        tag: "slope-field",
+        handle,
+        functionName,
+        lattice,
+        pieces,
+        attrs,
+    })}`;
 }
 
 /**
@@ -668,12 +826,18 @@ export function convertVectorFieldToPrefigure({
             : 1;
 
     const functionName = `${handle}_f`;
+    const unitName = sv.normalize ? `${functionName}_unit` : null;
+    const wrap = (value: string) => {
+        const divided =
+            divisor === 1 ? value : `${value}/${pythonFloat(divisor)}`;
+        return unitName ? `${unitName}(${divided})` : divided;
+    };
     const definitionXml = fieldFunctionDefinitions({
         name: functionName,
         definitions,
         grid: lattice.grid,
-        divisor,
-        normalize: Boolean(sv.normalize),
+        unitName,
+        wrap,
         ...warningContext,
     });
     if (definitionXml === null) {
@@ -699,27 +863,12 @@ export function convertVectorFieldToPrefigure({
         return emptyGroup(handle);
     }
 
-    warnIfUndefinedAtLatticePoint({
-        undefinedAt: firstRaisingLatticePoint({
-            asts: definitions.map(selectedOutputAst),
-            variableNames: variableNamesOf(definitions[0]),
-            xs: lattice.xs,
-            ys: lattice.ys,
-            divisionRaises: true,
-        }),
-        ...warningContext,
-    });
-
     const markLength = asFiniteNumber(sv.markLength);
     if (markLength === null) {
         // The JSXGraph renderer draws no arrows of an undefined length.
         return emptyGroup(handle);
     }
-    const fieldAttrs = [
-        `at="${escapeXml(handle)}"`,
-        `function="${escapeXml(functionName)}"`,
-        `spacings="${escapeXml(lattice.spacings)}"`,
-    ];
+    const fieldAttrs: string[] = [];
 
     if (sv.normalize) {
         fieldAttrs.push(`exponent="0"`);
@@ -730,7 +879,7 @@ export function convertVectorFieldToPrefigure({
                 diagnostics,
                 code: "doenet-w0174",
                 args: { subject: warningPrefix },
-                position: warningPosition,
+                position: sv.attributePositions?.normalize ?? warningPosition,
             });
         }
         const unit = equalScales ? unitX : Math.sqrt(unitX * unitY);
@@ -747,5 +896,47 @@ export function convertVectorFieldToPrefigure({
         }),
     );
 
-    return `${definitionXml}<vector-field ${fieldAttrs.join(" ")} />`;
+    const outcomes = pythonOutcomes(
+        definitions.map(selectedOutputAst),
+        variableNamesOf(definitions[0]),
+    );
+    const isReal = (value: unknown) =>
+        !isUndefinedValue(value) && Math.abs(value as number) !== Infinity;
+    const pieces = fieldPieces(
+        lattice,
+        outcomes &&
+            ((x, y) => {
+                if (outcomes(x, y) === null) {
+                    return "formula";
+                }
+                const [ux, uy] = [u(x, y), v(x, y)];
+                return isReal(ux) && isReal(uy)
+                    ? { constant: `(${pythonFloat(ux)},${pythonFloat(uy)})` }
+                    : null;
+            }),
+    )?.filter(({ xs, ys }) =>
+        // PreFigure loses a field with no vector as long as 1e-10 to a
+        // division by 0.
+        xs.some((x) =>
+            ys.some((y) => {
+                const norm = Math.hypot(u(x, y), v(x, y)) / divisor;
+                return (
+                    norm < Infinity && (sv.normalize ? norm > 0 : norm >= 1e-10)
+                );
+            }),
+        ),
+    );
+    if (pieces?.length === 0) {
+        return emptyGroup(handle);
+    }
+
+    return `${definitionXml}${fieldXml({
+        tag: "vector-field",
+        handle,
+        functionName,
+        lattice,
+        pieces: pieces ?? null,
+        attrs: fieldAttrs,
+        wrap,
+    })}`;
 }

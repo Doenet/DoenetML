@@ -48,6 +48,7 @@ fn core() -> Core {
         None,
         None,
         None,
+        None,
     )
     .unwrap_or_else(|_| panic!("loads"))
 }
@@ -64,6 +65,7 @@ fn words_reach_the_load_and_a_refused_one_is_reported() {
         None,
         None,
         Some(words.into()),
+        None,
         None,
         None,
         None,
@@ -106,6 +108,7 @@ fn every_export_takes_any_component_index() {
         let _ = core.answer_recorded_inputs(idx);
         let _ = core.component_tag(idx);
         let _ = core.written_tag(idx);
+        let _ = core.attr_through(idx, "switchable");
         let _ = core.prop_cells(idx, "value");
         let _ = core.prop_cells(idx, "points");
         let _ = core.prop_cells(idx, "nope");
@@ -221,7 +224,6 @@ fn the_exports_without_an_index_answer() {
     let _ = core.comp_referent_ptr();
     let _ = (core.string_offsets_ptr(), core.n_strings());
     let _ = (core.string_bytes_ptr(), core.string_bytes_len());
-    let _ = core.node_attrs_json();
     let _ = core.resolve_path("nope.x[99999999999]");
     let _ = core.resolve_path("r[4294967295]");
     let _ = core.resolve_path("");
@@ -258,6 +260,7 @@ fn a_rebuild_too_large_is_refused_at_the_input() {
 </repeatForSequence>"#;
     let mut core = Core::new(
         dast_json(src).into_bytes(),
+        None,
         None,
         None,
         None,

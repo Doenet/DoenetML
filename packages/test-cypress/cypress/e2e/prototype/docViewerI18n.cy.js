@@ -580,51 +580,46 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             cy.get("#virtual-keyboard-tray").should("have.attr", "dir", "rtl");
         });
 
-        knownFailure(
-            "#2930",
-            "a math island computes rtl: the islands aren't pinned ltr",
-            "keeps the notation left-to-right inside a right-to-left document",
-            () => {
-                // The reason this is a `dir` attribute per island rather than one
-                // on the wrapper: mathematics does not mirror.
-                render({
-                    doenetML: `
+        it("keeps the notation left-to-right inside a right-to-left document", () => {
+            // The reason this is a `dir` attribute per island rather than one
+            // on the wrapper: mathematics does not mirror.
+            render({
+                doenetML: `
                 <graph name="g"><point name="P">(1,2)</point></graph>
                 <p><mathInput name="mi" /></p>
                 <p><slider name="s" from="0" to="10" /></p>
                 <p><subsetOfRealsInput name="sori" /></p>
                 <orbitalDiagramInput name="od" />
                 <p name="ready">ready</p>`,
-                    documentLocale: RTL,
-                });
+                documentLocale: RTL,
+            });
 
-                cy.get("#ready").should("have.text", "ready");
-                cy.get(".doenet-viewer").should("have.attr", "dir", "rtl");
-                // Asserting the *computed* direction, so an island that stopped
-                // being pinned would fail here even if some ancestor still said
-                // `ltr` for another reason. The slider, number line and orbital
-                // diagram are the `ltrIslandProps()` sites; the rest pin
-                // themselves.
-                cy.get(".jxgbox").should(($el) => {
-                    expect(getComputedStyle($el[0]).direction).to.equal("ltr");
-                });
-                cy.get("#mi .mq-editable-field").should(($el) => {
-                    expect(getComputedStyle($el[0]).direction).to.equal("ltr");
-                });
-                cy.get("#s").should(($el) => {
-                    expect(getComputedStyle($el[0]).direction).to.equal("ltr");
-                });
-                cy.get("#sori").should(($el) => {
-                    expect(getComputedStyle($el[0]).direction).to.equal("ltr");
-                });
-                cy.get("#od").should(($el) => {
-                    expect(getComputedStyle($el[0]).direction).to.equal("ltr");
-                });
-                cy.get(".virtual-keyboard").should(($el) => {
-                    expect(getComputedStyle($el[0]).direction).to.equal("ltr");
-                });
-            },
-        );
+            cy.get("#ready").should("have.text", "ready");
+            cy.get(".doenet-viewer").should("have.attr", "dir", "rtl");
+            // Asserting the *computed* direction, so an island that stopped
+            // being pinned would fail here even if some ancestor still said
+            // `ltr` for another reason. The slider, number line and orbital
+            // diagram are the `ltrIslandProps()` sites; the rest pin
+            // themselves.
+            cy.get(".jxgbox").should(($el) => {
+                expect(getComputedStyle($el[0]).direction).to.equal("ltr");
+            });
+            cy.get("#mi .mq-editable-field").should(($el) => {
+                expect(getComputedStyle($el[0]).direction).to.equal("ltr");
+            });
+            cy.get("#s_input").should(($el) => {
+                expect(getComputedStyle($el[0]).direction).to.equal("ltr");
+            });
+            cy.get("#sori").should(($el) => {
+                expect(getComputedStyle($el[0]).direction).to.equal("ltr");
+            });
+            cy.get("#od").should(($el) => {
+                expect(getComputedStyle($el[0]).direction).to.equal("ltr");
+            });
+            cy.get(".virtual-keyboard").should(($el) => {
+                expect(getComputedStyle($el[0]).direction).to.equal("ltr");
+            });
+        });
 
         it("keeps the math input's preview left-to-right too", () => {
             // The preview draws the same notation as the field it previews,
@@ -679,7 +674,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the cells core refuses a nested <document> (CORE-REQUESTS row 54)",
+            "the cells core refuses a nested <document> in another language (CORE-REQUESTS row 54)",
             "re-declares chrome inside a nested right-to-left document",
             () => {
                 // A nested `<document lang>` turns its own subtree around, so it
@@ -710,7 +705,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the cells core refuses a nested <document> (CORE-REQUESTS row 54)",
+            "the cells core refuses a nested <document> in another language (CORE-REQUESTS row 54)",
             "republishes the direction at every level of nesting",
             () => {
                 // Doubly nested: the middle document turns the subtree around and

@@ -68,10 +68,19 @@ pub struct ComponentTable {
     /// in what the copy does not write, as the current core's prop copies
     /// shadow their owner's (ADR 0107).
     pub settings_from: crate::fx::HashMap<CompIdx, CompIdx>,
+    /// Those made from a property (`extend="$n.value"`): a new value, with
+    /// the number display settings of what it is of and none of its other
+    /// attributes (PROPERTIES-1.1).
+    pub(crate) of_property: crate::fx::HashSet<CompIdx>,
     /// Those of `settings_from` that hold an input whole as their content
     /// (`<math>$v</math>`, `$v` an item of a repeat over inputs): they take
     /// the settings it writes, not its type's own defaults (#3630).
     pub holds_input: crate::fx::HashSet<CompIdx>,
+    /// The components that are no scored item, nor looked into for one,
+    /// whatever their type is to scoring: what a refused element other than
+    /// an answer, an answer the author's error lost (#4818) and a repeat's
+    /// item (#4346) are built as.
+    pub unscored: crate::fx::HashSet<CompIdx>,
     /// Each made row of a list that a component written or named in the
     /// list gives (`$h`, a list written in it), with that component and
     /// the row's place among its entries (0-based): the row is hidden
@@ -368,7 +377,9 @@ impl ComponentTable {
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
+            + self.of_property.capacity() * 4
             + self.holds_input.capacity() * 4
+            + self.unscored.capacity() * 4
             + self.hidden_with.capacity() * 12
             + self.hidden_around.capacity() * 8
             + self.pieces.capacity() * 28
@@ -529,6 +540,12 @@ impl Built {
                 .map(|[x, y]| Some([self.prop_slots(comp, x)?[0], self.prop_slots(comp, y)?[0]]))
                 .collect::<Option<Vec<_>>>()
                 .map(|v| v.concat());
+        }
+        // The vertices of a shape over a repeat's points are the points'
+        // (ADR 0075): what `$pl.vertices` reads whole holds their values,
+        // none of its own, so a write of them is of the points.
+        if (component_type.def().items_named).is_some_and(|i| i.names.contains(&prop)) {
+            return None;
         }
         let n = self.comp_cells(comp).len();
         let shape = self.components.shape(comp);
@@ -816,30 +833,37 @@ impl Document {
     /// conditional declare, none of them shown: one blank (LISTS-1.8,
     /// #3840).
     pub(crate) fn lists_no_case(&self, c: CompIdx) -> bool {
+        self.case_gates(c)
+            .is_some_and(|gates| gates.iter().all(|cell| self.cells[cell.index()] != 1.0))
+    }
+
+    /// Where `c` is a list of components made from a name the cases of a
+    /// conditional declare, whether each case is shown: what
+    /// [`lists_no_case`](Self::lists_no_case) reads.
+    pub(crate) fn case_gates(&self, c: CompIdx) -> Option<Vec<CellIdx>> {
         use crate::components::Role;
+        if !self.component_type(c).plays(Role::ItemList) {
+            return None;
+        }
         let mut items = self.component_children(c);
-        let (true, Some(choice), None) = (
-            self.component_type(c).plays(Role::ItemList),
-            items.next(),
-            items.next(),
-        ) else {
-            return false;
+        let (Some(choice), None) = (items.next(), items.next()) else {
+            return None;
         };
-        let mut cases = self.component_children(choice).peekable();
-        cases.peek().is_some()
-            && cases.all(|case| {
+        let gates: Vec<CellIdx> = self
+            .component_children(choice)
+            .map(|case| {
                 let ty = self.component_type(case);
                 let mut held = self.component_children(case);
-                ty.plays(Role::Case)
-                    && held
-                        .next()
-                        .is_some_and(|k| self.component_type(k).plays(Role::ItemList))
-                    && held.next().is_none()
-                    && ty
-                        .gate_prop()
-                        .and_then(|active| self.comp_cells(case).get(active))
-                        .is_some_and(|cell| self.cells[cell.index()] != 1.0)
+                let list = held
+                    .next()
+                    .is_some_and(|k| self.component_type(k).plays(Role::ItemList));
+                if !ty.plays(Role::Case) || !list || held.next().is_some() {
+                    return None;
+                }
+                self.comp_cells(case).get(ty.gate_prop()?).copied()
             })
+            .collect::<Option<_>>()?;
+        (!gates.is_empty()).then_some(gates)
     }
 
     fn push_text(&self, c: CompIdx, out: &mut String) {
@@ -1033,6 +1057,16 @@ impl Document {
         let shown =
             |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value_of(c, cell));
         match ty.text_kind() {
+            // A line is its equation in text (REFERENCES-2.2, #5187).
+            None if ty.shows_equation() => {
+                let cell = (ty.prop_index("equation")).and_then(|pi| cells.get(pi));
+                match cell.filter(|cell| !self.cells[cell.index()].is_nan()) {
+                    Some(&cell) => {
+                        out.push_str(&self.held_display_text(cell, &self.display_settings(c).0))
+                    }
+                    None => out.push_str(BLANK),
+                }
+            }
             // One whose text the load doesn't keep (an atom's, drawn from its
             // LaTeX) shows that: its text is none there, not empty.
             Some(TextKind::Text(pi)) if !self.is_live(cells[pi]) => {

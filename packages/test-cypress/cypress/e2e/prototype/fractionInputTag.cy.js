@@ -5,6 +5,8 @@
  * holds an earlier port of the typing, prefill and `bindValueTo` cases,
  * written for the prototype; these are the originals as written.
  */
+import { loadPrototype } from "./prototype";
+
 describe(
     "Prototype fractionInput Tag Tests (original cases)",
     { tags: ["@group4"] },
@@ -201,6 +203,23 @@ describe(
                 force: true,
             });
             cy.get("#pDen").should("have.text", "denominator: 5");
+        });
+
+        it("a reader's focus on either box is the fraction input's (#3677)", () => {
+            loadPrototype(`
+    <fractionInput name="frac"><label>Enter a fraction</label></fractionInput>
+    <p name="pFocused">focused: $frac.focused</p>
+    <p><textInput name="other"><label>Other</label></textInput></p>
+    `);
+            cy.get("#pFocused").should("have.text", "focused: false");
+            for (const box of [0, 1]) {
+                cy.get("#frac textarea").eq(box).focus();
+                cy.get("#pFocused").should("have.text", "focused: true");
+                cy.get("body").should("not.contain.text", "has no action");
+                cy.get("#other_input").focus();
+                cy.get("#pFocused").should("have.text", "focused: false");
+            }
+            cy.get("body").should("not.contain.text", "has no action");
         });
     },
 );

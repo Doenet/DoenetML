@@ -1,7 +1,7 @@
 //! `<image>`: an image laid out in the flow of the document (ADR 0078,
 //! [`super::media`]).
 
-use super::media::{MEDIUM, layout};
+use super::media::{MEDIUM, Shown, layout_following, sizing_infos};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -9,7 +9,7 @@ use crate::error::Result;
 component! {
     /// `<image source="..." size="small"/>`: an image, its `size` a
     /// preset (`medium` by default, else the nearest to `width`), its
-    /// `width` in pixels, `horizontalAlign` and `displayMode`;
+    /// `width` the text of it, `horizontalAlign` and `displayMode`;
     /// `decorative` when it describes nothing, else it needs a
     /// `<shortDescription>`.
     tags: ["image"],
@@ -19,8 +19,13 @@ component! {
     needs: Description,
     list_item: Top,
     props {
-        size: by_planner { text },
-        width: by_planner { rendered },
+        size: by_planner { text, rendered },
+        // Its preset's in pixels (`425px`), or in a graph the width it is
+        // drawn at there, as the current core's.
+        width: by_planner { text },
+        // How wide it is drawn in a graph, whichever it is written in: an
+        // extend of one outside may be drawn in one (`Layout::in_graph`).
+        graphWidth: by_planner { text, rendered, private },
         horizontalAlign: choice(&["center", "left", "right"]) { rendered },
         displayMode: choice(&["block", "inline"]) { rendered },
         decorative: by_planner { rendered },
@@ -62,8 +67,8 @@ component! {
         asFileName, mimeType,
     }
     attributes {
-        size: Choice(MEDIUM),
-        width: Length,
+        size: ChoiceOrRef(MEDIUM),
+        width: LengthOrRef,
         decorative: Flag(false),
         rotate: Scalar,
         source: Content,
@@ -81,8 +86,16 @@ component! {
 /// aspect ratio values.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let l = layout(ctx, attrs.size, attrs.width, MEDIUM);
     let mut wiring = ElemWiring::of(ctx.component_type());
+    sizing_infos(ctx, "medium");
+    let l = layout_following(
+        ctx,
+        &mut wiring,
+        attrs.size,
+        attrs.width,
+        MEDIUM,
+        Shown::Image,
+    )?;
     // A code that is no license's: an error at `licenseCodes`, read as
     // not written (DIAGNOSTICS-2.8).
     if let Some(codes) = ctx.written_attr_text("licenseCodes")
@@ -121,7 +134,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     wiring.set_planned(Planned {
         size: l.size,
-        width: l.width,
+        width: match ctx.within(|ty| ty.tag() == "graph") {
+            true => Wire::own(Props::PORTS.graphWidth),
+            false => l.width,
+        },
+        graphWidth: l.in_graph,
         decorative: Wire::scalar(attrs.decorative, GivenId::Attr(attr::decorative, 0)),
         rotate: Wire::attr(attr::rotate, attrs.rotate)
             .unwrap_or_else(|| Wire::given_by(attr::rotate, 0.0)),

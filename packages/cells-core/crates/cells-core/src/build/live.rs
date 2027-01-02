@@ -132,6 +132,8 @@ impl SlotCells {
             let active = x.components.component_type[g.case.index()].gate_prop();
             stack.extend(active.map(|pi| self.cell_of(x.slots().slot(g.case, pi))));
         }
+        stack.extend(x.present.iter().map(|&(s, ..)| self.cell_of(s)));
+        stack.extend(x.weights.iter().map(|&(s, ..)| self.cell_of(s)));
         for l in &x.lengths {
             stack.push(self.cell_of(x.slots().slot(l.list, l.prop)));
         }

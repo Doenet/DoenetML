@@ -1649,7 +1649,8 @@ export const Matching: BasicComponent<MatchingData> = ({
             : t("matching-default-name", undefined, "Match the items"));
     const describedName = withValidationState(
         hasLabel ? SVs.shortDescription || undefined : baseName,
-        checkState,
+        // Said only where it shows how it did (answer.show-correctness).
+        (SVs.showCorrectness ?? true) ? checkState : undefined,
         tContent,
     );
 

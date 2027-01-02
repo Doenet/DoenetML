@@ -9,10 +9,11 @@ import "../src/index";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type * as JSG from "jsxgraph";
 import JXG from "jsxgraph";
 import { Graph } from "../src/renderers/doenet/graph";
+import { coreActions } from "../src/state/redux-slices/core";
 import {
     axisAttributes,
     displayOf,
@@ -143,6 +144,16 @@ describe("a graph's axes", () => {
         }
     });
 
+    test("leave nothing on the board when they are made anew", () => {
+        const board = drawGraph({ grid: "none" });
+        const count = board.objectsList.length;
+        for (const grid of ["dense", "none", "medium", "none"]) {
+            redraw({ grid });
+            expect(axes(board)).toHaveLength(2);
+        }
+        expect(board.objectsList).toHaveLength(count);
+    });
+
     test("are drawn as each is shown, made and removed as that changes", () => {
         const board = drawGraph({ displayXAxis: false });
         expect(axes(board)).toHaveLength(1);
@@ -268,6 +279,39 @@ describe("a graph's navigation", () => {
     });
 });
 
+describe("a graph's bounds", () => {
+    const changes = (sent: { mock: { calls: any[][] } }) =>
+        sent.mock.calls.filter(
+            ([action]) => action.actionName === "changeBoundingBox",
+        );
+
+    test("are sent when the reader changes them, not when the core does", () => {
+        const sent = vi
+            .spyOn(coreActions, "dispatchAction")
+            .mockReturnValue({ type: "test/action" } as any);
+        try {
+            const board = drawGraph({});
+            // jsdom lays nothing out: give the board's box a size.
+            for (const side of ["clientWidth", "clientHeight"]) {
+                Object.defineProperty(board.containerObj, side, { value: 400 });
+            }
+            board.setBoundingBox([-10, 10, 10, -10]);
+            sent.mockClear();
+            redraw({ xMin: 0.5, yMax: 5 });
+            [0.5, 5, 10, -10].forEach((bound, i) =>
+                expect(board.getBoundingBox()[i]).toBeCloseTo(bound, 9),
+            );
+            expect(changes(sent)).toEqual([]);
+            act(() => {
+                board.zoomIn();
+            });
+            expect(changes(sent)).toHaveLength(1);
+        } finally {
+            sent.mockRestore();
+        }
+    });
+});
+
 describe("a graph's controls panel (#3345)", () => {
     const point = (addControls: string) => ({
         controlType: "point",
@@ -312,6 +356,31 @@ describe("a graph's controls panel (#3345)", () => {
             graphicalDescendantsForControls: [point("both")],
         });
         expect([inputs("range"), inputs("text")]).toEqual([0, 1]);
+    });
+
+    test("coming or going leaves the graph drawn", () => {
+        drawGraph({ addControls: "none", xLabel: "time", yLabel: "" });
+        const drawn = () => {
+            const box = host.querySelector(".jxgbox#g")!;
+            return [
+                // Its axes, and the label of one.
+                box.querySelectorAll("svg line").length,
+                box.textContent!.includes("time"),
+            ];
+        };
+        expect(drawn()).toEqual([2, true]);
+        for (const addControls of ["all", "none", "all"]) {
+            redraw({
+                addControls,
+                graphicalDescendantsForControls: [point("both")],
+                xLabel: "time",
+                yLabel: "",
+            });
+            expect(host.querySelector("#g-controls") !== null).toBe(
+                addControls === "all",
+            );
+            expect(drawn()).toEqual([2, true]);
+        }
     });
 
     test("draws none without the mode or anything to control", () => {

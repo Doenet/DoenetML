@@ -49,6 +49,8 @@
 //! |                          | along them, L·dir(m) apart            | point at t                                                           |                   |
 //! | `SegmentMirror`          | (A, M, t) → A and the end that puts M | each end asked moves, the other held: A the first, M the point at t  | A, M              |
 //! |                          | at t along them                       |                                                                      |                   |
+//! | `Magnitude`             | (d, x1..x4) → the length of the first | scale those d along the vector; a negative one is refused            | x1..x4, never d   |
+//! |                          | d of them                             |                                                                      |                   |
 //! | `SegmentMeasures`        | (P1, P2) → the slope and length       | slope: turn about the midpoint, the length kept; length: scale about | P1, P2            |
 //! |                          |                                       | the midpoint                                                         |                   |
 //! | `Turn`                   | (P1, V, a) → V + the unit ray toward  | none: an angle's third point follows its measure                     | none              |
@@ -65,6 +67,9 @@
 //! | `BezierControl{..}`      | (τ, the point and its neighbors, the  | as its direction says: the symmetric vector (one side negated), the  | S, A, N, B        |
 //! |                          | direction, S, A, N, B) → its control  | previous side's A, the next side's N or B; none from the spline      |                   |
 //! |                          | vectors, by its direction             |                                                                      |                   |
+//! | `BezierCoordinate{..}`   | (τ, the point and its neighbors, the  | as `BezierControl`'s: the one coordinate that gives it               | S, first, second  |
+//! |                          | direction, S, first, second) → one    |                                                                      |                   |
+//! |                          | coordinate of one of its vectors      |                                                                      |                   |
 //! | `Scan{op, n}`            | n inputs → running sums, products,    | none: an operator component's result is not set by a request         | none              |
 //! |                          | minima, maxima, or differences        |                                                                      |                   |
 //! | `Sort{n}`                | n inputs → them in order              | none                                                                 | none              |
@@ -110,7 +115,7 @@ use crate::fmath;
 use crate::index::CellIdx;
 use crate::order::InOrder as _;
 use crate::program::Range;
-use crate::program::scalar::{is_missing, nan_max, nan_min};
+use crate::program::scalar::{MISSING, is_blank_number, is_missing, nan_max, nan_min};
 use crate::tick::invert::PointRequest;
 use std::cmp::Ordering;
 use std::f64::consts::{PI, TAU};
@@ -140,6 +145,9 @@ pub struct RigidOpts {
     pub translate: bool,
     /// The point it rotates and scales about.
     pub pivot: Pivot,
+    /// Whether how many points it has is a value, which its last input
+    /// holds: a drag that would change it is refused.
+    pub counted: bool,
 }
 
 impl RigidOpts {
@@ -149,6 +157,7 @@ impl RigidOpts {
         rotate: true,
         translate: true,
         pivot: Pivot::Centroid,
+        counted: false,
     };
 }
 
@@ -260,7 +269,8 @@ impl Produced {
 pub enum VecOp {
     /// Identity on `n` points (2n outputs) that move rigidly. Inputs are the
     /// 2n coordinates, a pivot point (NaN unless [`Pivot::Point`]), and the
-    /// least a pure dilation may shrink the shape to (`minShrink`).
+    /// least a pure dilation may shrink the shape to (`minShrink`); then how
+    /// many points it has, where that is a value ([`RigidOpts::counted`]).
     Shape {
         /// How many points.
         n: u8,
@@ -269,6 +279,10 @@ pub enum VecOp {
     },
     /// Inputs (cx, cy, px, py); outputs (cx, cy, r).
     CircleCenterPoint,
+    /// A vector's magnitude, of as many coordinates as it has: inputs
+    /// (d, x1, x2, x3, x4), d from 1 to 4; output the length of the first
+    /// d, missing where one is or d is another number.
+    Magnitude,
     /// Inputs 2n point coordinates (n = 2 or 3); outputs (cx, cy, r).
     CirclePoints {
         /// How many points: 2 or 3.
@@ -475,6 +489,22 @@ pub enum VecOp {
         last: bool,
         /// Its tangents are uniform, not centripetal (`splineForm`).
         uniform: bool,
+    },
+    /// Inputs (τ, px−, py−, px, py, px+, py+, dir, S, a, b); output
+    /// coordinate `part` of [`VecOp::BezierControl`]'s (0 and 1 toward the
+    /// previous point, 2 and 3 toward the next), from that coordinate alone
+    /// of the vectors given: `S`, then `A` twice on the previous side, or
+    /// `N` and `B` on the next. For controls whose coordinates read others
+    /// of the same curve, where the whole vector would read itself (#5278).
+    BezierCoordinate {
+        /// The point is the spline's first.
+        first: bool,
+        /// The point is the spline's last.
+        last: bool,
+        /// Its tangents are uniform, not centripetal (`splineForm`).
+        uniform: bool,
+        /// Which output of [`VecOp::BezierControl`] it is.
+        part: u8,
     },
     /// `n` inputs to a list of values over their prefixes ([`Scan`]): an
     /// operator component's running sum, product, minimum or maximum (`n`
@@ -969,6 +999,10 @@ pub enum Dist {
         order: Order,
         /// What the values drawn together avoid.
         avoid: Avoid,
+        /// Whether the excludes are runs of values, three inputs each, its
+        /// first value, its step and how many ([`run_values`]), as more
+        /// values than an operator reads are given (#5447).
+        runs: bool,
     },
     /// (from, to): a prime from `from` to `to` less the excludes; without
     /// replacement, no prime twice.
@@ -1489,7 +1523,8 @@ impl Statistic {
         }
     }
 
-    /// Its value over `inp`, of the finite inputs only.
+    /// Its value over `inp`, of the finite inputs only: the blank for
+    /// none of them (#5706), but a count.
     pub fn eval(self, inp: &[f64]) -> f64 {
         let mut xs: Vec<f64> = inp.iter().copied().filter(|v| v.is_finite()).collect();
         let n = xs.len();
@@ -1497,13 +1532,12 @@ impl Statistic {
             return n as f64;
         }
         if n == 0 {
-            return f64::NAN;
+            return crate::program::MISSING;
         }
         let sum = || xs.iter().fold(0.0, |a, &c| a + c);
         let variance = |xs: &[f64]| {
-            if xs.len() == 1 {
-                return 0.0;
-            }
+            // A sample's, which one value has none of (`variance.sample`,
+            // #1862): NaN, as `<variance>`'s is.
             let mean = xs.iter().fold(0.0, |a, &c| a + c) / xs.len() as f64;
             let squares = xs.iter().fold(0.0, |a, &c| a + (c - mean) * (c - mean));
             squares / (xs.len() - 1) as f64
@@ -2157,8 +2191,9 @@ fn sort_values(values: &mut [f64], order: Order) {
     }
 }
 
-/// What a [`VecOp::Scan`] gives of `inp`, into `out`. A NaN makes a
-/// running minimum or maximum NaN from there on, as `Math.min` does.
+/// What a [`VecOp::Scan`] gives of `inp`, into `out`. A blank makes a
+/// running value a blank from there on (VALUES-2.3, #5709), and a NaN a
+/// running minimum or maximum NaN, as `Math.min` does.
 fn scan(op: Scan, inp: &[f64], out: &mut [f64]) {
     if op == Scan::Differences {
         for (k, w) in inp.windows(2).enumerate() {
@@ -2174,6 +2209,7 @@ fn scan(op: Scan, inp: &[f64], out: &mut [f64]) {
             match op {
                 Scan::Sum => running + x,
                 Scan::Product => running * x,
+                _ if is_blank_number(running) || is_blank_number(x) => MISSING,
                 Scan::Min if running.is_nan() || x.is_nan() => f64::NAN,
                 Scan::Max if running.is_nan() || x.is_nan() => f64::NAN,
                 Scan::Min => running.min(x),
@@ -2242,6 +2278,15 @@ fn blank_nan(out: &mut [f64]) {
     }
 }
 
+/// The values of `runs`, three numbers each: the first value, the step and
+/// how many ([`Dist::Sequence`]'s `runs`).
+pub fn run_values(runs: &[f64]) -> impl Iterator<Item = f64> {
+    runs.chunks_exact(3).flat_map(|run| {
+        let (from, step, count) = (run[0], run[1], run[2]);
+        (0..count.max(0.0) as u64).map(move |k| from + step * k as f64)
+    })
+}
+
 /// What a [`VecOp::Draws`] gives, into `out`: one value per output, every
 /// one NaN when the distribution cannot give them.
 fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64], out: &mut [f64]) {
@@ -2286,8 +2331,14 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
             replace,
             order,
             avoid,
+            runs,
         } => {
             let (from, step, to) = (params[0], params[1], params[2]);
+            let of_runs: Vec<f64> = match runs {
+                true => run_values(excludes).collect(),
+                false => Vec::new(),
+            };
+            let excludes = if runs { &of_runs[..] } else { excludes };
             let count = sequence_count(from, step, to);
             let valid = step != 0.0 && count >= 1.0 && count < u64::MAX as f64;
             let mut excluded: Vec<u64> = if valid {
@@ -2312,14 +2363,13 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
             // The values left to draw, where few enough to search.
             let left = || {
                 let avail = (count as u64).checked_sub(excluded.len() as u64)?;
-                (super::dists::draws_of(avail as usize, n, replace) <= super::dists::MAX_SEARCHED)
-                    .then(|| {
-                        let values = (0..count as u64)
-                            .filter(|k| excluded.binary_search(k).is_err())
-                            .map(|k| sequence_value_at(from, step, to, count, k))
-                            .collect();
-                        (values, replace)
-                    })
+                (avail <= super::dists::MAX_LEFT).then(|| {
+                    let values = (0..count as u64)
+                        .filter(|k| excluded.binary_search(k).is_err())
+                        .map(|k| sequence_value_at(from, step, to, count, k))
+                        .collect();
+                    (values, replace)
+                })
             };
             avoiding(valid, draw, avoid, combos, pick, left, order, out);
         }
@@ -2380,7 +2430,7 @@ fn avoiding(
     avoid: Avoid,
     combos: &[f64],
     pick: impl Fn(f64) -> Option<Vec<f64>>,
-    left: impl FnOnce() -> Option<(Vec<f64>, bool)>,
+    left: impl Fn() -> Option<(Vec<f64>, bool)>,
     order: Order,
     out: &mut [f64],
 ) {
@@ -2427,6 +2477,27 @@ fn avoiding(
     {
         out.copy_from_slice(&found);
         sort_values(out, order);
+        return;
+    }
+    // Nor is one coprime, where few values are coprime with the rest (1
+    // among many even numbers): a draw with one of its values replaced by
+    // one that makes it so (CHOICES-2.5, #5447).
+    if avoid == Avoid::Factor
+        && let Some((values, replace)) = left()
+    {
+        for t in 1..=tries {
+            let at = |k: usize| draw_stream(draw, AVOID_STREAM + tries + 3 * t + k);
+            let Some(mut found) = pick(at(0)) else {
+                return;
+            };
+            let place = (at(1) * found.len() as f64) as usize;
+            let from = (at(2) * values.len() as f64) as usize;
+            if super::dists::make_coprime(&mut found, place, &values, from, replace) {
+                out.copy_from_slice(&found);
+                sort_values(out, order);
+                return;
+            }
+        }
     }
 }
 
@@ -2640,8 +2711,9 @@ impl VecOp {
     /// How many input cells it reads.
     pub const fn n_in(&self) -> usize {
         match *self {
-            VecOp::Shape { n, .. } => 2 * n as usize + 3,
+            VecOp::Shape { n, opts } => 2 * n as usize + 3 + opts.counted as usize,
             VecOp::CircleCenterPoint => 4,
+            VecOp::Magnitude => 1 + MAGNITUDE_DIMS,
             VecOp::CirclePoints { n } => 2 * n as usize,
             VecOp::CircleTwoPointsRadius => 5,
             VecOp::PolarSlope => 4,
@@ -2663,6 +2735,7 @@ impl VecOp {
             VecOp::RegularVertex => 6,
             VecOp::RegularSizes | VecOp::RegularRadius { .. } => 2,
             VecOp::BezierControl { .. } => 16,
+            VecOp::BezierCoordinate { .. } => 11,
             VecOp::Extent | VecOp::Span => 2,
             VecOp::AngleAt { .. } => 6,
             VecOp::PolygonMeasures { n, .. } => 2 * n as usize,
@@ -2707,6 +2780,7 @@ impl VecOp {
             VecOp::Shape { n, .. } => first(2 * n as usize),
             VecOp::CircleCenterPoint | VecOp::CircleTwoPointsRadius => first(4),
             VecOp::CirclePoints { n } => first(2 * n as usize),
+            VecOp::Magnitude => first(1 + MAGNITUDE_DIMS) & !1,
             VecOp::PolarSlope => 0b1100,
             VecOp::PolarDirection { .. } => 0b11100,
             VecOp::LinePointsFromCoeffs => 0b111,
@@ -2738,6 +2812,7 @@ impl VecOp {
             VecOp::RegularVertex => 0b1100,
             VecOp::RegularSizes | VecOp::RegularRadius { .. } => 1,
             VecOp::BezierControl { .. } => 0xff00,
+            VecOp::BezierCoordinate { .. } => 0b111 << 8,
             VecOp::Extent | VecOp::Span => first(2),
             VecOp::AngleAt { .. }
             | VecOp::PolygonMeasures { .. }
@@ -2851,6 +2926,7 @@ impl VecOp {
                 {
                     from.hull(*to)
                 }
+                (Dist::Sequence { runs: true, .. }, _) => Range::Top,
                 (Dist::Sequence { replace, .. }, [_, from, step, to, ..]) => {
                     // Counted: as many as the count can be, at most `n`.
                     let n = match inputs.last() {
@@ -2876,6 +2952,7 @@ impl VecOp {
         match *self {
             VecOp::Shape { n, .. } => 2 * n as usize,
             VecOp::CircleCenterPoint | VecOp::CirclePoints { .. } => 3,
+            VecOp::Magnitude => 1,
             VecOp::CircleTwoPointsRadius => 2,
             VecOp::PolarSlope | VecOp::PolarDirection { .. } => 2,
             VecOp::LinePointsFromCoeffs => 4,
@@ -2898,7 +2975,7 @@ impl VecOp {
             VecOp::Pair { dim, .. } => 2 * dim as usize,
             VecOp::RegularFrame { .. } | VecOp::RegularSizes | VecOp::BezierControl { .. } => 4,
             VecOp::RegularVertex => 2,
-            VecOp::RegularRadius { .. } => 1,
+            VecOp::RegularRadius { .. } | VecOp::BezierCoordinate { .. } => 1,
             VecOp::Scan {
                 op: Scan::Differences,
                 n,
@@ -2939,10 +3016,14 @@ impl VecOp {
 
     /// Whether a coordinate that is no number, which nothing holds, is its
     /// input as it is, a symbolic number too (ADR 0139): a point's
-    /// constraints, and a point held in a region
-    /// (regionBetweenCurveXAxis.constraint, #5247).
+    /// constraints, a point held in a region
+    /// (regionBetweenCurveXAxis.constraint, #5247), and a cobweb's vertex
+    /// left at a `defaultPoint` of `(a,b)` (#5535).
     pub fn keeps_unheld(&self) -> bool {
-        matches!(self, VecOp::Constrain { .. } | VecOp::HeldIn)
+        matches!(
+            self,
+            VecOp::Constrain { .. } | VecOp::HeldIn | VecOp::Attract
+        )
     }
 
     /// The input a `Choose` picks while its choice cell holds `choice`, by
@@ -2997,6 +3078,8 @@ impl VecOp {
             // A blank in one coordinate is that one's, of both points
             // (VALUES-2.3, #4478).
             VecOp::Pair { .. } => false,
+            // Those past its count are no part of it.
+            VecOp::Magnitude => false,
             VecOp::Reduce { op, .. } => !matches!(
                 op,
                 Reduction::Between
@@ -3070,6 +3153,17 @@ impl VecOp {
                 out[1] = inp[1];
                 out[2] = fmath::hypot(inp[2] - inp[0], inp[3] - inp[1]);
             }
+            VecOp::Magnitude => {
+                out[0] = match magnitude_of(inp) {
+                    Some(xs) if !xs.iter().any(|&x| crate::program::is_blank_number(x)) => {
+                        match *xs {
+                            [x, y] => fmath::hypot(x, y),
+                            _ => xs.iter().map(|x| x * x).sum::<f64>().sqrt(),
+                        }
+                    }
+                    _ => crate::program::MISSING,
+                };
+            }
             VecOp::CirclePoints { n } => {
                 let (cx, cy) = center_of_points(inp, n as usize);
                 out[0] = cx;
@@ -3104,7 +3198,15 @@ impl VecOp {
                 out[1] = inp[1] + inp[4] * dy;
             }
             VecOp::LinePointsFromCoeffs => {
-                let [x1, y1, x2, y2] = line_points_from_coeffs(inp[0], inp[1], inp[2]);
+                // Math coefficients (`y = a x + b`) place it nowhere.
+                let symbolic = inp[..3]
+                    .iter()
+                    .any(|&v| super::symbolic_handle(v).is_some());
+                let [x1, y1, x2, y2] = if symbolic {
+                    [super::MISSING; 4]
+                } else {
+                    line_points_from_coeffs(inp[0], inp[1], inp[2])
+                };
                 out[0] = x1;
                 out[1] = y1;
                 out[2] = x2;
@@ -3234,7 +3336,12 @@ impl VecOp {
             }
             VecOp::Attract | VecOp::HeldIn => {
                 let (dx, dy) = (inp[0] - inp[2], inp[1] - inp[3]);
-                let near = dx * dx + dy * dy <= inp[4] * inp[4];
+                let size = match self {
+                    VecOp::Attract => inp[0].abs().max(inp[1].abs()),
+                    _ => 0.0,
+                };
+                let t = crate::program::constrain::reach(inp[4], size);
+                let near = dx * dx + dy * dy <= t * t;
                 out[0] = if near { inp[2] } else { inp[0] };
                 out[1] = if near { inp[3] } else { inp[1] };
             }
@@ -3256,16 +3363,24 @@ impl VecOp {
             VecOp::RegularFrame { by } => {
                 let ([cx, cy], [vx, vy]) = regular_center_vertex(inp[4], by, inp);
                 out[..4].copy_from_slice(&[cx, cy, vx, vy]);
+                // One given is as it is, a symbol too.
+                match by {
+                    RegularBy::CenterVertex => {}
+                    RegularBy::CenterOffset => blank_nans(&mut out[2..4]),
+                    RegularBy::VertexOffset | RegularBy::Adjacent => blank_nans(&mut out[..2]),
+                }
             }
             VecOp::RegularVertex => {
                 let [x, y] = regular_vertex(inp);
                 out[0] = x;
                 out[1] = y;
+                blank_nans(&mut out[..2]);
             }
             VecOp::RegularSizes => {
                 for (k, o) in out.iter_mut().enumerate() {
                     *o = regular_size(k as u8, inp[0], inp[1]);
                 }
+                blank_nans(out);
             }
             VecOp::RegularRadius { from } => {
                 out[0] = regular_radius(from, inp[0], inp[1]);
@@ -3277,6 +3392,22 @@ impl VecOp {
             } => {
                 let [c0, c1] = bezier_control(first, last, uniform, inp);
                 out[..4].copy_from_slice(&[c0[0], c0[1], c1[0], c1[1]]);
+            }
+            VecOp::BezierCoordinate {
+                first,
+                last,
+                uniform,
+                part,
+            } => {
+                let (part, next) = (part as usize, part >= 2);
+                // The one coordinate, in its place among the vectors'.
+                let mut all = [f64::NAN; 16];
+                all[..8].copy_from_slice(&inp[..8]);
+                let j = part % 2;
+                all[8 + j] = inp[8];
+                all[if next { 12 } else { 10 } + j] = inp[9];
+                all[14 + j] = inp[10];
+                out[0] = bezier_control(first, last, uniform, &all)[part / 2][j];
             }
             VecOp::Scan { op, n } => scan(op, &inp[..n as usize], out),
             VecOp::Sort { n, decreasing } => {
@@ -3326,10 +3457,12 @@ impl VecOp {
                         replace,
                         order,
                         avoid: Avoid::Factor,
+                        runs,
                     } if m <= 1 => Dist::Sequence {
                         replace,
                         order,
                         avoid: Avoid::Nothing,
+                        runs,
                     },
                     dist => dist,
                 };
@@ -3353,9 +3486,12 @@ impl VecOp {
             }
             VecOp::BestFitLine { n } => {
                 let [m, k] = best_fit_line(&inp[..2 * n as usize]);
-                out[0] = m;
-                out[1] = if m.is_nan() { f64::NAN } else { -1.0 };
-                out[2] = k;
+                // Through no points there is no line: blanks (#5462).
+                out[..3].copy_from_slice(&if m.is_nan() {
+                    [crate::program::MISSING; 3]
+                } else {
+                    [m, -1.0, k]
+                });
             }
             VecOp::Intersect { a, b } => {
                 let points = intersect(a, b, inp);
@@ -3500,6 +3636,25 @@ impl VecOp {
                     out.group(vec![point(0, ncx, ncy), p]);
                 } else {
                     out.group(vec![p]);
+                }
+                true
+            }
+            VecOp::Magnitude => {
+                let (Some(xs), m, to) = (magnitude_of(inp), cur[0], want(0)) else {
+                    return false;
+                };
+                if !(to >= 0.0 && m.is_finite()) {
+                    return false;
+                }
+                // One of no length lies in no direction: up, or along the
+                // line ([`direction_or_up`]).
+                let up = usize::from(xs.len() > 1);
+                for (k, &x) in xs.iter().enumerate() {
+                    let along = match m {
+                        0.0 => f64::from(k == up),
+                        m => x / m,
+                    };
+                    out.write(inputs[1 + k], to * along);
                 }
                 true
             }
@@ -3998,6 +4153,19 @@ impl VecOp {
                 }
                 true
             }
+            VecOp::BezierCoordinate { part, .. } => {
+                use super::bezier_controls::{BOTH, NEXT, PREVIOUS, SYMMETRIC};
+                let next = part >= 2;
+                match inp[7] {
+                    SYMMETRIC if next => out.write(inputs[8], -want(0)),
+                    SYMMETRIC => out.write(inputs[8], want(0)),
+                    PREVIOUS if !next => out.write(inputs[9], want(0)),
+                    NEXT if next => out.write(inputs[9], want(0)),
+                    BOTH => out.write(inputs[if next { 10 } else { 9 }], want(0)),
+                    _ => return false,
+                }
+                true
+            }
             VecOp::RegularRadius { from } => {
                 let s = regular_size(from, want(0), inp[1]);
                 if !s.is_finite() {
@@ -4085,12 +4253,14 @@ fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
 
 /// The angle at `(inp[2], inp[3])` from the ray through `(inp[0], inp[1])`
 /// counterclockwise to the ray through `(inp[4], inp[5])`, in `[0, 2π)`,
-/// then the one `reflex` chooses; NaN when a coordinate is not finite.
+/// then the one `reflex` chooses; a blank when a coordinate is not finite,
+/// or a ray's point is the vertex, which gives it no direction
+/// (angle.degenerate).
 fn angle_at(inp: &[f64], reflex: Reflex) -> f64 {
-    if inp[..6].iter().any(|v| !v.is_finite()) {
-        return f64::NAN;
-    }
     let (vx, vy) = (inp[2], inp[3]);
+    if inp[..6].iter().any(|v| !v.is_finite()) || inp[..2] == inp[2..4] || inp[4..6] == inp[2..4] {
+        return crate::program::MISSING;
+    }
     let mut r = fmath::atan2(inp[5] - vy, inp[4] - vx) - fmath::atan2(inp[1] - vy, inp[0] - vx);
     if r < 0.0 {
         r += TAU;
@@ -4099,6 +4269,14 @@ fn angle_at(inp: &[f64], reflex: Reflex) -> f64 {
         Reflex::Never if r > PI => TAU - r,
         Reflex::Always if r <= PI => TAU - r,
         _ => r,
+    }
+}
+
+/// Each of `xs` that is no number, a blank: a measure or a coordinate
+/// worked out from what is no number (VALUES-1.2).
+fn blank_nans(xs: &mut [f64]) {
+    for x in xs.iter_mut().filter(|x| x.is_nan()) {
+        *x = crate::program::MISSING;
     }
 }
 
@@ -4167,17 +4345,17 @@ fn bezier_control(first: bool, last: bool, uniform: bool, inp: &[f64]) -> [[f64;
     let next = (!last).then(|| [inp[5], inp[6]]);
     let at = |k: usize| [inp[k], inp[k + 1]];
     let neg = |v: [f64; 2]| [-v[0], -v[1]];
-    // One side alone, from the neighbor on either side, as the current
-    // core's `calculateControlVectorFromSpline`.
-    let one_sided = || super::spline_vector(tension, uniform, prev.or(next), p, None);
+    // One side alone, from the neighbor on that side
+    // (`curve.control-directions`, #5259), or at an end from the other.
+    let toward = |side: Option<[f64; 2]>| super::spline_vector(tension, uniform, side, p, None);
     match inp[7] {
         NONE => {
             let v = super::spline_vector(tension, uniform, prev, p, next);
             [v, neg(v)]
         }
         SYMMETRIC => [at(8), neg(at(8))],
-        PREVIOUS => [at(10), one_sided()],
-        NEXT => [one_sided(), at(12)],
+        PREVIOUS => [at(10), toward(next.or(prev))],
+        NEXT => [toward(prev.or(next)), at(12)],
         BOTH => [at(10), at(14)],
         _ => [[f64::NAN; 2]; 2],
     }
@@ -4347,11 +4525,18 @@ impl Figure {
 fn intersect(a: Figure, b: Figure, inp: &[f64]) -> Vec<[f64; 2]> {
     let (ca, cb) = inp.split_at(a.n_in());
     let mut points: Vec<[f64; 2]> = Vec::new();
+    // The ends two segments along one line share, after the crossings.
+    let mut ends: Vec<[f64; 2]> = Vec::new();
     for (fa, xa) in a.pieces(ca) {
         for (fb, xb) in b.pieces(cb) {
             points.extend(meet(fa, &xa, fb, &xb));
+            let segment = Figure::Line { segment: true };
+            if (fa, fb) == (segment, segment) {
+                ends.extend(shared_end(&xa, &xb));
+            }
         }
     }
+    points.append(&mut ends);
     // A regular polygon's vertices are turned about its center, so a point
     // two of its edges share is found apart by rounding: one all the same.
     let regular = |f| matches!(f, Figure::Regular { .. });
@@ -4457,6 +4642,30 @@ fn intersect_line_circle(l: &[f64], segment: bool, c: &[f64]) -> Vec<[f64; 2]> {
         });
     }
     points
+}
+
+/// The end that segments `a` and `b` along one line share, where they share
+/// nothing else; None where they overlap, are apart or aren't along one
+/// line (`intersection.points`, #5541).
+fn shared_end(a: &[f64; 4], b: &[f64; 4]) -> Option<[f64; 2]> {
+    let &[x1, y1, x2, y2] = a;
+    let &[x3, y3, x4, y4] = b;
+    let d = (x1 - x2) * (y3 - y4) - (x3 - x4) * (y1 - y2);
+    // As `intersect_lines` tells parallel ones, whose crossing it leaves.
+    if d.is_nan() || d.abs() >= 1e-14 {
+        return None;
+    }
+    let ways = |[p, q]: [[f64; 2]; 2]| [(p, q), (q, p)];
+    for (p, q) in ways([[x1, y1], [x2, y2]]) {
+        for (r, s) in ways([[x3, y3], [x4, y4]]) {
+            // They go opposite ways from the end they share.
+            let along = (q[0] - p[0]) * (s[0] - p[0]) + (q[1] - p[1]) * (s[1] - p[1]);
+            if p == r && along <= 0.0 {
+                return Some(p);
+            }
+        }
+    }
+    None
 }
 
 fn intersect_lines(inp: &[f64], segment1: bool, segment2: bool) -> Option<(f64, f64)> {
@@ -4596,7 +4805,7 @@ fn parabola(inp: &[f64], through: usize, vertex: bool) -> [f64; 3] {
 /// parabola asked for has no finite vertex where one is needed.
 /// The places, from 1, whose rank is set (above 0), in the order of
 /// their ranks, a tie by place (`VecOp::ChosenPlaces`).
-fn chosen_places(ranks: &[f64]) -> Vec<usize> {
+pub(super) fn chosen_places(ranks: &[f64]) -> Vec<usize> {
     let mut chosen: Vec<(f64, usize)> = ranks
         .iter()
         .enumerate()
@@ -4751,6 +4960,7 @@ fn invert_rigid(
             rotate,
             translate,
             pivot,
+            counted: _,
         } = opts;
         let min_shrink = inp[2 * n + 2];
         let one = specified.len() == 1;
@@ -4849,6 +5059,16 @@ fn direction_or_up(x: f64, y: f64) -> (f64, f64) {
     } else {
         (x / m, y / m)
     }
+}
+
+/// How many coordinates a [`VecOp::Magnitude`] may read.
+const MAGNITUDE_DIMS: usize = 4;
+
+/// The coordinates a [`VecOp::Magnitude`] of inputs `inp` measures; none
+/// for a count that is not one of theirs.
+pub(crate) fn magnitude_of(inp: &[f64]) -> Option<&[f64]> {
+    let d = active_branch(inp[0], MAGNITUDE_DIMS as u8)?;
+    Some(&inp[1..=d])
 }
 
 /// (cos θ, sin θ) for θ = atan(m), exact for the axis cases.
@@ -5079,6 +5299,7 @@ mod writes {
                 opts: fixed_pivot,
             },
             VecOp::CircleCenterPoint,
+            VecOp::Magnitude,
             VecOp::CirclePoints { n: 2 },
             VecOp::CirclePoints { n: 3 },
             VecOp::CircleTwoPointsRadius,
@@ -5200,6 +5421,18 @@ mod writes {
                 last: false,
                 uniform: true,
             },
+            VecOp::BezierCoordinate {
+                first: false,
+                last: false,
+                uniform: false,
+                part: 1,
+            },
+            VecOp::BezierCoordinate {
+                first: true,
+                last: false,
+                uniform: true,
+                part: 2,
+            },
             VecOp::Scan {
                 op: Scan::Sum,
                 n: 3,
@@ -5235,6 +5468,7 @@ mod writes {
                     replace: false,
                     order: Order::Increasing,
                     avoid: Avoid::Nothing,
+                    runs: false,
                 },
                 n: 2,
                 n_exclude: 1,
@@ -5255,6 +5489,7 @@ mod writes {
                     replace: true,
                     order: Order::Unsorted,
                     avoid: Avoid::Nothing,
+                    runs: false,
                 },
                 n_exclude: 1,
             },
@@ -5263,6 +5498,7 @@ mod writes {
                     replace: true,
                     order: Order::Unsorted,
                     avoid: Avoid::Combinations { m: 1 },
+                    runs: false,
                 },
                 n: 2,
                 n_exclude: 0,
@@ -5433,12 +5669,14 @@ mod writes {
             | VecOp::HeldIn => points(1).collect(),
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => points(2).collect(),
             VecOp::SegmentMeasures => vec![vec![0], vec![1]],
+            VecOp::Magnitude => vec![vec![0]],
             VecOp::LinePointsFromCoeffs | VecOp::Pair { dim: 2, .. } => points(2).collect(),
             VecOp::Pair { .. } => vec![vec![0], vec![1]],
             VecOp::Centroid { .. } => points(1).collect(),
             VecOp::RegularFrame { .. } => points(2).collect(),
             VecOp::RegularVertex => points(1).collect(),
             VecOp::BezierControl { .. } => points(2).collect(),
+            VecOp::BezierCoordinate { .. } => vec![vec![0]],
             VecOp::RegularSizes | VecOp::RegularRadius { .. } => {
                 (0..op.n_out()).map(|k| vec![k]).collect()
             }
@@ -5743,6 +5981,30 @@ mod writes {
         );
         assert_eq!(pp[2 * 12], 3.0);
         assert_eq!(pp[..6], [1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    }
+
+    /// Two segments along one line that share only an end meet there,
+    /// whichever way each is written; overlapping or apart, nowhere (#5541).
+    #[test]
+    fn segments_along_one_line_meet_at_a_shared_end() {
+        let s = Figure::Line { segment: true };
+        let meet = |p: &[f64]| eval(VecOp::Intersect { a: s, b: s }, p);
+        for p in [
+            [0.0, 0.0, 3.0, 3.0, 3.0, 3.0, 5.0, 5.0],
+            [3.0, 3.0, 0.0, 0.0, 5.0, 5.0, 3.0, 3.0],
+            [3.0, 5.0, 3.0, 3.0, 3.0, 3.0, 3.0, -1.0],
+        ] {
+            assert_eq!(meet(&p), [3.0, 3.0, 1.0], "{p:?}");
+        }
+        for p in [
+            [0.0, 0.0, 3.0, 3.0, 0.0, 0.0, 3.0, 3.0],
+            [0.0, 0.0, 3.0, 3.0, 3.0, 3.0, 0.0, 0.0],
+            [0.0, 0.0, 3.0, 3.0, 2.0, 2.0, 3.0, 3.0],
+            [0.0, 0.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0],
+            [0.0, 0.0, 3.0, 3.0, 0.0, 1.0, 3.0, 4.0],
+        ] {
+            assert_eq!(meet(&p)[2], 0.0, "{p:?}");
+        }
     }
 
     /// The coefficients the current core finds, and an inverse that moves

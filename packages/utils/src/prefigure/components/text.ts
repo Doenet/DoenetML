@@ -1,4 +1,4 @@
-import { asFiniteNumber, escapeXml, formatPoint } from "../common";
+import { asFiniteNumber, emptyGroup, escapeXml, formatPoint } from "../common";
 import {
     labelMarkup,
     prefigureAlignmentForAnchorPosition,
@@ -66,6 +66,7 @@ export const GRAPH_TEXT_COMMON_VARIABLES = [
     "anchor",
     "positionFromAnchor",
     "selectedStyle",
+    "layer",
     "hidden",
 ];
 
@@ -119,10 +120,10 @@ function mathMarkup(latex: unknown): string | null {
 /**
  * Evaluates a text's `anchor`, a math-expressions tuple, to graph coordinates.
  *
- * A coordinate that does not evaluate to a number is placed at 0, as the
- * Doenet renderer does, so the text is still drawn.
+ * Null where a coordinate does not evaluate to a number: the text isn't drawn
+ * until it does, as a point isn't (`graph.anchor`).
  */
-function anchorCoordinates(anchor: unknown): [number, number] {
+function anchorCoordinates(anchor: unknown): [number, number] | null {
     const coords: [number, number] = [0, 0];
     const tuple = anchor as {
         get_component?: (i: number) => { evaluate_to_constant?: () => unknown };
@@ -135,11 +136,12 @@ function anchorCoordinates(anchor: unknown): [number, number] {
             const value = asFiniteNumber(
                 tuple.get_component(i)?.evaluate_to_constant?.(),
             );
-            if (value !== null) {
-                coords[i] = value;
+            if (value === null) {
+                return null;
             }
+            coords[i] = value;
         } catch (_e) {
-            // leave the coordinate at 0
+            return null;
         }
     }
     return coords;
@@ -173,9 +175,14 @@ function textColorAttr(
 export function graphTextConverter(componentType: string): Converter {
     return function convertGraphTextToPrefigure({ sv, handle }) {
         const markup = graphTextMarkup(componentType, sv);
-        const anchor = formatPoint(anchorCoordinates(sv.anchor));
-        if (markup === null || anchor === null) {
+        if (markup === null) {
             return null;
+        }
+        const anchor = formatPoint(anchorCoordinates(sv.anchor));
+        if (anchor === null) {
+            // No more a mistake than a point with such a coordinate: nothing
+            // drawn, and nothing said.
+            return emptyGroup(handle);
         }
 
         const attrs = [

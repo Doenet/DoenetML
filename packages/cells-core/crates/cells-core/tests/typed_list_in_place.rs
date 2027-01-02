@@ -51,9 +51,9 @@ fn notation_and_labels_written_in_typed_lists_read_as_named() {
 }
 
 /// An interval in a list of points or vectors, written there or named, is
-/// a blank entry with `doenet-i0053` at the list, a warning (#4971, #4972).
+/// a blank entry with one error, at it (#4971, #4972, #3311).
 #[test]
-fn an_interval_in_a_list_of_points_is_a_blank_with_a_warning() {
+fn an_interval_in_a_list_of_points_is_a_blank_with_an_error_at_it() {
     for ty in ["point", "vector"] {
         for body in [
             r#"<list type="TY" copy="$l"><interval>(7,8)</interval></list>"#,
@@ -67,12 +67,9 @@ fn an_interval_in_a_list_of_points_is_a_blank_with_a_warning() {
             ))
             .unwrap();
             assert_eq!(text(&doc, "p"), "(1, 2), (5, 6), ＿", "{body}");
-            let warned: Vec<_> = doc
-                .diagnostics()
-                .iter()
-                .filter(|d| d.code == "doenet-i0053")
-                .collect();
-            assert_eq!(warned.len(), 1, "{body}");
+            let warned: Vec<_> = doc.diagnostics().iter().map(|d| (d.kind, d.code)).collect();
+            let error = (cells_core::DiagnosticKind::Error, "doenet-w0203");
+            assert_eq!(warned, [error], "{body}");
         }
     }
 }

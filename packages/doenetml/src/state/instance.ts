@@ -18,7 +18,8 @@ export type CoreWorker = Comlink.Remote<DoenetCoreWorker>;
  * (`createDoenetStore`), which its thunks get as their `extra` argument.
  * Two `DoenetML`s on one page so share nothing.
  */
-export type StateSaveHoldReason = "host" | "refused" | "loading";
+export type StateSaveHoldReason =
+    "host" | "refused" | "loading" | "asking" | "untouched";
 
 export type DoenetInstance = {
     /** The host's attempt and callbacks; `PageViewer` puts the latest here. */
@@ -39,9 +40,9 @@ export type DoenetInstance = {
     pendingStateReport?: ScoreAndStateReport;
     /**
      * Set while the reports are held back from the host because the saved
-     * work it holds could not be restored, and the document on screen
-     * started without it (#2759, `holdStateSaves`): what this document
-     * would report would replace that work for good. `held` is the newest
+     * work it holds could not be restored, or isn't restored yet, and the
+     * document on screen started without it (#2759, `holdStateSaves`): what
+     * this document would report would replace that work for good. `held` is the newest
      * report kept back, the throttle's mirror included, for the reader's
      * `replaceSavedState` to hand over.
      */
@@ -50,8 +51,14 @@ export type DoenetInstance = {
         /** Why: the host could not give the saved work (`"host"`), or the
          * worker refused the state it gave (`"refused"`), which each load
          * finds again, or it is loading a state it may yet refuse
-         * (`"loading"`, `endLoadingHold`). */
+         * (`"loading"`, `endLoadingHold`), or the host was asked for the
+         * saved work and has not answered (`"asking"`, #5943), nor in the
+         * time it has, and the reader has done nothing to report
+         * (`"untouched"`, `noteReaderAction`). */
         reason: StateSaveHoldReason;
+        /** Called once this hold has ended or changed its reason: what
+         * waits for the host's answer (`whenHostAnswered`). */
+        ended?: () => void;
     };
     /**
      * Counts the loads started (`setSourceAndStartWorker`). A load holds
@@ -61,6 +68,8 @@ export type DoenetInstance = {
      * dropped, so it cannot overwrite the newer load's.
      */
     loadGeneration: number;
+    /** The load a reader has done something in (`noteReaderAction`). */
+    readerActedIn?: number;
     /** Called once when the load running now is overtaken
      * (`startNewLoad`): what is waiting on its worker gives up. */
     onLoadOvertaken?: Set<() => void>;

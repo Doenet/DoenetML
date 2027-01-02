@@ -9,7 +9,7 @@ spec! {
         doenet r#"<video name="v"><shortDescription>v</shortDescription></video>
                   <video name="small" size="small"><shortDescription>v</shortDescription></video>
                   <video name="w200" width="200"><shortDescription>v</shortDescription></video>"#;
-        expect { "v.width" = 850, "small.width" = 255, "w200.width" = 255 }
+        expect { "v.width" = "850px", "small.width" = "255px", "w200.width" = "255px" }
     }
 
     // ADR 0078: the text of its size, settled from its literal attributes.
@@ -19,9 +19,20 @@ spec! {
         expect { "v.size" = "full", "w100.size" = "tiny" }
     }
 
+    // ATTRIBUTES-1.2, 1.3 (#3010).
+    case "its size and width follow references" {
+        doenet r#"<number name="w">30</number><textInput name="t" prefill="tiny"><label>t</label></textInput>
+                  <video name="v" width="$w%"><shortDescription>v</shortDescription></video>
+                  <video name="s" size="$t"><shortDescription>v</shortDescription></video>"#;
+        expect { "v.width" = "255px", "s.width" = "70px" }
+        diagnostics ["cells-setting-default"]
+        request { "t.value" = "up" }
+        expect { "s.width" = "850px" }
+    }
+
     case "a width that is no size is its default, with a warning" {
         doenet r#"<video name="v" width="wide"><shortDescription>v</shortDescription></video>"#;
-        expect { "v.size" = "full", "v.width" = 850 }
+        expect { "v.size" = "full", "v.width" = "850px" }
         diagnostics["cells-bad-size"]
     }
 

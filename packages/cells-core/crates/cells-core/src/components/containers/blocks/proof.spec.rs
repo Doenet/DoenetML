@@ -15,6 +15,16 @@ spec! {
         expect { "a.number" = 1, "inProof.number" = 1, "b.number" = 2 }
     }
 
+    case "a proof in a list is numbered as its items are, and nowhere else" {
+        doenet r#"<problems><problem name="a"/><proof name="p"/><problem name="b"/></problems><proof name="q"/>
+                  <problem><part name="c"/><proof name="r"/><part name="d"/></problem>"#;
+        expect {
+            "a.number" = 1, "p.number" = 2, "p.ownNumber" = 2, "b.number" = 3,
+            "q.number" = crate::program::MISSING, "q.ownNumber" = crate::program::MISSING,
+            "c.number" = 1, "r.number" = crate::program::MISSING, "d.number" = 3,
+        }
+    }
+
     case "a theorem after a proof follows the theorem before it" {
         doenet r#"<theorem name="t1"/><proof boxed><title>Proof of the first</title><p>Clear.</p></proof><theorem name="t2"/>"#;
         expect { "t1.number" = 1, "t2.number" = 2 }

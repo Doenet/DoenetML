@@ -1,5 +1,5 @@
-a union of intervals and points, merged: cells 18 · essential 0 · constant 18 · instrs 0 · components 3
-an inequality in its variable: cells 18 · essential 0 · constant 18 · instrs 0 · components 3
+a union of intervals and points, merged: cells 20 · essential 0 · constant 20 · instrs 0 · components 3
+an inequality in its variable: cells 20 · essential 0 · constant 20 · instrs 0 · components 3
 unions, intersections and complements merge: cells 120 · essential 0 · constant 120 · instrs 0 · components 15
 inequalities, equations and memberships: cells 49 · essential 0 · constant 49 · instrs 0 · components 6
 a union with numbers closes the ends: cells 25 · essential 0 · constant 25 · instrs 0 · components 7

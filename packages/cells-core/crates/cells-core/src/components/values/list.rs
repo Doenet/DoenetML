@@ -119,6 +119,29 @@ pub(crate) fn leaves_out(tag: &str) -> bool {
     tag == "li"
 }
 
+/// The tag of the value that references written side by side in an element
+/// of tag `tag`, a list or an operator of the `type` written, are together
+/// (LISTS-1.6): texts are the one text they join as, and booleans one
+/// `<boolean>`, which can't read them. In maths and numbers they are a
+/// product, a value of its own only where one is a call (`$$f(1)$x`).
+/// `None` where they are of another type, or the tag takes no such list.
+pub(crate) fn joined_as(tag: &str, written: Option<&str>) -> Option<&'static str> {
+    let ty = ComponentType::from_tag(tag)?;
+    if !is_list(ty) && !ty.joins_references() {
+        return None;
+    }
+    let entry = match tag {
+        "textList" => "text",
+        "booleanList" => "boolean",
+        _ if ty.def().flags.compares_nothing => "boolean",
+        "numberList" => "number",
+        _ => written.unwrap_or("math"),
+    };
+    ["text", "boolean", "math", "number"]
+        .into_iter()
+        .find(|t| entry.trim().eq_ignore_ascii_case(t))
+}
+
 /// Whether elements of type `ty` are `<list>`s, whose children
 /// [`leaves_out`] says.
 pub(crate) fn is_list(ty: ComponentType) -> bool {
@@ -811,8 +834,8 @@ pub(crate) fn split_pieces(text: &str) -> Vec<String> {
         let mut any = false;
         for c in text.chars() {
             match c {
-                '(' | '[' | '{' if balanced => depth += 1,
-                ')' | ']' | '}' if balanced => depth -= 1,
+                '(' | '[' | '{' | '⟨' if balanced => depth += 1,
+                ')' | ']' | '}' | '⟩' if balanced => depth -= 1,
                 _ => {}
             }
             if depth <= 0 && sep(c) {

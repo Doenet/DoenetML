@@ -72,7 +72,7 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
     </document>`;
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 
@@ -590,7 +590,7 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
     </document>`;
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 
@@ -858,7 +858,7 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
             verdict("problem2", 1, "correct");
         }
 
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(`<document name="doc">${doenetML}</document>`);
 
         cy.get("#problem1_title").should("have.text", "Problem 1");
@@ -919,7 +919,7 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
                 cy.get("#ca").should("have.text", "1");
                 checkPage2();
 
-                cy.wait(2000); // the local state is saved after a debounce
+                cy.wait(2000); // the state is reported after a debounce
 
                 cy.log("Load another document, then this one again");
                 loadPrototype("<text name='b'>b</text>");

@@ -13,14 +13,14 @@ spec! {
                   <image name="p30" width="30%" decorative />
                   <image name="big" width="10000" decorative />"#;
         expect {
-            "i.width" = 425, "tiny.width" = 70, "w500.width" = 425,
-            "p30.width" = 255, "big.width" = 850, "tiny.decorative" = 1,
+            "i.width" = "425px", "tiny.width" = "70px", "w500.width" = "425px",
+            "p30.width" = "255px", "big.width" = "850px", "tiny.decorative" = 1,
         }
     }
 
     case "an invalid setting is its default, with a warning" {
         doenet r#"<image name="i" size="huge" horizontalAlign="up" decorative />"#;
-        expect { "i.width" = 425 }
+        expect { "i.width" = "425px" }
         diagnostics["cells-bad-keyword", "cells-bad-keyword"]
     }
 
@@ -64,7 +64,7 @@ spec! {
     case "a width that is no size warns, as an invalid size does" {
         doenet r#"<image name="bad" width="bad" decorative />
                   <image name="small" size="small" width="1.2.3" decorative />"#;
-        expect { "bad.size" = "medium", "bad.width" = 425, "small.size" = "small" }
+        expect { "bad.size" = "medium", "bad.width" = "425px", "small.size" = "small" }
         diagnostics["cells-bad-size", "cells-bad-size"]
     }
 
@@ -91,6 +91,29 @@ spec! {
         expect { "i.horizontalAlign" = "right" }
         request { "t.value" = "up" }
         expect { "i.horizontalAlign" = "center" }
+    }
+
+    // ATTRIBUTES-1.2, 1.3 (#3010): text beside a reference too. In a graph
+    // it is as wide as is written, elsewhere as wide as the nearest preset.
+    case "its size and width follow references" {
+        doenet r#"<mathInput name="w" prefill="40"><label>w</label></mathInput>
+                  <textInput name="t" prefill="small"><label>t</label></textInput>
+                  <setup><componentSize name="c">30%</componentSize></setup>
+                  <image name="i" width="$w%" decorative /><image name="s" size="$t" decorative />
+                  <graph decorative><image name="g" width="$w%" decorative /><image name="u" width="$w" decorative />
+                  <image name="h" size="$t" decorative /><image name="d" decorative /><image name="k" width="$c" decorative /></graph>"#;
+        expect {
+            "i.width" = "255px", "i.size" = "small", "s.width" = "255px",
+            "g.width" = "40%", "u.width" = "40px", "h.width" = "30%", "d.width" = "50%", "k.width" = "30%",
+        }
+        diagnostics ["cells-setting-default", "cells-setting-default", "cells-setting-default", "cells-setting-default", "cells-setting-default"]
+        request { "w.value" = 100, "t.value" = "full" }
+        expect {
+            "i.width" = "850px", "s.width" = "850px",
+            "g.width" = "100%", "u.width" = "100px", "h.width" = "100%",
+        }
+        request { "t.value" = "wide" }
+        expect { "s.width" = "425px", "h.width" = "50%" }
     }
 
     // Its source may be a reference, which it follows (CORE-REQUESTS 24).

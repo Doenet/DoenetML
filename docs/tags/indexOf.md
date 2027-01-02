@@ -257,23 +257,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.l"'
-    cells:
-        ref: "#5359, #5180"
-        reason: "a list in a case or an iteration is read as one value, a blank, with a warning; no info at load where a reader could cause it"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "$cc.l"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 3 (setBoolean): p shows"
-            - 'after the load: unexpected error doenet-w0203 at "$cc.l"'
-            - 'after the load: unexpected error doenet-w0203 at "$r[2].q"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$cc.l"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$r[2].q"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$cc.l"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$r[2].q"'
-            - 'after step 3 (setBoolean): unexpected error doenet-w0203 at "$cc.l"'
-            - 'after step 3 (setBoolean): unexpected error doenet-w0203 at "$r[2].q"'
 ```
 
 ```yaml case
@@ -352,11 +335,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<indexOf target=\"2\">$mi</indexOf>"'
-    cells:
-        ref: "#4179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<indexOf target=\"2\">$mi</indexOf>"'
 ```
 
 ### indexOf.no-target: with no `target`, it is an error

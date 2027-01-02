@@ -207,12 +207,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "variables=\"p q\""'
             - 'after the load: no warning at "<slopeField name=\"c\" variables=\"k l\"/>"'
-    cells:
-        ref: "#5466, #5461"
-        reason: "ignored beside a reference with no warning, and no warning at the field with nothing in it"
-        fails:
-            - 'after the load: no warning at "variables=\"p q\""'
-            - 'after the load: no warning at "<slopeField name=\"c\" variables=\"k l\"/>"'
 ```
 
 ### slopeField.not-its-function: it needs one function, with one output
@@ -238,12 +232,6 @@ expect:
         - { level: warning, marks: '<slopeField name="b">   </slopeField>' }
 expectedFailures:
     js:
-        ref: "#5461"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "<slopeField name=\"a\"/>"'
-            - 'after the load: no warning at "<slopeField name=\"b\">   </slopeField>"'
-    cells:
         ref: "#5461"
         reason: "no diagnostic"
         fails:
@@ -297,11 +285,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<slopeField name=\"b\">$F</slopeField>"'
             - 'after the load: unexpected info doenet-w0122 at "<slopeField name=\"b\">$F</slopeField>"'
-    cells:
-        ref: "#5466"
-        reason: "no diagnostic for the one by reference"
-        fails:
-            - 'after the load: no warning at "<slopeField name=\"b\">$F</slopeField>"'
 ```
 
 ```yaml case
@@ -322,11 +305,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<label>$t</label>"'
             - 'after the load: unexpected warning doenet-w0107 at "<slopeField name=\"a\"><label>$t</label>(x,y)</slopeField>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning for the label"
-        fails:
-            - 'after the load: no warning at "<label>$t</label>"'
 ```
 
 ```yaml case
@@ -366,11 +344,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<label>a field</label>"'
             - 'after the load: unexpected warning doenet-w0107 at "<slopeField name=\"a\">y - x<label>a field</label></slopeField>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>a field</label>"'
 ```
 
 ```yaml case

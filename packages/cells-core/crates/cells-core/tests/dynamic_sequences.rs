@@ -211,8 +211,9 @@ fn a_math_input_in_a_list_is_one_entry() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A point list over a function's extrema has a point per extremum, and
-/// none for a global maximum there is not (ADR 0063).
+/// A point list over a function's extrema has a point per extremum (ADR
+/// 0063), and one blank for a global maximum there is not: a reference to
+/// one thing that isn't there is a blank (VALUES-1.2, #5198).
 #[test]
 fn a_point_list_over_a_functions_extrema_has_a_point_each() {
     let doc = load(
@@ -224,9 +225,9 @@ fn a_point_list_over_a_functions_extrema_has_a_point_each() {
     .unwrap();
     assert_eq!(text(&doc, "mn"), "(-2, -8), (2, -8)");
     assert_eq!(text(&doc, "gmin"), "(-2, -8)");
-    assert_eq!(text(&doc, "gmax"), "");
+    assert_eq!(text(&doc, "gmax"), "＿");
     assert_eq!(v(&doc, "l[2]", "x"), 2.0);
-    assert!(doc.resolve_path("h[1]").is_none());
+    assert!(v(&doc, "h[1]", "x").is_nan());
     assert_eq!(reference::check(&doc), None);
 }
 

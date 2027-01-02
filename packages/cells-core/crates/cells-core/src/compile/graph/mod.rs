@@ -30,9 +30,11 @@
 
 use super::*;
 use crate::compile::FxMap;
+use crate::compile::ir::num_to_select_port;
 use crate::components::SameCell;
 use crate::components::{Collection, PropAt, PropSel};
 use crate::error::Error;
+use crate::fx::HashSet as FxSet;
 use crate::program::{OpSpec, SymKind, VecOp};
 
 mod aggregate;
@@ -90,7 +92,8 @@ pub(crate) fn index_coord(ip: &IndexPlan, src_depth: u32, entered: u32) -> Coord
                     same_level = false;
                 }
             }
-            IndexTerm::Cell(..) => same_level = false,
+            // Another iteration than the reader's own: nearly any.
+            IndexTerm::Holding(_) | IndexTerm::Cell(..) => same_level = false,
         }
     }
     if iters == 1 && same_level {
@@ -460,6 +463,13 @@ pub(crate) struct TemplateGraph {
     /// length by, with the list and the node of its length: held so too
     /// where a selection draws the list.
     pub(crate) list_indexes: Vec<(Comp, GraphNode, i64, RefId)>,
+    /// Each reference whose literal index is past the entries a math is
+    /// written with, and the math's node: an error where that can't change,
+    /// else an info (DIAGNOSTICS-2.7, #5341).
+    pub(crate) past_written: Vec<(GraphNode, RefId)>,
+    /// What each of the plans' `credit_refs` reads, with the reference's
+    /// node.
+    pub(crate) credits: Vec<(GraphNode, crate::dast::NodeId)>,
     /// Each index a value gives (`$l[$k]`) into the entries a list has,
     /// with how many it has and the node of its length where that can
     /// change: past the end, where the load fixes the index, a warning
@@ -548,6 +558,8 @@ pub(crate) struct GraphComp {
     pub(crate) n_ports: u32,
     /// Whether a renderer shows it.
     pub(crate) rendered: bool,
+    /// Whether a graph draws it, where it may be dragged.
+    pub(crate) in_graph: bool,
     /// Whether it is drawn in text as its value, not rendered there (a
     /// function outside a graph): its default prop an output.
     pub(crate) as_value: bool,
@@ -687,6 +699,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         chosen_exprs: FxMap::default(),
         cases: FxMap::default(),
         ref_children: FxMap::default(),
+        entry_in: FxMap::default(),
         extends: FxMap::default(),
         instances: Vec::new(),
         order: Vec::new(),
@@ -699,6 +712,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         collects_done: false,
         waiting: Vec::new(),
         rows_waiting: Vec::new(),
+        graphs: c.plans.hold_a_graph(),
         picked: Vec::new(),
         row_of: FxMap::default(),
         copy_origin: FxMap::default(),
@@ -717,6 +731,15 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         context: NodeId::NONE,
         walking: RefId::NONE,
         last_index: None,
+        entry_watch: None,
+        math_refs: FxSet::default(),
+        watched_live: None,
+        index_counts: None,
+        indexed: FxMap::default(),
+        indexed_placed: FxMap::default(),
+        collects_begun: FxSet::default(),
+        points_expanded: FxSet::default(),
+        gathering: false,
         next_elem: false,
         next_pick: false,
         next_option: None,
@@ -751,7 +774,10 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
 struct IndexBy<'a> {
     index_label: &'a [Coord],
     label: &'a [Coord],
+    /// Whether it names no member.
     none: GraphNode,
+    /// Whether it is the case shown, and no index.
+    case: bool,
 }
 
 /// The stamping's state.
@@ -811,6 +837,9 @@ pub(super) struct Stamp<'c> {
     /// The lists with an entry that names an item a collect gathers
     /// (`gathered_row_givers`).
     pub(super) rows_waiting: Vec<(TemplateId, ElemId)>,
+    /// Whether the document has a graph, so a list's rows are drawn
+    /// somewhere.
+    pub(super) graphs: bool,
     /// The choices whose pick a `$ref` child names (`$s` of a select): the
     /// build hides the copy with the choice, so it reads its `hide`.
     pub(super) picked: Vec<Comp>,
@@ -818,6 +847,9 @@ pub(super) struct Stamp<'c> {
     pub(super) row_of: FxMap<Comp, (Comp, usize)>,
     /// What each copy a collect made is a copy of.
     pub(super) copy_origin: FxMap<Comp, Comp>,
+    /// The list each element that is an entry of one, a row as it stands,
+    /// is in.
+    pub(super) entry_in: FxMap<Comp, Comp>,
     /// Each flag a collect holds an entry it gathered by, with the
     /// entry's ports it spares ([`Plans::collect_flags`]).
     pub(super) entry_flags: Vec<(Comp, GraphNode, Vec<u16>)>,
@@ -857,6 +889,29 @@ pub(super) struct Stamp<'c> {
     /// The index node an entry of a list was last chosen by, with how
     /// many entries it chose among.
     pub(super) last_index: Option<(GraphNode, usize)>,
+    /// The `$ref` children that name a math held as a number, and their
+    /// copies (`RefPlan::names_a_math`).
+    pub(super) math_refs: FxSet<u32>,
+    /// While [`Stamp::present`] walks a reference: whether each entry it
+    /// takes exists.
+    pub(super) entry_watch: Option<Vec<walk::Present>>,
+    /// The live length of the list whose entry it takes first.
+    pub(super) watched_live: Option<GraphNode>,
+    /// While [`Stamp::present`] walks a reference: the counts of what it
+    /// indexes, where they are no constant.
+    pub(super) index_counts: Option<Vec<GraphNode>>,
+    /// The indexed `$ref` children still to be placed: after the collects,
+    /// or as a collect that gathers one reaches it (`place_indexed`).
+    pub(super) indexed: FxMap<u32, (TemplateId, RefChildId)>,
+    /// Those a collect placed, with the reference and its template.
+    pub(super) indexed_placed: FxMap<u32, (RefId, TemplateId)>,
+    /// The collects whose expansion has begun.
+    pub(super) collects_begun: FxSet<(TemplateId, ElemId)>,
+    /// The point lists expanded.
+    pub(super) points_expanded: FxSet<(TemplateId, ElemId)>,
+    /// Whether the collects are being expanded: an index into one, or into
+    /// a point list, still to be expanded expands it.
+    pub(super) gathering: bool,
     /// Whether the step after the one being walked names an element: a
     /// pick of a select of one option then enters that option (#3894).
     pub(super) next_elem: bool,
@@ -1224,6 +1279,7 @@ impl<'c> Stamp<'c> {
     fn place_comps(&mut self) {
         use crate::components::Renders;
         let mut placed: FxMap<Comp, (bool, bool)> = FxMap::default();
+        let mut in_graphs: crate::fx::HashSet<Comp> = Default::default();
         let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
         let mut stack = vec![(root, false, false, false)];
@@ -1245,6 +1301,9 @@ impl<'c> Stamp<'c> {
                 _ => {}
             }
             placed.insert(c, (true, sticky));
+            if in_graph && !notation {
+                in_graphs.insert(c);
+            }
             if (!in_graph || notation) && ty.def().flags.value_in_text {
                 as_value.insert(c, true);
             }
@@ -1336,6 +1395,7 @@ impl<'c> Stamp<'c> {
                         Comp::Made(_) => n_public as u32,
                     },
                     rendered,
+                    in_graph: in_graphs.contains(&c),
                     as_value: as_value.get(&c).copied().unwrap_or(false),
                     in_sticky,
                     parent: parent.get(&c).copied().unwrap_or(u32::MAX),
@@ -1517,6 +1577,11 @@ impl<'c> Stamp<'c> {
             };
             let m = self.make(component_type, t, 0, MadeKind::Alias);
             self.ref_children.insert((t, *id), m);
+            if let RefChildPlan::Ref(p) = tpl.tables.ref_child_plans[id.index()]
+                && self.c.plans.refs[p.index()].names_a_math(self.c.dast)
+            {
+                self.math_refs.insert(m);
+            }
             if !placed {
                 self.pending.push((t, *id, has_index));
             }
@@ -1538,6 +1603,15 @@ impl<'c> Stamp<'c> {
         {
             let count = self.g.port(t, e, pi);
             self.g.view_reads.push(count);
+        }
+        // An option's weight its scope decides is read once built
+        // (`Structure::weights`).
+        for i in 0..def.weights_at.len() {
+            let port = num_to_select_port(self.component_type(Comp::Elem(t, e))) + 1 + i;
+            if port < self.g.n_ports[t.index()][e.index()] as usize {
+                let weight = self.g.port(t, e, port);
+                self.g.view_reads.push(weight);
+            }
         }
         let mut cases = Vec::new();
         for b in branches {
@@ -1690,7 +1764,7 @@ impl<'c> Stamp<'c> {
             let choice = self.component_type(c).choice_prop()?;
             let choice = self.g.port(t, e, choice);
             let w = self.stand_in(ty, t, members, Some(c));
-            self.stand_in_sources(w, Some(choice));
+            self.stand_in_sources(w, Some(choice), None);
             Some(w)
         });
         self.case_stand_ins.insert(cid, w);
@@ -1700,9 +1774,22 @@ impl<'c> Stamp<'c> {
     /// The sources of stand-in `w`: each port chooses among its members'
     /// port at its position (the missing value past a member's end) by
     /// `choice`, a conditional content's, or with none only reads them
-    /// (a select built with every option).
-    pub(super) fn stand_in_sources(&mut self, w: u32, choice: Option<GraphNode>) {
-        self.stand_in_sources_by(w, choice.map(|c| (c, None)));
+    /// (a select built with every option). `none` is whether no case is
+    /// shown, for a list whose length a value gives, in a conditional with
+    /// no else: the list is then one blank (CHOICES-1.5).
+    pub(super) fn stand_in_sources(
+        &mut self,
+        w: u32,
+        choice: Option<GraphNode>,
+        none: Option<GraphNode>,
+    ) {
+        let by = |none| IndexBy {
+            index_label: &[],
+            label: &[],
+            none,
+            case: true,
+        };
+        self.stand_in_sources_by(w, choice.map(|c| (c, none.map(by))));
     }
 
     /// [`Self::stand_in_sources`], or by an index from a value (`by`).
@@ -1714,7 +1801,13 @@ impl<'c> Stamp<'c> {
         let ty = self.g.made[w as usize].component_type;
         let symbolic = members.iter().any(|&m| self.is_symbolic(m));
         let expr = ty.prop_index("expr");
-        for port in 0..self.g.made[w as usize].n_public {
+        // What says how many entries a list has: its length, and what hides
+        // each but the first.
+        let n_public = self.g.made[w as usize].n_public;
+        let hides: Vec<usize> = (self.shape(Comp::Made(w)).hide_slots(n_public))
+            .skip(1)
+            .collect();
+        for port in 0..n_public {
             let branch: Vec<GraphNode> = members
                 .iter()
                 .map(|&m| {
@@ -1736,10 +1829,7 @@ impl<'c> Stamp<'c> {
                                 }
                                 self.op(
                                     t,
-                                    OpSpec::Sym(SymKind::NumberAsMath {
-                                        writes: false,
-                                        symbolic: false,
-                                    }),
+                                    crate::components::values::math::chosen_as_math(Some(mt)),
                                     vec![value],
                                 )
                             }
@@ -1782,23 +1872,23 @@ impl<'c> Stamp<'c> {
                 }
                 // By an index from a value: in chunks where it chooses among
                 // more than one choose reads, and what it names nothing by.
-                Some((index, Some(by))) => {
+                Some((index, Some(ref by)))
+                    if !by.case || ty.entry_count_prop() == Some(port) || hides.contains(&port) =>
+                {
                     let chosen =
                         self.choose_over(index, by.index_label, &branch, by.label, false, t);
-                    let c = Comp::Made(w);
-                    let hides = self.shape(c).hide_slots(self.n_public(c));
-                    Def::Alias(if ty.live_len() == Some(port) {
+                    Def::Alias(if ty.entry_count_prop() == Some(port) {
                         let one = self.constant(1.0);
                         let which = self.op(t, OpSpec::Add, vec![by.none, one]);
                         self.choose_over(which, &[], &[chosen, one], &[], false, t)
-                    } else if hides.skip(1).any(|h| h == port) {
+                    } else if hides.contains(&port) {
                         let hidden = self.op(t, OpSpec::Truthy, vec![chosen]);
                         self.op(t, OpSpec::Max, vec![hidden, by.none])
                     } else {
                         chosen
                     })
                 }
-                Some((choice, None)) => {
+                Some((choice, _)) => {
                     let n = byte(members.len());
                     let inputs = std::iter::once(choice).chain(branch).collect();
                     Def::op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
@@ -1890,11 +1980,17 @@ impl<'c> Stamp<'c> {
                 self.place(t, id);
             }
         }
+        for &(t, id, _) in pending.iter().filter(|p| p.2) {
+            if let Some(&m) = self.ref_children.get(&(t, id)) {
+                self.indexed.insert(m, (t, id));
+            }
+        }
+        self.gathering = true;
         for i in 0..self.collects.len() {
             let (t, e) = self.collects[i];
-            self.context = self.c.plans.templates[t.index()].row(e).node;
-            self.expand_collect(t, e);
+            self.expand_collect_once(t, e);
         }
+        self.gathering = false;
         self.collects_done = true;
         for (t, e) in std::mem::take(&mut self.waiting) {
             self.context = self.c.plans.templates[t.index()].row(e).node;
@@ -1906,8 +2002,7 @@ impl<'c> Stamp<'c> {
         self.gathered_row_givers();
         for i in 0..self.point_lists.len() {
             let (t, e) = self.point_lists[i];
-            self.context = self.c.plans.templates[t.index()].row(e).node;
-            self.expand_point_list(t, e);
+            self.expand_point_list_once(t, e);
         }
         for (m, list, t) in std::mem::take(&mut self.point_copies) {
             let copies = self.children(list).into_iter();
@@ -1915,7 +2010,10 @@ impl<'c> Stamp<'c> {
             self.g.made[m as usize].children = copies;
         }
         for &(t, id, _) in pending.iter().filter(|p| p.2) {
-            self.place(t, id);
+            let m = self.ref_children.get(&(t, id)).copied();
+            if m.is_none_or(|m| self.indexed.remove(&m).is_some()) {
+                self.place(t, id);
+            }
         }
         self.choice_sources();
         for i in 0..self.instances.len() {
@@ -1942,7 +2040,17 @@ impl<'c> Stamp<'c> {
                 .choice_prop()
                 .filter(|_| def.reactive)
                 .map(|pi| self.g.port(t, e, pi));
-            self.stand_in_sources(w, choice);
+            let counted = self.g.made[w as usize].component_type.entry_count_prop();
+            let whole = matches!(&self.g.made[w as usize].kind, MadeKind::StandIn { members }
+                if members.iter().any(|&m| matches!(m, Comp::Elem(b, x)
+                    if self.c.dast.is_whole_case_list(
+                        self.c.plans.templates[b.index()].row(x).node))));
+            let blank = counted.is_some() && def.may_show_none() && !whole;
+            let none = choice.filter(|_| blank).map(|c| {
+                let zero = self.constant(0.0);
+                self.op(t, OpSpec::Eq, vec![c, zero])
+            });
+            self.stand_in_sources(w, choice, none);
         }
         self.stand_ins_done = true;
         self.index_stand_in_sources();
@@ -1965,6 +2073,7 @@ impl<'c> Stamp<'c> {
                 index_label: &index_label,
                 label: &label,
                 none,
+                case: false,
             };
             self.stand_in_sources_by(w, Some((index, Some(by))));
         }
@@ -2337,9 +2446,9 @@ impl<'c> Stamp<'c> {
                 if nodes.is_empty() || nodes[..] == [None] || nodes[..] == [Some(missing)] {
                     return (missing, None);
                 }
-                // The fourth of a point of three is the blank, as the build
-                // reads it (#4315).
-                if j >= 3 && nodes.len() <= j as usize {
+                // The fourth of a point of three is the blank, and the third
+                // of one of two, as the build reads them (#4315, #4287).
+                if j >= 2 && nodes.len() >= 2 && nodes.len() <= j as usize {
                     return (missing, None);
                 }
                 if !lone && (nodes.len() < 2 || nodes.len() <= j as usize) {
@@ -2391,6 +2500,7 @@ impl<'c> Stamp<'c> {
                         n: crate::limits::byte(nodes.len()),
                         kinds: 0,
                         booleans: false,
+                        writes: false,
                     });
                     (Some(self.op(t, join, nodes)), label)
                 }
@@ -2951,6 +3061,9 @@ impl<'c> Stamp<'c> {
                         | SymKind::EntryInside { .. }
                         | SymKind::ListItem
                         | SymKind::CoordEntry
+                        // A math's `vector` is math, as the build has it
+                        // (#3444).
+                        | SymKind::EntriesVector
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. },
                     )) => PortType::Math,

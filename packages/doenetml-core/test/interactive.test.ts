@@ -29,9 +29,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     textInput: {
         updateImmediateValue: [{ text: "3" }],
         updateValue: [{}],
+        focusChanged: [{ focused: true }],
     },
-    booleanInput: { updateBoolean: [{ boolean: true }] },
-    choiceInput: { updateSelectedIndices: [{ selectedIndices: [2] }] },
+    booleanInput: {
+        updateBoolean: [{ boolean: true }],
+        focusChanged: [{ focused: true }],
+    },
+    choiceInput: {
+        updateSelectedIndices: [{ selectedIndices: [2] }],
+        focusChanged: [{ focused: true }],
+    },
     line: {
         moveLine: [{ point1coords: [1, 1], point2coords: [2, 3] }],
     },
@@ -69,9 +76,10 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     mathInput: {
         updateValue: [{ text: "3" }],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
+        focusChanged: [{ focused: true }],
     },
     hint: { toggle: [{ open: true }], revealHint: [{}], closeHint: [{}] },
-    answer: { submitAnswer: [{}] },
+    answer: { submitAnswer: [{}, { ifChanged: true }] },
     triggerSet: { triggerActions: [{}] },
     video: {
         recordVideoReady: [{ duration: 60 }],
@@ -97,8 +105,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         closeSection: [{}],
         submitAllAnswers: [{}],
     },
-    aside: { revealSection: [{}], closeSection: [{}] },
-    proof: { revealSection: [{}], closeSection: [{}] },
+    aside: {
+        revealSection: [{}],
+        closeSection: [{}],
+        submitAllAnswers: [{}],
+    },
+    proof: {
+        revealSection: [{}],
+        closeSection: [{}],
+        submitAllAnswers: [{}],
+    },
     ray: {
         moveRay: [{ endpointcoords: [1, 1], throughcoords: [2, 3] }],
     },
@@ -153,10 +169,12 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     callAction: { callAction: [{}] },
     updateValue: { updateValue: [{}] },
     _fractionInputComponent: {
+        focusChanged: [{ focused: true }],
         updateValue: [{ text: "3" }, {}],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
     },
     _matrixComponentInput: {
+        focusChanged: [{ focused: true }],
         updateValue: [{ text: "3" }, {}],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
     },
@@ -293,6 +311,12 @@ for (const [type, name] of [
     ["regularPolygon", "polygon"],
     ["polyline", "polyline"],
     ["curve", "curve"],
+    ["function", "curve"],
+    ["piecewiseFunction", "curve"],
+    ["derivative", "curve"],
+    ["clampFunction", "curve"],
+    ["wrapFunctionPeriodic", "curve"],
+    ["parabola", "curve"],
     ["endpoint", "point"],
     ["equilibriumPoint", "point"],
     ["bestFitLine", "line"],
@@ -622,11 +646,74 @@ describe("a renderer action requests only interactive cells", () => {
         expect([value("P", "x"), value("P", "y")]).toEqual([1, 1]);
     });
 
+    it("an input's focused follows the reader's focus, and is not saved (#3677)", async () => {
+        const source = `<p><textInput name="ti"/><mathInput name="mi"/>
+<booleanInput name="bi"/><choiceInput name="ci"><choice>a</choice></choiceInput></p>`;
+        const bridge = await load(source);
+        const before = bridge.core.save_state();
+        for (const [name, component] of [
+            ["ti", "textInput"],
+            ["mi", "mathInput"],
+            ["bi", "booleanInput"],
+            ["ci", "choiceInput"],
+        ]) {
+            const c = bridge.core.resolve_path(name);
+            const focused = () =>
+                bridge.table.value(bridge.table.cell(c, "focused")!);
+            const focusChanged = (focused: boolean) =>
+                bridge.dispatch({
+                    component,
+                    actionName: "focusChanged",
+                    componentIdx: bridge._idByComponent.get(c)!,
+                    args: { focused },
+                });
+            expect(focused(), name).toBe(0);
+            focusChanged(true);
+            expect(focused(), name).toBe(1);
+            expect(bridge.core.save_state(), name).toEqual(before);
+            focusChanged(false);
+            expect(focused(), name).toBe(0);
+        }
+    });
+
+    it("a fraction or a matrix input is focused while a box of it is (#3677)", async () => {
+        const source = `<p><fractionInput name="f"/><matrixInput name="m" numRows="1" numColumns="2"/></p>`;
+        const bridge = await load(source);
+        for (const [name, component] of [
+            ["f", "_fractionInputComponent"],
+            ["m", "_matrixComponentInput"],
+        ]) {
+            const input = bridge.core.resolve_path(name);
+            const within = (c: number | null): boolean =>
+                c !== null && (c === input || within(bridge.table.parent(c)));
+            const boxes = [...bridge._idByComponent.keys()].filter(
+                (c) => bridge.table.componentType(c) === component && within(c),
+            );
+            expect(boxes, name).toHaveLength(2);
+            const focused = () =>
+                bridge.table.value(bridge.table.cell(input, "focused")!);
+            const focusChanged = (box: number, focused: boolean) =>
+                bridge.dispatch({
+                    component: "mathInput",
+                    actionName: "focusChanged",
+                    componentIdx: bridge._idByComponent.get(box)!,
+                    args: { focused },
+                });
+            for (const box of boxes) {
+                focusChanged(box, true);
+                expect(focused(), name).toBe(1);
+                focusChanged(box, false);
+                expect(focused(), name).toBe(0);
+            }
+        }
+    });
+
     it("a regular polygon's radius control takes it to 0 and back (#5282)", async () => {
         const bridge = await load(`<graph>
   <shortDescription>polygons</shortDescription>
   <regularPolygon name="Q" center="(0,0)" circumradius="2" numSides="4"/>
   <regularPolygon name="R" vertices="(1,0) (3,0)" numSides="4"/>
+  <regularPolygon name="S" vertices="(101,70) (103,71)" numSides="5"/>
 </graph>`);
         const idOf = (name: string) =>
             bridge._idByComponent.get(bridge.core.resolve_path(name))!;
@@ -640,7 +727,13 @@ describe("a renderer action requests only interactive cells", () => {
             const cy = vertices.reduce((a, v) => a + v[1], 0) / n;
             return Math.hypot(vertices[0][0] - cx, vertices[0][1] - cy);
         };
-        for (const name of ["Q", "R"]) {
+        const angle = (name: string) => {
+            const [[x0, y0], [x1, y1]] = bridge.flatDast().elements[idOf(name)]
+                .data.props.numericalVertices as number[][];
+            return Math.atan2(y1 - y0, x1 - x0);
+        };
+        for (const name of ["Q", "R", "S"]) {
+            const angle0 = angle(name);
             const changeRadius = (r: number) =>
                 bridge.dispatch({
                     component: "regularPolygon",
@@ -649,17 +742,19 @@ describe("a renderer action requests only interactive cells", () => {
                     args: { radius: r },
                 });
             changeRadius(0);
-            // Drawn as 0, but with a size: it keeps its shape.
-            expect(radius(name), name).toBeGreaterThan(0);
-            expect(radius(name), name).toBeLessThan(1e-8);
+            // So small that it is shown as 0 (`displaySmallAsZero`, 1e-14);
+            // beside a center as far out as S's a double has no such step.
+            const shownAs0 = name === "S" ? 1e-12 : 1e-14;
+            expect(radius(name), name).toBeLessThan(shownAs0);
             changeRadius(2.5);
             expect(radius(name), name).toBeCloseTo(2.5, 5);
+            expect(angle(name), name).toBeCloseTo(angle0, 5);
             // A negative radius is that least one too.
             changeRadius(-1);
-            expect(radius(name), name).toBeGreaterThan(0);
-            expect(radius(name), name).toBeLessThan(1e-8);
+            expect(radius(name), name).toBeLessThan(shownAs0);
             changeRadius(1);
             expect(radius(name), name).toBeCloseTo(1, 5);
+            expect(angle(name), name).toBeCloseTo(angle0, 5);
         }
     });
 

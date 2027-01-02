@@ -39,7 +39,6 @@ const FLAGS = {
     allowLoadState: true,
     allowSaveState: true,
     saveRendererState: false,
-    allowLocalState: false,
     allowSaveEvents: true,
     messageParent: false,
     autoSubmit: false,
@@ -970,10 +969,16 @@ describe("what a host receives of a submission", () => {
                             delete o.componentIdx;
                             delete o.rootName;
                             delete o.componentName;
+                            const context = p(e.context);
+                            // An answer by its number in the core.
+                            if ("answerAncestor" in context) {
+                                context.answerAncestor = "answer";
+                            }
                             return {
                                 verb: e.verb,
                                 object: o,
                                 result: p(e.result),
+                                context,
                             };
                         });
                 };
@@ -1323,4 +1328,359 @@ it("sends a container's check work as JavaScript does", async () => {
     expect(sent.cells).toEqual(sent.javascript);
     expect(sent.cells.map(([type]: any) => type)).toContain("section");
     expect(sent.cells.map(([type]: any) => type)).toContain("document");
+});
+
+/** What a submission counts toward (#5944), in its `context`: the scored
+ * item it is in, an aggregating section or the answer itself, by its place
+ * in the document; that item's credit; and the document's. A host records
+ * the response under them. Each document is pressed in the order given, by
+ * the place of its answers, and `variant` is the variant it is shown in. */
+const RIGHT = (name = "") =>
+    `<answer${name && ` name="${name}"`}><award><when>true</when></award></answer>`;
+const WRONG = `<answer><award><when>false</when></award></answer>`;
+const HALF = `<answer><award credit="0.5"><when>true</when></award></answer>`;
+const COUNTS_TOWARD: Record<
+    string,
+    { source: string; presses: number[]; variant?: number; numbers?: number[] }
+> = {
+    "answers outside any section": {
+        source: RIGHT() + HALF + WRONG,
+        presses: [1, 0, 2],
+        numbers: [2, 1, 3],
+    },
+    "answers in a section that does not aggregate": {
+        source: `<section>${RIGHT() + HALF}</section>${WRONG}`,
+        presses: [1, 2, 0],
+        numbers: [2, 3, 1],
+    },
+    "a section that aggregates beside an answer": {
+        source: `<section aggregateScores>${RIGHT() + HALF}</section>${RIGHT()}`,
+        presses: [1, 2, 0],
+        numbers: [1, 2, 1],
+    },
+    "sections in one that aggregates": {
+        source: `${WRONG}<section aggregateScores><section aggregateScores weight="3">${RIGHT() + HALF}</section><section>${RIGHT()}</section></section>${HALF}`,
+        presses: [2, 3, 0, 4, 1],
+        numbers: [2, 2, 1, 3, 2],
+    },
+    "a section that aggregates in one that does not": {
+        source: `<section>${WRONG}<section aggregateScores>${RIGHT() + HALF}</section></section>${HALF}`,
+        presses: [2, 3, 1],
+        numbers: [2, 3, 2],
+    },
+    "problems and weights": {
+        source: `<problem weight="2">${HALF + RIGHT()}</problem><problem>${RIGHT()}</problem><exercise weight="0">${RIGHT()}</exercise>`,
+        presses: [0, 3, 2],
+        numbers: [1, 3, 2],
+    },
+    "answers in a repeat": {
+        source: `${HALF}<repeatForSequence length="3">${RIGHT()}</repeatForSequence>${WRONG}`,
+        presses: [2, 4, 1],
+        numbers: [3, 5, 2],
+    },
+    "problems in a repeat": {
+        source: `<repeatForSequence length="2"><problem>${RIGHT() + HALF}</problem></repeatForSequence>${HALF}`,
+        presses: [3, 4, 0],
+        numbers: [2, 3, 1],
+    },
+    "a copied and an extended section": {
+        source: `<section name="s" aggregateScores>${RIGHT("a") + HALF}</section><section copy="$s" name="c"/><section extend="$s" name="e"/>${HALF}`,
+        presses: [2, 6, 4],
+        numbers: [2, 4, 3],
+    },
+    "a copied and an extended problem": {
+        source: `<problem name="s">${RIGHT("a") + HALF}</problem><problem copy="$s" name="c"/><problem extend="$s" name="e"/>${HALF}`,
+        presses: [3, 5, 6],
+        numbers: [2, 3, 4],
+    },
+    "a copied answer": {
+        source: `${RIGHT("a")}<answer copy="$a" name="b"/>${HALF}`,
+        presses: [1, 2],
+        numbers: [2, 3],
+    },
+    "a module": {
+        source: `<setup><module name="m">${RIGHT() + HALF}</module></setup>${WRONG}<module copy="$m"/><module copy="$m"/>`,
+        presses: [2, 3],
+    },
+    "a select": {
+        source: `${WRONG}<select name="s"><option><problem>${RIGHT() + HALF}</problem></option><option>${RIGHT() + HALF}</option></select>${HALF}`,
+        presses: [2, 3, 1],
+    },
+    "a select, in another variant": {
+        source: `${WRONG}<select name="s"><option><problem>${RIGHT() + HALF}</problem></option><option>${RIGHT() + HALF}</option></select>${HALF}`,
+        presses: [2, 3, 1],
+        variant: 2,
+    },
+    "a component scored as one block": {
+        source: `${RIGHT()}<problem><matching>${M3}</matching>${RIGHT()}</problem>`,
+        presses: [1, 0],
+        numbers: [2, 1],
+    },
+};
+/** More of them, each of whose answers is pressed, the last first. */
+const RIGHT_ALONE = "<answer><booleanInput/><award>1</award></answer>";
+const HALF_OF_3 = `<answer weight="3"><booleanInput/><award credit="0.5">1</award></answer>`;
+const LOST = `<answer><mathInput/><award><when>$nothing</when></award></answer>`;
+const ITEMS: Record<string, string> = {
+    "answers of the document": RIGHT_ALONE + HALF_OF_3 + RIGHT_ALONE,
+    "a section that doesn't aggregate its scores": `${RIGHT_ALONE}<section>${RIGHT_ALONE}${HALF_OF_3}</section>${RIGHT_ALONE}`,
+    "a section that does": `${RIGHT_ALONE}<section aggregateScores weight="2">${RIGHT_ALONE}${HALF_OF_3}</section>${RIGHT_ALONE}`,
+    "a problem": `<problem>${RIGHT_ALONE}${HALF_OF_3}</problem><problem>${RIGHT_ALONE}</problem>`,
+    "one aggregating section in another": `<section aggregateScores>${RIGHT_ALONE}<section aggregateScores>${HALF_OF_3}${RIGHT_ALONE}</section></section>${RIGHT_ALONE}`,
+    "an aggregating section in one that doesn't": `<section>${RIGHT_ALONE}<section aggregateScores>${HALF_OF_3}${RIGHT_ALONE}</section></section>${RIGHT_ALONE}`,
+    "an aggregating section with nothing to score": `<problem><p>Read.</p></problem>${RIGHT_ALONE}<section aggregateScores><problem/></section>${RIGHT_ALONE}`,
+    "an aggregating section whose answers weigh nothing": `<problem><answer weight="0"><booleanInput/><award>1</award></answer></problem>${RIGHT_ALONE}`,
+    "a check work's section": `<section sectionWideCheckWork>${RIGHT_ALONE}</section>${RIGHT_ALONE}`,
+    "answers in a paragraph and a list": `<p>${RIGHT_ALONE}</p><ol><li>${RIGHT_ALONE}</li><li>${HALF_OF_3}</li></ol>`,
+    "a case not taken": `<conditionalContent><case condition="false">${RIGHT_ALONE}</case><else>${HALF_OF_3}</else></conditionalContent>${RIGHT_ALONE}`,
+    "a repeat": `${RIGHT_ALONE}<repeatForSequence from="1" to="3">${HALF_OF_3}</repeatForSequence>${RIGHT_ALONE}`,
+    "a repeat of problems": `<repeatForSequence from="1" to="2"><problem>${RIGHT_ALONE}${HALF_OF_3}</problem></repeatForSequence>${RIGHT_ALONE}`,
+    "an answer lost to an error": LOST + RIGHT_ALONE,
+    "an answer in a cascade": `<cascade><section>${RIGHT_ALONE}</section><problem>${HALF_OF_3}${RIGHT_ALONE}</problem></cascade>${RIGHT_ALONE}`,
+    "an extend of an answer in another item": `<problem><answer name="a"><booleanInput/><award>1</award></answer></problem><problem><answer extend="$a"/></problem>${RIGHT_ALONE}`,
+};
+/** The documents whose contexts differ from the JavaScript core's, and
+ * why. */
+const COUNTS_DIFFER: Record<string, string> = {};
+
+/** A worker with `source` shown, what it has sent, and how to press. */
+async function shown(
+    kind: "javascript" | "cells",
+    source: string,
+    variant = 1,
+) {
+    const w: any = kind === "cells" ? new CellsCoreWorker() : new CoreWorker();
+    w.setCoreType(kind);
+    await w.setSource({
+        source,
+        dast: normalizeDocumentDast(lezerToDast(source), kind === "javascript"),
+    });
+    const events: any[] = [];
+    w.setEventSender((e: any) => events.push(e));
+    w.setStateReporter(() => {});
+    await w.initialize({
+        flags: FLAGS,
+        activityId: "a",
+        docId: "d",
+        attemptNumber: 1,
+        requestedVariantIndex: variant,
+    });
+    const root = await w.returnDast();
+    /** The components of type `type` now, by their ids. */
+    const all = (type: string): number[] => {
+        if (kind === "cells") {
+            const { table, _idByComponent } = w._cells.bridge;
+            table.sync();
+            return Array.from({ length: table.length }, (_, c) => c)
+                .filter((c) => table.componentType(c) === type)
+                .map((c) => _idByComponent.get(c));
+        }
+        return w.javascriptCore.core._components
+            .filter((c: any) => c?.componentType === type)
+            .map((c: any) => c.componentIdx);
+    };
+    const act = (
+        component: string,
+        componentIdx: number,
+        actionName: string,
+        args: any = {},
+    ) => w.dispatchAction({ component, componentIdx, actionName, args });
+    return {
+        w,
+        root,
+        all,
+        act,
+        /** Press the `n`th answer, in document order. */
+        submit: async (n: number) => {
+            let ids: number[];
+            if (kind === "cells") {
+                const { bridge } = w._cells;
+                ids = bridge
+                    .scored()
+                    .map((c: number) => bridge._idByComponent.get(c));
+            } else {
+                const { document } = w.javascriptCore.core;
+                ids = (await document.stateValues.answerDescendants).map(
+                    (a: any) => a.componentIdx,
+                );
+            }
+            await act("answer", ids.at(n)!, "submitAnswer");
+        },
+        contexts: async () => {
+            await new Promise((ok) => setTimeout(ok, 50));
+            return events
+                .filter((e) => e.verb === "submitted")
+                .map((e) => [
+                    JSON.parse(e.object).componentType,
+                    JSON.parse(e.context),
+                ]);
+        },
+    };
+}
+
+describe("what a submission counts toward", () => {
+    it.each(Object.keys(COUNTS_TOWARD))("%s", async (name) => {
+        const { source, presses, variant, numbers } = COUNTS_TOWARD[name];
+        const sent: any = {};
+        for (const kind of ["javascript", "cells"] as const) {
+            const doc = await shown(kind, source, variant);
+            for (const n of presses) await doc.submit(n);
+            sent[kind] = await doc.contexts();
+        }
+        expect(sent.cells.length).toBe(presses.length);
+        if (numbers) {
+            expect(sent.cells.map(([, c]: any) => c.componentNumber)).toEqual(
+                numbers,
+            );
+        }
+        if (name in COUNTS_DIFFER) {
+            expect(sent.cells).not.toEqual(sent.javascript);
+        } else {
+            expect(sent.cells).toEqual(sent.javascript);
+        }
+    });
+
+    it("answers in a repeat whose count an input gives", async () => {
+        const source = `<mathInput name="n" prefill="1"/><repeatForSequence length="$n"><problem>${RIGHT() + HALF}</problem></repeatForSequence>${HALF}`;
+        const sent: any = {};
+        for (const kind of ["javascript", "cells"] as const) {
+            const doc = await shown(kind, source);
+            await doc.submit(2);
+            for (const value of ["3", "2"]) {
+                const [input] = doc.all("mathInput");
+                for (const a of stepActions(
+                    kind === "cells" ? "cells" : "js",
+                    { do: "typeMath", value } as any,
+                    input,
+                    "mathInput",
+                )) {
+                    await doc.w.dispatchAction({
+                        component: "mathInput",
+                        ...a,
+                    });
+                }
+                await doc.submit(-1);
+                await doc.submit(-2);
+            }
+            sent[kind] = await doc.contexts();
+        }
+        expect(sent.cells.map(([, c]: any) => c.componentNumber)).toEqual([
+            2, 4, 3, 3, 2,
+        ]);
+        expect(sent.cells).toEqual(sent.javascript);
+    });
+
+    it("a case shown and taken away", async () => {
+        const source = `<booleanInput name="b"/><conditionalContent condition="$b"><problem>${RIGHT()}</problem></conditionalContent>${HALF}`;
+        const sent: any = {};
+        for (const kind of ["javascript", "cells"] as const) {
+            const doc = await shown(kind, source);
+            for (const boolean of [true, false]) {
+                await doc.submit(-1);
+                const [input] = doc.all("booleanInput");
+                await doc.act("booleanInput", input, "updateBoolean", {
+                    boolean,
+                });
+            }
+            await doc.submit(-1);
+            sent[kind] = await doc.contexts();
+        }
+        expect(sent.cells.map(([, c]: any) => c.componentNumber)).toEqual([
+            1, 2, 1,
+        ]);
+        expect(sent.cells).toEqual(sent.javascript);
+    });
+
+    /** A press of a check work is one submission: each answer it submits
+     * tells the credit once all are in. JavaScript submits them one after
+     * another, so all but its last tell a credit still being added to. */
+    it.each(["a problem", "the document"])("%s's check work", async (whole) => {
+        const source = `<problem sectionWideCheckWork>${RIGHT() + HALF}</problem>${RIGHT()}<section>${HALF}</section>`;
+        const sent: any = {};
+        for (const kind of ["javascript", "cells"] as const) {
+            const doc = await shown(kind, source);
+            if (whole === "the document") {
+                await doc.w.submitAllAnswers();
+            } else {
+                // A section of the tag `problem` on the cells core.
+                const [problem] = doc.all(
+                    kind === "cells" ? "section" : "problem",
+                );
+                await doc.act("problem", problem, "submitAllAnswers");
+            }
+            sent[kind] = await doc.contexts();
+        }
+        const { javascript, cells } = sent;
+        const numbers = (sent: any[]) =>
+            sent.map(([type, c]) => [type, c.componentNumber]);
+        expect(numbers(cells)).toEqual(numbers(javascript));
+        // The press's own event, which counts toward no item.
+        expect(cells[0]).toEqual(javascript[0]);
+        expect(cells.at(-1)).toEqual(javascript.at(-1));
+        const doc = javascript.at(-1)[1].docCreditAchieved;
+        const items = new Map<number, number>(
+            javascript.map(([, c]: any) => [
+                c.componentNumber,
+                c.componentCreditAchieved,
+            ]),
+        );
+        for (const [, c] of cells.slice(1)) {
+            expect(c.docCreditAchieved).toBe(doc);
+            expect(c.componentCreditAchieved).toBe(
+                items.get(c.componentNumber),
+            );
+        }
+    });
+
+    it.each([
+        "section",
+        "subsection",
+        "problem",
+        "exercise",
+        "part",
+        "activity",
+        "objectives",
+        "aside",
+    ])("a <%s>'s check work is told by its tag", async (tag) => {
+        const source = `<${tag} sectionWideCheckWork>${RIGHT()}</${tag}>`;
+        const sent: any = {};
+        for (const kind of ["javascript", "cells"] as const) {
+            const doc = await shown(kind, source);
+            const [container] =
+                kind === "cells" && tag !== "aside"
+                    ? doc.all("section")
+                    : doc.all(tag);
+            await doc.act(tag, container, "submitAllAnswers");
+            sent[kind] = await doc.contexts();
+        }
+        expect(sent.cells).toEqual(sent.javascript);
+    });
+
+    it.each(Object.keys(ITEMS))("each answer of %s", async (name) => {
+        const sent: any = {};
+        for (const kind of ["javascript", "cells"] as const) {
+            const doc = await shown(kind, ITEMS[name]);
+            const { root } = doc;
+            const answers: number[] = [];
+            const visit = (n: any) => {
+                if (n?.name === "answer") answers.push(n.data.id);
+                for (const c of n?.children ?? []) {
+                    if (c?.id !== undefined) visit(root.elements[c.id]);
+                }
+            };
+            visit(root);
+            for (const id of answers.reverse()) {
+                await doc.act("answer", id, "submitAnswer");
+            }
+            sent[kind] = await doc.contexts();
+        }
+        expect(sent.javascript.length).toBeGreaterThan(0);
+        // The two add the document's credit up in their own order.
+        const rounded = (contexts: any[]) =>
+            contexts.map(([type, c]) => [
+                type,
+                { ...c, docCreditAchieved: +c.docCreditAchieved.toFixed(12) },
+            ]);
+        expect(rounded(sent.cells)).toEqual(rounded(sent.javascript));
+    });
 });

@@ -8,7 +8,7 @@ use crate::components::define::*;
 use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
-use crate::program::{SymKind, VecOp};
+use crate::program::{Post, SymKind, VecOp};
 
 component! {
     /// `<bestFitLine data="$P1 $P2 $P3"/>`: the line `y = m x + k`
@@ -158,18 +158,46 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &[("attribute", "data".to_string())],
         );
     }
+    if ctx.written_attr_nodes("data").is_none() && !ctx.extends() {
+        return Err(Error::MissingAttribute {
+            tag: ctx.component_type().tag().into(),
+            attr: "data".into(),
+            why: "it has no points to fit a line to without it".into(),
+        });
+    }
     let n = data.len();
     let reads_data = ctx.reads_prop("data");
     let mut points = None;
-    // Which of them are a collect whose count a build decides.
-    let counted: Vec<bool> = data
-        .iter()
-        .map(|p| matches!(p, GivenPoint::Ref(r) if ctx.names_points_collect(*r)))
-        .collect();
+    // Which of them are a collect, or a repeat, whose count a build
+    // decides, each as the port of its value, the list of its points.
+    let mut counted = Vec::with_capacity(n);
+    for p in &data {
+        counted.push(match p {
+            GivenPoint::Ref(r) if ctx.names_points_collect(*r) => {
+                Some(wiring.hidden(Source::reference(*r)))
+            }
+            // A repeat of points (#5464).
+            GivenPoint::Ref(r) if ctx.items_count(*r).is_some() => {
+                let id =
+                    crate::components::operators::over_math::entry_expr(ctx, &ListEntry::Ref(*r))?;
+                Some(wiring.hidden(Source::sym_expr(id, Post::None)))
+            }
+            _ => None,
+        });
+    }
+    if n > 0 && counted.iter().all(Option::is_some) && ctx.attr_points_may_be_none("data") {
+        let tag = ctx.component_type().tag().to_string();
+        ctx.info_at_attribute(
+            Some("data"),
+            "cells-items-may-be-none",
+            "what `<bestFitLine>` computes from is read from what a reader enters: while it holds no items, `<bestFitLine>` is a blank",
+            &[("component", tag), ("gives", "blank".to_string())],
+        );
+    }
     let [m, b, k] = if n == 0 {
         // No data: no line, as the current core's blank equation.
-        [Wire::absent(), Wire::absent(), Wire::absent()]
-    } else if counted.contains(&true) {
+        [Wire::missing(), Wire::missing(), Wire::missing()]
+    } else if counted.iter().any(Option::is_some) {
         let joined = joined_points(&mut wiring, &data, &counted)?;
         points = Some(joined);
         let head = wiring.hidden(Source::computed(
@@ -237,9 +265,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// The points of `data` as one list of math, a collect among it whose
-/// count a build decides (points an action adds), as `counted` tells,
-/// giving every point of the list its value is, however many.
-fn joined_points(wiring: &mut ElemWiring, data: &[GivenPoint], counted: &[bool]) -> Result<Port> {
+/// count a build decides (points an action adds), the port of whose value
+/// `counted` holds, giving every point of the list its value is, however
+/// many.
+fn joined_points(
+    wiring: &mut ElemWiring,
+    data: &[GivenPoint],
+    counted: &[Option<Port>],
+) -> Result<Port> {
     /// The parts a join takes: a bit of `lists` each.
     const MOST: usize = 64;
     if data.len() > MOST {
@@ -250,12 +283,12 @@ fn joined_points(wiring: &mut ElemWiring, data: &[GivenPoint], counted: &[bool])
     let mut lists = 0;
     let mut parts = Vec::with_capacity(data.len());
     for (k, p) in data.iter().enumerate() {
-        parts.push(match p {
-            GivenPoint::Ref(r) if counted[k] => {
+        parts.push(match counted[k] {
+            Some(list) => {
                 lists |= 1 << k;
-                wiring.hidden(Source::reference(*r))
+                list
             }
-            p => {
+            None => {
                 let xy = wiring.hidden_point_of(p, attr::data, k).to_vec();
                 wiring.hidden(Source::computed(
                     OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),

@@ -99,17 +99,13 @@ fn a_list_of_points_is_no_point_but_one_of_it_is() {
         )
     };
     let codes: Vec<String> = told(&source("$l")).into_iter().map(|(c, _)| c).collect();
-    assert_eq!(codes, ["doenet-w0203", "cells-action-never-acts"]);
+    assert_eq!(codes, ["cells-action-never-acts"]);
     for points in ["(1,2)", "(1,2,3)", "(1,2,3) (4,5,6)"] {
         let told = told(&format!(
             r#"<point name="P">(1,2)</point><list name="l" type="point">{points}</list><updateValue name="u" target="$P" newValue="$l"/>"#
         ));
         let codes: Vec<String> = told.into_iter().map(|(c, _)| c).collect();
-        assert_eq!(
-            codes,
-            ["doenet-w0203", "cells-action-never-acts"],
-            "{points}"
-        );
+        assert_eq!(codes, ["cells-action-never-acts"], "{points}");
     }
     for (value, shown) in [("$l[2]", "(4, 5)"), ("$l[3]", "(8, 9)"), ("$Q", "(8, 9)")] {
         let mut doc = load(&source(value)).unwrap();

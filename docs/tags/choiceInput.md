@@ -1034,17 +1034,6 @@ expectedFailures:
         fails:
             - 'no info at "$ci.selectedIndices[1]"'
             - 'no info at "$ci.selectedIndices[2]"'
-    cells:
-        ref: "#2995, #5180"
-        reason: "parked, feature work: selectMultiple with bindValueTo and shuffled choices is refused loudly (choice_input.rs `bound_chosen`, cells-unsupported); TextItemsNamed and its inverse read the choices as written, not as shown; no info at load where a reader could cause it"
-        fails:
-            - 'after the load (variant 3): o shows'
-            - 'after step 1 (choose) (variant 3): Error: "ci" is a <_error>: a choose step chooses in a choice input'
-            - 'after the load (variant 7): o shows'
-            - 'after step 1 (choose) (variant 7): Error: "ci" is a <_error>: a choose step chooses in a choice input'
-            - 'after the load (variant 9): o shows'
-            - 'after step 1 (choose) (variant 9): Error: "ci" is a <_error>: a choose step chooses in a choice input'
-            - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>"'
 ```
 
 ```yaml case

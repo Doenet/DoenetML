@@ -53,10 +53,8 @@ import type {
 } from "../../../doenetml-core/src/index";
 import type { CellsDocument } from "../../../doenetml-core/src/cells/document";
 import { VisibilityClock } from "../../../doenetml-core/src/cells/bridge/visibility";
-import { get as idbGet, set as idbSet } from "idb-keyval";
 import {
     type CellsAttempt,
-    localStateKey,
     type CellsScoreAndState,
     type StateRefusal,
     readInitialState,
@@ -74,13 +72,6 @@ export const STATE_REPORT_DELAY_MS = 1000;
  * `pending` mirror (`setPendingStateReporter`), for the viewer to hand the
  * host if the page goes away first (#1726). */
 export const STATE_REPORT_THROTTLE_MS = 60_000;
-
-/** Where local state is kept (`allowLocalState`): IndexedDB, as the
- * JavaScript core keeps its own. Replaceable, for a test. */
-export const localStateStore: {
-    get(key: string): Promise<unknown>;
-    set(key: string, value: unknown): Promise<void>;
-} = { get: idbGet, set: idbSet };
 
 /** The host's display flags, each showing unless the host says otherwise,
  * as the JavaScript core's defaults do. */
@@ -171,22 +162,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /** Set while the host's reports are held back
      * (`STATE_REPORT_THROTTLE_MS`). */
     _throttleTimer: ReturnType<typeof setTimeout> | null = null;
-    /** The state last kept in the local store, so an unchanged one is not
-     * kept again. */
-    _lastKept: string | undefined;
     /** The state last reported (or loaded), so an unchanged one is not
      * reported again. */
     _lastReported: string | undefined;
     /** What became of `initialize`'s `initialState`. */
     _restore: RestoreOutcome = "none";
-    /** The host's `allowSaveState` and `allowLocalState`: whether reports
-     * go to the host, and whether they are kept locally too. */
+    /** The host's `allowSaveState`: whether reports go to the host. */
     _saveState = true;
     /** The host's `allowSaveEvents`: whether events are sent. */
     _saveEvents = true;
-    _localState = false;
-    /** Whether the state the load restores was kept locally. */
-    _fromLocal = false;
     /** Calls run one at a time, in the order they arrive. */
     _queue: Promise<unknown> = Promise.resolve();
 
@@ -238,49 +222,46 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         activityId,
         docId,
         attemptNumber,
+        initializeCounters,
     }: CoreInitializeOptions) {
         return this._run(async () => {
             this._attempt = { activityId, docId, attemptNumber };
             this._saveState = flags.allowSaveState !== false;
             this._saveEvents = flags.allowSaveEvents !== false;
             this._solutionDisplayMode = displayFlags(flags).solutionDisplayMode;
-            this._localState = flags.allowLocalState === true;
             // A state is read by the core's release (`Core.release_id`):
             // the wasm is instantiated first, as no load may have yet.
             await theCore();
-            // As the JavaScript viewer: the state kept locally first, then
-            // the host's, which `allowLoadState` false refuses to load. A
-            // local state that does not read is ignored, unannounced.
-            const local = this._localState
-                ? readInitialState(await this._readLocal())
-                : undefined;
-            let host: {
-                state?: string;
-                restore: RestoreOutcome;
-                variantIndex?: number;
-            };
+            // The host's state, which `allowLoadState` false refuses to load.
+            let state: string | undefined;
+            let savedVariant: number | undefined;
+            this._restore = "none";
             if (
-                isNoSavedState(initialState) ||
-                flags.allowLoadState === false
+                !isNoSavedState(initialState) &&
+                flags.allowLoadState !== false
             ) {
-                host = { restore: "none" };
-            } else {
                 const read = readInitialState(initialState);
-                host =
-                    "refused" in read
-                        ? { restore: read.refused }
-                        : {
-                              state: read.state,
-                              restore: "restored",
-                              variantIndex: read.variantIndex,
-                          };
+                if ("refused" in read) {
+                    // Never applied: the document loads fresh.
+                    this._restore = read.refused;
+                    console.warn(
+                        `the cells worker did not restore the saved state: ${read.refused}`,
+                    );
+                } else {
+                    this._restore = "restored";
+                    state = read.state;
+                    savedVariant = read.variantIndex;
+                }
             }
-            this._hostState = host;
-            this._loadOptions = {
-                variant: requestedVariantIndex,
+            this._cells.initialize({
+                // A saved state loads as the variant it was saved at, when
+                // it says, whatever variant is asked for, as the JavaScript
+                // viewer restores its own.
+                variant: savedVariant ?? requestedVariantIndex,
                 readOnly: flags.readOnly === true,
                 autoSubmit: flags.autoSubmit === true,
                 maxNumAttempts: attemptsCap(flags.maxNumAttempts),
+                initializeCounters,
                 display: displayFlags(flags),
                 // The JavaScript viewer's `force*` props, as flags: each
                 // only when true, so a host that passes none sees nothing
@@ -288,58 +269,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 force: forceFlags(flags),
                 localeData,
                 styleOverrides,
-            };
-            this._fromLocal = false;
-            if (local && "state" in local) {
-                this._fromLocal = true;
-                this._useState(local.state, "restored", local.variantIndex);
-            } else {
-                this._useHostState();
-            }
+                state,
+            });
         });
-    }
-
-    /** What `initialize` made of the host's `initialState`: the state to
-     * restore, or why there is none. */
-    _hostState: {
-        state?: string;
-        restore: RestoreOutcome;
-        variantIndex?: number;
-    } = {
-        restore: "none",
-    };
-    /** The load options `initialize` gave, but the state. */
-    _loadOptions: Omit<Parameters<CellsSession["initialize"]>[0], "state"> = {};
-
-    /** Load with `state` (none when undefined) from the next load on: as
-     * the variant it was saved at (`variantIndex`), when it says, whatever
-     * variant `initialize` asked for, as the JavaScript viewer restores
-     * its own. */
-    _useState(
-        state: string | undefined,
-        restore: RestoreOutcome,
-        variantIndex?: number,
-    ) {
-        this._restore = restore;
-        this._cells.initialize({
-            ...this._loadOptions,
-            ...(state !== undefined && variantIndex !== undefined
-                ? { variant: variantIndex }
-                : {}),
-            state,
-        });
-    }
-
-    /** Load with the host's state from the next load on. */
-    _useHostState() {
-        const { state, restore, variantIndex } = this._hostState;
-        if (restore !== "none" && restore !== "restored") {
-            // Never applied: the document loads fresh.
-            console.warn(
-                `the cells worker did not restore the saved state: ${restore}`,
-            );
-        }
-        this._useState(state, restore, variantIndex);
     }
 
     /**
@@ -349,23 +281,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * could not follow into the document as it now is), for the viewer to
      * tell the reader their saved work could not be loaded. Before the load
      * (`returnDast`) `"restored"` means only that the state was accepted:
-     * the core may refuse it then (`"unrestorable"`). A local state
-     * that cannot be restored is ignored, as the JavaScript viewer ignores
-     * its own: the load then restores the host's state, as if there were
-     * no local one.
+     * the core may refuse it then (`"unrestorable"`).
      */
     stateRestore() {
         return this._run(() => this._restore);
-    }
-
-    /** The state kept locally for this attempt; undefined when there is
-     * none, or no store to read (a worker without IndexedDB). */
-    async _readLocal(): Promise<unknown> {
-        try {
-            return await localStateStore.get(localStateKey(this._attempt));
-        } catch {
-            return undefined;
-        }
     }
 
     /**
@@ -469,35 +388,30 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         return this._run(() => this._load(args?.variantIndex));
     }
 
-    /** Load, falling back from a local state the core cannot restore to
-     * the host's, and return the flat DAST. */
+    /** Load, and return the flat DAST. */
     async _load(variantIndex?: number) {
         {
             this._cancelReport();
             this._cancelThrottle();
             const args = { variantIndex };
-            let root = await this._cells.load(args?.variantIndex);
-            if (this._cells.unrestorable !== null && this._fromLocal) {
-                // The local state is ignored: the host's is loaded instead,
-                // as when there is no local one.
-                this._fromLocal = false;
-                this._useHostState();
-                if (this._hostState.state !== undefined) {
-                    root = await this._cells.load(args?.variantIndex);
-                    if (this._cells.unrestorable !== null) {
-                        this._restore = "unrestorable";
-                    }
-                }
-            } else if (this._cells.unrestorable !== null) {
+            const root = await this._cells.load(args?.variantIndex);
+            if (this._cells.unrestorable !== null) {
                 this._restore = "unrestorable";
+            } else if (this._restore === "unrestorable") {
+                // An earlier load of this state failed to restore it.
+                this._restore = "restored";
             }
             this._lastReported = this._cells.saveState();
-            this._lastKept = this._lastReported;
             // As the current core (`Core.generateDast`): a load that
             // restored no state reports it once, after the load's reply, so
             // the host has the attempt's state and score from the start.
-            // Not under `readOnly`, which saves and reports nothing.
-            if (this._restore !== "restored" && !this._cells._readOnly) {
+            // Not under `readOnly`, which saves and reports nothing. Nor
+            // for a state that could not be restored, known only now: the
+            // report would replace the reader's saved work before the
+            // viewer could ask (`stateRestore`) and hold it (ADR 0148).
+            if (this._restore === "unrestorable") {
+                this._lastReported = undefined;
+            } else if (this._restore !== "restored" && !this._cells._readOnly) {
                 this._lastReported = undefined;
                 this._run(() => this._report(false)).catch((err) =>
                     console.error("the cells worker could not report", err),
@@ -677,6 +591,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         }
         const submitted = (result?.answers ?? []).filter((a) => a.submitted);
         for (const answer of submitted) {
+            const { context, ...said } = answer.submitted!;
             this._recordEvent({
                 verb: "submitted",
                 object: {
@@ -687,17 +602,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     rootName: answer.rootName,
                 },
                 result: {
-                    ...answer.submitted,
+                    ...said,
                     creditAchieved: answer.creditAchieved,
                     numSubmissions:
-                        answer.submitted!.numSubmissions ??
-                        answer.numSubmissions,
+                        said.numSubmissions ?? answer.numSubmissions,
                     maxNumAttempts: answer.maxNumAttempts ?? null,
                     numAttemptsLeft:
-                        answer.submitted!.numAttemptsLeft ??
-                        answer.numAttemptsLeft ??
-                        null,
+                        said.numAttemptsLeft ?? answer.numAttemptsLeft ?? null,
                 },
+                context: { ...context },
             });
         }
         return submitted.length > 0;
@@ -776,8 +689,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * Report the state, unless it is what was last reported and no
      * submission prompted the report. While the throttle holds the host's
      * reports back, and nothing overrides it (`overrideThrottle`, which a
-     * submission always does), the report is kept locally and mirrored to
-     * the main thread as `pending` instead; the throttle's end reports it.
+     * submission always does), the report is mirrored to the main thread as `pending` instead; the throttle's end reports it.
      * Whether a document is loaded, so there is state to report.
      */
     _report(onSubmission: boolean, overrideThrottle = onSubmission): boolean {
@@ -796,17 +708,6 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             answerCredits: [],
             ...this._cells.credits(),
         };
-        if (this._localState && (onSubmission || state !== this._lastKept)) {
-            this._lastKept = state;
-            localStateStore
-                .set(localStateKey(this._attempt), report.state)
-                .catch((err) =>
-                    console.warn(
-                        "the cells worker could not keep its state",
-                        err,
-                    ),
-                );
-        }
         if (this._throttleTimer !== null && !overrideThrottle) {
             if (this._saveState) {
                 Promise.resolve(this._pendingReporter?.(report)).catch((err) =>

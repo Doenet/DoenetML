@@ -374,7 +374,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const endEditing = React.useCallback(() => {
         slotEditing.setEditing(false);
         commit();
-    }, [slotEditing, commit]);
+        send("focusChanged", { focused: false });
+    }, [slotEditing, commit, send]);
     const focusHandlers = useVirtualKeyboardFocus(getElement, endEditing);
 
     // The preview of the parsed expression (`showPreview`), as
@@ -469,6 +470,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         outlineOffset: "2px",
         outlineColor: creditColor,
         outlineWidth: "2px",
+        // The ring a reader finds the focused field by: MathQuill's own is the
+        // shadow taken off above.
+        ...(focused ? { outlineStyle: "solid" } : {}),
         backgroundColor: "var(--canvas)",
         minWidth: `${minWidth > 0 ? minWidth : 0}px`,
         // Disabled, as `DoenetViewer`'s: border and background one muted
@@ -582,6 +586,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                 onFocus={(e: React.FocusEvent<HTMLElement>) => {
                     setFocused(true);
                     slotEditing.setEditing(true);
+                    send("focusChanged", { focused: true });
                     focusHandlers.onFocus(e);
                 }}
                 onBlur={(e: React.FocusEvent<HTMLElement>) => {

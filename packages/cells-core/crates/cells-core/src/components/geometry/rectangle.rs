@@ -235,8 +235,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let [cx, cy] = ElemWiring::vector([at.cx, at.cy], VecOp::Centroid { n: 2 }, corners.to_vec());
     let [width] = ElemWiring::vector([at.width], VecOp::Extent, vec![px, qx]);
     let [height] = ElemWiring::vector([at.height], VecOp::Extent, vec![py, qy]);
+    let own_draggable = ctx.draggable(attrs.draggable.clone())?;
     let [draggable, vertices_draggable] = super::drag::flags(
-        ctx.draggable(attrs.draggable.clone())?,
+        ctx,
+        own_draggable,
         attr::draggable,
         attrs.verticesDraggable.clone(),
         attr::verticesDraggable,
@@ -274,6 +276,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         rotate: false,
         translate: attrs.allowTranslation,
         pivot: super::polygon::pivot(&rotate_around, attrs.rotationVertex, pivot_point.is_some()),
+        counted: false,
     };
     let mut args: Vec<Port> = corners.iter().flat_map(|&(x, y)| [x, y]).collect();
     match &pivot_point {

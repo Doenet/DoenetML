@@ -599,11 +599,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$a.currentResponses.mi[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.currentResponses.mi[1]"'
 ```
 
 ```yaml case
@@ -1656,15 +1651,6 @@ expectedFailures:
             - 'no error at "<answer name=\"b\"><considerAsResponses>$mi2</considerAsResponses>1</answer>"'
             - 'unexpected warning doenet-w0207 at "<award>1</award>"'
             - 'unexpected warning doenet-w0207 at "<answer name=\"b\"><considerAsResponses>$mi2</considerAsResponses>1</answer>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<award>1</award>"'
-            - 'no error at "<answer name=\"b\"><considerAsResponses>$mi2</considerAsResponses>1</answer>"'
-            - 'unexpected warning doenet-w0207 at "<award>1</award>"'
-            - 'unexpected warning doenet-w0207 at "<answer name=\"b\"><considerAsResponses>$mi2</considerAsResponses>1</answer>"'
 ```
 
 ```yaml case
@@ -1788,12 +1774,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0206 at "<award><group copy=\"$g\"/></award>"'
             - 'unexpected warning doenet-w0206 at "<award><group><p><when>true</when></p></group></award>"'
             - 'unexpected warning doenet-w0107 at "<award><group><p><when>true</when></p></group></award>"'
-    cells:
-        ref: "#3311, #5232"
-        reason: "a warning, with no error box; the warning for a misplaced tag is at the tag that holds it, not at it"
-        fails:
-            - 'unexpected warning doenet-w0107 at "<award><group><p><when>true</when></p></group></award>"'
-            - 'after the load: no warning at "<p><when>true</when></p>"'
 ```
 
 ```yaml case
@@ -1871,12 +1851,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0205 at "$w"'
             - 'unexpected warning doenet-w0206 at "<award>$w</award>"'
             - 'after step 6 (submit): shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -1921,12 +1895,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0205 at "<number>$b</number>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "$b"'
-            - 'after the load: unexpected error doenet-w0203 at "<number>$b</number>"'
 ```
 
 ```yaml case
@@ -4051,40 +4019,6 @@ expectedFailures:
             - 'no info at "<award matchPartial>1, 3</award>"'
             - 'unexpected warning doenet-w0221 at "<award><list>4</list></award>"'
             - 'unexpected warning doenet-w0221 at "<award matchPartial>1, 3</award>"'
-    cells:
-        ref: "#3311"
-        reason: "the same warning at every list award: for a list of one item too, and in place of the info"
-        fails:
-            - 'no info at "<award matchPartial>1, 3</award>"'
-            - "after the load: shows"
-            - 'after the load: no warning at "<award>1, 2</award>" quoting ["<mathInput list>"]'
-            - 'after the load: unexpected error doenet-w0221 at "<award><list>4</list></award>"'
-            - 'after the load: unexpected error doenet-w0221 at "<award>1, 2</award>"'
-            - 'after the load: unexpected error doenet-w0221 at "<award matchPartial>1, 3</award>"'
-            - 'after step 1 (typeMath): no warning at "<award>1, 2</award>" quoting ["<mathInput list>"]'
-            - 'after step 1 (typeMath): unexpected error doenet-w0221 at "<award><list>4</list></award>"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0221 at "<award>1, 2</award>"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0221 at "<award matchPartial>1, 3</award>"'
-            - 'after step 2 (submit): no warning at "<award>1, 2</award>" quoting ["<mathInput list>"]'
-            - 'after step 2 (submit): unexpected error doenet-w0221 at "<award><list>4</list></award>"'
-            - 'after step 2 (submit): unexpected error doenet-w0221 at "<award>1, 2</award>"'
-            - 'after step 2 (submit): unexpected error doenet-w0221 at "<award matchPartial>1, 3</award>"'
-            - 'after step 3 (typeMath): no warning at "<award>1, 2</award>" quoting ["<mathInput list>"]'
-            - 'after step 3 (typeMath): unexpected error doenet-w0221 at "<award><list>4</list></award>"'
-            - 'after step 3 (typeMath): unexpected error doenet-w0221 at "<award>1, 2</award>"'
-            - 'after step 3 (typeMath): unexpected error doenet-w0221 at "<award matchPartial>1, 3</award>"'
-            - 'after step 4 (submit): no warning at "<award>1, 2</award>" quoting ["<mathInput list>"]'
-            - 'after step 4 (submit): unexpected error doenet-w0221 at "<award><list>4</list></award>"'
-            - 'after step 4 (submit): unexpected error doenet-w0221 at "<award>1, 2</award>"'
-            - 'after step 4 (submit): unexpected error doenet-w0221 at "<award matchPartial>1, 3</award>"'
-            - 'after step 5 (typeMath): no warning at "<award>1, 2</award>" quoting ["<mathInput list>"]'
-            - 'after step 5 (typeMath): unexpected error doenet-w0221 at "<award><list>4</list></award>"'
-            - 'after step 5 (typeMath): unexpected error doenet-w0221 at "<award>1, 2</award>"'
-            - 'after step 5 (typeMath): unexpected error doenet-w0221 at "<award matchPartial>1, 3</award>"'
-            - 'after step 6 (submit): no warning at "<award>1, 2</award>" quoting ["<mathInput list>"]'
-            - 'after step 6 (submit): unexpected error doenet-w0221 at "<award><list>4</list></award>"'
-            - 'after step 6 (submit): unexpected error doenet-w0221 at "<award>1, 2</award>"'
-            - 'after step 6 (submit): unexpected error doenet-w0221 at "<award matchPartial>1, 3</award>"'
 ```
 
 ```yaml case
@@ -4145,20 +4079,6 @@ expect:
         - { level: error, marks: <select numToSelect="01"><option><text>a</text></option><option><text>b</text></option></select> }
 expectedFailures:
     js:
-        ref: "#3311, #4785"
-        reason: "no error, and no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<collect from=\"$g\" componentType=\"text\"/>"'
-            - 'no error at "$c"'
-            - 'no error at "$s"'
-            - 'no error at "$r"'
-            - 'no error at "<sequence type=\"letters\" length=\"2\"/>"'
-            - 'no error at "<select numToSelect=\"2\"><option><boolean>true</boolean></option><option><boolean>false</boolean></option></select>"'
-            - 'no error at "$gc"'
-            - 'no error at "$s1"'
-            - 'no error at "<select numToSelect=\"01\"><option><text>a</text></option><option><text>b</text></option></select>"'
-    cells:
         ref: "#3311, #4785"
         reason: "no error, and no error box"
         fails:

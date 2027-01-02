@@ -791,6 +791,19 @@ function runAction(
         case "regularPolygon.polygonFocused":
         case "polyline.polylineFocused":
         case "curve.curveFocused":
+        // A click on or a focus of what a graph draws as a curve (#3346).
+        case "function.curveClicked":
+        case "function.curveFocused":
+        case "piecewiseFunction.curveClicked":
+        case "piecewiseFunction.curveFocused":
+        case "derivative.curveClicked":
+        case "derivative.curveFocused":
+        case "clampFunction.curveClicked":
+        case "clampFunction.curveFocused":
+        case "wrapFunctionPeriodic.curveClicked":
+        case "wrapFunctionPeriodic.curveFocused":
+        case "parabola.curveClicked":
+        case "parabola.curveFocused":
             return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {

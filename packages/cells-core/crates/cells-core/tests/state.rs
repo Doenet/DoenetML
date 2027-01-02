@@ -58,7 +58,7 @@ fn state_from_another_minor_release_or_format_is_refused() {
     for patch in [
         own.to_string(),
         format!("{own}+elsewhere"),
-        format!("{major}.{minor}.0-alpha.1+elsewhere"),
+        format!("{major}.{minor}.0-0+elsewhere"),
     ] {
         let mut fresh = load(DOC).unwrap();
         fresh
@@ -1194,10 +1194,6 @@ fn a_blank_and_a_nan_come_back_apart() {
         (
             r#"<graph><angle name="c" radians="3"/></graph>"#,
             "$c.radians",
-        ),
-        (
-            r#"<graph><image source="a.png" name="c" aspectRatio="2" decorative/></graph>"#,
-            "$c.aspectRatio",
         ),
         (r#"<math name="c">3</math>"#, "$c"),
     ] {

@@ -70,7 +70,7 @@ describe("includeVariantSelector", () => {
     it("draws a picker, and the variant picked", async () => {
         const { container, variants } = await mount({
             includeVariantSelector: true,
-            flags: { allowLoadState: false, allowLocalState: false },
+            flags: { allowLoadState: false },
         });
         await until(() => !!container.querySelector(".variant-select"));
         expect(variants[0]).toMatchObject({
@@ -102,7 +102,7 @@ describe("includeVariantSelector", () => {
 
     it("draws none without the prop", async () => {
         const { container } = await mount({
-            flags: { allowLoadState: false, allowLocalState: false },
+            flags: { allowLoadState: false },
         });
         expect(container.querySelector(".variant-select")).toBeNull();
     });

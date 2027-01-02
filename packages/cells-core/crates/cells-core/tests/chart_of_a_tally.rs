@@ -79,10 +79,10 @@ fn a_chart_and_a_copy_of_one_are_described() {
 fn a_chart_packs_its_series() {
     let body = r#"<chart name="c" type="bar" categories="a $t.categories">
         <series name="s">$t</series><series name="u">$t 4 $t</series><series>$t</series></chart>
-        <p name="q">$c.values|$c.numValues|$c.categories|$s.values|$u.values|$u.maximum</p>"#;
+        <p name="q">$c.values|$c.categories|$s.values|$u.values|$u.maximum</p>"#;
     assert_eq!(
         shown(body),
-        "3, 2, 1, 3, 2, 1, 4, 3, 2, 1, 3, 2, 1|13|a, apple, fig, pear, 5, 6, 7|3, 2, 1|3, 2, 1, 4, 3, 2, 1|4"
+        "3, 2, 1, 3, 2, 1, 4, 3, 2, 1, 3, 2, 1|a, apple, fig, pear, 5, 6, 7|3, 2, 1|3, 2, 1, 4, 3, 2, 1|4"
     );
     let source = format!("{FRUIT}{body}");
     let c = &sent(&source, "chart")[0];

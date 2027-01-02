@@ -287,12 +287,12 @@ fn takes_beside(s: &str) -> bool {
 
 /// Beside a value computed from another, `$n` isn't the one changeable
 /// value, whatever computes it (#5926); beside one drawn or selected, or
-/// computed from literals alone, it is.
+/// computed from literals alone, it is, and beside the entry of a fixed
+/// list an index picks (INTERACTION-2.2).
 #[test]
 fn a_changeable_value_beside_a_computed_value() {
     for s in [
         r#"<list name="l">$p 3</list><sum name="s">$l</sum>"#,
-        r#"<list name="l" fixed>1 2 3 4 5 6 7 8</list><number name="s">$l[$p]</number>"#,
         r#"<number name="s"><conditionalContent><case condition="$p > 3">1</case><else>2</else></conditionalContent></number>"#,
         r#"<boolean name="b">$p > 3</boolean><number convertBoolean name="s">$b</number>"#,
         r#"<function name="f">x^2</function><number name="s">$$f($p)</number>"#,
@@ -307,9 +307,39 @@ fn a_changeable_value_beside_a_computed_value() {
         r#"<selectRandomNumbers name="s" from="1" to="4"/>"#,
         r#"<sampleRandomNumbers name="s" from="1" to="4"/>"#,
         r#"<sum name="s">4 3</sum>"#,
+        r#"<list name="l" fixed>1 2 3 4 5 6 7 8</list><number name="s">$l[$p]</number>"#,
         r#"<number name="s" fixed>4</number>"#,
         r#"<repeatForSequence name="r" from="1" to="3" valueName="d"><number>2$d</number></repeatForSequence><sum name="s">$r</sum>"#,
     ] {
         assert!(takes_beside(s), "{s}");
     }
+}
+
+/// A select shows one option, so a value every option reads reaches what
+/// reads the select once (INTERACTION-1.1, CHOICES-1.5).
+#[test]
+fn a_value_every_option_reads_is_not_refused() {
+    for made in [
+        r#"<select name="s"><option><number name="g" extend="$a"/></option><option><number name="g" extend="$a"/></option></select><mathInput name="m" bindValueTo="$s.g"/>"#,
+        r#"<select name="s"><option><graph name="g" xMin="$a"/></option><option><graph name="g" xMin="$a + 1"/></option></select><graph name="u" extend="$s.g"><point/></graph><mathInput name="m" bindValueTo="$u.xMin"/>"#,
+    ] {
+        let mut doc = load(&format!(r#"<number name="a">-3</number>{made}"#)).unwrap();
+        assert!(
+            !codes(&doc).contains(&"cells-request-reaches-its-source-twice"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let cell = doc.cell("m", "value").unwrap();
+        assert_eq!(
+            doc.request(&[Request { cell, value: 7.0 }]).dropped.len(),
+            0
+        );
+        assert_eq!(doc.value("m", "value"), Some(7.0));
+    }
+    // One option that reads it twice still is.
+    let doc = load(
+        r#"<number name="a">2</number><select name="s"><option><number name="g">min($a, $a + 1)</number></option><option><number name="g">min($a, $a + 1)</number></option></select><graph><point x="$s.g" y="0"/></graph>"#,
+    )
+    .unwrap();
+    assert!(codes(&doc).contains(&"cells-request-reaches-its-source-twice"));
 }

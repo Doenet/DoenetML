@@ -35,6 +35,8 @@ pub(crate) struct ItemCtx<'p> {
     /// The component the maker is the same as (`extend`), as read from
     /// the maker, and how many bodies down from it the item is.
     maker_source: Option<(RefId, u32)>,
+    /// Whether the maker is a `copyWithState`.
+    maker_copies_state: bool,
 }
 
 impl ItemCtx<'_> {
@@ -71,6 +73,13 @@ impl ItemCtx<'_> {
             })
     }
 
+    /// Whether the element that makes the item, through the rows it makes,
+    /// is a `copyWithState`, whose items start as its source's are when it
+    /// is made (a matrix input's boxes, #5826).
+    pub(crate) fn maker_copies_state(&self) -> bool {
+        self.maker_copies_state
+    }
+
     /// Prop `name` of the item in this one's place in the component that
     /// what makes it is the same as (`extend`): an extend's items are its
     /// source's, with no state of their own. None where it extends none.
@@ -86,7 +95,15 @@ impl ItemCtx<'_> {
             }));
             plan.steps.push(Step::Elem(ElemId::from_index(0)));
         }
-        plan.prop = Some(RefProp::named(self.item_ty, name)?);
+        // A private prop, which no reference names, by its place.
+        let prop = RefProp::named(self.item_ty, name).or_else(|| {
+            let at = self.item_ty.prop_index(name)?;
+            Some(RefProp::of(
+                self.item_ty,
+                crate::components::PropSel::At(crate::components::PropAt::Position(at)),
+            ))
+        })?;
+        plan.prop = Some(prop);
         Some(Source::reference(self.ar.push_ref(plan)))
     }
 
@@ -111,6 +128,11 @@ impl ItemCtx<'_> {
     /// position).
     pub(crate) fn constant(&mut self, v: f64) -> Port {
         self.wiring.hidden(Source::constant(v))
+    }
+
+    /// The empty text, which a text the reader is still to type starts as.
+    pub(crate) fn empty_text(&mut self) -> StrId {
+        self.ar.intern_literal(self.dast, "")
     }
 
     /// Port `port` of the repeat's table, read from the iteration.
@@ -179,7 +201,7 @@ impl Planning<'_> {
         let owner_row = self.rd.own_row(t, e);
         let owner_ty = owner_row.component_type;
         let owner_node = owner_row.node;
-        let (maker_nodes, maker_source) = self.maker_of(t, e);
+        let (maker_nodes, maker_source, maker_copies_state) = self.maker_of(t, e);
         let owner_writes_fixed =
             owner_node != NodeId::NONE && self.rd.dast.attr_peek(owner_node, "fixed").is_some();
         // Or a container of it: what is inside takes the container's
@@ -213,6 +235,7 @@ impl Planning<'_> {
                         fixed_around,
                         maker_nodes: maker_nodes.clone(),
                         maker_source,
+                        maker_copies_state,
                     };
                     let wires = wire(&mut ctx);
                     let mut wiring = ctx.wiring;
@@ -281,6 +304,17 @@ impl Planning<'_> {
                 }
                 _ => continue,
             };
+            let mut props = props;
+            // One a graph draws (a piece of a `<split>`) is at the origin,
+            // as a value of no anchor is (graph.anchor, #5799).
+            if let Some(at) = ty.anchor_props()
+                && (at.iter()).any(|&pi| props.get(pi).is_some_and(super::fix::is_absent))
+                && (self.rd.under_graph(t, e) || self.drawn_by_reference(t, e))
+            {
+                for pi in at {
+                    props[pi] = Source::constant(0.0);
+                }
+            }
             self.tables[sub.index()].plans[i].props = props;
             // An item of a repeat that writes `fixed` is held by it, as
             // what is written inside a container is (a sequence's entry
@@ -296,6 +330,16 @@ impl Planning<'_> {
             // disabled and fixed as the input is (INHERITANCE-1.4).
             if i == 0 && ty.def().flags.internal && ty.draws_disabled() {
                 self.hold_as_maker(sub, ElemId::from_index(i));
+            }
+            // One nothing holds is free: what extends it (`extend=
+            // "$rp.vertices[2]"`) reads its flags.
+            for k in 0..HOLD_PROPS.len() {
+                let props = &mut self.tables[sub.index()].plans[i].props;
+                if let Some(flag) = ty.hold_prop(k).and_then(|pi| props.get_mut(pi))
+                    && super::fix::is_absent(flag)
+                {
+                    *flag = Source::constant(0.0);
+                }
             }
         }
     }
@@ -334,8 +378,9 @@ impl Planning<'_> {
     }
 
     /// What makes repeat `e`: itself, or the element that makes the row it
-    /// is ([`ItemCtx::maker_nodes`], [`ItemCtx::maker_source`]).
-    fn maker_of(&self, t: TemplateId, e: ElemId) -> (Vec<NodeId>, Option<(RefId, u32)>) {
+    /// is ([`ItemCtx::maker_nodes`], [`ItemCtx::maker_source`],
+    /// [`ItemCtx::maker_copies_state`]).
+    fn maker_of(&mut self, t: TemplateId, e: ElemId) -> (Vec<NodeId>, Option<(RefId, u32)>, bool) {
         let made = |t: TemplateId, e: ElemId| {
             let row = self.rd.own_row(t, e);
             row.node == NodeId::NONE && row.source() == NodeId::NONE && row.extend.is_none()
@@ -343,18 +388,35 @@ impl Planning<'_> {
         let (mut t, mut e, mut depth) = (t, e, 1);
         while made(t, e) {
             let Some((up, maker)) = self.rd.outlined_parent(t) else {
-                return (Vec::new(), None);
+                return (Vec::new(), None, false);
             };
             (t, e, depth) = (up, maker, depth + 1);
         }
         let row = self.rd.own_row(t, e);
-        let source = row.extend.filter(|&p| {
-            let plan = &self.ar.refs[p.index()];
-            !row.copy.unlinked()
-                && !plan.names_nothing()
-                && plan.prop.is_none()
-                && plan.entries.is_empty()
-        });
+        let copies_state = row.extend.is_some() && row.copy == crate::dast::CopyKind::CopyWithState;
+        let linked = |ar: &Arenas, row: &Elem| {
+            row.extend.filter(|&p| {
+                let plan = &ar.refs[p.index()];
+                !row.copy.unlinked()
+                    && !plan.names_nothing()
+                    && plan.prop.is_none()
+                    && plan.entries.is_empty()
+            })
+        };
+        let mut source = linked(&self.ar, row);
+        // An extend's clone in a copied container (`<section copy="$s"/>`)
+        // is an extend in the copy: of the clone of what its original
+        // extends, or of that itself where it wasn't copied (COPIES-1.4).
+        if source.is_none()
+            && row.cloned
+            && row.copy.unlinked()
+            && let Some(((wt, w), maps)) = self.clones.origin(t, e)
+            && let Some(p) = linked(&self.ar, self.rd.own_row(wt, w))
+        {
+            let maps = maps.into_iter().cloned().collect();
+            let mut remap = super::remap::Remap::new(*self.rd, maps, true);
+            source = Some(remap.reference(&mut self.ar, p));
+        }
         let mut nodes = Vec::new();
         for _ in 0..64 {
             let row = self.rd.referent_row(t, e);
@@ -363,7 +425,7 @@ impl Planning<'_> {
             let Some(at) = next else { break };
             (t, e) = at;
         }
-        (nodes, source.map(|p| (p, depth)))
+        (nodes, source.map(|p| (p, depth)), copies_state)
     }
 
     /// Whether repeat `e` has an item in its body, element 0: it names

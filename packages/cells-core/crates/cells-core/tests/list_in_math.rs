@@ -443,3 +443,29 @@ fn a_number_of_a_relation_is_no_number() {
         assert!(doc.diagnostics().is_empty(), "{text}");
     }
 }
+
+/// The iterates of a `<functionIterates>`, held as one math, are a list
+/// too: named as a property or by the component (LISTS-1.7, #3311).
+#[test]
+fn iterates_in_a_math_or_a_number_are_a_blank_with_an_error() {
+    for (content, want, errors) in [
+        ("<math>$fi.iterates</math>", "＿", 1),
+        ("<math>$fi</math>", "＿", 1),
+        ("<number>$fi.iterates</number>", "＿", 1),
+        ("<math>($fi.iterates)</math>", "(2, 4)", 0),
+        ("<math>(1,$fi)</math>", "(1, 2, 4)", 0),
+        ("<math>(1,$fi.iterates,x)</math>", "(1, 2, 4, x)", 0),
+        ("<math>{$fi.iterates}</math>", "{2, 4}", 0),
+        ("<math>$fi.iterates[2]</math>", "4", 0),
+        ("<text>$fi.iterates</text>", "2, 4", 0),
+        ("$fi.iterates", "2, 4", 0),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><function name="f">2x</function><functionIterates name="fi" function="$f" initialValue="1" numIterates="2"/></setup><p name="p">{content}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), want, "{content}");
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, vec!["doenet-w0203"; errors], "{content}");
+    }
+}

@@ -67,6 +67,7 @@ spec! {
     case "recounts when a value changes" {
         doenet r#"<numberInput name="a" value="0"><label>a</label></numberInput>
                   <tally name="t" categories="0 1">$a 1 1</tally>"#;
+        diagnostics["cells-tally-item-may-be-uncounted"]
         expect { "t.numbers" = [1, 2] }
         request { "a.value" = 1 }
         expect { "t.numbers" = [0, 3] }

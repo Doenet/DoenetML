@@ -557,4 +557,6 @@ where it was asked to be, would otherwise write `$c` to keep it there. A
 value is an element's own value, what a renderer asks for or a list's
 entry (`ComponentType::is_changeable_value`). A parameter is not one (a
 sequence's `from`, how often a sample was drawn), so beside a drawn or a
-selected number `$c` is still written, as in the JavaScript core.
+selected number `$c` is still written, as in the JavaScript core. Nor is
+the index that picks among fixed values: beside `$l[$k]`, an entry of a
+fixed list, `$c` is written, whatever `$k` is, as in the JavaScript core.

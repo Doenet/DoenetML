@@ -1680,6 +1680,37 @@ describe("step 3 components", () => {
         });
     });
 
+    // A page sends Enter without knowing the verdict it shows is of what the
+    // input holds: an entry may still be on its way. So the core is asked.
+    it("submits an answer pressed again only once its response changed (answer.resubmit)", async () => {
+        const { send, changed } = await open(
+            `<answer maxNumAttempts="5"><mathInput name="mi"/><award><math>x</math></award></answer>`,
+        );
+        const submit = () =>
+            changed(
+                send("answer", "submitAnswer", { ifChanged: true }),
+                "answer",
+            );
+        // One with nothing in it is submitted, once.
+        expect(submit()).toMatchObject({ numSubmissions: 1 });
+        expect(submit()).toBeUndefined();
+        send("mathInput", "updateValue", { text: "y" });
+        expect(submit()).toMatchObject({ numSubmissions: 2 });
+        expect(submit()).toBeUndefined();
+        // Changed and changed back, it is submitted.
+        send("mathInput", "updateValue", { text: "z" });
+        send("mathInput", "updateValue", { text: "y" });
+        expect(submit()).toMatchObject({
+            numSubmissions: 3,
+            numAttemptsLeft: 2,
+        });
+        expect(submit()).toBeUndefined();
+        // A host's submission is one, changed or not.
+        expect(
+            changed(send("answer", "submitAnswer", {}), "answer"),
+        ).toMatchObject({ numSubmissions: 4 });
+    });
+
     it("presses a call action, which submits the answer it names", async () => {
         const { props, send, changed } = await open(`
 <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
@@ -2953,6 +2984,35 @@ describe("derived geometry", () => {
         expect(payload[eq.data.id]?.changedState).toMatchObject({
             dashed: false,
         });
+    });
+
+    it("switches one whose switchable is a reference only while what it names is true (#5536)", async () => {
+        const { all, send } = await open(`<booleanInput name="b"/><graph>
+<equilibriumPoint name="A" switchable="$b">(4,0)</equilibriumPoint>
+<equilibriumCurve switchable="$b" through="(0,0) (1,1)"/>
+</graph><graph>$A</graph>`);
+        const [input] = all("booleanInput");
+        const [point, copy] = all("point");
+        const [curve] = all("equilibriumCurve");
+        const click = () => [
+            send(point.data.id, "point", "switchPoint", {})[point.data.id]
+                ?.changedState,
+            send(copy.data.id, "point", "switchPoint", {})[point.data.id]
+                ?.changedState,
+            send(curve.data.id, "polyline", "switchCurve", {})[curve.data.id]
+                ?.changedState,
+        ];
+        expect(click()).toEqual([undefined, undefined, undefined]);
+        send(input.data.id, "booleanInput", "updateBoolean", { boolean: true });
+        expect(click()).toMatchObject([
+            { open: true },
+            { open: false },
+            { dashed: true },
+        ]);
+        send(input.data.id, "booleanInput", "updateBoolean", {
+            boolean: false,
+        });
+        expect(click()).toEqual([undefined, undefined, undefined]);
     });
 
     it("draws equilibrium points and lines and endpoints with their flags, and switches them", async () => {

@@ -48,7 +48,7 @@ describe("Paginator Tag Tests", { tags: ["@group3"] }, function () {
     `;
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 
@@ -650,7 +650,7 @@ describe("Paginator Tag Tests", { tags: ["@group3"] }, function () {
     `;
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 
@@ -821,7 +821,7 @@ describe("Paginator Tag Tests", { tags: ["@group3"] }, function () {
     `;
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 
@@ -1081,7 +1081,7 @@ describe("Paginator Tag Tests", { tags: ["@group3"] }, function () {
     `;
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 
@@ -1368,7 +1368,7 @@ describe("Paginator Tag Tests", { tags: ["@group3"] }, function () {
         ];
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(1000);
         cy.get("#testRunner_toggleControls").click();
 
@@ -2044,7 +2044,7 @@ describe("Paginator Tag Tests", { tags: ["@group3"] }, function () {
         }
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 

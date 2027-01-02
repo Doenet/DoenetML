@@ -338,12 +338,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "categories=\"A B C D\""'
             - 'after the load: no warning at "categories=\"E F G\""'
-    cells:
-        ref: "#5585"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "categories=\"A B C D\""'
-            - 'after the load: no warning at "categories=\"E F G\""'
 ```
 
 ## The type
@@ -714,14 +708,6 @@ expectedFailures:
             - 'after the load: no warning at "<math>q</math>"'
             - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"e\" type=\"scatter\"><series x=\"3 4\">4 9 2</series></chart>"'
             - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"f\" type=\"line\"><series x=\"1 2 4\">4 <math>q</math> 7</series></chart>"'
-    cells:
-        ref: "#5581"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "x=\"1 2 3\""'
-            - 'after the load: no warning at "<number>7</number>"'
-            - 'after the load: no warning at "<series x=\"3 4\">4 9 2</series>"'
-            - 'after the load: no warning at "<math>q</math>"'
 ```
 
 ```yaml case
@@ -739,11 +725,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "x=\"1 a 3\""'
             - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"c\" type=\"scatter\"><series x=\"1 a 3\">4 9 2</series></chart>"'
-    cells:
-        ref: "#5582"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "x=\"1 a 3\""'
 ```
 
 ```yaml case
@@ -768,11 +749,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<series><label>placed</label>5 6 7</series>"'
             - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"c\" type=\"line\"><series x=\"1 2 3\"><label>measured</label>4 9 2</series><series><label>placed</label>5 6 7</series></chart>"'
-    cells:
-        ref: "#5581"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<series><label>placed</label>5 6 7</series>"'
 ```
 
 ```yaml case
@@ -787,12 +763,6 @@ expect:
     diagnostics: [{ level: warning, marks: 'x="5 6"' }, { level: warning, marks: 'x="7 8"' }]
 expectedFailures:
     js:
-        ref: "#5583"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "x=\"5 6\""'
-            - 'after the load: no warning at "x=\"7 8\""'
-    cells:
         ref: "#5583"
         reason: "no warning"
         fails:
@@ -893,12 +863,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<chart name=\"c\" type=\"bar\" yMin=\"5\" yMax=\"8\">4 9 2 7</chart>"'
             - 'after the load: no info at "<chart name=\"d\" type=\"bar\" yMin=\"5\">4 9 2</chart>"'
-    cells:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<chart name=\"c\" type=\"bar\" yMin=\"5\" yMax=\"8\">4 9 2 7</chart>"'
-            - 'after the load: no info at "<chart name=\"d\" type=\"bar\" yMin=\"5\">4 9 2</chart>"'
 ```
 
 ```yaml case
@@ -916,12 +880,6 @@ expect:
         - { level: info, marks: '<series x="1 2 3">4 99 2</series>' }
 expectedFailures:
     js:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<series x=\"1 2 3\">4 99 2</series>"'
-            - 'after the load: no info at "<series x=\"1 2 3\">4 99 2</series>"'
-    cells:
         ref: "#5585"
         reason: "no info"
         fails:
@@ -1016,9 +974,6 @@ doenetML: |
     <chart name="a" type="scatter">1000000000000001 1000000000000002 1000000000000003</chart>
     <chart name="b" type="box">1000000000000001 1000000000000002 1000000000000003</chart>
 expect: { renders: { a: { kind: chart, points: [{}, {}, {}] }, b: { kind: chart, boxes: [{}] } } }
-expectedFailures:
-    js: { ref: "#5623", reason: "both ends of the axis are the same number", fails: ['after the load: renders a', 'after the load: renders b'] }
-    cells: { ref: "#5623", reason: "both ends of the axis are the same number", fails: ['after the load: renders a', 'after the load: renders b'] }
 ```
 
 ```yaml case
@@ -1045,37 +1000,8 @@ expect:
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "the bound is ignored, and there is no info"
+        reason: "no info"
         fails:
-            - 'after the load: renders a: yRange is [0,5], expected [6,7]'
-            - 'after the load: renders a: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders b: yRange is [0,5], expected [-4,-3]'
-            - 'after the load: renders b: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders d: xRange is [0,4], expected [9,10]'
-            - 'after the load: renders d: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders e: xRange is [0,4], expected [-10,-9]'
-            - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders f: yRange is [0,5], expected [5,6]'
-            - 'after the load: renders f: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: no info at "<chart name=\"a\" type=\"bar\" yMin=\"6\">4</chart>"'
-            - 'after the load: no info at "<chart name=\"b\" type=\"bar\" yMax=\"-3\">4</chart>"'
-            - 'after the load: no info at "<series x=\"1 2 3\">4 9 2</series>"'
-            - 'after the load: no info at "<series x=\"1 2 3\">4 9 2</series>"'
-            - 'after the load: no info at "<chart name=\"f\" type=\"bar\" yMin=\"5\">4</chart>"'
-    cells:
-        ref: "#5585"
-        reason: "the bound is ignored, and there is no info"
-        fails:
-            - 'after the load: renders a: yRange is [0,5], expected [6,7]'
-            - 'after the load: renders a: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders b: yRange is [0,5], expected [-4,-3]'
-            - 'after the load: renders b: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders d: xRange is [0,4], expected [9,10]'
-            - 'after the load: renders d: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders e: xRange is [0,4], expected [-10,-9]'
-            - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders f: yRange is [0,5], expected [5,6]'
-            - 'after the load: renders f: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
             - 'after the load: no info at "<chart name=\"a\" type=\"bar\" yMin=\"6\">4</chart>"'
             - 'after the load: no info at "<chart name=\"b\" type=\"bar\" yMax=\"-3\">4</chart>"'
             - 'after the load: no info at "<series x=\"1 2 3\">4 9 2</series>"'
@@ -1107,13 +1033,6 @@ expectedFailures:
             - 'after the load: no error at "<chart name=\"a\" type=\"bar\" yMin=\"10\" yMax=\"5\">4</chart>"'
             - 'after the load: no error at "<chart name=\"b\" type=\"bar\" yMin=\"5\" yMax=\"5\">4</chart>"'
             - 'after the load: no error at "<chart name=\"d\" type=\"scatter\" xMin=\"15\" xMax=\"-5\"><series x=\"1 2 3\">4 9 2</series></chart>"'
-    cells:
-        ref: "#5585"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "<chart name=\"a\" type=\"bar\" yMin=\"10\" yMax=\"5\">4</chart>"'
-            - 'after the load: no error at "<chart name=\"b\" type=\"bar\" yMin=\"5\" yMax=\"5\">4</chart>"'
-            - 'after the load: no error at "<chart name=\"d\" type=\"scatter\" xMin=\"15\" xMax=\"-5\"><series x=\"1 2 3\">4 9 2</series></chart>"'
 ```
 
 ```yaml case
@@ -1129,13 +1048,6 @@ expect:
     diagnostics: [{ level: error, marks: 'yMax="Infinity"' }, { level: error, marks: 'yMin="-Infinity"' }]
 expectedFailures:
     js:
-        ref: "#5585"
-        reason: "no error, and the bound beside it is ignored too"
-        fails:
-            - 'after the load: renders b: yRange is [0,5], expected [0,8]'
-            - 'after the load: no error at "yMax=\"Infinity\""'
-            - 'after the load: no error at "yMin=\"-Infinity\""'
-    cells:
         ref: "#5585"
         reason: "no error"
         fails:
@@ -1165,23 +1077,8 @@ expect:
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "its value is printed and said, its series has a legend entry, and there is no info"
+        reason: "no info"
         fails:
-            - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
-            - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
-            - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
-            - 'after the load: renders d: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
-            - 'after the load: no info at "<series><label>a</label>4 9</series>"'
-            - 'after the load: no info at "<series><label>b</label>2 1</series>"'
-            - 'after the load: no info at "<series><label>a</label>4 2</series>"'
-    cells:
-        ref: "#5585"
-        reason: "its value is printed and said, its series has a legend entry, and there is no info"
-        fails:
-            - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
-            - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
-            - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
-            - 'after the load: renders d: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
             - 'after the load: no info at "<series><label>a</label>4 9</series>"'
             - 'after the load: no info at "<series><label>b</label>2 1</series>"'
             - 'after the load: no info at "<series><label>a</label>4 2</series>"'
@@ -1218,16 +1115,6 @@ expectedFailures:
             - 'after step 1 (slide): no info at "<number>4</number>"'
             - 'after step 1 (slide): no info at "<number>99</number>"'
             - 'after step 1 (slide): no info at "$m"'
-    cells:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<number>4</number>"'
-            - 'after the load: no info at "<number>99</number>"'
-            - 'after the load: no info at "$m"'
-            - 'after step 1 (slide): no info at "<number>4</number>"'
-            - 'after step 1 (slide): no info at "<number>99</number>"'
-            - 'after step 1 (slide): no info at "$m"'
 ```
 
 ```yaml case
@@ -1253,12 +1140,6 @@ steps:
               a: { kind: chart, yRange: [0, 5], points: [{ at: [1, 4] }] }
 expectedFailures:
     js:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "yMax=\"$m\""'
-            - 'after step 1 (slide): no info at "yMax=\"$m\""'
-    cells:
         ref: "#5585"
         reason: "no info"
         fails:
@@ -1339,14 +1220,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"a\" type=\"pie\"><number>4</number><number>-2</number><number>6</number></chart>"'
             - 'after the load: unexpected warning doenet-w0149 at "<chart name=\"b\" type=\"pie\">4 <math>x</math> 6</chart>"'
             - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"d\" type=\"pie\"><number>-1</number></chart>"'
-    cells:
-        ref: "#5581"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<number>-2</number>"'
-            - 'after the load: no warning at "<number>-1</number>"'
-            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"a\" type=\"pie\"><number>4</number><number>-2</number><number>6</number></chart>"'
-            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"d\" type=\"pie\"><number>-1</number></chart>"'
 ```
 
 ```yaml case
@@ -1373,12 +1246,6 @@ expect:
     diagnostics: [{ level: warning, marks: "<series>3 5</series>" }]
 expectedFailures:
     js:
-        ref: "#5581"
-        reason: "the warning is at the chart"
-        fails:
-            - 'after the load: no warning at "<series>3 5</series>"'
-            - 'after the load: unexpected warning doenet-w0152 at "<chart name=\"c\" type=\"pie\"><series>1 1</series><series>3 5</series></chart>"'
-    cells:
         ref: "#5581"
         reason: "the warning is at the chart"
         fails:
@@ -1454,11 +1321,6 @@ expectedFailures:
         reason: "a warning about the marker of a third series"
         fails:
             - 'after the load: unexpected warning doenet-w0093 at "<chart name=\"c\" type=\"box\">\n    <series><label>morning</label>52 61 63 68 70 71 75 78 84 91</series>\n    <series><label>group <m>x</m></label></series>\n    <series>60 62 64 65 66 68 70</series>\n</chart>"'
-    cells:
-        ref: "#5617"
-        reason: "showLegend is true"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -1498,12 +1360,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<chart name=\"b\" type=\"box\" yMin=\"60\" yMax=\"90\">44 55 58 60 62 65 66 70 72 96</chart>"'
             - 'after the load: no info at "<chart name=\"d\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
-    cells:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<chart name=\"b\" type=\"box\" yMin=\"60\" yMax=\"90\">44 55 58 60 62 65 66 70 72 96</chart>"'
-            - 'after the load: no info at "<chart name=\"d\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
 ```
 
 ```yaml case
@@ -1534,13 +1390,6 @@ expectedFailures:
             - 'after the load: no info at "<number>96</number>"'
             - 'after the load: no info at "<series>61 62 63 64</series>"'
             - 'after the load: no info at "<chart name=\"e\" type=\"histogram\" bins=\"0 5 10 15\" xMax=\"9\">1 2 7 12</chart>"'
-    cells:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<number>96</number>"'
-            - 'after the load: no info at "<series>61 62 63 64</series>"'
-            - 'after the load: no info at "<chart name=\"e\" type=\"histogram\" bins=\"0 5 10 15\" xMax=\"9\">1 2 7 12</chart>"'
 ```
 
 ```yaml case
@@ -1561,13 +1410,6 @@ expect:
         - { level: info, marks: '<chart name="d" type="histogram" bins="0 5 10 15 20" xMax="9"><number>1</number><number>7</number><number>12</number><number>17</number></chart>' }
 expectedFailures:
     js:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<series><number>61</number><number>62</number><number>63</number></series>"'
-            - 'after the load: no info at "<chart name=\"b\" type=\"box\" yMin=\"0\" yMax=\"10\"><number>61</number><number>62</number><number>63</number></chart>"'
-            - 'after the load: no info at "<chart name=\"d\" type=\"histogram\" bins=\"0 5 10 15 20\" xMax=\"9\"><number>1</number><number>7</number><number>12</number><number>17</number></chart>"'
-    cells:
         ref: "#5585"
         reason: "no info"
         fails:
@@ -1652,11 +1494,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0154 at "<chart name=\"c\" type=\"box\">1 2 3 4 5 6 <math>x</math></chart>"'
             - 'after the load: unexpected warning doenet-w0154 at "<chart name=\"d\" type=\"box\"><series>1 2 3 4 5 6 x</series></chart>"'
             - 'after the load: unexpected warning doenet-w0154 at "<chart name=\"e\" type=\"box\">1 2 3 4 5 6 <math>1/0</math></chart>"'
-    cells:
-        ref: "#5581"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<series>1 2 3 4 5 6 x</series>"'
 ```
 
 ```yaml case
@@ -1698,14 +1535,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "legend"'
             - 'after the load: no warning at "legendPosition=\"outsideBottom\""'
-    cells:
-        ref: "#5583, #5089, #5617"
-        reason: "no warning, and showLegend is true"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "legend"'
-            - 'after the load: no warning at "legendPosition=\"outsideBottom\""'
-            - 'after the load: no warning at "displayValues"'
 ```
 
 ### chart.series-summary: `$s.minimum`, `$s.quartile1`, `$s.median`, `$s.quartile3`, `$s.maximum` and `$s.outliers` summarize a series
@@ -1730,12 +1559,6 @@ expect:
         - { name: p, shows: "1 2.25 3.5 4.75 6" }
         - { name: q, shows: "1 2.25 3.5 4.75 6" }
         - { name: r, shows: "3.5|＿ ＿ ＿ ＿ ＿|[]" }
-expectedFailures:
-    cells:
-        ref: "#5617"
-        reason: "the summary of no numbers is NaN"
-        fails:
-            - 'after the load: r shows'
 ```
 
 ```yaml case
@@ -1947,13 +1770,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "bins=\"$n\""'
             - 'after step 2 (typeMath): no info at "$last"'
             - 'after step 2 (typeMath): no info at "bins=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "bins=\"$n\""'
-            - 'after step 1 (typeMath): no info at "bins=\"$n\""'
-            - 'after step 2 (typeMath): no info at "bins=\"$n\""'
 ```
 
 ```yaml case
@@ -2000,12 +1816,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0157 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\"><series>1 2 3</series><series><label>B</label>6 7 8 9</series></chart>"'
             - 'after the load: unexpected warning doenet-w0156 at "<chart name=\"b\" type=\"histogram\" bins=\"0 5 10\">1 2 <math>x</math></chart>"'
             - 'after the load: unexpected warning doenet-w0156 at "<chart name=\"e\" type=\"histogram\" bins=\"0 5 10\">1 2 <math>1/0</math></chart>"'
-    cells:
-        ref: "#5581"
-        reason: "one warning, at the chart, and none for the value"
-        fails:
-            - 'after the load: no warning at "<series><label>B</label>6 7 8 9</series>"'
-            - 'after the load: unexpected warning doenet-w0157 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\"><series>1 2 3</series><series><label>B</label>6 7 8 9</series></chart>"'
 ```
 
 ```yaml case
@@ -2050,22 +1860,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0159 at "<chart name=\"e\" type=\"histogram\" bins=\"0 5 Infinity\">2 3 3 4 4 4 5 5 6 9</chart>"'
             - 'after the load: unexpected warning doenet-w0159 at "<chart name=\"f\" type=\"histogram\" bins=\"0 x 5\">2 3 3 4 4 4 5 5 6 9</chart>"'
             - 'after the load: unexpected warning doenet-w0158 at "<chart name=\"g\" type=\"histogram\" bins=\"1001\">2 3 3 4 4 4 5 5 6 9</chart>"'
-    cells:
-        ref: "#5582"
-        reason: "a warning, not an error"
-        fails:
-            - 'after the load: no error at "bins=\"2.5\""'
-            - 'after the load: no error at "bins=\"0\""'
-            - 'after the load: no error at "bins=\"0 10 5\""'
-            - 'after the load: no error at "bins=\"0 5 Infinity\""'
-            - 'after the load: no error at "bins=\"0 x 5\""'
-            - 'after the load: no error at "bins=\"1001\""'
-            - 'after the load: unexpected warning doenet-w0158 at "bins=\"2.5\""'
-            - 'after the load: unexpected warning doenet-w0158 at "bins=\"0\""'
-            - 'after the load: unexpected warning doenet-w0159 at "bins=\"0 10 5\""'
-            - 'after the load: unexpected warning doenet-w0159 at "bins=\"0 5 Infinity\""'
-            - 'after the load: unexpected warning doenet-w0159 at "bins=\"0 x 5\""'
-            - 'after the load: unexpected warning doenet-w0158 at "bins=\"1001\""'
 ```
 
 ```yaml case
@@ -2108,12 +1902,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<number>25</number>"'
             - 'after the load: unexpected info doenet-i0052 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\">1 2 <number>25</number></chart>"'
-    cells:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<number>25</number>"'
-            - 'after the load: no info at "<chart name=\"b\" type=\"histogram\" bins=\"0 5 10\">1 2 25</chart>"'
 ```
 
 ```yaml case
@@ -2209,23 +1997,6 @@ expect:
     renders:
         a: { kind: chart, printed: [{ text: "4", at: [1, 4], side: top }, { text: "9", at: [2, 5], side: bottom }] }
         b: { kind: chart, printed: [{ text: "-8", at: [1, -5], side: top }, { text: "3", at: [2, 3], side: top }] }
-expectedFailures:
-    js:
-        ref: "#5585"
-        reason: "it is printed where the whole bar would end"
-        fails:
-            - 'after the load: renders a: printed[2].at is [2,9], expected [2,5]'
-            - 'after the load: renders a: printed[2].side is "top", expected "bottom"'
-            - 'after the load: renders b: printed[1].at is [1,-8], expected [1,-5]'
-            - 'after the load: renders b: printed[1].side is "bottom", expected "top"'
-    cells:
-        ref: "#5585"
-        reason: "it is printed where the whole bar would end"
-        fails:
-            - 'after the load: renders a: printed[2].at is [2,9], expected [2,5]'
-            - 'after the load: renders a: printed[2].side is "top", expected "bottom"'
-            - 'after the load: renders b: printed[1].at is [1,-8], expected [1,-5]'
-            - 'after the load: renders b: printed[1].side is "bottom", expected "top"'
 ```
 
 ### chart.spoken: a screen reader steps through a chart's marks, each by its name and its value
@@ -2301,13 +2072,6 @@ expect:
             legend: { entries: [{ label: a }] }
             spoken: [{ series: a, marks: ["1: 4"] }, { series: series 2, marks: ["1: 5"] }, { series: series 3, marks: ["1: 6"] }]
         l: { kind: chart, legend: null, spoken: [series 1] }
-expectedFailures:
-    cells:
-        ref: "#5612"
-        reason: "a label of only spaces is said as a space"
-        fails:
-            - 'after the load: renders b: spoken'
-            - 'after the load: renders l: spoken'
 ```
 
 ```yaml case
@@ -2326,16 +2090,9 @@ expect:
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "it is said, and there is no info"
+        reason: "no info"
         fails:
             - 'after the load: no info at "<chart name=\"c\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
-            - 'after the load: renders c: spoken is ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"], expected []'
-    cells:
-        ref: "#5585"
-        reason: "it is said, and there is no info"
-        fails:
-            - 'after the load: no info at "<chart name=\"c\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
-            - 'after the load: renders c: spoken is ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"], expected []'
 ```
 
 ```yaml case
@@ -2345,11 +2102,6 @@ expect:
     renders: { c: { kind: chart, spoken: ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"] } }
     diagnostics: [{ level: info, marks: '<chart name="c" type="box" yMin="0" yMax="50">44 55 58 60 62 65 66 70 72 96</chart>' }]
 expectedFailures:
-    cells:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<chart name'
     js:
         ref: "#5585"
         reason: "no info"
@@ -2402,12 +2154,6 @@ expectedFailures:
             - 'after the load: no error at "aspectRatio=\"0\""'
             - 'after the load: no error at "aspectRatio=\"-2\""'
             - 'after the load: no error at "aspectRatio=\"x\""'
-    cells:
-        ref: "#5582"
-        reason: "no error for a number that isn't positive"
-        fails:
-            - 'after the load: no error at "aspectRatio=\"0\""'
-            - 'after the load: no error at "aspectRatio=\"-2\""'
 ```
 
 ## Settings and the legend
@@ -2447,12 +2193,6 @@ expectedFailures:
         reason: "legendPosition is outsidebottom"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5250"
-        reason: "numValues is a property"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$c.numValues"'
 ```
 
 ```yaml case
@@ -2538,18 +2278,6 @@ expectedFailures:
             - 'after the load: no warning at "layout=\"stacked\""'
             - 'after the load: no warning at "xMin=\"-9\""'
             - 'after the load: no warning at "categories=\"A B\""'
-    cells:
-        ref: "#5583, #5089"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "layout=\"stacked\""'
-            - 'after the load: no warning at "xMin=\"-9\""'
-            - 'after the load: no warning at "categories=\"A B\""'
-            - 'after the load: no warning at "markers=\"false\""'
-            - 'after the load: no warning at "barWidth=\"0.5\""'
-            - 'after the load: no warning at "yMax=\"5\""'
-            - 'after the load: no warning at "bins=\"3\""'
-            - 'after the load: no warning at "closed=\"right\""'
 ```
 
 ### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is
@@ -2629,12 +2357,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: unexpected warning doenet-w0144 at "<chart name=\"c\" type=\"bar\"><series><label>a</label><math>x</math></series></chart>"'
-    cells:
-        ref: "#5250, #5584"
-        reason: "no warning, and showLegend is false for a pie and true for a series with nothing drawn"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -2666,18 +2388,6 @@ doenetML: |
 expect:
     renders: { c: { kind: chart, bars: [{ y: [0, 0] }, { y: [0, 0] }], legend: null } }
     showsOf: [{ name: p, shows: "false" }]
-expectedFailures:
-    js:
-        ref: "#5585"
-        reason: "a legend for a series with no values"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: renders c: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
-    cells:
-        ref: "#5585"
-        reason: "a legend for a series with no values"
-        fails:
-            - 'after the load: renders c: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
 ```
 
 ### chart.series-style: the series take consecutive style numbers from the chart's, unless one writes its own
@@ -2745,12 +2455,6 @@ expectedFailures:
             - 'after the load: no warning at "<number>-1</number>"'
             - 'after the load: no warning at "<math>1/0</math>"'
             - 'after the load: unexpected warning doenet-w0149 at "<chart name=\"n\" type=\"pie\"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>"'
-            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"n\" type=\"pie\"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>"'
-    cells:
-        ref: "#5581"
-        reason: "no warning at the negative value: it is at the chart, as in JS"
-        fails:
-            - 'after the load: no warning at "<number>-1</number>"'
             - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"n\" type=\"pie\"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>"'
 ```
 
@@ -2855,12 +2559,6 @@ expect:
 name: math in a title is drawn as text
 doenetML: <chart name="c" type="bar"><title>a <m>x^2</m></title>4</chart>
 expect: { renders: { c: { kind: chart, title: a x² } } }
-expectedFailures:
-    cells:
-        ref: "#5611"
-        reason: "the math is left out"
-        fails:
-            - 'after the load: renders c: title'
 ```
 
 ```yaml case
@@ -2943,11 +2641,6 @@ expectedFailures:
             - 'after the load: no warning at "<number>7</number>"'
             - 'after the load: no warning at "<number>8</number>"'
             - 'after the load: unexpected warning doenet-w0147 at "<chart name=\"c\" type=\"bar\"><series>4 9</series><number>7</number><number>8</number></chart>"'
-    cells:
-        ref: "#5250"
-        reason: "one warning, at the chart"
-        fails:
-            - 'after the load: no warning at "<number>8</number>"'
 ```
 
 ```yaml case

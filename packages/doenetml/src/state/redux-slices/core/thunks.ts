@@ -29,6 +29,7 @@ import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
     endLoadingHold,
     holdStateSaves,
+    noteReaderAction,
     receiveStateReport,
     releaseStateSaveHold,
     requestSolutionView,
@@ -43,6 +44,9 @@ export type Attempt = {
     docId?: string;
     attemptNumber?: number;
     requestedVariantIndex?: number;
+    /** The number the document's first division on a counter takes
+     * (`DoenetML`'s `initializeCounters`, #3996). */
+    initializeCounters?: Record<string, number>;
     initialState?: Record<string, any> | null;
     /** The host's locale and the catalogs to render the document's words
      * with (`DoenetML`'s `documentLocale` and `localeResources`); a
@@ -273,9 +277,23 @@ export const coreThunks = {
                 // it does.
                 if (restore === "restored") holdStateSaves(instance, "loading");
                 savedStateOutcome(dispatch, instance, flags, restore);
+                // While they are held, a report of a document another load
+                // has replaced is not this one's to hand over (#5943).
+                const receive = (
+                    report: ScoreAndStateReport,
+                    options?: { pending: boolean },
+                ) => {
+                    if (
+                        instance.stateSaveHold &&
+                        isStaleLoad(instance, generation)
+                    ) {
+                        return;
+                    }
+                    receiveStateReport(instance, withCid(report, cid), options);
+                };
                 await worker.setStateReporter(
                     Comlink.proxy((report: ScoreAndStateReport) =>
-                        receiveStateReport(instance, withCid(report, cid)),
+                        receive(report),
                     ),
                 );
                 // The cells worker has it (the prototype runs no other).
@@ -285,9 +303,7 @@ export const coreThunks = {
                     >
                 ).setPendingStateReporter?.(
                     Comlink.proxy((report: ScoreAndStateReport) =>
-                        receiveStateReport(instance, withCid(report, cid), {
-                            pending: true,
-                        }),
+                        receive(report, { pending: true }),
                     ),
                 );
                 await worker.setEventSender(
@@ -339,12 +355,6 @@ export const coreThunks = {
             let flatDast;
             try {
                 flatDast = await worker.returnDast();
-                if (instance.stateSaveHold?.reason === "loading") {
-                    const restore = await stateRestore(worker);
-                    if (isStaleLoad(instance, generation)) return;
-                    savedStateOutcome(dispatch, instance, flags, restore);
-                    endLoadingHold(instance);
-                }
             } catch (e) {
                 failLoad(dispatch, instance, generation, e);
                 if (!isStaleLoad(instance, generation)) {
@@ -356,7 +366,16 @@ export const coreThunks = {
             // (`lazy-renderers.ts`), so that each draws on the first frame
             // it is in. They arrive long before the worker answers.
             await lazyRenderersSettled();
+            // A saved state this core should read but could not restore
+            // (ADR 0148), known only now that the document is loaded. The
+            // reports are held already, for the load (`setFlags`), and stay so.
+            const restore = await stateRestore(worker);
             if (isStaleLoad(instance, generation)) return;
+            if (restore === "unrestorable") {
+                savedStateOutcome(dispatch, instance, flags, restore);
+            }
+            // Restored, or none to restore (#5943).
+            endLoadingHold(instance);
             dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
             await dispatch(
                 coreThunks._reportLoad({
@@ -450,6 +469,7 @@ export const coreThunks = {
                 // waiting on it takes the new document's values, and an
                 // answer that comes anyway is dropped, as a stale load's is.
                 const { overtaken, cancel } = whenLoadOvertaken(instance);
+                noteReaderAction(instance, action.actionName);
                 const updates = await Promise.race([
                     worker.dispatchAction(action),
                     overtaken.then(() => undefined),
@@ -554,13 +574,27 @@ export const coreThunks = {
                     );
                 });
             if (worker == null || documentId === undefined) return false;
+            const generation = instance.loadGeneration;
             try {
-                const updates = await worker.dispatchAction({
-                    component: "document",
-                    componentIdx: documentId,
-                    actionName: "submitAllAnswers",
-                    args: {},
-                });
+                // As an action's (`dispatchAction`): a load started meanwhile
+                // gives up on the answer, and the host is told so.
+                const { overtaken, cancel } = whenLoadOvertaken(instance);
+                noteReaderAction(instance, "submitAllAnswers");
+                const updates = await Promise.race([
+                    worker.dispatchAction({
+                        component: "document",
+                        componentIdx: documentId,
+                        actionName: "submitAllAnswers",
+                        args: {},
+                    }),
+                    overtaken.then(() => undefined),
+                ]).finally(cancel);
+                if (
+                    updates === undefined ||
+                    isStaleLoad(instance, generation)
+                ) {
+                    return false;
+                }
                 if (Object.keys(updates.payload).length > 0) {
                     dispatch(
                         _dastReducerActions.processElementUpdates(

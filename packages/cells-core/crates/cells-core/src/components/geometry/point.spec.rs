@@ -658,12 +658,13 @@ spec! {
     // LISTS-1.7 (CORE-REQUESTS row 12): a coordinate given a list, one
     // reference naming several values, is the blank, with a warning at
     // the reference; one item of it is a value (a number: a math list's
-    // entry is read as the number it is, #3818).
-    case "a coordinate given a list is the blank, with a warning" {
+    // entry is read as the number it is, #3818). In an attribute, which is
+    // then read as not written, it is 0 (VALUES-1.4, #3311).
+    case "a coordinate given a list is as not written, with an error" {
         doenet r#"<list name="l">1 2</list>
                   <graph decorative><point name="P" x="$l" y="3"/><point name="Q" x="$l[2]" y="3"/></graph>
                   <math name="px">$P.x</math><math name="qx">$Q.x</math>"#;
-        expect { "px.expr" = "＿", "P.y" = 3, "Q.x" = 2 }
+        expect { "P.x" = 0, "P.y" = 3, "Q.x" = 2 }
         diagnostics["doenet-w0203"]
     }
 
@@ -705,7 +706,8 @@ spec! {
     }
 
     // point.coordinates: coordinates are one value, a tuple, so a list is a
-    // blank, whatever its count; its items in brackets or in `xs`.
+    // blank, whatever its count, and a `coords` that is one as not written
+    // (LISTS-1.3, #3311); its items in brackets or in `xs`.
     case "a list in place of coordinates is a blank, with a warning; in xs, its items" {
         doenet r#"<list name="l">4 5</list><list name="m" type="math">a b 3</list><sequence name="s" to="4"/>
                   <mathInput name="n" prefill="4"><label>n</label></mathInput><sequence name="sn" to="$n"/><polygon name="pg" vertices="(1,1) (2,3) (4,5)"/>
@@ -714,7 +716,7 @@ spec! {
                   <point name="E" xs="$l"/><point name="F" xs="$l 7"/><point name="G" xs="$m"/><vector name="H" xs="$l"/><point name="I" xs="$F.xs"/>
                   <math name="t">($A, $B, $C, $D, $v)</math>"#;
         diagnostics["cells-parameter-may-empty", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
-        expect { "t.expr" = "(＿, ＿, ＿, ＿, ＿)", "A.numDimensions" = 1, "B.numDimensions" = 1, "v.numDimensions" = 1,
+        expect { "t.expr" = "(＿, (0, 0), ＿, ＿, ＿)", "A.numDimensions" = 1, "B.numDimensions" = 2, "v.numDimensions" = 1,
                  "E.coords" = (4, 5), "F.coords" = (4, 5, 7), "G.z" = 3, "H.displacement" = (4, 5), "I.coords" = (4, 5, 7) }
         request { "E.x" = 9 }
         expect { "E.coords" = (9, 5), "F.coords" = (9, 5, 7) }

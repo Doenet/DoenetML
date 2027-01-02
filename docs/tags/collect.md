@@ -507,12 +507,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "$l[$i]"'
-    cells:
-        ref: "#5039"
-        reason: "a collect leaves out a reference to a list's entry"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -732,15 +726,6 @@ expectedFailures:
         reason: "fixed written false unfixes it"
         fails:
             - "after the load: renders Q: movable is true, expected false"
-    cells:
-        ref: "#5311"
-        reason: "an attribute on an extend of an entry is refused"
-        fails:
-            - 'after the load: renders Q: it'
-            - 'after the load: renders D: it'
-            - 'unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$c[1]\" fixed=\"false\"><label>Q</label></point>"'
-            - 'unexpected error cells-unsupported at "<point name=\"D\" extend=\"$c[2]\" draggable=\"true\"/>"'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -758,13 +743,6 @@ doenetML: |
     <setup><section name="x"><math anchor="(4,4)">2</math><math name="k" anchor="(5,5)">1</math><text anchor="(1,3)">a</text></section></setup>
     <graph name="g"><sort name="s">$x.k 0</sort></graph><graph name="h"><collect componentType="text" from="$x"/></graph><setup><sort name="e" extend="$s"/></setup><graph name="i">$e</graph>
 expect: { renders: { "g/math[2]": { anchor: [5, 5] }, "h/text[1]": { anchor: [1, 3] }, "i/math[2]": { anchor: [5, 5] } } }
-expectedFailures:
-    cells:
-        ref: "#5799"
-        reason: "a sort's entry given by reference has no anchor of its source"
-        fails:
-            - 'after the load: renders g/math[2]: anchor is [0,0], expected [5,5]'
-            - 'after the load: renders i/math[2]: anchor is [0,0], expected [5,5]'
 ```
 
 ```yaml case
@@ -987,11 +965,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (setBoolean): no info at "<collect from=\"$c.g\" componentType=\"point\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<collect from=\"$c.g\" componentType=\"point\"/>"'
 ```
 
 ### collect.extend: an extend of what holds a collect holds a collect of the same source, with its attributes
@@ -1214,12 +1187,6 @@ expect:
     showsOf: [{ name: p, shows: "[]" }]
     diagnostics:
         - { level: warning, marks: '<collect componentType="math" from="$cc.S"/>' }
-expectedFailures:
-    cells:
-        ref: "#5295"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<collect componentType=\"math\" from=\"$cc.S\"/>"'
 ```
 
 ```yaml case
@@ -1238,12 +1205,6 @@ expectedFailures:
         reason: "the info is there only in the variant that doesn't pick that option"
         fails:
             - 'after the load (variant 2): no info at "<collect componentType=\"math\" from=\"$s.S\"/>"'
-    cells:
-        ref: "#5295"
-        reason: "an error at the reference"
-        fails:
-            - 'no info at "<collect componentType=\"math\" from=\"$s.S\"/>"'
-            - 'unexpected error doenet-e0093 at "$s.S"'
 ```
 
 ### collect.unknown-type: a `componentType` that names no tag is an error at it

@@ -200,7 +200,7 @@ impl Powers<'_> {
 
 /// The leaf of a symbol that is a cell leaf and a sign (`cellN0+`), and the
 /// sign: the engine reads a word and a trailing sign, which are all of a
-/// text, as one symbol (a letter grade, `A+`).
+/// text, as one symbol (`A+`).
 pub(crate) fn signed_leaf(name: &str) -> Option<(&str, char)> {
     let sign = name
         .chars()
@@ -210,22 +210,75 @@ pub(crate) fn signed_leaf(name: &str) -> Option<(&str, char)> {
     is_cell_leaf(leaf).then_some((leaf, sign))
 }
 
-/// `e` as read, but a reference and a trailing sign (`$n+`) a sum with a
-/// blank, as `x+$n+` is, not a symbol of the leaf's name: no reader is
-/// shown `cellN0+`.
-pub(crate) fn leaf_sign_apart(e: Expr) -> Expr {
-    let Expr::Sym(s) = &e else {
+/// `e`, read from `text`, but one term and a trailing sign (`1+`, `x-`,
+/// `$n+`), which are all of a text or of a bracket and which the engine
+/// reads as one symbol of that name, a sum with a blank, as `x+y+` is
+/// (`math.display-blanks`, #3490). The exponent or the subscript of a power
+/// keeps its symbol, an ion's charge (`Fe^(2+)`), and signs alone are the
+/// symbol they are. A text with no sign at the end of a part writes none,
+/// and `e` is not walked.
+pub(crate) fn signs_apart(e: Expr, text: &str) -> Expr {
+    let mut after_sign = false;
+    let mut ends = false;
+    for c in text.chars().filter(|c| !c.is_whitespace()) {
+        ends |= after_sign && !c.is_alphanumeric();
+        after_sign = is_sign(c);
+    }
+    if !(ends || after_sign) {
         return e;
+    }
+    sign_apart(&e)
+}
+
+/// The plus and minus signs the engine reads, dashes among them.
+fn is_sign(c: char) -> bool {
+    matches!(
+        c,
+        '+' | '-' | '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{ff0b}' | '\u{ff0d}'
+    )
+}
+
+fn sign_apart(e: &Expr) -> Expr {
+    let kept = |x: &Expr| match x {
+        Expr::Sym(_) => x.clone(),
+        _ => sign_apart(x),
     };
-    let name = s.name();
-    let Some((leaf, sign)) = signed_leaf(&name) else {
-        return e;
+    match e {
+        Expr::Sym(s) => signed_term(&s.name()).unwrap_or_else(|| e.clone()),
+        Expr::Pow(a, b) => Expr::Pow(Box::new(sign_apart(a)), Box::new(kept(b))),
+        Expr::Index(a, b) => Expr::Index(Box::new(sign_apart(a)), Box::new(kept(b))),
+        _ => super::parse_opts::with_parts(e, &sign_apart),
+    }
+}
+
+/// The sum a symbol of a term and signs after it (`1+`, `x--`) stands for:
+/// after the first sign, any others as the engine reads them after a longer
+/// term (`x^2++` is `x^2` plus the symbol `+`).
+fn signed_term(name: &str) -> Option<Expr> {
+    let term = name.trim_end_matches(['+', '-']);
+    let mut signs = name[term.len()..].chars();
+    let first = signs.next()?;
+    if term.is_empty() {
+        return None;
+    }
+    let rest = match signs.as_str() {
+        "" => Expr::Blank,
+        "-" if first == '+' => Expr::Neg(Box::new(Expr::Blank)),
+        more => Expr::sym(more),
     };
-    let blank = match sign {
-        '-' => Expr::Neg(Box::new(Expr::Blank)),
-        _ => Expr::Blank,
-    };
-    Expr::Add(vec![Expr::sym(leaf), blank])
+    let term = me::TextToAst::new(me::TextToAstOptions {
+        split_symbols: false,
+        ..super::engine::text_options()
+    })
+    .convert(term)
+    .unwrap_or_else(|_| Expr::sym(term));
+    Some(Expr::Add(vec![
+        term,
+        match first {
+            '-' => Expr::Neg(Box::new(rest)),
+            _ => rest,
+        },
+    ]))
 }
 
 /// `cellN<i>` or `cellM<i>`: a cell leaf as the core spells it.

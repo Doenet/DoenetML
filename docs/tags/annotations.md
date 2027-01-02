@@ -89,11 +89,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<annotation text=\"second\"/>"'
-    cells:
-        ref: "#5643"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<annotation text=\"second\"/>"'
 ```
 
 ```yaml case
@@ -195,14 +190,6 @@ expectedFailures:
             - 'after the load: no error at "<annotation/>"'
             - 'after the load: unexpected warning doenet-w0099 at "$P"'
             - 'after the load: unexpected warning doenet-w0099 at "<graph name=\"g\" renderer=\"prefigure\">\n    <point name=\"P\">(1,2)</point>\n    <annotations><annotation text=\"all\"><annotation ref=\"$P\"/><annotation/></annotation></annotations>\n</graph>"'
-    cells:
-        ref: "#5643"
-        reason: "warnings"
-        fails:
-            - 'after the load: no error at "<annotation ref=\"$P\"/>"'
-            - 'after the load: no error at "<annotation/>"'
-            - 'after the load: unexpected warning doenet-w0099 at "<annotation ref=\"$P\"/>"'
-            - 'after the load: unexpected warning doenet-w0099 at "<annotation/>"'
 ```
 
 ```yaml case
@@ -230,12 +217,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "text=\"$t\""'
             - 'after the load: unexpected warning doenet-w0099 at "<graph name=\"g\" renderer=\"prefigure\"><annotations><annotation text=\"$t\"/></annotations></graph>"'
-            - 'after step 1 (typeText): no info at "text=\"$t\""'
-    cells:
-        ref: "#5643"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "text=\"$t\""'
             - 'after step 1 (typeText): no info at "text=\"$t\""'
 ```
 
@@ -290,17 +271,6 @@ expect:
             kind: prefigure
             draws: [{ kind: vector }, { kind: angle }, { kind: regionBetweenCurves }]
             spoken: { parts: [{ about: 1 }, { about: 2 }, { about: 3 }] }
-expectedFailures:
-    js:
-        ref: "#5667"
-        reason: "the annotation of the angle names nothing in the drawing"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: an annotation of angle_1, which isn''t drawn'
-    cells:
-        ref: "#5667"
-        reason: "the annotation of the angle names nothing in the drawing"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: an annotation of angle_1, which isn''t drawn'
 ```
 
 ```yaml case
@@ -351,16 +321,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0097 at "$O"'
             - 'after the load: unexpected warning doenet-w0097 at "$h"'
             - 'after the load: unexpected warning doenet-w0098 at "$ti"'
-    cells:
-        ref: "#5643"
-        reason: "warnings at the annotations, none for an input, and the annotations aren't read"
-        fails:
-            - 'after the load: renders g: spoken.parts: 1 said (["d"]), expected 4'
-            - 'after the load: no error at "ref=\"$O\""'
-            - 'after the load: no error at "ref=\"$h\""'
-            - 'after the load: no error at "ref=\"$ti\""'
-            - 'after the load: unexpected warning doenet-w0097 at "<annotation ref=\"$O\" text=\"a\"/>"'
-            - 'after the load: unexpected warning doenet-w0097 at "<annotation ref=\"$h\" text=\"b\"/>"'
 ```
 
 ```yaml case
@@ -389,15 +349,6 @@ expectedFailures:
             - 'after the load: no error at "ref=\"$P $Q\""'
             - 'after the load: unexpected warning doenet-w0077 at "ref=\"hello\""'
             - 'after the load: unexpected warning doenet-w0096 at "$P"'
-    cells:
-        ref: "#5643"
-        reason: "warnings, and with two references it is about the first"
-        fails:
-            - 'after the load: renders g: spoken.parts[2].about is 1, expected null'
-            - 'after the load: no error at "ref=\"hello\""'
-            - 'after the load: no error at "ref=\"$P $Q\""'
-            - 'after the load: unexpected warning doenet-w0077 at "ref=\"hello\""'
-            - 'after the load: unexpected warning doenet-w0096 at "<annotation ref=\"$P $Q\" text=\"b\"/>"'
 ```
 
 ```yaml case
@@ -483,11 +434,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<annotations><annotation text=\"a\"/></annotations>"'
             - 'after the load: unexpected info doenet-i0019 at "<graph name=\"g\"><annotations><annotation text=\"a\"/></annotations></graph>"'
-    cells:
-        ref: "#5643"
-        reason: "nothing"
-        fails:
-            - 'after the load: no warning at "<annotations><annotation text=\"a\"/></annotations>"'
 ```
 
 ## Open items

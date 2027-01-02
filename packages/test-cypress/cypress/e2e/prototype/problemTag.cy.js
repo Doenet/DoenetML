@@ -10,7 +10,7 @@
  * The list numbering and alignment cases run as written, with the
  * original's helpers. The variant's fruit, which the original read from
  * state variables, is read from the prompts the page writes; a reload keeps
- * the state in the local store (`allowLocalState`). The cells core doesn't
+ * the state in the page, as a host does (`hostKeepsState`). The cells core doesn't
  * give the document its automatic name (`$_document1`), so that case names
  * the document, `<document name="doc">`, to read its credit.
  */
@@ -23,7 +23,7 @@ import {
     verifyListItemNumbersAlign,
     verifySectionNumberSharesRowWith,
 } from "../utils/listItemNumberAlignment";
-import { knownFailure, loadPrototype, setRunnerFlag } from "./prototype";
+import { loadPrototype, setRunnerFlag } from "./prototype";
 
 function shows(selector, kind) {
     cy.get(selector).should("have.class", `check-work-${kind}`);
@@ -264,38 +264,33 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         shows("#theProblem_button", "correct");
     });
 
-    knownFailure(
-        "#3973",
-        "pressing a checked section's button again uses an attempt",
-        "pressing a section's checked button again submits nothing more",
-        () => {
-            loadPrototype(`
+    it("pressing a section's checked button again submits nothing more", () => {
+        loadPrototype(`
         <problem sectionWideCheckWork maxNumAttempts="2" name="theProblem">
         <p>2x: <answer name="twox">2x</answer></p>
         <p>3x: <answer name="threex">3x</answer></p>
       </problem>
     `);
 
-            const button = "#theProblem_button";
-            cy.get(twox).type("y{enter}", { force: true });
-            cy.get("#threex textarea").type("y{enter}", { force: true });
-            cy.get(button).click();
-            shows(button, "incorrect");
-            cy.get("[data-test=attempts-remaining]").should(
-                "contain.text",
-                "1 attempt remaining",
-            );
+        const button = "#theProblem_button";
+        cy.get(twox).type("y{enter}", { force: true });
+        cy.get("#threex textarea").type("y{enter}", { force: true });
+        cy.get(button).click();
+        shows(button, "incorrect");
+        cy.get("[data-test=attempts-remaining]").should(
+            "contain.text",
+            "1 attempt remaining",
+        );
 
-            cy.get(button).click();
-            cy.wait(500);
-            shows(button, "incorrect");
-            cy.get("[data-test=attempts-remaining]").should(
-                "contain.text",
-                "1 attempt remaining",
-            );
-            cy.get(button).should("not.be.disabled");
-        },
-    );
+        cy.get(button).click();
+        cy.wait(500);
+        shows(button, "incorrect");
+        cy.get("[data-test=attempts-remaining]").should(
+            "contain.text",
+            "1 attempt remaining",
+        );
+        cy.get(button).should("not.be.disabled");
+    });
 
     it("section wide check work shows the attempts remaining", () => {
         loadPrototype(`
@@ -640,7 +635,7 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
     <p>Credit achieved: <number extend="$doc.creditAchieved" name="ca" /></p>
     </document>`;
 
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
 
         cy.window().then(async (win) => {
             win.postMessage(

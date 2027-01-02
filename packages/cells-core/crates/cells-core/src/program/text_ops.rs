@@ -233,15 +233,17 @@ pub fn list_items(text: &str) -> Vec<String> {
 pub struct ReplaceOpts {
     /// Only where its case matches (`matchCase`); else regardless of case.
     pub match_case: bool,
-    /// Only as a whole word (`matchWholeWord`, `\b` on each side).
+    /// Only as a whole word (`matchWholeWord`).
     pub whole_word: bool,
     /// The replacement in the case of what it replaces (`preserveCase`).
     pub preserve_case: bool,
 }
 
-/// A word character as JavaScript's `\b` reads one: `[A-Za-z0-9_]`.
+/// A character of a word (substitute.whole-word): a letter of any script,
+/// with an accent of its own or one written after it, a digit or `_`
+/// (#5371).
 fn word_char(c: Option<char>) -> bool {
-    c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+    c.is_some_and(|c| c.is_alphanumeric() || c == '_' || matches!(c, '\u{300}'..='\u{36f}'))
 }
 
 /// Whether `a` and `b` are the same character, regardless of case unless
@@ -253,10 +255,9 @@ fn same(a: char, b: char, match_case: bool) -> bool {
 /// `text` with every match of `pattern` (literal text) replaced by
 /// `replacement`, as `Substitute.js` replaces with a global regular
 /// expression of the escaped match: regardless of case unless
-/// `match_case`, a word boundary on each side for `whole_word`, and with
-/// `preserve_case` the replacement in the case of what it replaces;
-/// otherwise the replacement's `$&`, `` $` ``, `$'` and `$$` read as
-/// JavaScript reads them.
+/// `match_case`, the edge of a word on each side for `whole_word`, and with
+/// `preserve_case` the replacement in the case of what it replaces. A `$`
+/// in the replacement is itself (substitute.text, #5370).
 pub fn replace(text: &str, pattern: &str, replacement: &str, opts: ReplaceOpts) -> String {
     let chars: Vec<char> = text.chars().collect();
     let pat: Vec<char> = pattern.chars().collect();
@@ -277,13 +278,11 @@ pub fn replace(text: &str, pattern: &str, replacement: &str, opts: ReplaceOpts) 
     let mut i = 0;
     while i <= chars.len() {
         if matches_at(i) {
-            let found: String = chars[i..i + pat.len()].iter().collect();
             if opts.preserve_case {
+                let found: String = chars[i..i + pat.len()].iter().collect();
                 out.push_str(&preserved(&found, replacement));
             } else {
-                let before: String = chars[..i].iter().collect();
-                let after: String = chars[i + pat.len()..].iter().collect();
-                out.push_str(&expanded(replacement, &found, &before, &after));
+                out.push_str(replacement);
             }
             if pat.is_empty() {
                 // An empty match moves on one character, as JavaScript's.
@@ -354,31 +353,6 @@ pub fn unreplace(
         ..opts
     };
     Some(replace(desired, &made, pattern, back))
-}
-
-/// The replacement string's patterns for one match, as JavaScript's
-/// `replace` reads them; `$` before anything else stays.
-fn expanded(replacement: &str, found: &str, before: &str, after: &str) -> String {
-    let mut out = String::new();
-    let mut chars = replacement.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '$' {
-            out.push(c);
-            continue;
-        }
-        match chars.peek() {
-            Some('$') => out.push('$'),
-            Some('&') => out.push_str(found),
-            Some('`') => out.push_str(before),
-            Some('\'') => out.push_str(after),
-            _ => {
-                out.push('$');
-                continue;
-            }
-        }
-        chars.next();
-    }
-    out
 }
 
 /// `replacement` in the case of `found`, as `Substitute.js`'s
@@ -574,7 +548,23 @@ mod tests {
             "a dog concat"
         );
         assert_eq!(replace("ab", "", "-", o(false, false, false)), "-a-b-");
-        assert_eq!(replace("ab", "a", "[$&]", o(false, false, false)), "[a]b");
+        // A `$` is itself, there and back (#5370).
+        assert_eq!(replace("ab", "a", "[$&]", o(false, false, false)), "[$&]b");
+        let dollars = o(false, false, false);
+        assert_eq!(
+            unreplace("axb", "a$$b", "x", "$$", dollars).as_deref(),
+            Some("axb")
+        );
+        assert_eq!(
+            unreplace("a$$b", "axb", "$$", "x", dollars).as_deref(),
+            Some("a$$b")
+        );
+        // An accented letter is a letter (#5371).
+        for cafe in ["café", "cafe\u{301}"] {
+            let (word, text) = (o(false, true, false), format!("{cafe} caf cafe"));
+            assert_eq!(replace(&text, "caf", "Z", word), format!("{cafe} Z cafe"));
+            assert_eq!(replace(&text, "cafe", "Z", word), format!("{cafe} caf Z"));
+        }
     }
 }
 
@@ -633,6 +623,21 @@ pub(crate) fn group_leading_number(text: &str, samples: &str) -> String {
         None => grouped.push_str(rest),
     }
     grouped
+}
+
+/// Which of `texts` an item of `text`, split at its commas, names, letter
+/// case and the spaces around each ignored, by index: the choices a text
+/// names in a choice input of several (choiceInput.bind).
+pub(crate) fn items_named(text: &str, texts: &[&str]) -> Vec<usize> {
+    let plain = |s: &str| s.trim().to_lowercase();
+    let items: Vec<String> = text.split(',').map(plain).collect();
+    (texts.iter().enumerate())
+        .filter(|(_, t)| {
+            let t = plain(t);
+            !t.is_empty() && items.contains(&t)
+        })
+        .map(|(i, _)| i)
+        .collect()
 }
 
 #[cfg(test)]

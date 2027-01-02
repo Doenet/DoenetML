@@ -41,7 +41,7 @@ component! {
     /// of `1, 4`), a capped list as long as its operands whose live
     /// length is `numComponents`. A request cannot change a count.
     tags: ["tally"],
-    flags: [copyable],
+    flags: [copyable, joins_references],
     default_prop: numbers,
     props {
         // How many categories: the live length.
@@ -187,6 +187,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ListEntry::Math(_) => None,
         })
         .collect();
+    // The items a reader decides, each with every text it can hold where
+    // the DoenetML shows them.
+    let changing: Vec<Option<Vec<String>>> = if super::reader_decides_items(ctx, &entries) {
+        entries
+            .iter()
+            .filter_map(|e| match e {
+                ListEntry::Ref(p) if ctx.entry_written(e).is_none() => {
+                    Some(ctx.texts_a_reader_gives(*p))
+                }
+                _ => None,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut ops = operands_of(ctx, entries, pieces)?;
     // Its operands have one type, decided at load (LISTS-2.5); a written
     // `type` types every one of them.
@@ -209,6 +224,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return plan_distinct(ctx, ops, mode, &live);
     }
     let cats = ctx.list_entries(attrs.categories, f64::INFINITY)?;
+    // A label is no number or math to count (REFERENCES-2.2, #4976).
+    if mode != Mode::Text {
+        for cat in &cats {
+            if let ListEntry::Ref(p) = *cat {
+                ctx.blank_label(p);
+            }
+        }
+    }
     // A category read as math that doesn't parse is a blank, with an error
     // at the attribute, as at any attribute (VALUES-1.2, #4616): once.
     if mode == Mode::Math {
@@ -330,6 +353,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.warn(
             REPEATED,
             "`categories` names the same category more than once. Each count reports the values equal to its own category, so the repeated ones all report the same number.",
+        );
+    }
+    // What a reader could make a second of one category, or no category's
+    // (DIAGNOSTICS-2.9, #5180, #4180).
+    if !repeated && k > 1 && ctx.attr_reads_an_input("categories") {
+        ctx.info_at_attribute(
+            None,
+            "cells-tally-category-may-repeat",
+            "`categories` is read from what a reader enters. While it names a category twice, each of its places has the same count.",
+            &[],
+        );
+    }
+    let counted = |text: &String| {
+        written.iter().any(|w| match w {
+            Some(Some(Written::Number(v))) => real_number(text) == Some(*v),
+            Some(Some(Written::Text(t))) => t == text.trim(),
+            _ => false,
+        })
+    };
+    if changing
+        .iter()
+        .any(|texts| !texts.as_ref().is_some_and(|t| t.iter().all(counted)))
+    {
+        ctx.info_at_attribute(
+            None,
+            "cells-tally-item-may-be-uncounted",
+            "What this `<tally>` counts is read from what a reader enters. While an item equals no category, it isn't counted.",
+            &[],
         );
     }
     // An item equal to no category isn't counted: an info, where the

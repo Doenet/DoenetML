@@ -49,6 +49,19 @@ pub(crate) fn substitute(
     engine.store(e)
 }
 
+/// Whether the symbol `name` is in `e`, whose subscripts are part of its
+/// symbols' names: as a variable, or as the name of a function, which a
+/// substitution replaces too (substitute.change, #5372).
+fn holds_symbol(e: &Expr, name: &str) -> bool {
+    match e {
+        Expr::Sym(s) => s.name() == name,
+        Expr::Apply(head, args) => {
+            holds_symbol(head, name) || args.iter().any(|x| holds_symbol(x, name))
+        }
+        _ => e.children().into_iter().any(|x| holds_symbol(x, name)),
+    }
+}
+
 /// What a `<substitute>`'s math is written for its value to be `desired`:
 /// `desired` with the replacement made the match again, as the current
 /// core's inverse, when both are symbols, the replacement is no symbol of
@@ -62,12 +75,11 @@ pub(crate) fn unsubstitute(
 ) -> Option<Handle> {
     let m = flat_symbol(engine.expr(matched))?;
     let r = flat_symbol(engine.expr(replacement))?;
-    let variables = |e: &Expr| me::variables(&me::subscripts_to_strings(e));
-    if variables(engine.expr(original)).contains(&r) {
+    if holds_symbol(&me::subscripts_to_strings(engine.expr(original)), &r) {
         return None;
     }
     let flat = me::subscripts_to_strings(engine.expr(desired));
-    if me::variables(&flat).contains(&m) {
+    if holds_symbol(&flat, &m) {
         return None;
     }
     let subs = HashMap::from([(r, Expr::sym(&m))]);
@@ -78,17 +90,16 @@ pub(crate) fn unsubstitute(
 /// A set's distinct entries, in order, as a list (two the same as written,
 /// up to reordering, as the current core's `equalsViaSyntax`); anything
 /// else as it is.
-/// `h`'s entries as a list: a tuple's or a vector's, a list itself, and
-/// anything else a list of it (a math input's `list`, #2996).
+/// `h`'s entries as a list: those of it read as a vector
+/// ([`engine::vector_entries`](crate::sym::engine::vector_entries)), a list
+/// itself (a math input's `list`, #2996).
 pub(crate) fn entries_list(engine: &mut Engine, h: Handle) -> Handle {
-    let e = match engine.expr(h) {
-        Expr::Seq(SeqKind::List, _) => return h,
-        Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, xs) => {
-            Expr::Seq(SeqKind::List, xs.clone())
-        }
-        other => Expr::Seq(SeqKind::List, vec![other.clone()]),
-    };
-    engine.store(e)
+    let e = engine.expr(h);
+    if matches!(e, Expr::Seq(SeqKind::List, _)) {
+        return h;
+    }
+    let xs = crate::sym::engine::vector_entries(e);
+    engine.store(Expr::Seq(SeqKind::List, xs))
 }
 
 /// Entry `k` (from 1) of each entry of the list `h` holds, as a list (a
@@ -112,9 +123,10 @@ pub(crate) fn column(engine: &mut Engine, h: Handle, k: usize) -> Handle {
 }
 
 /// `h` with its entries those of list `d`, its inverse of [`entries_list`]
-/// (#2987): a list `d` itself, a tuple's or a vector's the same kind of
-/// `d`'s entries, as many, and anything else `d`'s one entry. None for a
-/// `d` that is no list or another count of entries.
+/// (#2987): a list `d` itself, a tuple, a vector, one transposed or a matrix
+/// of one row or column the same kind of `d`'s entries, as many, and
+/// anything else `d`'s one entry. None for a `d` that is no list or another
+/// count of entries.
 pub(crate) fn with_entries_list(engine: &mut Engine, h: Handle, d: Handle) -> Option<Handle> {
     let items = match engine.expr(d) {
         Expr::Seq(SeqKind::List, xs) => xs.clone(),
@@ -122,12 +134,9 @@ pub(crate) fn with_entries_list(engine: &mut Engine, h: Handle, d: Handle) -> Op
     };
     let e = match engine.expr(h) {
         Expr::Seq(SeqKind::List, _) => Expr::Seq(SeqKind::List, items),
-        Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), xs)
-            if xs.len() == items.len() =>
-        {
-            Expr::Seq(*kind, items)
+        e if crate::sym::engine::vector_entries(e).len() > 1 || items.len() > 1 => {
+            crate::sym::engine::with_vector_entries(e, items)?
         }
-        Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, _) => return None,
         _ => match <[Expr; 1]>::try_from(items) {
             Ok([x]) => x,
             Err(_) => return None,

@@ -19,6 +19,11 @@ the selection action of an input that selects one: cells 28 · essential 5 · co
 selectMultiple with a selectedIndex is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 choices written inside an extend are an error: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
 shuffleOrder on an extend is an error: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
+an extend that writes settings shares its source's selection: cells 39 · essential 5 · constant 28 · instrs 6 · components 8
+an extend with a computed setting has it, and its source's selection: cells 73 · essential 5 · constant 34 · instrs 34 · components 13
+an extend with a computed setting directly in a repeat is refused: cells 28 · essential 5 · constant 17 · instrs 6 · components 9
+an extend that writes its source's selectMultiple again is its source: cells 42 · essential 11 · constant 24 · instrs 4 · components 7
+an extend that changes selectMultiple is refused: cells 45 · essential 13 · constant 21 · instrs 9 · components 10
 an extend writing a label is no error: cells 31 · essential 5 · constant 20 · instrs 6 · components 6
 a choice is submitted once its answer submits it: cells 50 · essential 10 · constant 21 · instrs 18 · components 6
 a choice of an input selecting several is submitted as chosen at its answer's submission (#3755): cells 78 · essential 19 · constant 28 · instrs 27 · components 6

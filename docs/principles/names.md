@@ -193,21 +193,6 @@ expect:
         - { level: error, marks: '<mathlist/>', quotes: ['`<list type="math">`'] }
         - { level: error, marks: '<PointList/>', quotes: ['`<list type="point">`'] }
         - { level: error, marks: '<numberlist extend="$l"/>', quotes: ["`<list>`"] }
-expectedFailures:
-    cells:
-        ref: "#5343"
-        reason: "the errors suggest no name"
-        fails:
-            - 'after the load: no error at "<Math name=\"a\" copy=\"$m\"/>"'
-            - 'after the load: no error at "<maTh copyWithState=\"$m\"/>"'
-            - 'after the load: no error at "<mathlist/>"'
-            - 'after the load: no error at "<PointList/>"'
-            - 'after the load: no error at "<numberlist extend=\"$l\"/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<Math name=\"a\" copy=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<maTh copyWithState=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<mathlist/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<PointList/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<numberlist extend=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -231,12 +216,6 @@ expect:
         - { level: error, marks: '<foo extend="$m"/>', quotes: ["`<foo>`"] }
         - { level: error, marks: '<foo copy="$m"/>', quotes: ["`<foo>`"] }
         - { level: error, marks: '<foo Extend="$m"/>', quotes: ["`<foo>`"] }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "a warning at `Extend`, beside the unknown tag's error"
-        fails:
-            - 'after the load: unexpected warning doenet-w0197 at "Extend=\"$m\""'
 ```
 
 ```yaml case
@@ -325,14 +304,6 @@ expectedFailures:
             - 'after the load: no error at "$P.X"'
             - 'after the load: unexpected error doenet-e0106 at "<math extend=\"$P.X\"/>"'
             - 'after the load: unexpected warning doenet-w0104 at "$r.numitems"'
-    cells:
-        ref: "#5343"
-        reason: "the errors suggest no name"
-        fails:
-            - 'after the load: no error at "$P.X"'
-            - 'after the load: no error at "$g.Fixed"'
-            - 'after the load: unexpected error doenet-e0106 at "$P.X"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.Fixed"'
 ```
 
 ```yaml case
@@ -369,13 +340,6 @@ expect:
         - { level: warning, marks: 'componentType="Math"', quotes: ['componentType="math"'] }
         - { level: warning, marks: 'DisplayDigits="2"', quotes: ["`displayDigits`"] }
         - { level: warning, marks: 'Hide', quotes: ["`hide`"] }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "applied, with no warning"
-        fails:
-            - 'after the load: no warning at "DisplayDigits=\"2\""'
-            - 'after the load: no warning at "Hide"'
 ```
 
 ```yaml case
@@ -392,13 +356,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#5344"
-        reason: "the bounds are applied with no warning, and the label isn't read"
+        reason: "the bounds and the label are applied with no warning"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no warning at "xmin=\"-3\""'
             - 'after the load: no warning at "XMAX=\"7\""'
             - 'after the load: no warning at "xlabel=\"t\""'
-            - 'after the load: unexpected error doenet-e0106 at "$s.xLabel"'
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase
@@ -503,32 +465,20 @@ expect:
 expectedFailures:
     cells:
         ref: "#5343, #5344"
-        reason: "the errors suggest no name, and three of the spellings are read"
+        reason: "five of the errors suggest no name, and three of the spellings are read"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$rp.circumradius"'
             - 'after the load: no error at "$rp.inradius"'
-            - 'after the load: no error at "$pb.xoffset"'
-            - 'after the load: no error at "$a.ythreshold"'
-            - 'after the load: no error at "$r.valign"'
-            - 'after the load: no error at "$ce.halign"'
             - 'after the load: no error at "$s.valigns"'
             - 'after the load: no error at "$s.valign2"'
             - 'after the load: no error at "$f.xscale"'
-            - 'after the load: no error at "$l.xintercept"'
             - 'after the load: no error at "$l.coeffvar1"'
-            - 'after the load: no error at "$o.righthandside"'
             - 'after the load: no error at "$o.righthandside1"'
             - 'after the load: no error at "$o.RHS1"'
-            - 'after the load: unexpected error doenet-e0106 at "$pb.xoffset"'
-            - 'after the load: unexpected error doenet-e0106 at "$a.ythreshold"'
-            - 'after the load: unexpected error doenet-e0106 at "$r.valign"'
-            - 'after the load: unexpected error doenet-e0106 at "$ce.halign"'
             - 'after the load: unexpected error doenet-e0106 at "$s.valigns"'
             - 'after the load: unexpected error doenet-e0106 at "$s.valign2"'
             - 'after the load: unexpected error doenet-e0106 at "$f.xscale"'
-            - 'after the load: unexpected error doenet-e0106 at "$l.xintercept"'
-            - 'after the load: unexpected error doenet-e0106 at "$o.righthandside"'
             - 'after the load: unexpected error doenet-e0106 at "$o.righthandside1"'
             - 'after the load: unexpected error doenet-e0106 at "$o.RHS1"'
 ```
@@ -695,14 +645,6 @@ doenetML: |
     <section name="b" copy="$S" hide="$b.h"><boolean name="h">true</boolean> C</section>
     <section name="b" copy="$S" hide="$b.h"><boolean name="h">false</boolean> D</section>
 expect: { shows: "o false B o false D" }
-expectedFailures:
-    cells:
-        ref: "#4914"
-        reason: "the name is ambiguous there, an error at each, and nothing is hidden"
-        fails:
-            - 'after the load: shows'
-            - "after the load: unexpected error doenet-e0105 at \"$a.h\""
-            - "after the load: unexpected error doenet-e0105 at \"$b.h\""
 ```
 
 ```yaml case
@@ -3670,11 +3612,6 @@ expectedFailures:
             - 'no error at "$viaBoolean"'
             - 'no error at "$viaNumber"'
             - 'unexpected warning doenet-w0203 at "$viaBoolean"'
-    cells:
-        ref: "#3311"
-        reason: "a warning for the boolean, with no error box, and nothing for the number"
-        fails:
-            - 'no error at "$viaNumber"'
 ```
 
 ```yaml case
@@ -4021,16 +3958,6 @@ expectedFailures:
         reason: "the info is given once per document: the second select has none"
         fails:
             - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
-    cells:
-        ref: "#5805"
-        reason: "a selectWeight by reference is an error at the select, which selects nothing"
-        fails:
-            - "p shows"
-            - "q shows"
-            - 'no info at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
-            - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
-            - 'unexpected error cells-banned at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
-            - 'unexpected error cells-banned at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
 ```
 
 ```yaml case
@@ -5759,12 +5686,6 @@ doenetML: |
 expect:
     showsOf: [{ name: end, shows: end }]
     diagnostics: [{ level: error, marks: $m }, { level: error, marks: $b }, { level: error, marks: "$l[1]" }]
-expectedFailures:
-    cells:
-        ref: "#3010, #3535"
-        reason: "simplify from a reference is refused, and symbolicEquality isn't read"
-        fails:
-            - 'after the load: no error at "$b"'
 ```
 
 ```yaml case
@@ -5798,11 +5719,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "$r"'
             - 'unexpected error doenet-e0005 at "<point name=\"d\" extend=\"$c\"/>"'
             - 'unexpected error doenet-e0005 at "<line extend=\"$l\"/>"'
-    cells:
-        ref: "#5187"
-        reason: "the text of a paragraph that shows a line isn't known in a label"
-        fails:
-            - 'unexpected warning cells-unsupported at "<p name=\"r\"><line extend=\"$l\"/></p>"'
 ```
 
 ```yaml case
@@ -5856,18 +5772,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "$m"'
             - 'unexpected error doenet-e0005 at "$n2"'
             - 'unexpected error doenet-e0005 at "$l"'
-    cells:
-        ref: "#3311, #5187"
-        reason: "a warning, with no error box; a line in a label is a blank with a warning, not its equation"
-        fails:
-            - "after the load: renders l: label"
-            - "after the load: renders m: label"
-            - "after the load: renders n: label"
-            - "after the load: renders c: label"
-            - "after the load: renders d: label"
-            - 'after the load: unexpected error doenet-w0203 at "$n2"'
-            - 'after the load: unexpected error doenet-e0005 at "$l"'
-            - 'after the load: unexpected error doenet-e0005 at "$m"'
 ```
 
 ```yaml case
@@ -6227,16 +6131,6 @@ doenetML: |
 expect: { renders: { a: { label: "\\(\\left( 1, 2 \\right)\\), \\(\\left( 0, 0 \\right)\\)" }, b: { label: "\\(\\left( 0, 0 \\right)\\), \\(\\left( 3, 4 \\right)\\)" }, c: { label: "\\(\\left( 0, 0 \\right)\\), \\(\\left( 5, 6 \\right)\\)" }, d: { label: "\\(\\left( 0, 0 \\right)\\), \\(\\left( 7, 8 \\right)\\)" } } }
 steps:
     - { do: drag, name: a, to: [9, 9], expect: { renders: { a: { label: "\\(\\left( 9, 9 \\right)\\), \\(\\left( 0, 0 \\right)\\)" } } } }
-expectedFailures:
-    cells:
-        ref: "#5512"
-        reason: "the points in the label are plain text"
-        fails:
-            - 'after the load: renders a: label'
-            - 'after the load: renders b: label'
-            - 'after the load: renders c: label'
-            - 'after the load: renders d: label'
-            - 'after step 1 (drag): renders a: label'
 ```
 
 ```yaml case
@@ -6276,18 +6170,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "<point extend=\"$b\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"d\" from=\"$h2\" componentType=\"point\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"f\" from=\"$i2\" componentType=\"point\"/>"'
-    cells:
-        ref: "#5512"
-        reason: "a type warning at the collect, and the points in the label are plain text"
-        fails:
-            - "after the load: renders a: label"
-            - "after the load: renders b: label"
-            - "after the load: renders e: label"
-            - "after the load: renders k: label"
-            - 'after the load: unexpected error doenet-w0203 at "$c"'
-            - 'after the load: unexpected error doenet-w0203 at "$d"'
-            - 'after the load: unexpected error doenet-w0203 at "$f"'
-            - 'after the load: unexpected error doenet-w0203 at "$m"'
 ```
 
 ```yaml case
@@ -6376,21 +6258,6 @@ expect:
     showsOf: [{ name: p, shows: "E(1, 2)|F(3, 4)" }, { name: q, shows: "H(5, 6)|I (7, 8)" }, { name: end, shows: end }]
     renders: { b: { label: "F(3, 4)" }, d: { label: "H(5, 6)" }, k: { label: "I (7, 8)" } }
     diagnostics: [{ level: error, marks: $v }, { level: error, marks: $g }]
-expectedFailures:
-    cells:
-        ref: "#5515"
-        reason: "a reference to an em in a text is a type warning and a blank"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders b: label"
-            - "after the load: q shows"
-            - "after the load: renders d: label"
-            - "after the load: renders k: label"
-            - 'no error at "$v"'
-            - 'after the load: unexpected error doenet-w0203 at "$e"'
-            - 'after the load: unexpected error doenet-w0203 at "$f"'
-            - 'after the load: unexpected error doenet-w0203 at "$h"'
-            - 'after the load: unexpected error doenet-w0203 at "$i"'
 ```
 
 ```yaml case

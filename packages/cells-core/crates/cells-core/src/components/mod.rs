@@ -117,7 +117,7 @@ impl SentIfGiven {
 /// entry is written as coordinates; none for one left the missing value.
 /// Its label is none, as a point's with none written: an entry of a list
 /// has no label (LISTS-1.4, #2984).
-pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 6] = [
+pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 7] = [
     ("draggable", Some(1.0)),
     ("fixed", Some(0.0)),
     ("fixLocation", Some(0.0)),
@@ -125,6 +125,8 @@ pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 6] = [
     ("labelPosition", None),
     // Drawn open: an endpoint's that gives the entry (#5308).
     ("open", Some(0.0)),
+    // The point's own constraints; a list's are `EntryOf::Constrained`.
+    ("constraintUsed", Some(0.0)),
 ];
 
 /// Presentation attributes a renderer reads and the core does not, accepted
@@ -1248,6 +1250,34 @@ impl ComponentType {
         }
     }
 
+    /// Whether the prop at `sel`, or with `entry` an entry of it, may be
+    /// held as a number and is a math to an author: a point's coordinate
+    /// (`$P.x`, `$C.center.x`) or the list of them (`$P.xs`), an entry of a
+    /// math (`$m[2]`), or a measure made of coordinates
+    /// ([`types::MEASURES_AS_MATH`]).
+    pub fn math_held_as_number(self, sel: PropSel, entry: bool) -> bool {
+        let at = match sel {
+            PropSel::At(at) => at,
+            PropSel::Parts { list, .. } => return list,
+            _ => return false,
+        };
+        if matches!(at, PropAt::Coord(..)) {
+            return true;
+        }
+        let name = self.sel_name(sel);
+        match self.prop_type(&name) {
+            Some(PropType::ListOf(ComponentType::Math)) => entry,
+            Some(PropType::Is(ComponentType::Number)) => {
+                let axis = name.trim_end_matches(|c: char| c.is_ascii_digit());
+                matches!(at, PropAt::Position(_))
+                    && (matches!(axis, "x" | "y" | "z")
+                        || axis.ends_with(['X', 'Y', 'Z'])
+                        || types::MEASURES_AS_MATH.contains(&(self, &*name)))
+            }
+            _ => false,
+        }
+    }
+
     /// Where an answer, a scored item or a container of them keeps the
     /// digits its credit shows, when `sel` is its credit
     /// (`displayDigitsForCreditAchieved`, #3760): `credit`,
@@ -1324,6 +1354,13 @@ impl ComponentType {
             return Some(ComponentType::Vector);
         }
         (!self.given_coords()?.is_empty()).then(|| shape::entry_row_type(entry))
+    }
+
+    /// Whether child `kid` of a list of this type stays its child, after
+    /// its rows, once they are made: the label of an object a graph draws
+    /// (INHERITANCE-1.9, #5535).
+    pub(crate) fn keeps_beside_rows(self, kid: ComponentType) -> bool {
+        self.is_graphical() && kid.tag() == "label"
     }
 
     /// The ports of a row of this type (an [`ComponentType::entry_row`])
@@ -1439,6 +1476,15 @@ impl ComponentType {
             }
             _ => None,
         }
+    }
+
+    /// The table positions of the count of the coordinates of an object
+    /// that is a point or a vector, and of every one it can have: what a
+    /// math of its coordinates (`$P.coords`) reads.
+    pub(crate) fn coords_positions(self) -> Option<(usize, Vec<usize>)> {
+        let sel = self.value_sel()?;
+        let parts = sel.parts().iter().map(|&i| usize::from(i)).collect();
+        Some((self.parts_count(sel)?, parts))
     }
 
     /// The table position of the live length of the value `sel` names
@@ -1730,6 +1776,16 @@ impl ComponentType {
         self.prop_index(self.list()?.live?)
     }
 
+    /// The table position of how many entries a list of the type has: its
+    /// live length, else its `numItems`. None for what lists no entries.
+    pub(crate) fn entry_count_prop(self) -> Option<usize> {
+        self.live_len().or_else(|| {
+            self.lists_entries()
+                .then(|| self.prop_index("numItems"))
+                .flatten()
+        })
+    }
+
     /// How many public props an element with `n` list entries has after
     /// its table's: the entries' cells, then the named sequences' and the
     /// hide sequence's ([`ListShape::list_props`]).
@@ -1842,6 +1898,21 @@ impl ComponentType {
             && crate::document::DISPLAY_SETTINGS.contains(&def.name)
         {
             return Some(SentIfGiven::Computed);
+        }
+        // What a reader works, held by `fixed`, is drawn as disabled
+        // (INHERITANCE-1.4): an input, one with no response of its own (a
+        // code editor) too, or what a reader arranges and submits (a
+        // matching).
+        if (self.is_input()
+            || self.is_inner_input()
+            || self.takes_submissions()
+            || self.reader_works())
+            && self.hold_prop(0) == Some(pi)
+        {
+            return Some(SentIfGiven::Unless(0.0));
+        }
+        if self.prop_index("componentMissing") == Some(pi) {
+            return Some(SentIfGiven::Unless(0.0));
         }
         self.anchor_props()?;
         if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
@@ -2187,6 +2258,12 @@ impl ComponentType {
         self == ComponentType::BezierControls || self.def().children.kind == ChildrenKind::List
     }
 
+    /// Whether references written side by side among its operands are one
+    /// (`flags: [joins_references]`).
+    pub(crate) fn joins_references(self) -> bool {
+        self.def().flags.joins_references
+    }
+
     /// Whether text in it is read as nothing (`flags: [reads_no_text]`).
     pub(crate) fn reads_no_text(self) -> bool {
         self.def().flags.reads_no_text
@@ -2379,6 +2456,38 @@ impl ComponentType {
         settings
     }
 
+    /// The props a made row of a value (a math, a number, a text, a
+    /// boolean) takes from the component its entry comes from, whatever its
+    /// type: where it is drawn, and whether a reader drags it (LISTS-1.4).
+    /// None of a type a graph draws at no anchor.
+    pub(crate) fn row_place(self) -> Vec<usize> {
+        let Some(at) = self.anchor_props() else {
+            return Vec::new();
+        };
+        let holds = [0, 1].map(|f| self.hold_prop(f));
+        let flags = [self.prop_index("draggable")].into_iter().chain(holds);
+        at.into_iter().chain(flags.flatten()).collect()
+    }
+
+    /// The table ports a list's hold on where its made row is drawn spares:
+    /// every one but its anchor.
+    pub(crate) fn spares_but_anchor(self) -> Vec<u16> {
+        let at = self.anchor_props().unwrap_or_default();
+        (0..self.prop_defs().len())
+            .filter(|pi| !at.contains(pi))
+            .map(|pi| pi as u16)
+            .chain([crate::compile::ir::SPARES_PAST_TABLE])
+            .collect()
+    }
+
+    /// The prop of a component of type `of` that gives prop `pi` of
+    /// [`Self::row_place`]: that of the name. None of an input, which gives
+    /// a list its value and not itself (REFERENCES-1.3).
+    pub(crate) fn row_place_of(self, of: ComponentType, pi: usize) -> Option<usize> {
+        of.anchor_props().filter(|_| !of.is_input())?;
+        of.prop_index(self.prop_defs()[pi].name)
+    }
+
     /// The prop of a component of type `of`, the one a row of this type
     /// stands for, that gives setting `pi` of [`Self::row_settings`]: the
     /// same of its own type, and by name of one drawn as a point row (an
@@ -2492,6 +2601,23 @@ impl ComponentType {
         self.def().numbering
     }
 
+    /// Whether a component of the type takes a section's number, which its
+    /// `sectionNumber` and title say (PROPERTIES-2.2).
+    pub(crate) fn says_a_section_number(self) -> bool {
+        self.def().numbered.is_some()
+            && self
+                .aggregate_prop(AggOp::Count, Collection::SectionsThrough)
+                .is_some()
+    }
+
+    /// Whether a component of the type takes a figure's number, which its
+    /// name and enumeration say (#3001).
+    pub(crate) fn says_a_figure_number(self) -> bool {
+        self.def()
+            .counted
+            .is_some_and(|c| matches!(c.counter, Counter::Figures))
+    }
+
     /// Whether the list items' sequence passes through it (ADR 0054, ADR
     /// 0058): a structure, or a type both sequences pass through (a
     /// `<page>`). A section's parent, whose `asList` makes it a list item,
@@ -2530,7 +2656,9 @@ impl ComponentType {
         match self.default_prop() {
             Some(_) => self.default_sel(),
             // A collection's list of its items' values, as its table
-            // declares it.
+            // declares it. A shape's is of its vertices, which only their
+            // name reads.
+            None if self.is_graphical() => None,
             None => (0..self.prop_defs().len())
                 .find(|&pi| {
                     matches!(
@@ -2562,6 +2690,16 @@ impl ComponentType {
     pub fn lists_as_coords(self) -> bool {
         matches!(self.text_kind(), Some(TextKind::Coords(..)))
             && matches!(self.default_sel(), Some(PropSel::Parts { .. }))
+    }
+
+    /// The ports a list reads an item with coordinates from, where the type
+    /// counts them (a point, a vector): how many it has, then each (#2989).
+    /// None for a type that always has as many as it reads.
+    pub(crate) fn counted_coords(self) -> Option<Vec<usize>> {
+        ["numDimensions", "x", "y", "z", "x4"]
+            .into_iter()
+            .map(|name| self.prop_index(name))
+            .collect()
     }
 
     /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
@@ -2619,7 +2757,11 @@ impl ComponentType {
 
     /// The expression a box of a grid stands for (ADR 0045): the prop its
     /// default prop stands for, or the default prop itself.
-    pub fn box_expr(self) -> Option<usize> {
+    /// With `immediate`, what is being typed in it (#5820).
+    pub fn box_expr(self, immediate: bool) -> Option<usize> {
+        if immediate {
+            return self.prop_index("immediateValue");
+        }
         let at = self.prop_index(self.default_prop()?)?;
         Some(self.expr_of(at).map_or(at, |x| usize::from(x.at)))
     }
@@ -2779,6 +2921,30 @@ impl ComponentType {
                 | ComponentType::BezierControls
                 | ComponentType::ControlVectors
         )
+    }
+
+    /// Whether an element of the type constrains the point, or each point
+    /// of the list, it is written in (point.constraints).
+    pub fn is_a_constraint(self) -> bool {
+        self.def().owner == Some(ComponentType::Point)
+    }
+
+    /// Whether the type is a subset of the reals read from math, which a
+    /// comparison reads as a set (#5542).
+    pub fn is_subset_of_reals(self) -> bool {
+        self == ComponentType::SubsetOfReals
+    }
+
+    /// Whether what a reader enters in an input of the type is a subset of
+    /// the reals whatever it is (#5543).
+    pub fn always_holds_a_subset(self) -> bool {
+        self == ComponentType::SubsetOfRealsInput
+    }
+
+    /// Whether a `<function>` written in an element of the type is its
+    /// graph's, or one of its coordinates.
+    pub fn draws_functions_written_in_it(self) -> bool {
+        matches!(self, ComponentType::Curve | ComponentType::EquilibriumCurve)
     }
 
     /// Whether an element of the type is `holder`'s to read: `holder` owns
@@ -2954,6 +3120,31 @@ pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
     })
 }
 
+/// Whether an element of type `ty` takes attribute `attr`.
+pub(crate) fn accepts_attribute(ty: ComponentType, attr: &str) -> bool {
+    (accepted_attributes(ty).iter()).any(|(name, _)| name.eq_ignore_ascii_case(attr))
+}
+
+/// Whether attribute `attr` of a `<tag>` is one every tag takes (`hide`,
+/// `isResponse`), or one its planner declares, which checks what is written
+/// itself; any other is a setting echoed as written.
+pub(crate) fn attr_is_read(tag: &str, attr: &str) -> bool {
+    ["hide", "isResponse"]
+        .iter()
+        .any(|a| attr.eq_ignore_ascii_case(a))
+        || ComponentType::from_tag(tag).is_some_and(|ty| {
+            // `switchable`: a click is decided by it as written (the
+            // bridge's `switchFlag`), so one that is neither is taken out.
+            // So is a literal flag (`includeAutoName`), which no planner
+            // checks (#5536).
+            (ty.def().attributes.iter()).any(|a| {
+                a.name != "switchable"
+                    && !matches!(a.kind, AttrKind::LiteralFlag)
+                    && crate::dast::same_attr(attr, a.name)
+            })
+        })
+}
+
 /// Whether a component of type `ty` is one a graph has no place for, a
 /// paragraph or a division: it isn't drawn there, with a warning at the
 /// graph (graph.children, #4061).
@@ -3026,6 +3217,12 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
             || attr.eq_ignore_ascii_case("convertBoolean")
             || attr.eq_ignore_ascii_case("hide")
             || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
+            // The one set or diagram it starts with, unlike a text or a
+            // math input's, which an empty one is a value of (#5755).
+            || (matches!(
+                ty,
+                ComponentType::SubsetOfRealsInput | ComponentType::OrbitalDiagramInput
+            ) && attr.eq_ignore_ascii_case("prefill"))
             || ty
                 .prop_defs()
                 .iter()
@@ -3086,7 +3283,19 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         Some(_) => return false,
         None => match ty.combined_names().find(|n| n.eq_ignore_ascii_case(attr)) {
             Some(n) => n,
-            None => return false,
+            // One another prop's name stands for (a regular polygon's
+            // `radius`, its circumradius, #4169).
+            None => match (ty.def().attributes.iter())
+                .any(|a| a.name.eq_ignore_ascii_case(attr))
+                .then(|| {
+                    ty.alternate_names()
+                        .find(|(from, _)| from.eq_ignore_ascii_case(attr))
+                })
+                .flatten()
+            {
+                Some((_, to)) => to,
+                None => return false,
+            },
         },
     };
     match ty.prop_type(name) {
@@ -3139,6 +3348,29 @@ pub(crate) fn attr_takes_one_of_any(tag: &str, attr: &str) -> bool {
             .chain(of_anchor)
             .chain(ty.def().presentation)
             .any(|p| crate::dast::same_attr(attr, p))
+}
+
+/// Whether attribute `attr` of a `<tag>` is read as not written where a
+/// reference in it is a type mix (VALUES-1.4, DIAGNOSTICS-2.8): one that
+/// takes one value, and a point's `coords` or `xs` where the reference is
+/// the `whole` of it. A `condition` and a `credit` are not: the one shows
+/// nothing, the other gives none. Nor is what the tag can do nothing
+/// without: an argument, a blank there (LISTS-1.7); an action's target and
+/// its value, an error at the action (ACTIONS-1.2); what an `<indexOf>`
+/// looks for; and a selection's parameters, with which nothing is drawn
+/// (CHOICES-2.6).
+pub(crate) fn attr_unwritten_by_a_mix(tag: &str, attr: &str, whole: bool) -> bool {
+    let is = |name: &str| crate::dast::same_attr(attr, name);
+    let its_own = ["condition", "credit", "input", "target", "newValue"];
+    let selects = tag.starts_with("select") || tag.starts_with("sample");
+    let parameter = !["hide", "fixed", "disabled"].iter().any(|n| is(n));
+    if its_own.iter().any(|n| is(n)) || selects && parameter {
+        return false;
+    }
+    let of_coordinates = whole
+        && (is("coords") || is("xs"))
+        && ComponentType::from_tag(tag) == Some(ComponentType::Point);
+    of_coordinates || attr_takes_one_of_any(tag, attr)
 }
 
 /// The named sequence a bare reference to a component of type `ty` reads
@@ -3951,7 +4183,7 @@ mod tests {
         // curve's at its point (#5266).
         // `entry_row_type`: an input bound to a coordinate of an entry of
         // a list of vectors takes it as a vector's (#5313).
-        // `writes_other_than`: a `<matrixInput>` holding what it doesn't
+        // `writes_beside`: a `<matrixInput>` holding what it doesn't
         // take is refused, not left out (#4937).
         // `entry_may_be_one_coordinate`: a point's content an input picks
         // from a list, beside `x`, is an info at load (#4608).
@@ -4006,16 +4238,91 @@ mod tests {
         // is the function 0 while it shows nothing (#5205).
         // `nodes_math`: an attribute's own nodes read as math, where the
         // element's children are something else (#5927).
-        const PLAN_CTX_METHODS: usize = 392;
+        // `written_up_to_it`: a `<controlVectors>` with no `pointNumber`
+        // is for the point after the one before it (#5266).
+        // `texts_a_reader_gives` and `content_values_read_an_input`: what a
+        // tally counts or a search looks through is an info at load where a
+        // reader could leave it in no category or out of order (#4179,
+        // #4180).
+        // `through_groups_of_one`: a `<text>` of a group of one reads the
+        // conditional or the pick it holds (LISTS-2.4, #5350).
+        // `function_of_a_case` and `case_variables`: a function of a conditional is the function
+        // its case holds (#5205).
+        // `or_default`: an attribute a conditional gives is read as not
+        // written while that shows nothing (#5716).
+        // `word_shown`: an attribute of words that names a conditional reads
+        // the word its case shows (#5713).
+        // `empty_with_no_case`: a `<text>` of a conditional that shows no case
+        // is empty, not a blank (VALUES-1.7).
+        // `placed_lines` and `placed_entries`: a matrix's rows and columns
+        // are placed through a group, a select or a conditional (#5381).
+        // `values_written_in`, and `place_written`: what a chart
+        // says of the values it does not draw, at each (#5581, #5585).
+        // `flag_param`: a selection's `withReplacement` or `coprime` is a
+        // constant or another selection's pick (#5347).
+        // `info_listing`: the variables a derivative leaves out, where a
+        // reader names them (#4859).
+        // `child_subject` and `warn_at_child_about`: a curve's label that
+        // PreFigure leaves out is a warning at the `<label>`, named by the
+        // curve (#5666).
+        // `shows_a_property_directly`: a graph keeps where its values are
+        // drawn only when a reference makes one in it (#2934).
+        // `warn_content_needed` and `ref_formula_outputs`: a tag given less
+        // than it needs, and a field's function by reference (#5461, #5466).
+        // `called_by_an_action`: a component an action calls can change though
+        // no graph draws it (#5341).
+        // `half_expression`: an operand that is half an expression keeps its
+        // blank, with a warning at it (#5724); `warn_of_half_expression`: so
+        // is an entry of a list or a sort (#4704). `letters_of_domain`: a
+        // piece's domain with a letter for an end, which the cases show as
+        // written (#5272). `text_of_group`: a reference to a group of text
+        // alone is that text (#5646).
+        // `holds_no_subset` and `subset_may_be_none`: a `<subsetOfReals>`
+        // whose content is no subset has a warning, or an info where a
+        // reader could make it so (#5543).
+        // `variable_from_curve`: a function with a name written in a curve is
+        // in the curve's `variable` (#5263).
+        // `names_unnumbered_row`: a ref to a row that is never numbered shows
+        // `???`, with a warning (ref.text).
+        // `member_prop`: a point's program reads a setting of a constraint a
+        // reference names from its prop, which a change writes (#5625).
+        // `target_writes_number`: a point on a curve is held to the
+        // `parMin` and `parMax` written on it or its source (#5302).
+        // `blank_label`: a label is no operand, argument or coordinate
+        // (#4976).
+        // `case_text`: the text made in each option of a `<select>`, which the
+        // text of the `<p>` or `<choice>` holding it reads.
+        // `sole_value_child`: a spreadsheet's cell of one value changes it
+        // when typed into (spreadsheet.reader-edits).
+        // `target_tokens`: what a function or curve a reference names is
+        // written as is read where it is written (NAMES-1.6).
+        // `is_number_entry`: an entry of a list of numbers takes no blank an
+        // action writes (ACTIONS-1.3, #5669).
+        //
+        // Until 2026-12-31 this was the exact count, and the notes above say
+        // why each method was added. By the maintainer's decision of that day
+        // it is a limit, 20 above the 428 methods of then, so that adding one
+        // doesn't change this line, which most streams did. Write no more
+        // notes here: a method's own comment says what it is for. A
+        // helper of one tag that needs nothing private of `PlanCtx` is a
+        // function in that tag's file instead. Don't raise the limit: raising
+        // it is the maintainer's decision, which the tip-health stream asks
+        // for.
+        const PLAN_CTX_METHODS: usize = 448;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
             .lines()
             .filter(|l| l.starts_with(concat!("    pub(crate) ", "fn ")))
             .count();
-        assert_eq!(
-            n, PLAN_CTX_METHODS,
-            "`PlanCtx` has {n} methods for planners; update the count only with a reason"
+        assert!(
+            n <= PLAN_CTX_METHODS,
+            "`PlanCtx` has {n} methods for planners, over the limit of {PLAN_CTX_METHODS}. \
+             The limit keeps what planners share from growing unseen. A helper of one \
+             tag that needs nothing private of `PlanCtx` is a function in that tag's \
+             file; a method is for what several tags use, or what must read the \
+             document. First look for a method that already does this. Don't raise the \
+             limit: ask the tip-health stream (T)."
         );
     }
 

@@ -140,6 +140,7 @@ impl Step {
                 .iter()
                 .map(|t| match *t {
                     IndexTerm::Iter(k) => IndexTerm::Iter(k + by),
+                    IndexTerm::Holding(h) => IndexTerm::Holding(h.up(by)),
                     ref other => other.clone(),
                 })
                 .collect(),
@@ -160,10 +161,68 @@ pub(crate) enum IndexTerm {
     /// The position of the iteration `hops` template levels up from the
     /// referencing element.
     Iter(u32),
+    /// Which iteration of a repeat holds the item at a position, where
+    /// each holds as many (#4852: a shape's vertex `i`, over a repeat of
+    /// two points an iteration, is in its iteration `⌈i/2⌉`).
+    Holding(Holding),
     /// The value of the cell the plan names (`$r[$n]`): a dynamic index;
     /// with `true`, subtracted (`$s[$i-$j]`, row 8 of the viewer's core
     /// requests).
     Cell(RefId, bool),
+}
+
+/// [`IndexTerm::Holding`]: of the position of the iteration `hops`
+/// template levels up, less `skip`, the group of `each` it is in,
+/// counting from 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Holding {
+    pub(crate) hops: u32,
+    pub(crate) skip: i64,
+    pub(crate) each: i64,
+}
+
+impl Holding {
+    /// The group position `at` is in, at most 0 before the first.
+    pub(crate) fn of(self, at: i64) -> i64 {
+        (at - self.skip - 1).div_euclid(self.each) + 1
+    }
+
+    /// The same, `by` template levels further up.
+    pub(crate) fn up(self, by: u32) -> Holding {
+        Holding {
+            hops: self.hops + by,
+            ..self
+        }
+    }
+
+    /// Its terms where the position is `at`'s value: None where a cell, or
+    /// more than one position, gives that.
+    pub(crate) fn at(self, at: &IndexPlan) -> Option<IndexTerm> {
+        let (mut shift, mut position) = (0, None);
+        for term in &at.terms {
+            match *term {
+                IndexTerm::Const(k) => shift += k,
+                IndexTerm::Iter(hops) if position.is_none() => {
+                    position = Some(Holding {
+                        hops,
+                        skip: 0,
+                        each: 1,
+                    });
+                }
+                IndexTerm::Holding(h) if position.is_none() => position = Some(h),
+                _ => return None,
+            }
+        }
+        let Some(inner) = position else {
+            return Some(IndexTerm::Const(self.of(shift)));
+        };
+        // ⌈(⌈(p - s)/m⌉ + shift - skip)/each⌉ is one group of m·each.
+        Some(IndexTerm::Holding(Holding {
+            hops: inner.hops,
+            skip: inner.skip + inner.each * (self.skip - shift),
+            each: inner.each * self.each,
+        }))
+    }
 }
 
 /// An index into a list (`$r[k]`): the sum of its terms.
@@ -314,9 +373,18 @@ pub(crate) struct ValueText {
     /// texts are the document's (`Plans::entry_words`), so a plan holds a
     /// byte.
     pub(crate) words: Option<u8>,
-    /// Not its value: whether the math or number is a number
-    /// (`$c[2].isNumber`, #4176).
-    pub(crate) is_number: bool,
+    /// Not its value: whether it is something, 1 or 0.
+    pub(crate) whether: Option<Whether>,
+}
+
+/// What a reference asks of the math or number it reaches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Whether {
+    /// Whether it is a number (`$c[2].isNumber`, #4176).
+    Number,
+    /// Whether it is `true`, of an entry of a math that lists booleans (a
+    /// subset's `$s.pointsClosed[1]`, #5470).
+    True,
 }
 
 /// Which of an ordered list's per-entry hides a reference reads.
@@ -329,11 +397,22 @@ pub(crate) enum EntryHide {
 }
 
 impl ValueText {
+    /// The value's text.
+    pub(crate) const TEXT: ValueText = ValueText {
+        latex: false,
+        boolean: false,
+        number: false,
+        hide: false,
+        entry_hide: None,
+        words: None,
+        whether: None,
+    };
+
     /// The type of what it reads: a boolean for a hide or whether it is a
     /// number, a math for a
     /// number, else a text.
     pub(crate) fn role(&self) -> crate::components::Role {
-        if self.hide || self.entry_hide.is_some() || self.is_number {
+        if self.hide || self.entry_hide.is_some() || self.whether.is_some() {
             crate::components::Role::BooleanValue
         } else if self.number {
             crate::components::Role::MathValue
@@ -344,12 +423,45 @@ impl ValueText {
 }
 
 impl RefPlan {
+    /// Whether what it reads, or lists before its entries, is a math whose
+    /// entries are booleans: a subset's `pointsClosed` (#5470).
+    pub(crate) fn lists_booleans(&self) -> bool {
+        self.then.is_none() && (self.prop.as_ref()).is_some_and(|rp| rp.name() == "pointsClosed")
+    }
+
     /// Whether it names, or reads through, an item a collect gathers
     /// (`$c[2]`), known once the collects have gathered.
     pub(crate) fn names_gathered(&self) -> bool {
         self.steps
             .iter()
             .any(|s| matches!(s, Step::Item(crate::components::Collection::Gathered, _)))
+    }
+
+    /// Whether an index of the plan comes from a value (`$l[$i]`).
+    pub(crate) fn indexed_by_a_value(&self) -> bool {
+        self.entries.iter().any(|e| e.index.is_dynamic())
+            || (self.steps.iter())
+                .any(|s| matches!(s, Step::Iter(ip) | Step::Item(_, ip) if ip.is_dynamic()))
+    }
+
+    /// Whether what the plan names, held as a number or as a point, is a
+    /// math to an author: a point's coordinate or its `coords`, a line's
+    /// slope, or an entry of a math. A `<collect>` of maths gathers a
+    /// reference to one, and one of numbers or of points doesn't, as the
+    /// current core does (#5039).
+    pub(crate) fn names_a_math(&self, dast: &crate::dast::Dast) -> bool {
+        let coords = || {
+            dast.macro_path(self.node).last().is_some_and(|&name| {
+                let name = dast.strings.get(name).trim();
+                (crate::components::types::COORDS_AS_MATH.iter())
+                    .any(|n| n.eq_ignore_ascii_case(name))
+            })
+        };
+        match (self.prop, self.then) {
+            (Some(_), None) if coords() => true,
+            (Some(rp), None) => rp.of.math_held_as_number(rp.sel, !self.entries.is_empty()),
+            _ => false,
+        }
     }
 
     /// A plan the compile makes itself, from no macro: `steps` from `hops`

@@ -262,9 +262,10 @@ pub(crate) mod proof {
 
     component! {
         /// `<proof>`: a division with a heading, collapsed until opened
-        /// (`startOpen`), that takes no number: the sections inside it are
-        /// numbered among themselves. It takes a place among its parent's
-        /// list items, as every sectioning component does (ADR 0054).
+        /// (`startOpen`), that takes no number but as an item of a list (a
+        /// `<problems>`): the sections inside it are numbered among
+        /// themselves. It takes a place among its parent's list items, as
+        /// every sectioning component does (ADR 0054).
         tags: ["proof"],
         flags: [container, unnumbered_division, style_scope, collapsible],
         scored: Aggregates(weight, aggregateScores),
@@ -274,10 +275,11 @@ pub(crate) mod proof {
             openState: by_planner { interactive, rendered },
             notCollapsible: computed(OpSpec::Not, [collapsible]),
             open: computed(OpSpec::Max, [notCollapsible, openState]),
-            // It takes no number: a section's numbers, always the missing
-            // value (PROPERTIES, "a component that shows no number has
-            // neither number").
-            ownNumber: by_planner,
+            // Its place among the items of the list it is in (section.as-list,
+            // #5683); anywhere else it takes no number, and both of its
+            // numbers are the missing value (PROPERTIES-1.4).
+            number: aggregate(Count, SectionsThrough) { private, rendered },
+            ownNumber: computed(OpSpec::Copy, [number]),
             sectionNumber: by_planner { text },
             // Attributes read back as the current core shows them (ADR 0124).
             displayDigitsForCreditAchieved: echo("3"),
@@ -307,6 +309,7 @@ pub(crate) mod proof {
             justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
             creditAchievedForCheckWork: by_planner { rendered },
             showCorrectness: by_planner { boolean },
+            drawsCorrectness: by_planner { private, rendered, boolean },
             colorCorrectness: by_planner { boolean },
             colorCorrectnessWritten: by_planner { private, boolean },
             // What its check-work button says (answer.submit-label).
@@ -323,6 +326,12 @@ pub(crate) mod proof {
             // Whether its heading bar shows its credit rather than its
             // progress.
             completedColorRequiresCredit,
+            completedColor,
+            inProgressColor,
+            notStartedColor,
+            completedColorDarkMode,
+            inProgressColorDarkMode,
+            notStartedColorDarkMode,
             colorAnswersSeparately,
             submitLabel,
             submitLabelNoCorrectness,
@@ -366,7 +375,7 @@ pub(crate) mod proof {
     }
 
     /// Its title, where the document reads it (ADR 0127).
-    fn title(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Source {
+    fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs) -> Source {
         if !ctx.reads_prop("title") {
             return Source::absent();
         }
@@ -382,27 +391,28 @@ pub(crate) mod proof {
             }
             None => {}
         }
-        let flags = [
-            attrs.includeAutoName,
-            attrs.includeAutoNameIfNoTitle,
-            attrs.noAutoTitle,
-        ];
-        if flags.contains(&Some(None)) {
-            return Source::absent();
-        }
-        let flag = |f: Option<Option<bool>>, default: bool| f.flatten().unwrap_or(default);
-        let with_name = flag(attrs.includeAutoName, false)
-            || (flag(attrs.includeAutoNameIfNoTitle, true) && !flag(attrs.noAutoTitle, false));
-        if !with_name {
-            return text(ctx, "");
-        }
         let word = match attrs.renameTo.as_deref().map(str::trim) {
             Some(name) => name.to_string(),
             None => ctx
                 .host_word("section-name.proof")
                 .unwrap_or_else(|| "Proof".to_string()),
         };
-        text(ctx, &word)
+        let at = Props::PORTS;
+        crate::components::containers::section::auto_title(
+            ctx,
+            wiring,
+            &word,
+            [
+                (attrs.includeAutoName, at.includeAutoName, false),
+                (
+                    attrs.includeAutoNameIfNoTitle,
+                    at.includeAutoNameIfNoTitle,
+                    true,
+                ),
+                (attrs.noAutoTitle, at.noAutoTitle, false),
+            ],
+            None,
+        )
     }
 
     /// Its `collapsible` and its open state, from `startOpen`.
@@ -417,24 +427,34 @@ pub(crate) mod proof {
             attrs,
             at
         );
-        let title = title(ctx, &attrs);
-        if let Some(boxed) =
-            crate::components::containers::section::unwritten_boxed(ctx, "proof", false)?
-        {
-            wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
+        let title = title(ctx, &mut wiring, &attrs);
+        let section_number = crate::components::containers::section::section_number(
+            ctx,
+            &mut wiring,
+            at.number,
+            crate::components::containers::section::IncludeParent::Told(false),
+        );
+        if let Some(boxed) = crate::components::containers::section::unwritten_boxed(
+            ctx,
+            &mut wiring,
+            "proof",
+            false,
+        )? {
+            wiring.replace(Props::PORTS.boxed, boxed);
         }
+        let submit_label =
+            crate::components::containers::section::submit_label_if_read(ctx, &mut wiring);
         wiring.set_planned(Planned {
             collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
             openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
-            ownNumber: Source::constant(crate::program::MISSING).into(),
-            sectionNumber: Source::constant(crate::program::MISSING).into(),
+            sectionNumber: section_number.into(),
             title: title.into(),
             weightWritten: weight_written,
             aggregateScores: aggregate,
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),
-            submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
+            submitLabel: submit_label,
             completedColorRequiresCredit:
                 crate::components::containers::section::completed_color_requires_credit(ctx),
             sectionWideCheckWork: w.section_wide,
@@ -444,6 +464,7 @@ pub(crate) mod proof {
             suppressAnswerSubmitButtons: w.suppress,
             createSubmitAllButton: w.create_button,
             creditAchievedForCheckWork: w.credit_for_check_work,
+            drawsCorrectness: w.draws_correctness,
         });
         Ok(wiring)
     }

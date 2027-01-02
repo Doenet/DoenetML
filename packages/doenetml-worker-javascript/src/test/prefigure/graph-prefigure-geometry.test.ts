@@ -1112,7 +1112,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
 
         expect(prefigureXML).toContain(`<vector `);
         expect(prefigureXML).toContain(`<label p="(2.85,2.85)"`);
-        expect(prefigureXML).toContain(`alignment="north"`);
+        expect(prefigureXML).toContain(`alignment="south"`);
         expect(prefigureXML).toContain(`>V</label>`);
     });
 
@@ -1124,7 +1124,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         );
 
         expect(prefigureXML).toMatchInlineSnapshot(
-            `"<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all" /><vector at="vector_0" tail="(0,0)" v="(3,3)" stroke="#1f5dff" thickness="4" fill="#1f5dff" fill-opacity="0.3" stroke-opacity="0.7" /><label p="(2.85,2.85)" alignment="north" color="currentColor">V</label></coordinates><annotations></annotations></diagram>"`,
+            `"<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all" /><vector at="vector_0" tail="(0,0)" v="(3,3)" stroke="#1f5dff" thickness="4" fill="#1f5dff" fill-opacity="0.3" stroke-opacity="0.7" /><label p="(2.85,2.85)" alignment="south" color="currentColor">V</label></coordinates><annotations></annotations></diagram>"`,
         );
     });
 
@@ -1399,7 +1399,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         ).eq(true);
     });
 
-    it("renderer=prefigure uses curve parameter bounds instead of child function domain", async () => {
+    it("renderer=prefigure cuts curve parameter bounds to the child function domain", async () => {
         const prefigureXML = await getPrefigureXML(
             prefigureGraph(
                 '<curve parMin="-10" parMax="10"><function domain="(-1,1)">x^2</function></curve>',
@@ -1408,8 +1408,8 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
 
         expect(prefigureXML).toContain(`<graph at="curve_0"`);
         expect(prefigureXML).toContain(`function="curve_0_f(x)=x^2"`);
-        expect(prefigureXML).toContain(`domain="(-10,10)"`);
-        expect(prefigureXML).not.toContain(`domain="(-1,1)"`);
+        expect(prefigureXML).toContain(`domain="(-1,1)"`);
+        expect(prefigureXML).not.toContain(`domain="(-10,10)"`);
     });
 
     it("renderer=prefigure maps parameterized curve to PreFigure parametric-curve", async () => {
@@ -1622,7 +1622,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         expect(prefigureXML).not.toContain(`domain="(2,3)"`);
     });
 
-    it("renderer=prefigure emits one warning when supported piecewise curve has no overlapping pieces", async () => {
+    it("renderer=prefigure says nothing when a supported piecewise curve has no overlapping pieces", async () => {
         const doenetML = prefigureGraph(
             '<curve parMin="-1" parMax="1"><piecewiseFunction><function domain="(2,3)">x^2</function><function domain="(3,4)">x^3</function></piecewiseFunction></curve>',
         );
@@ -1640,7 +1640,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
                 ),
         );
 
-        expect(relevantWarnings.length).eq(1);
+        expect(relevantWarnings.length).eq(0);
     });
 
     it("renderer=prefigure does not report supported empty piecewise child as unsupported", async () => {
@@ -2045,4 +2045,55 @@ describe("point label alignment overflow @group4", () => {
             expect(result?.attrs).toContain(`alignment="ne"`);
         },
     );
+
+    // PreFigure turns a line's label along the line from its first endpoint
+    // to its second, so the first is the left one on the screen for the label
+    // to be upright.
+    it.each([
+        { bounds: 'xMin="-10" xMax="10"', endpoints: "((0,1),(3,4))" },
+        { bounds: 'xMin="10" xMax="-10"', endpoints: "((3,4),(0,1))" },
+        { bounds: 'yMin="10" yMax="-10"', endpoints: "((0,1),(3,4))" },
+    ])(
+        "gives a labeled line's left endpoint first, with $bounds",
+        async ({ bounds, endpoints }) => {
+            for (const line of [
+                '<line through="(3,4) (0,1)"><label>L</label></line>',
+                '<lineSegment endpoints="(0,1) (3,4)"><label>L</label></lineSegment>',
+            ]) {
+                const xml = await getPrefigureXML(
+                    prefigureGraph(line, { attrs: bounds }),
+                );
+                expect(xml).toContain(`endpoints="${endpoints}"`);
+            }
+        },
+    );
+
+    it("puts a segment's label at the end and the side its position names on the screen", async () => {
+        const label = async (bounds: string, position: string) => {
+            const xml = await getPrefigureXML(
+                prefigureGraph(
+                    `<lineSegment endpoints="(-6,0) (6,0)" labelPosition="${position}"><label>L</label></lineSegment>`,
+                    { attrs: bounds },
+                ),
+            );
+            const right = labelLocationFromXml(xml) > 0.5;
+            const above = /alignment="n/.test(xml);
+            return `${above ? "upper" : "lower"}${right ? "Right" : "Left"}`;
+        };
+        for (const bounds of [
+            'xMin="-10" xMax="10"',
+            'xMin="10" xMax="-10"',
+            'yMin="10" yMax="-10"',
+            'xMin="10" xMax="-10" yMin="10" yMax="-10"',
+        ]) {
+            for (const position of [
+                "upperRight",
+                "upperLeft",
+                "lowerRight",
+                "lowerLeft",
+            ]) {
+                expect(await label(bounds, position), bounds).toBe(position);
+            }
+        }
+    });
 });

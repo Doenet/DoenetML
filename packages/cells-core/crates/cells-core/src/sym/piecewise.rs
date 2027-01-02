@@ -18,14 +18,19 @@ pub(crate) const HEAD: &str = "piecewise";
 /// everywhere else.
 struct Line {
     formula: Expr,
+    /// The conditions of its pieces whose domains have letters, as written.
+    written: Vec<Expr>,
     subsets: Vec<Subset>,
     otherwise: bool,
 }
 
 /// The cases of the pieces `pieces` ([`PIECE_CELLS`] each: expression,
 /// variable, domain), in the variable the math cell `var` holds. A piece
-/// whose domain has an endpoint that is no number is left out, as its
-/// evaluation leaves it out; each other takes what of its domain no
+/// whose domain has a letter for an end (its two ends then math cells, its
+/// closedness 2 or 3, [`WRITTEN_END`]) is a line of its own with the domain
+/// as written, which joins only the line before it, and no piece after it
+/// joins a line before it (#5272); one whose end is otherwise no number is
+/// left out, as its evaluation leaves it out; each other takes what of its domain no
 /// earlier piece took (the current core's
 /// `find_effective_domains_piecewise_children`, the function's own domain
 /// ignored), and one that takes nothing is dropped. A piece on the whole
@@ -37,9 +42,41 @@ pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
     let var_expr = var.map(|v| engine.expr(v).clone());
     let mut unused = Subset::whole_line();
     let mut lines: Vec<Line> = Vec::new();
+    // The first line a later piece may join.
+    let mut open = 0;
     for piece in pieces.as_chunks::<PIECE_CELLS>().0 {
-        let (lo, hi) = (piece[2], piece[3]);
-        let (lo_in, hi_in) = (piece[4] == 1.0, piece[5] == 1.0);
+        let written = piece[4] >= WRITTEN_END;
+        let closed = |k: usize| piece[k] == 1.0 || piece[k] == WRITTEN_END + 1.0;
+        let (lo_in, hi_in) = (closed(4), closed(5));
+        let (lo, hi) = if written {
+            let mut end =
+                |k: usize| handle(piece[k]).map_or(f64::NAN, |h| engine.evaluate(h, None));
+            (end(2), end(3))
+        } else {
+            (piece[2], piece[3])
+        };
+        if written && (lo.is_nan() || hi.is_nan()) {
+            let (Some(a), Some(b)) = (handle(piece[2]), handle(piece[3])) else {
+                continue;
+            };
+            let Some(formula) = formula(engine, piece[0], piece[1], var) else {
+                continue;
+            };
+            let x = var_expr.clone().unwrap_or_else(|| Expr::sym("x"));
+            let (a, b) = (engine.expr(a).clone(), engine.expr(b).clone());
+            let condition = condition(x, (a, lo, lo_in), (b, hi, hi_in));
+            match lines.last_mut().filter(|l| l.formula == formula) {
+                Some(line) => line.written.push(condition),
+                None => lines.push(Line {
+                    formula,
+                    written: vec![condition],
+                    subsets: Vec::new(),
+                    otherwise: false,
+                }),
+            }
+            open = lines.len() - 1;
+            continue;
+        }
         if lo.is_nan() || hi.is_nan() || hi < lo || (hi == lo && !(lo_in && hi_in)) {
             continue;
         }
@@ -57,7 +94,7 @@ pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
         let Some(formula) = formula(engine, piece[0], piece[1], var) else {
             continue;
         };
-        let at = lines.iter().rposition(|l| l.formula == formula);
+        let at = (lines.iter().rposition(|l| l.formula == formula)).filter(|&i| i >= open);
         if lo == f64::NEG_INFINITY && hi == f64::INFINITY {
             if lines.is_empty() {
                 return engine.store(formula);
@@ -67,6 +104,7 @@ pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
             }
             lines.push(Line {
                 formula,
+                written: Vec::new(),
                 subsets: Vec::new(),
                 otherwise: true,
             });
@@ -76,6 +114,7 @@ pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
             Some(i) => lines[i].subsets.push(taken),
             None => lines.push(Line {
                 formula,
+                written: Vec::new(),
                 subsets: vec![taken],
                 otherwise: false,
             }),
@@ -91,16 +130,48 @@ pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
             let condition = if line.otherwise {
                 Expr::Bool(true)
             } else {
-                line.subsets
-                    .into_iter()
-                    .reduce(Subset::union)
-                    .expect("a line has a subset")
-                    .expr(&var_expr, true)
+                let taken = (line.subsets.into_iter().reduce(Subset::union))
+                    .map(|s| s.expr(&var_expr, true));
+                let mut any = line.written;
+                match taken {
+                    Some(Expr::Or(xs)) => any.extend(xs),
+                    Some(x) => any.push(x),
+                    None => {}
+                }
+                match any.len() {
+                    1 => any.remove(0),
+                    _ => Expr::Or(any),
+                }
             };
             Expr::Seq(SeqKind::Tuple, vec![line.formula, condition])
         })
         .collect();
     engine.store(Expr::OtherOp(me::Sym::new(HEAD), rows))
+}
+
+/// Added to a piece's closedness cells for [`cases`] where its ends are math
+/// cells: a domain with a letter for an end.
+pub(crate) const WRITTEN_END: f64 = 2.0;
+
+/// The condition that `x` is between ends `lo` and `hi`, each its
+/// expression, its number (NaN for a letter) and whether it is in.
+fn condition(x: Expr, lo: (Expr, f64, bool), hi: (Expr, f64, bool)) -> Expr {
+    use me::expr::RelOp;
+    let op = |closed: bool, strict, loose| if closed { loose } else { strict };
+    let (operands, ops) = if lo.1 == f64::NEG_INFINITY {
+        (vec![x, hi.0], vec![op(hi.2, RelOp::Lt, RelOp::Le)])
+    } else if hi.1 == f64::INFINITY {
+        (vec![x, lo.0], vec![op(lo.2, RelOp::Gt, RelOp::Ge)])
+    } else if lo.0 == hi.0 && lo.2 && hi.2 {
+        (vec![x, hi.0], vec![RelOp::Eq])
+    } else {
+        let ops = vec![
+            op(lo.2, RelOp::Lt, RelOp::Le),
+            op(hi.2, RelOp::Lt, RelOp::Le),
+        ];
+        (vec![lo.0, x, hi.0], ops)
+    };
+    Expr::Relation { operands, ops }
 }
 
 /// The formula a piece's expression cell `expr` holds, its variable (the

@@ -1244,6 +1244,8 @@ prefigure-vector-field-normalize-unequal-scales = { $subject }: the graph's axes
 
 prefigure-field-line-style-ignored = { $subject }: PreFigure draws a field's marks as solid lines; `lineStyle` '{ $lineStyle }' is ignored.
 
+prefigure-field-line-opacity-ignored = { $subject }: PreFigure draws a field's marks opaque; `lineOpacity` { $lineOpacity } is ignored.
+
 prefigure-fill-style-unsupported = { $subject }: fill style '{ $fillStyle }' is unsupported by PreFigure; falling back to a solid fill.
 
 prefigure-line-style-unknown = { $subject }: unknown line style '{ $lineStyle }' omitted from PreFigure output.
@@ -1327,6 +1329,10 @@ action-target-not-one-value = { $container ->
 # isn't math that can be read (`\text{hi}`), so the math is a blank (LISTS-2.5).
 # $latex is the LaTeX as written. The tags stay in English.
 latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can't be read as math, so the math made from it is a blank.
+
+# At a tag of math notation such as `<m>` ($component is its tag) whose LaTeX
+# holds text a reader enters, where a `<math>` is made from it.
+latex-from-input = If a reader enters text that isn't math in LaTeX, the math made from this `<{ $component }>` is a blank.
 
 # The content of a `<point>` or `<vector>` ($componentType) that its
 # attributes override entirely, so it isn't used (VALUES-2.6). A point takes
@@ -1851,8 +1857,10 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 # so `type` on its extend is an error whatever its value (REFERENCES-1.9,
 # LISTS-2.8): the message suggests writing `type` on the source, when
 # $sourceIsList is `yes` (`$source` names a `<list>` that is no extend
-# itself), or a `copy`.
+# itself), or a `copy`. An `<angle>` ($attribute `radians` or `degrees`) has
+# its source's measure, and `inDegrees` says how that is shown.
 extend-attribute-changes-content = { $componentType ->
+        [angle] An `extend` of `{ $source }` has the measure of `{ $source }`, so it can't be given `{ $attribute }`. To choose whether the measure is shown in degrees, use `inDegrees`. To make an `<angle>` with a measure of its own, use `copy`.
         [list] An `extend` of `{ $source }` holds the same entries as `{ $source }`, read as `{ $source }` reads them, so it can't be given `{ $attribute }`. To read the entries as another type, { $sourceIsList ->
             [yes] write `{ $attribute }` on the `<list>` `{ $source }` names, or use `copy` to make a new `<list>`.
            *[other] use `copy` to make a new `<list>`.
@@ -3941,6 +3949,9 @@ select-from-sequence-coprime-ignored-for-one =
 circle-through-points-in-a-line =
     No circle goes through three points that lie on one line.
 
+function-formula-ignored =
+    The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.
+
 line-through-one-point-twice =
     The two points this `<line>` goes through are the same point, so they do not make a line.
 
@@ -3949,6 +3960,12 @@ parabola-through-points-above-one-another =
 
 parabola-through-points-may-stand-above-one-another =
     A reader can set where this `<parabola>`'s points are: while two of them stand one above the other, no parabola goes through them, and it is blank.
+
+angle-lines-never-meet =
+    The two lines of this `<angle>` never meet at one point, so it has no measure and is not drawn.
+
+angle-lines-may-not-meet =
+    The two lines of this `<angle>` don't meet at one point. Until a reader moves a point so that they do, the angle has no measure and is not drawn.
 
 cobweb-polyline-point-invalid =
     The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.
@@ -4119,6 +4136,8 @@ list-of-lists-unsupported =
 collect-gathers-nothing =
     { $reason ->
         [maxNumber] This `<collect>` gathers nothing: its `maxNumber` is 0.
+        [neverShown] This `<collect>` gathers nothing: `{ $reference }` is only in a case whose `condition` is `false`.
+        [notInEvery] This `<collect>` gathers nothing while a case or an option with no `{ $reference }` is shown.
        *[holdsNone] This `<collect>` gathers nothing: `{ $reference }` holds no `<{ $componentType }>`.
     }
 
@@ -4164,6 +4183,10 @@ attribute-does-nothing =
             [through] Only the first { $used } points written in `{ $attribute }` are used: an extend is its source's angle, which they only place.
            *[other] Only the first line written in `{ $attribute }` is used: an extend is its source's angle, which it only places.
         } The rest are ignored.
+        [seriesX] The `{ $attribute }` attribute is ignored: only a line or a scatter chart draws a value at an `x`.
+        [names] Only the first { $used } names in `{ $attribute }` are used, one for each position of the chart. The rest are ignored.
+        [numberedAxis] The `{ $attribute }` attribute is ignored, because this chart's horizontal axis is numbered by its series' `x`.
+        [namedAxis] The `{ $attribute }` attribute is ignored, because this chart's horizontal axis has names, not numbers. Give a `<series>` an `x` to number it.
        *[tabular] The `{ $attribute }` attribute is ignored: a `<tabular>` is built row by row, in the order written.
     }
 
@@ -4176,6 +4199,8 @@ attribute-value-not-taken =
     { $wanted ->
         [notNegative] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number 0 or more.
         [positive] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number above 0.
+        [finite] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a finite number.
+        [numbers] Not every entry of `{ $attribute }`, `{ $value }`, is a number. The values beside the entries that aren't are not drawn.
         [letters] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes letters, such as `a` or `AB`.
         [whole] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from { $least } to { $most }.
         [place] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from 1, or letters, where `A` is 1.
@@ -4230,6 +4255,15 @@ slider-range-empty =
 slider-reader-can-empty =
     A reader can make this `<slider>`'s `from` greater than its `to`: while it is, the slider takes no other value and stays at its `from`.
 
+# Its content is math, but no subset of the real numbers, such as `(a, b)`.
+subset-of-reals-not-a-subset =
+    This `<subsetOfReals>` doesn't hold a subset of the real numbers, so it is a blank, `＿`. Write one, such as `(1, 2]`, `{"{"}3{"}"}` or `x > 1`.
+
+# Its content reads an input, which can hold anything: an info at load
+# (DIAGNOSTICS-2.9).
+subset-of-reals-may-be-none =
+    This `<subsetOfReals>` is read from what a reader enters. While that is not a subset of the real numbers, it is a blank, `＿`.
+
 clamp-number-range-empty =
     No value is in the range of this `<{ $componentType }>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
 
@@ -4280,8 +4314,18 @@ shape-reader-can-unmake =
        *[other]
             { $componentType ->
                 [circle] A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank.
+                [angle] A reader can move a point on a side of this `<angle>` to its vertex, where that side has no direction: while it is there, the angle has no measure and is not drawn.
+                [regularPolygon] A reader can move the two vertices this `<regularPolygon>` is given to one place, where they make no polygon: while they are there, the polygon is blank.
                *[other] A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank.
             }
+    }
+
+# Two points written at one place, which leave an <angle>'s side, or a
+# <regularPolygon>'s, no direction.
+shape-points-coincide =
+    { $componentType ->
+        [angle] A point on a side of this `<angle>` is the same point as its vertex, so the angle has no measure and is not drawn.
+       *[other] The two vertices this `<regularPolygon>` is given are the same point, so they do not make a polygon.
     }
 
 # An input bound to a graph's bound or scale, where the graph's `fixAxes` is
@@ -4319,6 +4363,18 @@ coords-overridden-now = `x` and `y` give every coordinate of this `<{ $component
 # $reference is the reference as written, such as `$mi`.
 chart-value-from-input =
     `{ $reference }` is read from what a reader enters: while that isn't a number, it has no place on this chart.
+
+# $minimum and $maximum are attribute names, such as `yMin` and `yMax`; they
+# stay in English.
+chart-bounds-crossed =
+    `{ $minimum }` must be less than `{ $maximum }`, so both are ignored.
+
+chart-value-past-bound =
+    A value here lies past a bound of this chart's axes, or could, and isn't drawn while it does.
+
+# $attribute is an attribute name, such as `yMax`; it stays in English.
+chart-bound-may-hide =
+    A reader can set `{ $attribute }` so that a value lies past it. The value isn't drawn then.
 
 graph-bounds-may-cross =
     { $axes ->
@@ -4443,6 +4499,7 @@ answer-inside-math =
 # list $target, which comes from elsewhere, has $expected coordinates and the
 # new value's entry $entry has $found; `noSuchChoice`, $value
 # is the text of no choice; `refused`, the target has `$attribute="false"`;
+# `newValueBlank`, the newValue is a blank and the target a number;
 # `styleNumberZero`, the newValue is 0 and the target a style number that
 # can't be 0; `newValueTuple`, the newValue $value is one tuple and the
 # target $target a list of coordinates; `newValueOneCoordinate`, the newValue
@@ -4461,6 +4518,7 @@ action-can-never-act =
         [newValueBoolean] This `<{ $componentType }>` can never act: its `newValue` is true or false, and its target holds a number or math. Write a `newValue` of the target's type.
         [targetBoolean] This `<{ $componentType }>` can never act: its target holds true or false, and its `newValue` is a number, math or text. Write a `newValue` of the target's type.
         [newValuePoint] This `<{ $componentType }>` can never act: its `newValue` is a point, and its target holds a number. Write a `newValue` of the target's type.
+        [newValueBlank] This `<{ $componentType }>` can never act: its `newValue` is a blank, and its target holds a number. Write a number as its `newValue`.
         [newValueList] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is a list, and its target, `{ $target }`, is one point. Write one of them, as in `{ $value }[1]`.
         [dimension] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
             [one] { $found } coordinate
@@ -4626,16 +4684,63 @@ larger-than-can-be-built =
 attribute-needed-missing =
     `<{ $componentType }>` can't work without `{ $attribute }`, so it is an error. Write the attribute.
 
+# `ref`, `<annotation>`, `<graph>` and PreFigure stay in English. $reason is
+# `several` for a `ref` that names more than one thing, `outside` for one that
+# names what isn't in the graph, and `undrawn` for one of what isn't drawn.
+annotation-ref-not-usable =
+    { $reason ->
+        [several] A `ref` names one thing, and this names more, so it is ignored. Write an `<annotation>` for each.
+        [outside] What this `ref` names isn't in this `<graph>`, so it is ignored. It takes the graph or something drawn in it.
+       *[undrawn] PreFigure draws no object for what this `ref` names, so it is ignored. It takes the graph or something drawn in it.
+    }
+
+# The tags stay in English. $reason is `renderer` for `<annotations>` in a graph
+# not drawn by PreFigure, `second` for an `<annotation>` after the first, and
+# `hidden` for one whose `ref` names what is always hidden.
+annotation-never-read =
+    { $reason ->
+        [renderer] These `<annotations>` are never read: only a graph with `renderer="prefigure"` reads its annotations.
+        [second] This `<annotation>` can't be reached: a reader starts from the first one. Write one that holds the others.
+       *[hidden] This `<annotation>` is never read, because what its `ref` names is hidden.
+    }
+
 ode-system-no-equation =
     This `<odeSystem>` has no `<rightHandSide>`, so it has no equation to show or solve. Write each equation's right-hand side in a `<rightHandSide>` inside it.
+
+# $componentType is a tag name, such as `slopeField`; it stays in English. The
+# tag is given less than it needs, which $needs says: a function, two maths, two
+# objects, items to compute from, or an equation.
+component-needs-content =
+    { $needs ->
+        [function] `<{ $componentType }>` has no function, so it draws nothing. Write one in it.
+        [twoMaths] `<{ $componentType }>` compares two maths, and this one has another number of them, so it is false. Write two in it.
+        [twoObjects] `<{ $componentType }>` is of two objects, and this one has fewer, so it has no points. Write or refer to two in it.
+        [items] `<{ $componentType }>` has no items, so its count is 0 and its other statistics are blank. Write its data in it.
+       *[equation] `<{ $componentType }>` has no equation, so it has no solutions. Write one in it.
+    }
 
 # $count is how many functions the region is given: 0 or 1.
 region-between-curves-needs-two-functions =
     a `<regionBetweenCurves>` is between two functions, and this one has { $count }: nothing is drawn
 
-# $component is a tag name, such as `mean`; it stays in English.
+# $component is a tag name, such as `mean`; it stays in English. $gives is what
+# it gives with no items: `zero`, `statistics` (a count and others), or a blank.
 operator-items-may-be-none =
-    what `<{ $component }>` computes from is read from what a reader enters: while it holds no items, `<{ $component }>` is a blank
+    { $gives ->
+        [position] What `<{ $component }>` looks through is read from what a reader enters. While it holds no items, `<{ $component }>` gives 0.
+        [statistics] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, its count is 0 and its other statistics are blank.
+       *[blank] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, `<{ $component }>` is a blank.
+    }
+
+# $component is the tag name `searchSorted`; it stays in English.
+operator-items-may-be-unsorted =
+    What `<{ $component }>` looks through is read from what a reader enters. While it isn't in ascending order, `<{ $component }>` gives 0.
+
+tally-item-may-be-uncounted =
+    What this `<tally>` counts is read from what a reader enters. While an item equals no category, it isn't counted.
+
+tally-category-may-repeat =
+    `categories` is read from what a reader enters. While it names a category twice, each of its places has the same count.
 
 region-boundary-values-written-empty =
     `boundaryValues` is written empty, so the region is from 0 to 1, as if it weren't written.
@@ -4667,6 +4772,13 @@ ion-atom-passed-over =
 # $componentType is `ionicCompound`.
 ionic-compound-charges-same-sign =
     These two make no ionic compound: it takes a positive ion and a negative one, so it is shown as invalid.
+
+# $componentType is `ionicCompound`.
+ionic-compound-may-be-none =
+    The charges of these two are read from what a reader enters. While they aren't one positive and one negative, this `<{ $componentType }>` is shown as invalid.
+
+start-open-may-be-ignored =
+    `collapsible` is read from what a reader enters. While it is false, `startOpen` is ignored and the content is shown.
 
 # $componentType is `orbitalDiagram`.
 orbital-diagram-entry-not-a-box =

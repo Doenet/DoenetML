@@ -317,6 +317,31 @@ impl SourceReader<'_> {
         })
     }
 
+    /// The `<when>` that is all answer `e` holds, `content` being what it
+    /// would compare: its condition, as an award's is
+    /// (answer.when-condition, #3667). Written there, or shown by a
+    /// composite there.
+    pub(in crate::compile) fn lone_when(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        content: &[NodeId],
+    ) -> Option<(ElemId, NodeId)> {
+        let mut whens = self
+            .elem_children(t, e)
+            .into_iter()
+            .map(|k| (k, &self.outlined(t).elems[k.index()]))
+            .filter(|(_, row)| row.component_type.plays(Role::When))
+            .map(|(k, row)| (k, row.written()));
+        let one = whens.next().filter(|_| whens.next().is_none())?;
+        let mut kept = content.iter().filter(|&&n| !self.is_blank(n));
+        match (kept.next(), kept.next()) {
+            (None, _) => Some(one),
+            (Some(&w), None) if w == one.1 => Some(one),
+            _ => None,
+        }
+    }
+
     /// Whether answer `e` (at `el`) compares a boolean (ADR 0077): it is
     /// `type="boolean"`, or, with no `type`, its inputs are booleans (ANSWERS-1.3),
     /// or its one element child is a
@@ -500,24 +525,26 @@ impl SourceReader<'_> {
         }))
     }
 
-    /// How math list `el` reads the text of its items (#2986): its
-    /// literal `splitSymbols`, `functionSymbols` and
-    /// `parseScientificNotation`, read; none when it writes none (or none
-    /// literally).
-    /// `around` is what gives it the settings it writes none of (a
-    /// matrix, its rows and columns), else none.
+    /// How a math list reads the text of its items (#2986): its literal
+    /// `splitSymbols`, `functionSymbols` and `parseScientificNotation`,
+    /// read; none when it writes none (or none literally). Each is as the
+    /// nearest of `els` that writes it says: the list, what it is a copy
+    /// of, and for a matrix's row or column, its matrix.
     pub(in crate::compile) fn list_read_opts(
         &self,
-        el: NodeId,
-        around: NodeId,
+        els: &[NodeId],
     ) -> Option<crate::sym::ParseOpts> {
         let d = self.dast;
-        // A list with no node (one a module's attribute made) writes none.
-        let written = |el: NodeId, name: &str| (el != NodeId::NONE).then(|| d.attr(el, name))?;
         let text = |name: &str| {
-            // Both read, so neither is told unread.
-            let (own, given) = (written(el, name), written(around, name));
-            own.or(given).and_then(|a| self.attr_text(a))
+            // Each read, so none is told unread.
+            let mut written = els.iter().filter_map(|&el| {
+                // A list with no node (one a module's attribute made)
+                // writes none.
+                (el != NodeId::NONE).then(|| d.attr(el, name)).flatten()
+            });
+            let nearest = written.next();
+            written.for_each(drop);
+            nearest.and_then(|a| self.attr_text(a))
         };
         let opts = crate::sym::ParseOpts {
             no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
@@ -535,7 +562,8 @@ impl SourceReader<'_> {
     }
 
     /// Whether answer `el` is hand graded (ADR 0098): `handGraded`, a
-    /// literal flag; one written with a reference is refused.
+    /// literal flag; one written with a reference is read as not written,
+    /// with an error at it (the planner's).
     pub(in crate::compile) fn hand_graded(&self, el: NodeId) -> Result<bool> {
         let Some(a) = self.dast.attr(el, "handGraded") else {
             return Ok(false);
@@ -545,9 +573,7 @@ impl SourceReader<'_> {
                 text.trim().to_ascii_lowercase().as_str(),
                 "false" | "none"
             )),
-            None => Err(Error::Unsupported(
-                "<answer handGraded> written with a reference: only a literal is modelled".into(),
-            )),
+            None => Ok(false),
         }
     }
 
@@ -831,8 +857,12 @@ impl SourceReader<'_> {
                     .attrs(m)
                     .any(|a| crate::dast::is_extend_attr(self.dast.attr_name(a)))
         });
+        // So is one holding elements (`<math>$$f(2) + 1</math>`), which its
+        // text and references alone don't say (#5626).
+        let held_math = math_child.is_some_and(|m| self.is_math_of_elements(m));
         if !values.is_empty()
             || copied_math
+            || held_math
             || (beside_text && (math_child.is_some() || boolean.is_some()))
         {
             values.extend(math_child.take());
@@ -1053,6 +1083,7 @@ impl SourceReader<'_> {
                 match term {
                     IndexTerm::Const(k) => write!(s, "{k};").ok()?,
                     IndexTerm::Iter(h) => write!(s, "i{h};").ok()?,
+                    IndexTerm::Holding(h) => write!(s, "{h:?};").ok()?,
                     IndexTerm::Cell(q, neg) => {
                         if *neg {
                             write!(s, "-").ok()?;

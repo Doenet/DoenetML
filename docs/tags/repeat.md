@@ -212,11 +212,6 @@ expectedFailures:
         fails:
             - 'no info at "numIterates=\"$n\""'
             - 'no info at "$r[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$r[2]"'
 ```
 
 ```yaml case
@@ -354,12 +349,6 @@ expectedFailures:
             - 'no error at "$v"'
             - 'unexpected warning doenet-w0252 at "<collect name=\"c\" from=\"$g\"/>"'
             - 'unexpected warning doenet-w0203 at "$v"'
-    cells:
-        ref: "#3311, #3826"
-        reason: "no error, and no error box; over a for in error the written type doesn't type the item, so there is no w0203 at $v"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$v"'
 ```
 
 ### repeat.for-error: a `for` in error makes no iterations

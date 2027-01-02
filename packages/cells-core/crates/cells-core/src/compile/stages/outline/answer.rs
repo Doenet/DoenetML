@@ -52,6 +52,33 @@ impl Outlining<'_> {
         }
     }
 
+    /// Marks what each copied answer compares with as its original's is:
+    /// read as a value, never drawn, which would show the reader the answer.
+    /// The clones are made before the originals' children are marked.
+    pub(super) fn mark_compared_clones(&mut self) {
+        let of = |at: &(TemplateId, ElemId)| self.work.clones.of.get(at).map(|&(of, _)| of);
+        let mut compared = Vec::new();
+        for t in TemplateId::below(self.settled.templates.len()) {
+            for el in &self.outlined(t).elems {
+                if el.component_type.def().machinery != Some(Machinery::Answer) {
+                    continue;
+                }
+                let kids = el.children.iter().filter(|c| match **c {
+                    Child::Elem(c) => std::iter::successors(of(&(t, c)), of)
+                        .any(|(t, c)| self.outlined(t).elems[c.index()].is_value()),
+                    _ => false,
+                });
+                let kids: Vec<Child> = kids.cloned().collect();
+                if !kids.is_empty() {
+                    compared.push((t, kids));
+                }
+            }
+        }
+        for (t, kids) in compared {
+            self.mark_values(t, &kids);
+        }
+    }
+
     /// The children outlining made for each answer (its responses, an
     /// implicit input), cloned into every clone of it a copy made, which
     /// was cloned before they were: an unlinked copy's (#4073), so
@@ -82,9 +109,9 @@ impl Outlining<'_> {
             }
             let Some(&((ft, a), root)) = self.work.clones.of.get(&(t, ne)) else {
                 // A row of a repeat rebuilt for an extend, linked to its
-                // counterpart through the iteration (#3015): the input
-                // its original made, linked the same way.
-                self.link_rebuilt_answer_input(t, ne);
+                // counterpart through the iteration (#3015): the input and
+                // the responses its original made, linked the same way.
+                self.link_rebuilt_answer_children(t, ne);
                 continue;
             };
             let Some(map) = self.work.clones.maps.get(&(t, root)) else {
@@ -243,7 +270,17 @@ impl Outlining<'_> {
         // Several inputs are a response each, though its awards read none
         // of them (`<when>true</when>`): it reads one input itself, never
         // two (#3706).
-        if self.rd().answer_responses_of(t, e).is_empty() && !choice_by_whens && inputs.len() < 2 {
+        // A fraction input is a response where the answer colors its inputs
+        // separately, which holds each box's own credit (#5821).
+        let boxes_apart = matches!(&inputs[..], [x] if row(*x).component_type.tag() == "fractionInput")
+            && (self.rd())
+                .color_inputs_separately(self.outlined(t).elems[e.index()].node)
+                .unwrap_or(false);
+        if self.rd().answer_responses_of(t, e).is_empty()
+            && !choice_by_whens
+            && !boxes_apart
+            && inputs.len() < 2
+        {
             return;
         }
         for x in inputs {
@@ -376,8 +413,9 @@ impl Outlining<'_> {
     }
 
     /// Mark award `a`'s content written as values (ADR 0113), read as
-    /// references to them: its value elements, or a lone math or text
-    /// beside text or references (`$x+<math>y</math>`, #3666).
+    /// references to them: its value elements, a lone math or text
+    /// beside text or references (`$x+<math>y</math>`, #3666), or a lone
+    /// math holding elements (#5626).
     fn mark_award_values(&mut self, t: TemplateId, a: ElemId) {
         let mut values: Vec<ElemId> = self.rd().answer_value_children(t, a);
         // A lone math or text beside text or references is read as one
@@ -399,7 +437,11 @@ impl Outlining<'_> {
                 .collect();
             if let [k] = typed[..]
                 && node != NodeId::NONE
-                && !self.rd().content_nodes(node).is_empty()
+                // Or one holding elements, its own value (#5626).
+                && (!self.rd().content_nodes(node).is_empty()
+                    || self
+                        .rd()
+                        .is_math_of_elements(self.outlined(t).elems[k.index()].written()))
             {
                 values.push(k);
             }
@@ -775,35 +817,15 @@ impl Outlining<'_> {
         // A `<when>` that is all its content, with no award, is its
         // condition, compared with no input it makes (#3667).
         let content = self.rd().answer_content(t, e, el);
-        let kept: Vec<NodeId> = content
-            .iter()
-            .copied()
-            .filter(|&n| !self.rd().is_blank(n))
-            .collect();
-        // Written there, or shown by a composite there.
-        let whens: Vec<NodeId> = self
-            .rd()
-            .elem_children(t, e)
-            .into_iter()
-            .filter(|&k| {
-                self.outlined(t).elems[k.index()]
-                    .component_type
-                    .plays(Role::When)
-            })
-            .map(|k| self.outlined(t).elems[k.index()].written())
-            .collect();
-        let lone_when = forms.is_empty()
-            && match (&kept[..], &whens[..]) {
-                ([], [_]) => true,
-                ([w], [one]) => w == one,
-                _ => false,
-            };
+        let lone_when = forms.is_empty() && self.rd().lone_when(t, e, &content).is_some();
         let needs_input = (!content.is_empty() && !lone_when)
             || awards.iter().any(|&a| !self.is_condition(t, a))
-            || (forms.is_empty() && self.rd().hand_graded(el)?)
             // Only awards boxed for how they are made: the answer still has
-            // the input planning gives an answer with nothing to check.
-            || (forms.is_empty() && boxed_awards);
+            // the input planning gives an answer with nothing to check. Not
+            // beside a `<parsons>`, its input (#5244).
+            || (forms.is_empty()
+                && recorders.is_empty()
+                && (boxed_awards || self.rd().hand_graded(el)?));
         // Its `forAnswer` inputs (ADR 0094) are its inputs: a response
         // each, first, in document order; then its whens' references
         // only where an award's `referencesAreResponses` names them.
@@ -1674,9 +1696,21 @@ impl Outlining<'_> {
                     .plays(Role::Award)
             })
             .collect();
+        let mut whens = Vec::new();
+        if awards.is_empty() {
+            // A `<when>` that is all it holds reads as an award's does.
+            let el = self.outlined(t).elems[e.index()].written();
+            let content = self.rd().answer_content(t, e, el);
+            if let Some((w, w_el)) = self.rd().lone_when(t, e, &content) {
+                whens.push(self.rd().when_macros(t, w, w_el));
+            }
+        }
         for a in awards {
             let form = self.rd().award_form(&self.ar, t, a)?;
-            for (m, scope) in form.when_macros(&self.rd(), t)? {
+            whens.push(form.when_macros(&self.rd(), t)?);
+        }
+        for macros in whens {
+            for (m, scope) in macros {
                 let p =
                     Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
                 let r = &self.ar.refs[p.index()];
@@ -1988,8 +2022,10 @@ impl Outlining<'_> {
     /// each input its counterpart made (an implicit input), reached by the
     /// same path as the answer, ending at the input. It is the same input
     /// again, so the clone shows and types into the input it shares
-    /// (#3015, CORE-REQUESTS row 75).
-    fn link_rebuilt_answer_input(&mut self, t: TemplateId, ne: ElemId) {
+    /// (#3015, CORE-REQUESTS row 75). Each response its counterpart keeps
+    /// is linked too, so submitting the clone submits what its counterpart
+    /// records.
+    fn link_rebuilt_answer_children(&mut self, t: TemplateId, ne: ElemId) {
         let Some(&(ft, a)) = self.work.clones.linked.get(&(t, ne)) else {
             return;
         };
@@ -2000,14 +2036,12 @@ impl Outlining<'_> {
             .children
             .iter()
             .filter_map(|c| match *c {
-                Child::Elem(c)
-                    if self.outlined(ft).elems[c.index()].node == NodeId::NONE
-                        && self.outlined(ft).elems[c.index()]
-                            .component_type
-                            .response()
-                            .is_some() =>
-                {
-                    Some(c)
+                Child::Elem(c) => {
+                    let el = &self.outlined(ft).elems[c.index()];
+                    let ty = el.component_type;
+                    (el.node == NodeId::NONE
+                        && (ty.response().is_some() || ty.plays(Role::Response)))
+                    .then_some(c)
                 }
                 _ => None,
             })
@@ -2046,9 +2080,12 @@ impl Outlining<'_> {
             crate::compile::read::record_read(&mut self.work.reads, t, nc, ep);
             self.work.to_plan.push((t, nc));
             if rebuilt.is_none() {
-                self.outlined_mut(t).elems[ne.index()]
-                    .children
-                    .insert(0, Child::Elem(nc));
+                let kids = &mut self.outlined_mut(t).elems[ne.index()].children;
+                if ty.plays(Role::Response) {
+                    kids.push(Child::Elem(nc));
+                } else {
+                    kids.insert(0, Child::Elem(nc));
+                }
             }
         }
     }

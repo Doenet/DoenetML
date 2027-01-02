@@ -244,4 +244,20 @@ spec! {
         expect { "a.value" = 2, "b.value" = 4, "c.value" = 1, "d.value" = "[]" }
         diagnostics []
     }
+
+    // One written with references to numbers follows them (ATTRIBUTES-1.2).
+    case "the rows and columns hidden by references, read back" {
+        doenet r#"<number name="n">2</number><text name="u">5</text>
+                  <spreadsheet name="s" hiddenRows="$n $u, 7" hiddenColumns="$n"/>
+                  <text name="a">$s.hiddenRows|$s.hiddenColumns</text>"#;
+        expect { "a.value" = "2, 5, 7|2" }
+        diagnostics []
+    }
+
+    // Not one part of an entry: refused, not read as two.
+    case "a hidden row that is a sum with a reference is refused where it is read back" {
+        doenet r#"<number name="n">2</number><spreadsheet name="s" hiddenRows="$n+1"/>
+                  <text name="a">$s.hiddenRows</text>"#;
+        diagnostics ["cells-unsupported"]
+    }
 }

@@ -69,11 +69,6 @@ expectedFailures:
         reason: "the end they share isn't given"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5541"
-        reason: "the end they share isn't given"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -396,12 +391,6 @@ expect:
         - { level: warning, marks: '<intersection name="b"/>' }
 expectedFailures:
     js:
-        ref: "#5461"
-        reason: "nothing, with no diagnostic"
-        fails:
-            - 'after the load: no warning at "<intersection name=\"a\">$l</intersection>"'
-            - 'after the load: no warning at "<intersection name=\"b\"/>"'
-    cells:
         ref: "#5461"
         reason: "nothing, with no diagnostic"
         fails:

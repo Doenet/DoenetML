@@ -26,9 +26,10 @@ use super::*;
 use crate::error::Error;
 use crate::index::CellIdx;
 use crate::program::{
-    Dist, MAX_PRIME, MAX_PRIME_SPAN, Range, VecOp, fewest_in_sequence, primes_between,
+    Dist, MAX_PRIME, MAX_PRIME_SPAN, Range, VecOp, fewest_in_sequence, primes_between, run_values,
     sequence_count, sequence_index,
 };
+use std::rc::Rc;
 
 mod combos;
 
@@ -54,11 +55,25 @@ enum Why {
     Unstable(GraphNode),
 }
 
+/// What a reader can change, as a load-time choice has it
+/// ([`Defined::changeable`]).
+struct Changeable {
+    /// Per node, whether a reader can change it.
+    written: Vec<bool>,
+    /// The component through which each is changed.
+    by: FxMap<GraphNode, u32>,
+    /// Per node, whether no action at all changes it.
+    constant: Vec<bool>,
+}
+
 /// The constants of a template graph, and their ranges.
 pub(crate) struct Constants<'a, 'c> {
     g: &'a TemplateGraph,
     d: &'a Defined,
     c: CompiledRef<'c>,
+    /// What a reader can change, where a component no graph draws makes it
+    /// other than what some action writes.
+    changeable: Option<Changeable>,
     /// Per node, whether it is not a constant.
     nonconst: Vec<bool>,
     /// Per need of `g.needs`, what it comes to.
@@ -77,14 +92,59 @@ pub(crate) struct Constants<'a, 'c> {
     /// An engine of the evaluator's own, for a math constant's value;
     /// made when first needed.
     engine: std::cell::RefCell<Option<crate::sym::Engine>>,
+    /// The symbolic templates read as arithmetic, each leaf the place of
+    /// the input it reads; made when first read.
+    trees: std::cell::RefCell<FxMap<u32, Option<Rc<crate::sym::Tree<u32>>>>>,
     /// The warnings that checking the choices finds.
     pub(crate) warnings: Vec<Diagnostic>,
+    /// The options' weights of each select that writes one with a reference,
+    /// as checking it evaluated them (#5805).
+    pub(crate) weights: Vec<(ChoiceId, Vec<f64>)>,
+}
+
+/// What each need comes to before any is judged.
+fn first_verdicts(g: &TemplateGraph) -> Vec<Verdict> {
+    (g.needs.iter())
+        .map(|need| match need {
+            Need::Unstable => Verdict::Unstable,
+            Need::All(_) => Verdict::Stable,
+        })
+        .collect()
 }
 
 impl<'a, 'c> Constants<'a, 'c> {
     /// The constants of `g`, defined as `d`: a fixpoint, each need judged
     /// over the constants of the round before until none changes.
     pub(crate) fn new(g: &'a TemplateGraph, d: &'a Defined, c: CompiledRef<'c>) -> Self {
+        Self::over(g, d, c, None)
+    }
+
+    /// The constants a load-time choice may read: also a value that only a
+    /// drag of what no graph draws would write, which no reader can, but not
+    /// what it shows of it (`$P.x`).
+    /// [`Self::constants`] is still what no action at all writes.
+    pub(crate) fn for_choices(g: &'a TemplateGraph, d: &'a Defined, c: CompiledRef<'c>) -> Self {
+        let strict = Self::new(g, d, c);
+        let constant = strict.constants();
+        match d.changeable(g, c, &constant) {
+            Some((written, by)) => {
+                let changeable = Changeable {
+                    written,
+                    by,
+                    constant,
+                };
+                Self::over(g, d, c, Some(changeable))
+            }
+            None => strict,
+        }
+    }
+
+    fn over(
+        g: &'a TemplateGraph,
+        d: &'a Defined,
+        c: CompiledRef<'c>,
+        changeable: Option<Changeable>,
+    ) -> Self {
         let n = g.nodes.len();
         let mut later: FxMap<GraphNode, Vec<usize>> = FxMap::default();
         for (i, (s, _)) in g.later.iter().enumerate() {
@@ -136,27 +196,22 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
         drop(fill);
         drop(holds);
-        let verdicts = g
-            .needs
-            .iter()
-            .map(|need| match need {
-                Need::Unstable => Verdict::Unstable,
-                Need::All(_) => Verdict::Stable,
-            })
-            .collect();
         let mut k = Constants {
             g,
             d,
             c,
+            changeable,
             nonconst: vec![false; n],
-            verdicts,
+            verdicts: first_verdicts(g),
             memo: FxMap::default(),
             later,
             reader_start,
             readers,
             flags,
             engine: std::cell::RefCell::new(None),
+            trees: Default::default(),
             warnings: Vec::new(),
+            weights: Vec::new(),
         };
         k.settle();
         k
@@ -189,7 +244,10 @@ impl<'a, 'c> Constants<'a, 'c> {
     /// Whether node `n` is the seed of no constant: a given value a
     /// student can write, a counted value.
     fn is_seed(&self, n: GraphNode) -> bool {
-        matches!(self.g.defs[n.index()], Def::Given(_)) && self.d.essential[n.index()]
+        match &self.changeable {
+            Some(ch) => ch.written[n.index()],
+            None => matches!(self.g.defs[n.index()], Def::Given(_)) && self.d.essential[n.index()],
+        }
     }
 
     /// The verdict of the read `u -> v`: stable unless a walk through an
@@ -250,9 +308,43 @@ impl<'a, 'c> Constants<'a, 'c> {
         !self.nonconst[n.index()]
     }
 
+    /// Whether node `n` reads one of `seeds` or a counted value, whichever
+    /// case of a conditional or iteration it reads them in.
+    fn changes_from(&self, n: GraphNode, seeds: &[bool]) -> bool {
+        let mut seen = crate::fx::HashSet::default();
+        let mut stack = vec![n];
+        while let Some(u) = stack.pop() {
+            // What is constant reads nothing that changes.
+            if self.is_constant(u) || !seen.insert(u) {
+                continue;
+            }
+            if seeds[u.index()] || self.g.counted.contains(&u) {
+                return true;
+            }
+            // Which case shows doesn't say whether one of them can be given
+            // an entry.
+            let choice = match &self.g.defs[u.index()] {
+                Def::Op(op) => match **op {
+                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => Some(op.inputs()[0]),
+                    _ => None,
+                },
+                _ => None,
+            };
+            for &v in self.g.reads(u) {
+                if Some(v) != choice {
+                    stack.push(v);
+                }
+            }
+        }
+        false
+    }
+
     /// Per node, whether it is a constant: what [`PortAttrs::CONSTANT`]
     /// marks.
     pub(crate) fn constants(&self) -> Vec<bool> {
+        if let Some(ch) = &self.changeable {
+            return ch.constant.clone();
+        }
         self.nonconst.iter().map(|&x| !x).collect()
     }
 
@@ -321,13 +413,14 @@ impl<'a, 'c> Constants<'a, 'c> {
         for term in &cond.terms {
             let r = match *term {
                 IndexTerm::Const(k) => Range::point(k as f64),
-                IndexTerm::Iter(hops) => {
-                    let mut s = cond.from;
-                    for _ in 0..hops {
-                        s = self.g.parent[s.index()].expect("an index's hops stay in the document");
+                IndexTerm::Iter(hops) => self.iteration_above(cond.from, hops),
+                IndexTerm::Holding(h) => match self.iteration_above(cond.from, h.hops) {
+                    Range::Span(lo, hi) => {
+                        let group = |x: f64| ((x - h.skip as f64) / h.each as f64).ceil();
+                        Range::Span(group(lo), group(hi))
                     }
-                    self.iteration(s)
-                }
+                    other => other,
+                },
                 IndexTerm::Cell(..) => return Verdict::Unstable,
             };
             index = index.corners(r, |a, b| a + b);
@@ -414,6 +507,14 @@ impl<'a, 'c> Constants<'a, 'c> {
     fn iteration(&mut self, t: TemplateId) -> Range {
         let count = self.repeat_count(t).map(|n| self.range(n));
         self.iteration_of(count)
+    }
+
+    /// [`Self::iteration`], of the template `hops` levels up from `s`.
+    fn iteration_above(&mut self, mut s: TemplateId, hops: u32) -> Range {
+        for _ in 0..hops {
+            s = self.g.parent[s.index()].expect("an index's hops stay in the document");
+        }
+        self.iteration(s)
     }
 
     fn iteration_of(&self, count: Option<Range>) -> Range {
@@ -524,6 +625,21 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
+    /// Whether node `u` is a limit of a graph's axis: it can't change where
+    /// the graph's axes are fixed, but what a selection chooses from isn't
+    /// worked out from one (CHOICES-2.6, #5345).
+    fn is_axis(&self, u: GraphNode) -> bool {
+        let node = &self.g.nodes[u.index()];
+        let NodeKind::Port { elem, port } = node.kind else {
+            return false;
+        };
+        (self.c.plans.templates[node.template.index()]
+            .row(elem)
+            .component_type)
+            .graph_bounds()
+            .is_some_and(|bounds| bounds.contains(&(port as usize)))
+    }
+
     /// Node `u`'s range, from its definitions, once what they read is
     /// computed.
     fn compute(&self, u: GraphNode) -> Range {
@@ -536,6 +652,9 @@ impl<'a, 'c> Constants<'a, 'c> {
             Some(ScopeLeaf::Draw) => return Range::Span(0.0, 1.0),
             Some(ScopeLeaf::Varies) => return Range::Top,
             None => {}
+        }
+        if self.is_axis(u) {
+            return Range::Top;
         }
         if let Some(members) = g.select_reads.get(&u) {
             return members
@@ -570,15 +689,19 @@ impl<'a, 'c> Constants<'a, 'c> {
             );
             for def in defs {
                 if let Def::Op(op) = def
-                    && let GraphOp::Spec(OpSpec::Sym(SymKind::TextAsNumber {
-                        latex: false, ..
-                    })) = **op
+                    && let GraphOp::Spec(OpSpec::Sym(
+                        read @ (SymKind::TextAsNumber { latex: false, .. } | SymKind::LetterNumber),
+                    )) = **op
                     && let [x] = op.inputs()[..]
                 {
+                    let number = |v: f64| match read {
+                        SymKind::LetterNumber => self.letter_number(v),
+                        _ => self.text_number(v),
+                    };
                     let mut texts = Vec::new();
                     if self.texts_of(u, x, &mut texts, 0) {
-                        let bad = texts.iter().find(|&&v| self.text_number(v) == Range::Top);
-                        let good = texts.iter().any(|&v| self.text_number(v) != Range::Top);
+                        let bad = texts.iter().find(|&&v| number(v) == Range::Top);
+                        let good = texts.iter().any(|&v| number(v) != Range::Top);
                         if let (Some(&v), true) = (bad, good)
                             && v >= 0.0
                             && (v as usize) < self.c.dast.strings.len()
@@ -632,6 +755,38 @@ impl<'a, 'c> Constants<'a, 'c> {
             .map_or(Range::Top, Range::point)
     }
 
+    /// The number whose letters node `v`, read by `u`, is, and the node that
+    /// reads it: one drawn by a selection of letters, through aliases.
+    fn lettered(&self, mut u: GraphNode, mut v: GraphNode) -> Option<(GraphNode, GraphNode)> {
+        for _ in 0..16 {
+            if self.edge(u, v) == Verdict::Missing || self.later.contains_key(&v) {
+                return None;
+            }
+            match &self.g.defs[v.index()] {
+                Def::Alias(w) => (u, v) = (v, *w),
+                Def::Op(op) => {
+                    return match (&**op, op.inputs()) {
+                        (GraphOp::Spec(OpSpec::Sym(SymKind::Letters)), [n, _]) => Some((v, *n)),
+                        _ => None,
+                    };
+                }
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    /// The number of the letters the text with string id `v` is; ⊤ for any
+    /// other.
+    fn letter_number(&self, v: f64) -> Range {
+        if !(v >= 0.0 && v.fract() == 0.0 && (v as usize) < self.c.dast.strings.len()) {
+            return Range::Top;
+        }
+        let id = crate::dast::StrId::from_value(v);
+        crate::program::texts::letters_number(self.c.dast.strings.get(id).trim())
+            .map_or(Range::Top, Range::point)
+    }
+
     /// The range definition `def` gives node `u`.
     fn def_range(&self, u: GraphNode, def: &Def) -> Range {
         match def {
@@ -648,6 +803,14 @@ impl<'a, 'c> Constants<'a, 'c> {
                     [x] if self.edge(u, x) != Verdict::Missing => self.math_value(x),
                     _ => Range::Top,
                 },
+                // `valueOnNaN` of a constant that is no number (#5402).
+                GraphOp::Spec(OpSpec::NanTo)
+                    if let [x, y] = op.inputs()[..]
+                        && self.edge(u, x) != Verdict::Missing
+                        && self.is_nan(x) =>
+                {
+                    self.read(u, y)
+                }
                 // A constant text is the number it writes, as math reads
                 // it (VALUES-1.4, #5342): a parameter may read one.
                 // Of a text another selection picks, each it may pick
@@ -669,6 +832,54 @@ impl<'a, 'c> Constants<'a, 'c> {
                         _ => Range::Top,
                     }
                 }
+                // The number of the letters a text is: of each a selection
+                // may pick, or of those a selection of letters drew by
+                // their number (#5396).
+                GraphOp::Spec(OpSpec::Sym(SymKind::LetterNumber)) => match op.inputs()[..] {
+                    [x] => match self.lettered(u, x) {
+                        Some((by, number)) => self.read(by, number),
+                        None => {
+                            let mut texts = Vec::new();
+                            match self.texts_of(u, x, &mut texts, 0) {
+                                true => texts
+                                    .into_iter()
+                                    .map(|v| self.letter_number(v))
+                                    .reduce(Range::hull)
+                                    .unwrap_or(Range::Top),
+                                false => Range::Top,
+                            }
+                        }
+                    },
+                    _ => Range::Top,
+                },
+                // The terms its excludes leave: at least those there are
+                // less one for each.
+                GraphOp::Spec(OpSpec::Sym(SymKind::SequenceTermsLeft {
+                    n_exclude,
+                    count: true,
+                })) => match op.inputs().first().map(|&length| self.read(u, length)) {
+                    Some(Range::Span(lo, hi)) => Range::Span(lo - f64::from(n_exclude), hi),
+                    _ => Range::Top,
+                },
+                // Of each iteration, a repeat's value among them
+                // (CHOICES-2.1, #5346).
+                GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))
+                    if self.is_iteration(op.inputs()[0]) =>
+                {
+                    let (at, entries) = (op.inputs()[0], &op.inputs()[1..]);
+                    match self.read(u, at) {
+                        Range::Span(lo, hi) if lo >= 1.0 && hi <= entries.len() as f64 => entries
+                            [lo as usize - 1..hi as usize]
+                            .iter()
+                            .map(|&v| self.read(u, v))
+                            .reduce(Range::hull)
+                            .unwrap_or(Range::Top),
+                        _ => Range::Top,
+                    }
+                }
+                GraphOp::Spec(OpSpec::Vec(VecOp::SequenceEntry { .. })) => {
+                    self.sequence_entry(u, op.inputs())
+                }
                 GraphOp::Spec(spec) => {
                     let rs: Vec<Range> = op.inputs().iter().map(|&v| self.read(u, v)).collect();
                     apply(spec, &rs, 0)
@@ -681,7 +892,21 @@ impl<'a, 'c> Constants<'a, 'c> {
                     GraphOp::Spec(spec) => {
                         let rs: Vec<Range> =
                             op.inputs().iter().map(|&v| self.read(*head, v)).collect();
-                        apply(spec, &rs, *k as usize)
+                        // Each value a selection draws from one sequence is
+                        // among the same ones, where it draws as many.
+                        let drawn = match spec {
+                            OpSpec::Vec(VecOp::Draws {
+                                dist: Dist::Sequence { .. },
+                                counted,
+                                ..
+                            }) => {
+                                !counted
+                                    || matches!(rs.last(), Some(&Range::Span(least, _))
+                                        if least > f64::from(*k))
+                            }
+                            _ => false,
+                        };
+                        apply(spec, &rs, if drawn { 0 } else { *k as usize })
                     }
                     GraphOp::Template(_) => Range::Top,
                 },
@@ -690,27 +915,108 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
-    /// The number math node `x` evaluates to, when its cell is a math
-    /// value the graph knows the text of (a constant, or a given math no
-    /// student can write); ⊤ otherwise.
-    fn math_value(&self, x: GraphNode) -> Range {
-        if self.nonconst[x.index()] {
-            return Range::Top;
-        }
-        let def = self.d.def(self.d.cell_of(x));
-        if !matches!(
-            self.g.defs[def.index()],
-            Def::Const(k) | Def::Given(k) if k.get().is_none()
-        ) {
-            return Range::Top;
-        }
-        let Some(origin) = self.g.math.get(&def) else {
+    /// Whether node `n`, through references, is the position of an
+    /// iteration.
+    fn is_iteration(&self, n: GraphNode) -> bool {
+        matches!(
+            self.g.scope_leaves.get(&self.named(n)),
+            Some(ScopeLeaf::IterIndex(_))
+        )
+    }
+
+    /// The range of node `u`, an entry of a sequence by its position
+    /// (`VecOp::SequenceEntry`: the position, `from`, `step`, the most there
+    /// are, the excludes): as many steps past `from` as its position, and one
+    /// more for each exclude there is.
+    fn sequence_entry(&self, u: GraphNode, inputs: &[GraphNode]) -> Range {
+        let [at, from, step, _, excludes @ ..] = inputs else {
             return Range::Top;
         };
+        let (Range::Span(lo, hi), from, step) =
+            (self.read(u, *at), self.read(u, *from), self.read(u, *step))
+        else {
+            return Range::Top;
+        };
+        if lo < 1.0 {
+            return Range::Top;
+        }
+        let left_out = excludes.iter().filter(|&&x| !self.is_nan(x)).count();
+        Range::Span(lo - 1.0, hi - 1.0 + left_out as f64)
+            .corners(step, |k, step| step * k)
+            .corners(from, |past, from| from + past)
+    }
+
+    /// The number math node `x` evaluates to, when its cell is a math
+    /// value the graph knows the text of (a constant, or a given math no
+    /// student can write), or is made of such (a `simplify` of one, #5402);
+    /// ⊤ otherwise.
+    fn math_value(&self, x: GraphNode) -> Range {
+        self.math_number(x).map_or(Range::Top, Range::point)
+    }
+
+    /// [`Self::math_value`], NaN where it is no number; None where the graph
+    /// doesn't know it.
+    fn math_number(&self, x: GraphNode) -> Option<f64> {
         let mut engine = self.engine.borrow_mut();
         let engine = engine.get_or_insert_with(crate::sym::Engine::new);
-        let h = math_handle(engine, self.c, origin);
-        Range::point(engine.evaluate(h, None))
+        let h = self.math_of(x, engine, 0)?;
+        Some(engine.evaluate(h, None))
+    }
+
+    /// The math node `x` holds, where it is constant: one the graph knows
+    /// the text of, one of those simplified, or a function of constants.
+    fn math_of(
+        &self,
+        x: GraphNode,
+        engine: &mut crate::sym::Engine,
+        depth: u32,
+    ) -> Option<crate::sym::Handle> {
+        if self.nonconst[x.index()] || depth > 16 {
+            return None;
+        }
+        let def = self.d.def(self.d.cell_of(x));
+        match &self.g.defs[def.index()] {
+            Def::Const(k) | Def::Given(k) if k.get().is_none() => {
+                Some(math_handle(engine, self.c, self.g.math.get(&def)?))
+            }
+            Def::Op(op) => {
+                let GraphOp::Spec(OpSpec::Sym(
+                    kind @ (SymKind::Normalize { .. } | SymKind::SubstituteFunction { .. }),
+                )) = **op
+                else {
+                    return None;
+                };
+                let inputs = op.inputs().iter().map(|&v| {
+                    let of = self.d.def(self.d.cell_of(v));
+                    if self.edge(def, v) == Verdict::Missing || self.nonconst[of.index()] {
+                        return None;
+                    }
+                    match &self.g.defs[of.index()] {
+                        Def::Const(k) | Def::Given(k) if k.get().is_some() => k.get(),
+                        _ => match self.known(of).as_point() {
+                            Some(x) => Some(x),
+                            None => Some(self.math_of(of, engine, depth + 1)?.to_value()),
+                        },
+                    }
+                });
+                let inputs: Vec<f64> = inputs.collect::<Option<_>>()?;
+                crate::program::math_of_constants(engine, kind, &inputs)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether node `x` is a constant the load knows to be no number.
+    fn is_nan(&self, x: GraphNode) -> bool {
+        let x = self.d.def(self.d.cell_of(x));
+        match &self.g.defs[x.index()] {
+            Def::Op(op) => {
+                matches!(**op, GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)))
+                    && matches!(op.inputs()[..], [m] if self.math_number(m).is_some_and(f64::is_nan))
+            }
+            Def::Const(k) | Def::Given(k) => k.get().is_some_and(f64::is_nan),
+            _ => false,
+        }
     }
 
     // ---- explanations ------------------------------------------------------
@@ -724,7 +1030,11 @@ impl<'a, 'c> Constants<'a, 'c> {
         seen.insert(n, ());
         while let Some(u) = queue.pop_front() {
             if self.is_seed(u) {
-                return Some(Why::Writable(u, self.d.written_by.get(&u).copied()));
+                let by = match &self.changeable {
+                    Some(ch) => &ch.by,
+                    None => &self.d.written_by,
+                };
+                return Some(Why::Writable(u, by.get(&u).copied()));
             }
             if g.counted.contains(&u) {
                 return Some(Why::Counted(u));
@@ -792,27 +1102,31 @@ impl<'a, 'c> Constants<'a, 'c> {
 /// which speaks for its first output only.
 fn apply(spec: OpSpec, rs: &[Range], k: usize) -> Range {
     let points: Option<Vec<f64>> = rs.iter().map(|r| r.as_point()).collect();
-    if let Some(vals) = points {
-        return match spec {
-            OpSpec::Sym(_) => Range::Top,
-            OpSpec::Vec(v) => {
-                if vals.len() != v.n_in() || k >= v.n_out() {
-                    return Range::Top;
-                }
-                let mut out = vec![0.0; v.n_out()];
-                v.eval(&vals, &mut out);
-                Range::point(out[k])
-            }
-            spec => match spec.scalar_arity() {
-                Some(n) if n == vals.len() => {
-                    let op = spec.bind_scalar(&CellIdx::below(n).collect::<Vec<_>>());
-                    Range::point(op.eval(&vals))
-                }
-                _ => Range::Top,
-            },
-        };
+    match points {
+        Some(vals) => evaluate(spec, &vals, k).map_or(Range::Top, Range::point),
+        None if k == 0 => spec.range(rs),
+        None => Range::Top,
     }
-    if k == 0 { spec.range(rs) } else { Range::Top }
+}
+
+/// Output `k` of operator `spec` over inputs `vals`, NaN where it is no
+/// number; None for one only the engine evaluates.
+fn evaluate(spec: OpSpec, vals: &[f64], k: usize) -> Option<f64> {
+    match spec {
+        OpSpec::Sym(_) => None,
+        OpSpec::Vec(v) => {
+            if vals.len() != v.n_in() || k >= v.n_out() {
+                return None;
+            }
+            let mut out = vec![0.0; v.n_out()];
+            v.eval(vals, &mut out);
+            Some(out[k])
+        }
+        spec => (spec.scalar_arity() == Some(vals.len())).then(|| {
+            let op = spec.bind_scalar(&CellIdx::below(vals.len()).collect::<Vec<_>>());
+            op.eval(vals)
+        }),
+    }
 }
 
 /// How a range reads in a message.
@@ -886,13 +1200,36 @@ pub(crate) fn check_choices(
                 )),
                 _ => Ok(()),
             },
-            Err(error) => match error_may_be_combined(&error) {
-                true if sequence_combinations(g, k, c, t, e, false) == Some(Combined::Always) => {
-                    Ok(())
+            Err(error) if error_may_be_combined(&error) => {
+                match sequence_combinations(g, k, c, t, e, false) {
+                    Some(Combined::Always) => Ok(()),
+                    // An end with no end of its own (an index of a repeat
+                    // an input lengthens).
+                    None if let Some(held) = sequence_surely_holds(g, k, c, t, e) => {
+                        more.extend(held.map(|n| (row.node, n)));
+                        Ok(())
+                    }
+                    // Parameters no range tells, whose every value the
+                    // load knows: the selection fails, and no form of a
+                    // parameter is to blame (CHOICES-2.5, #5395, #5396).
+                    Some(Combined::Fails { when, avoided }) if not_told(&error) => {
+                        let tag = row.component_type.tag();
+                        Err(avoid_fails(c, node, tag, when, avoided))
+                    }
+                    _ if counts_terms_left(c, t, e) => Err(Error::Unsupported(format!(
+                        "<{}> of math whose `exclude`, with a parameter that is no literal, may leave fewer values than it selects",
+                        row.component_type.tag()
+                    ))),
+                    _ => Err(error),
                 }
-                _ => Err(error),
-            },
+            }
+            Err(Error::MoreItems(found)) => {
+                more.extend(found);
+                Ok(())
+            }
+            Err(error) => Err(error),
         }
+        .and_then(|()| check_letters(g, k, c, t, e))
         .map_err(fail)?;
         let tag = match node {
             Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
@@ -923,13 +1260,16 @@ pub(crate) fn check_choices(
     picks.order_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
     check_draw_indexes(g, k, c, &picks)?;
+    check_written_entries(g, k, c)?;
     warn_value_indexes(g, k, c);
+    warn_credits(g, k, c);
     Ok(picks)
 }
 
 /// The fewest a count `n` can be, as far as its definition shows: a
-/// constant's least, a sum's the sum of its terms', and 0 for a value a
-/// reader can change (entries written beside a list of a live length are
+/// constant's least, a sum's the sum of its terms', the least of those a
+/// choice is among (a list a case holds, one blank while no case is shown),
+/// and 0 for a value a reader can change (entries written beside a list of a live length are
 /// there whatever its length).
 fn least_count(k: &mut Constants<'_, '_>, n: GraphNode, depth: u32) -> f64 {
     if depth > 64 {
@@ -951,7 +1291,49 @@ fn least_count(k: &mut Constants<'_, '_>, n: GraphNode, depth: u32) -> f64 {
                 .map(|i| least_count(k, i, depth + 1))
                 .sum()
         }
+        Def::Op(op)
+            if matches!(
+                **op,
+                GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { .. }))
+            ) =>
+        {
+            let among = op.inputs()[1..].to_vec();
+            (among.into_iter())
+                .map(|i| least_count(k, i, depth + 1))
+                .fold(f64::INFINITY, f64::min)
+        }
         _ => 0.0,
+    }
+}
+
+/// A warning at a `credit` written as a reference (`credit="$n"`) whose
+/// value nothing can change and is no credit: no number, or one below 0 or
+/// above 1, which counts as the nearer (DIAGNOSTICS-2.2, #5410).
+fn warn_credits(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledRef<'_>) {
+    use crate::compile::diagnostics as dg;
+    let d = c.dast;
+    for &(n, m) in &g.credits {
+        let (at, text) = c.plans.credit_refs[&m];
+        if !k.is_constant(n) {
+            continue;
+        }
+        let mut read = k.range(n);
+        let mut no_number = k.is_nan(n);
+        if let Some(id) = read.as_point()
+            && text
+        {
+            read = k.text_number(id);
+            no_number = read == Range::Top;
+        }
+        let (tag, value) = (d.str(at).to_string(), d.reference_written(m));
+        let warning = match read.as_point() {
+            _ if no_number => dg::credit_not_a_number(at, tag, value),
+            Some(x) if !(0.0..=1.0).contains(&x) => dg::credit_not_in_range(at, tag, value, x),
+            _ => continue,
+        };
+        if !(k.warnings.iter()).any(|w| w.code == warning.code && w.node == warning.node) {
+            k.warnings.push(warning);
+        }
     }
 }
 
@@ -967,6 +1349,7 @@ fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledR
         if !k.is_constant(index) {
             continue;
         }
+        info_index_of_some_variants(k, c, index, n, live, p);
         let count = match live {
             None => n as f64,
             Some(live) if k.is_constant(live) => match k.range(live).as_point() {
@@ -993,6 +1376,60 @@ fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledR
         let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
         w.args = crate::compile::diagnostics::texts(error.args());
         k.warnings.push(w);
+    }
+}
+
+/// An info at reference `p`, whose index is a value the variant draws,
+/// where some variants draw one past the end of a list of `n` entries, the
+/// same in every one (DIAGNOSTICS-1.1, DIAGNOSTICS-2.2, #5180).
+fn info_index_of_some_variants(
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    index: GraphNode,
+    n: usize,
+    live: Option<GraphNode>,
+    p: RefId,
+) {
+    let node = c.plans.refs[p.index()].node;
+    if live.is_some() || node.is_none() || !c.dast.is_macro(node) {
+        return;
+    }
+    let Range::Span(least, most) = k.range(index) else {
+        return;
+    };
+    if least >= most || most <= n as f64 || least > n as f64 {
+        return;
+    }
+    // One that differs by the iteration it is read in is past the end in
+    // that iteration, whatever the variant (VALUES-1.2).
+    let g = k.g;
+    let (mut seen, mut todo) = (vec![index], vec![index]);
+    while let Some(at) = todo.pop() {
+        if matches!(g.scope_leaves.get(&at), Some(ScopeLeaf::IterIndex(_))) {
+            return;
+        }
+        let read: &[GraphNode] = match &g.defs[at.index()] {
+            Def::Alias(of) | Def::VecOut(of, _) => std::slice::from_ref(of),
+            Def::Op(op) => op.inputs(),
+            _ => &[],
+        };
+        for &of in read {
+            if !seen.contains(&of) {
+                seen.push(of);
+                todo.push(of);
+            }
+        }
+    }
+    let written = c.dast.macro_written(node);
+    let info = Diagnostic::info(
+        "doenet-i0054",
+        Some(node),
+        format!(
+            "'${written}' names nothing in the variants whose index is more than {n}: it shows a blank there"
+        ),
+    );
+    if !k.warnings.contains(&info) {
+        k.warnings.push(info);
     }
 }
 
@@ -1138,6 +1575,52 @@ fn check_draw_indexes(
     Ok(())
 }
 
+/// A literal index past the entries a math is written with: an info where
+/// something can give it that entry, and a failure naming the references
+/// where nothing changes the math, which the next compile finds in error
+/// where it reads them (DIAGNOSTICS-2.7, #5341).
+fn check_written_entries(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+) -> std::result::Result<(), Failure> {
+    if c.plans.past_written.is_empty() {
+        return Ok(());
+    }
+    let reached = k.d.reached(g, c);
+    // One nothing in the graph reads is an error, as nothing shows that it
+    // could name an entry.
+    let mut never = c.plans.past_written.clone();
+    for &(math, p) in &g.past_written {
+        if !k.changes_from(math, &reached) {
+            continue;
+        }
+        let written = c.dast.macro_written(c.plans.refs[p.index()].node);
+        for m in same_written(c, p) {
+            never.remove(&m);
+            let info = Diagnostic::info(
+                "doenet-i0054",
+                Some(m),
+                format!(
+                    "'${written}' names nothing while what it indexes has no such entry, and what it indexes can change: it shows a blank then"
+                ),
+            );
+            if !k.warnings.contains(&info) {
+                k.warnings.push(info);
+            }
+        }
+    }
+    if never.is_empty() {
+        return Ok(());
+    }
+    let mut never: Vec<NodeId> = never.into_iter().collect();
+    never.order();
+    Err(Failure {
+        error: Error::NeverGiven(never),
+        node: None,
+    })
+}
+
 /// An element that reads the first items of a collection (ADR 0129):
 /// how many it must be compiled to read where the DoenetML fixes a count
 /// past those, or an error where that, or what the load found there, is
@@ -1243,15 +1726,7 @@ fn attr_text(c: CompiledRef<'_>, node: NodeId, name: &str) -> String {
     let Some(a) = d.attr(node, name) else {
         return String::new();
     };
-    d.attr_children(a)
-        .iter()
-        .map(|&n| match d.kind(n) {
-            crate::dast::NodeKind::Macro => format!("${}", d.macro_written(n)),
-            _ => d.str(n).to_string(),
-        })
-        .collect::<String>()
-        .trim()
-        .to_string()
+    d.content_written(d.attr_children(a))
 }
 
 /// Parameter `attr` of a load-time choice of `tag` at `node`, node `n`,
@@ -1299,6 +1774,15 @@ fn unbounded(
 /// the load can't analyse: `doenet-e0074` at the attribute where written,
 /// quoting the part it can't analyse (CHOICES-2.6, #3163).
 fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Error {
+    // A number or letters written there (`from="a"`), worked out with
+    // another parameter that reads a value: that one is what isn't known.
+    let reads = |name: &str| attr_text(c, node, name).contains('$');
+    let writes = |name: &str| !node.is_none() && c.dast.attr_peek(node, name).is_some();
+    let ends = ["from", "to", "step", "length"];
+    let attr = match ends.contains(&attr) && writes(attr) && !reads(attr) {
+        true => (ends.into_iter().find(|&n| writes(n) && reads(n))).unwrap_or(attr),
+        false => attr,
+    };
     // A reference there that names nothing is the mistake: its error, at
     // it, says so (DIAGNOSTICS-2.7, #5398).
     if let Some(error) = names_nothing_in(c, node, attr) {
@@ -1314,19 +1798,122 @@ fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Er
     // Text with no reference that is no number is no parameter at all: an
     // error at it, as any value that is no number is (DIAGNOSTICS-2.8,
     // #5401).
-    if written && not_a_number(&text) {
+    if written && not_a_number(&text) && !of_letters_or_maths(c, node) {
         return Error::BadValue {
             attr: attr.into(),
             text,
         }
         .at_attr(attr);
     }
+    let nodes = match c.dast.attr_peek(node, attr) {
+        Some(a) => c.dast.attr_children(a),
+        None => &[],
+    };
+    let (part, within) = unanalysable_in(c, nodes, 0).unwrap_or((text, None));
     let error = Error::ChoiceNotAnalysable {
         tag: tag.into(),
         attr: attr.into(),
-        part: unanalysable_part(&text),
+        part,
+        within: within.map(Box::new),
     };
     if written { error.at_attr(attr) } else { error }
+}
+
+/// Whether parameter `attr` of `node` is in a form the load can't analyse
+/// ([`unanalysable_in`]).
+fn unanalysable_at(c: CompiledRef<'_>, node: NodeId, attr: &str) -> bool {
+    let a = c.dast.attr_peek(node, attr);
+    a.is_some_and(|a| unanalysable_in(c, c.dast.attr_children(a), 0).is_some())
+}
+
+/// What the load can't analyse of a parameter that holds `nodes`, as
+/// written, and the `<number>`, `<integer>` or `<math>` it is in, by the
+/// reference to it and its tag (CHOICES-2.6, #5397): a term of the
+/// parameter's own, or of what a reference in it names, followed. None
+/// where no one form is to blame.
+fn unanalysable_in(
+    c: CompiledRef<'_>,
+    nodes: &[NodeId],
+    depth: u32,
+) -> Option<(String, Option<(String, String)>)> {
+    use crate::dast::NodeKind;
+    let d = c.dast;
+    let reads = |nodes: &[NodeId]| {
+        let mut stack = nodes.to_vec();
+        while let Some(n) = stack.pop() {
+            match d.kind(n) {
+                NodeKind::Macro => return true,
+                NodeKind::Element if d.is_from_function_macro(n) => return true,
+                NodeKind::Element => stack.extend(d.children(n)),
+                _ => {}
+            }
+        }
+        false
+    };
+    // One that reads nothing is its value in any form.
+    if depth > 16 || !reads(nodes) {
+        return None;
+    }
+    if let Some(part) = unanalysable_part(&d.content_written(nodes)) {
+        return Some((part, None));
+    }
+    let macros = nodes.iter().filter(|&&n| d.kind(n) == NodeKind::Macro);
+    macros.copied().find_map(|m| {
+        let [name] = d.macro_path(m) else { return None };
+        let name = d.strings.get(*name).trim();
+        let mut named = NodeId::below(d.len()).filter(|&n| {
+            d.kind(n) == NodeKind::Element
+                && (d.attr_peek(n, "name"))
+                    .is_some_and(|a| d.content_written(d.attr_children(a)) == name)
+        });
+        // The one component of that name: of several, which it reads is
+        // the scopes' to say.
+        let (Some(at), None) = (named.next(), named.next()) else {
+            return None;
+        };
+        let tag = d.str(at);
+        if !matches!(tag, "number" | "integer" | "math") {
+            return None;
+        }
+        let held = d.children(at);
+        // An attribute that changes its value takes it out of the forms.
+        let changed = ["valueOnNaN", "simplify"]
+            .iter()
+            .any(|a| d.attr_peek(at, a).is_some());
+        let (part, within) = unanalysable_in(c, held, depth + 1)
+            .or_else(|| (changed && reads(held)).then(|| (d.content_written(held), None)))?;
+        let here = || (format!("${}", d.macro_written(m)), tag.to_string());
+        Some((part, Some(within.unwrap_or_else(here))))
+    })
+}
+
+/// Whether what `node` draws from is written as letters or math (its
+/// `type`), so that its `from` is no number.
+fn of_letters_or_maths(c: CompiledRef<'_>, node: NodeId) -> bool {
+    !node.is_none()
+        && c.dast.attr_peek(node, "type").is_some()
+        && ["letters", "math"]
+            .iter()
+            .any(|ty| attr_text(c, node, "type").trim().eq_ignore_ascii_case(ty))
+}
+
+/// Whether a reference in parameter `attr` of `node` names a selection by
+/// its name.
+fn reads_a_pick(c: CompiledRef<'_>, node: NodeId, attr: &str) -> bool {
+    use crate::dast::NodeKind;
+    let d = c.dast;
+    let Some(a) = d.attr_peek(node, attr) else {
+        return false;
+    };
+    let named: Vec<&str> = (d.attr_children(a).iter())
+        .filter(|&&m| d.kind(m) == NodeKind::Macro)
+        .filter_map(|&m| d.macro_path(m).first())
+        .map(|&name| d.strings.get(name).trim())
+        .collect();
+    NodeId::below(d.len())
+        .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n).starts_with("select"))
+        .filter_map(|n| d.attr_peek(n, "name"))
+        .any(|a| named.contains(&d.content_written(d.attr_children(a)).trim()))
 }
 
 /// Whether parameter text `text` holds no reference and is no number,
@@ -1467,9 +2054,8 @@ fn names_nothing_in(c: CompiledRef<'_>, node: NodeId, attr: &str) -> Option<Erro
 
 /// The term of a parameter written as `text` that the load can't analyse:
 /// the first term, between `+` and `-` outside brackets, that holds an
-/// operator or a function a range doesn't follow (`$a^2` of `$a^2+5`);
-/// the whole text when none does.
-fn unanalysable_part(text: &str) -> String {
+/// operator or a function a range doesn't follow (`$a^2` of `$a^2+5`).
+fn unanalysable_part(text: &str) -> Option<String> {
     const FOLLOWED: [&str; 6] = ["min", "max", "abs", "floor", "ceil", "round"];
     let mut terms = Vec::new();
     let (mut depth, mut start) = (0i32, 0usize);
@@ -1486,7 +2072,7 @@ fn unanalysable_part(text: &str) -> String {
     }
     terms.push(&text[start..]);
     let opaque = |term: &str| {
-        if term.contains('^') {
+        if term.contains('^') || term.contains("$$") {
             return true;
         }
         // A function applied (a name before a bracket) that isn't followed.
@@ -1511,8 +2097,7 @@ fn unanalysable_part(text: &str) -> String {
         .into_iter()
         .map(str::trim)
         .find(|t| opaque(t))
-        .unwrap_or(text.trim())
-        .to_string()
+        .map(str::to_string)
 }
 
 /// Node `n`, a parameter `attr` of a load-time choice of `tag` at `node`,
@@ -1572,7 +2157,7 @@ fn attr_reference(c: CompiledRef<'_>, node: NodeId, name: &str) -> String {
             d.attr_children(a)
                 .iter()
                 .find(|&&n| d.kind(n) == crate::dast::NodeKind::Macro)
-                .map(|&n| format!("${}", d.macro_display(n)))
+                .map(|&n| format!("${}", d.macro_written(n)))
         })
         .unwrap_or_else(|| attr_text(c, node, name))
 }
@@ -1592,6 +2177,12 @@ fn check_sequence(
 ) -> std::result::Result<(), Error> {
     let tpl = &c.plans.templates[t.index()];
     let node = tpl.row(e).node;
+    // A count the plan took the number of, as what is written there reads
+    // (#5345).
+    let count = tpl.plan(e).count_read().map_or(Ok(()), |p| {
+        let tag = tpl.row(e).component_type.tag();
+        constant_param(k, c, tag, node, "numToSelect", g.port(t, e, p.index()))
+    });
     let Some((op, args)) = tpl.plan(e).props.iter().find_map(|s| match s {
         Source::Flow(Flow::Op(spec, args)) => match **spec {
             OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })) => {
@@ -1601,7 +2192,7 @@ fn check_sequence(
         },
         _ => None,
     }) else {
-        return Ok(());
+        return count;
     };
     let ports: Vec<GraphNode> = args
         .iter()
@@ -1717,6 +2308,17 @@ fn check_sequence(
             // A `from` or `step` not written, worked out from the length
             // and the others: those written are each refused (#3896).
             "from" | "step" if !writes(name) && writes("length") => continue,
+            // Of letters, one written as such, or not written, says
+            // nothing of the reader's: what reads it is refused (#5396).
+            "from" | "step" | "to"
+                if of_letters_or_maths(c, node)
+                    && !attr_text(c, node, name).contains('$')
+                    && ["from", "step", "to", "length"]
+                        .iter()
+                        .any(|&n| writes(n) && attr_text(c, node, n).contains('$')) =>
+            {
+                continue;
+            }
             name => name,
         };
         if let Err(e) = constant_param(k, c, tag, node, name, n)
@@ -1725,6 +2327,7 @@ fn check_sequence(
             refused.push(e);
         }
     }
+    refused.extend(count.err());
     match refused.len() {
         0 => {}
         1 => return Err(refused.remove(0)),
@@ -1736,8 +2339,24 @@ fn check_sequence(
         VecOp::Draws {
             n, counted: true, ..
         } => {
-            let count = k.range(ports[ports.len() - 1]);
+            use crate::components::structure::select_random_numbers::DRAWS_AT_ONCE;
+            let count = match k.range(ports[ports.len() - 1]) {
+                Range::Top => {
+                    (k.range_over_combinations(ports[ports.len() - 1])).unwrap_or(Range::Top)
+                }
+                r => r,
+            };
             let most = match count {
+                // More than it is compiled to hold, and no more than one
+                // draws at once: compiled again to hold them.
+                Range::Span(lo, hi)
+                    if lo > -1e-6
+                        && hi >= n as f64 + 1e-6
+                        && hi < DRAWS_AT_ONCE as f64 + 1e-6
+                        && may_grow(c, node, hi) =>
+                {
+                    return Err(Error::MoreItems(vec![(node, (hi + 1e-6).floor() as u32)]));
+                }
                 // A range a little wide of whole numbers, as an operator's
                 // round-off makes it, holds the whole numbers in it.
                 Range::Span(lo, hi) if lo > -1e-6 && hi < n as f64 + 1e-6 => (hi + 1e-6).floor(),
@@ -1746,12 +2365,15 @@ fn check_sequence(
                 _ if let Some(error) = names_nothing_in(c, node, "numToSelect") => {
                     return Err(error);
                 }
+                Range::Top if unanalysable_at(c, node, "numToSelect") => {
+                    return Err(not_analysable(c, node, tag, "numToSelect"));
+                }
                 _ => {
                     return Err(Error::ChoiceDomain {
                         tag: tag.into(),
                         reason: format!(
                             "its numToSelect (\"{}\") can be {}, and a numToSelect that is no \
-                             literal is a whole number from 0 to {n}",
+                             literal is a whole number from 0 to {DRAWS_AT_ONCE}",
                             attr_text(c, node, "numToSelect"),
                             show(count)
                         ),
@@ -1870,6 +2492,13 @@ fn check_sequence(
     if need == 0.0 {
         return Ok(());
     }
+    let runs = matches!(
+        op,
+        VecOp::Draws {
+            dist: Dist::Sequence { runs: true, .. },
+            ..
+        }
+    );
     let r: Vec<Range> = ports[1..=n_params + n_exclude]
         .iter()
         .map(|&n| k.range(n))
@@ -1888,7 +2517,14 @@ fn check_sequence(
         }
         return check_primes(c, node, need, r[0], r[1], &r[2..], domain);
     }
-    let (from, step, to, excludes) = (r[0], r[1], r[2], &r[3..]);
+    // Those a run gives, each a value (#5447): constants, as planned.
+    let of_runs = runs.then(|| -> Vec<Range> {
+        let runs = r[3..].iter().map(|x| x.as_point().unwrap_or(f64::NAN));
+        let runs: Vec<f64> = runs.collect();
+        run_values(&runs).map(Range::point).collect()
+    });
+    let excludes = of_runs.as_deref().unwrap_or(&r[3..]);
+    let (from, step, to) = (r[0], r[1], r[2]);
     let what = if need > 1.0 {
         format!("fewer than {need} values")
     } else {
@@ -1900,13 +2536,19 @@ fn check_sequence(
             // no number for one written that isn't: the error is there
             // (DIAGNOSTICS-2.8, #5401).
             let writes = |n: &str| !node.is_none() && c.dast.attr_peek(node, n).is_some();
-            let name = match ["from", "step", "to", "length"]
-                .into_iter()
-                .find(|&n| writes(n) && !writes(name) && not_a_number(&attr_text(c, node, n)))
-            {
-                Some(written) => written,
-                None => name,
+            let blamed = |to_blame: &dyn Fn(&str) -> bool| {
+                (["from", "step", "to", "length"].into_iter())
+                    .find(|&n| writes(n) && !writes(name) && to_blame(n))
             };
+            // Or for one written in a form the load can't analyse, which is
+            // named; one that reads another selection's pick is no fault of
+            // its form (CHOICES-2.5).
+            let name = blamed(&|n| not_a_number(&attr_text(c, node, n)))
+                .filter(|_| !of_letters_or_maths(c, node))
+                .or_else(|| {
+                    blamed(&|n| attr_text(c, node, n).contains('$') && !reads_a_pick(c, node, n))
+                })
+                .unwrap_or(name);
             return Err(unbounded(k, c, tag, node, name, ports[1 + i]));
         }
     }
@@ -2009,6 +2651,77 @@ fn check_sequence(
     Ok(())
 }
 
+/// Whether element `e` of template `t` draws from the terms its excludes
+/// leave, which the load does not compare with them.
+fn counts_terms_left(c: CompiledRef<'_>, t: TemplateId, e: ElemId) -> bool {
+    (c.plans.templates[t.index()].plan(e).props.iter()).any(|s| {
+        matches!(s, Source::Flow(Flow::Op(spec, _))
+            if matches!(**spec, OpSpec::Sym(SymKind::SequenceTermsLeft { count: true, .. })))
+    })
+}
+
+/// Where element `e` of template `t` draws letters by numbers a selection
+/// or an index gives, that every one is some letters, from `a` (#5396), and
+/// none past those a drawn number is shown as.
+fn check_letters(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    t: TemplateId,
+    e: ElemId,
+) -> std::result::Result<(), Error> {
+    use crate::components::values::structural_sequence::MAX_LETTERS;
+    let tpl = &c.plans.templates[t.index()];
+    let props = &tpl.plan(e).props;
+    let op = |s: &Source| match s {
+        Source::Flow(Flow::Op(spec, args)) => Some((**spec, args.clone())),
+        _ => None,
+    };
+    if !(props.iter().filter_map(op)).any(|(s, _)| s == OpSpec::Sym(SymKind::Letters)) {
+        return Ok(());
+    }
+    let ends = props.iter().filter_map(op).find_map(|(spec, args)| {
+        matches!(
+            spec,
+            OpSpec::Vec(VecOp::Draws {
+                dist: Dist::Sequence { .. },
+                ..
+            })
+        )
+        .then(|| match (args.get(1), args.get(3)) {
+            (Some(Arg::Own(a)), Some(Arg::Own(b))) => Some([*a, *b]),
+            _ => None,
+        })?
+    });
+    let Some(ends) = ends else { return Ok(()) };
+    let (node, tag) = (tpl.row(e).node, tpl.row(e).component_type.tag());
+    for port in ends {
+        let port = g.port(t, e, port.index());
+        let r = match k.range(port) {
+            Range::Top => k.range_over_combinations(port).unwrap_or(Range::Top),
+            r => r,
+        };
+        match r {
+            Range::Span(lo, hi) if lo >= 1.0 && hi <= MAX_LETTERS as f64 => {}
+            Range::Span(_, hi) if hi > MAX_LETTERS as f64 => {
+                return Err(Error::Unsupported(format!(
+                    "<{tag} type=\"letters\"> that can reach past the letters `zz`, with a parameter that is no literal"
+                )));
+            }
+            Range::Span(..) => {
+                return Err(Error::ChoiceDomain {
+                    tag: tag.into(),
+                    reason: "its letters can go before `a`".into(),
+                    when: known("the number of a letter", r),
+                    left: None,
+                });
+            }
+            Range::Top => return Err(not_analysable(c, node, tag, "from")),
+        }
+    }
+    Ok(())
+}
+
 /// The error of a selection whose `coprime` or `excludeCombinations`
 /// (`avoided`), or whose sequence, leaves nothing to draw at the values
 /// `when` (CHOICES-2.5, #5394): `doenet-e0073` in every variant.
@@ -2020,9 +2733,7 @@ fn avoid_fails(
     avoided: bool,
 ) -> Error {
     let written = |name: &str| node.is_some_and(|n| c.dast.attr_peek(n, name).is_some());
-    let what = if !avoided {
-        "its sequence"
-    } else if written("excludeCombinations") {
+    let what = if written("excludeCombinations") {
         "its excludeCombinations"
     } else if written("coprime") {
         "its coprime"
@@ -2031,7 +2742,10 @@ fn avoid_fails(
     };
     Error::ChoiceDomain {
         tag: tag.into(),
-        reason: format!("{what} can leave nothing to draw (when {when})"),
+        reason: match avoided {
+            true => format!("{what} can leave nothing to draw (when {when})"),
+            false => format!("it can have too few values to draw (when {when})"),
+        },
         when,
         left: None,
     }
@@ -2050,6 +2764,93 @@ fn error_may_be_combined(error: &Error) -> bool {
     }
 }
 
+/// Whether the selection at `node` can be compiled again to hold `n`
+/// values: it wasn't for as many.
+fn may_grow(c: CompiledRef<'_>, node: NodeId, n: f64) -> bool {
+    let known = c.plans.live_needs.items.get(&node).copied().unwrap_or(0);
+    !node.is_none() && f64::from(known) + 1e-6 < n
+}
+
+/// Whether `error` says the load can't tell what a parameter is.
+fn not_told(error: &Error) -> bool {
+    match error {
+        Error::AtAttr { error, .. } => not_told(error),
+        error => matches!(error, Error::ChoiceNotAnalysable { .. }),
+    }
+}
+
+/// The sequence pick or draw of element `e` of template `t`: its operator
+/// and the nodes it reads, the draw first.
+fn drawn_from(
+    g: &TemplateGraph,
+    c: CompiledRef<'_>,
+    t: TemplateId,
+    e: ElemId,
+) -> Option<(VecOp, Vec<GraphNode>)> {
+    let props = &c.plans.templates[t.index()].plan(e).props;
+    let (op, args) = props.iter().find_map(|s| match s {
+        Source::Flow(Flow::Op(spec, args)) => match **spec {
+            OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })) => {
+                Some((op, args))
+            }
+            _ => None,
+        },
+        _ => None,
+    })?;
+    let ports = (args.iter())
+        .map(|a| match a {
+            Arg::Own(p) => Some(g.port(t, e, p.index())),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    Some((op, ports))
+}
+
+/// Whether the sequence that pick `(t, e)` draws from surely holds enough
+/// values, by how its parameters differ
+/// ([`Constants::surely_holds`]): for one whose values can't be enumerated.
+/// One that avoids something, or draws from runs or primes, isn't told.
+/// None where it may not; else how many it must be compiled to hold, where
+/// that is more than it is: a count with no end, the most one draws.
+fn sequence_surely_holds(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    t: TemplateId,
+    e: ElemId,
+) -> Option<Option<u32>> {
+    use crate::components::structure::select_random_numbers::DRAWS_AT_ONCE;
+    use crate::program::Avoid;
+    let (op, ports) = drawn_from(g, c, t, e)?;
+    let (replace, n, n_exclude, counted) = match op {
+        VecOp::SequencePick { n_exclude } => (true, 1, n_exclude, false),
+        VecOp::Draws {
+            dist:
+                Dist::Sequence {
+                    replace,
+                    avoid: Avoid::Nothing,
+                    runs: false,
+                    ..
+                },
+            n,
+            n_exclude,
+            counted,
+        } => (replace, n, n_exclude, counted),
+        _ => return None,
+    };
+    let &[_, from, step, to, ..] = &ports[..] else {
+        return None;
+    };
+    let count = counted.then(|| (ports[ports.len() - 1], f64::from(n)));
+    let drawn = if replace { 1.0 } else { f64::from(n) };
+    let endless = k.surely_holds([from, step, to], drawn, count, n_exclude.into())?;
+    if !endless || usize::from(n) >= DRAWS_AT_ONCE {
+        return Some(None);
+    }
+    let node = c.plans.templates[t.index()].row(e).node;
+    may_grow(c, node, DRAWS_AT_ONCE as f64).then_some(Some(DRAWS_AT_ONCE as u32))
+}
+
 /// What every combination of the values a pick's parameters read comes
 /// to (CHOICES-2.5, #5395, #5394).
 #[derive(Debug, Clone, PartialEq)]
@@ -2065,7 +2866,7 @@ enum Combined {
 /// draws can be drawn at every combination of the values its parameters
 /// read, what it avoids (`coprime`, `excludeCombinations`, ADR 0079)
 /// avoided (CHOICES-2.5, #5395, #5394); None where the combinations can't
-/// be enumerated. With `avoiding`, only a pick that avoids something is
+/// be enumerated, or it fails for a parameter and not for what is picked. With `avoiding`, only a pick that avoids something is
 /// checked.
 fn sequence_combinations(
     g: &TemplateGraph,
@@ -2076,22 +2877,7 @@ fn sequence_combinations(
     avoiding: bool,
 ) -> Option<Combined> {
     use crate::program::Avoid;
-    let tpl = &c.plans.templates[t.index()];
-    let (op, args) = tpl.plan(e).props.iter().find_map(|s| match s {
-        Source::Flow(Flow::Op(spec, args)) => match **spec {
-            OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })) => {
-                Some((op, args))
-            }
-            _ => None,
-        },
-        _ => None,
-    })?;
-    let ports: Vec<GraphNode> = (args.iter())
-        .map(|a| match a {
-            Arg::Own(p) => Some(g.port(t, e, p.index())),
-            _ => None,
-        })
-        .collect::<Option<_>>()?;
+    let (op, ports) = drawn_from(g, c, t, e)?;
     // Primes or not, how many excludes and values; whether the values are
     // drawn again, and counted by the last input; what they avoid.
     let (primes, n_exclude, replace, n, counted, avoid) = match op {
@@ -2133,6 +2919,13 @@ fn sequence_combinations(
         Avoid::Combinations { m } => m as usize * n,
         _ => 0,
     };
+    let runs = matches!(
+        op,
+        VecOp::Draws {
+            dist: Dist::Sequence { runs: true, .. },
+            ..
+        }
+    );
     let n_params = if primes { 2 } else { 3 };
     if ports.len() != 1 + n_params + n_exclude + n_combos + usize::from(counted)
         || (counted && n_combos > 0)
@@ -2161,9 +2954,17 @@ fn sequence_combinations(
             return true;
         }
         let excludes = &vals[n_params..n_params + n_exclude];
-        if excludes.iter().any(|x| !x.is_finite()) {
-            return fail(false);
-        }
+        let of_runs: Vec<f64> = match runs {
+            true => run_values(excludes).collect(),
+            false => Vec::new(),
+        };
+        let excludes = if runs { &of_runs[..] } else { excludes };
+        // An entry that isn't there leaves out nothing; what is no number
+        // may leave out one.
+        let unsure = (excludes.iter())
+            .filter(|&&x| !x.is_finite() && !crate::program::is_missing(x))
+            .count() as f64;
+        let need = need + unsure;
         let excluded = |v: f64| {
             excludes
                 .iter()
@@ -2186,9 +2987,9 @@ fn sequence_combinations(
             if count < need {
                 return fail(false);
             }
-            if count > MAX_AVOID_LISTED {
-                // Too many to list: each exclude takes off at most one,
-                // and what it avoids is the draw's.
+            if avoid == Avoid::Nothing || count > MAX_AVOID_LISTED {
+                // Counted, not listed: each exclude takes off at most one.
+                // What it avoids, of too many to list, is the draw's.
                 let mut hit: Vec<u64> = Vec::new();
                 for &x in excludes {
                     if let Some(i) = sequence_index(f, s, count, x)
@@ -2226,6 +3027,18 @@ fn sequence_combinations(
         return Some(Combined::Always);
     }
     let (vals, avoided) = failing.into_inner()?;
+    // Of parameters nothing random decides, or with one that is no number
+    // whatever is picked, the error is that parameter's.
+    if !avoiding && !avoided {
+        if k.leaves_of(roots)?.is_empty() {
+            return None;
+        }
+        for &param in &roots[..n_params] {
+            if k.every_combination(&[param], |v| !v[0].is_finite()) == Some(true) {
+                return None;
+            }
+        }
+    }
     let names: &[&str] = if primes {
         &["from", "to"]
     } else {
@@ -2416,6 +3229,38 @@ fn check_primes(
     Ok(())
 }
 
+/// An option's weight written with a reference, attribute `a` of `option`,
+/// planned at port `n`: one number wherever the select is drawn, and in
+/// every variant, or NaN where it may differ. An error is marked at the attribute.
+fn option_weight(
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    n: GraphNode,
+    (option, a): (NodeId, AttrId),
+) -> std::result::Result<f64, Error> {
+    let attr = "selectWeight";
+    let written = || c.dast.content_written(c.dast.attr_children(a));
+    let error = if !k.is_constant(n) {
+        not_constant(k, c, "option", option, attr, n)
+    } else {
+        match k.range(n).as_point() {
+            Some(w) if w.is_finite() => return Ok(w),
+            // One that differs by the iteration or the variant: read where
+            // it is drawn.
+            None => return Ok(f64::NAN),
+            Some(_) => Error::BadValue {
+                attr: attr.into(),
+                text: written(),
+            }
+            .at_attr(attr),
+        }
+    };
+    Err(Error::AtNode {
+        mark: option,
+        error: Box::new(error),
+    })
+}
+
 /// A `<select>`, element `e` of template `t`, choice `cid`: its
 /// `numToSelect` a constant, and whatever it can be drawable from its
 /// options (ADR 0014). Returns the most it can be, and whether it varies
@@ -2458,6 +3303,9 @@ fn check_select(
         // A reference there that names nothing is the mistake: its error,
         // at it, says so (DIAGNOSTICS-2.7, #5398).
         _ if let Some(error) = names_nothing_in(c, node, "numToSelect") => return Err(error),
+        Range::Top if unanalysable_at(c, node, "numToSelect") => {
+            return Err(not_analysable(c, node, "select", "numToSelect"));
+        }
         _ => {
             return Err(domain(
                 format!(
@@ -2481,6 +3329,13 @@ fn check_select(
     }
     let num = v as u32;
     let def = &c.plans.choices[cid.index()];
+    let mut weights = def.weights.clone();
+    for (i, &(option, by, a)) in def.weights_at.iter().enumerate() {
+        weights[option] = option_weight(k, c, g.port(t, e, pi + 1 + i), (by, a))?;
+    }
+    if !def.weights_at.is_empty() {
+        k.weights.push((cid, weights.clone()));
+    }
     // Whether the select can draw its picks is a fact about the source,
     // checked here and not when drawing, which a select in a repeat does
     // for every iteration a student adds (ADR 0014).
@@ -2502,7 +3357,8 @@ fn check_select(
                 options: n,
             });
         }
-        let drawable = def.weights.iter().filter(|&&w| w > 0.0).count();
+        // One not known here may be drawn.
+        let drawable = (weights.iter()).filter(|&&w| w > 0.0 || w.is_nan()).count();
         if drawable == 0 || !def.with_replacement && num as usize > drawable {
             return Err(Error::Unsupported(
                 "a <select> whose remaining options all have weight 0".into(),

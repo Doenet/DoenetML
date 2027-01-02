@@ -3,6 +3,8 @@
 //! as `$ci.selectedValues` is, in a paragraph, a text, a list and an
 //! operator over one.
 
+mod common;
+
 use cells_core::testing::test_utils::load;
 
 const CI: &str = r#"<choiceInput name="ci" selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>"#;
@@ -121,15 +123,18 @@ fn an_operator_takes_the_numbers_of_the_choices_chosen() {
     );
 }
 
-/// An input bound to it holds one value, so it is refused (its first
-/// choice alone was wrong).
+/// A text input holds the texts chosen (#3695, below); a boolean input
+/// bound to it holds one value, so it is refused.
 #[test]
-fn an_input_bound_to_it_is_an_error() {
-    let doc = load(&format!(r#"{CI}<textInput name="ti" bindValueTo="$ci"/>"#)).unwrap();
+fn a_boolean_input_bound_to_it_is_an_error() {
+    let doc = load(&format!(
+        r#"{CI}<booleanInput name="bi" bindValueTo="$ci"/>"#
+    ))
+    .unwrap();
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code.starts_with("cells-")),
+            .any(|d| format!("{d:?}").contains("Error")),
         "{:?}",
         doc.diagnostics()
     );
@@ -153,4 +158,140 @@ fn bare_in_a_math_it_is_a_blank_with_an_error() {
     let c = doc.resolve_path("ci").unwrap();
     doc.act(c, "updateSelectedIndices", &[1.0, 3.0]);
     assert_eq!(doc.rendered_text(p), "＿");
+}
+
+// An extend is the input again (REFERENCES-1.3), its source's choice of one
+// or several with it: of the extend of an extend, and in a copied section.
+#[test]
+fn an_extend_of_it_is_that_list_too() {
+    let src = format!(
+        r#"<section name="s">{CI}<choiceInput extend="$ci" name="e"/><choiceInput extend="$e" name="f"/></section><section copy="$s" name="r"/><p name="p">$e|$f|$r.f</p>"#
+    );
+    let mut doc = load(&src).unwrap();
+    for (name, want) in [
+        ("f", "cat, monkey|cat, monkey|＿"),
+        ("r.f", "cat, monkey|cat, monkey|cat, monkey"),
+    ] {
+        let c = doc.resolve_path(name).unwrap();
+        doc.act(c, "updateSelectedIndices", &[1.0, 3.0]);
+        assert_eq!(common::text(&doc, "p"), want, "{name}");
+    }
+}
+
+// A text written to it, by a text input bound to it or an action, chooses
+// the choices its items name, letter case and spaces ignored, as shown; an
+// item naming none is passed over, and a text naming none is refused
+// (choiceInput.write, #3695).
+#[test]
+fn a_text_written_to_it_chooses_what_its_items_name() {
+    let shuffled = CI.replace("selectMultiple", "selectMultiple shuffleOrder");
+    let live = r#"<booleanInput name="b"/><choiceInput name="ci" selectMultiple><choice>cat</choice><conditionalContent condition="$b"><choice>rat</choice></conditionalContent><choice>dog</choice><choice>monkey</choice></choiceInput>"#;
+    for ci in [CI, shuffled.as_str(), live] {
+        let src = format!(
+            r#"{ci}<textInput name="t" bindValueTo="$ci"/><textInput name="u">$ci.selectedValues</textInput><p name="p">$ci|$t|$u</p><p name="q">$ci.choiceTexts</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.code.starts_with("cells-"))
+            .collect();
+        assert!(errors.is_empty(), "{errors:?}");
+        let order = common::text(&doc, "q");
+        for (input, typed, chosen) in [
+            ("t", "MONKEY , cat", &["cat", "monkey"][..]),
+            ("t", "dog", &["dog"]),
+            ("t", "cow", &["dog"]),
+            ("t", "", &["dog"]),
+            ("u", "cow, cat, dog, cat", &["cat", "dog"]),
+        ] {
+            let text = doc.typed_text(typed);
+            let r = common::req(&doc, input, "value", text);
+            doc.request(&[r]);
+            let want = (order.split(", "))
+                .filter(|t| chosen.contains(t))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let shown = common::text(&doc, "p");
+            assert_eq!(shown, format!("{want}|{want}|{want}"), "{typed:?} in {ci}");
+        }
+    }
+}
+
+#[test]
+fn an_action_chooses_what_its_items_name() {
+    let src = format!(
+        r#"{CI}<updateValue name="u" target="$ci" newValue="monkey, cat"/><updateValue name="v" target="$ci.selectedValues" newValue="dog, cow"/><p name="p">$ci</p>"#
+    );
+    let mut doc = load(&src).unwrap();
+    for (button, want) in [("u", "cat, monkey"), ("v", "dog")] {
+        let id = doc.resolve_path(button).unwrap();
+        doc.act(id, "updateValue", &[]);
+        assert_eq!(common::text(&doc, "p"), want, "{button}");
+    }
+    // One whose every item names none never acts: an error at load.
+    for target in ["$ci", "$ci.selectedValues"] {
+        let src = format!(r#"{CI}<updateValue target="{target}" newValue="cow, hen"/>"#);
+        let doc = load(&src).unwrap();
+        assert!(
+            (doc.diagnostics().iter()).any(|d| d.code == "cells-action-never-acts"),
+            "{target}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+// Bound to its places, a math input of a list is empty with none chosen,
+// as one bound to its values is, and still chooses (#3695).
+#[test]
+fn a_list_math_input_of_its_places_is_empty_with_none_chosen() {
+    let src = format!(
+        r#"{CI}<mathInput list name="m">$ci.selectedIndices</mathInput><p name="p">$m|$ci</p>"#
+    );
+    let mut doc = load(&src).unwrap();
+    assert_eq!(common::text(&doc, "p"), "|＿");
+    let m = doc.resolve_path("m").unwrap();
+    let h = doc.parse_math_for(m, "2").unwrap();
+    let r = common::req(&doc, "m", "expr", h);
+    doc.request(&[r]);
+    assert_eq!(common::text(&doc, "p"), "2|dog");
+}
+
+/// A choice input bound to the choices of another shows and chooses them,
+/// either selecting one or several, and a shuffled one writes them in the
+/// order it shows them (choiceInput.bind, INTERACTION-1.6, #2995).
+#[test]
+fn a_choice_input_bound_to_it_chooses_what_it_does() {
+    const C: &str =
+        "<label>pet</label><choice>cat</choice><choice>dog</choice><choice>monkey</choice>";
+    for (from, to, bound) in [
+        (" selectMultiple", " selectMultiple", "$a.values"),
+        (" selectMultiple", " selectMultiple shuffleOrder", "$a"),
+        (" selectMultiple", "", "$a.values"),
+        ("", " selectMultiple", "$a.values"),
+        ("", "", "$a.values"),
+    ] {
+        let source = format!(
+            r#"<choiceInput name="a"{from}>{C}</choiceInput><choiceInput name="b"{to} bindValueTo="{bound}">{C}</choiceInput><p name="p">$a / $b / $a.valueChanged $b.valueChanged</p>"#
+        );
+        let mut doc = load(&source).unwrap();
+        assert!(
+            doc.diagnostics().is_empty(),
+            "{source}: {:?}",
+            doc.diagnostics()
+        );
+        let [a, b, p] = ["a", "b", "p"].map(|n| doc.resolve_path(n).unwrap());
+        doc.act(a, "updateSelectedIndices", &[2.0]);
+        assert_eq!(doc.rendered_text(p), "dog / dog / true false", "{source}");
+        if to.contains("shuffleOrder") {
+            doc.act(b, "updateSelectedIndices", &[1.0, 2.0, 3.0]);
+            let p = doc.rendered_text(p);
+            assert!(p.starts_with("cat, dog, monkey / "), "{source}: {p}");
+        } else {
+            doc.act(b, "updateSelectedIndices", &[3.0]);
+            assert_eq!(
+                doc.rendered_text(p),
+                "monkey / monkey / true true",
+                "{source}"
+            );
+        }
+    }
 }

@@ -16,6 +16,10 @@ pub(super) fn held(
     wiring: &mut ElemWiring,
     children: &ValueChildren,
 ) -> Result<Option<Port>> {
+    // A label is no math (REFERENCES-2.2, #4976).
+    if let ChildValue::Reference(p) = children.value {
+        ctx.blank_label(p);
+    }
     match children.value {
         ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
             let id = ctx.lenient_math(&children.nodes)?;

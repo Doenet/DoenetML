@@ -11,7 +11,10 @@ import {
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnWrapNonLabelsDescriptionsSugarFunction } from "../utils/label";
+import {
+    returnLabelWrittenAtStateVariableDefinition,
+    returnWrapNonLabelsDescriptionsSugarFunction,
+} from "../utils/label";
 import { evaluateToNumber, toNumberOrNaN } from "../utils/math";
 import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
@@ -354,6 +357,7 @@ export default class Curve extends GraphicalComponent {
         Object.assign(
             stateVariableDefinitions,
             returnNumberDisplayStateVariableDefinitions(),
+            returnLabelWrittenAtStateVariableDefinition(),
         );
 
         Object.assign(
@@ -604,6 +608,11 @@ export default class Curve extends GraphicalComponent {
                         graphMin = dependencyValues.graphXmin;
                     }
                     if (graphMax !== null && graphMin !== null) {
+                        // An axis may go down (`graph.crossed-bounds`).
+                        [graphMin, graphMax] = [
+                            Math.min(graphMin, graphMax),
+                            Math.max(graphMin, graphMax),
+                        ];
                         if (parMax === undefined) {
                             parMax = graphMax + 0.1 * (graphMax - graphMin);
                         } else {
@@ -721,6 +730,11 @@ export default class Curve extends GraphicalComponent {
                         graphMin = dependencyValues.graphXmin;
                     }
                     if (graphMax !== null && graphMin !== null) {
+                        // An axis may go down (`graph.crossed-bounds`).
+                        [graphMin, graphMax] = [
+                            Math.min(graphMin, graphMax),
+                            Math.max(graphMin, graphMax),
+                        ];
                         if (parMin === undefined) {
                             parMin = graphMin + 0.1 * (graphMin - graphMax);
                         } else {

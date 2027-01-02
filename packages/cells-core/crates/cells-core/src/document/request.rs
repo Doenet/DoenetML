@@ -977,8 +977,9 @@ impl Document {
     }
 
     /// Whether a write of `inv` empties a number a value tag holds as its
-    /// own (a `<number>`'s, an `<integer>`'s): a bound input writes one a number or nothing
-    /// (INTERACTION-1.1).
+    /// own (a `<number>`'s, an `<integer>`'s), a list of numbers as an entry
+    /// (#5669) or a tag as a property (an image's `aspectRatio`, #3202): a
+    /// bound input writes one a number or nothing (INTERACTION-1.1).
     fn empties_a_number(&self, inv: &crate::tick::invert::Inversion) -> bool {
         inv.writes.iter().any(|&(cell, v)| {
             v.is_nan()
@@ -986,7 +987,16 @@ impl Document {
                 && self.built.value_types.get(cell.index())
                     == Some(&crate::program::ValueType::Number)
                 && self.owned_by(cell, |ty| {
-                    Self::number_value(ty).is_some() && !ty.is_input() && !ty.is_graphical()
+                    !ty.is_input()
+                        && !ty.is_graphical()
+                        && (Self::number_value(ty).is_some()
+                            || ty.prop_index("expr").is_none()
+                                && matches!(
+                                    ty.shape().entry(),
+                                    // None: a number a tag that is no value
+                                    // holds (an image's `aspectRatio`).
+                                    None | Some(crate::components::EntryKind::Number)
+                                ))
                 })
         })
     }

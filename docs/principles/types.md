@@ -183,11 +183,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<point extend=\"$c.selectedValue\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<point extend=\"$c.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -266,12 +261,6 @@ expectedFailures:
             - 'no info at "<point extend=\"$b.selectedValue\"/>"'
             - 'unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
             - "after step 1 (choose): shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<point extend=\"$b.selectedValue\"/>"'
-            - 'after step 1 (choose): no info at "<point extend=\"$b.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -287,11 +276,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<point extend=\"$a.selectedValue\"/>"'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<point extend=\"$a.selectedValue\"/>"'
@@ -394,12 +378,6 @@ expectedFailures:
             - "after the load: p4 shows"
             - 'after the load: no error at "$empty.categories[1]"'
             - 'after the load: unexpected info doenet-i0054 at "<point extend=\"$empty.categories[1]\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "an index into the categories of an always empty tally is a silent blank"
-        fails:
-            - "after the load: p4 shows"
-            - 'after the load: no error at "$empty.categories[1]"'
 ```
 
 ```yaml case
@@ -537,12 +515,6 @@ expect:
         - { level: error, marks: <boolean extend="$a.currentResponse"/>, code: doenet-e0065 }
 expectedFailures:
     js:
-        ref: "#2674"
-        reason: "no error at an index past the end of the list"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$l[3]"'
-    cells:
         ref: "#2674"
         reason: "no error at an index past the end of the list"
         fails:
@@ -715,13 +687,6 @@ expectedFailures:
             - 'no error at "$pl[2]"'
             - 'no warning at "$ml[$five]"'
             - "after step 5 (submit): shows"
-    cells:
-        ref: "#2674, #1499"
-        reason: "an index past the end of the list is no error (#2674), and one a number gives has no warning (#1499)"
-        fails:
-            - 'no error at "$tl[2]"'
-            - 'no error at "$pl[2]"'
-            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -741,11 +706,6 @@ expectedFailures:
         reason: "no error at an index past the end of the list (#2674), and no warning at one a number gives (#1499)"
         fails:
             - 'no warning at "$bl[$five]"'
-            - 'no error at "$pl[3]"'
-    cells:
-        ref: "#2674"
-        reason: "an index past the end of the list is no error (#2674)"
-        fails:
             - 'no error at "$pl[3]"'
 ```
 

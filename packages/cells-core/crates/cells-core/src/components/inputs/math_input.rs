@@ -533,9 +533,15 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && (picked.is_some() || places.is_some_and(|(_, c)| c.several) || over_list(ctx, p))
     {
         let bound = Source::reference(p);
-        let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
+        let mut expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
             Source::Flow(Flow::MathHandle(id, Post::None)).into()
         });
+        // With none chosen, a list of no places, as of no values.
+        if places.is_some_and(|(_, c)| c.several) {
+            let listed = wiring.hidden_wire(expr);
+            let empty = OpSpec::Sym(SymKind::EmptyIfMissing { text: false });
+            expr = Wire::computed(empty, vec![listed]);
+        }
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
@@ -1229,14 +1235,16 @@ fn valid_function_name(name: &str) -> bool {
         && parts[0].chars().count() >= 2
 }
 
-/// The names the editor shows as functions by default, as the current
-/// core's `DEFAULT_MATH_INPUT_FUNCTION_NAMES` (`@doenet/utils`) lists them.
+/// The names the editor shows as functions by default: the current core's
+/// `DEFAULT_MATH_INPUT_FUNCTION_NAMES` (`@doenet/utils`) without `Pr`,
+/// `deg`, `dim`, `hom`, `ker`, `lg` and `lim`, which no math reads as a
+/// function (mathInput.function-names, #5945).
 const DEFAULT_FUNCTION_NAMES: &[&str] = &[
-    "arg", "deg", "det", "dim", "exp", "gcd", "hom", "ker", "lg", "lim", "ln", "log", "max", "min",
-    "Pr", "cos", "cosh", "acos", "acosh", "arccos", "arccosh", "cot", "coth", "acot", "acoth",
-    "arccot", "arccoth", "csc", "csch", "acsc", "acsch", "arccsc", "arccsch", "sec", "sech",
-    "asec", "asech", "arcsec", "arcsech", "sin", "sinh", "asin", "asinh", "arcsin", "arcsinh",
-    "tan", "tanh", "atan", "atanh", "arctan", "arctanh", "nPr", "nCr",
+    "arg", "det", "exp", "gcd", "ln", "log", "max", "min", "cos", "cosh", "acos", "acosh",
+    "arccos", "arccosh", "cot", "coth", "acot", "acoth", "arccot", "arccoth", "csc", "csch",
+    "acsc", "acsch", "arccsc", "arccsch", "sec", "sech", "asec", "asech", "arcsec", "arcsech",
+    "sin", "sinh", "asin", "asinh", "arcsin", "arcsinh", "tan", "tanh", "atan", "atanh", "arctan",
+    "arctanh", "nPr", "nCr",
 ];
 
 /// The names the editor shows as functions, from the literal
@@ -1244,16 +1252,12 @@ const DEFAULT_FUNCTION_NAMES: &[&str] = &[
 /// `resetFunctionNames`, as the current core's `effectiveFunctionNames`
 /// (`buildEffectiveMathInputFunctionNames`): `reset`'s valid names when
 /// written, else the defaults without `removed`, then `additional`'s
-/// valid names not removed; none of them written, `None` (the editor's
-/// defaults). CORE-REQUESTS row 38.
+/// valid names not removed. CORE-REQUESTS row 38.
 pub(crate) fn effective_function_names(
     additional: Option<&str>,
     removed: Option<&str>,
     reset: Option<&str>,
-) -> Option<Vec<String>> {
-    if additional.is_none() && removed.is_none() && reset.is_none() {
-        return None;
-    }
+) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let push = |name: &str, out: &mut Vec<String>| {
         if !out.iter().any(|n| n == name) {
@@ -1267,7 +1271,7 @@ pub(crate) fn effective_function_names(
         {
             push(name, &mut out);
         }
-        return Some(out);
+        return out;
     }
     let removed: Vec<&str> = removed.map(names_of).unwrap_or_default();
     let additional = additional.map(|a| names_of(a).into_iter().filter(|n| valid_function_name(n)));
@@ -1280,7 +1284,7 @@ pub(crate) fn effective_function_names(
             push(name, &mut out);
         }
     }
-    Some(out)
+    out
 }
 
 #[cfg(all(test, feature = "testing"))]
@@ -1414,7 +1418,7 @@ fn planned(
         vec![at.expr],
     ));
     let blank = wiring.hidden(Source::computed(
-        OpSpec::Sym(SymKind::IsBlank),
+        OpSpec::Sym(SymKind::IsBlank { matrix: false }),
         vec![at.expr],
     ));
     let blank_count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, blank]));

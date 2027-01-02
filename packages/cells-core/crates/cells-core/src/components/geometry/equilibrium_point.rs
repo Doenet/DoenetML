@@ -39,7 +39,8 @@ component! {
         hideOffGraphIndicator: echo("false"),
         addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true=both", "false=none"]),
         controlOrder: echo("0"),
-        switchable: echo("false"),
+        // Whether a click switches it, which the renderer reads (#5536).
+        switchable: by_planner { rendered, boolean },
         // Its coordinates: two, as it has only `x` and `y`. Rendered: the
         // view reads it for its coordinates' LaTeX, which blanks a point
         // whose count is missing, and pruning keeps only what is read.
@@ -54,9 +55,7 @@ component! {
         // The current core's alias.
         numDimensionsForConstraints: numDimensions,
     }
-    // Whether a click switches it: read by the renderer from the literal
-    // attribute.
-    presentation { switchable, markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
+    presentation { markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
     sticky: Shape::Point,
     attributes {
         coords: Point,
@@ -66,6 +65,7 @@ component! {
         draggable: Flag(true),
         xs: Scalars,
         stable: Flag(true),
+        switchable: Flag(false),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042), as on a point's.
@@ -109,8 +109,11 @@ const _: () = assert!(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Attrs::of(ctx.record()).stable;
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
+    let switchable = Attrs::of(ctx.record()).switchable;
+    let switchable = Wire::scalar(switchable, GivenId::Attr(attr::switchable, 0));
     let mut wiring = super::point::plan_as(ctx, ComponentType::EquilibriumPoint, vec![stable])?;
     wiring.set_prop(Props::PORTS.z, Wire::missing());
+    wiring.set_prop(Props::PORTS.switchable, switchable);
     Ok(wiring)
 }
 

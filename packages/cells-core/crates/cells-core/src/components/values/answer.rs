@@ -184,6 +184,9 @@ component! {
     // renderer reads (the current core's answer attributes).
     presentation {
         colorInputsSeparately,
+        // Read by its planner (answer.submit-label), references and all: no
+        // literal of its record.
+        submitLabel,
         submitLabelNoCorrectness,
         // A text answer's input taking several lines.
         expanded,
@@ -195,13 +198,11 @@ component! {
     attributes {
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
-        // Read by its planner as its `submitLabel` (answer.submit-label).
-        submitLabel: Text,
         // The factor of each attempt (#3760), read by its planner.
-        creditByAttempt: Text,
+        creditByAttempt: Written,
         // The digits its credit shows where it is referenced (#3760), read
         // through its echo.
-        displayDigitsForCreditAchieved: Text,
+        displayDigitsForCreditAchieved: Written,
         // Whether a choice submitted for less than full credit is disabled
         // (#3760), read by its submit.
         disableWrongChoices: Written,
@@ -233,7 +234,8 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         requests.extend(view.act(r, "submit"));
     }
     if !view.value(at.enteredBelow).is_nan() {
-        let entered = below.iter().any(|&r| view.holds_entry(r));
+        let hand = view.value(at.handGraded) == 1.0;
+        let entered = below.iter().any(|&r| view.holds_entry(r, hand));
         requests.push(view.request(at.enteredBelow, f64::from(u8::from(entered))));
     }
     // The submission before this one counts as incorrect when it earned

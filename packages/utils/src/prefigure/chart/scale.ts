@@ -43,9 +43,27 @@ export function midpoint(low: number, high: number): number {
  *
  * Twelve significant digits is far more than any tick a reader will look at and
  * far fewer than the seventeen it takes to expose binary rounding.
+ *
+ * Not for a number whose neighbors are nearer than that: `beside` is how far
+ * away they are, such as the step of the axis a tick is on. Where twelve
+ * digits don't reach a tenth of it, the number keeps two digits below it. An
+ * axis from 1000000000000000 to 1000000000000004 is otherwise one of no length
+ * (#5623). Beside nothing, a number is itself.
  */
-export function snapNumber(value: number): number {
-    return Number.isFinite(value) ? Number(value.toPrecision(12)) : value;
+export function snapNumber(value: number, beside?: number): number {
+    if (!Number.isFinite(value) || beside === 0) {
+        return value;
+    }
+    let digits = 12;
+    if (beside !== undefined && Number.isFinite(beside)) {
+        // Read off the decimal exponents, for the reason `niceTickStep` gives.
+        const exponent = (n: number) => Number(n.toExponential().split("e")[1]);
+        const apart = exponent(value) - exponent(beside);
+        if (apart > 10) {
+            digits = Math.min(17, apart + 3);
+        }
+    }
+    return Number(value.toPrecision(digits));
 }
 
 /**
@@ -151,9 +169,9 @@ export function niceTickStep(
  * the step came out in binary.
  */
 export function tickAtOrBeyond(value: number, step: number, direction: 1 | -1) {
-    const ratio = snapNumber(value / step);
+    const ratio = snapNumber(value / step, 1);
     const index = direction === 1 ? Math.ceil(ratio) : Math.floor(ratio);
-    return snapNumber(index * step);
+    return snapNumber(index * step, step);
 }
 
 /**
@@ -170,8 +188,8 @@ function nextTickBeyond(value: number, step: number, direction: 1 | -1) {
     // the 0.3 tick it was rounded onto. The bound would then be 0.3 — below the
     // value — and the bar would poke out of the top of the box.
     const beyond =
-        rounded === snapNumber(value)
-            ? snapNumber(rounded + direction * step)
+        rounded === snapNumber(value, step)
+            ? snapNumber(rounded + direction * step, step)
             : rounded;
     // Adding a step to a value near the top of the double range overflows to
     // `Infinity`, which `formatNumber` writes as `null` — so a bar of
@@ -232,8 +250,8 @@ export function autoAxisBounds({
                               step,
                               niceTickStep(Math.abs(low) || 1, minStep),
                           );
-                const lowBound = snapNumber(low - spread);
-                const highBound = snapNumber(high + spread);
+                const lowBound = snapNumber(low - spread, spread);
+                const highBound = snapNumber(high + spread, spread);
                 // Widening past the top of the double range overflows to
                 // `Infinity`, which `formatNumber` writes as `null`. Staying at
                 // the value leaves the data on the frame, and the other bound
@@ -263,27 +281,65 @@ export function autoAxisBounds({
 }
 
 /**
- * The author's bounds when they describe a box there is room to draw in, and
- * the automatic ones otherwise.
+ * The ends of an axis: the author's bounds where they wrote them, and `auto`
+ * otherwise.
  *
- * A box of zero or negative height has no drawing in it to be worth honoring
- * the author's request over. `NaN` fails the comparison on its own, but an
- * infinity does not: `yMin="-Infinity"` compares as below every `yMax` and
- * would reach `formatNumber`, which answers `null` for anything non-finite and
- * would write the literal `null` into the bounding box.
+ * A bound that isn't finite is read as not written, whatever is written beside
+ * it, and so are two that are reversed or equal, since a box of zero or
+ * negative height has no drawing in it. One written alone, at or past the end
+ * the axis would have had, is kept, and the other end follows it to where the
+ * axis of values all at that bound ends, so a bound written is always the
+ * bound drawn. `wholeValues` says whether the data along the axis are whole.
  */
 export function reconcileBounds(
     requestedMin: number | null,
     requestedMax: number | null,
-    autoMin: number,
-    autoMax: number,
+    [autoMin, autoMax]: [number, number],
+    wholeValues: boolean,
 ): [number, number] {
-    const min = requestedMin ?? autoMin;
-    const max = requestedMax ?? autoMax;
-    if (!Number.isFinite(min) || !Number.isFinite(max) || !(min < max)) {
-        return [autoMin, autoMax];
+    const min =
+        requestedMin !== null && Number.isFinite(requestedMin)
+            ? requestedMin
+            : null;
+    const max =
+        requestedMax !== null && Number.isFinite(requestedMax)
+            ? requestedMax
+            : null;
+
+    if (min !== null && max !== null) {
+        return min < max ? [min, max] : [autoMin, autoMax];
     }
-    return [min, max];
+
+    /** The axis of values that are all at `bound`. */
+    const around = (bound: number) =>
+        autoAxisBounds({
+            low: bound,
+            high: bound,
+            minStep: wholeValues && Number.isInteger(bound) ? 1 : 0,
+            baseline: null,
+        });
+    let bounds: [number, number] = [min ?? autoMin, max ?? autoMax];
+    if (min !== null && !(min < autoMax)) {
+        bounds = [min, around(min)[1]];
+    } else if (max !== null && !(max > autoMin)) {
+        bounds = [around(max)[0], max];
+    }
+    // At either end of the double range there is no number for the other end
+    // to follow to.
+    return bounds[0] < bounds[1] ? bounds : [autoMin, autoMax];
+}
+
+/**
+ * Whether what reaches from `low` to `high` lies wholly past an end of the
+ * axis from `min` to `max`, and so isn't seen. What only touches an end is.
+ */
+export function pastBounds(
+    low: number,
+    high: number,
+    min: number,
+    max: number,
+): boolean {
+    return high < min || low > max;
 }
 
 /**

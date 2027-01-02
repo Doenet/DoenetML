@@ -331,6 +331,10 @@ pub(crate) enum EntryOf {
     /// a case, while it isn't shown): it has no coordinates then, so it is
     /// the blank (VALUES-1.3, #4592).
     MayBeNone,
+    /// A made row the list's own constraints constrain: whether one of
+    /// them applied to it is this port of the list (point.constraints,
+    /// #5309).
+    Constrained(Port),
     /// Not a row but an operand, by its place among them, of a list that
     /// puts its operands in an order of its own (a `<sort>`): the
     /// reference naming it. The row that shows it, which the order says as
@@ -347,6 +351,12 @@ pub(crate) struct RarePlan {
     /// (`for="$m 2"`), where a reference gives it: whose display settings
     /// it shows by (LISTS-1.5).
     piece_of: Vec<Option<RefId>>,
+    /// What a `<collect>` gathers from after `from`: the container of that
+    /// name in each other case or option (`from="$cc.g"`, #5295).
+    more_from: Vec<RefId>,
+    /// The hidden port that reads a selection's count as written
+    /// ([`ElemPlan::count_read`]).
+    count_read: Option<Port>,
 }
 
 /// Whose display settings fill in what an element does not write
@@ -510,6 +520,37 @@ impl ElemPlan {
         }
     }
 
+    /// What it gathers from after `from` ([`RarePlan::more_from`]).
+    pub(crate) fn more_from(&self) -> &[RefId] {
+        self.rare.as_ref().map_or(&[], |r| &r.more_from)
+    }
+
+    /// [`Self::more_from`], to rewrite.
+    pub(crate) fn more_from_mut(&mut self) -> &mut [RefId] {
+        self.rare.as_mut().map_or(&mut [], |r| &mut r.more_from)
+    }
+
+    /// Sets [`Self::more_from`].
+    pub(crate) fn set_more_from(&mut self, more: Vec<RefId>) {
+        if !more.is_empty() || self.rare.is_some() {
+            self.rare.get_or_insert_default().more_from = more;
+        }
+    }
+
+    /// The port that reads a selection's count as written, where the plan
+    /// took the number the reference there gives (`numToSelect="$k"`): the
+    /// check that it can't change reads it (CHOICES-2.1).
+    pub(crate) fn count_read(&self) -> Option<Port> {
+        self.rare.as_ref()?.count_read
+    }
+
+    /// Sets [`Self::count_read`].
+    pub(crate) fn set_count_read(&mut self, port: Option<Port>) {
+        if port.is_some() || self.rare.is_some() {
+            self.rare.get_or_insert_default().count_read = port;
+        }
+    }
+
     /// How many of the element's ports are public, for an element of
     /// `component_type`: its table's props and its list's points. None
     /// when only a build knows ([`ListLen::AsReferent`]).
@@ -563,7 +604,8 @@ pub(crate) const PLACED_SETTINGS: [&str; 4] = [
 pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
     let of_its_own = |s: &Source| match s {
         Source::Leaf(Leaf::Const(v)) => !v.is_nan(),
-        Source::Flow(Flow::Alias(Arg::Ref(_, Sel::Whole))) => true,
+        // A computed one's is another element's (`settings_held_around`).
+        Source::Flow(Flow::Alias(Arg::Ref(_, Sel::Whole) | Arg::Elem(..))) => true,
         Source::Flow(Flow::Op(_, args)) => !args.iter().any(|a| matches!(a, Arg::Own(_))),
         _ => false,
     };
@@ -575,6 +617,10 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
             use crate::components::PropFrom;
             let source = plan.props.get(*pi);
             let own = match d.from {
+                // An input's `labelPosition`, a text (#4989).
+                PropFrom::Display if ty.def().flags.drawn_extend_is_bare && d.choices.is_some() => {
+                    return matches!(source, Some(Source::Leaf(Leaf::GivenText(Some(_)))));
+                }
                 PropFrom::Display | PropFrom::Hold => source.is_some_and(of_its_own),
                 // A style number it writes, computed from the literal; a
                 // constant is the default it takes where it writes none.
@@ -821,6 +867,32 @@ impl Template {
 
     pub(crate) fn plan(&self, e: ElemId) -> &ElemPlan {
         self.view().plan(e)
+    }
+
+    /// Where a graph `e` keeps the anchor of the value the `$ref` child
+    /// written at `node` makes: the port of its `valueAnchors` and the
+    /// place (from 1) in it, none where it keeps none. The place is the
+    /// child's among those of every graph of the template, so an extend of
+    /// a graph, which draws the source's children by the source's list
+    /// beside its own, gives no two one place.
+    pub(crate) fn value_anchor(&self, e: ElemId, node: NodeId) -> Option<(usize, usize)> {
+        let list = self.row(e).component_type.prop_index("valueAnchors")?;
+        if matches!(
+            self.plan(e).props.get(list),
+            None | Some(Source::Leaf(Leaf::Const(_)))
+        ) {
+            return None;
+        }
+        let in_graph = |owner: ElemId| {
+            self.row(owner)
+                .component_type
+                .prop_index("valueAnchors")
+                .is_some()
+        };
+        let k = (self.ref_children.iter())
+            .filter(|child| child.owner.is_some_and(in_graph))
+            .position(|child| child.node == node)?;
+        Some((list, k + 1))
     }
 }
 

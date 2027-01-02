@@ -3,7 +3,7 @@
 
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 component! {
     /// `<annotation ref="$P" text="a point" speech="..." sonify
@@ -55,6 +55,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // checked, as the current core's `ref` creates references; the
     // renderer reads it as written.
     let _ = attrs.r#ref;
+    // With no text it has nothing to say: an error at it (annotations.text).
+    if ctx.attr_emptied("text")
+        || attrs.text.is_none()
+        || ctx
+            .written_attr_text("text")
+            .is_some_and(|t| t.trim().is_empty())
+    {
+        ctx.error_not_boxing(&Error::MissingAttribute {
+            tag: "annotation".into(),
+            attr: "text".into(),
+            why: "it has nothing to say without it".into(),
+        });
+    }
     let mut wiring = ElemWiring::of(ctx.component_type());
     let text = text_attr(ctx, &mut wiring, attrs.text, attr::text)?;
     let speech = text_attr(ctx, &mut wiring, attrs.speech, attr::speech)?;

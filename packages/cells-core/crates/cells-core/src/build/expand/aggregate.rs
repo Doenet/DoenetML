@@ -9,7 +9,7 @@
 
 use super::*;
 
-use crate::aggregate::{AggregateTree, Counter, Fill};
+use crate::aggregate::{AggregateTree, COUNTED_TUPLE, Counter, Fill, rigid_opts, rigid_vertex};
 use crate::components::{AggOp, Aggregate, ArgFrom, Collection, PropFrom, Scored};
 use crate::program::SymKind;
 
@@ -22,6 +22,9 @@ impl<'c> Builder<'c> {
     /// after every other prop has its source.
     pub(in crate::build) fn aggregate_sources(&mut self) -> Result<()> {
         let root = self.root;
+        self.components.unscored = CompIdx::below(self.components.len())
+            .filter(|&c| self.is_unscored(c))
+            .collect();
         let stepped = self.stepped();
         // A root boxed for an error of its own holds no credit.
         if self.components.component_type[root.index()]
@@ -64,7 +67,9 @@ impl<'c> Builder<'c> {
         self.number_all(root);
         self.num_columns_all();
         self.grid_sources()?;
+        self.rigid_shapes()?;
         self.value_lists();
+        self.point_measures();
         self.spreadsheet_sources();
         Ok(())
     }
@@ -264,8 +269,19 @@ impl<'c> Builder<'c> {
                         .then(|| ty.default_sel())
                         .flatten()
                         .and_then(|sel| self.sel_slots(item, sel));
+                    let counted = coords.is_some().then(|| ty.counted_coords()).flatten();
                     let pair =
                         match (coords, ty.math_list_ports()) {
+                            // As many of them as it has (#2989).
+                            (Some(_), _) if let Some(ports) = counted => {
+                                let xs: Vec<SlotId> =
+                                    ports.into_iter().map(|p| self.slot(item, p)).collect();
+                                let scope = self.components.scope[item.index()];
+                                let tuple = self.op_slot(COUNTED_TUPLE, &xs, scope);
+                                self.typed_slots
+                                    .push((tuple, crate::program::ValueType::Math));
+                                (tuple, self.missing_slot())
+                            }
                             // A point's or a vector's coordinates: the tuple
                             // of them, one alone its number.
                             (Some(xs), _) => match xs[..] {
@@ -371,6 +387,156 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// Materialize each rigid shape over its iterations' points
+    /// ([`AggOp::Rigid`]): the instruction a rigid polygon of as many
+    /// points written out has, its outputs the points of its iterations.
+    /// One of more points than an instruction takes is refused.
+    fn rigid_shapes(&mut self) -> Result<()> {
+        for c in CompIdx::below(self.components.len()) {
+            let i = self.comp_instance[c.index()];
+            if i.is_none() {
+                continue;
+            }
+            let inst = self.instances[i.index()];
+            let templates = &self.compiled.plans.templates;
+            let props = &templates[inst.template.index()].plan(inst.elem).props;
+            let Some((at, opts)) = props.iter().enumerate().find_map(rigid_opts) else {
+                continue;
+            };
+            let mut vertices: Vec<(SlotId, AggOp)> = Vec::new();
+            let mut given = Vec::new();
+            for item in self.shown_child_comps(c) {
+                let i = self.comp_instance[item.index()];
+                if i.is_none() {
+                    continue;
+                }
+                let own = self.instances[i.index()];
+                let props = &templates[own.template.index()].plan(own.elem).props;
+                for (pi, p) in props.iter().enumerate() {
+                    if let Some(of) = rigid_vertex(p) {
+                        let op = AggOp::RigidVertex {
+                            given: crate::limits::two_bytes(of),
+                        };
+                        vertices.push((self.slot(item, pi), op));
+                        given.push(self.slot(item, of));
+                    }
+                }
+            }
+            let n = vertices.len() / 2;
+            if n > crate::limits::MAX_RIGID_VERTICES {
+                self.fail_at_written(c);
+                return Err(Error::TooLarge(format!(
+                    "a rigid polygon with more than {} vertices",
+                    crate::limits::MAX_RIGID_VERTICES
+                )));
+            }
+            let head = self.slot(c, at);
+            if n == 0 {
+                self.fill_aggregate(head, AggOp::Rigid(opts), BuiltSource::Const(f64::NAN));
+                continue;
+            }
+            given.extend((1..=3 + usize::from(opts.counted)).map(|k| self.slot(c, at + k)));
+            let n = crate::limits::byte(n);
+            let shape = self.op_source(OpSpec::Vec(VecOp::Shape { n, opts }), &given);
+            self.fill_aggregate(head, AggOp::Rigid(opts), shape);
+            for (k, (s, op)) in vertices.into_iter().enumerate() {
+                let source = match crate::limits::byte(k) {
+                    0 => BuiltSource::Alias(head),
+                    k => BuiltSource::VecOut(head, k),
+                };
+                self.fill_aggregate(s, op, source);
+            }
+        }
+        Ok(())
+    }
+
+    /// Materialize what is measured of the points a component's iterations
+    /// hold ([`AggOp::PointsMean`], [`AggOp::PointsMeasure`]): the
+    /// instruction a shape of as many points written out has.
+    fn point_measures(&mut self) {
+        for c in CompIdx::below(self.components.len()) {
+            let i = self.comp_instance[c.index()];
+            if i.is_none() {
+                continue;
+            }
+            let inst = self.instances[i.index()];
+            let measures: Vec<(SlotId, AggOp)> = self.compiled.plans.templates
+                [inst.template.index()]
+            .plan(inst.elem)
+            .props
+            .iter()
+            .enumerate()
+            .filter_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(a)) if a.op.over_points(0).is_some() => {
+                    Some((self.slot(c, pi), a.op))
+                }
+                _ => None,
+            })
+            // An elided port is never computed (ADR 0123).
+            .filter(|&(s, _)| Some(s) != self.elided)
+            .collect();
+            if measures.is_empty() {
+                continue;
+            }
+            let mut coords: Vec<SlotId> = Vec::new();
+            let mut dims: Vec<SlotId> = Vec::new();
+            for item in self.shown_child_comps(c) {
+                let ty = self.components.component_type[item.index()];
+                let xy = ty.default_sel().and_then(|sel| self.sel_slots(item, sel));
+                coords.extend(xy.into_iter().flatten());
+                if let Some(n) = ty.prop_index("numDimensions") {
+                    dims.push(self.slot(item, n));
+                }
+            }
+            // What is measured is in the plane: a blank while a point has
+            // another number of coordinates (ADR 0137), as a polygon's.
+            let in_plane = (!coords.is_empty()).then(|| {
+                let most: Vec<SlotId> = dims
+                    .chunks(crate::limits::MAX_VEC_IN)
+                    .map(|part| {
+                        let n = crate::limits::byte(part.len());
+                        let op = crate::program::Reduction::Max;
+                        self.op_slot(OpSpec::Vec(VecOp::Reduce { op, n }), part, inst.scope)
+                    })
+                    .collect();
+                let most = most
+                    .into_iter()
+                    .reduce(|a, b| self.op_slot(OpSpec::Max, &[a, b], inst.scope))
+                    .expect("a point: checked above");
+                let two = self.const_slot(2.0);
+                self.op_slot(OpSpec::Eq, &[most, two], inst.scope)
+            });
+            // More than one instruction reads: not measured.
+            let too_many = coords.len() > usize::from(u16::MAX);
+            let n = if too_many { 0 } else { coords.len() / 2 };
+            let mut heads: Vec<(VecOp, [SlotId; 2])> = Vec::new();
+            for (s, op) in measures {
+                let Some((spec, k, none)) = op.over_points(n) else {
+                    continue;
+                };
+                let source = if n == 0 {
+                    BuiltSource::Const(if too_many { f64::NAN } else { none })
+                } else {
+                    let of = match heads.iter().find(|(s, _)| *s == spec) {
+                        Some(&(_, of)) => of,
+                        None => {
+                            let head = self.op_slot(OpSpec::Vec(spec), &coords, inst.scope);
+                            let other = self.anon_slot(BuiltSource::VecOut(head, 1), inst.scope);
+                            heads.push((spec, [head, other]));
+                            [head, other]
+                        }
+                    };
+                    let of = of[usize::from(k)];
+                    match in_plane {
+                        Some(p) => self.op_source(OpSpec::Vec(VecOp::Choose { n: 1 }), &[p, of]),
+                        None => BuiltSource::Alias(of),
+                    }
+                };
+                self.fill_aggregate(s, op, source);
+            }
+        }
+    }
+
     /// Materialize every matrix input's grid (ADR 0045): the matrix of
     /// its boxes' expressions, the item of each item of its iterations, by
     /// row, its size read from its own ports ([`SymKind::Grid`]). One of
@@ -383,16 +549,21 @@ impl<'c> Builder<'c> {
             }
             let inst = self.instances[i.index()];
             let plans = self.compiled.plans;
-            let grids: Vec<(usize, u8, u8)> = plans.templates[inst.template.index()]
+            let grids: Vec<(usize, u8, u8, bool)> = plans.templates[inst.template.index()]
                 .plan(inst.elem)
                 .props
                 .iter()
                 .enumerate()
                 .filter_map(|(pi, p)| match p {
                     Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Grid { rows, cols },
+                        op:
+                            AggOp::Grid {
+                                rows,
+                                cols,
+                                immediate,
+                            },
                         ..
-                    })) => Some((pi, *rows, *cols)),
+                    })) => Some((pi, *rows, *cols, *immediate)),
                     _ => None,
                 })
                 .collect();
@@ -408,7 +579,7 @@ impl<'c> Builder<'c> {
                 let ki = b.comp_instance[k.index()];
                 !ki.is_none() && b.instances[ki.index()].template == t
             };
-            for (pi, rows, cols) in grids {
+            for (pi, rows, cols, immediate) in grids {
                 let mut inputs = vec![
                     self.slot(c, usize::from(rows)),
                     self.slot(c, usize::from(cols)),
@@ -419,7 +590,7 @@ impl<'c> Builder<'c> {
                     }
                     for b in self.child_comps(row) {
                         let ty = self.components.component_type[b.index()];
-                        if let Some(at) = ty.box_expr() {
+                        if let Some(at) = ty.box_expr(immediate) {
                             inputs.push(self.slot(b, at));
                         }
                     }
@@ -431,7 +602,15 @@ impl<'c> Builder<'c> {
                     return Err(crate::limits::too_many_boxes(boxes));
                 }
                 let source = self.op_source(OpSpec::Sym(SymKind::Grid), &inputs);
-                self.fill_aggregate(s, AggOp::Grid { rows, cols }, source);
+                self.fill_aggregate(
+                    s,
+                    AggOp::Grid {
+                        rows,
+                        cols,
+                        immediate,
+                    },
+                    source,
+                );
             }
         }
         Ok(())
@@ -469,37 +648,45 @@ impl<'c> Builder<'c> {
             .plan(inst.elem)
             .from
             .expect("planning gave a collect its `from`");
-        let (target, _) = self.resolve(from, inst.scope)?;
         let mut found = Vec::new();
-        match target {
-            Resolved::Comp(c) => {
-                self.collect_descendants(c, component_type, &mut found);
-                // A container named in a case (`$cc.g`) is gathered from
-                // while the case is shown.
-                let through = self.compiled.plans.refs[from.index()]
-                    .steps
-                    .iter()
-                    .any(|s| matches!(s, Step::InOption(_)));
-                let case = self.components.parent[c.index()];
-                if through && !found.is_empty() && case != CompIdx::NONE {
-                    self.gather_in_case(case, 0, &mut found);
-                }
-            }
-            Resolved::Iter(repeat, s) => {
-                for c in self.iteration_components(repeat, s) {
-                    if self.components.component_type[c.index()].gathered_by(component_type) {
-                        found.push(c);
-                    } else {
-                        self.collect_descendants(c, component_type, &mut found);
+        // From more than one, the containers of a name each in a case.
+        for from in std::iter::once(from).chain(tpl.plan(inst.elem).more_from().iter().copied()) {
+            let (target, _) = self.resolve(from, inst.scope)?;
+            let mut from_here = Vec::new();
+            match target {
+                Resolved::Comp(c) => {
+                    self.collect_descendants(c, component_type, &mut from_here)?;
+                    // A container named in a case (`$cc.g`) is gathered from
+                    // while the case is shown.
+                    let through = self.compiled.plans.refs[from.index()]
+                        .steps
+                        .iter()
+                        .any(|s| matches!(s, Step::InOption(_)));
+                    let case = self.components.parent[c.index()];
+                    if through && !from_here.is_empty() && case != CompIdx::NONE {
+                        self.gather_in_case(case, 0, &mut from_here);
                     }
                 }
+                Resolved::Iter(repeat, s) => {
+                    for c in self.iteration_components(repeat, s) {
+                        let ty = self.collected_as(c);
+                        let indexed =
+                            self.indexed.contains_key(&c) || self.indexed_placed.contains_key(&c);
+                        if indexed || ty.gathered_by(component_type) {
+                            self.descend(c, component_type, &mut from_here)?;
+                        } else {
+                            self.collect_descendants(c, component_type, &mut from_here)?;
+                        }
+                    }
+                }
+                Resolved::Missing => {}
+                Resolved::Chosen { .. } => {
+                    return Err(Error::Unsupported(
+                        "<collect from> cannot be indexed by a cell".into(),
+                    ));
+                }
             }
-            Resolved::Missing => {}
-            Resolved::Chosen { .. } => {
-                return Err(Error::Unsupported(
-                    "<collect from> cannot be indexed by a cell".into(),
-                ));
-            }
+            found.append(&mut from_here);
         }
         let ty = tpl.row(inst.elem).component_type;
         found.truncate(ty.gathered(&tpl.plan(inst.elem).props, found.len()));
@@ -536,7 +723,7 @@ impl<'c> Builder<'c> {
                 inst.scope,
                 0,
             );
-            let found_type = self.components.component_type[c.index()];
+            let found_type = self.collected_as(c);
             if found_type == component_type || found_type.built_on(component_type) {
                 self.copy_into(copy, c);
                 // One of a list has rows of its own over its entries.
@@ -760,7 +947,20 @@ impl<'c> Builder<'c> {
     /// makes it.
     fn math_of_row(&mut self, made: CompIdx, row: CompIdx, ty: ComponentType) {
         let row_type = self.components.component_type[row.index()];
-        let held = self.slot(row, row_type.scalar_prop().expect("a value"));
+        let held = match row_type.coords_positions() {
+            // A point's coordinates (`$P.coords`): the tuple of them.
+            Some((count, parts)) => {
+                let kind = SymKind::live_coords(parts.len(), false);
+                let inputs = std::iter::once(count).chain(parts);
+                let inputs: Vec<SlotId> = inputs.map(|pi| self.slot(row, pi)).collect();
+                let scope = self.components.scope[made.index()];
+                let s = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
+                self.derived.insert(s, ValueType::Math);
+                self.typed_slots.push((s, ValueType::Math));
+                s
+            }
+            None => self.slot(row, row_type.scalar_prop().expect("a value")),
+        };
         let list = self.components.parent[row.index()];
         let hide = (list != CompIdx::NONE)
             .then(|| {
@@ -787,7 +987,8 @@ impl<'c> Builder<'c> {
                     _ => self.op_source(
                         OpSpec::Sym(SymKind::NumberAsMath {
                             writes: false,
-                            symbolic: false,
+                            // A coordinate that is no number is its math.
+                            symbolic: self.math_refs.contains(&row),
                         }),
                         &[held],
                     ),
@@ -837,74 +1038,85 @@ impl<'c> Builder<'c> {
         }
     }
 
-    /// The collect's style number on its copy `copy` of `of`, where `of`
-    /// writes none ([`Plans::collect_style_port`], as the template graph
-    /// asks): its slot, or its constant where a pruned build gives the
-    /// constant no slot.
+    /// The style number of `copy`, what collect `collect` gathers of `of`,
+    /// where `of` is given none: its list's, for an entry of one that
+    /// writes one, else the collect's (LISTS-1.5, #5782). The template graph
+    /// does the same.
     fn collect_style(&mut self, copy: CompIdx, of: CompIdx, collect: CompIdx, inst: Instance) {
-        let i = self.comp_instance[of.index()];
-        if i.is_none() {
-            self.row_collect_style(copy, of, collect);
+        let ty = self.components.component_type[copy.index()];
+        let Some(pi) = ty.style_prop() else {
             return;
+        };
+        let source = match self.style_giver(of) {
+            Some(giver) if giver == of => return,
+            Some(list) => self.components.component_type[list.index()]
+                .style_prop()
+                .and_then(|at| self.slot_or_const(list, at))
+                .map(BuiltSource::Alias),
+            None => {
+                match (self.compiled.plans).collect_style_port(ty, (inst.template, inst.elem)) {
+                    Some(at) => self.slot_or_const(collect, at).map(BuiltSource::Alias),
+                    None => Some(BuiltSource::Const(1.0)),
+                }
+            }
+        };
+        if let Some(source) = source {
+            let s = self.slot(copy, pi);
+            self.set_source(s, source);
         }
-        let source = self.instances[i.index()];
-        let Some((pi, at)) = self.compiled.plans.collect_style_port(
-            self.compiled.dast,
-            (source.template, source.elem),
-            (inst.template, inst.elem),
-        ) else {
-            return;
-        };
-        let Some(around) = self.slot_or_const(collect, at) else {
-            return;
-        };
-        let s = self.slot(copy, pi);
-        self.set_source(s, BuiltSource::Alias(around));
     }
 
-    /// The collect's style number on `copy`, what it gathers for `row`, an
-    /// entry of a list, which writes none of its own
-    /// (`collect.list-entries`), but where the entry takes one from what it
-    /// names. The template graph does the same.
-    fn row_collect_style(&mut self, copy: CompIdx, row: CompIdx, collect: CompIdx) {
-        let style = |b: &Self, c: CompIdx| b.components.component_type[c.index()].style_prop();
-        let (Some(pi), Some(at)) = (style(self, copy), style(self, collect)) else {
-            return;
-        };
-        if let Some(own) = style(self, row) {
-            let own = self.slot(row, own);
-            let missing = self.missing_slot();
-            // None of its own: the missing value, or a style it takes
-            // that is unset (a numeric operator's, #4176).
-            let mut at = own;
-            while let BuiltSource::Alias(s) = self.sources[at.index()]
-                && s != missing
-                && s != at
-            {
-                at = s;
-            }
-            let none = match self.sources[at.index()] {
-                BuiltSource::Alias(s) => s == missing,
-                BuiltSource::Const(v) => at != own && v.is_nan(),
-                // Not stamped yet: the operator's, stamped after its
-                // results are gathered.
-                BuiltSource::Unset => {
-                    at != own && at.index() < self.slot_comp.len() && {
-                        let of = self.slot_comp[at.index()];
-                        (self.components.component_type.get(of.index()))
-                            .is_some_and(|ty| ty.computes_entries())
-                    }
-                }
-                _ => false,
+    /// What gives `c` a style before what it sits in does, as
+    /// `Document::style_givers` finds it: `c` where it, or what it shows,
+    /// writes a `styleNumber`; else, for an entry of a list, the list where
+    /// that does; else none.
+    pub(super) fn style_giver(&mut self, c: CompIdx) -> Option<CompIdx> {
+        if self.gives_style(c) {
+            return Some(c);
+        }
+        let list = self.components.parent[c.index()];
+        (list != CompIdx::NONE
+            && self.components.shape(list).entry_row().is_some()
+            && self.gives_style(list))
+        .then_some(list)
+    }
+
+    /// Whether `c`, or what it refers to or a row is made for, writes a
+    /// `styleNumber`.
+    fn gives_style(&mut self, c: CompIdx) -> bool {
+        let mut at = c;
+        for _ in 0..64 {
+            let mut next = match self.components.referent[at.index()] {
+                CompIdx::NONE => self.source_of_row(at),
+                of => Some(of),
             };
-            if !none {
-                return;
+            let i = self.comp_instance[at.index()];
+            if !i.is_none() {
+                let inst = self.instances[i.index()];
+                let plans = &self.compiled.plans;
+                if plans.writes_style(self.compiled.dast, inst.template, inst.elem) {
+                    return true;
+                }
+                // One whose ports are not made yet.
+                let extend = plans.templates[inst.template.index()]
+                    .plan(inst.elem)
+                    .extend;
+                // What a collect gathers may not be known yet: the style
+                // planned for the extend itself, as the graph.
+                if extend.is_some_and(|p| plans.names_gathered(p)) {
+                    return true;
+                }
+                if let (None, Some(p)) = (next, extend) {
+                    let ty = self.components.component_type[at.index()];
+                    next = self.extend_referent(p, inst.scope, ty).ok().flatten();
+                }
+            }
+            match next {
+                Some(of) if of != at => at = of,
+                _ => return false,
             }
         }
-        if let Some(from) = self.slot_or_const(collect, at) {
-            let s = self.slot(copy, pi);
-            self.set_source(s, BuiltSource::Alias(from));
-        }
+        false
     }
 
     /// The collect's flags on its copy `copy` of `of`, where `of` writes
@@ -955,6 +1167,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
+            self.held_where_placed(made);
             self.rows_of(made, &[], &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));
@@ -983,6 +1196,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
+            self.held_where_placed(made);
             self.rows_of(made, &[], &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));
@@ -1083,6 +1297,10 @@ impl AggregateTree for Builder<'_> {
             .node;
         (!node.is_none() && self.compiled.dast.str(node) == "answer")
             .then(|| self.compiled.plans.unscored.contains(&node))
+    }
+
+    fn counters_start(&self) -> crate::components::containers::CountersStart {
+        self.compiled.plans.counters_start
     }
 
     fn all_components(&self) -> Vec<CompIdx> {

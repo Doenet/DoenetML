@@ -1691,6 +1691,25 @@ impl<'a> Planning<'a> {
             let space = shapes
                 .then(|| self.rd.vertex_in_space(&mut self.ar, t, fp, at))
                 .flatten();
+            // A vector's ends and its length are those of entry `i`, as
+            // `$vl[$i].tail` reads them (#5307).
+            let names = ["tailX", "tailY", "headX", "headY", "magnitude"];
+            let ends: Vec<(usize, Source)> = (names.iter())
+                .filter(|_| ty.holds_list_points() && base.prop.is_none())
+                .filter_map(|name| it.prop_index(name))
+                .map(|pi| {
+                    let mut plan = self.ar.one_down(&base);
+                    let at = IndexPlan {
+                        terms: vec![IndexTerm::Cell(index, false)],
+                    };
+                    plan.steps.push(Step::Item(Collection::ListPoints, at));
+                    plan.prop = Some(RefProp::of(it, PropSel::At(PropAt::Position(pi))));
+                    let name = it.prop_defs()[pi].name;
+                    plan.display = RefDisplay::Spelled(format!("{spelled}[i].{name}").into());
+                    plan.node = NodeId::NONE;
+                    (pi, Source::reference(self.ar.push_ref(plan)))
+                })
+                .collect();
             // Of two coordinates, the third the blank; shown, and not
             // dragged where it stands for an entry.
             let fixed = |name: &str| match name {
@@ -1711,6 +1730,7 @@ impl<'a> Planning<'a> {
                 .map(|(i, d)| match i {
                     _ if i == x => cx.clone(),
                     _ if i == y => cy.clone(),
+                    _ if let Some((_, end)) = ends.iter().find(|&&(pi, _)| pi == i) => end.clone(),
                     _ => fixed(d.name).unwrap_or_else(Source::absent),
                 })
                 .collect();
@@ -2104,22 +2124,26 @@ impl<'a> Planning<'a> {
                         n: 1,
                         kinds: 0,
                         booleans: have == EntryKind::Boolean,
+                        writes: false,
                     }),
                     whole(),
                 ),
                 Vec::new(),
             ),
-            // A math's entry read as a text: its entry inside the handle
-            // is not reached this way (it prints the whole math), so
-            // refused below rather than shown wrong.
-            (EntryKind::Text, EntryKind::Math) if !in_handle => {
-                let math = math_cell(self);
+            // An entry of a math is read as the item of type math is,
+            // which a cell for the math would print whole (#3826).
+            (EntryKind::Text, EntryKind::Math) => {
+                let math = match in_handle {
+                    true => entry,
+                    false => math_cell(self),
+                };
                 (
                     Source::op(
                         OpSpec::Sym(SymKind::Join {
                             n: 1,
                             kinds: 0,
                             booleans: false,
+                            writes: false,
                         }),
                         vec![Arg::Own(Port::table(n_table))],
                     ),
@@ -2127,7 +2151,7 @@ impl<'a> Planning<'a> {
                 )
             }
             // A boolean beside another type: the type mix of VALUES-1.4
-            // is not planned here; nor a math's entry as a text. An error
+            // is not planned here. An error
             // at the repeat, and a blank of the item's type, never a value
             // read as another.
             _ => {

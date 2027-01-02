@@ -57,10 +57,14 @@ component! {
         label: display { text },
         labelIsName: echo("false"),
         format: echo_choice(&["text", "latex"]),
+        // Its size and the label at the line's end, as written (#5742).
+        width: echo("800px"),
+        height: echo("300px"),
+        xLabel: echo(""),
     }
     presentation { width, height, xLabel }
     attributes {
-        prefill: Text,
+        prefill: Content,
         format: Text,
         variable: Content,
         bindValueTo: Ref,
@@ -78,6 +82,9 @@ component! {
         setToR: set_to_r,
         recordVisibilityChange: crate::components::geometry::point::nothing,
     }
+    // What is entered over a prefill that names a value, and whether
+    // something was (#3010).
+    params { WRITTEN, ENTERED }
     children: None,
     planner: Plan(plan),
 }
@@ -87,14 +94,9 @@ component! {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
-    let variable_name = match attrs.variable.as_ref().map(|v| &v.value) {
-        Some(ChildValue::Text { text, .. }) => {
-            crate::components::values::curve::variable_named(ctx, text)
-        }
-        _ => "x".to_string(),
-    };
-    let variable = ctx.symbol(&variable_name);
-    let variable_name = variable_name.as_str();
+    let (variable, variable_name) =
+        crate::components::values::subset_of_reals::plan_variable(ctx, attrs.variable.as_ref());
+    let mut wiring = ElemWiring::of(ComponentType::SubsetOfRealsInput);
     // An end that is no number is an error at it, and is read as not
     // written (DIAGNOSTICS-2.8, #5234).
     use crate::components::geometry::{Takes, refuse_untaken};
@@ -114,8 +116,34 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 None => bound.into(),
             }
         }
+        // A prefill that reads a value: it, until the reader enters a
+        // subset, then that (INTERACTION-1.1, #3010).
+        None if attrs.prefill.as_ref().is_some_and(|v| v.references > 0) => {
+            let v = attrs.prefill.as_ref().expect("just seen");
+            let named = match &v.value {
+                ChildValue::Reference(p) => ctx.operand_expr(&Source::reference(*p)),
+                _ => None,
+            };
+            let followed = match named {
+                Some(id) => Source::Flow(Flow::MathHandle(id, Post::None)),
+                None => {
+                    let math = ctx.math_text(&v.nodes)?;
+                    let id = ctx.sym_math(&v.nodes, &math)?;
+                    Source::sym_expr(id, Post::None)
+                }
+            };
+            let entered = wiring.hidden_wire(Wire::given(GivenId::Param(param::ENTERED), 0.0));
+            // Read, and never written: what is entered is the input's own.
+            let followed = wiring.hidden(followed);
+            let followed = wiring.hidden(Source::computed(OpSpec::Shown, vec![followed]));
+            let own = wiring.hidden_wire(Wire::given_math(GivenId::Param(param::WRITTEN), None));
+            Source::vector(crate::program::VecOp::Follow, vec![entered, followed, own]).into()
+        }
         None => {
-            let text = attrs.prefill.unwrap_or_default();
+            let text = match attrs.prefill.as_ref().map(|v| &v.value) {
+                Some(ChildValue::Text { text, .. }) => text.clone(),
+                _ => String::new(),
+            };
             let latex = attrs
                 .format
                 .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
@@ -124,7 +152,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let parsed = if text.trim().is_empty() {
                 None
             } else if latex {
-                engine.parse_latex_tree(text.trim()).ok()
+                // An inequality is the set it names (#5742).
+                engine
+                    .parse_latex_tree(text.trim())
+                    .or_else(|_| {
+                        engine.latex_subset(text.trim(), variable_name.as_deref().unwrap_or("x"))
+                    })
+                    .ok()
             } else {
                 engine.parse_given(text.trim()).ok()
             };
@@ -132,16 +166,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // written (DIAGNOSTICS-2.8, #5234).
             // Only one written on it, not one an extend reads from its
             // source, which is read in the source's variable (#5760), and
-            // not one in LaTeX, read apart (#5742).
+            // not in a variable a value that can change decides.
             let own = ctx.written_attr_nodes("prefill").is_some();
             let refused = own
-                && !latex
                 && parsed.as_ref().is_some_and(|tree| {
                     let h = engine.import(tree);
-                    !engine.names_subset(h, variable_name)
+                    variable_name
+                        .as_ref()
+                        .is_some_and(|var| !engine.names_subset(h, var))
                 });
             let parsed = parsed.filter(|_| !refused);
-            if own && !latex && parsed.is_none() && !text.trim().is_empty() {
+            if own && parsed.is_none() && !text.trim().is_empty() {
                 let message = format!(
                     "`prefill` can't be `{}`, so it is ignored. It takes a subset of the real numbers.",
                     text.trim()
@@ -162,7 +197,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::Leaf(Leaf::given_math(Some(tree))).into()
         }
     };
-    let mut wiring = ElemWiring::of(ComponentType::SubsetOfRealsInput);
     let part = |part: SubsetPart| -> Wire {
         Source::computed(
             OpSpec::Sym(SymKind::Subset {

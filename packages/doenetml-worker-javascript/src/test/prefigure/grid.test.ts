@@ -184,18 +184,20 @@ describe("PreFigure grid @group4", () => {
         );
     });
 
-    it("a spacing whose grid positions overflow emits no grid element", async () => {
+    it("a spacing whose grid positions overflow draws no line on its axis, and the other its own", async () => {
         // Rounding xMin up to the next multiple of a spacing this large
         // overflows to Infinity. PreFigure reads `spacings` as a Python
-        // expression, where `Infinity` is not a literal, so the grid has to be
-        // dropped rather than written out.
+        // expression, where `Infinity` is not a literal, so a finite position
+        // outside the graph is written instead.
         const prefigureXML = await getPrefigureXML(
             prefigureGraph("", {
                 attrs: 'grid="10^308 1" xMin="1.7e308" xMax="1.75e308"',
             }),
         );
 
-        expect(gridElement(prefigureXML)).eq(null);
+        expect(gridElement(prefigureXML)).eq(
+            `<grid spacings="((1e+308,1e+308,1e+308),(-10,1,10))" />`,
+        );
     });
 
     it("a spacing too fine for the axis limits drops the grid with a warning", async () => {

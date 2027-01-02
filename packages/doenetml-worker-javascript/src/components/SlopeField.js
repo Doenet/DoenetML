@@ -2,6 +2,7 @@ import { returnGraphicalStyleDescriptionDefinitions } from "@doenet/utils";
 import GraphicalComponent from "./abstract/GraphicalComponent";
 import {
     returnFieldFunctionChildGroup,
+    returnFieldAttributePositionsStateVariableDefinition,
     returnFieldFunctionStateVariableDefinitions,
     returnFieldLatticeAttributes,
     returnFieldVariablesAttribute,
@@ -58,6 +59,11 @@ export default class SlopeField extends GraphicalComponent {
                 noun: "slope-field",
             }),
             returnFieldFunctionStateVariableDefinitions({ numOutputs: 1 }),
+            returnFieldAttributePositionsStateVariableDefinition([
+                "markLength",
+                "lineStyle",
+                "lineOpacity",
+            ]),
         );
 
         return stateVariableDefinitions;

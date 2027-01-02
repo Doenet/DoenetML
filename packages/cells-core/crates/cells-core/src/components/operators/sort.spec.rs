@@ -181,9 +181,11 @@ spec! {
         }
     }
 
-    case "a point among other values is refused" {
-        doenet r#"<point name="A">(1,2)</point><sort name="s">$A 3</sort>"#;
-        diagnostics["cells-unsupported"]
+    // A number beside a point is a point of one coordinate (LISTS-2.5,
+    // #5763); a text is no point.
+    case "a point among texts is refused" {
+        doenet r#"<point name="A">(1,2)</point><text name="t">x</text><sort name="s">$A $t</sort>"#;
+        diagnostics["doenet-e0076"]
     }
 
     // LISTS-2.5: a sort of components holds them themselves, in its
@@ -273,12 +275,14 @@ spec! {
     }
 
     // The outer waits for what the inner orders. A write through both
-    // reaches a point along two paths, and is refused.
+    // reaches the point an entry is (LISTS-1.2, #5140).
     case "a sort of a sort of points and a pair" {
         doenet r#"<sort name="s"><point>(3,4)</point><point>(1,2)</point></sort>
                   <sort name="u">$s (0,0)</sort><text name="c">$u; $u[1]</text>"#;
-        diagnostics["cells-request-reaches-its-source-twice"]
+        diagnostics[]
         expect { "c.value" = "(0, 0), (1, 2), (3, 4); (0, 0)" }
+        request { "u[2].x" = 9 }
+        expect { "c.value" = "(0, 0), (3, 4), (9, 2); (0, 0)" }
     }
 
     case "a sort of points of three coordinates, one by an index" {

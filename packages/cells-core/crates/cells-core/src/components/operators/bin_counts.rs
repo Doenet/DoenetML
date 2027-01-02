@@ -32,7 +32,7 @@ component! {
     /// `closed="right"` `(a, b]`, the first also holding its lower one.
     /// A request cannot change a count.
     tags: ["binCounts"],
-    flags: [copyable],
+    flags: [copyable, joins_references],
     default_prop: numbers,
     props {
         numComponents: list_len { rendered },

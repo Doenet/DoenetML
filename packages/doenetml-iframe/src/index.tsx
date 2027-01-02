@@ -183,8 +183,8 @@ export type DoenetViewerIframeProps = DoenetViewerProps & {
      * by the placeholder again — and restored when scrolled back near the
      * viewport. Parking requires a persistence path: it only activates for
      * viewers with `flags.allowSaveState` (the wrapper snapshots the
-     * flushed `reportScoreAndState` and seeds `initialState` on restore) or
-     * `flags.allowLocalState` (IndexedDB restores on reboot), and only when
+     * flushed `reportScoreAndState` and seeds `initialState` on restore),
+     * and only when
      * the selected bundle is new enough to acknowledge the flush (v0.7.21+,
      * or a host-specified `standaloneUrl`); otherwise the viewer boots on
      * visibility but then always stays live. The policy is read at mount;
@@ -353,7 +353,7 @@ export function DoenetViewer({
     // then forwards to the host's callback — see the message listener).
     const lastCapturedReportRef = React.useRef<{ state: unknown } | null>(null);
     // State baked into the next unpark's srcdoc. `undefined` = no snapshot:
-    // restore falls back to the host's own `initialState`/IndexedDB/getState.
+    // restore falls back to the host's own `initialState`/getState.
     const parkedSnapshotRef = React.useRef<Record<string, any> | undefined>(
         undefined,
     );
@@ -990,7 +990,7 @@ export function DoenetViewer({
     /** Whether parking can lose no work: some persistence path must exist. */
     function hasPersistencePath() {
         const flags: any = doenetViewerPropsRef.current.flags;
-        return Boolean(flags?.allowSaveState || flags?.allowLocalState);
+        return Boolean(flags?.allowSaveState);
     }
 
     /**
@@ -1075,7 +1075,7 @@ export function DoenetViewer({
      * Seed the unpark snapshot from the latest captured report, if any.
      * Never downgrades: with no captured report, any previous snapshot is
      * kept (it is still the latest truth), and with none at all the unpark
-     * falls back to the host's initialState/IndexedDB/getState.
+     * falls back to the host's initialState/getState.
      */
     function seedSnapshotFromCapturedReport() {
         if (lastCapturedReportRef.current?.state) {
@@ -1213,7 +1213,7 @@ export function DoenetViewer({
         }
         if (!hasPersistencePath() && shouldWarnWindowedWithoutPersistence()) {
             console.warn(
-                "DoenetViewer mountPolicy: windowed mounting is enabled but neither flags.allowSaveState nor flags.allowLocalState is set, so parking would lose student work. Such viewers will always stay live. (Warned once per page.)",
+                "DoenetViewer mountPolicy: windowed mounting is enabled but flags.allowSaveState is not set, so parking would lose student work. Such viewers will always stay live. (Warned once per page.)",
             );
         }
         const unregister = registerWindowedViewer({

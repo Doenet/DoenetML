@@ -22,6 +22,7 @@ mod alloc_count;
 mod analysis;
 mod host;
 mod panic;
+#[cfg(test)]
 mod positions;
 pub use analysis::Analysis;
 pub use panic::{install_panic_hooks, take_last_panic_message};
@@ -36,25 +37,6 @@ pub use panic::{install_panic_hooks, take_last_panic_message};
 pub fn diagnose_json(dast: &[u8]) -> Result<String, JsError> {
     let dast = cells_core::dast::load(dast).map_err(|e| JsError::new(&e.to_string()))?;
     serde_json::to_string(&cells_core::diagnose(&dast)).map_err(|e| JsError::new(&e.to_string()))
-}
-
-/// Where each DAST node is written in the source, as a JSON array of
-/// `[node, position]` pairs: the `position` the parser gave the node in
-/// `dast_json`, the DAST JSON the document was loaded from. A diagnostic
-/// names its node (`diagnostics_json`'s `node`); this is how a reader finds
-/// the source text it marks. Nodes with no position (the root, and what the
-/// normalizer made) are not in it.
-#[wasm_bindgen]
-pub fn dast_positions_json(dast_json: &[u8]) -> Result<String, JsError> {
-    let dast = cells_core::dast::load(dast_json).map_err(|e| JsError::new(&e.to_string()))?;
-    let json: serde_json::Value =
-        serde_json::from_slice(dast_json).map_err(|e| JsError::new(&e.to_string()))?;
-    let mut pairs: Vec<(u32, serde_json::Value)> = positions::node_positions(&dast, &json)
-        .into_iter()
-        .map(|(node, position)| (node.get(), position))
-        .collect();
-    pairs.sort_by_key(|(node, _)| *node);
-    serde_json::to_string(&pairs).map_err(|e| JsError::new(&e.to_string()))
 }
 
 /// Whether publishing the document `new` over `old` is safe for every
@@ -132,7 +114,9 @@ impl Core {
     /// variant's, is what a sampler without `variantDeterminesSeed` draws
     /// from: the host gives a fresh one per new load (#3011); a reload's
     /// state brings back the draws. `solution_display_mode` is the host's
-    /// `solutionDisplayMode`, `button` without it.
+    /// `solutionDisplayMode`, `button` without it. `initialize_counters` is
+    /// the host's `initializeCounters` as JSON, an array of `[tag, number]`
+    /// in the order given.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -149,6 +133,7 @@ impl Core {
         show_feedback: Option<bool>,
         load_seed: Option<f64>,
         solution_display_mode: Option<String>,
+        initialize_counters: Option<String>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -161,6 +146,10 @@ impl Core {
                     .map(|(r, at)| (r.to_string(), (!at.is_null()).then(|| at.to_string())))
                     .collect()
             }
+            None => Vec::new(),
+        };
+        let initialize_counters: Vec<(String, f64)> = match initialize_counters {
+            Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
             None => Vec::new(),
         };
         let words = match words {
@@ -188,6 +177,7 @@ impl Core {
                     // How a button asks the host is the host's.
                     _ => cells_core::api::SolutionDisplayMode::Button,
                 },
+                initialize_counters,
                 load_seed: load_seed.map(|s| s as u64),
                 ..Default::default()
             },
@@ -509,22 +499,6 @@ impl Core {
         self.doc.strings.bytes.len()
     }
 
-    /// Literal attributes per DAST node, JSON `{node: {attr: text}}`: the
-    /// presentation a renderer reads by a component's node (style numbers,
-    /// decimals, widths), which is not state.
-    pub fn node_attrs_json(&self) -> String {
-        // Inserted one by one: `collect` compiles a sort for each iterator.
-        let mut map = serde_json::Map::new();
-        for (n, attrs) in self.doc.literal_attrs() {
-            let mut obj = serde_json::Map::new();
-            for (k, v) in attrs {
-                obj.insert(k.to_string(), serde_json::Value::String(v));
-            }
-            map.insert(n.to_string(), serde_json::Value::Object(obj));
-        }
-        serde_json::Value::Object(map).to_string()
-    }
-
     /// Apply cell-addressed requests. Returns the changed cell indices. When
     /// the tick rebuilt the document (`last_rebuilt`), the list is empty and
     /// every pointer and length above must be re-read. A request on a cell
@@ -840,6 +814,20 @@ impl Core {
             .into_iter()
             .flat_map(|s| [f64::from(s.comp.get()), s.number, s.left])
             .collect()
+    }
+
+    /// The scored item of the document that `answer` counts in: its number,
+    /// from 1, and its component, `answer` or the outermost container around
+    /// it that aggregates its scores. Empty for one that is no part of the
+    /// score.
+    pub fn scored_item(&self, answer: u32) -> Vec<u32> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .scored_item(CompIdx::new(answer))
+            .map(|(number, item)| vec![number as u32, item.get()])
+            .unwrap_or_default()
     }
 
     /// The input each response in `answer_submitted` reads, in its order:

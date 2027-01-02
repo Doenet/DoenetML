@@ -92,7 +92,7 @@ pub(crate) struct ScoredItem<N> {
 /// and tables, which share a count (#3001), and the footnotes, which have
 /// no flag and are each counted.
 const COUNTED: [(Collection, &str, bool); 3] = [
-    (Collection::Equations, "numbered", false),
+    (Collection::Equations, "numbered", true),
     (Collection::Figures, "numbered", true),
     (Collection::Footnotes, "numbered", false),
 ];
@@ -221,6 +221,20 @@ pub(crate) trait AggregateTree {
     /// not be built is an item of weight 1 that earns nothing, so a document
     /// it is in never has full credit for want of it.
     fn written_answer(&self, c: Self::C) -> Option<bool>;
+    /// Where the document's own counters of divisions start
+    /// ([`Plans::counters_start`](crate::compile::ir::Plans)).
+    fn counters_start(&self) -> crate::components::containers::CountersStart;
+    /// Whether `c` is passed over by the walks for scored items: a repeat's
+    /// item, never drawn, is no component of the current core's, and what
+    /// `$v` shows of it is scored, not it (#4346); an answer the author's
+    /// error lost is no item (#4818), nor is any other refused element.
+    fn is_unscored(&self, c: Self::C) -> bool {
+        self.is_iteration_item(c)
+            || match self.written_answer(c) {
+                Some(lost) => lost,
+                None => self.type_of(c).plays(Role::Refused),
+            }
+    }
     /// Every component an aggregate may sit on.
     fn all_components(&self) -> Vec<Self::C>;
     /// Whether any component's type is one `pred` takes, without listing
@@ -245,6 +259,11 @@ pub(crate) trait AggregateTree {
     /// Whether `c` is a load-time choice (a `<select>`) whose picks the
     /// walk does not see one by one: the template graph's.
     fn picks_at_load(&self, c: Self::C) -> bool;
+    /// Whether what `c`, a load-time choice, picks can differ: not one of
+    /// a single option that picks it.
+    fn picks_vary(&self, c: Self::C) -> bool {
+        self.picks_at_load(c)
+    }
     /// Whether `c` is the item of a repeat over content, which is no
     /// component of the current core's: it takes no number.
     /// The ports of sort or shuffle `o`'s `componentOrder`, one a place
@@ -599,20 +618,10 @@ pub(crate) trait AggregateTree {
     ) {
         for k in self.children_of(c) {
             let aggregates = self.aggregates_scores(k);
-            // A repeat's item, never drawn, is no component of the current
-            // core's: what `$v` shows of it is scored, not it (#4346).
-            if self.is_iteration_item(k) {
-                continue;
-            }
-            // One the author's error lost is no item (#4818).
-            let answer = self.written_answer(k);
-            if answer == Some(true) {
+            if self.is_unscored(k) {
                 continue;
             }
             if self.type_of(k).plays(Role::Refused) {
-                if answer.is_none() {
-                    continue;
-                }
                 let one = self.constant_node(1.0);
                 let zero = self.constant_node(0.0);
                 let weight = self.gate_by(gate, one, k);
@@ -860,19 +869,10 @@ pub(crate) trait AggregateTree {
     ) {
         for k in self.children_of(c) {
             let aggregates = self.aggregates_scores(k);
-            // A repeat's item, never drawn: not it (#4346).
-            if self.is_iteration_item(k) {
-                continue;
-            }
-            // One the author's error lost is no item (#4818).
-            let answer = self.written_answer(k);
-            if answer == Some(true) {
+            if self.is_unscored(k) {
                 continue;
             }
             if self.type_of(k).plays(Role::Refused) {
-                if answer.is_none() {
-                    continue;
-                }
                 let one = self.constant_node(1.0);
                 let zero = self.constant_node(0.0);
                 let weight = self.gate_by(gate, one, k);
@@ -1097,6 +1097,13 @@ pub(crate) trait AggregateTree {
     /// Number the sections of the document `root`, and its equations.
     fn number_all(&mut self, root: Self::C) {
         let mut seq = self.fresh_seq(root);
+        // Only the document's own start where the host says (#3996).
+        let start = self.counters_start();
+        seq.div.known = start.sections;
+        seq.blocks.known = start.blocks;
+        if let Some(items) = seq.items.as_mut() {
+            items.counter.known = start.items;
+        }
         self.number_sections(root, None, &mut seq);
         let mut counters = [Counter::default(), Counter::default(), Counter::default()];
         self.number_equations(root, None, &mut counters);
@@ -1220,7 +1227,7 @@ pub(crate) trait AggregateTree {
                 Some(StructureKind::Transparent { .. }) => {
                     // A build numbers what a load-time choice's picks
                     // hold, and what follows them by how many they hold.
-                    let picks = self.picks_at_load(k);
+                    let picks = self.picks_vary(k);
                     if picks {
                         seq.div.varies = true;
                         seq.blocks.varies = true;
@@ -1253,10 +1260,27 @@ pub(crate) trait AggregateTree {
                     seq.as_list = as_list;
                 }
                 None if ty.numbering() == Some(Numbering::Unnumbered) => {
-                    // A proof: a list item with no number, which bounds both.
-                    if let Some(i) = seq.items.as_mut() {
-                        let gate = i.gate;
-                        self.advance(&mut i.counter, gate, k);
+                    // A proof, which bounds both: numbered as an item of a
+                    // list (section.as-list, #5683), and with no number
+                    // anywhere else, where it takes a place among any list
+                    // items beside it.
+                    let number = ty
+                        .aggregate_prop(AggOp::Count, Collection::SectionsThrough)
+                        .map(|number| self.port(k, number));
+                    match (seq.items.as_mut(), number) {
+                        (Some(i), Some(s)) if seq.as_list => {
+                            let item_gate = i.gate;
+                            self.take_number(&mut i.counter, s, item_gate, k);
+                        }
+                        (items, number) => {
+                            if let Some(i) = items {
+                                let item_gate = i.gate;
+                                self.advance(&mut i.counter, item_gate, k);
+                            }
+                            if let Some(s) = number {
+                                self.fill(s, AggOp::Count, Fill::Const(crate::program::MISSING));
+                            }
+                        }
                     }
                     let mut inner = self.fresh_seq(k);
                     self.number_sections(k, None, &mut inner);
@@ -1282,13 +1306,17 @@ pub(crate) trait AggregateTree {
                         continue;
                     }
                     // A list item is numbered among the list items, and
-                    // takes its place among the divisions all the same, as
-                    // in the current core.
+                    // takes its place on its own counter all the same, a
+                    // part on the blocks', as in the current core (#4091).
                     match seq.items.as_mut() {
                         Some(i) if list_item => {
                             let item_gate = i.gate;
                             self.take_number(&mut i.counter, s, item_gate, k);
-                            self.advance(&mut seq.div, gate, k);
+                            if self.is_block(k) {
+                                self.advance(&mut seq.blocks, gate, k);
+                            } else {
+                                self.advance(&mut seq.div, gate, k);
+                            }
                         }
                         _ => {
                             self.take_number(&mut seq.div, s, gate, k);
@@ -1321,8 +1349,10 @@ pub(crate) trait AggregateTree {
                 let number = self
                     .type_of(k)
                     .aggregate_prop(AggOp::Count, Collection::SectionsThrough)?;
-                let plain =
-                    !seq.as_list && !self.numbered_flag(k, |n| n.list_item) && !self.is_block(k);
+                let plain = !seq.as_list
+                    && self.type_of(k).numbering() != Some(Numbering::Unnumbered)
+                    && !self.numbered_flag(k, |n| n.list_item)
+                    && !self.is_block(k);
                 plain.then(|| self.port(k, number))
             })
             .collect();
@@ -1503,8 +1533,7 @@ pub(crate) trait AggregateTree {
                 kind => {
                     // A build numbers what a load-time choice's picks hold,
                     // and what follows them by how many they hold.
-                    if matches!(kind, Some(StructureKind::Transparent { .. }))
-                        && self.picks_at_load(k)
+                    if matches!(kind, Some(StructureKind::Transparent { .. })) && self.picks_vary(k)
                     {
                         for counter in counters.iter_mut() {
                             counter.varies = true;
@@ -1658,15 +1687,18 @@ pub(crate) trait AggregateTree {
                 continue;
             };
             let s = self.port(c, pi);
-            let mut known = self
-                .const_of(c, usize::from(reach))
-                .filter(|r| !r.is_nan())
-                .unwrap_or(0.0);
+            // Read as the document runs where a `<column>`'s `colNum` is a
+            // reference (#4032).
+            let reached = self.const_of(c, usize::from(reach));
+            let mut known = reached.filter(|r| !r.is_nan()).unwrap_or(0.0);
             let mut rows = Vec::new();
             let mut varies = false;
             self.table_rows(c, None, &mut rows, &mut varies);
             let mut deeper = false;
             let mut widths = Vec::new();
+            if reached.is_none() {
+                widths.push(self.port(c, usize::from(reach)));
+            }
             for (row, gate) in rows {
                 deeper |= self.deeper_comp(c, row);
                 let mut width = (0.0, None);
@@ -1761,15 +1793,21 @@ pub(crate) trait AggregateTree {
             let ty = self.type_of(k);
             if ty.table_part() == Some(TablePart::Cell) {
                 *deeper |= self.deeper_comp(tabular, k);
-                let span = ty
-                    .prop_index("span")
-                    .and_then(|p| self.const_of(k, p))
-                    .unwrap_or(1.0);
-                match gate {
-                    None => width.0 += span,
-                    Some(g) => {
-                        let k_span = self.constant_node(span);
-                        let gated = self.op_at(k, OpSpec::Mul, vec![g, k_span]);
+                // Read as the document runs where its `colSpan` is a
+                // reference (#4032).
+                let at = ty.prop_index("span");
+                let span = at.map_or(Some(1.0), |p| self.const_of(k, p));
+                match (gate, span) {
+                    (None, Some(span)) => width.0 += span,
+                    (gate, span) => {
+                        let covers = match (span, at) {
+                            (None, Some(p)) => self.port(k, p),
+                            _ => self.constant_node(span.unwrap_or(1.0)),
+                        };
+                        let gated = match gate {
+                            Some(g) => self.op_at(k, OpSpec::Mul, vec![g, covers]),
+                            None => covers,
+                        };
                         width.1 = Some(match width.1 {
                             None => gated,
                             Some(b) => self.op_at(k, OpSpec::Add, vec![b, gated]),
@@ -1805,3 +1843,37 @@ pub(crate) trait AggregateTree {
         }
     }
 }
+
+/// Where in its plan a rigid shape over its iterations' points has its
+/// instruction ([`AggOp::Rigid`]), and how it moves.
+pub(crate) fn rigid_opts((at, p): (usize, &Source)) -> Option<(usize, crate::program::RigidOpts)> {
+    match p {
+        Source::Flow(Flow::Aggregate(Aggregate {
+            op: AggOp::Rigid(opts),
+            ..
+        })) => Some((at, *opts)),
+        _ => None,
+    }
+}
+
+/// The port holding what a vertex of such a shape is given, where `p` is
+/// one of its coordinates ([`AggOp::RigidVertex`]).
+pub(crate) fn rigid_vertex(p: &Source) -> Option<usize> {
+    match p {
+        Source::Flow(Flow::Aggregate(Aggregate {
+            op: AggOp::RigidVertex { given },
+            ..
+        })) => Some(usize::from(*given)),
+        _ => None,
+    }
+}
+
+/// The tuple of a point's coordinates, as many as it has (its count, then
+/// each: `ComponentType::counted_coords`), one alone its number.
+pub(crate) const COUNTED_TUPLE: crate::program::OpSpec =
+    crate::program::OpSpec::Sym(crate::program::SymKind::LiveList {
+        n: 4,
+        width: 1,
+        bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
+        kinds: 0,
+    });

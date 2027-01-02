@@ -365,7 +365,8 @@ pub(crate) fn operand_exprs(
 /// current core's maths fall back to their parent's
 /// (`fallBackToParentStateVariable`). A `<math>` gives them to the maths
 /// written in it too, but not its `format` (INHERITANCE-1.8, #3473), and
-/// a list of maths to those it holds (#2986).
+/// a list of maths and a matrix, its rows and its columns to those they
+/// hold (#2986, #5364).
 pub(crate) fn gives_math_read(ty: crate::components::ComponentType) -> bool {
     use crate::components::ComponentType as T;
     matches!(
@@ -373,6 +374,9 @@ pub(crate) fn gives_math_read(ty: crate::components::ComponentType) -> bool {
         T::Math
             | T::UntypedList
             | T::MathList
+            | T::Matrix
+            | T::MatrixRow
+            | T::MatrixColumn
             | T::Abs
             | T::Sign
             | T::Floor
@@ -476,18 +480,22 @@ fn js_number(text: &str) -> Option<f64> {
     t.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-/// One entry of an operator's operands as math; text that is no math is
-/// refused.
+/// One entry of an operator's operands as math; text that is no math, not
+/// even half an expression, is refused.
 pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result<ExprId> {
     // A boolean is no math: a blank in its place, as in a list of maths
     // (LISTS-2.5, #4234). The numbers' operands warn of it.
     let blank = ListEntry::Text(0, String::new());
     let read = match ctx.entry_kind(entry) {
         Some(ValueKind::Boolean) => &blank,
+        // Nor is a label (#4976).
+        _ if matches!(*entry, ListEntry::Ref(p) if ctx.blank_label(p)) => &blank,
         _ => entry,
     };
     let id = match ctx.entry_math(read) {
         None if ctx.brackets_ignored(None) => ctx.entry_math(&blank),
+        // Half an expression keeps its blank, with a warning (LISTS-1.6).
+        None if let ListEntry::Text(_, text) = entry => ctx.half_expression(text),
         id => id,
     };
     id.ok_or_else(|| match entry {
@@ -606,9 +614,24 @@ fn one_input(
         }
         _ => None,
     };
+    // A label or a boolean is no number: a type mix, the blank in its place
+    // (VALUES-1.4, REFERENCES-2.2, #4976).
+    let mixed = match children.value {
+        ChildValue::Reference(p) if ctx.ref_kind(p) == Some(ValueKind::Boolean) => {
+            let message = ctx.boolean_as_number(p);
+            ctx.type_mix(Some(p), &message);
+            true
+        }
+        ChildValue::Reference(p) => ctx.blank_label(p),
+        _ => false,
+    };
     let source = ctx.reading_one_value(|ctx| -> Result<Source> {
         if let Some(whole) = listed {
             return Ok(Source::Flow(Flow::Math(whole)));
+        }
+        if mixed {
+            let blank = ctx.math_read_with(&[], crate::sym::ParseOpts::default())?;
+            return Ok(Source::math(blank));
         }
         Ok(match children.value {
             // Text read as a `<math>`'s own text is, with the element's

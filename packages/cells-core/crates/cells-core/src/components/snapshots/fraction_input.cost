@@ -1,11 +1,11 @@
-minComponentWidth is a size, 20px by default, and a negative one an error read as not written: cells 29 · essential 12 · constant 11 · instrs 6 · components 10
-the prefills make the fraction: cells 20 · essential 4 · constant 11 · instrs 5 · components 5
-with no prefill the fraction is blank: cells 16 · essential 4 · constant 10 · instrs 2 · components 4
-one blank box shows in the fraction: cells 16 · essential 4 · constant 10 · instrs 2 · components 4
-typing into its boxes makes the fraction: cells 19 · essential 4 · constant 11 · instrs 4 · components 6
-the prefills start each box: cells 16 · essential 4 · constant 10 · instrs 2 · components 4
-it is an answer's input: cells 45 · essential 12 · constant 18 · instrs 14 · components 7
-bound to a value, its boxes split it: cells 48 · essential 15 · constant 13 · instrs 20 · components 13
-bound to a number, it shows it over 1: cells 19 · essential 3 · constant 11 · instrs 5 · components 5
-a math child binds it as a reference does: cells 20 · essential 3 · constant 11 · instrs 6 · components 5
-prefills with references are followed until an entry: cells 34 · essential 13 · constant 12 · instrs 9 · components 5
+minComponentWidth is a size, 20px by default, and a negative one an error read as not written: cells 69 · essential 33 · constant 12 · instrs 24 · components 10
+the prefills make the fraction: cells 33 · essential 11 · constant 11 · instrs 11 · components 5
+with no prefill the fraction is blank: cells 30 · essential 11 · constant 11 · instrs 8 · components 4
+one blank box shows in the fraction: cells 30 · essential 11 · constant 11 · instrs 8 · components 4
+typing into its boxes makes the fraction: cells 33 · essential 11 · constant 12 · instrs 10 · components 6
+the prefills start each box: cells 30 · essential 11 · constant 11 · instrs 8 · components 4
+it is an answer's input: cells 58 · essential 19 · constant 18 · instrs 20 · components 7
+bound to a value, its boxes split it: cells 87 · essential 36 · constant 13 · instrs 38 · components 13
+bound to a number, it shows it over 1: cells 33 · essential 10 · constant 12 · instrs 11 · components 5
+a math child binds it as a reference does: cells 34 · essential 10 · constant 12 · instrs 12 · components 5
+prefills with references are followed until an entry: cells 47 · essential 20 · constant 12 · instrs 15 · components 5

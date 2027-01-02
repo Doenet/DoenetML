@@ -16,7 +16,8 @@ component! {
     /// text joined, else the title of the component it names, else its
     /// address; `???` when that leaves nothing. A numbered equation it
     /// names has no title: its text is its `equationTag` in parentheses,
-    /// "(1)" (ADR 0044, amended). It shows as `linkText`.
+    /// "(1)" (ADR 0044, amended), `???` while it has none. It shows as
+    /// `linkText`.
     tags: ["ref"],
     flags: [container, copyable],
     text: Text(linkText),
@@ -79,32 +80,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // before its title shows them, "Section 2" (ref.text, #4150).
         (_, Some(p)) if let Some(name) = named_and_numbered(ctx, &mut wiring, p) => name.into(),
         // A figure or a table shows its name, "Figure 1", even with a
-        // title (#3001).
+        // title (#3001). While `to` names nothing, `???` (ref.text).
         (_, Some(p)) => match ctx
             .ref_prop(p, "figureName")
             .or_else(|| ctx.ref_prop(p, "tableName"))
             .or_else(|| ctx.ref_prop(p, "title"))
         {
+            Some(name) if ctx.may_be_missing(p) => {
+                let name = wiring.hidden(Source::reference(name));
+                let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(
+                    ctx.intern(NOTHING_TO_SHOW),
+                ))));
+                Wire::computed(OpSpec::Sym(SymKind::TextOnBlank), vec![name, none])
+            }
             Some(name) => Source::reference(name).into(),
-            None => match ctx.ref_prop(p, "equationTag") {
-                // A numbered equation's tag, in parentheses (ADR 0044,
-                // amended): "(1)".
-                Some(tag) => {
-                    let mut word = |ctx: &mut PlanCtx<'_, '_>, s: &str| {
-                        wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))))
-                    };
-                    let (open, close) = (word(ctx, "("), word(ctx, ")"));
-                    let tag = wiring.hidden(Source::reference(tag));
-                    Source::computed(
-                        OpSpec::Sym(SymKind::JoinWith {
-                            n: 3,
-                            kinds: 0,
-                            sep: Sep::Empty,
-                        }),
-                        vec![open, tag, close],
-                    )
-                    .into()
-                }
+            None => match equation_number(ctx, &mut wiring, p) {
+                Some(number) => number.into(),
                 None => no_link_text(ctx),
             },
         },
@@ -119,6 +110,48 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     });
     Ok(wiring)
 }
+
+/// The text of a ref to an equation: its tag in parentheses, "(1)" (ADR
+/// 0044, amended), and `???` while it has none, one `to` names past what
+/// there is or a row a value leaves unnumbered. None for what is no
+/// equation, or a row never numbered.
+fn equation_number(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
+    if ctx.names_unnumbered_row(p) {
+        return None;
+    }
+    let tag = ctx.ref_prop(p, "equationTag")?;
+    let mut word = |ctx: &mut PlanCtx<'_, '_>, s: &str| {
+        wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))))
+    };
+    let (open, close) = (word(ctx, "("), word(ctx, ")"));
+    let none = word(ctx, NOTHING_TO_SHOW);
+    let tag = wiring.hidden(Source::reference(tag));
+    let shown = Source::computed(
+        OpSpec::Sym(SymKind::JoinWith {
+            n: 3,
+            kinds: 0,
+            sep: Sep::Empty,
+        }),
+        vec![open, tag, close],
+    );
+    let always = !ctx.may_be_missing(p) && ctx.ref_prop(p, "numbered").is_none();
+    if always {
+        return Some(shown);
+    }
+    let shown = wiring.hidden(shown);
+    // Whether there is a tag: its length, none of the missing value's.
+    let some = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::TextLength),
+        vec![tag],
+    ));
+    Some(Source::vector(
+        crate::program::VecOp::Follow,
+        vec![some, none, shown],
+    ))
+}
+
+/// What a ref shows whose target has nothing a link could name.
+const NOTHING_TO_SHOW: &str = "???";
 
 /// The text of a ref to a division whose heading writes both its name and
 /// its number (`includeAutoName` and `includeAutoNumber` on, as literals):
@@ -170,7 +203,7 @@ fn no_link_text(ctx: &mut PlanCtx<'_, '_>) -> Wire {
         "cells-ref-no-text",
         "This `<ref>` has no content, and what it links to has no title or number to show, so it shows ???. Write the link's text inside the `<ref>`.",
     );
-    Source::Leaf(Leaf::GivenText(Some(ctx.intern("???")))).into()
+    Source::Leaf(Leaf::GivenText(Some(ctx.intern(NOTHING_TO_SHOW)))).into()
 }
 
 /// The activity and what follows it of a `doenet:` address

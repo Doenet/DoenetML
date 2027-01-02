@@ -106,6 +106,7 @@ by that.
 | 837 | constrain to inverse function, different scales from graph | tag spec case | `curve.constraint-target: in the graph's scales, a function's curve still keeps the x, or the y, and stops at the ends of the domain` | `relativeToGraphScales` to a flipped curve with a domain. |  |
 | 881 | constrain to inverse function, different scales from graph 2 | tag spec case | `curve.constraint-target: in the graph's scales, a function's curve still keeps the x, or the y, and stops at the ends of the domain` | The same past each end. |  |
 | 972 | function with label as math | tag spec case | `curve.label: a label with math on a curve of each kind, following a value`, `curve.function: a function, a formula with references, and another variable, flipped or not` | A label with math in the curve isn't read into the function. The test reads the compiled functions (internal); the case reads what is drawn. | internal |
+| 1005 | a function's range between reversed bounds is in order | JavaScript internals |  | The range is past each side of the graph by a tenth of it, which `curve.function-range` doesn't have (#4778). No case has reversed bounds. | internal |
 
 ## [`curve.parametrized.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/curve.parametrized.test.ts)
 

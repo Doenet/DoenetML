@@ -34,7 +34,9 @@ fn vertex(_: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
 macro_rules! over_iterations {
     (
         $(#[$doc:meta])*
-        $module:ident: $tag:literal
+        $module:ident: $tag:literal,
+        props { $($props:tt)* }
+        alternate_names { $($names:tt)* }
     ) => {
         pub(crate) mod $module {
             use super::*;
@@ -56,8 +58,32 @@ macro_rules! over_iterations {
                     // (ADR 0070): the source's, where it has them.
                     draggable: by_planner { rendered, boolean },
                     verticesDraggable: by_planner { rendered, boolean },
+                    // The mean of its vertices: a change to it moves them.
+                    cx: aggregate(PointsMean { y: false }, Iterations),
+                    cy: aggregate(PointsMean { y: true }, Iterations),
+                    // Its vertices read whole (`$pl.vertices`), a list of
+                    // points; an index names the vertex itself (#4852).
+                    vertices: aggregate(Values { first: None }, Iterations) { derived },
+                    $($props)*
+                    // How a drag may move it, as `rigid` decides them over
+                    // what is written.
+                    preserveSimilarity: by_planner { boolean },
+                    allowDilation: by_planner { boolean },
+                    // Attributes read back as the current core shows them
+                    // (ADR 0124).
+                    rigid: echo("false"),
+                    allowRotation: echo("true"),
+                    allowTranslation: echo("true"),
                     // Shown or not, a display setting (ADR 0071, #2982).
                     hide: display,
+                }
+                combined_props {
+                    center: [cx, cy],
+                }
+                alternate_names {
+                    centerX1: cx,
+                    centerX2: cy,
+                    $($names)*
                 }
                 children: None,
                 machinery: OverIterations,
@@ -75,12 +101,25 @@ macro_rules! over_iterations {
 
 over_iterations! {
     /// A `<polyline>` through the points of a repeat's iterations.
-    polyline: "polyline"
+    polyline: "polyline",
+    props {
+        // The sum of its edges' lengths.
+        length: aggregate(PointsMeasure { closed: false, area: false }, Iterations),
+    }
+    alternate_names {}
 }
 
 over_iterations! {
     /// A `<polygon>` through the points of a repeat's iterations.
-    polygon: "polygon"
+    polygon: "polygon",
+    props {
+        perimeter: aggregate(PointsMeasure { closed: true, area: false }, Iterations),
+        area: aggregate(PointsMeasure { closed: true, area: true }, Iterations),
+    }
+    alternate_names {
+        // A side for each vertex, as a fixed polygon's.
+        numSides: numVertices,
+    }
 }
 
 // The two are planned alike, by position.

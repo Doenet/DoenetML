@@ -74,7 +74,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::constant(1.0)
         }
         _ => match held_math(ctx, &mut wiring, &attrs.children)? {
-            Some(held) => Wire::computed(OpSpec::Sym(SymKind::IsBlank), vec![held]),
+            Some(held) => {
+                Wire::computed(OpSpec::Sym(SymKind::IsBlank { matrix: false }), vec![held])
+            }
             None => Wire::constant(1.0),
         },
     };

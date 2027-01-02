@@ -63,6 +63,7 @@ impl<'c> Builder<'c> {
                     EntryOf::Elem(x) => Some((k, self.scope_comps[inst.scope.index()][x.index()])),
                     EntryOf::StyleOf(_)
                     | EntryOf::MayBeNone
+                    | EntryOf::Constrained(_)
                     | EntryOf::HiddenWith(_)
                     | EntryOf::Piece(_)
                     | EntryOf::Operand(_) => None,
@@ -75,6 +76,33 @@ impl<'c> Builder<'c> {
                 .collect();
             self.rows_of(comp, &rows, &none);
             self.row_givers(inst, false);
+        }
+        for i in 0..self.instances.len() {
+            let inst = self.instances[i];
+            let plan = self.compiled.plans.templates[inst.template.index()].plan(inst.elem);
+            let copy = self.compiled.plans.templates[inst.template.index()]
+                .row(inst.elem)
+                .copy;
+            if plan.extend.is_some()
+                && !copy.unlinked()
+                && plan.entry_elems.is_empty()
+                && !plan.keeps_children
+            {
+                self.rows_placed_as(inst.comp, self.components.referent[inst.comp.index()]);
+            }
+        }
+    }
+
+    /// The made rows of `copy`, a copy of list `of` or an extend of it, are
+    /// drawn where `of`'s are (LISTS-1.4, #5799).
+    pub(in crate::build) fn rows_placed_as(&mut self, copy: CompIdx, of: CompIdx) {
+        if of == CompIdx::NONE || of == copy {
+            return;
+        }
+        for k in 0..self.components.child_count[copy.index()] {
+            if let (Some(row), Some(from)) = (self.row_at(copy, k), self.row_at(of, k)) {
+                self.row_placed_as(copy, row, from);
+            }
         }
     }
 
@@ -123,6 +151,16 @@ impl<'c> Builder<'c> {
                 }
                 EntryOf::Piece(p) => self.list_piece(comp, k as usize, p, inst.scope),
                 EntryOf::Operand(p) => self.operand(comp, k as usize, p, inst.scope),
+                EntryOf::Constrained(used) => {
+                    if let Some(row) = self.row_at(comp, k)
+                        && let Some(pi) =
+                            self.components.component_type[row.index()].prop_index("constraintUsed")
+                        && let Some(from) = self.slot_or_const(comp, used.index())
+                    {
+                        let s = self.slot(row, pi);
+                        self.set_source(s, BuiltSource::Alias(from));
+                    }
+                }
                 EntryOf::Elem(_) | EntryOf::MayBeNone => {}
             }
         }
@@ -140,6 +178,7 @@ impl<'c> Builder<'c> {
             && any
         {
             self.operand_flags(comp, inst.scope);
+            self.operand_anchors(comp, inst.scope, &elems);
         }
     }
 
@@ -208,20 +247,15 @@ impl<'c> Builder<'c> {
             let Some(flags) = ops
                 .iter()
                 .map(|&of| {
-                    let of = self.flag_holder(of, name);
-                    // A style number it writes fills in that of an entry
-                    // that writes none, one of a list it orders too
-                    // (LISTS-1.4, #5784).
-                    let node = self.components.dast_node[of.index()];
-                    let own = self.components.dast_node[comp.index()];
-                    let of = match name == "styleNumber"
-                        && own != NodeId::NONE
-                        && self.compiled.dast.attr_peek(own, name).is_some()
-                        && (node == NodeId::NONE
-                            || self.compiled.dast.attr_peek(node, name).is_none())
-                    {
-                        true => comp,
-                        false => of,
+                    // A style number is the operand's where it, or its list,
+                    // writes one, else the sort's (LISTS-1.5, #5784).
+                    let of = match name == "styleNumber" {
+                        true => match self.style_giver(of) {
+                            Some(giver) if giver == of => self.flag_holder(of, name),
+                            Some(list) => list,
+                            None => comp,
+                        },
+                        false => self.flag_holder(of, name),
                     };
                     let ty = self.components.component_type[of.index()];
                     // One whose slots are not made yet (an iteration's) has
@@ -272,19 +306,7 @@ impl<'c> Builder<'c> {
             {
                 return of;
             }
-            let next = if let Some(&(list, j)) = self.components.row_of_entry.get(&of) {
-                let s = self.components.child_start[list.index()] as usize;
-                let c = self.components.child_count[list.index()] as usize;
-                match self.components.child_list[s..s + c]
-                    .get(j as usize)
-                    .and_then(|e| e.as_comp())
-                {
-                    Some(row) => row,
-                    None => return of,
-                }
-            } else if let Some(&from) = self.components.settings_from.get(&of) {
-                from
-            } else {
+            let Some(next) = self.source_of_row(of) else {
                 return of;
             };
             if next == of
@@ -297,6 +319,25 @@ impl<'c> Builder<'c> {
             of = next;
         }
         of
+    }
+
+    /// What row `c`, one a list made for a reference, is made for: the
+    /// component it names, or the row of the list it names an entry of.
+    pub(super) fn source_of_row(&self, c: CompIdx) -> Option<CompIdx> {
+        let table = &self.components;
+        let list = table.parent[c.index()];
+        if table.dast_node[c.index()] != NodeId::NONE
+            || list == CompIdx::NONE
+            || table.shape(list).entry_row().is_none()
+        {
+            return None;
+        }
+        if let Some(&(list, j)) = table.row_of_entry.get(&c) {
+            let s = table.child_start[list.index()] as usize;
+            let n = table.child_count[list.index()] as usize;
+            return table.child_list[s..s + n].get(j as usize)?.as_comp();
+        }
+        table.settings_from.get(&c).copied()
     }
 
     /// Piece `k` (0-based) of capped list `comp` is what reference `p`
@@ -422,6 +463,219 @@ impl<'c> Builder<'c> {
         if let Some(x) = self.entry_elem_comp(of, j) {
             self.row_of_vector(comp, row, x);
         }
+        if let Some(x) = self.row_at(of, j) {
+            self.row_placed_as(comp, row, x);
+        }
+    }
+
+    /// Row `j` (0-based) of list `list`.
+    fn row_at(&self, list: CompIdx, j: u32) -> Option<CompIdx> {
+        self.components.component_type[list.index()].entry_row()?;
+        let s = self.components.child_start[list.index()] as usize;
+        let n = self.components.child_count[list.index()] as usize;
+        self.components.child_list[s..s + n]
+            .get(j as usize)?
+            .as_comp()
+    }
+
+    /// Whether a constraint applied to made row `row`, a point, is as of
+    /// `of`, the one its entry comes from (#5309).
+    fn row_constrained_as(&mut self, row: CompIdx, of: CompIdx) {
+        let at = |b: &Self, c: CompIdx| {
+            b.components.component_type[c.index()].prop_index("constraintUsed")
+        };
+        if row != of
+            && self.components.dast_node[row.index()] == NodeId::NONE
+            && let (Some(pi), Some(q)) = (at(self, row), at(self, of))
+            && let Some(from) = self.slot_or_const(of, q)
+        {
+            let s = self.slot(row, pi);
+            if Some(s) != self.elided {
+                self.set_source(s, BuiltSource::Alias(from));
+            }
+        }
+    }
+
+    /// Made row `row` of list `comp`, a value, is drawn where the component
+    /// its entry comes from, `of`, is, and dragged as it is (LISTS-1.4,
+    /// #5799); held where the list is too (INHERITANCE-1.1).
+    fn row_placed_as(&mut self, comp: CompIdx, row: CompIdx, of: CompIdx) {
+        self.row_constrained_as(row, of);
+        if !self.graphs || row == of || self.components.dast_node[row.index()] != NodeId::NONE {
+            return;
+        }
+        let ty = self.components.component_type[row.index()];
+        let of_ty = self.components.component_type[of.index()];
+        let list_ty = self.components.component_type[comp.index()];
+        let holds = [0, 1].map(|f| (ty.hold_prop(f), list_ty.hold_prop(f)));
+        for pi in ty.row_place() {
+            let s = self.slot(row, pi);
+            // One nothing reads has no slot of its own.
+            if Some(s) == self.elided {
+                continue;
+            }
+            let Some(from) = ty
+                .row_place_of(of_ty, pi)
+                .and_then(|q| self.slot_or_const(of, q))
+            else {
+                continue;
+            };
+            let held = holds
+                .iter()
+                .find_map(|&(at, held)| held.filter(|_| at == Some(pi)))
+                .filter(|&held| !self.planned_const(comp, held))
+                .filter(|_| !self.comp_instance[comp.index()].is_none())
+                .and_then(|held| self.slot_or_const(comp, held));
+            let source = match held {
+                Some(held) => self.op_source(
+                    OpSpec::Vec(crate::program::VecOp::Reduce {
+                        op: crate::program::Reduction::Any,
+                        n: 2,
+                    }),
+                    &[held, from],
+                ),
+                None if holds.iter().any(|&(at, held)| {
+                    at == Some(pi) && held.is_some_and(|h| self.planned_true(comp, h))
+                }) =>
+                {
+                    BuiltSource::Const(1.0)
+                }
+                None => BuiltSource::Alias(from),
+            };
+            self.set_source(s, source);
+        }
+        // What the list holds is held in it, not in its component: where a
+        // graph draws it, so it is no constant.
+        let Some(first) = ty.anchor_props().map(|at| self.slot(row, at[0])) else {
+            return;
+        };
+        if self.ends_constant(first) {
+            return;
+        }
+        for (_, held) in holds {
+            let Some(held) = held else { continue };
+            let flag = match (
+                self.planned_true(comp, held),
+                self.planned_const(comp, held) || self.comp_instance[comp.index()].is_none(),
+            ) {
+                (true, _) => self.const_slot(1.0),
+                (_, true) => continue,
+                _ => match self.slot_or_const(comp, held) {
+                    Some(flag) => flag,
+                    None => continue,
+                },
+            };
+            self.entry_flags.push((row, flag, ty.spares_but_anchor()));
+        }
+    }
+
+    /// Whether what slot `s` names, through aliases, is a constant.
+    fn ends_constant(&self, mut s: SlotId) -> bool {
+        for _ in 0..self.sources.len() {
+            match self.sources[s.index()] {
+                BuiltSource::Alias(next) if next != s => s = next,
+                BuiltSource::Const(_) => return true,
+                _ => return Some(s) == self.elided,
+            }
+        }
+        false
+    }
+
+    /// Whether port `pi` of `c` is planned as the constant true.
+    fn planned_true(&self, c: CompIdx, pi: usize) -> bool {
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return false;
+        }
+        let inst = self.instances[i.index()];
+        let tpl = &self.compiled.plans.templates[inst.template.index()];
+        matches!(
+            tpl.plan(inst.elem).props.get(pi),
+            Some(Source::Leaf(Leaf::Const(v))) if *v == 1.0
+        )
+    }
+
+    /// The rows of `comp`, a sort or a shuffle a graph draws: each at the
+    /// anchor of the operand its order puts there, a component; one of no
+    /// component where the list keeps it (LISTS-1.4, #5799).
+    fn operand_anchors(&mut self, comp: CompIdx, scope: ScopeId, elems: &[(u32, EntryOf)]) {
+        let ty = self.components.component_type[comp.index()];
+        let Some(kept) = ty.prop_index("rowAnchors") else {
+            return;
+        };
+        if self.planned_const(comp, kept) {
+            return;
+        }
+        let shape = self.components.shape(comp);
+        let n = self.slots().n_public(comp);
+        let Some(i) = shape.sequence_position("componentOrder") else {
+            return;
+        };
+        let order: Vec<usize> = shape.sequence_slots(n, i).collect();
+        let s = self.components.child_start[comp.index()] as usize;
+        let c = self.components.child_count[comp.index()] as usize;
+        let rows: Vec<CompIdx> = self.components.child_list[s..s + c]
+            .iter()
+            .filter_map(|e| e.as_comp())
+            .collect();
+        if rows.len() != order.len()
+            || rows
+                .iter()
+                .any(|&r| self.components.dast_node[r.index()] != NodeId::NONE)
+        {
+            return;
+        }
+        let mut ops: Vec<Option<CompIdx>> = vec![None; rows.len()];
+        for &(k, x) in elems {
+            let EntryOf::Operand(p) = x else { continue };
+            let of = match self.resolve(p, scope) {
+                Ok((named, None)) => self.single_component(named, p).ok(),
+                Ok((Resolved::Comp(list), Some(rp))) => {
+                    (self.entry_named(rp.sel, p)).and_then(|j| self.row_at(list, j))
+                }
+                _ => None,
+            };
+            if let Some(op) = ops.get_mut(k as usize) {
+                *op = of;
+            }
+        }
+        // Each operand's anchor, of one that has any.
+        let anchors: Vec<Option<[SlotId; 2]>> = (ops.iter())
+            .map(|&of| {
+                let of = of?;
+                let ty = self.components.component_type[of.index()];
+                let at = ty.anchor_props().filter(|_| !ty.is_input())?;
+                let [x, y] = at.map(|q| self.slot_or_const(of, q));
+                Some([x?, y?])
+            })
+            .collect();
+        if anchors.iter().all(Option::is_none) {
+            return;
+        }
+        for (&row, &at) in rows.iter().zip(&order) {
+            let ty = self.components.component_type[row.index()];
+            let Some(to) = ty.anchor_props() else { return };
+            // Where the list keeps it: both, from the pair's first.
+            let first = self.slot(row, to[0]);
+            if to.iter().any(|&pi| Some(self.slot(row, pi)) == self.elided) {
+                continue;
+            }
+            let kept = std::mem::replace(&mut self.sources[first.index()], BuiltSource::Unset);
+            let x = self.anon_slot(kept, scope);
+            let y = self.anon_slot(BuiltSource::VecOut(x, 1), scope);
+            let mut items = [Vec::new(), Vec::new()];
+            for from in &anchors {
+                let from = from.unwrap_or([x, y]);
+                items[0].push(from[0]);
+                items[1].push(from[1]);
+            }
+            let index = self.slot(comp, at);
+            for (pi, items) in to.into_iter().zip(items) {
+                let chosen = self.choose_over(index, &items, false, scope);
+                let s = self.slot(row, pi);
+                self.set_source(s, BuiltSource::Alias(chosen));
+            }
+        }
     }
 
     /// The element written as entry `j` (0-based) of list `list`, where
@@ -458,6 +712,9 @@ impl<'c> Builder<'c> {
             Ok((Resolved::Comp(list), Some(rp))) => {
                 if let Some(j) = self.entry_named(rp.sel, p) {
                     self.components.row_of_entry.insert(row, (list, j));
+                    if let Some(of) = self.row_at(list, j) {
+                        self.row_placed_as(comp, row, of);
+                    }
                 }
                 return;
             }
@@ -468,16 +725,29 @@ impl<'c> Builder<'c> {
         // one component it holds.
         if let Ok(of) = self.single_component(named.clone(), p) {
             self.components.settings_from.entry(row).or_insert(of);
+            self.row_placed_as(comp, row, of);
         }
         let Resolved::Comp(of) = named else {
             return;
         };
         let ty = self.components.component_type[row.index()];
         let of_ty = self.components.component_type[of.index()];
+        // The style its source writes, else the list's (LISTS-1.5): not the
+        // one its source has where that sits (#5783).
+        let list_ty = self.components.component_type[comp.index()];
+        let styled = self.style_giver(of).is_some_and(|giver| giver == of);
+        let style = match styled {
+            true => of_ty.style_prop().and_then(|at| self.slot_or_const(of, at)),
+            false => list_ty
+                .style_prop()
+                .and_then(|at| self.slot_or_const(comp, at)),
+        };
         for pi in ty.row_settings() {
-            if let Some(from) =
-                (ty.row_setting_of(of_ty, pi)).and_then(|q| self.slot_or_const(of, q))
-            {
+            let from = match style {
+                Some(_) if Some(pi) == ty.style_prop() => style,
+                _ => (ty.row_setting_of(of_ty, pi)).and_then(|q| self.slot_or_const(of, q)),
+            };
+            if let Some(from) = from {
                 let s = self.slot(row, pi);
                 self.set_source(s, BuiltSource::Alias(from));
             }
@@ -549,7 +819,21 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn slot_or_const(&mut self, c: CompIdx, pi: usize) -> Option<SlotId> {
         let at = self.slot(c, pi);
         if Some(at) != self.elided {
-            return Some(at);
+            let mut end = at;
+            while let BuiltSource::Alias(next) = self.sources[end.index()]
+                && next != end
+            {
+                end = next;
+            }
+            if Some(end) != self.elided {
+                return Some(at);
+            }
+            // An extend's, of a port its source has no slot for: what that is
+            // planned as.
+            let of = self.components.referent[c.index()];
+            return (of != CompIdx::NONE && of != c)
+                .then(|| self.slot_or_const(of, pi))
+                .flatten();
         }
         let i = self.comp_instance[c.index()];
         if i.is_none() {
@@ -563,7 +847,8 @@ impl<'c> Builder<'c> {
         }
     }
 
-    /// Make the rows of list `comp`, its children from now on: entry `k`
+    /// Make the rows of list `comp`, its children from now on, before what
+    /// it keeps beside them ([`ComponentType::keeps_beside_rows`]): entry `k`
     /// (0-based) is the component `elems` pairs with it, else a made row
     /// of the list's entry type whose entry ports alias the entry's slots. The rows
     /// `none` names (0-based) are points that may be none.
@@ -738,8 +1023,19 @@ impl<'c> Builder<'c> {
                     {
                         // Its tail the origin; not dragged (row 70).
                         BuiltSource::Const(0.0)
+                    } else if Some(pi) == row.prop_index("magnitude")
+                        && let [x, y] = ports[..]
+                    {
+                        // A vector's, of its displacement (#5313).
+                        let [x, y] = [x, y].map(|pi| self.slot(m, pi));
+                        let (two, none) = (self.const_slot(2.0), self.missing_slot());
+                        let magnitude = OpSpec::Vec(crate::program::VecOp::Magnitude);
+                        self.op_source(magnitude, &[two, x, y, none, none])
                     } else if let Some(v) = row.point_row_default(pi) {
                         BuiltSource::Const(v)
+                    } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
+                        // Of no component: at the origin (graph.anchor).
+                        BuiltSource::Const(0.0)
                     } else if let Some(of) = row.made_row_prop(list_ty, pi) {
                         match of {
                             MadeRowProp::Of(lp) => BuiltSource::Alias(self.slot(comp, lp)),
@@ -753,6 +1049,14 @@ impl<'c> Builder<'c> {
             }
             kids.push(ChildEntry::comp(m));
         }
+        let start = self.components.child_start[comp.index()] as usize;
+        let held = self.components.child_count[comp.index()] as usize;
+        kids.extend(
+            (self.components.child_list[start..start + held].iter())
+                .filter_map(|k| k.as_comp())
+                .filter(|k| list_ty.keeps_beside_rows(self.components.component_type[k.index()]))
+                .map(ChildEntry::comp),
+        );
         self.set_children(comp, &kids);
     }
 

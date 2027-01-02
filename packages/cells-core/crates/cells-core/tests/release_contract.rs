@@ -4,8 +4,9 @@
 //! signature, and the snapshots of sessions generated on it.
 //!
 //! - Keys (step 5, first check): every key the recorded release could store
-//!   exists in this one, an input of the same tag and props with their
-//!   value types, and a domain at least as wide.
+//!   exists in this one, an input of the same tag that has each of its
+//!   props with its value type, and a domain at least as wide. (A patch may
+//!   add props: step 1.)
 //! - Values (step 5, second check): every recorded snapshot restores, no
 //!   request on an input fails, and every input that took a change restored
 //!   under the recorded release takes one restored under this one. (What a
@@ -13,9 +14,10 @@
 //!   they collapsed, is no more changeable under either.)
 //!
 //! The baseline is the release a patch follows. `RELEASE_BASELINE=1` records
-//! it anew from this build: when a release is cut, and when a new minor
-//! release starts (the test refuses a baseline of another minor release,
-//! whose snapshots this one never restores).
+//! it anew from this build, once each release is out (`docs/RELEASING.md`).
+//! A baseline of an earlier minor release, whose snapshots this one never
+//! restores, checks nothing. That is right until the new minor release is
+//! out (`0.8.0` and its prereleases follow nothing); a patch refuses it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -220,6 +222,13 @@ fn changeable(doc: &Document, src: &str) -> Result<BTreeSet<(String, String)>, S
     Ok(out)
 }
 
+/// Whether an input with the props `now` still has every prop of `was`
+/// (`[name, value type]` each) with its type. It may have more: a patch may
+/// add state keys, which old snapshots simply lack.
+fn keeps_props(was: &Value, now: &[Value]) -> bool {
+    was.as_array().unwrap().iter().all(|p| now.contains(p))
+}
+
 /// What fails ADR 0148's contract for one recorded document.
 fn check(doc: &Value) -> Vec<String> {
     let name = doc["name"].as_str().unwrap();
@@ -240,9 +249,9 @@ fn check(doc: &Value) -> Vec<String> {
                     .iter()
                     .map(|(n, t)| json!([n, format!("{t:?}")]))
                     .collect();
-                if was["tag"] != now.tag || was["props"] != Value::Array(props) {
+                if was["tag"] != now.tag || !keeps_props(&was["props"], &props) {
                     fail(format!(
-                        "input {key} changed its tag, or its props or their types"
+                        "input {key} changed its tag, or lost a prop or changed its type"
                     ));
                 } else if !domain_of(&was["domain"]).within(&now.domain) {
                     fail(format!("input {key} takes fewer values"));
@@ -284,6 +293,35 @@ fn check(doc: &Value) -> Vec<String> {
     failures
 }
 
+/// Whether release id `release` is a patch (`0.8.1`), which follows a
+/// release of its own minor version, as `0.8.0-alpha.1` and `0.8.0` don't.
+fn is_patch(release: &str) -> bool {
+    let version = release.split(['+', '-']).next().unwrap();
+    version.split('.').nth(2) != Some("0")
+}
+
+#[test]
+fn only_a_patch_follows_a_release() {
+    assert!(is_patch("0.8.1+abc") && is_patch("0.8.10-alpha.1"));
+    assert!(!is_patch("0.8.0+abc") && !is_patch("0.8.0-alpha.1.dev.5+abc"));
+}
+
+#[test]
+fn a_patch_may_add_a_prop_but_not_remove_rename_or_retype_one() {
+    let was = json!([["value", "Number"], ["open", "Text"]]);
+    let keeps = |now: Value| keeps_props(&was, now.as_array().unwrap());
+    assert!(keeps(was.clone()));
+    assert!(keeps(json!([
+        ["new", "Number"],
+        ["value", "Number"],
+        ["open", "Text"]
+    ])));
+    // Removed, renamed, of another type.
+    assert!(!keeps(json!([["value", "Number"]])));
+    assert!(!keeps(json!([["value", "Number"], ["opened", "Text"]])));
+    assert!(!keeps(json!([["value", "Math"], ["open", "Text"]])));
+}
+
 #[test]
 fn a_snapshot_restores_under_every_patch_of_its_minor_release() {
     if std::env::var_os("RELEASE_BASELINE").is_some() {
@@ -293,11 +331,13 @@ fn a_snapshot_restores_under_every_patch_of_its_minor_release() {
     let baseline: Value =
         serde_json::from_str(&std::fs::read_to_string(baseline_path()).unwrap()).unwrap();
     let recorded = baseline["release"].as_str().unwrap();
-    assert_eq!(
-        release_minor(recorded),
-        release_minor(RELEASE),
-        "the baseline is of release {recorded}, another minor release than {RELEASE}: record it anew with RELEASE_BASELINE=1"
-    );
+    if release_minor(recorded) != release_minor(RELEASE) {
+        assert!(
+            release_minor(recorded) < release_minor(RELEASE) && !is_patch(RELEASE),
+            "the baseline is of release {recorded}, another minor release than {RELEASE}: record it anew with RELEASE_BASELINE=1"
+        );
+        return;
+    }
     let docs = baseline["docs"].as_array().unwrap();
     assert!(!docs.is_empty());
     let failures: Vec<String> = par_map(docs, check).into_iter().flatten().collect();

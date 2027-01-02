@@ -341,16 +341,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "[8]" }, { name: q, shows: "[8]" }, { name: q2, shows: "8" }, { name: q3, shows: "1" }, { name: q4, shows: "1" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "[7]" }, { name: q, shows: "[7]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5039"
-        reason: "a collect leaves out a reference to an entry, a coordinate or a value in an iteration"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: q2 shows'
-            - 'after the load: q3 shows'
-            - 'after the load: q4 shows'
-            - 'after step 1 (click): q shows'
 ```
 
 ### VALUES-1.8: every number is a math, and a math whose value is a number is a number
@@ -1076,16 +1066,6 @@ expectedFailures:
             - 'after the load: no error at "$r[2].P.y"'
             - 'after the load: no error at "$ev.z"'
             - 'after the load: no error at "$r2[2].Q.z"'
-    cells:
-        ref: "#2674"
-        reason: "a blank with no error"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: c shows'
-            - 'after the load: no error at "$ev.y"'
-            - 'after the load: no error at "$r[2].P.y"'
-            - 'after the load: no error at "$ev.z"'
-            - 'after the load: no error at "$r2[2].Q.z"'
 ```
 
 ```yaml case
@@ -1239,13 +1219,6 @@ expectedFailures:
         reason: "the info goes once the LaTeX is math"
         fails:
             - 'after step 1 (typeText): no info at "<m>$t</m>"'
-    cells:
-        ref: "#5767"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "<m>\\text{ho}</m>"'
-            - 'no warning at "<m name=\"mm\">\\text{hi}</m>"'
-            - 'no info at "<m>$t</m>"'
 ```
 
 ### VALUES-1.7: something that holds nothing acts as if nothing were written there
@@ -2055,13 +2028,6 @@ expectedFailures:
             - "after step 3 (typeMath): b shows"
             - "after step 3 (typeMath): q shows"
             - "after step 3 (typeMath): mi shows"
-    cells:
-        ref: "#3202"
-        reason: "clearing the input makes the property a blank"
-        fails:
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): b shows"
-            - "after step 3 (typeMath): mi shows"
 ```
 
 ```yaml case
@@ -2197,11 +2163,6 @@ expectedFailures:
         reason: "a cleared input makes the aspectRatio blank"
         fails:
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#3202"
-        reason: "a cleared input makes the aspectRatio blank"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2280,15 +2241,6 @@ expectedFailures:
             - "after the load: renders e: center"
             - 'no info at "<point name=\"Q\" extend=\"$cc.P\"/>"'
             - 'no info at "$cc.P"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.P"'
-            - 'after the load: unexpected info cells-setting-default at "through=\"$cc.P\""'
-            - 'after the load: unexpected info cells-setting-default at "direction=\"$cc.P\""'
-            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "through=\"$cc.P\""'
-            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "direction=\"$cc.P\""'
 ```
 
 ```yaml case
@@ -2356,11 +2308,6 @@ expectedFailures:
             - 'no error at "$t[3]"'
             - 'no error at "$s[4]"'
             - 'no info at "$l[$k]"'
-            - 'no info at "maxNumber=\"$max\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "maxNumber=\"$max\""'
 ```
 
@@ -2467,12 +2414,6 @@ expectedFailures:
             - 'after the load: no error at "$P.z"'
             - 'after the load: no error at "$P[3]"'
             - 'after the load: no error at "$P.xs[3]"'
-    cells:
-        ref: "#2674"
-        reason: "a blank with no error for $P.z"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$P.z"'
 ```
 
 ```yaml case
@@ -2533,14 +2474,6 @@ expectedFailures:
             - 'no info at "$f.minimumValues[1]"'
             - 'no info at "<number extend=\"$f.minimumValues[1]\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$f.minima[1]\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$f.minima[1]"'
-            - 'no info at "$f.minimumValues[1]"'
-            - 'no info at "<number extend=\"$f.minimumValues[1]\"/>"'
-            - 'no info at "<point extend=\"$f.minima[1]\"/>"'
 ```
 
 ```yaml case
@@ -2556,14 +2489,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$l[$i].matrixSize"'
-    cells:
-        ref: "#4378, #5180"
-        reason: "a property after an index is refused"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "$l[$i].matrixSize"'
-            - 'unexpected error cells-path-too-deep at "$l[$i].matrixSize"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3837,13 +3762,6 @@ expectedFailures:
             - 'no info at "coords=\"$mi\""'
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#3311, #3949"
-        reason: "the point is refused for its count of coordinates, with no error at the reference; there is no info at the other"
-        fails:
-            - 'after the load: renders Q: it'
-            - 'no error at "$b"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$b\"/>"'
 ```
 
 ```yaml case
@@ -4161,14 +4079,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<when>$c</when>"'
             - 'unexpected warning doenet-w0106 at "hide=\"$c\""'
             - 'unexpected warning doenet-w0106 at "displayDigits=\"$c\""'
-    cells:
-        ref: "#3311, #4513"
-        reason: "for `hide` and a `<when>`, an error at the whole tag, not at the reference; for a number attribute, a warning with no error box"
-        fails:
-            - "after the load: shows"
-            - 'no error at "$c"'
-            - 'unexpected error cells-no-default-prop at "<p hide=\"$c\">a</p>"'
-            - 'unexpected error cells-no-default-prop at "<when>$c</when>"'
 ```
 
 ```yaml case
@@ -4477,11 +4387,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "hide=\"not $n\""'
             - 'unexpected warning doenet-w0203 at "hide=\"$n\""'
             - 'unexpected warning doenet-w0203 at "condition=\"not ($b = 1)\""'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4666,12 +4571,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): shows'
             - 'after step 2 (setBoolean): shows'
             - 'after step 3 (setBoolean): shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -4735,11 +4634,6 @@ expectedFailures:
             - 'after the load: renders Q: coords'
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
-        fails:
-            - "after the load: renders Q: coords"
 ```
 
 ```yaml case
@@ -4840,11 +4734,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<boolean><number name=\"z\">2</number> = true</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"h\">true</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>false</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: g shows"
 ```
 
 ```yaml case
@@ -4967,11 +4856,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
             - 'unexpected warning doenet-w0203 at "$b"'
             - 'unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
-        fails:
-            - "after the load: renders Q: coords"
 ```
 
 ```yaml case
@@ -5096,13 +4980,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "$k"'
             - 'unexpected info doenet-i0014 at "<sequence'
             - 'unexpected warning doenet-w0106 at "xs='
-    cells:
-        ref: "#4976"
-        reason: "the label's text is read as the number 3, with no diagnostic"
-        fails:
-            - "after the load: s shows"
-            - "after the load: p shows"
-            - 'after the load: no error at "$k"'
 ```
 
 ---

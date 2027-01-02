@@ -11,6 +11,8 @@
 //! awards a repeat in an `<answer>` gives are written out the same way
 //! ([`super::held_awards`]).
 
+use super::answer_runs::AnswerRuns;
+use super::math_cases::MathCases;
 use super::{Dast, DastWriter, DocumentPart, NodeId, NodeKind, StrId};
 
 /// The nodes written for the choices repeats give, and what each copies.
@@ -557,11 +559,25 @@ impl Dast {
         let found = self.choice_repeats();
         let maths = self.math_cases();
         let runs = self.answer_runs();
-        if found.is_empty() && maths.is_empty() && runs.is_empty() {
-            return;
+        if !(found.is_empty() && maths.is_empty() && runs.is_empty()) {
+            self.write_repeats_and_cases(&found, &maths, &runs);
         }
+        // Last, so that a math's cases are as they are written again.
+        let kept = self.no_cases();
+        if !kept.is_empty() {
+            self.write_again(&mut |w| kept.iter().for_each(|c| w.keeps_entry(c)));
+        }
+    }
+
+    /// Writes what [`Self::write_choice_repeats`] found.
+    fn write_repeats_and_cases(
+        &mut self,
+        found: &[(NodeId, Vec<Kid>)],
+        maths: &[(NodeId, MathCases)],
+        runs: &[AnswerRuns],
+    ) {
         self.write_again(&mut |w| {
-            for (n, kids) in &found {
+            for (n, kids) in found {
                 let mut written = Vec::new();
                 for kid in kids {
                     match kid {
@@ -572,10 +588,10 @@ impl Dast {
                 }
                 w.b.set_children(*n, &written);
             }
-            for (n, cases) in &maths {
-                w.math_of_cases(*n, cases);
+            for (n, cases) in maths {
+                w.math_with_cases(*n, cases);
             }
-            for runs in &runs {
+            for runs in runs {
                 w.answer_of_runs(runs);
             }
         });

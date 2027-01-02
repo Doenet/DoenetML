@@ -57,7 +57,7 @@ a boolean answer compares a checkbox: cells 159 · essential 70 · constant 38 �
 a referenced weight reaches every form: cells 114 · essential 36 · constant 35 · instrs 41 · components 11
 a text answer's response is read as a text: cells 50 · essential 14 · constant 19 · instrs 16 · components 6
 a videoWatched answer has the fraction of the video watched for credit: cells 91 · essential 45 · constant 30 · instrs 14 · components 11
-content of another type than the input gets one warning: cells 56 · essential 19 · constant 19 · instrs 16 · components 10
+content of another type than the input gets one warning: cells 53 · essential 19 · constant 16 · instrs 16 · components 10
 a response of an input in a case is read through the conditional: cells 89 · essential 25 · constant 22 · instrs 41 · components 13
 a credit that names a written blank is a warning at it: cells 73 · essential 18 · constant 32 · instrs 21 · components 10
 a text response compares as a text: cells 54 · essential 14 · constant 19 · instrs 20 · components 8
@@ -83,8 +83,9 @@ an indexed reference to a repeat of whens is a condition: cells 73 · essential 
 content beside a forAnswer text input is compared with an input of its own type: cells 97 · essential 39 · constant 23 · instrs 33 · components 10
 referencesAreResponses naming an index into a group of one: cells 50 · essential 17 · constant 19 · instrs 13 · components 7
 a hand-graded answer types into an input and earns nothing: cells 84 · essential 35 · constant 24 · instrs 23 · components 7
+a hand-graded answer is complete once any response holds an entry: cells 233 · essential 109 · constant 35 · instrs 87 · components 35
 refused: a text answer with nothing to check: cells 8 · essential 0 · constant 8 · instrs 0 · components 2
-refused: handGraded given by a reference: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
+refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 a text answer compares with a text child that extends: cells 39 · essential 11 · constant 16 · instrs 11 · components 5
 inputs naming the answer by forAnswer are its responses: cells 185 · essential 73 · constant 30 · instrs 80 · components 22
 inputs of several types, each read by a when, grade: cells 135 · essential 47 · constant 28 · instrs 58 · components 19

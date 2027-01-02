@@ -68,7 +68,8 @@ every document.
    (`sqrt((x2 - x1)^2 + (y2 - y1)^2)`: a segment's, by
    `VecOp::SegmentMeasures`; a vector's magnitude in the plane and a
    circle's radius from its center to a point, by
-   `VecOp::CircleCenterPoint`), and a circle's diameter, circumference and
+   `VecOp::CircleCenterPoint`; a vector's of any other count of
+   coordinates, by `VecOp::Magnitude`), and a circle's diameter, circumference and
    area (`Op::MulCoord`), where an
    input is a symbolic number are made by the engine,
    `math_expressions::simplify`d as the current core's `.simplify()`,

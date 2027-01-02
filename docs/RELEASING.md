@@ -110,6 +110,21 @@ it again from the Actions tab with the version npm now serves under `dev`
    environment, so it waits for an approval; the step clock starts when the step
    starts, not when the job is queued, so a slow approval does not eat a timeout.
 
+4. **Record the release for the snapshot check**, in a PR, before any other
+   change to the cells core lands. A student's stored work has to restore under
+   every later patch of this minor release ([ADR 0148](../packages/cells-core/docs/adr/0148-a-snapshot-restores-under-every-patch-of-its-minor-release.md)),
+   and the core's tests check that against this record. With no uncommitted
+   changes, on the release's commit, run in `packages/cells-core`:
+
+   ```bash
+   RELEASE_BASELINE=1 cargo test -p cells-core --test release_contract
+   ```
+
+   then format and commit `crates/cells-core/tests/release-baseline.json`
+   (`npx prettier --write`). Its `release`
+   must be the version just released, with no `.dirty`. A patch release's tests
+   fail while the record is of an earlier minor release.
+
 Guards that run before anything is published, and what they mean if they fail:
 
 | guard | means |

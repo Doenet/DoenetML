@@ -8,7 +8,8 @@ use crate::components::values::curve::{
     self as function, FunctionParts, evaluated_named, first_variable, function_curve, plan_domain,
     read_as_applied, whole_line,
 };
-use crate::components::{ComponentType, ConstrainTarget, OrRef};
+use crate::components::values::math::{live_flag, written_flag};
+use crate::components::{ComponentType, ConstrainTarget, Flipped, OrRef};
 use crate::dast::NodeId;
 use crate::error::{Error, Result};
 use crate::order::InOrder as _;
@@ -50,7 +51,7 @@ component! {
         domainMinClosed: by_planner { rendered },
         domainMaxClosed: by_planner { rendered },
         // 1 when its function's graph is drawn flipped, `x = f(y)` (ADR
-        // 0092): a literal, as written.
+        // 0092).
         flipFunction: by_planner { rendered },
         // The variable it gives its children's functions: `x`, unless
         // `variable` names another (ADR 0092).
@@ -71,7 +72,7 @@ component! {
         // What an evaluation of its function reads, as the function's own
         // (`evalExpr`): the pieces of one with no formula, an interpolated
         // or a piecewise function, else its expression.
-        evalExpr: by_planner,
+        evalExpr: by_planner { rendered },
         // The spline of an interpolated function it is the graph of, as the
         // function's own (`splineKnots`), what the PreFigure drawing reads
         // (CORE-REQUESTS row 191); then a parametric curve's second's.
@@ -103,8 +104,8 @@ component! {
         // Whether a spline is drawn past its first and last through
         // points, as the current core's. Its samples run past them
         // (`SymKind::SampleBezier`).
-        extrapolateBackward: by_planner { boolean },
-        extrapolateForward: by_planner { boolean },
+        extrapolateBackward: by_planner { rendered, boolean },
+        extrapolateForward: by_planner { rendered, boolean },
         showCoordsWhenDragging: echo("true"),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
@@ -183,8 +184,8 @@ component! {
         parMax: Scalar,
         variable: Math,
         splineTension: Scalar,
-        splineForm: Text,
-        flipFunction: LiteralFlag,
+        splineForm: ChoiceOrRef(&FORMS),
+        flipFunction: Flag(false),
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
         periodic: Flag(false),
@@ -287,7 +288,7 @@ pub(crate) mod control_vectors_tag {
         let mut wiring = ElemWiring::of(ComponentType::ControlVectors);
         // Those of its text, as its curve reads them, then its `<vector>`s.
         let written = match a.children.as_deref() {
-            Some(nodes) => vectors_in(&ctx.math_tokens(nodes)?.0).len(),
+            Some(nodes) => vectors_in(ctx, nodes)?.len(),
             None => 0,
         };
         // `symmetric` unless it says, as its curve reads it.
@@ -302,28 +303,30 @@ pub(crate) mod control_vectors_tag {
                 Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![code])
             }
             given => {
-                // Its curve's at the point it names, which a change to it
+                // Its curve's at the point it is for, which a change to it
                 // writes and a reload keeps (#5266).
-                let point =
-                    (a.pointNumber.as_ref().ok().copied()).filter(|k| k.is_finite() && *k >= 1.0);
+                let point = (a.pointNumber.as_ref().ok().copied())
+                    .filter(|k| k.is_finite() && *k >= 1.0)
+                    .or_else(|| point_it_is_for(ctx));
                 let curve = |ty: ComponentType| {
                     matches!(ty, ComponentType::Curve | ComponentType::EquilibriumCurve)
+                };
+                let word = match given {
+                    Some(OrRef::Literal(word)) => word,
+                    _ => "symmetric",
                 };
                 match point
                     .and_then(|k| ctx.ancestor_entry(curve, "vectorControlDirections", k as i64))
                 {
-                    // Its code, read as its word.
+                    // Its code, read as its word; its own for a point the
+                    // curve doesn't have.
                     Some(code) => {
                         let code = wiring.hidden(code);
+                        let own = bezier_controls::code(word).unwrap_or(bezier_controls::SYMMETRIC);
+                        let code = wiring.hidden(Source::computed_k(OpSpec::BlankTo, code, own));
                         Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![code])
                     }
-                    None => {
-                        let word = match given {
-                            Some(OrRef::Literal(word)) => word,
-                            _ => "symmetric",
-                        };
-                        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
-                    }
+                    None => Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word))))),
                 }
             }
         };
@@ -338,6 +341,20 @@ pub(crate) mod control_vectors_tag {
         });
         Ok(wiring)
     }
+}
+
+/// The point, from 1, that the `<controlVectors>` planned is for, by the
+/// ones before it, as [`given_controls`] places them: what `pointNumber`
+/// names, else the next after the last. None beside vectors written
+/// alone.
+fn point_it_is_for(ctx: &PlanCtx<'_, '_>) -> Option<f64> {
+    let named = |n: NodeId| {
+        let (text, _) = ctx.attr_fixed_text_of(n, "pointNumber")?;
+        crate::compile::constant_math(text.trim())
+            .filter(|k| k.is_finite() && *k >= 1.0 && k.fract() == 0.0)
+    };
+    (ctx.written_up_to_it()?.into_iter())
+        .try_fold(0.0, |last, n| Some(named(n).unwrap_or(last + 1.0)))
 }
 
 /// The point a `<controlVectors>` at `node` names with `pointNumber`,
@@ -377,7 +394,7 @@ fn point_number(
             ];
             let code = "cells-bad-attribute-value";
             if literal {
-                ctx.error_at_attribute_of(node, NAME, code, &message, &args);
+                ctx.error_at_attribute_of(node, Some(NAME), code, &message, &args);
             } else {
                 ctx.warn_at_attribute_of(node, Some(NAME), code, &message, &args);
             }
@@ -404,10 +421,55 @@ const DIRECTIONS: [&str; 5] = bezier_controls::WORDS;
 fn spline_tension(wiring: &mut ElemWiring, given: Option<Source>) -> Port {
     let given = match given {
         None => return wiring.hidden(Source::constant(0.8)),
-        Some(given) => wiring.hidden(given),
+        Some(given @ Source::Leaf(Leaf::Given(..) | Leaf::Const(_))) => wiring.hidden(given),
+        // One that is no number now is read as not written.
+        Some(given) => {
+            let given = wiring.hidden(given);
+            wiring.hidden(Source::computed_k(OpSpec::FiniteTo, given, 0.8))
+        }
     };
     let [lo, hi] = [0.0, 1.0].map(|v| wiring.hidden(Source::constant(v)));
     wiring.hidden(Source::vector(VecOp::Clamp, vec![given, lo, hi]))
+}
+
+/// The form of a spline that `p` names (`splineForm="$t"`, #3010), as any
+/// setting of words reads a reference (ATTRIBUTES-1.4): its text, and its
+/// place among [`FORMS`] from 1.
+fn followed_form(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> [Port; 2] {
+    use crate::components::values::math::word_of;
+    let form = word_of(ctx, wiring, "splineForm", p, &FORMS);
+    let form = wiring.hidden(form);
+    let id = ctx.intern(FORMS[1]);
+    let last = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
+    let equals = OpSpec::Sym(SymKind::TextEquals {
+        case_insensitive: false,
+        matching: crate::program::TextMatch::Whole,
+        blanks: true,
+    });
+    let uniform = wiring.hidden(Source::computed(equals, vec![form, last]));
+    [
+        form,
+        wiring.hidden(Source::computed_k(OpSpec::Add, uniform, 1.0)),
+    ]
+}
+
+/// The forms of a spline (`splineForm`), the default first.
+pub(super) const FORMS: [&str; 2] = ["centripetal", "uniform"];
+
+/// An info at load at a `splineForm` or a `splineTension` read from what a
+/// reader enters, which can be none it takes (DIAGNOSTICS-2.9, #3010).
+fn told_spline(ctx: &mut PlanCtx<'_, '_>) {
+    use crate::diagnostics::Meanwhile;
+    ctx.info_if_reader_decides(
+        "splineForm",
+        Meanwhile::Default("centripetal"),
+        "`splineForm` is read from what a reader enters. While that is no form of a spline, it is `centripetal`.",
+    );
+    ctx.info_if_reader_decides(
+        "splineTension",
+        Meanwhile::Default("0.8"),
+        "`splineTension` is read from what a reader enters. While that is no number, it is 0.8.",
+    );
 }
 
 /// How a parametric or function curve's pieces were given: their
@@ -461,7 +523,8 @@ fn pair_coordinates(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<
     let Some((_, record)) = ctx.target_record(*p)? else {
         return Ok(None);
     };
-    let Some(entries) = crate::components::values::curve::tuple_coordinates(ctx, &record)? else {
+    let Some(entries) = crate::components::values::curve::tuple_coordinates(ctx, *p, &record)?
+    else {
         return Ok(None);
     };
     if entries.len() < 2
@@ -493,7 +556,7 @@ fn returns_pair(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
         return Ok(false);
     }
     Ok(match ctx.target_record(p)? {
-        Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, &record)?
+        Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, p, &record)?
             .is_some_and(|e| e.len() >= 2),
         None => false,
     })
@@ -539,12 +602,20 @@ fn coordinates(
     // <piecewiseFunction>..</curve>` is parametric, CORE-REQUESTS row 197).
     let mut written: Vec<(NodeId, Vec<Coordinate>)> = Vec::new();
     if let Some(nodes) = attrs.children.as_deref() {
-        let pieces = piecewise_children(ctx, nodes);
+        let pieces = function_children(ctx, nodes, |ctx, n| Ok(ctx.math_tokens(&[n])?.0))?;
         if pieces.len() + attrs.functions.len() < 2 || pieces.is_empty() {
             return children_coordinates(ctx, wiring, nodes, &variable, in_variable);
         }
         for n in pieces {
             let (toks, _) = ctx.math_tokens(&[n])?;
+            // A function with a name or an `extend`, as a reference to it
+            // is read (#5263, #5539), and a reference to one (#5417).
+            if ctx.lone_element(&[n]).as_deref() != Some("piecewiseFunction")
+                && let Some(f) = named_coordinate(ctx, &toks)?
+            {
+                written.push((n, vec![f]));
+                continue;
+            }
             written.push((
                 n,
                 vec![(ctx.sym_tokens(&toks)?, in_variable(&variable), None)],
@@ -573,6 +644,8 @@ fn coordinates(
             ]
             .map(|w| wiring.hidden_wire(w));
             function::diagnose_one_x(ctx, Some(member.node), &f)?;
+            let content = ctx.content_nodes_of(Some(member.node));
+            function::warn_formula_ignored(ctx, Some(member.node), &f, &content);
             let spline = function::plan_spline(ctx, wiring, &f, given)?;
             written.push((
                 member.node,
@@ -612,19 +685,45 @@ fn coordinates(
     Ok(written.into_iter().flat_map(|(_, c)| c).collect())
 }
 
-/// The `<piecewiseFunction>` elements a curve's math children are, blank
-/// text aside: none when anything else is among them.
-fn piecewise_children(ctx: &PlanCtx<'_, '_>, nodes: &[NodeId]) -> Vec<NodeId> {
+/// The `<piecewiseFunction>` elements a curve's math children are, and the
+/// functions of their own (a name, an `extend`) and references to
+/// functions among them (`$f $g` is two functions, not their product,
+/// #5417), blank text aside: none when anything else is among them.
+/// `tokens` reads a node as math.
+fn function_children(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[NodeId],
+    tokens: impl Fn(&mut PlanCtx<'_, '_>, NodeId) -> Result<Vec<Token>>,
+) -> Result<Vec<NodeId>> {
     let mut out = Vec::new();
     for &n in nodes {
         match ctx.literal_text(&[n]) {
             Some(t) if t.trim().is_empty() => {}
-            Some(_) => return Vec::new(),
-            None if ctx.lone_element(&[n]).as_deref() == Some("piecewiseFunction") => out.push(n),
-            None => return Vec::new(),
+            Some(_) => return Ok(Vec::new()),
+            None if matches!(
+                ctx.lone_element(&[n]).as_deref(),
+                Some("piecewiseFunction" | "function")
+            ) =>
+            {
+                out.push(n);
+            }
+            None => match tokens(ctx, n)?[..] {
+                [Token::Cell(p)] if names_function(ctx, p)? => out.push(n),
+                _ => return Ok(Vec::new()),
+            },
         }
     }
-    out
+    Ok(out)
+}
+
+/// Whether reference `p` names a function itself, not a prop of one or an
+/// evaluation.
+fn names_function(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
+    Ok(ctx.ref_prop_name(p).is_none()
+        && matches!(
+            ctx.reference_type(p)?,
+            Some(ComponentType::Function | ComponentType::PiecewiseFunction)
+        ))
 }
 
 /// The coordinates a curve's math children give: the function `$f`
@@ -738,6 +837,10 @@ struct PointControls {
     second: [Port; 2],
     /// Whether they are hidden: none where nothing hides them.
     hide: Option<Port>,
+    /// Whether a coordinate written for one reads the curve itself, as
+    /// another control's (`($c.controlVectors[3][1][2],4)`): each
+    /// coordinate is then found alone (#5278).
+    alone: bool,
 }
 
 /// The controls `<bezierControls>` gives each of `n` through points (ADR
@@ -779,6 +882,7 @@ fn given_controls(
             next,
             second: next,
             hide: None,
+            alone: false,
         });
     }
     let Some(controls) = have else {
@@ -788,16 +892,15 @@ fn given_controls(
     // Written as vectors, in text, as a `<vector>` or as a `<math>`, in
     // the order written: each symmetric.
     let mut written: Vec<Written> = Vec::new();
-    if controls_attrs.vectors.is_empty() {
+    if controls_attrs.vectors.is_empty() && controls_attrs.entries.is_empty() {
         if let Some(nodes) = controls_attrs.children.as_deref() {
-            let (toks, _) = ctx.math_tokens(nodes)?;
-            for v in vectors_in(&toks) {
-                written.push((None, None, vec![vector(&v)?], None));
+            for v in vectors_in(ctx, nodes)? {
+                written.push((None, None, vec![v], None));
             }
         }
     } else {
         let member = |n: NodeId| controls_attrs.vectors.iter().find(|m| m.node == n);
-        let entry = |n: NodeId| controls_attrs.entries.iter().any(|m| m.node == n);
+        let entry = |n: NodeId| controls_attrs.entries.iter().find(|m| m.node == n);
         let mut run: Vec<NodeId> = Vec::new();
         let mut stray = false;
         // Siblings are numbered in the order written.
@@ -811,16 +914,20 @@ fn given_controls(
         kids.order();
         for n in kids.into_iter().map(Some).chain([None]) {
             let m = n.and_then(member);
-            if n.is_some_and(|n| m.is_none() && !entry(n)) {
-                run.push(n.expect("a node"));
+            let cv = n.and_then(entry);
+            if let (Some(n), None, None) = (n, m, cv) {
+                run.push(n);
                 continue;
             }
             if !run.is_empty() {
-                let (toks, _) = ctx.math_tokens(&run)?;
-                for v in vectors_in(&toks) {
-                    written.push((None, None, vec![vector(&v)?], None));
+                for v in vectors_in(ctx, &run)? {
+                    written.push((None, None, vec![v], None));
                 }
                 run.clear();
+            }
+            if let Some(cv) = cv {
+                written.push(control_vectors(ctx, cv)?);
+                continue;
             }
             let Some(m) = m else { continue };
             // A point does nothing, a warning at the controls, as the
@@ -854,21 +961,6 @@ fn given_controls(
             );
         }
     }
-    for member in &controls_attrs.entries {
-        let cv = control_vectors_tag::Attrs::of(&member.record);
-        let mut vs = Vec::new();
-        if let Some(nodes) = cv.children.as_deref() {
-            let (toks, _) = ctx.math_tokens(nodes)?;
-            for v in vectors_in(&toks) {
-                vs.push(vector(&v)?);
-            }
-        }
-        for v in &cv.vectors {
-            vs.push(vector_element(ctx, &v.record)?);
-        }
-        let k = point_number(ctx, member.node, &cv.pointNumber)?;
-        written.push((k, cv.direction, vs, Some(cv.hide)));
-    }
     let mut next = 0;
     for (k, direction, vs, hide) in written {
         let k = k.unwrap_or(next);
@@ -889,7 +981,9 @@ fn given_controls(
                 Source::computed(OpSpec::Sym(SymKind::DirectionCode), vec![text])
             }
         };
+        let alone = vs.iter().flatten().any(|c| ctx.reads_itself(c, false));
         let point = &mut out[k];
+        point.alone = alone;
         // What is written as a value is saved by its place.
         let id = |j: u32| GivenId::ParamAt(param::WRITTEN, 6 * k as u32 + j);
         point.dir = wiring.hidden_wire(Wire::scalar(dir, id(0)));
@@ -907,6 +1001,20 @@ fn given_controls(
         }
     }
     Ok(out)
+}
+
+/// What the `<controlVectors>` `member` writes for its point.
+fn control_vectors(ctx: &mut PlanCtx<'_, '_>, member: &Member) -> Result<Written> {
+    let cv = control_vectors_tag::Attrs::of(&member.record);
+    let mut vs = match cv.children.as_deref() {
+        Some(nodes) => vectors_in(ctx, nodes)?,
+        None => Vec::new(),
+    };
+    for v in &cv.vectors {
+        vs.push(vector_element(ctx, &v.record)?);
+    }
+    let k = point_number(ctx, member.node, &cv.pointNumber)?;
+    Ok((k, cv.direction, vs, Some(cv.hide)))
 }
 
 /// A `<vector>` in a `<controlVectors>` as its two coordinates: its
@@ -945,26 +1053,55 @@ fn vector_element(ctx: &mut PlanCtx<'_, '_>, record: &Record) -> Result<[Source;
     Ok([coord(v.x), coord(v.y)])
 }
 
-/// The vectors written in math text, `(3,1) (-1,5)`: each parenthesized
-/// pair's tokens, and each reference standing alone, which names a vector
-/// (`$c.controlVectors[1][2]`, ADR 0091).
-fn vectors_in(toks: &[Token]) -> Vec<Vec<Token>> {
+/// The vectors `nodes` write, each as any vector of a list of them is:
+/// `(3,1) (-1,5)`, a sum or a multiple (`2(2,-3)+(3,4)`, `3$P`), a formula
+/// in a coordinate, and a reference to one (`$c.controlVectors[1][2]`, ADR
+/// 0091) or to several (#5260). With brackets that don't balance, which are
+/// ignored (LISTS-1.6), those in the pairs that close.
+fn vectors_in(ctx: &mut PlanCtx<'_, '_>, nodes: &[NodeId]) -> Result<Vec<[Source; 2]>> {
     let mut out = Vec::new();
+    let (toks, _) = ctx.math_tokens(nodes)?;
     let mut depth = 0;
-    let mut start = 0;
+    let balanced = toks.iter().all(|t| {
+        depth += match t {
+            Token::LParen => 1,
+            Token::RParen => -1,
+            _ => 0,
+        };
+        depth >= 0
+    });
+    if !balanced || depth != 0 {
+        return closed_pairs(&toks).into_iter().map(vector).collect();
+    }
+    for piece in ctx.list_pieces(nodes)? {
+        // Text with no coordinates (`5`) is no vector, and is passed over.
+        let stray = matches!(&piece, ListPiece::Text(text) if !text.contains('('));
+        match ctx.point_entries(vec![piece], f64::INFINITY) {
+            Err(Error::BadMath { .. }) if stray => {}
+            vectors => out.extend(vectors?.iter().map(|v| [v.coord(0), v.coord(1)])),
+        }
+    }
+    Ok(out)
+}
+
+/// Each run of `toks` from a parenthesis to the one that closes it, outside
+/// any other, and each reference outside them.
+fn closed_pairs(toks: &[Token]) -> Vec<&[Token]> {
+    let mut out = Vec::new();
+    let (mut depth, mut start) = (0, 0);
     for (i, t) in toks.iter().enumerate() {
         match t {
-            Token::Cell(_) if depth == 0 => out.push(vec![t.clone()]),
+            Token::Cell(_) if depth == 0 => out.push(&toks[i..=i]),
             Token::LParen => {
                 if depth == 0 {
                     start = i;
                 }
                 depth += 1;
             }
-            Token::RParen => {
+            Token::RParen if depth > 0 => {
                 depth -= 1;
                 if depth == 0 {
-                    out.push(toks[start..=i].to_vec());
+                    out.push(&toks[start..=i]);
                 }
             }
             _ => {}
@@ -979,22 +1116,18 @@ fn vector(toks: &[Token]) -> Result<[Source; 2]> {
     if let [Token::Cell(p)] = toks {
         return Ok([Source::coord(*p, 0), Source::coord(*p, 1)]);
     }
-    let entries = tuple_entries(toks)
-        .filter(|e| e.len() == 2)
-        .ok_or_else(|| Error::Unsupported("a control vector that is not (a, b)".into()))?;
-    let coord = |e: &[Token]| -> Result<Source> {
-        Ok(match e {
-            [Token::Num(v)] => Source::given(*v),
-            [Token::Op('-'), Token::Num(v)] => Source::given(-v),
-            [Token::Cell(p)] => Source::reference(*p),
-            _ => {
-                return Err(Error::Unsupported(
-                    "a control vector's coordinate that is not a number or a reference".into(),
-                ));
-            }
-        })
+    let coord = |e: &[Token]| match e {
+        [Token::Num(v)] => Some(Source::given(*v)),
+        [Token::Op('-'), Token::Num(v)] => Some(Source::given(-v)),
+        [Token::Cell(p)] => Some(Source::reference(*p)),
+        _ => None,
     };
-    Ok([coord(&entries[0])?, coord(&entries[1])?])
+    match tuple_entries(toks).as_deref() {
+        Some([x, y]) => Some([coord(x), coord(y)]),
+        _ => None,
+    }
+    .and_then(|[x, y]| Some([x?, y?]))
+    .ok_or_else(|| Error::Unsupported("a control vector that is not (a, b)".into()))
 }
 
 /// What a `<constrainTo>` naming a curve of record `record` makes of it
@@ -1004,14 +1137,15 @@ fn vector(toks: &[Token]) -> Result<[Source; 2]> {
 /// through points make a spline, two coordinates a parametric curve.
 pub(crate) fn constrain_target(
     ctx: &mut PlanCtx<'_, '_>,
+    p: RefId,
     record: &Record,
 ) -> Result<ConstrainTarget> {
     let attrs = Attrs::of(record);
     if !attrs.through.is_empty() {
-        let uniform = match attrs.splineForm.as_deref().map(str::trim) {
-            None | Some("centripetal") => false,
-            Some("uniform") => true,
-            Some(other) => return Err(Error::Unsupported(format!("splineForm=\"{other}\""))),
+        let uniform = match &attrs.splineForm {
+            // Its control vectors say it (`plan_curve`), whichever it is.
+            None | Some(OrRef::Ref(_)) => false,
+            Some(OrRef::Literal(form)) => *form == FORMS[1],
         };
         return Ok(ConstrainTarget::Spline {
             n: attrs.through.len(),
@@ -1021,8 +1155,7 @@ pub(crate) fn constrain_target(
     let mut n = 0;
     let mut count = |ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]| -> Result<()> {
         // As the planner reads them (`children_coordinates`).
-        let (toks, _) = ctx.math_tokens(nodes)?;
-        let toks = &toks[..];
+        let toks = &ctx.target_tokens(p, nodes)?[..];
         if let Some((entries, _)) = pair_coordinates(ctx, toks)? {
             n += entries.len();
             return Ok(());
@@ -1030,21 +1163,27 @@ pub(crate) fn constrain_target(
         n += tuple_entries(unwrapped(toks)).map_or(usize::from(!toks.is_empty()), |e| e.len());
         Ok(())
     };
-    match attrs.children.as_deref() {
-        Some(nodes) => count(ctx, nodes)?,
-        None => {
-            for member in &attrs.functions {
-                let f = function::Attrs::of(&member.record);
-                count(ctx, f.children.as_deref().unwrap_or_default())?;
+    if let Some(nodes) = attrs.children.as_deref() {
+        let tokens = |ctx: &mut PlanCtx<'_, '_>, n| ctx.target_tokens(p, &[n]);
+        match function_children(ctx, nodes, tokens)? {
+            pieces if pieces.is_empty() => count(ctx, nodes)?,
+            pieces => {
+                for piece in pieces {
+                    count(ctx, &[piece])?;
+                }
             }
         }
+    }
+    for member in &attrs.functions {
+        let f = function::Attrs::of(&member.record);
+        count(ctx, f.children.as_deref().unwrap_or_default())?;
     }
     match n {
         1 => Ok(ConstrainTarget::Graph {
             expr: "functionExpr",
             function: true,
             // Drawn `x = f(y)`, it is ridden so (ADR 0092).
-            flipped: attrs.flipFunction == Some(Some(true)),
+            flipped: flipped(&attrs.flipFunction),
         }),
         2 => Ok(ConstrainTarget::Parametric),
         _ => Err(Error::Unsupported(
@@ -1089,6 +1228,28 @@ fn extrapolate_flags(attrs: &Attrs, wiring: &mut ElemWiring) -> Option<[Port; 2]
     ])
 }
 
+/// The part of its function's `domain` a function's graph draws, each end
+/// `ends` writes (`parMin`, `parMax`) in place of the domain's, cut to it.
+pub(crate) fn drawn_domain(
+    wiring: &mut ElemWiring,
+    domain: [Port; 4],
+    ends: [Option<Port>; 2],
+) -> [Port; 4] {
+    let mut drawn = domain;
+    for (j, port) in ends.into_iter().enumerate() {
+        let Some(port) = port else { continue };
+        let (cut, inside) = if j == 0 {
+            (OpSpec::Max, vec![domain[0], port])
+        } else {
+            (OpSpec::Min, vec![port, domain[1]])
+        };
+        drawn[j] = wiring.hidden(Source::computed(cut, vec![domain[j], port]));
+        let inside = wiring.hidden(Source::computed(OpSpec::Lt, inside));
+        drawn[j + 2] = wiring.hidden(Source::computed(OpSpec::Max, vec![domain[j + 2], inside]));
+    }
+    drawn
+}
+
 /// A function's graph's `parMin` and `parMax` (curve.function-range,
 /// CORE-REQUESTS row 189): the written attribute; else the function's
 /// domain cut to the graph's x-range (y-range when flipped), with nothing
@@ -1115,7 +1276,15 @@ fn function_par_range(
         ctx.enclosing_graph_prop(graph),
         ctx.enclosing_graph_prop(graph_max),
     ) {
-        (Some(lo), Some(hi)) => Some([wiring.hidden(lo), wiring.hidden(hi)]),
+        // From the smaller to the larger, up a reversed axis too
+        // (graph.crossed-bounds).
+        (Some(from), Some(to)) => {
+            let ends = vec![wiring.hidden(from), wiring.hidden(to)];
+            Some([
+                wiring.hidden(Source::computed(OpSpec::Min, ends.clone())),
+                wiring.hidden(Source::computed(OpSpec::Max, ends)),
+            ])
+        }
         _ => None,
     };
     let written = [
@@ -1186,6 +1355,22 @@ fn table(
     std::array::from_fn(|_| all.next().expect("thirty props"))
 }
 
+/// Whether a curve whose `flipFunction` is `flag` is drawn flipped.
+fn flipped(flag: &Source) -> Flipped {
+    match flag {
+        _ if written_flag(flag) => Flipped::Yes,
+        Source::Flow(_) => Flipped::AsSaid,
+        _ => Flipped::No,
+    }
+}
+
+/// The second of `sides` while `on` is true, else the first.
+pub(super) fn chosen(wiring: &mut ElemWiring, on: Port, sides: [Port; 2]) -> Port {
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+    let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
+    wiring.hidden(Source::computed(choose, vec![pick, sides[0], sides[1]]))
+}
+
 /// The graph's y-range, as [`function::graph_range`] its x-range: what a
 /// flipped function's graph is sampled over.
 fn graph_y_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
@@ -1218,29 +1403,34 @@ pub(crate) fn plan_curve(
     let n = attrs.through.len();
     let mut wiring = ElemWiring::with_list(component_type, n);
     let constant = Wire::constant;
-    let flip = match attrs.flipFunction {
-        None => false,
-        Some(Some(on)) => on,
-        Some(None) => {
-            return Err(Error::Unsupported(
-                "'flipFunction' on a <curve> must be a literal: it decides how the curve is drawn"
-                    .into(),
-            ));
-        }
+    // A value of another type is an error at it, read as not written.
+    let flip = match flipped(&attrs.flipFunction) {
+        Flipped::AsSaid if live_flag(ctx, &attrs.flipFunction).is_none() => Flipped::No,
+        flip => flip,
     };
+    // Whether it is, where a reference says so (#3010).
+    let flips = (flip == Flipped::AsSaid).then(|| wiring.hidden(attrs.flipFunction.clone()));
     let variable = curve_variable(ctx, &attrs)?;
     // A form that is none of a spline's is refused only on a spline.
-    let form = match attrs.splineForm.as_deref().map(str::trim) {
-        None => Some("centripetal"),
-        Some(f) => ["centripetal", "uniform"].into_iter().find(|&k| k == f),
+    told_spline(ctx);
+    let (followed, form) = match attrs.splineForm.take() {
+        Some(OrRef::Ref(p)) => (Some(followed_form(ctx, &mut wiring, p)), FORMS[0]),
+        Some(OrRef::Literal(form)) => (None, form),
+        None => (None, FORMS[0]),
     };
-    let form_text = ctx.intern(form.unwrap_or("centripetal"));
+    let form_text = ctx.intern(form);
     let tension = spline_tension(&mut wiring, attrs.splineTension.clone());
     let extra = |wiring: &mut ElemWiring| {
         [
-            constant(f64::from(flip)),
+            match flips {
+                Some(on) => Wire::own(on),
+                None => constant(f64::from(flip == Flipped::Yes)),
+            },
             Wire::own(wiring.hidden(variable.clone())),
-            Wire::given_text(GivenId::Attr(attr::splineForm, 0), form_text),
+            match followed {
+                Some([form, _]) => Wire::own(form),
+                None => Wire::given_text(GivenId::Attr(attr::splineForm, 0), form_text),
+            },
             Wire::own(tension),
         ]
     };
@@ -1255,13 +1445,7 @@ pub(crate) fn plan_curve(
             .enumerate()
             .map(|(k, p)| Wire::point(p, attr::through, k))
             .collect();
-        let uniform = match form {
-            Some(f) => f == "uniform",
-            None => {
-                let other = attrs.splineForm.as_deref().unwrap_or_default();
-                return Err(Error::Unsupported(format!("splineForm=\"{other}\"")));
-            }
-        };
+        let uniform = form == FORMS[1];
         let controls = given_controls(ctx, &mut wiring, &attrs, n)?;
         let both = wiring.hidden_wire(constant(bezier_controls::BOTH));
         let mut inputs = vec![tension];
@@ -1279,14 +1463,49 @@ pub(crate) fn plan_curve(
             args.extend(c.prev);
             args.extend(c.next);
             args.extend(c.second);
-            let cv = wiring.hidden_vector(
-                VecOp::BezierControl {
-                    first: k == 0,
-                    last: k + 1 == n,
-                    uniform,
-                },
-                args,
-            );
+            let (first, last) = (k == 0, k + 1 == n);
+            let mut vectors = |uniform: bool| {
+                if !c.alone {
+                    let op = VecOp::BezierControl {
+                        first,
+                        last,
+                        uniform,
+                    };
+                    return wiring.hidden_vector(op, args.clone());
+                }
+                (0..4)
+                    .map(|part| {
+                        let j = part % 2;
+                        let given = if part < 2 {
+                            [c.sym[j], c.prev[j], c.prev[j]]
+                        } else {
+                            [c.sym[j], c.next[j], c.second[j]]
+                        };
+                        let op = VecOp::BezierCoordinate {
+                            first,
+                            last,
+                            uniform,
+                            part: part as u8,
+                        };
+                        let args = args[..8].iter().copied().chain(given).collect();
+                        wiring.hidden(Source::vector(op, args))
+                    })
+                    .collect()
+            };
+            let cv: Vec<Port> = match followed {
+                None => vectors(uniform).to_vec(),
+                // As each form gives them, the one the text names now; what
+                // reads them reads no form.
+                Some([_, pick]) => {
+                    let forms = [false, true].map(&mut vectors);
+                    (0..4)
+                        .map(|j| {
+                            let args = vec![pick, forms[0][j], forms[1][j]];
+                            wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, args))
+                        })
+                        .collect()
+                }
+            };
             inputs.extend([x, y, cv[0], cv[1], cv[2], cv[3], both]);
             let at = [x, y, x, y];
             directions.push(c.dir);
@@ -1387,7 +1606,7 @@ pub(crate) fn plan_curve(
         ));
     }
     let coords = coordinates(ctx, &mut wiring, &attrs, &variable)?;
-    if flip && coords.len() != 1 {
+    if flip != Flipped::No && coords.len() != 1 {
         return Err(Error::Unsupported(
             "'flipFunction' on a <curve> that is not one function's graph".into(),
         ));
@@ -1414,39 +1633,58 @@ pub(crate) fn plan_curve(
             // #4778): a curve stops where its function is defined. An end
             // written inside the domain is drawn closed; one at or past it
             // is the domain's.
-            let mut drawn = domain;
-            for (j, written, port) in [
-                (0, attrs.parMin.is_some(), at.parMin),
-                (1, attrs.parMax.is_some(), at.parMax),
-            ] {
-                if written {
-                    let (cut, inside) = if j == 0 {
-                        (OpSpec::Max, vec![domain[0], port])
-                    } else {
-                        (OpSpec::Min, vec![port, domain[1]])
-                    };
-                    drawn[j] = wiring.hidden(Source::computed(cut, vec![domain[j], port]));
-                    let inside = wiring.hidden(Source::computed(OpSpec::Lt, inside));
-                    drawn[j + 2] =
-                        wiring.hidden(Source::computed(OpSpec::Max, vec![domain[j + 2], inside]));
-                }
-            }
-            let first = if flip {
+            let drawn = drawn_domain(
+                &mut wiring,
+                domain,
+                [
+                    attrs.parMin.is_some().then_some(at.parMin),
+                    attrs.parMax.is_some().then_some(at.parMax),
+                ],
+            );
+            let first = if flip != Flipped::No {
                 // Drawn as `x = f(y)` (ADR 0092): sampled as the parametric
                 // curve `(f(t), t)` over the graph's y-range cut to what is
-                // drawn.
-                let [gymin, gymax] = graph_y_range(ctx);
-                let gymin = wiring.hidden_wire(gymin);
-                let gymax = wiring.hidden_wire(gymax);
-                let range = wiring
-                    .hidden_vector(VecOp::DomainRange, vec![gymin, gymax, drawn[0], drawn[1]]);
+                // drawn. Where a reference says whether it is flipped, each
+                // part is the one of what it says: not flipped, `y` is the
+                // function over the x-range.
+                let across = function::graph_range(ctx);
+                let along = graph_y_range(ctx);
+                let [gmin, gmax] = [0, 1].map(|j| match flips {
+                    Some(on) => {
+                        let sides = [&across[j], &along[j]].map(|w| wiring.hidden_wire(w.clone()));
+                        chosen(&mut wiring, on, sides)
+                    }
+                    None => wiring.hidden_wire(along[j].clone()),
+                });
+                let range =
+                    wiring.hidden_vector(VecOp::DomainRange, vec![gmin, gmax, drawn[0], drawn[1]]);
+                let second = match flips {
+                    Some(on) => chosen(&mut wiring, on, [eval, variable]),
+                    None => variable,
+                };
                 let mut sample = |piece: Port| {
                     let mut inputs = vec![at.xmin, at.xmax];
                     inputs.extend(function::one_piece(&mut wiring, piece, variable, drawn));
                     Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs)
                 };
-                let (xs, ys) = (sample(eval), sample(variable));
-                let [par_min, par_max] = function_par_range(ctx, &mut wiring, &attrs, true, domain);
+                let (xs, ys) = (sample(eval), sample(second));
+                let along = function_par_range(ctx, &mut wiring, &attrs, true, domain);
+                let [par_min, par_max] = match flips {
+                    Some(on) => {
+                        let across = function_par_range(ctx, &mut wiring, &attrs, false, domain);
+                        // Which one is written is the same whatever is said.
+                        let written = [attrs.parMin.is_some(), attrs.parMax.is_some()];
+                        [0, 1].map(|j| {
+                            if written[j] {
+                                return along[j].clone();
+                            }
+                            let sides =
+                                [&across[j], &along[j]].map(|w| wiring.hidden_wire(w.clone()));
+                            Wire::own(chosen(&mut wiring, on, sides))
+                        })
+                    }
+                    None => along,
+                };
                 [
                     kind_text(ctx, "function"),
                     par_min,
@@ -1454,7 +1692,7 @@ pub(crate) fn plan_curve(
                     Wire::own(range[0]),
                     Wire::own(range[1]),
                     constant(1.0),
-                    constant(1.0),
+                    flips.map_or(constant(1.0), Wire::own),
                     ys,
                     xs,
                 ]

@@ -3,8 +3,10 @@
 //! ([`crate::sym::factoring`]).
 
 use crate::compile::api::*;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::values::curve::variables_of;
+use crate::components::values::math::{SIMPLIFY, told_word};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 use crate::sym::FactoringOpts;
@@ -39,9 +41,9 @@ component! {
     }
     attributes {
         variable: Entries,
-        restrictDivision: Bool(false),
-        monomialFactorMustMatch: Bool(false),
-        allowOnlySignDifferences: Bool(false),
+        restrictDivision: Flag(false),
+        monomialFactorMustMatch: Flag(false),
+        allowOnlySignDifferences: Flag(false),
         // How far numbers may differ where the two are compared, as the
         // current core's: a literal number, as an answer's.
         allowedErrorInNumbers: Text,
@@ -54,7 +56,7 @@ component! {
         // and compares nothing by: taken, changing nothing.
         symbolicEquality: Text,
         expandOnCompare: Text,
-        simplifyOnCompare: Text,
+        simplifyOnCompare: TextOrRef,
         unorderedCompare: Text,
         matchByExactPositions: Text,
         numPeriodicSetMatchesRequired: Text,
@@ -90,10 +92,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ))
         })?,
     };
+    if let Some(OrRef::Ref(p)) = attrs.simplifyOnCompare {
+        told_word(ctx, "simplifyOnCompare", p, SIMPLIFY);
+    }
+    // Written, or read as the document runs where one is a reference
+    // (hasSameFactoring.strictness, ATTRIBUTES-1.2).
+    let flags = [
+        attrs.restrictDivision,
+        attrs.monomialFactorMustMatch,
+        attrs.allowOnlySignDifferences,
+    ];
+    let known = flags.each_ref().map(|flag| match flag {
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v != 0.0),
+        _ => None,
+    });
+    let flags_from_args = known.contains(&None);
+    let [restrict, monomial, signs] = known.map(|flag| flag.unwrap_or_default());
     let opts = FactoringOpts {
-        restrict_division: attrs.restrictDivision,
-        monomial_must_match: attrs.monomialFactorMustMatch,
-        only_sign_differences: attrs.allowOnlySignDifferences,
+        restrict_division: restrict,
+        monomial_must_match: monomial,
+        only_sign_differences: signs,
+        flags_from_args,
         allowed_error_bits: allowed_error.to_bits(),
         error_is_absolute: attrs.allowedErrorIsAbsolute,
         error_in_exponents: attrs.includeErrorInNumberExponents,
@@ -109,13 +128,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         [a, b] => {
             let a = wiring.hidden(Source::sym_expr(a, Post::None));
             let b = wiring.hidden(Source::sym_expr(b, Post::None));
-            let variable = wiring.hidden_wire(variable);
-            Wire::computed(
-                OpSpec::Sym(SymKind::SameFactoring { opts }),
-                vec![a, b, variable],
-            )
+            let mut inputs = vec![a, b, wiring.hidden_wire(variable)];
+            if flags_from_args {
+                inputs.extend(flags.map(|flag| wiring.hidden(flag)));
+            }
+            Wire::computed(OpSpec::Sym(SymKind::SameFactoring { opts }), inputs)
         }
-        _ => Wire::constant(0.0),
+        _ => {
+            ctx.warn_content_needed(
+                "twoMaths",
+                "`<hasSameFactoring>` compares two maths, and this one has another number of them, so it is false. Write two in it.",
+            );
+            Wire::constant(0.0)
+        }
     };
     wiring.set_planned(Planned { value });
     Ok(wiring)

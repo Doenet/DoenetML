@@ -50,7 +50,7 @@ spec! {
         diagnostics["cells-parameter-may-empty", "doenet-i0054"]
         expect { "a.linkText" = "(3)" }
         request { "n.value" = 1 }
-        expect { "a.linkText" = "(＿)" }
+        expect { "a.linkText" = "???" }
     }
 
     // ref.text (#4150): what has no title or number to show is `???`, with

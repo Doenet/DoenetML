@@ -87,11 +87,6 @@ expectedFailures:
         reason: "an equation matches only with its sides in the pattern's order"
         fails:
             - 'after the load: p shows "false |false", expected "true x^{2}, 3 x, 1|false"'
-    cells:
-        ref: "#5113"
-        reason: "an equation matches only with its sides in the pattern's order"
-        fails:
-            - 'after the load: p shows "false |false", expected "true x^{2}, 3 x, 1|false"'
 ```
 
 ```yaml case
@@ -355,12 +350,6 @@ expect:
         - { name: p1, shows: "true 3, ＿|2" }
     diagnostics:
         - { level: warning, marks: parameters="a b" }
-expectedFailures:
-    cells:
-        ref: "#4904"
-        reason: "a parameter the pattern lacks gets no warning"
-        fails:
-            - 'after the load: no warning at "parameters=\"a b\""'
 ```
 
 ```yaml case

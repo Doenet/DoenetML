@@ -36,8 +36,11 @@ impl<'a> Planning<'a> {
         // (ADR 0056), the chain of referents it stands on, each planned
         // where it sits. An extend reads only its own, and takes the rest
         // as the referent's ports.
+        // One whose referent a module's attribute gives, in a copy of the
+        // module elsewhere, reads that too (`given_upstream`).
+        let reads = self.given_here.is_some_and(|g| !g.pasted);
         let sites = match extend {
-            Some(p) if copy.unlinked() => self.copy_sites(t, e, p),
+            Some(p) if copy.unlinked() && !reads => self.copy_sites(t, e, p),
             _ => None,
         }
         .unwrap_or_else(|| vec![self.own_site(t, e)]);
@@ -195,7 +198,7 @@ impl<'a> Planning<'a> {
                                     .prop_type(def.name)
                                     .is_some_and(PropType::is_number)
                                 {
-                                    let v = self.rd.number_of_text_ref(&self.ar, site.t, v);
+                                    let v = self.rd.number_of_text_ref(&mut self.ar, site.t, v);
                                     self.number_of_math_ref(site.t, v)
                                 } else {
                                     v
@@ -416,7 +419,7 @@ impl<'a> Planning<'a> {
                     .prop_type(def.name)
                     .is_some_and(PropType::is_number)
                 {
-                    self.rd.number_of_text_ref(&self.ar, site.t, fallback)
+                    self.rd.number_of_text_ref(&mut self.ar, site.t, fallback)
                 } else {
                     fallback
                 };
@@ -688,13 +691,20 @@ impl<'a> Planning<'a> {
                 };
                 self.ar.type_mix(node, &message)
             }
-            // A point is no number (#3372): NaN, silently, as in the
-            // current core.
+            // A point is no number: a type mix (VALUES-1.4, #3311), where
+            // the JS core's NaN is silent (#3372).
             ChildValue::Reference(p)
                 if shows_number
                     && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Point) =>
             {
-                Source::constant(f64::NAN)
+                let node = self.ar.refs[p.index()].node;
+                let shown = format!("${}", self.rd.dast.macro_display(node));
+                let mut message = format!("{shown} is a point, not a number.");
+                // A property (`$c.center`) has no `x` to name after it.
+                if self.rd.dast.is_macro(node) && self.rd.dast.macro_path(node).len() == 1 {
+                    message += &format!(" To read one of its coordinates, write {shown}.x");
+                }
+                self.ar.type_mix(node, &message)
             }
             // A list, a repeat, a select of several or a group holding a repeat
             // is several (a list whatever its count, #4458), and so is what a
@@ -931,7 +941,7 @@ impl<'a> Planning<'a> {
     /// the value of the case shown, each case's content read as the
     /// element's children are, picked by the choice's `choice`, and the
     /// missing value while none holds. None for any other children, and
-    /// for a choice whose cases name elements of their own: read from
+    /// for a choice whose cases hold elements of their own: read from
     /// here, a reference couldn't reach what a case holds.
     #[allow(clippy::too_many_arguments)]
     fn plan_choice_value(
@@ -987,7 +997,7 @@ impl<'a> Planning<'a> {
                     && (d.attr_peek(c, "name").is_some() || names_any(d, d.children(c)))
             })
         }
-        if branches.iter().any(|b| names_any(d, b)) {
+        if branches.iter().any(|b| names_any(d, b)) || self.rd.cases_hold_elements(cid) {
             return Ok(None);
         }
         let base = component_type.prop_defs().len();

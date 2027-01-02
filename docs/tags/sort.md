@@ -247,15 +247,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$cs\""'
-    cells:
-        ref: "#3444, #5180"
-        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is an error box; no info at load where a reader could cause it"
-        fails:
-            - "after the load: shows"
-            - 'no info at "coords=\"$cs\""'
-            - 'unexpected error cells-arity-mismatch at "<sort sortByProp=\"numDimensions\"><point>(a,b)</point><point>w</point><point x=\"x\" y=\"y\" z=\"z\"/><point xs=\"s t u v\"/><point coords=\"$cs\"/></sort>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -360,13 +351,6 @@ doenetML: |
     <graph><sort name="s" sortByProp="area">$t $r</sort></graph>
     <p name="p">$s[1].area $s[2].area</p>
 expect: { showsOf: [{ name: p, shows: "1 8" }] }
-expectedFailures:
-    cells:
-        ref: "#5954"
-        reason: "the sort is refused with cells-no-default-prop"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
 ```
 
 ## As the document runs

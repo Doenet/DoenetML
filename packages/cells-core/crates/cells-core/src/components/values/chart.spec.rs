@@ -66,9 +66,25 @@ spec! {
                   <chart name="d" type="donut" decorative><series><label>2024</label>4</series></chart>
                   <chart type="bar" name="e" decorative><series><label>x</label></series></chart>
                   <chart type="bar" name="f" decorative>4 5</chart>
-                  <text name="t">$a.showLegend $b.showLegend $c.showLegend $d.showLegend $e.showLegend $f.showLegend</text>"#;
+                  <chart type="bar" name="g" decorative><series><label> </label>4</series><series><label/>5</series></chart>
+                  <text name="t">$a.showLegend $b.showLegend $c.showLegend $d.showLegend $e.showLegend $f.showLegend $g.showLegend</text>"#;
         diagnostics ["cells-bad-keyword"]
-        expect { "t.value" = "true false false false false false" }
+        expect { "t.value" = "true false false false false false false" }
+    }
+
+    // A pie's legend names its slices, and a series with nothing drawn, or
+    // on a box plot, has no entry (chart.legend, #5584).
+    case "showLegend says what is drawn" {
+        doenet r#"<chart type="pie" name="a" decorative>1 1</chart><chart type="pie" name="b" decorative>0 0</chart>
+                  <chart type="pie" name="c" legend="false" decorative>1 1</chart><chart type="pie" name="d" decorative><series>1 2</series></chart>
+                  <mathInput name="i"/><chart type="bar" name="e" decorative><series><label>x</label>$i</series></chart>
+                  <chart type="box" name="f" decorative><series><label>x</label>1 2 3</series></chart>
+                  <chart type="line" name="g" decorative><series x="$i"><label>x</label>4</series></chart>
+                  <text name="t">$a.showLegend $b.showLegend $c.showLegend $d.showLegend $e.showLegend $f.showLegend $g.showLegend</text>"#;
+        diagnostics ["doenet-w0151"]
+        expect { "t.value" = "true false false true false false false" }
+        request { "i.value" = 5 }
+        expect { "t.value" = "true false false true true false true" }
     }
 
     // A hidden series, or one in a hidden group, is no series of the
@@ -77,13 +93,13 @@ spec! {
     case "hidden series and titles" {
         doenet r#"<chart name="c" type="bar" decorative><series name="s1">1 2</series><series name="s2" hide>4 5</series><series name="s3"/></chart>
                   <chart name="d" type="bar" hide decorative><series>4 9</series><series>6 1</series></chart>
-                  <chart name="e" type="bar" decorative><series>1 2</series><series/></chart><text name="te">$e.values|$e.numValues</text>
+                  <chart name="e" type="bar" decorative><series>1 2</series><series/></chart><text name="te">$e.values</text>
                   <chart name="g" type="bar" decorative><series>4 9</series><group hide><series>6 1</series></group></chart>
                   <chart name="h" type="bar" decorative><title hide>Not this</title>4</chart>
                   <chart name="k" type="bar" hide decorative><title>Kept</title>4</chart>
                   <text name="t">$c.numSeries|$c.values|$s2.values|$d.numSeries|$d.values|$g.values|$g.numSeries|[$h.title]|$k.title</text>"#;
         diagnostics []
-        expect { "t.value" = "2|1, 2|4, 5|2|4, 9, 6, 1|4, 9|1|[]|Kept", "te.value" = "1, 2|2" }
+        expect { "t.value" = "2|1, 2|4, 5|2|4, 9, 6, 1|4, 9|1|[]|Kept", "te.value" = "1, 2" }
     }
 
     // Its series are drawn in consecutive styles from its own, by place,
@@ -112,7 +128,7 @@ spec! {
                   <number name="w">0.3</number><chart name="d" type="bar" barWidth="$w"><shortDescription>d</shortDescription>4</chart>
                   <text name="t">$a.barWidth $a.aspectRatio [$a.title]|$b.barWidth $b.aspectRatio [$b.title]|$d.barWidth</text>"#;
         expect { "t.value" = "0.5 2 [Sales]|0.8 1.5 []|0.3" }
-        diagnostics ["doenet-w0143"]
+        diagnostics ["cells-bad-attribute-value", "doenet-w0143"]
     }
 
     // Its size and width as a graph's, its short description, and the
@@ -169,7 +185,7 @@ spec! {
                  "s.xMin" = 0, "s.xMax" = 4, "s.yMin" = 0, "s.yMax" = 10,
                  "w.xMin" = -5, "w.xMax" = 15, "x.yMin" = 40, "x.yMax" = 100,
                  "r.xMin" = 0, "r.xMax" = 4, "l.yMax" = 10, "u.value" = "[＿][＿]" }
-        diagnostics []
+        diagnostics ["cells-chart-value-past-bound"]
     }
 
     // A series a repeat makes gives its `x` as one written does (#2960).

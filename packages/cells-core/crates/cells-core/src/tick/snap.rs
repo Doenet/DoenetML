@@ -9,6 +9,7 @@
 use crate::fmath;
 use crate::order::InOrder as _;
 use crate::program::Pivot;
+use crate::program::constrain::reach;
 
 pub(crate) type Pt = [f64; 2];
 
@@ -35,17 +36,12 @@ pub(crate) struct Params {
 }
 
 impl Params {
-    /// The group's threshold cell (NaN: the default), its angle threshold,
+    /// The group's threshold cell (NaN: blank, which attracts nothing,
+    /// INTERACTION-2.5), its angle threshold,
     /// its `relativeToGraphScales` flag and the enclosing graph's bounds (NaN
     /// without a graph), as the current core combines them.
     pub(crate) fn new(threshold: f64, angle: f64, relative: bool, bounds: [f64; 4]) -> Params {
         let [xmin, xmax, ymin, ymax] = bounds;
-        let have_graph = !xmin.is_nan();
-        let threshold = if threshold.is_nan() {
-            if relative && have_graph { 0.02 } else { 0.5 }
-        } else {
-            threshold
-        };
         let (sx, sy) = (xmax - xmin, ymax - ymin);
         let scales = if relative && sx.is_finite() && sx > 0.0 && sy.is_finite() && sy > 0.0 {
             [sx, sy]
@@ -57,6 +53,15 @@ impl Params {
             angle,
             scales,
         }
+    }
+
+    /// The square of the farthest one of `points` is attracted from: the
+    /// threshold, with the error arithmetic on them can add ([`reach`]).
+    fn reach2(&self, points: &[Pt]) -> f64 {
+        let size = (points.iter())
+            .flat_map(|v| [v[0] / self.scales[0], v[1] / self.scales[1]])
+            .fold(0.0, |size: f64, x| size.max(x.abs()));
+        reach(self.threshold, size).powi(2)
     }
 }
 
@@ -214,12 +219,12 @@ fn snap_turn(
     };
     // The edge nearest an attracting one, on a fifth of the threshold
     // widened as `attract_segment` screens.
-    let reach = p.threshold * 0.2;
+    let screen = p.threshold * 0.2;
     let near = (edges.iter())
         .filter_map(|e| {
             Some((
                 e,
-                nearest_attracted(*e, true, reach * reach, att, p.scales)?,
+                nearest_attracted(*e, true, screen * screen, att, p.scales)?,
             ))
         })
         .min_by(|a, b| a.1.0.total_cmp(&b.1.0))
@@ -230,7 +235,7 @@ fn snap_turn(
             .filter(|d| !d.is_nan())
             .min_by(|a, b| a.abs().total_cmp(&b.abs()))
     };
-    let close = |d: &f64| d.abs() < p.angle;
+    let close = |d: &f64| d.abs() <= reach(p.angle, 1.0);
     match near.filter(close).or_else(|| axis().filter(close)) {
         Some(d) => about(asked, d, 1.0),
         None => asked,
@@ -345,13 +350,19 @@ pub(crate) fn snap_group(
 // ---------------------------------------------------------------------------
 
 fn snap_point(v: Pt, att: &Attractors, p: &Params) -> Pt {
-    let t2 = p.threshold * p.threshold;
+    let t2 = p.reach2(&[v]);
     let (best, d2) = closest_point(v, &att.points, p.scales);
-    if d2 < t2 {
+    if within(d2, t2) {
         return best;
     }
     let (best, d2) = closest_on_segments(v, &att.segments, p.scales);
-    if d2 < t2 { best } else { v }
+    if within(d2, t2) { best } else { v }
+}
+
+/// Whether what is a squared distance of `d2` away is attracted, `t2` the
+/// square of the farthest that is (INTERACTION-2.5): exactly at it, it is.
+fn within(d2: f64, t2: f64) -> bool {
+    d2.is_finite() && d2 <= t2
 }
 
 fn scaled_dist2(a: Pt, b: Pt, s: Pt) -> f64 {
@@ -508,7 +519,7 @@ fn vertex_sub(
     att: &Attractors,
     p: &Params,
 ) -> (Vec<Pt>, Vec<bool>) {
-    let t2 = p.threshold * p.threshold;
+    let t2 = p.reach2(verts);
     let s = p.scales;
     let n = verts.len();
     let mut out = verts.to_vec();
@@ -518,13 +529,13 @@ fn vertex_sub(
             continue;
         }
         let (q, d2) = closest_point(v, &att.points, s);
-        if d2 < t2 {
+        if within(d2, t2) {
             out[i] = q;
             used[i] = true;
             continue;
         }
         let (q, d2) = closest_on_segments(v, &att.segments, s);
-        if d2 < t2 {
+        if within(d2, t2) {
             out[i] = q;
             used[i] = true;
         }
@@ -554,7 +565,7 @@ fn vertex_sub(
             let Some(cp) = nearest_on_segment(a, &[p1, p2], s) else {
                 continue;
             };
-            let d2 = dist2(cp, a);
+            let d2 = scaled_dist2(cp, a, s);
             if d2.partial_cmp(&closest) != Some(std::cmp::Ordering::Less) {
                 continue;
             }
@@ -576,9 +587,9 @@ fn vertex_sub(
                     }
                     let m = [fixed[0] + disp[0] * ratio, fixed[1] + disp[1] * ratio];
                     let (cand, d2) = if o == v1 {
-                        ([m, p2], dist2(p1, m))
+                        ([m, p2], scaled_dist2(p1, m, s))
                     } else {
-                        ([p1, m], dist2(p2, m))
+                        ([p1, m], scaled_dist2(p2, m, s))
                     };
                     if d2 < closest {
                         closest = d2;
@@ -587,7 +598,7 @@ fn vertex_sub(
                 }
             }
         }
-        if closest < t2 {
+        if within(closest, t2) {
             found.push(EdgeSnap {
                 v1,
                 v2,
@@ -632,12 +643,13 @@ fn constrain_edges(
     if closed {
         edges.push([verts[n - 1], verts[0]]);
     }
-    let t2 = p.threshold * p.threshold;
+    let t2 = p.reach2(verts);
     // (edge, squared deviation, constrained edge)
     let mut moved: Vec<(usize, f64, [Pt; 2])> = Vec::new();
     for (k, e) in edges.iter().enumerate() {
         if let Some(c) = attract_segment(*e, allow_rotation, t2, att, p.scales) {
-            moved.push((k, dist2(e[0], c[0]) + dist2(e[1], c[1]), c));
+            let off = scaled_dist2(e[0], c[0], p.scales) + scaled_dist2(e[1], c[1], p.scales);
+            moved.push((k, off, c));
         }
     }
     if moved.is_empty() {
@@ -691,7 +703,7 @@ fn attract_segment(
     s: Pt,
 ) -> Option<[Pt; 2]> {
     nearest_attracted(seg, allow_rotation, t2, att, s)
-        .filter(|&(d2, _)| d2 < t2)
+        .filter(|&(d2, _)| within(d2, t2))
         .map(|(_, c)| c)
 }
 
@@ -718,7 +730,9 @@ fn nearest_attracted(
     best.map(|c| (min, c))
 }
 
-/// `findAttractedSegmentPoints`.
+/// `findAttractedSegmentPoints`, but with how far off measured by the axis
+/// scales, as every distance the threshold judges is (INTERACTION-2.5,
+/// #5695).
 fn attracted_points(
     p1: Pt,
     p2: Pt,
@@ -739,8 +753,8 @@ fn attracted_points(
     }
     let (orig, new) = (dist2(p1, p2), dist2(n1, n2));
     if (orig - new).abs() < EPS2 {
-        let d2 = dist2(n1, p1) + dist2(n2, p2);
-        return (d2 < t2).then_some((d2, [n1, n2]));
+        let d2 = scaled_dist2(n1, p1, s) + scaled_dist2(n2, p2, s);
+        return within(d2, t2).then_some((d2, [n1, n2]));
     }
     if new > orig {
         return None;
@@ -754,8 +768,8 @@ fn attracted_points(
     let x1 = [n2[0] + (n1[0] - n2[0]) * e1, n2[1] + (n1[1] - n2[1]) * e1];
     let x2 = [n1[0] + (n2[0] - n1[0]) * e2, n1[1] + (n2[1] - n1[1]) * e2];
     onto_line(x1, x2, EPS2, target, s, false)?;
-    let d2 = dist2(x1, p1) + dist2(x2, p2);
-    (d2 < t2).then_some((d2, [x1, x2]))
+    let d2 = scaled_dist2(x1, p1, s) + scaled_dist2(x2, p2, s);
+    within(d2, t2).then_some((d2, [x1, x2]))
 }
 
 /// `findAttractedSegmentPointsSub`: both points' projections onto the
@@ -770,11 +784,11 @@ fn onto_line(
     not_one_sided: bool,
 ) -> Option<(Pt, Pt)> {
     let n1 = nearest_on_line(p1, target, s)?;
-    if dist2(n1, p1).partial_cmp(&t2) != Some(std::cmp::Ordering::Less) {
+    if !within(scaled_dist2(n1, p1, s), t2) {
         return None;
     }
     let n2 = nearest_on_line(p2, target, s)?;
-    if dist2(n2, p2).partial_cmp(&t2) != Some(std::cmp::Ordering::Less) {
+    if !within(scaled_dist2(n2, p2, s), t2) {
         return None;
     }
     if not_one_sided {
@@ -944,9 +958,27 @@ mod tests {
         assert_eq!(w[0], vec![(PointIdx::new(0), [10.0, 10.0])]);
     }
 
+    /// With `relativeToGraphScales` a segment is attracted to a point beside
+    /// its middle, and to a shorter one, by a fraction of the graph, as it
+    /// is to a longer one (INTERACTION-2.5, #5695).
+    #[test]
+    fn an_edge_is_measured_by_the_graph_scales() {
+        let p = Params::new(0.125, 0.0, true, [-4.0, 4.0, -8.0, 8.0]);
+        let point: (Shape, &[Pt]) = (Shape::Point, &[[0.0, 0.0]]);
+        let shorter: (Shape, &[Pt]) = (Shape::Open, &[[-0.5, 0.0], [0.5, 0.0]]);
+        let longer: (Shape, &[Pt]) = (Shape::Open, &[[-3.5, 0.0], [3.5, 0.0]]);
+        for other in [point, shorter, longer] {
+            for (y, want) in [(1.25, 0.0), (2.25, 2.25)] {
+                let mut t = [[-2.0, y], [2.0, y]];
+                snap(Shape::Open, false, &mut t, None, &group(&[other]), &p);
+                close(&t, &[[-2.0, want], [2.0, want]]);
+            }
+        }
+    }
+
     #[test]
     fn relative_threshold_uses_graph_scales() {
-        let p = Params::new(f64::NAN, 0.1, true, [-10.0, 10.0, -10.0, 10.0]);
+        let p = Params::new(0.02, 0.1, true, [-10.0, 10.0, -10.0, 10.0]);
         assert_eq!(
             p,
             Params {
@@ -955,9 +987,11 @@ mod tests {
                 scales: [20.0, 20.0]
             }
         );
-        assert_eq!(
-            Params::new(f64::NAN, 0.1, false, [f64::NAN; 4]).threshold,
-            0.5
+        // A blank threshold stays blank (INTERACTION-2.5).
+        assert!(
+            Params::new(f64::NAN, 0.1, true, [f64::NAN; 4])
+                .threshold
+                .is_nan()
         );
         assert_eq!(
             Params::new(0.3, 0.1, true, [f64::NAN; 4]),

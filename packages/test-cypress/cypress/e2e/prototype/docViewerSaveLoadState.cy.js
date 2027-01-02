@@ -23,16 +23,16 @@ describe(
             cy.window().then((win) => {
                 win.addEventListener("message", (e) => {
                     if (e.data.subject === "SPLICE.getState") {
-                        if (savedState !== null) {
-                            win.postMessage(
-                                {
-                                    subject: "SPLICE.getState.response",
-                                    message_id: e.data.message_id,
-                                    state: savedState,
-                                },
-                                "*",
-                            );
-                        }
+                        // `null` when nothing is saved: the viewer reports
+                        // nothing until it is answered.
+                        win.postMessage(
+                            {
+                                subject: "SPLICE.getState.response",
+                                message_id: e.data.message_id,
+                                state: savedState,
+                            },
+                            "*",
+                        );
                     } else if (
                         e.data.subject === "SPLICE.reportScoreAndState"
                     ) {
