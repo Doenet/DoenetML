@@ -629,11 +629,6 @@ impl Dast {
         }));
     }
 
-    /// Whether [`Dast::append_case_lists`] writes any.
-    pub(crate) fn has_case_lists_to_write(&self) -> bool {
-        self.case_list_reads().is_some() || !self.whole_cases().is_empty()
-    }
-
     /// The conditionals read whole as lists ([`WholeCases`]), those in a
     /// case of one before it, each with the references that read it and what
     /// its cases hold.

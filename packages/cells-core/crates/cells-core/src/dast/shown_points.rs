@@ -20,11 +20,6 @@ pub(super) struct ShownPoint {
 const HOLDERS: &[&str] = &["document", "setup", "graph", "section", "problem", "p"];
 
 impl Dast {
-    /// Whether the document has one.
-    pub(crate) fn has_shown_points(&self) -> bool {
-        !self.shown_points().is_empty()
-    }
-
     /// The references written so.
     pub(super) fn shown_points(&self) -> Vec<ShownPoint> {
         let mut out = Vec::new();

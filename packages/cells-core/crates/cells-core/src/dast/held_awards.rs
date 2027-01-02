@@ -39,11 +39,6 @@ pub(super) struct Beside {
 type Lifted = (NodeId, Vec<Child>);
 
 impl Dast {
-    /// Whether some composite in an answer holds awards to write as its own.
-    pub(crate) fn has_held_awards(&self) -> bool {
-        !self.held_awards().is_empty()
-    }
-
     pub(super) fn held_awards(&self) -> Vec<Lifted> {
         let mut out = Vec::new();
         for n in NodeId::below(self.len()) {

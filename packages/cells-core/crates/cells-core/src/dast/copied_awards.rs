@@ -28,10 +28,6 @@ pub(super) struct CopiedAward {
 }
 
 impl Dast {
-    pub(crate) fn has_copied_awards(&self) -> bool {
-        !self.copied_awards().is_empty()
-    }
-
     pub(super) fn copied_awards(&self) -> Vec<CopiedAward> {
         let copies: Vec<(NodeId, AttrId)> = (self.elements())
             .filter(|&n| self.str(n) == "award")

@@ -135,11 +135,6 @@ impl Dast {
             .map(|&(_, r)| r)
     }
 
-    /// Whether some choice input holds a repeat to write out.
-    pub(crate) fn has_choice_repeats(&self) -> bool {
-        !self.choice_repeats().is_empty()
-    }
-
     /// Each element that holds repeats to write out ([`items_of`]), with its
     /// children.
     fn choice_repeats(&self) -> Vec<(NodeId, Vec<Kid>)> {

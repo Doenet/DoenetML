@@ -47,10 +47,6 @@ const MOST_OF_SEVERAL: usize = crate::components::inputs::choice_input::MAX_LIVE
 const NAME: &str = "_liveChoices";
 
 impl Dast {
-    pub(crate) fn has_live_choices(&self) -> bool {
-        !self.live_choices().is_empty()
-    }
-
     pub(super) fn live_choices(&self) -> Vec<LiveChoices> {
         let mut out = Vec::new();
         for input in self.elements().filter(|&n| self.str(n) == "choiceInput") {

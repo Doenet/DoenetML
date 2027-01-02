@@ -91,10 +91,6 @@ pub(super) struct AnswerWords {
 }
 
 impl Dast {
-    pub(crate) fn has_answer_lists(&self) -> bool {
-        !self.answer_lists().is_empty() || !self.answers_of_words().is_empty()
-    }
-
     /// Each answer or award whose content is such a collection or group.
     pub(super) fn answer_lists(&self) -> Vec<AnswerList> {
         let mut out = Vec::new();

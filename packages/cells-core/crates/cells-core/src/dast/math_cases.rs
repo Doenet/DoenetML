@@ -76,11 +76,6 @@ pub(crate) const READS: [&str; 5] = [
 ];
 
 impl Dast {
-    /// Whether [`Dast::write_choice_repeats`] writes a math with cases again.
-    pub(crate) fn has_math_cases(&self) -> bool {
-        !self.math_cases().is_empty()
-    }
-
     /// The maths with conditionals among what they hold, each with how it
     /// is written; not one that is a conditional alone whose cases are each
     /// one math as they are.

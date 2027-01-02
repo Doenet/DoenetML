@@ -25,10 +25,6 @@ const SELECTIONS: [&str; 3] = ["selectFromSequence", "select", "selectRandomNumb
 const MOST: usize = 50;
 
 impl Dast {
-    pub(crate) fn has_indexed_options(&self) -> bool {
-        !self.indexed_options().is_empty()
-    }
-
     pub(super) fn indexed_options(&self) -> Vec<IndexedOption> {
         let mut out = Vec::new();
         for parent in self.elements().filter(|&n| self.str(n) == "select") {

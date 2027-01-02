@@ -301,6 +301,28 @@ fn a_rebuild_keeps_the_boxes_and_adds_nothing() {
     assert_eq!(doc.diagnostics(), &before[..]);
 }
 
+/// The list alone, which an editor shows, is a load's in every way (ADR
+/// 0013): what can never work is an error in both (VALUES-1.4).
+#[test]
+fn the_list_alone_is_the_one_a_load_has() {
+    let mix = r#"<setup><point name="P" xs="1 2"/></setup><math>$P.xs + 1</math>"#;
+    for src in [
+        mix,
+        r#"<textInput name="t"/><answer><mathInput/><award>$t</award></answer>"#,
+        r#"<choiceInput name="c"><choice><math>(1,2)</math></choice><choice>cat</choice></choiceInput><point extend="$c.selectedValue"/>"#,
+        r#"<div name="q">Q<point>(1,2)<label>$c[1]</label></point></div><collect name="c" from="$w" componentType="div"/><section name="w"><div>$q</div></section>"#,
+        r#"<number name="n">0</number><graph fixed><point name="P" styleNumber="$n"/></graph>"#,
+        r#"<boolean name="b">false</boolean><section name="s" weight="3" aggregateScores="$b"><answer>x</answer></section>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(!doc.diagnostics().is_empty(), "{src}: nothing to compare");
+        assert_eq!(diagnose_src(src), doc.diagnostics(), "{src}");
+    }
+    let list = diagnose_src(mix);
+    let told = list.iter().find(|d| d.code == "doenet-w0203").unwrap();
+    assert_eq!(told.kind, DiagnosticKind::Error);
+}
+
 /// Every golden document and fixture: `diagnose` is the same list however
 /// many times it runs, and what each load at any seed reports, before and
 /// after its counts move, is within it.

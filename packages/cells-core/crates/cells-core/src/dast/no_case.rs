@@ -35,12 +35,6 @@ fn empty_value(tag: &str) -> Option<&'static str> {
 }
 
 impl Dast {
-    /// Whether [`Dast::write_choice_repeats`] writes a conditional with an
-    /// `<else>` that keeps an entry.
-    pub(crate) fn has_no_cases(&self) -> bool {
-        !self.no_cases().is_empty()
-    }
-
     /// The conditionals that keep an entry while they show no case.
     pub(super) fn no_cases(&self) -> Vec<NoCase> {
         let found: Vec<NoCase> = NodeId::below(self.len())

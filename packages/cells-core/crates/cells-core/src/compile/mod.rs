@@ -252,33 +252,6 @@ impl Default for HostSettings {
 /// kept, and the document compiled again without it, so that whatever reads
 /// it, a copy or the view, reads none.
 pub(crate) fn compile(
-    mut dast: Dast,
-    check_cycles: bool,
-    classify: bool,
-    prune: bool,
-    fold: bool,
-    share: bool,
-    host: HostSettings,
-) -> Result<CompileOutput> {
-    // Each round but the last takes out an attribute at least.
-    loop {
-        let host = host.clone();
-        match compile_once(dast, check_cycles, classify, prune, fold, share, host)? {
-            Round::Done(output) => return Ok(output),
-            Round::Again(without) => dast = *without,
-        }
-    }
-}
-
-/// What one round of [`compile`] gives.
-enum Round {
-    Done(CompileOutput),
-    /// The source without the attributes that hold a type mix, to be
-    /// compiled again.
-    Again(Box<Dast>),
-}
-
-fn compile_once(
     dast: Dast,
     check_cycles: bool,
     classify: bool,
@@ -286,109 +259,20 @@ fn compile_once(
     fold: bool,
     share: bool,
     host: HostSettings,
-) -> Result<Round> {
-    // What every stage reads of a reference, its first part, exists.
-    dast.check_references()?;
-    let mut list = {
-        let _s = crate::trace::span("lint");
-        stages::lint::lint(&dast)
+) -> Result<CompileOutput> {
+    let switches = Switches {
+        check_cycles,
+        classify,
+        prune,
+        fold,
+        share,
     };
-    // Styles are settled from the source alone, before anything is
-    // planned (ADR 0084).
-    let styles = settle_styles(&dast, &mut list);
-    let styles = Arc::new(styles);
-    let mut dast = dast;
-    if let Some(made) = dast.with_shown_items() {
-        dast = made;
-    }
-    dast.write_grouped_labels();
-    dast.write_choice_repeats();
-    dast.write_answer_values();
-    dast.write_matrix_input_children();
-    dast.write_fraction_input_extends();
-    dast.write_curve_functions();
-    dast.write_point_lists();
-    dast.write_drawn_responses();
-    dast.write_joined_refs();
-    dast.write_list_actions();
-    write_named_refs(&mut dast);
-    dast.append_case_lists();
-    let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
-        plans.prune = prune;
-        plans.fold = fold;
-        let _s = crate::trace::span("check");
-        let found = stages::check::check(CompiledRef { dast, plans }, check_cycles)?;
-        plans.structural_depth = found.structural_depth;
-        let mut picks: Vec<Vec<(ElemId, PickCount)>> = vec![Vec::new(); plans.templates.len()];
-        for (cid, weights) in found.weights {
-            // Known a pass after what they read is, as a count is.
-            plans.structural_depth += u32::from(weights.iter().any(|w| w.is_nan()));
-            plans.choices[cid.index()].weights = weights;
-        }
-        for &(cid, n) in &found.picks {
-            let (t, e) = plans.choices[cid.index()].at;
-            picks[t.index()].push((e, n));
-            // Its count is known a pass after what it reads is.
-            plans.structural_depth += u32::from(n.varies);
-        }
-        let prune = plans.prune;
-        for ((tpl, mut attrs), picks) in plans.templates.iter_mut().zip(found.attrs).zip(picks) {
-            if !classify {
-                for a in &mut attrs {
-                    *a |= PortAttrs::WRITABLE;
-                }
-            }
-            // A pruned build gives a port that is neither live nor
-            // writable no slot (ADR 0123); an unpruned one keeps them all.
-            let kept = if prune {
-                Kept::lay_out(&attrs, &tpl.sealed, |e, pi| {
-                    let plan = tpl.plan(ElemId::from_index(e));
-                    Kept::is_own_value(plan.props.get(pi))
-                })
-            } else {
-                Kept::default()
-            };
-            tpl.checked = Checked { attrs, picks, kept };
-        }
-        Ok((found.warnings, found.written_maths))
-    })?;
-    plans.styles = styles.clone();
-    let (warnings, written_maths) = warnings;
-    style_zero_warnings(&plans, &mut list);
-    // The check's warnings are the document's: no build finds one the
-    // check did not (ADR 0014). With them, the lint findings,
-    // the boxes' errors and the planners' warnings, which the loop added.
-    let _s = crate::trace::span("diagnostics");
-    extend_with_checks(&mut list, warnings);
-    if dast.take_out_mixed(&list) {
-        return Ok(Round::Again(Box::new(dast)));
-    }
-    // What is told at an attribute taken out is told once.
-    let mut told: Vec<&Diagnostic> = Vec::new();
-    list.retain(|d| match dast.mixed().iter().find(|m| *m == d) {
-        Some(m) if told.contains(&m) => false,
-        Some(m) => {
-            told.push(m);
-            true
-        }
-        None => true,
-    });
-    missing_without_case(&dast, &plans, &mut list);
-    made_from_what_is_typed(&dast, &mut list);
-    blanks_written_to_are_infos(&dast, &mut list, &written_maths);
-    collects_of_themselves(&dast, &mut list);
-    tell_at_originals(&dast, &mut list);
-    inputs_read::report(&dast, &mut list);
-    cycles_at_references(&dast, &mut list);
-    loops_through_errors::settle(&dast, &mut list);
-    misplaced_beside_no_error(&mut list);
-    refused_whatever_its_value(&mut list);
-    quote_references(&dast, &mut list);
-    name_case::suggest_names(&dast, &mut list);
-    say_what_is_refused(&dast, &mut list);
-    one_position_info_at_a_place(&dast, &mut list);
-    never_working_is_an_error(&mut list);
-    crate::diagnostics::sort(&mut list);
+    let (list, made) = compile_listing(dast, switches, host);
+    let Made {
+        dast,
+        plans,
+        styles,
+    } = made?;
     // What a reference site causes is the site's, not the document's.
     let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
     let list: Vec<Diagnostic> = list
@@ -403,7 +287,7 @@ fn compile_once(
             None => Some(d),
         })
         .collect();
-    Ok(Round::Done(CompileOutput {
+    Ok(CompileOutput {
         compiled: Arc::new(Compiled {
             dast,
             plans,
@@ -414,7 +298,173 @@ fn compile_once(
                 .collect(),
             styles,
         }),
-    }))
+    })
+}
+
+/// What a test may turn off in a [`compile`]; a load has them all on.
+#[derive(Clone, Copy)]
+struct Switches {
+    check_cycles: bool,
+    classify: bool,
+    prune: bool,
+    fold: bool,
+    share: bool,
+}
+
+/// What a compile makes beside its diagnostics.
+struct Made {
+    /// The source as it was compiled.
+    dast: Dast,
+    plans: Plans,
+    styles: Arc<crate::style::StyleTables>,
+}
+
+/// The one way from a source to its diagnostics, for a load ([`compile`])
+/// and for the list alone ([`diagnose`], ADR 0013): every diagnostic, in
+/// order, with what was made, or the failure that no element could carry,
+/// which the list holds too.
+fn compile_listing(
+    mut dast: Dast,
+    switches: Switches,
+    host: HostSettings,
+) -> (Vec<Diagnostic>, Result<Made>) {
+    // What every stage reads of a reference, its first part, exists.
+    if let Err(error) = dast.check_references() {
+        return (vec![Diagnostic::error(None, &error)], Err(error));
+    }
+    // Each round but the last takes out an attribute at least.
+    let (mut list, styles, made) = loop {
+        let mut list = {
+            let _s = crate::trace::span("lint");
+            stages::lint::lint(&dast)
+        };
+        // Styles are settled from the source alone, before anything is
+        // planned (ADR 0084).
+        let styles = Arc::new(settle_styles(&dast, &mut list));
+        write_as_compiled(&mut dast);
+        let made = plan_and_check(
+            &dast,
+            &mut list,
+            switches.share,
+            host.clone(),
+            |dast, plans| check_and_lay_out(dast, plans, switches),
+        );
+        let (mut plans, (warnings, written_maths)) = match made {
+            Ok(made) => made,
+            Err(error) => break (list, styles, Err(error)),
+        };
+        plans.styles = styles.clone();
+        style_zero_warnings(&plans, &mut list);
+        // The check's warnings are the document's: no build finds one the
+        // check did not (ADR 0014). With them, the lint findings,
+        // the boxes' errors and the planners' warnings, which the loop added.
+        extend_with_checks(&mut list, warnings);
+        if !dast.take_out_mixed(&list) {
+            break (list, styles, Ok((plans, written_maths)));
+        }
+    };
+    let _s = crate::trace::span("diagnostics");
+    // What is told at an attribute taken out is told once.
+    let mut told: Vec<&Diagnostic> = Vec::new();
+    list.retain(|d| match dast.mixed().iter().find(|m| *m == d) {
+        Some(m) if told.contains(&m) => false,
+        Some(m) => {
+            told.push(m);
+            true
+        }
+        None => true,
+    });
+    if let Ok((plans, written_maths)) = &made {
+        missing_without_case(&dast, plans, &mut list);
+        made_from_what_is_typed(&dast, &mut list);
+        blanks_written_to_are_infos(&dast, &mut list, written_maths);
+    }
+    collects_of_themselves(&dast, &mut list);
+    tell_at_originals(&dast, &mut list);
+    inputs_read::report(&dast, &mut list);
+    cycles_at_references(&dast, &mut list);
+    loops_through_errors::settle(&dast, &mut list);
+    misplaced_beside_no_error(&mut list);
+    refused_whatever_its_value(&mut list);
+    quote_references(&dast, &mut list);
+    name_case::suggest_names(&dast, &mut list);
+    say_what_is_refused(&dast, &mut list);
+    one_position_info_at_a_place(&dast, &mut list);
+    never_working_is_an_error(&mut list);
+    crate::diagnostics::sort(&mut list);
+    let made = made.map(|(plans, _)| Made {
+        dast,
+        plans,
+        styles,
+    });
+    (list, made)
+}
+
+/// Writes in the source what the compile reads otherwise than as the author
+/// wrote it.
+fn write_as_compiled(dast: &mut Dast) {
+    if let Some(made) = dast.with_shown_items() {
+        *dast = made;
+    }
+    dast.write_grouped_labels();
+    dast.write_choice_repeats();
+    dast.write_answer_values();
+    dast.write_matrix_input_children();
+    dast.write_fraction_input_extends();
+    dast.write_curve_functions();
+    dast.write_point_lists();
+    dast.write_drawn_responses();
+    dast.write_joined_refs();
+    dast.write_list_actions();
+    write_named_refs(dast);
+    dast.append_case_lists();
+}
+
+/// Checks `plans`, and lays out what the check found in them: what each
+/// template's ports are, its choices' weights and how many each picks. The
+/// check's warnings, and the maths a reader may write to.
+fn check_and_lay_out(
+    dast: &Dast,
+    plans: &mut Plans,
+    switches: Switches,
+) -> std::result::Result<(Vec<Diagnostic>, HashSet<NodeId>), Failure> {
+    plans.prune = switches.prune;
+    plans.fold = switches.fold;
+    let _s = crate::trace::span("check");
+    let found = stages::check::check(CompiledRef { dast, plans }, switches.check_cycles)?;
+    plans.structural_depth = found.structural_depth;
+    let mut picks: Vec<Vec<(ElemId, PickCount)>> = vec![Vec::new(); plans.templates.len()];
+    for (cid, weights) in found.weights {
+        // Known a pass after what they read is, as a count is.
+        plans.structural_depth += u32::from(weights.iter().any(|w| w.is_nan()));
+        plans.choices[cid.index()].weights = weights;
+    }
+    for &(cid, n) in &found.picks {
+        let (t, e) = plans.choices[cid.index()].at;
+        picks[t.index()].push((e, n));
+        // Its count is known a pass after what it reads is.
+        plans.structural_depth += u32::from(n.varies);
+    }
+    let prune = plans.prune;
+    for ((tpl, mut attrs), picks) in plans.templates.iter_mut().zip(found.attrs).zip(picks) {
+        if !switches.classify {
+            for a in &mut attrs {
+                *a |= PortAttrs::WRITABLE;
+            }
+        }
+        // A pruned build gives a port that is neither live nor
+        // writable no slot (ADR 0123); an unpruned one keeps them all.
+        let kept = if prune {
+            Kept::lay_out(&attrs, &tpl.sealed, |e, pi| {
+                let plan = tpl.plan(ElemId::from_index(e));
+                Kept::is_own_value(plan.props.get(pi))
+            })
+        } else {
+            Kept::default()
+        };
+        tpl.checked = Checked { attrs, picks, kept };
+    }
+    Ok((found.warnings, found.written_maths))
 }
 
 /// What can never work, whatever the values, is an error at load
@@ -1451,89 +1501,14 @@ fn write_named_refs(dast: &mut Dast) {
 /// Every diagnostic of the document, from the DAST alone: the same list a
 /// load reports, at any seed, count or state.
 pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
-    if let Err(error) = dast.check_references() {
-        return vec![Diagnostic::error(None, &error)];
-    }
-    let mut list = stages::lint::lint(dast);
-    settle_styles(dast, &mut list);
-    // As a load compiles it.
-    let shown = dast.with_shown_items();
-    let dast = shown.as_ref().unwrap_or(dast);
-    let made = (!dast.grouped_labels().is_empty()
-        || dast.has_choice_repeats()
-        || dast.has_held_awards()
-        || dast.has_copied_awards()
-        || dast.has_copied_answers()
-        || dast.has_indexed_options()
-        || dast.has_math_cases()
-        || dast.has_no_cases()
-        || dast.has_shown_points()
-        || dast.has_answer_values()
-        || dast.has_answer_lists()
-        || dast.has_live_choices()
-        || !dast.answer_runs().is_empty()
-        || !dast.award_strays().is_empty()
-        || !dast.cases_of_conditions().is_empty()
-        || !dast.held_inputs().is_empty()
-        || dast.has_case_lists_to_write()
-        || !dast.matrix_input_children().is_empty()
-        || !dast.fraction_input_extends().is_empty()
-        || !dast.curve_functions().is_empty()
-        || !dast.mixed_points().is_empty()
-        || !dast.drawn_responses().is_empty()
-        || !dast.joined_refs().is_empty()
-        || !dast.list_actions().is_empty()
-        || ["shortDescription", "label"]
-            .iter()
-            .any(|tag| !stages::outline::description_refs(dast, tag).is_empty()))
-    .then(|| {
-        let mut made = dast.clone();
-        made.write_grouped_labels();
-        made.write_choice_repeats();
-        made.write_answer_values();
-        made.write_matrix_input_children();
-        made.write_fraction_input_extends();
-        made.write_curve_functions();
-        made.write_point_lists();
-        made.write_drawn_responses();
-        made.write_joined_refs();
-        made.write_list_actions();
-        write_named_refs(&mut made);
-        made.append_case_lists();
-        made
-    });
-    let dast = made.as_ref().unwrap_or(dast);
-    // The build is not wanted, but its warnings are, with the planners'.
-    // A failure with no element to box is in the list already.
-    if let Ok((_, (warnings, written_maths))) = plan_and_check(
-        dast,
-        &mut list,
-        true,
-        HostSettings::default(),
-        |dast, plans| {
-            stages::check::check(CompiledRef { dast, plans }, true).map(|found| {
-                let mut warnings = found.warnings;
-                missing_without_case(dast, plans, &mut warnings);
-                made_from_what_is_typed(dast, &mut warnings);
-                (warnings, found.written_maths)
-            })
-        },
-    ) {
-        extend_with_checks(&mut list, warnings);
-        blanks_written_to_are_infos(dast, &mut list, &written_maths);
-    }
-    tell_at_originals(dast, &mut list);
-    inputs_read::report(dast, &mut list);
-    cycles_at_references(dast, &mut list);
-    loops_through_errors::settle(dast, &mut list);
-    misplaced_beside_no_error(&mut list);
-    refused_whatever_its_value(&mut list);
-    quote_references(dast, &mut list);
-    name_case::suggest_names(dast, &mut list);
-    say_what_is_refused(dast, &mut list);
-    one_position_info_at_a_place(dast, &mut list);
-    crate::diagnostics::sort(&mut list);
-    list
+    let as_a_load = Switches {
+        check_cycles: true,
+        classify: true,
+        prune: true,
+        fold: true,
+        share: true,
+    };
+    compile_listing(dast.clone(), as_a_load, HostSettings::default()).0
 }
 
 /// An attribute an extend can't write is refused whatever its value, so a

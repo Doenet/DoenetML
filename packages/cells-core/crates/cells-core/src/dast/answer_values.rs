@@ -7,11 +7,6 @@ use crate::components::ComponentType;
 use crate::fx::HashSet;
 
 impl Dast {
-    /// Whether [`Dast::write_answer_values`] writes a reference again.
-    pub(crate) fn has_answer_values(&self) -> bool {
-        !self.answer_values().is_empty()
-    }
-
     /// Writes each reference to an answer that a value is made from
     /// (`<math extend="$a"/>`) as one to its response, in place. The
     /// version hash stays the document's.

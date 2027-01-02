@@ -59,10 +59,6 @@ impl Dast {
         })
     }
 
-    pub(crate) fn has_copied_answers(&self) -> bool {
-        !self.copied_answers().is_empty()
-    }
-
     pub(super) fn copied_answers(&self) -> Vec<CopiedAnswer> {
         let copies: Vec<NodeId> = (self.elements())
             .filter(|&n| self.is_answer_copied_apart(n) && self.extend_attr_count(n) == 1)
