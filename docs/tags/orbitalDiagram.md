@@ -185,11 +185,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "symbol=\"$ti\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "symbol=\"$ti\""'
 ```
 
 ### orbitalDiagram.compare: two diagrams are equal when their rows, labels and boxes are

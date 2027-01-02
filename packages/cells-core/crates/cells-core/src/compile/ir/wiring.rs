@@ -292,6 +292,8 @@ pub(crate) struct ElemWiring {
     capped: Vec<Capped>,
     /// Whether only the run knows the list's live length.
     varies: bool,
+    /// The port that reads its count as written (`ElemPlan::count_read`).
+    pub(in crate::compile) count_read: Option<Port>,
 }
 
 /// A plan's value that can be absent: what a table's flags that hold the
@@ -378,6 +380,7 @@ impl ElemWiring {
             draw_on: None,
             capped: Vec::new(),
             varies: false,
+            count_read: None,
         }
     }
 

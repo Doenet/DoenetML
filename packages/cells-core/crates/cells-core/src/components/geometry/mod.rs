@@ -10,6 +10,18 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::error::Result;
 
+/// Whether reference `p` names a `<math>` or a `<coords>` whose content is
+/// one number: as a point, one coordinate (#2989).
+fn names_one_number(ctx: &PlanCtx<'_, '_>, p: RefId) -> bool {
+    ctx.ref_kind(p) == Some(ValueKind::Math)
+        && match ctx.ref_elem_type(p) {
+            Some(ty) if ty.tag() == "coords" => true,
+            Some(ty) => ty.tag() == "math" && !ctx.names_live_math(p),
+            None => false,
+        }
+        && ctx.ref_content_one_number(p, Numbers::Lowered)
+}
+
 /// An info at load where a position is read from what a reader enters,
 /// at attribute `attr`, or the element's content with none: while that
 /// isn't coordinates, the object isn't drawn (DIAGNOSTICS-2.9, #5180).
@@ -91,6 +103,53 @@ pub(crate) fn info_at_if_reader_clears(
     }
 }
 
+/// A warning at attribute `attr` where the points of one of `pairs` are
+/// written at one place, which leaves the side between them no direction,
+/// so the shape has no measure and isn't drawn (angle.degenerate,
+/// regularPolygon.degenerate).
+fn warn_if_one_place(ctx: &mut PlanCtx<'_, '_>, attr: &str, pairs: &[[&GivenPoint; 2]]) {
+    let same = |[p, q]: &[&GivenPoint; 2]| matches!((p.literal(), q.literal()), (Some(p), Some(q)) if p == q);
+    if !pairs.iter().any(same) {
+        return;
+    }
+    let tag = ctx.component_type().tag();
+    let message = match tag {
+        "angle" => {
+            "A point on a side of this `<angle>` is the same point as its vertex, so the angle has no measure and is not drawn."
+        }
+        _ => {
+            "The two vertices this `<regularPolygon>` is given are the same point, so they do not make a polygon."
+        }
+    };
+    let args = [("componentType", tag.to_string())];
+    ctx.warn_at_attribute(attr, "cells-shape-points-coincide", message, &args);
+}
+
+/// The blank point that attribute `name` gives where a number is written
+/// for it (`center="3"`), a point of one coordinate: an error at the
+/// attribute, and the shape is made, not drawn (#4070). None for any other.
+fn number_for_a_point(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &'static str,
+    given: &Option<PointAttr>,
+) -> Option<GivenPoint> {
+    use crate::Error;
+    let Some(PointAttr::OtherDims(coords, Error::BadMath { text, .. })) = given else {
+        return None;
+    };
+    if coords.len() != 1 || text.trim().parse::<f64>().is_err() {
+        return None;
+    }
+    let error = Error::BadMath {
+        text: text.clone(),
+        reason: crate::error::NO_POINT.into(),
+    };
+    ctx.error_not_boxing(&error.at_attr(name));
+    // The blank, which shows as one (ADR 0046).
+    let blank = || Source::constant(crate::program::MISSING);
+    Some(GivenPoint::Tuple([blank(), blank()]))
+}
+
 /// The point `given` for attribute `name` of a shape drawn in the plane:
 /// one of three coordinates, written or named by a reference, loses its
 /// third, with a warning at the attribute (#2989, #4072).
@@ -161,21 +220,20 @@ fn list_points(
 /// dimension keeps each its own (`settle_spatial_point_lists`).
 fn warn_of_dropped_entries(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
     // An interval, written in the list or named whole, is no coordinates:
-    // the entry it gives is blank, a warning at the list as an array's is
-    // (VALUES-1.1, #4971, #4972).
-    let interval = pieces.iter().find_map(|p| match p {
-        ListPiece::Reference(p) | ListPiece::Element(p)
-            if ctx.ref_prop_name(*p).is_none()
-                && ctx.reference_type(*p).ok().flatten() == Some(ComponentType::Interval) =>
+    // the entry it gives is blank, a type mix at it (VALUES-1.4, #3311).
+    for piece in pieces {
+        if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+            && ctx.ref_prop_name(p).is_none()
+            && ctx.reference_type(p).ok().flatten() == Some(ComponentType::Interval)
         {
-            Some(*p)
+            let message = match ctx.text_written_at(p) {
+                Some(written) => format!(
+                    "{written} is an interval, which isn't coordinates, so it is a blank here"
+                ),
+                None => "an interval isn't coordinates, so it is a blank here".to_string(),
+            };
+            ctx.type_mix(Some(p), &message);
         }
-        _ => None,
-    });
-    if let Some(p) = interval {
-        let written = ctx.text_written_at(p).unwrap_or_default();
-        let own = ctx.component_type();
-        point::warn_not_coordinates(ctx, own, None, &written, "interval", None);
     }
     let three = pieces.iter().any(
         |p| matches!(p, ListPiece::Reference(p) | ListPiece::Element(p) if ctx.names_three(*p)),
@@ -317,13 +375,10 @@ pub(crate) mod attract_to {
 }
 
 /// A constraint's attribute read back as a prop where it is named in its
-/// point (`named_in_owner`): as written, else `default`, as its point
-/// reads it.
-fn read_back(source: Option<Source>, default: f64) -> Wire {
-    match source {
-        Some(s) => s.into(),
-        None => Wire::constant(default),
-    }
+/// point (`named_in_owner`): as written, else `default`; a change of it is
+/// kept, which its point reads (ATTRIBUTES-2.1, #5625).
+fn read_back(id: Attr, source: Option<Source>, default: f64) -> Wire {
+    Wire::attr(id, source).unwrap_or_else(|| Wire::given_by(id, default))
 }
 
 /// A threshold read back as [`read_back`] does, a negative one read as not
@@ -334,17 +389,12 @@ fn read_back_threshold(
     source: Option<Source>,
     default: f64,
 ) -> Wire {
-    match Wire::attr(id, source) {
-        Some(w) => {
-            let p = wiring.hidden_wire(w);
-            Source::computed_k(OpSpec::NonNegTo, p, default).into()
-        }
-        None => Wire::constant(default),
-    }
+    let p = wiring.hidden_wire(read_back(id, source, default));
+    Source::computed_k(OpSpec::NonNegTo, p, default).into()
 }
 
-/// What a setting of a drawing takes (#5234): a finite number, or one
-/// other than 0 (a spacing, `dx`).
+/// What a setting of a drawing takes (#5234): a finite number, one other
+/// than 0 (a spacing, `dx`), or one not below 0 (a count, `numPoints`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Takes {
     /// A finite number.
@@ -353,6 +403,8 @@ pub(crate) enum Takes {
     Extended,
     /// A number other than 0.
     NonZero,
+    /// A finite number, 0 or more.
+    NotNegative,
 }
 
 impl Takes {
@@ -362,6 +414,7 @@ impl Takes {
             Takes::Number => v.is_finite(),
             Takes::Extended => !v.is_nan(),
             Takes::NonZero => v.is_finite() && v != 0.0,
+            Takes::NotNegative => v.is_finite() && v >= 0.0,
         }
     }
 }
@@ -382,6 +435,7 @@ pub(crate) fn refuse_untaken(ctx: &mut PlanCtx<'_, '_>, name: &str, takes: Takes
         let (wants, wanted) = match takes {
             Takes::Number | Takes::Extended => ("a number", "number"),
             Takes::NonZero => ("a number other than 0", "nonZero"),
+            Takes::NotNegative => ("a number 0 or more", "notNegative"),
         };
         let message = format!(
             "`{name}` can't be `{}`, so it is ignored. It takes {wants}.",
@@ -427,6 +481,10 @@ pub(crate) fn setting(
     let x = match takes {
         Takes::Number | Takes::Extended => x,
         Takes::NonZero => wiring.hidden(Source::computed_k(OpSpec::ZeroTo, x, default)),
+        Takes::NotNegative => {
+            let finite = wiring.hidden(Source::computed_k(OpSpec::FiniteTo, x, default));
+            wiring.hidden(Source::computed_k(OpSpec::NonNegTo, finite, default))
+        }
     };
     Source::computed_k(OpSpec::FiniteTo, x, default).into()
 }
@@ -470,7 +528,9 @@ pub(crate) fn threshold_checks(
             ];
             let code = "cells-bad-attribute-value";
             match (node, literal) {
-                (Some(node), true) => ctx.error_at_attribute_of(node, name, code, &message, &args),
+                (Some(node), true) => {
+                    ctx.error_at_attribute_of(node, Some(name), code, &message, &args)
+                }
                 (Some(node), false) => {
                     ctx.warn_at_attribute_of(node, Some(name), code, &message, &args)
                 }
@@ -531,12 +591,12 @@ pub(crate) mod constrain_to_grid {
         let g = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::ConstrainToGrid);
         wiring.set_planned(Planned {
-            dx: super::read_back(g.dx, 1.0),
-            dy: super::read_back(g.dy, 1.0),
-            dz: super::read_back(g.dz, 1.0),
-            xOffset: super::read_back(g.xoffset, 0.0),
-            yOffset: super::read_back(g.yoffset, 0.0),
-            zOffset: super::read_back(g.zoffset, 0.0),
+            dx: super::read_back(attr::dx, g.dx, 1.0),
+            dy: super::read_back(attr::dy, g.dy, 1.0),
+            dz: super::read_back(attr::dz, g.dz, 1.0),
+            xOffset: super::read_back(attr::xoffset, g.xoffset, 0.0),
+            yOffset: super::read_back(attr::yoffset, g.yoffset, 0.0),
+            zOffset: super::read_back(attr::zoffset, g.zoffset, 0.0),
         });
         Ok(wiring)
     }
@@ -595,12 +655,12 @@ pub(crate) mod attract_to_grid {
         let zthreshold_t =
             super::read_back_threshold(&mut wiring, attr::zthreshold, g.zthreshold, 0.2);
         wiring.set_planned(Planned {
-            dx: super::read_back(g.dx, 1.0),
-            dy: super::read_back(g.dy, 1.0),
-            dz: super::read_back(g.dz, 1.0),
-            xOffset: super::read_back(g.xoffset, 0.0),
-            yOffset: super::read_back(g.yoffset, 0.0),
-            zOffset: super::read_back(g.zoffset, 0.0),
+            dx: super::read_back(attr::dx, g.dx, 1.0),
+            dy: super::read_back(attr::dy, g.dy, 1.0),
+            dz: super::read_back(attr::dz, g.dz, 1.0),
+            xOffset: super::read_back(attr::xoffset, g.xoffset, 0.0),
+            yOffset: super::read_back(attr::yoffset, g.yoffset, 0.0),
+            zOffset: super::read_back(attr::zoffset, g.zoffset, 0.0),
             xThreshold: xthreshold_t,
             yThreshold: ythreshold_t,
             zThreshold: zthreshold_t,
@@ -636,7 +696,7 @@ pub(crate) mod constrain_to_graph {
         let a = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::ConstrainToGraph);
         wiring.set_planned(Planned {
-            buffer: super::read_back(a.buffer, 0.01),
+            buffer: super::read_back(attr::buffer, a.buffer, 0.01),
         });
         Ok(wiring)
     }

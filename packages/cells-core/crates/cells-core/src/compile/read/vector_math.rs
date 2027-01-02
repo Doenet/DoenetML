@@ -37,6 +37,37 @@ impl SourceReader<'_> {
         })
     }
 
+    /// Whether element `e` of template `t` writes no content of its own and
+    /// is an extend or a copy of a `<math>` written as a pair.
+    fn copies_a_pair(&self, ar: &Arenas, mut t: TemplateId, mut e: ElemId) -> bool {
+        // A chain longer than this is a cycle.
+        for _ in 0..16 {
+            let el = self.elem(t, e);
+            if el.node == NodeId::NONE
+                || el.component_type.resolve_prop("entries").is_none()
+                || self
+                    .math_text(self.dast.children(el.node))
+                    .is_ok_and(|mt| !mt.tokens().is_empty())
+            {
+                return false;
+            }
+            let Some(p) = el.extend.filter(|p| {
+                let plan = &ar.refs[p.index()];
+                plan.prop.is_none() && plan.entries.is_empty()
+            }) else {
+                return false;
+            };
+            let Some(of) = self.static_target(ar, t, p) else {
+                return false;
+            };
+            (t, e) = of;
+            if self.held_entries(ar, t, e) == Some(2) || self.writes_a_vector(t, e) {
+                return true;
+            }
+        }
+        false
+    }
+
     /// A coordinate `id` that vector arithmetic gives, as one written there
     /// is ([`Self::plan_coord`]): its number, or its math where what it
     /// reads gives none (`$m + (1,1)` of an `$m` that is `(a,2)`).
@@ -182,9 +213,11 @@ impl SourceReader<'_> {
                     .static_target(ar, t, p)
                     .filter(|_| ar.refs[p.index()].prop.is_none());
                 let pair_math = whole.and_then(|(rt, re)| self.held_entries(ar, rt, re)) == Some(2);
-                // One in angle brackets, held whole (#4400).
+                // One in angle brackets, held whole (#4400), or a copy or an
+                // extend of a pair, which holds what that one does (#5260).
                 let vector = whole.is_some_and(|(rt, re)| {
-                    ar.refs[p.index()].entries.is_empty() && self.writes_a_vector(rt, re)
+                    ar.refs[p.index()].entries.is_empty()
+                        && (self.writes_a_vector(rt, re) || self.copies_a_pair(ar, rt, re))
                 });
                 let matrix = match self.ref_target_type(ar, t, p)? {
                     Some(ty)

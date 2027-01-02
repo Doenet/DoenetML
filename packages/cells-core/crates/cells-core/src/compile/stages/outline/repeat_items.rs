@@ -302,6 +302,24 @@ impl Outlining<'_> {
             let Some((rt, re)) = rd.static_target(&self.ar, t, p) else {
                 continue;
             };
+            // What is in error has no items to read, and the type written
+            // types them all the same (REPEATS-2.1, #3311).
+            if self.tables[rt.index()].is_box(re)
+                && let Some(kind) = (self.dast.attr_peek(node, "type"))
+                    .and_then(|a| self.rd().attr_text(a))
+                    .and_then(|w| match w.trim() {
+                        "number" => Some(EntryKind::Number),
+                        "text" => Some(EntryKind::Text),
+                        "boolean" => Some(EntryKind::Boolean),
+                        _ => None,
+                    })
+            {
+                let item = crate::compile::stages::plan::item_type(kind);
+                let it = &mut self.outlined_mut(sub).elems[0];
+                it.component_type = item;
+                it.planned_as = item;
+                continue;
+            }
             let ty = self.outlined(rt).elems[re.index()].component_type;
             // One component that is content (a `<p>`), or a group of
             // components that are no values of one type: one item, shown
@@ -1033,7 +1051,10 @@ impl Outlining<'_> {
             num_to_select: Some(1),
             count_at: None,
             with_replacement: false,
+            replacement_at: None,
+            replacement_by: None,
             weights: vec![1.0; n],
+            weights_at: Vec::new(),
             for_variants: Vec::new(),
             iface: HashMap::default(),
             used: Vec::new(),

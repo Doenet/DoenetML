@@ -239,12 +239,38 @@ impl Built {
                 }
             }
             for (c, _, step, to) in found {
-                names[c.index()] = Some(step.replace('[', ":").replace(']', ""));
-                next.push((step, to));
+                let own = self.named_in_iteration(c, &step, to, look);
+                let ct = self.component_type(c);
+                // An equation has its own name there, so a link to it goes
+                // to `#r:2.eq` (#2934); any other is its iteration, `r:2`.
+                let equation = ct.prop_defs().iter().any(|d| d.name == "equationTag");
+                let name = (own.as_ref().filter(|_| equation)).map_or(&step, |(own, _)| own);
+                names[c.index()] = Some(name.replace('[', ":").replace(']', ""));
+                // What it holds goes on from the iteration, `r:2.a`; what a
+                // repeat or a selection in it makes, only through that one:
+                // `r:2.u:1`.
+                let through = ct.count_prop().is_some() || ct.chooses_at_load();
+                next.push(own.filter(|_| through).unwrap_or((step, to)));
             }
             level = next;
         }
         names
+    }
+
+    /// The path, and its walk, to component `c`, which `step`, walking to
+    /// `at`, reaches as the one component of an iteration, by its own name:
+    /// `r[2].eq`. None for one with no name, or not in an iteration.
+    fn named_in_iteration(
+        &self,
+        c: CompIdx,
+        step: &str,
+        at: Walk,
+        look: Lookup<'_>,
+    ) -> Option<(String, Walk)> {
+        at.iteration?;
+        let named = format!("{step}.{}", self.name(c)?);
+        let to = self.walk(&named, None, look)?;
+        (self.walk_end_in(to, look.iterations) == Some(c)).then_some((named, to))
     }
 
     /// How many parents up from `c` the component `from` is: 0 for the
@@ -428,13 +454,17 @@ impl Built {
                         iteration = Some(*self.picks(c).get(k.checked_sub(1)?)?);
                     }
                     // A capped list names no entry past its live length
-                    // (ADR 0041, decision 2).
-                    ct if ct
-                        .live_len()
-                        .and_then(|pi| self.comp_cells(c).get(pi).copied())
-                        .is_some_and(|cell| {
-                            self.cells[cell.index()].is_nan() || k as f64 > self.cells[cell.index()]
-                        }) =>
+                    // (ADR 0041, decision 2). Its root names are those of
+                    // every entry it may have, as it grows with a value
+                    // (#2970).
+                    ct if look.gates
+                        && ct
+                            .live_len()
+                            .and_then(|pi| self.comp_cells(c).get(pi).copied())
+                            .is_some_and(|cell| {
+                                self.cells[cell.index()].is_nan()
+                                    || k as f64 > self.cells[cell.index()]
+                            }) =>
                     {
                         return None;
                     }

@@ -4,7 +4,7 @@ radius only: centered at the origin: cells 26 · essential 7 · constant 18 · i
 center and radius: cells 38 · essential 13 · constant 21 · instrs 4 · components 4
 the graph controls' radius field: a request on the radius: cells 26 · essential 7 · constant 18 · instrs 1 · components 3
 the radius field of a circle through two points: cells 30 · essential 8 · constant 19 · instrs 1 · components 5
-center from a point, radius from an input: cells 49 · essential 19 · constant 22 · instrs 8 · components 7
+center from a point, radius from an input: cells 50 · essential 19 · constant 22 · instrs 9 · components 7
 center and a through point: cells 42 · essential 14 · constant 22 · instrs 4 · components 6
 one through point: the circle sits on it: cells 39 · essential 13 · constant 21 · instrs 5 · components 4
 one through point and a radius: cells 27 · essential 7 · constant 18 · instrs 2 · components 3

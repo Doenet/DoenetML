@@ -41,7 +41,7 @@ impl Document {
         let Some(ConstrainTarget::Graph {
             expr,
             function: true,
-            flipped: false,
+            flipped: crate::components::Flipped::No,
         }) = ty.def().constrain_target
         else {
             return None;
@@ -54,15 +54,15 @@ impl Document {
         Some(f)
     }
 
-    /// The functions among the children of `c`, those a `<group>` there
-    /// holds among them: a piecewise function's pieces.
+    /// The functions among the children of `c`, those a group, a repeat, a
+    /// select or a conditional there holds among them: a piecewise function's pieces.
     fn functions_held(&self, c: CompIdx, out: &mut Vec<CompIdx>) {
         for k in self.children(c) {
             let Child::Component(k) = k else { continue };
             let ty = self.component_type(k);
             if ty.is_function() {
                 out.push(k);
-            } else if ty.plays(Role::Group) {
+            } else if ty.plays(Role::Group) || ty.structure_kind().is_some() {
                 self.functions_held(k, out);
             }
         }

@@ -14,7 +14,7 @@ use me::{EqOptions, Expr, LatexOpts, Number, TextOpts, TextToAst, TextToAstOptio
 use super::compare::CompareOpts;
 use super::{Connective, Handle, Leaf, Relations, Shape, Tree};
 
-use crate::program::Reduction;
+use crate::program::{MatrixBy, Reduction};
 
 /// The symbolic engine: every math expression a document holds, by handle, and
 /// the operations on them.
@@ -481,11 +481,136 @@ pub enum LineMath {
     B,
     /// The constant.
     C,
+    /// A coordinate of one of the two points it is drawn through where its
+    /// coefficients give it.
+    Point {
+        /// Of the second point, not the first.
+        second: bool,
+        /// Its vertical coordinate, not its horizontal one.
+        y: bool,
+    },
 }
 
 /// Whether `e` is the number 0.
 fn is_zero(e: &Expr) -> bool {
     matches!(e, Expr::Num(_)) && evaluate_to_constant(e).is_some_and(|z| z.re == 0.0)
+}
+
+/// What a [`SymKind::MatrixFit`](crate::program::SymKind::MatrixFit) reads:
+/// the entries there, and how large a matrix they make.
+pub struct MatrixFit {
+    by: MatrixBy,
+    /// Which input each line there is of, from 0, by row, or by column.
+    lines: Vec<usize>,
+    /// How many entries a line has inputs for, the first of the first
+    /// line's input `from`.
+    width: usize,
+    from: usize,
+    /// The math read as a matrix, and its entries by row.
+    whole: Option<(Handle, Vec<Expr>)>,
+    /// How many rows and columns that has.
+    held: (u32, u32),
+    /// How many the places filled in on their own make.
+    own: (u32, u32),
+    /// How many the matrix has.
+    size: (u32, u32),
+}
+
+/// Where an entry of a [`MatrixFit`] is from.
+enum Place {
+    /// The operator's input there.
+    Input(usize),
+    /// Entry `.0` of the math read as a matrix.
+    Whole(usize),
+    /// What fills the others.
+    Fill,
+}
+
+/// Input `x` of an operator as math: a missing one the blank.
+fn input_math(engine: &mut Engine, x: f64) -> Handle {
+    if x.is_nan() {
+        engine.blank()
+    } else {
+        Handle::from_value(x)
+    }
+}
+
+impl MatrixFit {
+    /// Of the operator whose inputs `value` gives, by position, for a
+    /// matrix of `asked` rows and columns, each 0 where not written.
+    pub fn of(
+        engine: &mut Engine,
+        by: MatrixBy,
+        asked: (u32, u32),
+        (lines, width): (u32, u32),
+        value: &dyn Fn(usize) -> f64,
+    ) -> MatrixFit {
+        let own = (asked.0.max(1), asked.1.max(1));
+        let mut fit = MatrixFit {
+            by,
+            lines: Vec::new(),
+            width: width as usize,
+            from: 1 + lines as usize,
+            whole: None,
+            held: (0, 0),
+            own,
+            size: (0, 0),
+        };
+        if by == MatrixBy::Whole {
+            let h = input_math(engine, value(1));
+            let m = engine.as_matrix(h);
+            if let Expr::Matrix(m) = &engine.exprs[m.index()] {
+                fit.held = (m.rows(), m.cols());
+                fit.whole = Some((h, m.entries().to_vec()));
+            }
+            fit.from = 2;
+        } else {
+            let mut longest = 0;
+            for k in 0..lines as usize {
+                // How many it has and one more; 0 where it isn't there.
+                let n = value(1 + k);
+                if n >= 1.0 {
+                    longest = longest.max(n as u32 - 1);
+                    fit.lines.push(k);
+                }
+            }
+            let there = fit.lines.len() as u32;
+            fit.held = match by {
+                MatrixBy::Columns => (longest, there),
+                _ => (there, longest),
+            };
+        }
+        let or = |asked: u32, held: u32| if asked == 0 { held } else { asked };
+        let held = fit.held;
+        fit.size = match (or(asked.0, held.0), or(asked.1, held.1)) {
+            // One size written, and nothing for the other: one.
+            (rows, cols) if asked != (0, 0) => (rows.max(1), cols.max(1)),
+            (0, _) | (_, 0) => (0, 0),
+            size => size,
+        };
+        fit
+    }
+
+    /// Where the entry at row `r` and column `c`, from 0, is from.
+    fn place(&self, r: u32, c: u32) -> Place {
+        let (line, i) = match self.by {
+            MatrixBy::Whole => {
+                return if r < self.held.0 && c < self.held.1 {
+                    Place::Whole((r * self.held.1 + c) as usize)
+                } else if r < self.own.0 && c < self.own.1 {
+                    Place::Input(self.from + (r * self.own.1 + c) as usize)
+                } else {
+                    Place::Fill
+                };
+            }
+            MatrixBy::Rows => (r as usize, c as usize),
+            MatrixBy::Columns => (c as usize, r as usize),
+        };
+        match self.lines.get(line) {
+            Some(k) if i < self.width => Place::Input(self.from + k * self.width + i),
+            _ => Place::Fill,
+        }
+    }
 }
 
 impl Engine {
@@ -789,6 +914,23 @@ impl Engine {
         Ok(self.push(e))
     }
 
+    /// Those of the variables `names` a `<matchesPattern>`'s pattern
+    /// written `text` doesn't have; none where it is no math.
+    pub(crate) fn absent_from_pattern(&mut self, text: &str, names: &[&str]) -> Vec<String> {
+        let Ok(pattern) = self.convert_text(text) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for name in names {
+            if let Ok(p) = self.convert_text(name)
+                && super::pattern::is_absent(&pattern, &p)
+            {
+                out.push(name.to_string());
+            }
+        }
+        out
+    }
+
     /// The number LaTeX `latex` writes, for a number made from a `<latex>`;
     /// the missing value where it is none.
     pub fn number_of_latex(&mut self, latex: &str) -> f64 {
@@ -877,10 +1019,8 @@ impl Engine {
     pub fn notation_text(&self, latex: &str, rows: bool) -> String {
         let display = super::Display::default();
         let text_of = |latex: &str| -> Option<String> {
-            let mut p = me::LatexToAst::new(latex_options());
             let wrapped = super::latex_input::wrap_words(latex, true, false);
-            let e = p
-                .convert(&wrapped)
+            let e = convert_latex(latex_options(), &wrapped)
                 .ok()
                 .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)?;
@@ -919,6 +1059,12 @@ impl Engine {
         self.notation_text(&strip_alignment_markers(latex), false)
     }
 
+    /// Whether `latex` is read as math, no blank ([`Self::math_of_latex`]).
+    pub fn latex_is_math(&mut self, latex: &str) -> bool {
+        let h = self.math_of_latex(latex);
+        !matches!(self.exprs[h.index()], Expr::Blank)
+    }
+
     /// The expression `latex` is, read as LaTeX, stored once: a `<text
     /// isLatex>`'s `math` (#2988), a word holding a digit (`x2y`) one
     /// symbol, as the current core's `latexToMathFactory` reads it. LaTeX
@@ -928,8 +1074,9 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(latex_options());
-            p.convert(&super::latex_input::wrap_words(latex, true, false))
+            let wrapped = super::latex_input::wrap_words(latex, true, false);
+            convert_latex(latex_options(), &wrapped)
+                .map(|e| super::workarounds::signs_apart(e, latex))
                 .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)
                 .unwrap_or(Expr::Blank)
@@ -944,7 +1091,7 @@ impl Engine {
         let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
-            .map(super::workarounds::leaf_sign_apart)
+            .map(|e| super::workarounds::signs_apart(e, text))
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
@@ -1047,7 +1194,7 @@ impl Engine {
         {
             return crate::program::MISSING;
         }
-        let Some([a, b, c]) = self.line_math_coeffs(p) else {
+        let Some(coeffs) = self.line_math_coeffs(p) else {
             // One point twice is no line: the blank, and coefficients of 0
             // where it is symbolic.
             let zero = matches!(of, LineMath::A | LineMath::B | LineMath::C);
@@ -1057,6 +1204,26 @@ impl Engine {
                 crate::program::MISSING
             };
         };
+        self.line_math_of(coeffs, of)
+    }
+
+    /// What the line `0 = a x + b y + c` of the coefficients `[a, b, c]` has,
+    /// as [`Engine::line_math`] gives it. A line whose coefficients are all
+    /// numbers has what the arithmetic says, and no line has the blank.
+    pub(crate) fn line_math_of_coeffs(&mut self, coeffs: [f64; 3], of: LineMath) -> f64 {
+        if coeffs.iter().any(|&v| crate::program::is_missing(v)) {
+            return crate::program::MISSING;
+        }
+        if !(coeffs.iter()).any(|&v| crate::program::symbolic_handle(v).is_some()) {
+            return f64::NAN;
+        }
+        match coeffs.map(|v| self.coordinate_expr(v)) {
+            [Some(a), Some(b), Some(c)] => self.line_math_of([a, b, c], of),
+            _ => crate::program::MISSING,
+        }
+    }
+
+    fn line_math_of(&mut self, [a, b, c]: [Expr; 3], of: LineMath) -> f64 {
         // `-(p/q)`: as the current core has each, but where `q` is 0 it is
         // the infinity a vertical line's slope is, or no value.
         let ratio = |p: Expr, q: Expr| Expr::Neg(Box::new(Expr::Div(Box::new(p), Box::new(q))));
@@ -1070,8 +1237,30 @@ impl Engine {
             LineMath::A => a,
             LineMath::B => b,
             LineMath::C => c,
+            LineMath::Point { second, y } => {
+                if is_zero(&a) && is_zero(&b) {
+                    return crate::program::MISSING;
+                }
+                let square = |e: &Expr| Expr::Mul(vec![e.clone(), e.clone()]);
+                let below = Expr::Add(vec![square(&a), square(&b)]);
+                // The point nearest the origin, and one or two along from it.
+                let along = Expr::Num(Number::Int(if second { 1 } else { 2 }));
+                let (along, near) = match y {
+                    false => (Expr::Mul(vec![along, b]), Expr::Mul(vec![a, c])),
+                    true => (
+                        Expr::Neg(Box::new(Expr::Mul(vec![along, a]))),
+                        Expr::Mul(vec![b, c]),
+                    ),
+                };
+                let above = Expr::Add(vec![along, Expr::Neg(Box::new(near))]);
+                Expr::Div(Box::new(above), Box::new(below))
+            }
         };
-        let e = me::simplify(&e);
+        self.number_or_symbolic(me::simplify(&e))
+    }
+
+    /// The number `e` is, or the symbolic number of its math.
+    pub(crate) fn number_or_symbolic(&mut self, e: Expr) -> f64 {
         if let Expr::Num(_) = e
             && let Some(z) = evaluate_to_constant(&e)
         {
@@ -1173,6 +1362,7 @@ impl Engine {
         if leaves.is_empty() {
             return template;
         }
+        let is_leaf = matches!(self.exprs[template.index()], Expr::Sym(_));
         let mut subs = HashMap::with_capacity(leaves.len());
         let mut whole = false;
         // Whether a leaf is a list's entries for the shape around it.
@@ -1192,7 +1382,11 @@ impl Engine {
             } else if math {
                 let e = self.exprs[Handle::from_value(v).index()].clone();
                 entries |= entries_there(&e).is_some();
-                e
+                // In a math around it, a list of one blank is the blank.
+                match is_one_blank(&e) && !is_leaf {
+                    true => Expr::Blank,
+                    false => e,
+                }
             } else if let Some(h) = crate::program::symbolic_handle(v) {
                 // A coordinate that is no number is its math (ADR 0139).
                 self.exprs[h as usize].clone()
@@ -1324,12 +1518,17 @@ impl Engine {
         inequalities: bool,
     ) -> Handle {
         let var = match var {
-            Some(v) if !matches!(self.exprs[v.index()], Expr::Blank) => {
-                self.exprs[v.index()].clone()
-            }
+            // One that is no symbol is read as not written (#5478).
+            Some(v) if self.variable_name(v).is_some() => self.exprs[v.index()].clone(),
             _ => Expr::sym("x"),
         };
         let e = me::to_intervals(&self.exprs[h.index()]);
+        if part == super::SubsetPart::Compared {
+            return match super::subset::Subset::compared(&e, &var) {
+                Some(set) => self.push(set),
+                None => h,
+            };
+        }
         let s = super::subset::Subset::read(&e, &var);
         let out = s.part(part, &var, inequalities);
         self.push(out)
@@ -1338,10 +1537,15 @@ impl Engine {
     /// Whether `h` names a subset of the reals in variable `var` (an
     /// interval, an inequality, `R`, a union of them): what a
     /// `<subsetOfRealsInput>`'s prefill must be (#5234).
-    pub fn names_subset(&self, h: Handle, var: &str) -> bool {
+    pub fn names_subset(&mut self, h: Handle, var: &str) -> bool {
         let e = me::to_intervals(&self.exprs[h.index()]);
+        // One with a subscript, as its math is read (`x_1`).
+        let var = match self.convert_text(var) {
+            Ok(read) if var.contains('_') => read,
+            _ => Expr::sym(var),
+        };
         !matches!(
-            super::subset::Subset::read(&e, &Expr::sym(var)),
+            super::subset::Subset::read(&e, &var),
             super::subset::Subset::Invalid
         )
     }
@@ -1390,10 +1594,23 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(latex_options());
-            me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?)
+            me::expr::flatten(convert_latex(latex_options(), latex).map_err(|e| e.to_string())?)
         };
         to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
+    }
+
+    /// The subset of the reals `latex` names in variable `var` where no
+    /// builder tree says it as written (an inequality, `x \ge 1`), as its
+    /// intervals and points (`[1, \infty)`).
+    pub fn latex_subset<L: Leaf>(&mut self, latex: &str, var: &str) -> Result<Tree<L>, String> {
+        let e = convert_latex(latex_options(), latex).map_err(|e| e.to_string())?;
+        let e = me::expr::flatten(e);
+        let none = || format!("'{latex}' names no subset of the reals");
+        let var = self.convert_text(var).unwrap_or_else(|_| Expr::sym(var));
+        match super::subset::Subset::read(&me::to_intervals(&e), &var) {
+            super::subset::Subset::Invalid => Err(none()),
+            subset => to_tree(&subset.expr(&var, false)).ok_or_else(none),
+        }
     }
 
     /// The size `h` has read as a matrix input reads a value (ADR 0041,
@@ -1476,6 +1693,78 @@ impl Engine {
             .collect();
         let m = self.push(Expr::Matrix(me::Mat::new(r, c, entries?)?));
         self.with_matrix(h, m)
+    }
+
+    /// The matrix `fit` makes of the operator's inputs `value`.
+    pub fn fitted_matrix(&mut self, fit: &MatrixFit, value: &dyn Fn(usize) -> f64) -> Handle {
+        let (rows, cols) = fit.size;
+        if rows as usize * cols as usize > crate::limits::MAX_MATRIX_ENTRIES {
+            return self.blank();
+        }
+        let m = me::Mat::generate(rows, cols, |r, c| self.fitted_entry(fit, value, r, c));
+        self.push(Expr::Matrix(m))
+    }
+
+    /// The entry at row `r` and column `c`, from 0, of the matrix `fit`
+    /// makes.
+    fn fitted_entry(
+        &mut self,
+        fit: &MatrixFit,
+        value: &dyn Fn(usize) -> f64,
+        r: u32,
+        c: u32,
+    ) -> Expr {
+        let k = match (fit.place(r, c), &fit.whole) {
+            (Place::Whole(i), Some((_, entries))) => return entries[i].clone(),
+            (Place::Input(k), _) => k,
+            (Place::Whole(_) | Place::Fill, _) => 0,
+        };
+        let h = input_math(self, value(k));
+        self.exprs[h.index()].clone()
+    }
+
+    /// What makes `fit` the matrix `d`: each of the operator's inputs that
+    /// changes, by position, and its new value. None for a `d` of another
+    /// size, or one that changes an entry nothing holds.
+    pub fn unfitted(
+        &mut self,
+        fit: &MatrixFit,
+        value: &dyn Fn(usize) -> f64,
+        d: Handle,
+    ) -> Option<Vec<(usize, Handle)>> {
+        let (rows, cols) = fit.size;
+        let Expr::Matrix(d) = self.exprs[d.index()].clone() else {
+            return None;
+        };
+        if (d.rows(), d.cols()) != (rows, cols) {
+            return None;
+        }
+        let mut whole: Option<Vec<Expr>> = None;
+        let mut out = Vec::new();
+        for r in 0..rows {
+            for c in 0..cols {
+                let want = d.get(r, c)?;
+                if self.fitted_entry(fit, value, r, c) == *want {
+                    continue;
+                }
+                match (fit.place(r, c), &fit.whole) {
+                    (Place::Whole(i), Some((_, entries))) => {
+                        whole.get_or_insert_with(|| entries.clone())[i] = want.clone();
+                    }
+                    (Place::Input(k), _) => {
+                        let h = self.push(want.clone());
+                        out.push((k, h));
+                    }
+                    (Place::Whole(_) | Place::Fill, _) => return None,
+                }
+            }
+        }
+        if let (Some(entries), Some((h, _))) = (whole, &fit.whole) {
+            let m = me::Mat::new(fit.held.0, fit.held.1, entries)?;
+            let m = self.push(Expr::Matrix(m));
+            out.push((1, self.with_matrix(*h, m)?));
+        }
+        Some(out)
     }
 
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
@@ -2010,10 +2299,16 @@ impl Engine {
     }
 
     /// How many entries `h` holds: a list's, tuple's, vector's or
-    /// array's; 1 for a scalar or the blank expression, as the current
-    /// core counts a math's dimensions.
+    /// array's, or those of a vector transposed (#5155) or of a matrix of
+    /// one row or column; 1 for a scalar, any other matrix or the blank
+    /// expression, as the current core counts a math's dimensions.
     pub fn count(&self, h: Handle) -> usize {
-        Self::entries_of(&self.exprs[h.index()]).map_or(1, <[_]>::len)
+        let e = &self.exprs[h.index()];
+        match (Self::entries_of(e), grid_of(e)) {
+            (Some(xs), _) | (None, Grid::Row(xs)) => xs.len(),
+            (None, Grid::Matrix(m)) if m.rows() == 1 || m.cols() == 1 => m.entries().len(),
+            _ => 1,
+        }
     }
 
     /// Whether the value `h` holds has entries an author's index names
@@ -2024,14 +2319,33 @@ impl Engine {
         rows_of(e).is_some() || Self::entries_of(e).is_some()
     }
 
-    /// Whether the value `h` holds has coordinates (`.x`): a tuple's or a
-    /// vector's entries (LISTS-1.3).
-    pub fn has_coordinates(&self, h: Handle) -> bool {
-        use me::expr::SeqKind::{AltVector, Tuple, Vector};
-        matches!(
-            self.exprs[h.index()],
-            Expr::Seq(Tuple | Vector | AltVector, _)
-        )
+    /// Coordinate `k` (1-based) of the value `h` holds (`.x`): the
+    /// tuple's or vector's entry, one written transposed (`(1, 2)'`)
+    /// included; no other value has coordinates (LISTS-1.3, #5155).
+    pub fn coordinate(&mut self, h: Handle, k: f64) -> Option<Handle> {
+        let (Grid::Column(xs) | Grid::Row(xs)) = grid_of(&self.exprs[h.index()]) else {
+            return None;
+        };
+        let x = xs[Self::entry_at(k, xs.len())?].clone();
+        Some(self.push(x))
+    }
+
+    /// `h` with coordinate `k` (1-based) replaced by `d`, still transposed
+    /// where it is. None where it has no such coordinate; the blank takes
+    /// `d` as its first entry ([`Engine::with_entry`]).
+    pub fn with_coordinate(&mut self, h: Handle, k: f64, d: Handle) -> Option<Handle> {
+        let e = &self.exprs[h.index()];
+        if matches!(e, Expr::Blank) {
+            return self.with_entry(h, k, d);
+        }
+        let (Grid::Column(xs) | Grid::Row(xs)) = grid_of(e) else {
+            return None;
+        };
+        let mut xs = xs.to_vec();
+        let at = Self::entry_at(k, xs.len())?;
+        xs[at] = self.exprs[d.index()].clone();
+        let e = with_vector_entries(e, xs)?;
+        Some(self.push(e))
     }
 
     /// Whether `h` holds a matrix, read by its rows.
@@ -2971,7 +3285,7 @@ impl Engine {
             if k < 64 && lists >> k & 1 == 1 {
                 match Self::list_items(e) {
                     Some(xs) => items.extend_from_slice(xs),
-                    None if self.is_blank(h) => {}
+                    None if self.is_wholly_blank(h) => {}
                     None => items.push(e.clone()),
                 }
             } else {
@@ -3581,6 +3895,15 @@ impl Engine {
         if super::ode::of(&self.exprs[h.index()]).is_some() {
             return var.map_or(f64::NAN, |(_, x)| self.ode_value(h, x));
         }
+        // A list of one item, whose length the tick counts, is that item, as
+        // one of a written length is (#5720).
+        if let Expr::Seq(me::expr::SeqKind::List, items) = &self.exprs[h.index()]
+            && let [item] = &items[..]
+        {
+            let item = item.clone();
+            let h = self.push(item);
+            return self.evaluate(h, var);
+        }
         // A function with no formula applied in it, at its value.
         if let Some(h) = self.resolved(h, var) {
             return self.evaluate(h, var);
@@ -3741,10 +4064,17 @@ impl Engine {
         post.apply(self, h)
     }
 
-    /// Whether `h` is the blank expression itself, not one holding a blank
-    /// part (VALUES-2.5).
+    /// Whether `h` is the blank expression itself, or the list of that one
+    /// entry, not one holding a blank part (VALUES-2.5).
     pub fn is_wholly_blank(&self, h: Handle) -> bool {
-        matches!(&self.exprs[h.index()], Expr::Blank)
+        let e = &self.exprs[h.index()];
+        matches!(e, Expr::Blank) || is_one_blank(e)
+    }
+
+    /// Whether `h` is a matrix each of whose entries is the blank.
+    pub fn is_blank_matrix(&self, h: Handle) -> bool {
+        matches!(&self.exprs[h.index()], Expr::Matrix(m)
+            if m.entries().iter().all(|e| matches!(e, Expr::Blank)))
     }
 
     /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6), each
@@ -4008,6 +4338,44 @@ pub(crate) fn latex_options() -> me::LatexToAstOptions {
     }
 }
 
+/// The functions LaTeX applies beyond the engine's own: DoenetML's
+/// ([`DOENET_APPLIED`]), and those the engine's text parser alone applies
+/// (math.functions, #5950).
+const LATEX_APPLIED: &[&str] = &["mod", "re", "im", "cbrt", "nthroot"];
+
+/// Those with a LaTeX command of their own, which the editor writes.
+const LATEX_COMMANDS: &[&str] = &["max", "min", "gcd"];
+
+/// `latex` read with `opts`, where `\operatorname{max}(x, 3)` is the
+/// function, as `max(x, 3)` is in text, and so is `\max(x, 3)`. With no
+/// argument after it a name is a symbol (`v_{\operatorname{max}}`), and a command
+/// is refused, as are those of another meaning (`\sum_{i=1}^n i`).
+pub(crate) fn convert_latex(
+    mut opts: me::LatexToAstOptions,
+    latex: &str,
+) -> Result<Expr, me::ParseError> {
+    let names = || DOENET_APPLIED.iter().chain(LATEX_APPLIED);
+    let mut rest = latex;
+    let mut refused = false;
+    while let Some(at) = rest.find('\\') {
+        let after = &rest[at + 1..];
+        let end = after.find(|c: char| !c.is_ascii_alphabetic());
+        let (name, next) = after.split_at(end.unwrap_or(after.len()));
+        if names().any(|n| *n == name) {
+            let next = next.trim_start();
+            let next = (next.strip_prefix("\\left")).map_or(next, str::trim_start);
+            refused |= !LATEX_COMMANDS.contains(&name) || !next.starts_with(['(', '{', '^']);
+        }
+        // A command of one character (`\\`) is that character.
+        let one = after.chars().next().map_or(0, char::len_utf8);
+        rest = &after[name.len().max(one)..];
+    }
+    if !refused {
+        (opts.function_symbols).extend(names().map(|n| n.to_string()));
+    }
+    me::LatexToAst::new(opts).convert(latex)
+}
+
 /// A number as math text the engine parses back to it: `-3`, `0.5`,
 /// `0.00000000000001`; the infinities as `infinity`, and NaN as the blank.
 pub(crate) fn number_text(v: f64) -> String {
@@ -4041,7 +4409,7 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             .convert(&super::workarounds::regroup_powers(
                 &super::parse_opts::as_read(text),
             ))
-            .map(super::workarounds::leaf_sign_apart)
+            .map(|e| super::workarounds::signs_apart(e, text))
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
@@ -4240,6 +4608,13 @@ fn entries_of(e: &Expr) -> Option<(me::expr::SeqKind, &[Expr])> {
         ) => Some((*k, xs)),
         _ => None,
     }
+}
+
+/// Whether `e` is the list of one entry, the blank: what a list of a live
+/// length is whose one entry has no value, told from the blank that one of
+/// no entries is.
+fn is_one_blank(e: &Expr) -> bool {
+    matches!(e, Expr::Seq(me::expr::SeqKind::List, xs) if matches!(xs[..], [Expr::Blank]))
 }
 
 /// The cell leaf a symbol names, if it is one.
@@ -4575,6 +4950,15 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
     let all = |es: &[Expr]| es.iter().map(to_tree).collect::<Option<Vec<_>>>();
     let one = |e: &Expr| to_tree(e).map(Box::new);
     Some(match e {
+        // A quotient worked out (`7/3`) stays one.
+        Expr::Num(Number::Rat(a, b, me::num::Spelling::Fraction)) if *b != 1 => {
+            let whole = |n: f64| Box::new(Tree::Num(n));
+            let quotient = Tree::Div(whole(a.unsigned_abs() as f64), whole(*b as f64));
+            match *a < 0 {
+                true => Tree::Neg(Box::new(quotient)),
+                false => quotient,
+            }
+        }
         Expr::Num(n) => Tree::Num(n.to_f64()),
         Expr::Sym(s) => {
             let name = s.name();
@@ -4797,6 +5181,9 @@ fn derivative_of(e: &Expr, var: &str) -> Expr {
         // A blank function's derivative is a blank, not 0 (a function
         // through two points at one x, #5193).
         Expr::Blank => Expr::Blank,
+        // As is that of a number with no value, an empty `<number/>`
+        // (#4825).
+        Expr::Num(n) if n.to_f64().is_nan() => Expr::Blank,
         Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), entries) => {
             Expr::Seq(
                 *kind,

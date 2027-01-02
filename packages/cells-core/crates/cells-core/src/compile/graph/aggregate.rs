@@ -13,7 +13,7 @@
 //! choice is a scope constant the graph does not hold (ADR 0037).
 
 use super::*;
-use crate::aggregate::{AggregateTree, Counter, Fill};
+use crate::aggregate::{AggregateTree, COUNTED_TUPLE, Counter, Fill, rigid_opts, rigid_vertex};
 use crate::components::{AggOp, Aggregate, Collection, Scored};
 use crate::program::SymKind;
 
@@ -66,6 +66,8 @@ impl<'c> Stamp<'c> {
         self.num_columns_all();
         self.grids();
         self.value_lists();
+        self.rigid_shapes();
+        self.point_measures();
         self.spreadsheets();
     }
 
@@ -222,7 +224,13 @@ impl<'c> Stamp<'c> {
                         .then(|| ty.default_sel())
                         .flatten()
                         .and_then(|sel| self.sel_slots(item, sel));
+                    let counted = coords.is_some().then(|| ty.counted_coords()).flatten();
                     let pair = match (coords, ty.math_list_ports()) {
+                        // As many of them as it has (#2989).
+                        (Some(_), _) if let Some(ports) = counted => {
+                            let xs = ports.into_iter().map(|p| self.slot(item, p)).collect();
+                            (self.op(t, COUNTED_TUPLE, xs), self.constant(f64::NAN))
+                        }
                         // A point's or a vector's coordinates: the tuple of
                         // them, one alone its number.
                         (Some(xs), _) => {
@@ -271,6 +279,130 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The instruction of each rigid shape over its iterations' points
+    /// ([`AggOp::Rigid`]), over what its one stamped iteration's are given,
+    /// and those points its outputs, each a counted value.
+    fn rigid_shapes(&mut self) {
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let row = self.c.plans.templates[t.index()].row(e);
+            let Body::Repeat { template } = row.body else {
+                continue;
+            };
+            let props = &self.c.plans.templates[t.index()].plan(e).props;
+            let Some((at, opts)) = props.iter().enumerate().find_map(rigid_opts) else {
+                continue;
+            };
+            let c = Comp::Elem(t, e);
+            let mut vertices = Vec::new();
+            let mut given = Vec::new();
+            for item in self.wrapped(template) {
+                let Comp::Elem(it, ie) = item else { continue };
+                for (pi, p) in
+                    (self.c.plans.templates[it.index()].plan(ie).props.iter()).enumerate()
+                {
+                    if let Some(of) = rigid_vertex(p) {
+                        vertices.push(self.slot(item, pi));
+                        given.push(self.slot(item, of));
+                    }
+                }
+            }
+            let n = crate::limits::byte(vertices.len() / 2);
+            given.extend((1..=3 + usize::from(opts.counted)).map(|k| self.slot(c, at + k)));
+            let head = self.slot(c, at);
+            self.g.counted.push(head);
+            let spec = OpSpec::Vec(crate::program::VecOp::Shape { n, opts });
+            self.set(head, Def::op(GraphOp::Spec(spec), given));
+            for (k, s) in vertices.into_iter().enumerate() {
+                let def = match crate::limits::byte(k) {
+                    0 => Def::Alias(head),
+                    k => Def::VecOut(head, k),
+                };
+                self.g.counted.push(s);
+                self.set(s, def);
+            }
+        }
+    }
+
+    /// The coordinates of the points `c`'s one stamped iteration holds,
+    /// and what is measured of them ([`AggOp::PointsMean`],
+    /// [`AggOp::PointsMeasure`]), each a counted value.
+    fn point_measures(&mut self) {
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let c = Comp::Elem(t, e);
+            let measures: Vec<(usize, AggOp)> = self.c.plans.templates[t.index()]
+                .plan(e)
+                .props
+                .iter()
+                .enumerate()
+                .filter_map(|(pi, p)| match p {
+                    Source::Flow(Flow::Aggregate(a)) if a.op.over_points(0).is_some() => {
+                        Some((pi, a.op))
+                    }
+                    _ => None,
+                })
+                .collect();
+            if measures.is_empty() {
+                continue;
+            }
+            let Body::Repeat { template } = self.c.plans.templates[t.index()].row(e).body else {
+                continue;
+            };
+            let missing = self.missing();
+            let mut coords = Vec::new();
+            let mut dims = Vec::new();
+            for item in self.wrapped(template) {
+                let sel = self.component_type(item).default_sel();
+                let xy = sel.and_then(|sel| self.sel_slots(item, sel));
+                coords.extend(xy.into_iter().flatten().map(|x| x.unwrap_or(missing)));
+                if let Some(n) = self.component_type(item).prop_index("numDimensions") {
+                    dims.push(self.slot(item, n));
+                }
+            }
+            // Whether they are all in the plane, as a build has it.
+            let in_plane = (!dims.is_empty()).then(|| {
+                let n = crate::limits::byte(dims.len());
+                let op = crate::program::Reduction::Max;
+                let most = self.op(
+                    t,
+                    OpSpec::Vec(crate::program::VecOp::Reduce { op, n }),
+                    dims,
+                );
+                let two = self.constant(2.0);
+                self.op(t, OpSpec::Eq, vec![most, two])
+            });
+            let mut heads: Vec<(crate::program::VecOp, GraphNode)> = Vec::new();
+            for (pi, op) in measures {
+                let Some((spec, k, _)) = op.over_points(coords.len() / 2) else {
+                    continue;
+                };
+                let head = match heads.iter().find(|(s, _)| *s == spec) {
+                    Some(&(_, head)) => head,
+                    None => {
+                        let head = self.op(t, OpSpec::Vec(spec), coords.clone());
+                        heads.push((spec, head));
+                        head
+                    }
+                };
+                let of = match k {
+                    0 => head,
+                    k => self.value(t, Def::VecOut(head, k)),
+                };
+                let s = self.slot(c, pi);
+                self.g.counted.push(s);
+                let op = GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { n: 1 }));
+                self.set(
+                    s,
+                    match in_plane {
+                        Some(p) => Def::op(op, vec![p, of]),
+                        None => Def::Alias(of),
+                    },
+                );
+            }
+        }
+    }
+
     /// Every matrix input's grid (ADR 0045), as a build makes it: the
     /// matrix of its boxes' expressions over its size, the one box the
     /// graph stamps standing for every box, a counted value.
@@ -278,27 +410,32 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
-            let grids: Vec<(usize, u8, u8)> = self.c.plans.templates[t.index()]
+            let grids: Vec<(usize, u8, u8, bool)> = self.c.plans.templates[t.index()]
                 .plan(e)
                 .props
                 .iter()
                 .enumerate()
                 .filter_map(|(pi, p)| match p {
                     Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Grid { rows, cols },
+                        op:
+                            AggOp::Grid {
+                                rows,
+                                cols,
+                                immediate,
+                            },
                         ..
-                    })) => Some((pi, *rows, *cols)),
+                    })) => Some((pi, *rows, *cols, *immediate)),
                     _ => None,
                 })
                 .collect();
-            for (pi, rows, cols) in grids {
+            for (pi, rows, cols, immediate) in grids {
                 let mut inputs = vec![
                     self.slot(c, usize::from(rows)),
                     self.slot(c, usize::from(cols)),
                 ];
                 if let Some(b) = self.grid_box(t, e) {
                     let ty = self.component_type(b);
-                    if let Some(at) = ty.box_expr() {
+                    if let Some(at) = ty.box_expr(immediate) {
                         inputs.push(self.slot(b, at));
                     }
                 }
@@ -415,6 +552,10 @@ impl AggregateTree for Stamp<'_> {
             .then(|| self.c.plans.unscored.contains(&node))
     }
 
+    fn counters_start(&self) -> crate::components::containers::CountersStart {
+        self.c.plans.counters_start
+    }
+
     fn all_components(&self) -> Vec<Comp> {
         self.instances
             .iter()
@@ -457,6 +598,15 @@ impl AggregateTree for Stamp<'_> {
 
     fn picks_at_load(&self, c: Comp) -> bool {
         Stamp::picks_at_load(self, c)
+    }
+
+    fn picks_vary(&self, c: Comp) -> bool {
+        let Comp::Elem(t, e) = c else { return false };
+        let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
+            return false;
+        };
+        let def = &self.c.plans.choices[cid.index()];
+        !def.reactive && (def.branches.len() != 1 || def.num_to_select != Some(1))
     }
 
     fn is_iteration_item(&self, c: Comp) -> bool {

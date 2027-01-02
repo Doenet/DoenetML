@@ -189,3 +189,24 @@ fn an_extend_of_what_holds_a_choice_answer_shares_its_choice() {
         }
     }
 }
+
+/// A choice input copied from one in an iteration, with a choice of its own,
+/// was refused (COPIES-1.10, #5386).
+#[test]
+fn a_copy_of_a_choice_input_in_an_iteration_adds_its_choices() {
+    let src = r#"<repeat name="r" for="1 2" valueName="v"><choiceInput name="c"><choice>x</choice><choice credit="1">y$v</choice></choiceInput></repeat>
+        <answer name="a"><choiceInput name="d" copy="$r[2].c"><choice credit="0.5">z</choice></choiceInput></answer>
+        <text name="t">$d.choiceTexts</text>"#;
+    for (chosen, credit) in [(1.0, 0.0), (2.0, 1.0), (3.0, 0.5)] {
+        let mut doc = load_with_seed(src, 0).unwrap();
+        assert_eq!(common::text(&doc, "t"), "x, y2, z");
+        let ci = doc.resolve_path("d").unwrap();
+        let cell = cell_of(&doc, ci, "selectedIndex");
+        doc.request(&[Request {
+            cell,
+            value: chosen,
+        }]);
+        submit(&mut doc, "a");
+        assert_eq!(v(&doc, "a", "creditAchieved"), credit, "choice {chosen}");
+    }
+}

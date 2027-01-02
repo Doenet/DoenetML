@@ -41,6 +41,7 @@ spec! {
     case "it follows its ions' charges" {
         doenet r#"<mathInput name="q" prefill="2"><label>q</label></mathInput>
                   <ionicCompound name="c"><ion symbol="Fe" charge="$q"/><ion symbol="O"/></ionicCompound>"#;
+        diagnostics["cells-setting-default", "cells-ionic-compound-may-be-none"]
         expect { "c.text" = "Fe O" }
         request { "q.value" = 3 }
         expect { "c.text" = "Fe_2 O_3" }

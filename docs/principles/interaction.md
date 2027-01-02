@@ -474,11 +474,6 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#5669"
-        reason: "cleared, the entry becomes a blank, and the input stays empty"
-        fails:
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1437,17 +1432,6 @@ expectedFailures:
         reason: "the choice input the change is written back to is marked changed"
         fails:
             - "after step 3 (choose): shows"
-    cells:
-        ref: "#2995"
-        reason: "parked, feature work: a choice input bound to a list (values) is refused loudly (choice_input.rs `bound`, cells-unsupported), an error in its place; binding it needs a list write-back"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
-            - "after step 2 (load): shows"
-            - 'after step 2 (load): unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
-            - 'after step 3 (choose): Error: "b" is a <_error>'
 ```
 
 ### INTERACTION-1.7: an input bound to a list sets the list as a whole
@@ -2698,15 +2682,6 @@ expectedFailures:
         fails:
             - 'no info at "coords=\"$m\""'
             - 'no info at "<point name=\"Pc\"><math>$m</math></point>"'
-    cells:
-        ref: "#3480, #3444, #5180"
-        reason: "the math refuses a tuple of another size; a point whose content is a <math> holding a reference to a tuple is an error; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$m\""'
-            - 'no info at "<point name=\"Pc\"><math>$m</math></point>"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -5252,14 +5227,6 @@ steps:
     - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (5, 6, \\pi)" }] } }
     - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }] } }
     - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (1, 1, a) (1, 2, \\pi)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5322"
-        reason: "the symbol is a number in the head"
-        fails:
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): q shows"
-            - "after step 4 (drag): q shows"
 ```
 
 ```yaml case
@@ -5276,17 +5243,6 @@ steps:
     - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (5, 6, \\pi) | (0, 1, -a + \\pi) (5, 6, \\pi)" }] } }
     - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (0, 0, a) (1, 2, a + \\pi)" }] } }
     - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (1, 1, a) (1, 2, a + \\pi)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5322, #5326"
-        reason: "a symbol is a number in the head, and the end not dragged follows the other"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): q shows"
-            - "after step 4 (drag): q shows"
 ```
 
 ```yaml case
@@ -6845,16 +6801,6 @@ steps:
     - { do: typeText, name: ti, value: "d, e", expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }, { name: ti, shows: "[d, e]" }] } }
     - { do: typeText, name: ti, value: "g", expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }, { name: ti, shows: "[d, e]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }] } }
-expectedFailures:
-    cells:
-        ref: "#5598"
-        reason: "every entry snaps back"
-        fails:
-            - 'after step 1 (typeText): p shows'
-            - 'after step 1 (typeText): ti shows'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 2 (typeText): ti shows'
-            - 'after step 3 (reload): p shows'
 ```
 
 ```yaml case
@@ -6901,13 +6847,6 @@ expectedFailures:
     js:
         ref: "#5598"
         reason: "an entry for a list of maths or numbers snaps back"
-        fails:
-            - 'after step 2 (typeText): p shows'
-            - 'after step 3 (typeText): p shows'
-            - 'after step 4 (typeText): p shows'
-    cells:
-        ref: "#5598"
-        reason: "every entry for a list snaps back"
         fails:
             - 'after step 2 (typeText): p shows'
             - 'after step 3 (typeText): p shows'
@@ -9144,11 +9083,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "vertices=\"($x,1) (2$x,3) (5,5)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "vertices=\"($x,1) (2$x,3) (5,5)\""'
 ```
 
 ```yaml case
@@ -9716,17 +9650,6 @@ steps:
       expect:
           renders:
               free: { coords: [1, 1] }
-expectedFailures:
-    cells:
-        ref: "#4852"
-        reason: "a shape over a repeat's points reads no rigid (ADR 0075), and the refused request is a warning at no tag"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at ""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after step 1 (drag): unexpected warning cells-request-reaches-its-source-twice at ""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after step 2 (drag): unexpected warning cells-request-reaches-its-source-twice at ""'
 ```
 
 ```yaml case
@@ -9830,12 +9753,6 @@ expectedFailures:
         reason: "a vector with a symbol for a third coordinate stays where it was"
         fails:
             - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
-            - "after step 4 (drag): p shows"
-    cells:
-        ref: "#5415"
-        reason: "the vector extending an entry of the list stays where it was"
-        fails:
             - "after step 3 (drag): p shows"
             - "after step 4 (drag): p shows"
 ```
@@ -10425,11 +10342,6 @@ expectedFailures:
         reason: "it isn't attracted at exactly the threshold"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -10446,11 +10358,6 @@ expect:
     showsOf: [{ name: p, shows: "(0,2) true | (1,2) true | (0,-1) true | (2,3) true" }]
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after the load: p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10485,11 +10392,6 @@ expectedFailures:
         reason: "it isn't attracted at exactly the threshold"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -10516,12 +10418,6 @@ steps:
     - { do: drag, name: B, to: [3, -0.25], expect: { showsOf: [{ name: p, shows: "(3,0)" }] } }
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10573,12 +10469,6 @@ expectedFailures:
         fails:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
-    cells:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
 ```
 
 ```yaml case
@@ -10604,11 +10494,6 @@ steps:
     - { do: drag, name: B, to: [2, -0.25], expect: { showsOf: [{ name: p, shows: "(2,0)" }] } }
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10654,11 +10539,6 @@ expectedFailures:
         reason: "it isn't attracted at exactly the threshold"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -10684,11 +10564,6 @@ steps:
     - { do: drag, name: t, to: [[0, 0.25], [4, 0.25]], expect: { showsOf: [{ name: p, shows: "(0,0), (4,0)" }] } }
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10720,11 +10595,6 @@ steps:
     - { do: drag, name: R, to: [[4.25, 4], [6.25, 4], [6.25, 6], [4.25, 6]], expect: { showsOf: [{ name: p, shows: "(4,4), (6,4), (6,6), (4,6)" }] } }
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10793,11 +10663,6 @@ expectedFailures:
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -10814,11 +10679,6 @@ expect:
     showsOf: [{ name: p, shows: "(0,3) true | (3,0) true | (1,3) true | (3.21,0) false" }]
 expectedFailures:
     js:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after the load: p shows"
-    cells:
         ref: "#5604"
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
@@ -10845,11 +10705,6 @@ expectedFailures:
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -10865,12 +10720,6 @@ steps:
     - { do: drag, name: B, to: [3.21, 0], expect: { showsOf: [{ name: p, shows: "(3.21,0)" }] } }
 expectedFailures:
     js:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-    cells:
         ref: "#5604"
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
@@ -10894,11 +10743,6 @@ expectedFailures:
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -10912,11 +10756,6 @@ steps:
     - { do: drag, name: R, part: 2, to: [79, 47], expect: { showsOf: [{ name: p, shows: "(65,-65), (65,65), (-65,65), (-65,-65)" }] } }
 expectedFailures:
     js:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5604"
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
@@ -10937,11 +10776,6 @@ steps:
     - { do: drag, name: a, part: 2, to: [4, 2.21], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2.21) false" }] } }
 expectedFailures:
     js:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5604"
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
@@ -11280,12 +11114,6 @@ expectedFailures:
             - 'no info at "threshold=\"$n\""'
             - "after step 1 (typeMath): p shows"
             - "after step 2 (reload): p shows"
-    cells:
-        ref: "#5620, #5180"
-        reason: "a blank threshold attracts from any distance, and there is no info at load"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (reload): p shows"
 ```
 
 ```yaml case
@@ -11419,14 +11247,6 @@ expectedFailures:
         reason: "no info at load"
         fails:
             - 'no info at "threshold=\"$n\""'
-    cells:
-        ref: "#5694, #5180"
-        reason: "a blank threshold attracts from any distance, and there is no info at load"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (drag): p shows"
 ```
 
 ```yaml case
@@ -11498,12 +11318,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "threshold=\"$n\""'
-            - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5620, #5694, #5180"
-        reason: "a blank threshold attracts from any distance, and there is no info at load"
-        fails:
-            - "after the load: p shows"
             - "after step 1 (drag): p shows"
 ```
 
@@ -11590,12 +11404,6 @@ expectedFailures:
         fails:
             - "after step 1 (drag): p shows"
             - "after step 4 (drag): q shows"
-    cells:
-        ref: "#5695"
-        reason: "it is measured in the graph's units"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 4 (drag): q shows"
 ```
 
 ```yaml case
@@ -11617,11 +11425,6 @@ expectedFailures:
         reason: "beside a shorter segment it is measured in the graph's units"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5695"
-        reason: "beside a shorter segment it is measured in the graph's units"
-        fails:
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -11639,12 +11442,6 @@ steps:
     - { do: drag, name: Q, to: [[-2, 2.25], [2, 2.25], [2, 5.25], [-2, 5.25]], expect: { showsOf: [{ name: q, shows: "(-2,2.25), (2,2.25), (2,5.25), (-2,5.25)" }] } }
 expectedFailures:
     js:
-        ref: "#5695"
-        reason: "it is measured in the graph's units"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 3 (drag): q shows"
-    cells:
         ref: "#5695"
         reason: "it is measured in the graph's units"
         fails:
@@ -11795,12 +11592,6 @@ doenetML: |
     <p name="p">$s.threshold $t.threshold $s.angleThreshold</p>
 expect:
     showsOf: [{ name: p, shows: "0.5 0.02 0.0942" }]
-expectedFailures:
-    cells:
-        ref: "#5606"
-        reason: "the threshold reads NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ---

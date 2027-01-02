@@ -31,6 +31,34 @@ pub(crate) struct CompiledRef<'a> {
     pub(crate) plans: &'a Plans,
 }
 
+impl CompiledRef<'_> {
+    /// Whether reference `p` is written as how many entries a list has that
+    /// a name in the cases of a conditional with no else names
+    /// (`$cc.l.numItems`): a blank while no case is shown, as any property
+    /// after the name is (CHOICES-1.5), where the list itself is then one
+    /// blank entry.
+    pub(crate) fn counts_a_case(self, p: RefId) -> bool {
+        let plan = &self.plans.refs[p.index()];
+        let (Some(prop), Some(Step::Iface(cid, path))) = (plan.prop, plan.steps.last()) else {
+            return false;
+        };
+        let crate::components::PropSel::At(crate::components::PropAt::Position(at)) = prop.sel
+        else {
+            return false;
+        };
+        !path.is_empty()
+            && plan.entries.is_empty()
+            && prop.of.entry_count_prop() == Some(at)
+            && self.plans.choices[cid.index()].may_show_none()
+            && !plan.node.is_none()
+            && self.dast.is_macro(plan.node)
+            // Not a count a planner reads of the list the author names.
+            && self.dast.macro_path(plan.node).last().is_some_and(|&name| {
+                prop.of.resolve_prop(self.dast.strings.get(name).trim()) == Some(prop.sel)
+            })
+    }
+}
+
 /// A flag an entry a collect gathered takes from the collect
 /// ([`Plans::collect_flags`]).
 #[derive(Debug, Clone)]
@@ -64,6 +92,8 @@ pub(crate) struct Plans {
     /// The settings the view reads from the props that hold them, by node
     /// ([`given_settings`](crate::components::derived::given_settings)).
     pub(crate) given_settings: Arc<[(crate::dast::NodeId, &'static str)]>,
+    /// The display settings containers write (INHERITANCE-1.5, #3214).
+    pub(crate) container_settings: Arc<crate::document::ContainerSettings>,
     pub(crate) refs: Vec<RefPlan>,
     /// The collects read as a fixed count of points, for the check.
     pub(crate) gathered_counts: Vec<GatheredCount>,
@@ -100,6 +130,21 @@ pub(crate) struct Plans {
     /// the prop they name doesn't say so (a tally's `categories`), as
     /// planning found them.
     pub(crate) boolean_refs: crate::fx::HashSet<RefId>,
+    /// The references whose literal index is past the entries a math is
+    /// written with, by node: each an error where nothing changes the math
+    /// (DIAGNOSTICS-2.7, #5341), as the reader found them.
+    pub(crate) past_written: crate::fx::HashSet<crate::dast::NodeId>,
+    /// The references that are the whole of a `credit`, by node, with the
+    /// element it is written on, and whether it names a text: a warning at
+    /// one whose value nothing can change and is no credit
+    /// (DIAGNOSTICS-2.2, #5410).
+    pub(crate) credit_refs: HashMap<crate::dast::NodeId, (crate::dast::NodeId, bool)>,
+    /// The hidden components of list entries whose properties references
+    /// read (`$l[2].matrixSize`, `Settled::entry_rows`, #4378).
+    pub(crate) entry_rows: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// The elements an action calls, by node, as planning found them: NONE
+    /// for one no reference shows.
+    pub(crate) called: crate::fx::HashSet<crate::dast::NodeId>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,
@@ -134,6 +179,9 @@ pub(crate) struct Plans {
     /// were left with nothing to check by one, by node: no scored items
     /// (#4818).
     pub(crate) unscored: crate::fx::HashSet<crate::dast::NodeId>,
+    /// Where the document's own counters of divisions start, as the host
+    /// says (`LoadOptions::initialize_counters`, #3996).
+    pub(crate) counters_start: crate::components::containers::CountersStart,
     /// The references that name an answer's responses, which read them
     /// where no request reaches back: only an entry in its input, or a
     /// submission, changes one (answer.current-response, #3735). Only in a
@@ -204,6 +252,12 @@ pub(crate) struct StyleZero {
 }
 
 impl Plans {
+    /// Whether the document has a graph.
+    pub(crate) fn hold_a_graph(&self) -> bool {
+        (self.templates.iter())
+            .any(|t| (t.outlined.elems.iter()).any(|e| e.component_type.graph_bounds().is_some()))
+    }
+
     /// Whether the document writes setting `name` with a reference, on any
     /// element: the view reads the echo of that name of every drawn
     /// component, a copy's among them.
@@ -287,6 +341,15 @@ impl Plans {
         Some(x)
     }
 
+    /// The entry reference `p` reads a property of, through the hidden
+    /// component made for it, `e` of template `t`: a property of an entry
+    /// that isn't there is nothing (#4378). The template graph and the
+    /// build ask the same.
+    pub(crate) fn entry_read_through(&self, p: RefId, t: TemplateId, e: ElemId) -> Option<RefId> {
+        (self.refs[p.index()].hops == 0 && self.entry_rows.contains(&(t, e)))
+            .then(|| self.templates[t.index()].row(e).extend)?
+    }
+
     /// Whether element `e` of template `t` is a list whose live length
     /// can change (one that a value counts): an entry past it is nothing
     /// (#4378). The template graph and the build ask the same.
@@ -346,37 +409,35 @@ impl Plans {
         op.is_some_and(|(op, _)| crate::components::derived::echo_of(op).is_some())
     }
 
-    /// Where a collect's copy of element `source` takes the collect's
-    /// style number in place of its source's, the copy's port and the
-    /// collect's (a style number is last before the flags, so each type's
-    /// is at its own place): a copy takes the
-    /// style its source writes, not the one it inherits (INHERITANCE-1.7),
-    /// and with none written, the style where the copy sits (#2983). A
-    /// graphical source keeps its own beside a collect planned as style 0,
-    /// which draws no graphics. The template graph and the build ask the
-    /// same.
+    /// Whether element `e` of template `t` writes a `styleNumber` that
+    /// counts ([`Dast::writes_style_number`]): a 0 is none on what draws in
+    /// a style's colors.
+    pub(crate) fn writes_style(&self, dast: &Dast, t: TemplateId, e: ElemId) -> bool {
+        let Some(tpl) = self.templates.get(t.index()) else {
+            return false;
+        };
+        let row = tpl.row(e);
+        let zero = !row.component_type.draws_in_style_colors();
+        dast.writes_style_number(row.attr_node(dast, "styleNumber"), zero)
+    }
+
+    /// The collect's style number `e` of template `t` gives what it gathers
+    /// of type `ty`, where nothing nearer writes one (INHERITANCE-1.7,
+    /// #2983, #5782), by its port; none where it is planned as style 0,
+    /// which draws no graphics, and `ty` draws in a style's colors: style 1
+    /// then. The template graph and the build ask the same.
     pub(crate) fn collect_style_port(
         &self,
-        dast: &Dast,
-        (st, se): (TemplateId, ElemId),
-        (ct, ce): (TemplateId, ElemId),
-    ) -> Option<(usize, usize)> {
-        let row = self.templates.get(st.index())?.row(se);
-        let pi = row.component_type.style_prop()?;
-        let node = row.attr_node(dast, "styleNumber");
-        if node != crate::dast::NodeId::NONE && dast.attr_peek(node, "styleNumber").is_some() {
-            return None;
-        }
-        let collect = self.templates.get(ct.index())?;
-        let at = collect.row(ce).component_type.style_prop()?;
+        ty: ComponentType,
+        (t, e): (TemplateId, ElemId),
+    ) -> Option<usize> {
+        let collect = self.templates.get(t.index())?;
+        let at = collect.row(e).component_type.style_prop()?;
         let zero = matches!(
-            collect.plan(ce).props.get(at),
+            collect.plan(e).props.get(at),
             Some(Source::Leaf(Leaf::Const(v))) if *v == 0.0
         );
-        if row.component_type.draws_in_style_colors() && zero {
-            return None;
-        }
-        Some((pi, at))
+        (!(ty.draws_in_style_colors() && zero)).then_some(at)
     }
 
     /// The flags (`fixed`, `fixLocation`) a collect's copy of element
@@ -508,8 +569,11 @@ impl Plans {
     }
 
     /// Whether any template is a repeat body, or a collect may gather from
-    /// a case (#3848) or has a `maxNumber` that can change (#3832): without either the structure never changes, the schedule's own check is complete, and no later
-    /// build stamps the compile.
+    /// a case (#3848), has a `maxNumber` that can change (#3832) or may
+    /// gather what an index from a value names, or a list as long as a
+    /// value says (#5039): without any the structure never changes, the
+    /// schedule's own check is complete, and no later build stamps the
+    /// compile.
     pub(crate) fn has_repeats(&self) -> bool {
         let any = |is: fn(&Body) -> bool| {
             self.templates
@@ -517,8 +581,19 @@ impl Plans {
                 .any(|t| t.elems.iter().any(|e| is(&e.body)))
         };
         any(|b| matches!(b, Body::Repeat { .. }))
-            || self.choices.iter().any(|c| c.reactive) && any(|b| matches!(b, Body::Collect { .. }))
+            || any(|b| matches!(b, Body::Collect { .. }))
+                && (self.choices.iter().any(|c| c.reactive)
+                    || self.refs.iter().any(RefPlan::indexed_by_a_value)
+                    || self.has_live_lengths())
             || self.collects_by_live_max()
+    }
+
+    /// Whether a value gives how many entries some list has.
+    fn has_live_lengths(&self) -> bool {
+        (0..self.templates.len()).any(|t| {
+            ElemId::below(self.templates[t].elems.len())
+                .any(|e| self.live_length_varies(TemplateId::from_index(t), e))
+        })
     }
 
     /// Whether a collect's `maxNumber` is a value that can change, which

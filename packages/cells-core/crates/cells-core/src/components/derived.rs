@@ -247,6 +247,7 @@ const fn pieces_row(name: &'static str) -> Derived {
             n: 1,
             kinds: 0,
             booleans: false,
+            writes: false,
         }),
         args: &["value"],
         echo: None,
@@ -409,7 +410,7 @@ const EXTREMA_FUNCTIONS: &[ComponentType] = &[
 
 /// A function's `simplify` levels, `full` first: its default, and what a
 /// value it does not know is (`curve::post_code`).
-const FUNCTION_SIMPLIFY: &[&str] = &[
+pub(crate) const FUNCTION_SIMPLIFY: &[&str] = &[
     "full",
     "none",
     "numbers",
@@ -1282,6 +1283,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             n: 1,
             kinds: 0,
             booleans: false,
+            writes: false,
         }),
         args: &["feedbackEntries"],
         echo: None,
@@ -1967,6 +1969,18 @@ pub(crate) fn echo_of(op: u8) -> Option<Echo> {
     DERIVED[op as usize].echo
 }
 
+/// Whether row `op` echoes a number display setting (`displayDigits`),
+/// which a property's value keeps (PROPERTIES-1.1).
+pub(crate) fn echoes_a_display_setting(op: u8) -> bool {
+    crate::document::DISPLAY_SETTINGS.contains(&DERIVED[op as usize].name)
+}
+
+/// The row of the number display setting `name` that `ty` echoes, where it
+/// has no port of its own for it (a point's `displayDigits`).
+pub(crate) fn display_echo(ty: ComponentType, name: &str) -> Option<u8> {
+    (echoes_of(ty).find(|(_, d)| d.name == name)).map(|(op, _)| op)
+}
+
 /// The echoes no view reads: what an input starts from, what a sampler
 /// draws from.
 const GIVEN_VALUES: &[&str] = &["prefill", "prefillLatex", "from", "to", "step", "type"];
@@ -1984,6 +1998,27 @@ fn settings_of(ty: ComponentType) -> impl Iterator<Item = &'static str> {
             !GIVEN_VALUES.contains(name)
                 && !crate::compile::ir::record::READING_SETTINGS.contains(name)
         })
+}
+
+/// The setting `written` of `ty` whose prop holds all it says: its `hide`,
+/// or an echo of a flag (`boxed`).
+pub(crate) fn setting_read(ty: ComponentType, written: &str) -> Option<&'static str> {
+    if crate::dast::same_attr("hide", written) {
+        return Some("hide");
+    }
+    let own = ty.prop_defs().iter().find(|d| {
+        crate::dast::same_attr(d.name, written) && d.echo.is_some() && d.boolean && !d.private
+    });
+    if let Some(own) = own {
+        return Some(own.name);
+    }
+    (echoes_of(ty).map(|(_, d)| d))
+        .find(|d| {
+            crate::dast::same_attr(d.name, written)
+                && d.echo
+                    .is_some_and(|e| e.boolean() && e.specified.is_none() && !e.drawn)
+        })
+        .map(|d| d.name)
 }
 
 /// The settings ([`settings_of`]) of `dast` whose value the view reads
@@ -2042,7 +2077,7 @@ pub(crate) fn given_settings(dast: &crate::dast::Dast) -> Vec<(crate::dast::Node
 /// Whether the renderer reads setting `name` of `ty` as written, with no
 /// prop holding what a reference in it names: its `presentation` less its
 /// echoes, a style's settings (ADR 0089, `crate::style`), and a layout's,
-/// which `literal_layout` refuses.
+/// which its private props follow (#4032).
 pub(crate) fn drawn_as_written(ty: ComponentType, name: &str) -> bool {
     use crate::dast::same_attr;
     let def = ty.def();
@@ -2067,11 +2102,40 @@ pub(crate) fn ignores_setting(ty: ComponentType, name: &str) -> bool {
     let takes = matches!(
         ty,
         T::UntypedList | T::Sort | T::Shuffle | T::ControlVectors
-    );
+    ) || passes_settings(ty);
     (crate::document::DISPLAY_SETTINGS.iter())
         .filter(|_| !takes)
         .find(|s| crate::dast::same_attr(s, name))
         .is_some_and(|s| ty.prop_index(s).is_none() && !echoes_of(ty).any(|(_, d)| d.name == *s))
+}
+
+/// Whether what is written on a `ty` of the display settings is what is in it
+/// shows by, at every level (INHERITANCE-1.5, #3214). A `<module>`'s
+/// attributes are those it declares.
+pub(crate) fn passes_settings(ty: ComponentType) -> bool {
+    ty != ComponentType::Module
+        && (ty.container() || ty.structure_kind().is_some())
+        && ty.prop_index("displayDigits").is_none()
+}
+
+/// How the settings a container writes fill in what derived row `op` reads of
+/// a component of type `ty` in it: by input, `(input, value, other)`, the
+/// `value` where the input is not given, nor input `other`, the one of digits
+/// and decimals this one is not.
+pub(crate) fn filled_by_container(
+    op: u8,
+    ty: ComponentType,
+    around: &crate::document::Settings,
+) -> Vec<(usize, f64, Option<usize>)> {
+    let args = DERIVED[op as usize].args;
+    let place = |name: &str| args.iter().position(|a| *a == name);
+    let coupled = [place("displayDecimals"), place("displayDigits")];
+    (crate::document::DISPLAY_SETTINGS.iter().zip(around.0))
+        .enumerate()
+        // A `<round>`'s digits are its own (INHERITANCE-1.8).
+        .filter(|&(k, (_, v))| !v.is_nan() && !(k < 2 && ty.def().flags.shows_rounded_digits))
+        .filter_map(|(k, (name, v))| Some((place(name)?, v, coupled.get(k).copied().flatten())))
+        .collect()
 }
 
 /// The rows that are echoes of `ty`, with their places.
@@ -2122,9 +2186,11 @@ pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types
         .find(|d| d.name == name)?;
     match d.spec {
         OpSpec::Sym(SymKind::MathIs { .. }) => Some(Is(ComponentType::Boolean)),
-        // A number's math holds a math (#2987).
+        // A number's math holds a math (#2987), as does the tuple of a
+        // math's entries (`$m.vector`, #3444).
         OpSpec::Sym(
             SymKind::MathNumber
+            | SymKind::EntriesVector
             | SymKind::AsMatrix
             | SymKind::NumberAsMath { .. }
             | SymKind::LatexAsMath,

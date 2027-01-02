@@ -15,11 +15,17 @@ spec! {
         expect { "y.value" = 6 }
     }
 
-    case "a reference in a layout attribute is refused" {
-        doenet r#"<text name="a">end</text><tabular><row hAlign="$a"><cell>B</cell></row></tabular>
-                  <number name="n">1</number>"#;
-        expect { "n.value" = 1 }
-        diagnostics["cells-banned"]
+    // ATTRIBUTES-1.2, #4032: one that is no word it takes is read as not
+    // written.
+    case "a reference in its alignment is read, and followed" {
+        doenet r#"<textInput name="a" prefill="end"><label>a</label></textInput><tabular><row name="s" hAlign="$a"><cell name="c">B</cell></row></tabular><p>$s.hAlign $c.hAlign</p>"#;
+        // A cell in it falls back on it (`tabular.cell-halign`).
+        expect { "s.hAlign" = "end", "c.hAlign" = "end" }
+        request { "a.value" = " Center " }
+        expect { "s.hAlign" = "center", "c.hAlign" = "center" }
+        request { "a.value" = "left" }
+        expect { "s.hAlign" = "start", "c.hAlign" = "start" }
+        diagnostics["cells-setting-default"]
     }
 
     // But its `header` follows a reference, which its cells' inHeader

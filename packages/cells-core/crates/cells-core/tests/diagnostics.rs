@@ -685,8 +685,8 @@ fn several_type_failures_compile_twice() {
 fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
     let line = r#"<graph><line name="l">y = $b</line></graph>"#;
     for maths in [
-        r#"<point name="p"/><math name="b" expand="$p">2x + 1</math>"#,
-        r#"<point name="p"/><math name="a" expand="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
+        r#"<point name="p"/><math name="b" createVectors="$p">2x + 1</math>"#,
+        r#"<point name="p"/><math name="a" createVectors="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
     ] {
         for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
             let (codes, plans) = error_codes_and_plans(&src);
@@ -1303,7 +1303,7 @@ fn rarely_seen_messages_send_their_values() {
             ],
         ),
         (
-            r#"<section displayDigits="2"><p>q</p></section>"#,
+            r#"<number name="k">2</number><section displayDigits="$k"><p>q</p></section>"#,
             "cells-unsupported-attribute",
             &[
                 ("attribute", "displayDigits"),

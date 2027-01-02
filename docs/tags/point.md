@@ -2051,12 +2051,6 @@ doenetML: |
     <list name="pl" type="point">(1,2) <point>(1.2,3.7)<constrainToGrid/></point></list><list name="pc" type="point">(1.2,2.7) <point>(8.1,4)</point><constrainToGrid/></list>
     <p name="p">$pl[1].constraintUsed $pl[2].constraintUsed | $pc[1].constraintUsed $pc[2].constraintUsed</p>
 expect: { showsOf: [{ name: p, shows: "false true | true true" }] }
-expectedFailures:
-    cells:
-        ref: "#5309"
-        reason: "a blank for an entry written as text, and false where the list's constraint applied"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -2069,13 +2063,6 @@ doenetML: |
     </graph>
     <p name="p"><boolean>$pl[1] = $P</boolean> <boolean>$pl[1].x < 20</boolean> $pl[2] | $pl2 $Q1</p>
 expect: { showsOf: [{ name: p, shows: "true true (1, 2) | (50, 0.5), (50, 0.6) (50, 0.5)" }] }
-expectedFailures:
-    cells:
-        ref: "#5314"
-        reason: "an attractTo holding a point, in a list, is an internal error"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-internal at "<list name=\"pl2\" type=\"point\"><attractTo threshold=\"0.05\" relativeToGraphScales><point>(50,0.5)</point></attractTo>(53,0.5) (50,0.6)</list>"'
 ```
 
 ```yaml case
@@ -2097,13 +2084,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(5, 2) | (5, 2) 5 | (5, 2)" }] }
 steps:
     - { do: drag, name: E, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(7, -1) | (7, -1) 7 | (7, -1)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5332"
-        reason: "neither the entry by its index nor the extend is constrained"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -2123,12 +2103,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "dx=\"$d\""'
-    cells:
-        ref: "#5332"
-        reason: "a drag through an extend writes the drop point, not where the constraint puts it"
-        fails:
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (typeMath): p shows'
 ```
 
 ```yaml case

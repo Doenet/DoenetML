@@ -13,18 +13,38 @@ import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TextInput } from "../src/renderers/doenet/text-input";
+
+// The thunk sending an action to the worker becomes a plain action, so the
+// test store can tell which it is.
+vi.mock("../src/state/redux-slices/core", async (original) => {
+    const actual = (await original()) as any;
+    return {
+        ...actual,
+        coreActions: {
+            ...actual.coreActions,
+            dispatchAction: (action: unknown) => ({
+                type: "test/dispatchAction",
+                payload: action,
+            }),
+        },
+    };
+});
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** A store whose every dispatch is a send the test answers by hand. */
+/** A store whose every dispatch is a send the test answers by hand, but for
+ * the reader's focus, which these cases don't look at (#3677). */
 function answeringStore() {
     const waiting: (() => void)[] = [];
     const store = {
         getState: () => ({ global: { renderingOnServer: false } }),
         subscribe: () => () => {},
-        dispatch: () => new Promise<void>((resolve) => waiting.push(resolve)),
+        dispatch: (a: any) =>
+            a.payload?.actionName === "focusChanged"
+                ? Promise.resolve()
+                : new Promise<void>((resolve) => waiting.push(resolve)),
     };
     return {
         store: store as any,

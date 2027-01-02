@@ -47,7 +47,14 @@ export function assertParked(selector) {
     });
 }
 
-/** Replace whatever the activity's input holds with `text` and commit it. */
+/**
+ * Replace whatever the activity's input holds with `text` and commit it, once
+ * the input takes typing: it may not until the host has answered for the saved
+ * work (#5943).
+ */
 export function typeIntoActivity(selector, text) {
+    cy.get(selector)
+        .its("0.contentDocument.body", { timeout: BOOT_TIMEOUT })
+        .find("input:not([type=checkbox]):enabled", { timeout: BOOT_TIMEOUT });
     activityInput(selector).clear().type(`${text}{enter}`);
 }

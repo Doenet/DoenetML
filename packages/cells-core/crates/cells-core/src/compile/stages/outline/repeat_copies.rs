@@ -242,7 +242,7 @@ impl Outlining<'_> {
     /// index reads into that component as into one written there
     /// (LISTS-2.4, CHOICES-1.8, #4584). So is that of a conditional a
     /// reference names, whose value is then its case's while it is shown
-    /// (#4273). With `inputs`, those of inputs alone, whose types are known
+    /// (#4273), and of one written in a `<function>` (#5205). With `inputs`, those of inputs alone, whose types are known
     /// before the lists that read them settle.
     pub(super) fn wrap_indexed_refs(&mut self, inputs: bool) {
         let (names, whole) = (self.names_indexed(), self.names_referenced());
@@ -270,13 +270,24 @@ impl Outlining<'_> {
     /// The names an index follows in the DoenetML (`$s[2]`, `$cc.s[2]`),
     /// and those the elements of these names stand for by a reference
     /// alone (`s` of `<group name="g">$s</group>` where `$g[2]` is
-    /// written).
+    /// written). With them, those whose `numItems` is read and which name a
+    /// conditional or a select of one: what the case shown names is counted
+    /// (LISTS-2.4, #5613).
     fn names_indexed(&self) -> HashSet<String> {
         let d = self.dast;
         let mut names: HashSet<String> = HashSet::default();
         for i in 0..d.len() {
             let n = NodeId::from_index(i);
-            if d.kind(n) != NodeKind::Macro || !d.macro_has_index(n) {
+            if d.kind(n) != NodeKind::Macro {
+                continue;
+            }
+            if let [.., of, count] = *d.macro_path(n)
+                && d.strings.get(count).trim() == "numItems"
+                && self.names_one_shown(of)
+            {
+                names.insert(d.strings.get(of).trim().to_string());
+            }
+            if !d.macro_has_index(n) {
                 continue;
             }
             for (part, &name) in d.macro_parts(n).zip(d.macro_path(n)) {
@@ -341,6 +352,27 @@ impl Outlining<'_> {
         names
     }
 
+    /// Whether an element named `name` shows one of its cases or options.
+    fn names_one_shown(&self, name: StrId) -> bool {
+        self.settled.choices.iter().any(|def| {
+            let el = &self.outlined(def.at.0).elems[def.at.1.index()];
+            el.name == name && (def.reactive || def.num_to_select == Some(1))
+        })
+    }
+
+    /// Whether element `e` of template `t` is written directly in a
+    /// `<function>`: a conditional's cases are then what the function is
+    /// made of, the functions they name whole (#5205).
+    fn held_by_a_function(&self, t: TemplateId, e: ElemId) -> bool {
+        self.outlined(t).elems.iter().any(|el| {
+            el.component_type.plays(Role::Function)
+                && el
+                    .children
+                    .iter()
+                    .any(|c| matches!(c, Child::Elem(x) if *x == e))
+        })
+    }
+
     /// The element [`Self::wrap_indexed_refs`] makes for `$ref` child `id`
     /// of template `t`, or None where it makes none.
     fn indexed_ref(
@@ -356,11 +388,12 @@ impl Outlining<'_> {
         let (pt, pe) = self.outlined(t).parent?;
         let of = &self.outlined(pt).elems[pe.index()];
         let indexed = of.name != StrId::NONE && names.contains(d.strings.get(of.name).trim());
+        let in_a_function = self.held_by_a_function(pt, pe);
         if owner.is_some()
             || self.boxes.prior.contains(&m)
             || !matches!(of.body, Body::Repeat { .. } | Body::Choice(_))
             || !(indexed
-                || whole.contains(&of.name)
+                || (in_a_function || whole.contains(&of.name))
                     && matches!(of.body, Body::Choice(c)
                         if self.settled.choices[c.index()].reactive))
             || self
@@ -439,7 +472,7 @@ impl Outlining<'_> {
                     && matches!(el.body, Body::Plain)
                     && ty.copyable()
                     && !ty.container()
-                    && !ty.symbolic()
+                    && (!ty.symbolic() || in_a_function && ty.plays(Role::Function))
                     && ty.def().machinery.is_none()
                     && !self.tables[rt.index()].is_box(r))
                 .then_some((p, ty, value))
@@ -636,10 +669,28 @@ impl Outlining<'_> {
                             }
                         )
                 };
+                // A property of what a select's pick holds
+                // (`$s[2].hidden`): it names something, no repeat (#4730).
+                let of_a_pick = {
+                    let path = d.macro_path(m);
+                    path.len() == 2
+                        && d.macro_has_index(m)
+                        && matches!(
+                            self.rd().lookup(t, name_scope, path[0]),
+                            Ok(Some((hops, x))) if matches!(
+                                self.outlined(self.rd().template_up(t, hops)).elems[x.index()].body,
+                                Body::Choice(_)
+                            )
+                        )
+                        && self.outlined(t).elems[e.index()]
+                            .component_type
+                            .resolve_prop(d.strings.get(path[1]))
+                            .is_some()
+                };
                 Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, name_scope, m)
                     .map_err(|e| {
-                        if past_choice
+                        if (past_choice || of_a_pick)
                             && crate::compile::read::is_names_nothing(&e)
                             && !matches!(
                                 e,

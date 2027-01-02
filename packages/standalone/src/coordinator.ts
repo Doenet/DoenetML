@@ -49,6 +49,7 @@ import {
     destroySharedCoresForViewer,
     getSharedCorePoolStats,
 } from "../../doenetml-iframe/src/shared-core-pool";
+import { DEFAULT_FLUSH_TIMEOUT_MS } from "../../doenetml-iframe/src/viewer-lifecycle-manager";
 
 export type DoenetCoordinatorOptions = {
     /**
@@ -65,7 +66,7 @@ export type DoenetCoordinatorOptions = {
     visibleMargin?: string;
     /** Off-screen debounce before an activity may be parked. Default 2000. */
     parkDelayMs?: number;
-    /** How long to await the pre-park flush acknowledgement. Default 5000. */
+    /** How long to await the pre-park flush acknowledgement. Default 12000. */
     flushTimeoutMs?: number;
     /** A boot never reporting complete frees its slot after this long. Default 90000. */
     bootWatchdogMs?: number;
@@ -80,7 +81,7 @@ const DEFAULTS = {
     maxConcurrentBoots: 2,
     visibleMargin: "1000px",
     parkDelayMs: 2000,
-    flushTimeoutMs: 5000,
+    flushTimeoutMs: DEFAULT_FLUSH_TIMEOUT_MS,
     bootWatchdogMs: 90_000,
     sharedCoreWorkers: false,
 };

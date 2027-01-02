@@ -515,11 +515,6 @@ expectedFailures:
         fails:
             - 'no warning at "postponeRendering"'
             - "after step 1 (click): d shows"
-    cells:
-        ref: "#5191"
-        reason: "no warning"
-        fails:
-            - 'no warning at "postponeRendering"'
 ```
 
 ```yaml case

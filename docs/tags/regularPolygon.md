@@ -298,12 +298,6 @@ expectedFailures:
             - "after the load: renders c: vertices"
             - 'after the load: no warning at "center=\"\""'
             - 'after the load: no warning at "radius=\"\""'
-    cells:
-        ref: "#4169"
-        reason: "an empty measure is a blank, with no warning"
-        fails:
-            - "after the load: renders c: vertices"
-            - 'after the load: no warning at "radius=\"\""'
 ```
 
 ### regularPolygon.overspecified: what its placement doesn't use is ignored, with a warning
@@ -418,11 +412,6 @@ expectedFailures:
         reason: "the measures are NaN, not blanks"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5449"
-        reason: "the measures are NaN, not blanks"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -461,11 +450,6 @@ expectedFailures:
         reason: "the measures are NaN, not blanks"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5449"
-        reason: "the measures are NaN, not blanks"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -487,13 +471,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "vertices=\"3\""'
             - 'after the load: no error at "center=\"3\""'
-    cells:
-        ref: "#4070"
-        reason: "a number for the center is an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "center=\"3\""'
-            - 'after the load: unexpected error cells-bad-math at "<regularPolygon name=\"b\" numVertices=\"4\" center=\"3\"/>"'
 ```
 
 ```yaml case
@@ -539,12 +516,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "vertices=\"(1,1) (1,1)\""'
-    cells:
-        ref: "#5449, #5455"
-        reason: "the measures are NaN, not blanks, and there is no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "vertices=\"(1,1) (1,1)\""'
 ```
 
 ```yaml case
@@ -571,12 +542,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "vertices=\"(1,1) $A\""'
-    cells:
-        ref: "#5449, #5455"
-        reason: "the area is NaN, not a blank, and there is no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "vertices=\"(1,1) $A\""'
 ```
 
 ```yaml case
@@ -598,12 +563,6 @@ steps:
           renders: { a: { vertices: [[null, null], [null, null], [null, null], [null, null]] } }
 expectedFailures:
     js:
-        ref: "#5449, #5455"
-        reason: "the area is NaN, not a blank, and there is no diagnostic"
-        fails:
-            - "after step 1 (drag): p shows"
-            - 'no info at "vertices=\"(1,1) $A\""'
-    cells:
         ref: "#5449, #5455"
         reason: "the area is NaN, not a blank, and there is no diagnostic"
         fails:
@@ -858,15 +817,6 @@ steps:
     - { do: drag, name: A1, to: [2, 0], expect: { renders: { a: { vertices: [[2, 0], [0, 2], [-2, 0], [0, -2]] }, A2: { coords: [0, 2] } } } }
     - { do: drag, name: A2, to: [3, 0], expect: { renders: { a: { vertices: [[0, -3], [3, 0], [0, 3], [-3, 0]] } } } }
     - { do: drag, name: V3, to: [3, 3], expect: { renders: { v: { vertices: [[-1, -1], [3, -1], [3, 3], [-1, 3]] } } } }
-expectedFailures:
-    cells:
-        ref: "#5450"
-        reason: "the points don't move"
-        fails:
-            - "after step 1 (drag): renders a: vertices"
-            - "after step 1 (drag): renders A2: coords"
-            - "after step 2 (drag): renders a: vertices"
-            - "after step 3 (drag): renders v: vertices"
 ```
 
 ```yaml case
@@ -1064,9 +1014,4 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<regularPolygon numVertices=\"4\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>x <regularPolygon numVertices=\"4\"/> $a.area</p>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<regularPolygon numVertices=\"4\"/>"'
 ```

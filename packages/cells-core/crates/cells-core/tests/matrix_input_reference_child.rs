@@ -61,12 +61,22 @@ fn a_math_child_binds_it() {
     );
 }
 
+/// Text is no child of it: a warning, and the input is made without it
+/// (#4937); an element it doesn't read is still refused.
 #[test]
-fn another_child_is_refused() {
-    let doc = load(r#"<matrixInput name="k">(1,2)</matrixInput>"#).unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported")
+fn text_is_left_out_and_another_child_is_refused() {
+    let codes = |src: &str| -> Vec<&str> {
+        let doc = load(src).unwrap();
+        (doc.diagnostics().iter().map(|d| d.code))
+            .filter(|c| *c != "doenet-a0003")
+            .collect()
+    };
+    assert_eq!(
+        codes(r#"<matrixInput name="k">(1,2)</matrixInput>"#),
+        ["doenet-w0107"]
+    );
+    assert_eq!(
+        codes(r#"<matrixInput name="k"><text>a</text></matrixInput>"#),
+        ["cells-unsupported"]
     );
 }

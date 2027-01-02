@@ -24,6 +24,18 @@ pub(super) enum At {
     },
 }
 
+/// Whether what an indexed reference names exists, as a collect that
+/// gathers the reference asks (#5039).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(in crate::compile) enum Present {
+    /// It never does: an index past the end.
+    Never,
+    /// It does in every build that finds it.
+    Always,
+    /// While this node holds 1.
+    When(GraphNode),
+}
+
 /// The nodes a reference names, with the label of a read of them.
 type Named = (Vec<Option<GraphNode>>, Label);
 
@@ -77,6 +89,11 @@ impl<'c> Stamp<'c> {
     /// from template `t`: a condition of its need, or for a cell index, no
     /// proof it is stable.
     fn needs_index(&mut self, count: Count, ip: &IndexPlan, t: TemplateId) {
+        if let (Some(counts), Count::Node(count)) = (&mut self.index_counts, &count)
+            && !counts.contains(count)
+        {
+            counts.push(*count);
+        }
         if ip.is_dynamic() {
             self.walk_need.1 = true;
         } else {
@@ -239,6 +256,17 @@ impl<'c> Stamp<'c> {
                         return self.pick(c, to_iface, label, push);
                     }
                     Step::Item(Collection::Gathered, ip) => {
+                        // One gathered from what another gathers, before it.
+                        if self.gathering
+                            && let Comp::Elem(ct, ce) = c
+                            && !self.collected.contains_key(&(ct, ce))
+                            && self.collects.contains(&(ct, ce))
+                        {
+                            self.expand_collect_once(ct, ce);
+                            if !self.collected.contains_key(&(ct, ce)) {
+                                return At::Missing;
+                            }
+                        }
                         // An item of a collect, a copy, is not one.
                         let gathered = match c {
                             Comp::Elem(ct, ce) => self.collected.get(&(ct, ce)).cloned(),
@@ -262,6 +290,12 @@ impl<'c> Stamp<'c> {
                         (items.into_iter().map(At::Comp).collect(), follows)
                     }
                     Step::Item(Collection::ListPoints | Collection::Items, ip) => {
+                        if self.gathering
+                            && let Comp::Elem(lt, le) = c
+                            && self.point_lists.contains(&(lt, le))
+                        {
+                            self.expand_point_list_once(lt, le);
+                        }
                         // A list of components' items: a copied list of
                         // components among its children its items (LISTS-2.5).
                         let mut kids = Vec::new();
@@ -312,7 +346,10 @@ impl<'c> Stamp<'c> {
                 // own item (`over_items`).
                 let by_position = !varies
                     && matches!(step, Step::Item(..))
-                    && ip.terms.iter().any(|x| matches!(x, IndexTerm::Iter(_)));
+                    && ip
+                        .terms
+                        .iter()
+                        .any(|x| matches!(x, IndexTerm::Iter(_) | IndexTerm::Holding(_)));
                 if by_position {
                     if let Some(j) = self.items.at {
                         return entries.get(j).cloned().unwrap_or(At::Missing);
@@ -385,7 +422,7 @@ impl<'c> Stamp<'c> {
                     });
                 }
                 IndexTerm::Const(c) => k += c,
-                IndexTerm::Iter(_) => {
+                IndexTerm::Iter(_) | IndexTerm::Holding(_) => {
                     unreachable!("planning refuses an iteration's position beside a cell")
                 }
             }
@@ -403,17 +440,19 @@ impl<'c> Stamp<'c> {
     /// The value of a literal index read from template `t`: its literals
     /// and the positions of the iterations it names.
     fn index_value(&self, ip: &IndexPlan, t: TemplateId) -> i64 {
+        let position = |hops: u32| {
+            let mut s = t;
+            for _ in 0..hops {
+                s = self.g.parent[s.index()].expect("an index's hops stay in the document");
+            }
+            self.position(s)
+        };
         let mut total = 0;
         for term in &ip.terms {
             total += match term {
                 IndexTerm::Const(c) => *c,
-                IndexTerm::Iter(hops) => {
-                    let mut s = t;
-                    for _ in 0..*hops {
-                        s = self.g.parent[s.index()].expect("an index's hops stay in the document");
-                    }
-                    self.position(s)
-                }
+                IndexTerm::Iter(hops) => position(*hops),
+                IndexTerm::Holding(h) => h.of(position(h.hops)),
                 IndexTerm::Cell(..) => unreachable!("a cell index is a choose"),
             };
         }
@@ -465,18 +504,22 @@ impl<'c> Stamp<'c> {
             let first = types.next().flatten();
             first.is_some() && types.all(|ty| ty == first)
         };
-        // A group of one beside a component of its type stands for the one
-        // it holds (CHOICES-1.5, #3668), as the build has it. One that
-        // writes a `hide` does not: its hide would be lost.
-        if !of_one_type(self, &members) {
-            for m in members.iter_mut().flatten() {
-                while self.component_type(*m).stands_for_its_one()
-                    && !self.writes(*m, "hide")
-                    && let [one] = self.shown_children(*m)[..]
-                {
-                    *m = one;
-                }
+        // A group of one stands for the one it holds (CHOICES-1.5, #3668),
+        // as the build has it: beside a component of its type, or where
+        // every option holds such a group (one extending another, #5513).
+        // One that writes a `hide` does not: its hide would be lost.
+        let whole = of_one_type(self, &members);
+        let mut held = members.clone();
+        for m in held.iter_mut().flatten() {
+            while self.component_type(*m).stands_for_its_one()
+                && !self.writes(*m, "hide")
+                && let [one] = self.shown_children(*m)[..]
+            {
+                *m = one;
             }
+        }
+        if !whole || of_one_type(self, &held) {
+            members = held;
         }
         let alike = of_one_type(self, &members);
         let first = members.first().copied().flatten();
@@ -489,7 +532,7 @@ impl<'c> Stamp<'c> {
         };
         let members: Vec<Comp> = members.into_iter().flatten().collect();
         let w = self.stand_in(self.component_type(first), t, members, Some(c));
-        self.stand_in_sources(w, None);
+        self.stand_in_sources(w, None, None);
         self.picks.insert(cid, w);
         At::Comp(Comp::Made(w))
     }
@@ -731,7 +774,39 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
-        let (mut nodes, label) = self.port_targets_of(p, at, prop, label, t, expected);
+        let case_of = match at {
+            At::Comp(Comp::Made(w)) if self.c.counts_a_case(p) => self.g.made[w as usize].owner,
+            _ => None,
+        };
+        let entry = match at {
+            At::Comp(Comp::Elem(rt, e)) if rt == t => self.c.plans.entry_read_through(p, t, e),
+            _ => None,
+        };
+        let (mut nodes, mut label) = self.port_targets_of(p, at, prop, label, t, expected);
+        let written_at = self.c.plans.refs[p.index()].node;
+        if self.c.plans.credit_refs.contains_key(&written_at)
+            && let [Some(value)] = nodes[..]
+        {
+            self.g.credits.push((value, written_at));
+        }
+        // A property of an entry: nothing while the entry isn't there.
+        if let Some(q) = entry {
+            (nodes, label) = self.while_present(q, nodes, label, t);
+        }
+        // How many a list that a case holds has: none while no case is
+        // shown.
+        if let Some(cc) = case_of
+            && let Some(choice) = self.component_type(cc).choice_prop()
+        {
+            let choice = self.slot(cc, choice);
+            let one = self.constant(1.0);
+            let shown = self.op(t, OpSpec::Min, vec![choice, one]);
+            self.label(shown, choice, &label);
+            for node in nodes.iter_mut().flatten() {
+                *node = self.choose_over(shown, &[], &[*node], &label, false, t);
+            }
+            label = Label::new();
+        }
         // An answer's response, or a list entry's flag, as no request
         // reaches back to it (`Plans::read_only`), as a build makes it.
         let Some(op) = self.c.plans.read_only(p) else {
@@ -741,6 +816,27 @@ impl<'c> Stamp<'c> {
             *node = self.shown(op, *node, &label, t);
         }
         (nodes, Label::new())
+    }
+
+    /// `nodes`, read with `label`, while what plan `q` names is there;
+    /// nothing while it isn't (#4378), as a build makes them.
+    fn while_present(
+        &mut self,
+        q: RefId,
+        mut nodes: Vec<Option<GraphNode>>,
+        label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        match self.present(q, t).0 {
+            Present::Always => (nodes, label),
+            Present::Never => (vec![None; nodes.len()], label),
+            Present::When(there) => {
+                for node in nodes.iter_mut().flatten() {
+                    *node = self.choose_over(there, &[], &[*node], &label, false, t);
+                }
+                (nodes, Label::new())
+            }
+        }
     }
 
     /// What `node`, read with `label`, holds, through `op`, where no
@@ -842,6 +938,10 @@ impl<'c> Stamp<'c> {
             At::Comp(c) if !self.c.plans.refs[p.index()].entries.is_empty() => Some(*c),
             _ => None,
         };
+        let of_component = match &at {
+            At::Comp(c) if !prop.is_some_and(|rp| rp.of.prop_is_integer(&rp.name())) => Some(*c),
+            _ => None,
+        };
         let (nodes, label) = match coords {
             Some((kind, inputs, label)) => {
                 let inputs: Vec<GraphNode> =
@@ -864,6 +964,7 @@ impl<'c> Stamp<'c> {
                 n: 1,
                 kinds: 0,
                 booleans: true,
+                writes: false,
             });
             let s = self.op(t, spec, vec![one]);
             self.label(s, one, &label);
@@ -877,7 +978,9 @@ impl<'c> Stamp<'c> {
                 match self.value_type(one) {
                     PortType::Math if then.number => (one, one),
                     PortType::Math => (one, missing),
-                    _ => (nan, one),
+                    // The expression it stands for, where it has one
+                    // (an angle's `radians` of a symbol).
+                    _ => (self.expr_target(one).unwrap_or(nan), one),
                 }
             }
             // A point's coordinates: the tuple of them.
@@ -889,20 +992,21 @@ impl<'c> Stamp<'c> {
             }
             _ => return (vec![None], label),
         };
+        // Whether an entry is `true` (#5470).
+        if then.whether == Some(Whether::True) {
+            let s = self.op(t, OpSpec::Sym(SymKind::IsTrue), vec![expr]);
+            self.label(s, expr, &label);
+            return (vec![Some(s)], Label::new());
+        }
         // Whether a math or a number is a number (#4176).
-        if then.is_number {
+        if then.whether == Some(Whether::Number) {
             let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
             let s = self.op(t, spec, vec![expr, node, nan]);
             self.label(s, node, &label);
-            // Past the live end of a list, no entry to be one, as a build
-            // has it (#4378).
-            if let Some(c) = of_list {
-                let k = self.c.plans.refs[p.index()]
-                    .entries
-                    .first()
-                    .and_then(|e| e.index.constant_value());
-                let s = self.gated(At::Comp(c), k, s, &Label::new(), t);
-                return (vec![Some(s)], Label::new());
+            // Past the end of a list, no entry to be one, as a build has it
+            // (#4378).
+            if of_list.is_some() {
+                return self.while_present(p, vec![Some(s)], Label::new(), t);
             }
             return (vec![Some(s)], Label::new());
         }
@@ -922,6 +1026,10 @@ impl<'c> Stamp<'c> {
             self.label(s, expr, &label);
             return (vec![Some(s)], Label::new());
         }
+        // The settings of the list, not an entry of it, or of the component
+        // whose property it is, whose value brings them (`$P.x.text`, a math
+        // input's 10 digits, INHERITANCE-1.8).
+        let shows_by = of_list.or(of_component);
         let mut inputs = vec![expr, node];
         let mut settings = Vec::new();
         for name in [
@@ -932,10 +1040,15 @@ impl<'c> Stamp<'c> {
             "avoidScientificNotation",
             "displayBlanks",
         ] {
-            // The list's own setting, not an entry of it.
-            let setting = of_list.and_then(|c| {
-                let pi = self.component_type(c).prop_index(name)?;
-                (pi < self.n_public(c)).then(|| self.slot(c, pi))
+            let setting = shows_by.and_then(|c| {
+                let ty = self.component_type(c);
+                match ty.prop_index(name) {
+                    Some(pi) => (pi < self.n_public(c)).then(|| self.slot(c, pi)),
+                    None => {
+                        let op = crate::components::derived::display_echo(ty, name)?;
+                        Some(self.echo_node(At::Comp(c), t, op, 0))
+                    }
+                }
             });
             settings.extend(setting);
             inputs.push(setting.unwrap_or(nan));
@@ -956,6 +1069,88 @@ impl<'c> Stamp<'c> {
     }
 
     /// The live length's position of `at`, a list with one.
+    /// Whether each of the first `n` entries of a list is within its live
+    /// length, `live`: a node that holds 1 while it is.
+    fn entries_within(
+        &mut self,
+        live: Option<GraphNode>,
+        n: usize,
+        t: TemplateId,
+    ) -> Vec<GraphNode> {
+        let one = self.constant(1.0);
+        (1..=n)
+            .map(|k| match live {
+                None => one,
+                Some(live) => {
+                    let k = self.constant(k as f64);
+                    let over = self.op(t, OpSpec::Lt, vec![live, k]);
+                    self.op(t, OpSpec::Add, vec![over, one])
+                }
+            })
+            .collect()
+    }
+
+    /// Whether what plan `p`, an indexed reference read from template `t`,
+    /// names exists, and the counts of what it indexes: a build that finds
+    /// more or fewer may find it or not. A build asks the same
+    /// (`Builder::present`).
+    pub(super) fn present(&mut self, p: RefId, t: TemplateId) -> (Present, Vec<GraphNode>) {
+        let walking = self.walking;
+        let outer = self.index_counts.replace(Vec::new());
+        let (at, prop, label) = self.resolve(p, t);
+        let mut all = vec![self.present_at(&at, t)];
+        let plan = &self.c.plans.refs[p.index()];
+        if !plan.entries.is_empty() && all[0] != Present::Never {
+            self.watched_live = (self.live_len_of(&at)).and_then(|pi| match at {
+                At::Comp(c) => Some(self.slot(c, pi)),
+                _ => None,
+            });
+            self.entry_watch = Some(Vec::new());
+            self.value_targets(p, at, prop, label, t, None);
+            all.extend(self.entry_watch.take().unwrap_or_default());
+            self.watched_live = None;
+        }
+        let counts = std::mem::replace(&mut self.index_counts, outer).unwrap_or_default();
+        self.walking = walking;
+        let mut found = Present::Always;
+        for one in all {
+            found = match (found, one) {
+                (Present::Never, _) | (_, Present::Never) => Present::Never,
+                (Present::Always, x) | (x, Present::Always) => x,
+                (Present::When(a), Present::When(b)) => {
+                    Present::When(self.op(t, OpSpec::Mul, vec![a, b]))
+                }
+            };
+        }
+        (found, counts)
+    }
+
+    /// Whether `at`, where a walk from template `t` arrived, is anything.
+    fn present_at(&mut self, at: &At, t: TemplateId) -> Present {
+        let (index, label, items) = match at {
+            At::Missing => return Present::Never,
+            At::Comp(_) | At::Iter(_) => return Present::Always,
+            At::Chosen {
+                index,
+                label,
+                items,
+            } => (*index, label.clone(), items.clone()),
+        };
+        if items.is_empty() {
+            return Present::Never;
+        }
+        let nodes: Vec<GraphNode> = items
+            .iter()
+            .map(|item| match self.present_at(item, t) {
+                Present::Never => self.missing(),
+                Present::Always => self.constant(1.0),
+                Present::When(node) => node,
+            })
+            .collect();
+        let index = self.or_missing(index);
+        Present::When(self.choose_over(index, &label, &nodes, &[], false, t))
+    }
+
     fn live_len_of(&self, at: &At) -> Option<usize> {
         // Only one whose length a value gives, as a build asks.
         let At::Comp(c @ Comp::Elem(t, e)) = at else {
@@ -1135,6 +1330,27 @@ impl<'c> Stamp<'c> {
                     None => return (vec![None], label),
                 }
             }
+            // What the containers around it write, as the build reads it
+            // (`Expand::settings_around`, #3214).
+            if let At::Comp(c) = at
+                && let Some(around) = self.settings_around(c)
+            {
+                let ty = self.component_type(c);
+                let read = inputs.clone();
+                for (k, v, other) in
+                    crate::components::derived::filled_by_container(op, ty, &around)
+                {
+                    let mut fill = self.constant(v);
+                    if let Some(other) = other {
+                        let [zero, one] = [0.0, 1.0].map(|v| self.constant(v));
+                        let given = self.op(t, OpSpec::Mul, vec![read[other], zero]);
+                        let free = self.op(t, OpSpec::NanTo, vec![given, one]);
+                        let some = self.op(t, OpSpec::Mul, vec![fill, free]);
+                        fill = self.op(t, OpSpec::Div, vec![some, free]);
+                    }
+                    inputs[k] = self.op(t, OpSpec::NanTo, vec![read[k], fill]);
+                }
+            }
             // A matrix's rows or columns with two indices: the entry of the
             // matrix itself they name.
             let entries = self.c.plans.refs[p.index()].entries.clone();
@@ -1235,6 +1451,12 @@ impl<'c> Stamp<'c> {
             _ => None,
         };
         let (mut nodes, mut label) = self.targets_of(at, prop, label, t, None);
+        let written_at = self.c.plans.refs[p.index()].node;
+        if self.c.plans.past_written.contains(&written_at)
+            && let Some(math) = nodes.first().copied().flatten()
+        {
+            self.g.past_written.push((math, p));
+        }
         for (i, entry) in entries.iter().enumerate() {
             self.last_index = None;
             (nodes, label) = self.entry_of(&nodes, entry, label, t);
@@ -1259,6 +1481,23 @@ impl<'c> Stamp<'c> {
         } else {
             template.outlined.parent
         }
+    }
+
+    /// The display settings the containers around `c` write.
+    fn settings_around(&self, c: Comp) -> Option<crate::document::Settings> {
+        let mut at = match c {
+            Comp::Elem(t, e) => self.enclosing(t, e),
+            Comp::Made(m) => match self.made_owner(m) {
+                Some(Comp::Elem(t, e)) => Some((t, e)),
+                _ => None,
+            },
+        };
+        let around = std::iter::from_fn(|| {
+            let (t, e) = at?;
+            at = self.enclosing(t, e);
+            Some(self.c.plans.templates[t.index()].row(e).node)
+        });
+        self.c.plans.container_settings.of(around)
     }
 
     /// `up` of element `e` of template `at`, read in template `t` (ADR
@@ -1354,6 +1593,13 @@ impl<'c> Stamp<'c> {
                 let walking = self.walking;
                 let (referent, _, _) = self.resolve(p, t);
                 self.walking = walking;
+                // A property is a value of its own, and keeps only the
+                // number display settings (PROPERTIES-1.1).
+                if self.c.plans.refs[p.index()].prop.is_some()
+                    && !crate::components::derived::echoes_a_display_setting(op)
+                {
+                    return self.echo_default(op);
+                }
                 // A clone in a copied container holds its original's
                 // ports, its echo too, read by its own references (#4419).
                 if row.cloned
@@ -1413,6 +1659,17 @@ impl<'c> Stamp<'c> {
             let (index, index_label) = self.dynamic_index(&entry.index, t);
             let index = self.or_missing(index);
             self.last_index = Some((index, n));
+            if self.entry_watch.is_some() {
+                let live = self.watched_live.take();
+                let within = self.entries_within(live, n, t);
+                let here = match within.is_empty() {
+                    true => Present::Never,
+                    false => {
+                        Present::When(self.choose_over(index, &index_label, &within, &[], false, t))
+                    }
+                };
+                self.entry_watch.as_mut().expect("watched").push(here);
+            }
             let out = (0..width)
                 .map(|j| {
                     if n == 0 {
@@ -1430,6 +1687,22 @@ impl<'c> Stamp<'c> {
             return (out, Label::new());
         }
         let k = self.index_value(&entry.index, t);
+        if self.entry_watch.is_some() {
+            let live = self.watched_live.take();
+            // By an iteration's position: at each its own, so whether a
+            // build finds one follows the repeat's count.
+            let by_position = (entry.index.terms.iter()).any(|x| matches!(x, IndexTerm::Iter(_)));
+            let here = match (k >= 1 && k as u64 <= n as u64, live) {
+                _ if by_position => Present::Always,
+                (false, _) => Present::Never,
+                (true, None) => Present::Always,
+                (true, Some(_)) => {
+                    let within = self.entries_within(live, k as usize, t);
+                    Present::When(within[k as usize - 1])
+                }
+            };
+            self.entry_watch.as_mut().expect("watched").push(here);
+        }
         match (k >= 1 && k as u64 <= n as u64).then(|| (k - 1) as usize) {
             Some(i) => (nodes[i * width..(i + 1) * width].to_vec(), label),
             None => (vec![None; width], label),
@@ -1561,8 +1834,18 @@ impl<'c> Stamp<'c> {
         }
         let made_from =
             |a| crate::dast::is_extend_attr(d.attr_name(a)) && d.attr_children(a).contains(&mark);
+        // One in an attribute that takes one value or a condition, on any
+        // tag, in a `<when>`, or in a case, which its conditional reads (DIAGNOSTICS-2.8, #3311, #4513).
+        let tag = d.str(reader);
+        let one_value = matches!(tag, "when" | "conditionalContent")
+            || crate::components::values::boolean::reads_one_value(tag)
+            || d.attrs(reader).any(|a| {
+                d.attr_children(a).contains(&mark)
+                    && (crate::dast::same_attr(d.attr_name(a), "condition")
+                        || crate::components::attr_unwritten_by_a_mix(tag, d.attr_name(a), true))
+            });
         if d.attrs(reader).any(made_from)
-            || !crate::components::values::boolean::reads_one_value(d.str(reader))
+            || !one_value
             || !self.never_has_value(c)
             || (std::iter::once(&c).chain(&self.children(c))).any(|&k| {
                 let ty = self.component_type(k);
@@ -1688,10 +1971,7 @@ impl<'c> Stamp<'c> {
                     Some(sel)
                 }
                 _ => {
-                    let error = match expected {
-                        Some(_) => self.no_value_to_read(c),
-                        None => None,
-                    };
+                    let error = self.no_value_to_read(c);
                     // A repeat whose iterations each show a conditional
                     // (`<sum><repeat …><conditionalContent>…` ) that is not
                     // one value whichever case it shows: one with no else,
@@ -1825,14 +2105,14 @@ impl<'c> Stamp<'c> {
             out.push(match expr {
                 Some(expr) => expr,
                 None if n == missing || self.value_type(n) != PortType::Num => n,
-                None => self.op(
-                    t,
-                    OpSpec::Sym(SymKind::NumberAsMath {
-                        writes: false,
-                        symbolic: false,
-                    }),
-                    vec![n],
-                ),
+                None => {
+                    let ty = self.comp_of(n).map(|(c, _)| self.component_type(c));
+                    self.op(
+                        t,
+                        crate::components::values::math::chosen_as_math(ty),
+                        vec![n],
+                    )
+                }
             });
         }
         Some(out)

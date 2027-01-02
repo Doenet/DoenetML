@@ -14,14 +14,19 @@ use common::text;
 use common::type_into;
 
 fn loads(src: &str) -> Document {
+    loads_with(src, &[])
+}
+
+/// Loads `src`, whose diagnostics, but for accessibility, are `codes`.
+fn loads_with(src: &str, codes: &[&str]) -> Document {
     let doc = load(src).unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .all(|d| d.code.starts_with("doenet-a")),
-        "{:?}",
-        doc.diagnostics()
-    );
+    let found: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|code| !code.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(found, codes, "{:?}", doc.diagnostics());
     doc
 }
 
@@ -35,7 +40,8 @@ const BLANK: &str = "\"\u{ff3f}\"";
 
 #[test]
 fn single_intervals() {
-    let doc = loads(
+    // `oc9` holds no subset, which is told (#5543).
+    let doc = loads_with(
         r#"<subsetOfReals name="o1">(4,5)</subsetOfReals>
            <subsetOfReals name="o2">(5,4)</subsetOfReals>
            <subsetOfReals name="o3">(5,5)</subsetOfReals>
@@ -43,6 +49,7 @@ fn single_intervals() {
            <subsetOfReals name="c4">[4,infinity]</subsetOfReals>
            <subsetOfReals name="c8">[-infinity,infinity]</subsetOfReals>
            <subsetOfReals name="oc9">(a,b]</subsetOfReals>"#,
+        &["cells-not-a-subset"],
     );
     assert_eq!(
         ast(&doc, "o1"),
@@ -64,11 +71,13 @@ fn single_intervals() {
 /// is in the spec.
 #[test]
 fn inequalities_and_equations_as_trees() {
-    let doc = loads(
+    // `c4a` and `e4` hold no subset, which is told (#5543).
+    let doc = loads_with(
         r#"<subsetOfReals name="c4a">infinity >= q >= 4</subsetOfReals>
            <subsetOfReals name="e1">x=5</subsetOfReals>
            <subsetOfReals name="e2">x=infinity</subsetOfReals>
            <subsetOfReals name="e4">x=a</subsetOfReals>"#,
+        &["cells-not-a-subset", "cells-not-a-subset"],
     );
     assert_eq!(ast(&doc, "c4a"), BLANK);
     assert_eq!(ast(&doc, "e1"), r#"["set",5]"#);
@@ -101,10 +110,12 @@ fn displayed_as_inequalities_in_its_variable() {
 /// spec.
 #[test]
 fn displayed_as_inequalities_it_follows_its_variable() {
-    let mut doc = loads(
+    // Both are read from what a reader enters, told at load (#5543).
+    let mut doc = loads_with(
         r#"<mathInput name="variable" prefill="x" />
            <mathInput name="input" prefill="x > 1" />
            <subsetOfReals name="ineq" variable="$variable" displayMode="inequalities">$input</subsetOfReals>"#,
+        &["cells-setting-default", "cells-subset-may-be-none"],
     );
     assert_eq!(text(&doc, "ineq"), "x > 1");
     type_into(&mut doc, "variable", "y");

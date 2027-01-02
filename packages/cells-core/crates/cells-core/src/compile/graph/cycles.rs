@@ -686,7 +686,39 @@ fn loop_failure(g: &TemplateGraph, c: CompiledRef<'_>, members: &[GraphNode]) ->
         comp_of_node(g, *at).map(|(k, _)| k),
         node_label(c, g, *at),
     );
-    marked(c, g, members, failure)
+    let mut failure = marked(c, g, members, failure);
+    // A loop through elements a reference among a component's children made,
+    // none written (a cell of itself in a spreadsheet, #2970): marked at
+    // those references, boxing the component that holds them.
+    if failure.node.is_none()
+        && let Error::Cycle(label) = &failure.error
+    {
+        let mut marks = Vec::new();
+        for &n in members {
+            let Some((k @ Comp::Elem(t, e), _)) = comp_of_node(g, n) else {
+                continue;
+            };
+            let row = c.plans.templates[t.index()].row(e);
+            let made_by = row.extend.map(|p| c.plans.refs[p.index()].node);
+            if row.node == NodeId::NONE
+                && let Some(m) = made_by.filter(|&m| m != NodeId::NONE)
+                && let Some(around) = written_around(c, g, k)
+            {
+                failure.node.get_or_insert(around);
+                marks.push(m);
+            }
+        }
+        marks.order();
+        marks.dedup();
+        if !marks.is_empty() {
+            failure.error = Error::CycleAt {
+                label: label.clone(),
+                marks,
+                boxes: Vec::new(),
+            };
+        }
+    }
+    failure
 }
 
 /// `failure`, of a loop through `members`, marked at the references

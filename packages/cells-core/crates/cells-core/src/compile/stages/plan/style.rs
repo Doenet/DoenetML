@@ -4,13 +4,16 @@
 //! writes, and so on through the referents; else the nearest container's;
 //! else the type's default, 1 for a graphical object and for what is
 //! inside one (a label takes its object's style), else 0, the page's
-//! text. A 0 on a graphical object or around it is passed over, as style 0
-//! draws no graphics. `Document::style_number` reads the cell.
+//! text. Style 0 draws no graphics: a 0 on a graphical object is passed
+//! over, and one around it stops there, so it takes style 1.
+//! `Document::style_number` reads the cell.
 
 use super::Planning;
 use super::remap::Remap;
+use crate::compile::ir::record::ListPiece;
 use crate::compile::read::StyleFallback;
 use crate::compile::*;
+use crate::components::Collection;
 
 /// How deep a chain of referents is followed: deeper than a document
 /// plausibly nests them, its default is taken.
@@ -80,9 +83,15 @@ impl<'a> Planning<'a> {
         let Some(planned) = plan.props.get(pi) else {
             return Ok(());
         };
-        if !is_absent(planned) {
+        // An extend of an entry of a list, planned as the entry's: that is
+        // the entry's where it sits, so where the source says what the
+        // entry is, the walk's (INHERITANCE-2.4, #5782, #5783).
+        let of_entry = matches!(planned, Source::Flow(Flow::Alias(Arg::Ref(..))))
+            && plan.extend.is_some_and(|p| self.names_an_entry(p));
+        if !is_absent(planned) && !(of_entry && self.style_chain(t, e).is_some()) {
             return Ok(());
         }
+        let plan = &self.tables[t.index()].plans[e.index()];
         let before = plan.props.len();
         let source = if !component_type.style_is_trailing() {
             // A type that declares its own is read through it.
@@ -119,6 +128,23 @@ impl<'a> Planning<'a> {
                 source
             }
         };
+        // What a reference to it reads, to tell a 0 it gives from the style
+        // around it (`Document::given_style_number`, #5172).
+        let row = self.rd.own_row(t, e);
+        let node = row.node;
+        if !row.cloned
+            && node != NodeId::NONE
+            && component_type.draws_in_style_colors()
+            && let Source::Flow(Flow::Op(op, args)) = &source
+            && let (OpSpec::ZeroTo, [Arg::Own(port), _]) = (&**op, &args[..])
+            && let Some(attr) = self.rd.dast.attr(node, "styleNumber")
+            && self.rd.attr_text(attr).is_none()
+        {
+            let port = *port;
+            let ports = self.planned.style_overrides.entry(node).or_default();
+            ports.retain(|&(at, _)| at != crate::style::STYLE_NUMBER);
+            ports.push((crate::style::STYLE_NUMBER, port));
+        }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props[pi] = source;
         // What spares the style number (a `fixLocation`, INHERITANCE-1.2)
@@ -153,7 +179,12 @@ impl<'a> Planning<'a> {
         if self.tables[t.index()].plans[e.index()].list != ListLen::AsReferent {
             return None;
         }
-        let row = self.rd.own_row(t, e);
+        // One a module's attribute gives whole writes what the module does.
+        let (wt, w) = match self.rd.module_attr(&self.ar, t, e) {
+            Some(_) => self.clones.origin(t, e).map_or((t, e), |(of, _)| of),
+            None => (t, e),
+        };
+        let row = self.rd.own_row(wt, w);
         let node = row.attr_node(self.rd.dast, "styleNumber");
         if node == NodeId::NONE {
             return None;
@@ -441,12 +472,133 @@ impl<'a> Planning<'a> {
     fn style_walk(&mut self, t: TemplateId, e: ElemId, graphical: bool) -> Result<Found> {
         let row = self.rd.own_row(t, e);
         let graphical = graphical || row.component_type.draws_in_style_colors();
-        self.style_walk_at(t, e, 0, graphical, Some((t, e, row)), 0, true)
+        let chain = self.style_chain(t, e).unwrap_or_else(|| vec![(t, e)]);
+        self.style_walk_at(t, e, 0, graphical, &chain, 0, true)
     }
 
-    /// The walk from element `k` of the chain of element `e` and its
-    /// referents (a copy takes what its source writes, not what its source
-    /// inherits: INHERITANCE-1.7), `depth` referents in, then on up from
+    /// Whether reference `p` names an entry of a list or of a collect whole.
+    fn names_an_entry(&self, p: RefId) -> bool {
+        self.entry_named(p).is_some()
+    }
+
+    /// The list or collect reference `p` names an entry of whole (`$l[2]`),
+    /// as a reference of its own, and the index.
+    fn entry_named(&self, p: RefId) -> Option<(RefPlan, Collection, IndexPlan)> {
+        let mut list = self.ar.refs[p.index()].clone();
+        if list.then.is_some() {
+            return None;
+        }
+        match (&list.prop, &list.entries[..]) {
+            (None, []) => match list.steps.pop() {
+                Some(Step::Item(of @ (Collection::ListPoints | Collection::Gathered), index)) => {
+                    Some((list, of, index))
+                }
+                _ => None,
+            },
+            // One of a list of values, a part of the list's.
+            (Some(rp), [entry]) if matches!(rp.sel, PropSel::At(PropAt::List)) => {
+                let index = entry.index.clone();
+                (list.prop, list.entries) = (None, Vec::new());
+                Some((list, Collection::ListPoints, index))
+            }
+            _ => None,
+        }
+    }
+
+    /// Those that give element `e` a style before what it sits in does,
+    /// nearest first, as `Document::style_givers` finds them: `e`, its
+    /// referent, and so on, and after what an entry of a list is of, the
+    /// list (LISTS-1.5). None where the source doesn't say what an entry
+    /// is.
+    fn style_chain(&mut self, t: TemplateId, e: ElemId) -> Option<Vec<(TemplateId, ElemId)>> {
+        let mut chain = Vec::new();
+        // What is asked after, last first.
+        let mut next = vec![(t, e)];
+        while let Some((rt, re)) = next.pop() {
+            if chain.contains(&(rt, re)) {
+                continue;
+            }
+            chain.push((rt, re));
+            // A copy's component extends or copies what its original does;
+            // what the original writes itself comes first (COPIES-1.9).
+            if self.rd.own_row(rt, re).copy.unlinked()
+                && let Some((of, _)) = self.clones.origin(rt, re)
+                && (self.rd.own_row(of.0, of.1).extend.is_some()
+                    || self.rd.module_attr(&self.ar, rt, re).is_some())
+                && !chain.contains(&of)
+            {
+                chain.push(of);
+            }
+            if chain.len() >= MAX_REFERENTS as usize {
+                break;
+            }
+            let extend = (self.tables[rt.index()].plans.get(re.index()))
+                .and_then(|plan| plan.extend)
+                .or(self.rd.own_row(rt, re).extend);
+            match extend.filter(|&p| self.names_an_entry(p)) {
+                Some(p) => {
+                    let (list, of) = self.style_entry(rt, p)?;
+                    next.push(list);
+                    next.extend(of);
+                }
+                None => next.extend(self.style_referent(rt, re).map(|(xt, x, _)| (xt, x))),
+            }
+        }
+        Some(chain)
+    }
+
+    /// The list or collect whose entry reference `p` of template `t` names,
+    /// and the component the entry is, none for one written as text; None
+    /// where the source doesn't say which.
+    #[allow(clippy::type_complexity)]
+    fn style_entry(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<((TemplateId, ElemId), Option<(TemplateId, ElemId)>)> {
+        let (list, collection, index) = self.entry_named(p)?;
+        let k = usize::try_from(index.constant_value()?)
+            .ok()?
+            .checked_sub(1)?;
+        let list = self.ar.push_ref(list);
+        let (lt, le) = self.rd.static_target(&self.ar, t, list)?;
+        if collection == Collection::Gathered {
+            let x = self.entry_written_at(t, p)?;
+            return Some(((lt, le), Some((t, x))));
+        }
+        if self.rd.own_row(lt, le).component_type.live_len().is_some() {
+            return None;
+        }
+        let pieces = self.parsed.record_ref(lt, le)?.list_pieces().to_vec();
+        for (at, piece) in pieces.into_iter().enumerate() {
+            let of = match piece {
+                ListPiece::Text(_) => None,
+                ListPiece::Element(q) | ListPiece::Reference(q) => {
+                    let of = self.rd.static_target(&self.ar, lt, q)?;
+                    let ty = self.rd.own_row(of.0, of.1).component_type;
+                    // One that gives one entry.
+                    if self.ar.refs[q.index()].prop.is_some()
+                        || ty.entry_row().is_some()
+                        || ty.lists_items()
+                        || ty.structure_kind().is_some()
+                        || ty.plays(crate::components::Role::Group)
+                    {
+                        return None;
+                    }
+                    Some(of)
+                }
+                _ => return None,
+            };
+            if at == k {
+                return Some(((lt, le), of));
+            }
+        }
+        None
+    }
+
+    /// The walk from place `depth` of `chain`, element `e` and those whose
+    /// style it takes first (a copy takes what its source writes, not what
+    /// its source inherits: INHERITANCE-1.7), then on up from
     /// `e`, `hops` templates down from the element that asked: the first
     /// that writes a style number. A reference found on what draws in a
     /// style's colors gives way to the rest of the walk where it holds 0.
@@ -460,14 +612,16 @@ impl<'a> Planning<'a> {
         e: ElemId,
         hops: u32,
         graphical: bool,
-        mut k: Option<(TemplateId, ElemId, &'a Elem)>,
-        mut depth: u32,
+        chain: &[(TemplateId, ElemId)],
+        depth: usize,
         own: bool,
     ) -> Result<Found> {
-        while let Some((kt, ke, krow)) = k {
-            let next = self
-                .style_referent(kt, ke)
-                .filter(|_| depth + 1 < MAX_REFERENTS);
+        // Whether a 0 the walk finds here is read as if it weren't written:
+        // on what draws in a style's colors (INHERITANCE-1.5).
+        let passes_zero = self.rd.own_row(t, e).component_type.draws_in_style_colors();
+        for depth in depth..chain.len() {
+            let (kt, ke) = chain[depth];
+            let krow: &'a Elem = self.rd.referent_row(kt, ke);
             let node = krow.attr_node(self.rd.dast, "styleNumber");
             let attr = (node != NodeId::NONE)
                 .then(|| self.rd.dast.attr(node, "styleNumber"))
@@ -481,7 +635,17 @@ impl<'a> Planning<'a> {
                     .filter(|&(w, _)| depth > 0 && w == (kt, ke))
                     .filter(|_| self.rd.own_row(t, e).copy.unlinked())
                     .map(|(_, maps)| maps.into_iter().cloned().collect::<Vec<CopyMap>>());
+                // The clone before it, where that is not `e`: what it holds
+                // names what was copied with it too (#5171).
+                let clone = (depth.checked_sub(1).map(|k| chain[k])).filter(|&(ct, ce)| {
+                    (ct, ce) != (t, e)
+                        && self.rd.attr_text(attr).is_none()
+                        && self.rd.own_row(ct, ce).copy.unlinked()
+                        && (self.clones.origin(ct, ce)).is_some_and(|(of, _)| of == (kt, ke))
+                });
+                let of_clone = clone.and_then(|clone| self.style_of(t, clone, hops));
                 let given = match maps {
+                    _ if let Some(source) = of_clone => Some(Found::Live(source, None)),
                     Some(maps) => {
                         let mut given = self.style_given(kt, krow, attr, 0)?;
                         if let Some(Found::Live(source, _)) = &mut given {
@@ -496,10 +660,7 @@ impl<'a> Planning<'a> {
                     }
                 };
                 match given {
-                    // Style 0 draws no graphics: a 0 written on what draws
-                    // in a style's colors, or around it, is read as if it
-                    // weren't written (INHERITANCE-1.5).
-                    Some(Found::Const(v)) if v == 0.0 && graphical => {}
+                    Some(Found::Const(0.0)) if graphical && passes_zero => {}
                     Some(Found::Const(v)) => {
                         let unlinked = self.rd.own_row(t, e).copy.unlinked();
                         let source = if self.style_named.is_empty() {
@@ -512,10 +673,12 @@ impl<'a> Planning<'a> {
                             self.style_of(t, (kt, ke), hops)
                         };
                         let Some(source) = source else {
-                            return Ok(Found::Const(v));
+                            // A 0 around what draws in a style's colors
+                            // stops there (#5780).
+                            return Ok(Found::Const(if graphical && v == 0.0 { 1.0 } else { v }));
                         };
                         let beyond =
-                            self.style_beyond(t, e, hops, graphical, (next, depth + 1), own)?;
+                            self.style_beyond(t, e, hops, graphical, (chain, depth + 1), own)?;
                         return Ok(Found::Live(source, beyond));
                     }
                     Some(Found::Live(source, _)) => {
@@ -530,7 +693,7 @@ impl<'a> Planning<'a> {
                             self.ar.style_refs.push((krow.node, kt, p));
                         }
                         let beyond =
-                            self.style_beyond(t, e, hops, graphical, (next, depth + 1), own)?;
+                            self.style_beyond(t, e, hops, graphical, (chain, depth + 1), own)?;
                         // Written here as a reference, which may read what
                         // a reader enters (`warn_style_from_input`).
                         // Read where it is written: the walk of an element
@@ -581,22 +744,21 @@ impl<'a> Planning<'a> {
                     Some(Found::Default(_)) | None => {}
                 }
             }
-            depth += 1;
-            k = next;
         }
         // A container that writes none, which a change may give one.
         if !own
             && self.style_is_named(t, e)
             && let Some(source) = self.style_of(t, (t, e), hops)
         {
-            let beyond = self.style_beyond(t, e, hops, graphical, (None, 0), true)?;
+            let beyond = self.style_beyond(t, e, hops, graphical, (&[], 0), true)?;
             return Ok(Found::Live(source, beyond));
         }
         match self.rd.enclosing_row(t, e) {
             Some((pt, pe, prow)) => {
                 let graphical = graphical || prow.component_type.draws_in_style_colors();
                 let hops = hops + u32::from(pt != t);
-                self.style_walk_at(pt, pe, hops, graphical, Some((pt, pe, prow)), 0, false)
+                let chain = self.style_chain(pt, pe).unwrap_or_else(|| vec![(pt, pe)]);
+                self.style_walk_at(pt, pe, hops, graphical, &chain, 0, false)
             }
             None => Ok(Found::Default(if graphical { 1.0 } else { 0.0 })),
         }
@@ -610,13 +772,17 @@ impl<'a> Planning<'a> {
         e: ElemId,
         hops: u32,
         graphical: bool,
-        (k, depth): (Option<(TemplateId, ElemId, &'a Elem)>, u32),
+        (chain, depth): (&[(TemplateId, ElemId)], usize),
         own: bool,
     ) -> Result<Option<Box<Found>>> {
         if !graphical {
             return Ok(None);
         }
-        self.style_walk_at(t, e, hops, graphical, k, depth, own)
+        // A 0 around it stops there (#5780).
+        if !self.rd.own_row(t, e).component_type.draws_in_style_colors() {
+            return Ok(Some(Box::new(Found::Const(1.0))));
+        }
+        self.style_walk_at(t, e, hops, graphical, chain, depth, own)
             .map(|found| Some(Box::new(found)))
     }
 
@@ -827,10 +993,19 @@ impl<'a> Planning<'a> {
                 // is none of them: a type mix at the reference, as if not
                 // written (ATTRIBUTES-1.4, VALUES-1.4, #5713).
                 if kind == ValueKind::Text
+                    && let p = self.rd.word_shown(&mut self.ar, t, p)
                     && let Some(other) = self.rd.ref_value_kind(&self.ar, t, p)
                     && other != ValueKind::Text
                 {
                     self.setting_type_mix(m, name);
+                    continue;
+                }
+                // A text that can't change and is none of them, too.
+                if let Some(words) = Key::of(name).and_then(crate::style::keywords)
+                    && let Some(text) = self.rd.fixed_text(t, scope, d.attr_children(a))
+                    && !words.contains(&text.trim().to_ascii_lowercase().as_str())
+                {
+                    self.say_text_not_a_word(node, a, &text, words);
                     continue;
                 }
             }

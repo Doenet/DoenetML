@@ -63,6 +63,7 @@ spec! {
                   <math name="m2" extend="$mg.math"/>
                   <math name="m3">$mg.math + 1</math>
                   <atom name="h" symbol="H"/><math name="m4">$h.math</math>"#;
+        diagnostics["cells-setting-default"]
         expect {
             "m.expr" = "Mg^(2+)", "m2.expr" = "Mg^(2+)", "m3.expr" = "Mg^(2+) + 1",
             "m4.expr" = "H", "mg.text" = "Mg^(2+)",

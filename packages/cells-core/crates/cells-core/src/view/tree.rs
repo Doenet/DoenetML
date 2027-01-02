@@ -64,7 +64,13 @@ impl View {
         };
         let ty = doc.component_type(c);
         let tag = ty.tag();
-        let mut r = Reader::new(doc, self.ids.clone(), self.words.clone());
+        let mut r = Reader::new(
+            doc,
+            self.ids.clone(),
+            self.html_id_of.clone(),
+            self.words.clone(),
+        );
+        r.shows_correctness = self.flags.show_correctness;
         r.in_graph = in_graph;
         r.typed = self.typed.get(&c).cloned();
         r.follow_settings(c);
@@ -544,6 +550,9 @@ impl View {
             }
             return;
         }
+        if let Some(cell) = doc.component_missing(k) {
+            r.follow(cell);
+        }
         if doc.extends_none(k) {
             for cell in doc.setting_reads(k) {
                 r.follow(cell);
@@ -605,6 +614,16 @@ impl View {
             if tag == "label" {
                 trim_ends(out, start);
             }
+            return;
+        }
+        // An input that a label names something through (`<label>$g</label>`
+        // of a group of one, or a repeat of them) is its value, as one it
+        // names itself is (REFERENCES-1.11, #5338).
+        if ty.is_input() && in_a_label(doc, k) {
+            for &cell in doc.comp_cells(k).iter().filter(|&&cell| doc.is_live(cell)) {
+                r.follow(cell);
+            }
+            out.push(ApiChild::Text(doc.rendered_text(k)));
             return;
         }
         if let Some(id) = self.id_of(k) {
@@ -688,6 +707,9 @@ impl View {
         owner: CompIdx,
     ) {
         let doc = r.doc;
+        for cell in doc.case_gates(k).unwrap_or_default() {
+            r.follow(cell);
+        }
         if doc.lists_no_case(k) {
             out.push(ApiChild::Text(super::read::BLANK.into()));
             return;
@@ -775,6 +797,14 @@ impl View {
                 if !by_scope && !pieces && part.iter().all(is_space) {
                     continue;
                 }
+                // So are the boxes of what an item that is an entry can't read
+                // (`$t$t`, two booleans side by side, LISTS-1.6).
+                if values && part.len() > 1 {
+                    let is_box = |e: &ApiChild| matches!(e, ApiChild::Element(id) if self.component_of(*id).is_none());
+                    if !is_box(&part[0]) {
+                        boxes.extend(part.extract_if(1.., |e| is_box(e)));
+                    }
+                }
                 match items.last_mut() {
                     Some(last) if scope.is_some() && scope == last_scope => last.extend(part),
                     _ => items.push(part),
@@ -802,6 +832,7 @@ impl View {
         if !pieces {
             items.retain(|item| !item.is_empty());
         }
+        let count = items.len();
         let shapes = doc
             .component_type(k)
             .plays(crate::components::Role::ItemList);
@@ -821,9 +852,23 @@ impl View {
             ApiChild::Text(_) => false,
         });
         out.extend(lead);
-        for (i, item) in items.into_iter().enumerate() {
+        for (i, mut item) in items.into_iter().enumerate() {
+            let commas = !block && !pieces;
             if i > 0 && !block {
                 out.push(ApiChild::Text(", ".into()));
+            }
+            // So does the space in a text beside a comma (`-6 $s`).
+            if commas
+                && i > 0
+                && let Some(ApiChild::Text(t)) = item.first_mut()
+            {
+                *t = t.trim_start().to_string();
+            }
+            if commas
+                && i + 1 < count
+                && let Some(ApiChild::Text(t)) = item.last_mut()
+            {
+                *t = t.trim_end().to_string();
             }
             out.extend(item);
         }
@@ -1070,9 +1115,7 @@ fn trim_ends(out: &mut Vec<ApiChild>, start: usize) {
 /// contract does not send it: a paragraph, a `<div>`, a graph, an image, a
 /// choice input. Its renderer drops its top margin beside the item's
 /// number. Sent whether or not it leads, so an update that ends its lead
-/// says so. Which child leads turns on which of them hide, so the `hide`
-/// of the components beside it, and beside each wrapper it is in, is read
-/// as it is drawn: a change to one draws it again.
+/// says so.
 fn lead_props(r: &mut Reader<'_>, c: CompIdx, props: &mut Props) {
     use crate::components::ListItemRole as R;
     let doc = r.doc;
@@ -1082,21 +1125,7 @@ fn lead_props(r: &mut Reader<'_>, c: CompIdx, props: &mut Props) {
     ) {
         return;
     }
-    let mut at = c;
-    for _ in 0..3 {
-        let Some(parent) = doc.parent(at) else {
-            break;
-        };
-        for child in doc.children(parent).collect::<Vec<_>>() {
-            if let Child::Component(k) = child
-                && let Some(cell) = r.prop_cell(k, "hide")
-            {
-                r.follow(cell);
-            }
-        }
-        at = parent;
-    }
-    for (key, value) in super::layout::list_item_lead(doc, c) {
+    for (key, value) in super::layout::list_item_lead(r, c) {
         props.entry(key.to_string()).or_insert(value);
     }
 }
@@ -1162,8 +1191,9 @@ pub(super) fn ordered_items<'d>(
         return None;
     }
     // A copied list of components among them is its items, each
-    // whole; a group of one is its component; a group of several is
-    // one operand, kept whole; a repeat's iteration is one (LISTS-2.5).
+    // whole; a group of one is its component; a group of several, text
+    // beside a component among them, is one operand, kept whole; a
+    // repeat's iteration is one (LISTS-2.5).
     fn flat<'d>(doc: &'d Document, kids: &[Child<'d>], out: &mut Vec<Vec<Child<'d>>>) {
         for &ch in kids {
             match ch {
@@ -1200,7 +1230,10 @@ pub(super) fn ordered_items<'d>(
                             .children(g)
                             .filter(|c| matches!(c, Child::Component(_)))
                             .count()
-                            <= 1 =>
+                            <= 1
+                        && !doc
+                            .children(g)
+                            .any(|c| matches!(c, Child::Text(t) if !t.trim().is_empty())) =>
                 {
                     let inner: Vec<Child<'d>> = doc.children(g).collect();
                     flat(doc, &inner, out)
@@ -1280,4 +1313,11 @@ fn marked_label_of(doc: &Document, c: CompIdx) -> Option<(CompIdx, Option<bool>)
         at = p;
     }
     None
+}
+
+/// Whether `c` is in a `<label>`, through what stands as its children.
+fn in_a_label(doc: &Document, c: CompIdx) -> bool {
+    std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+        .take_while(|&p| is(doc.component_type(p), TRANSPARENT))
+        .any(|p| is_tag(doc, p, "label"))
 }

@@ -3,7 +3,7 @@
  * the cells core (#2934). The point is dragged with the pointer
  * (`dragInGraph`) where the original called `movePoint`, and its coordinates
  * and the answer's credit are read from the page, where the original read
- * state variables. The local store keeps what was submitted across reloads.
+ * state variables. The test page keeps what was submitted across reloads.
  */
 import { dragInGraph, setRunnerFlag } from "./prototype";
 
@@ -45,7 +45,7 @@ describe(
         }
 
         it("point in first quadrant, remember submitted on reload", () => {
-            setRunnerFlag("allowLocalState");
+            setRunnerFlag("hostKeepsState");
             load();
             cy.get("#pc").should("contain.text", "(−3.9,4.5)");
 

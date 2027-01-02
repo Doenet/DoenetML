@@ -24,6 +24,10 @@ component! {
     props {
         // The live length.
         numPoints: by_planner { rendered },
+        // 1 for one of a spreadsheet's places, each of which may hold no
+        // point: the blank, where a point of blank coordinates (a cobweb's
+        // vertex computed from a blank) shows them (#2970).
+        ofPlaces: by_planner { rendered, private },
         // Shown or not, a display setting (ADR 0071).
         hide: display,
     }
@@ -86,7 +90,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // of a live length, with its count.
     let mut runs: Vec<(Vec<GivenPoint>, Option<LiveCount>)> = Vec::new();
     let mut together = Vec::new();
-    for piece in attrs.children {
+    let mut pieces = attrs.children.into_iter();
+    let grid_line = ctx.indexed_grid_line();
+    let of_places = grid_line.is_some();
+    if let Some((count, n)) = grid_line {
+        let places = pieces.by_ref().take(n).collect();
+        runs.push((super::list_points(ctx, places, f64::INFINITY)?, Some(count)));
+    }
+    for piece in pieces {
         let repeated = named(&piece).and_then(|p| ctx.repeated_points(p, cap));
         let live = named(&piece).filter(|&p| repeated.is_none() && ctx.names_live_points(p));
         if repeated.is_none() && live.is_none() {
@@ -165,6 +176,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     wiring.set_list(list);
     wiring.set_live(live);
+    let of_places = Wire::constant(f64::from(u8::from(of_places)));
+    wiring.set_planned([(Props::PORTS.ofPlaces, of_places)]);
     Ok(wiring)
 }
 

@@ -126,7 +126,7 @@ fn a_trailing_sign_after_a_reference_is_a_blank_operand() {
         ("<math>$v+</math>", "x + ＿"),
         (r#"<mathInput prefill="$n+" name="i"/>|$i"#, "2 + ＿|2 + ＿"),
         ("<number>$n+</number>", "＿"),
-        ("<math>3+</math> <math>A+</math>", "3+ A+"),
+        ("<math>3+</math> <math>A+</math>", "3 + ＿ A + ＿"),
     ] {
         let doc = with(&format!(r#"<math name="v">x</math><p name="p">{src}</p>"#));
         let shown = text(&doc, "p");

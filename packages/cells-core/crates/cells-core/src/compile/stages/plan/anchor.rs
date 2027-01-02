@@ -5,7 +5,17 @@
 use super::Planning;
 use super::attrs::is_seeded_leaf;
 use super::copies::site_attr;
+use super::rows::Rows;
 use crate::compile::*;
+
+/// The name written on element `node`, if any.
+fn name_of(rd: &Rows<'_>, node: NodeId) -> Option<StrId> {
+    let d = rd.dast;
+    match d.attr_children(d.attr_peek(node, "name")?) {
+        &[text] if d.kind(text) == NodeKind::Text => Some(d.str_id(text)),
+        _ => None,
+    }
+}
 
 /// Planning, anchors: the `anchor` attribute's point onto a type's anchor
 /// props, after the type's own planner. Reads the element's own attribute,
@@ -17,14 +27,26 @@ impl Planning<'_> {
     /// an anchor, a clone of it so drawn in a copied container or a row of
     /// a repeat rebuilt for an extend, a bare `$name` of it directly in a
     /// graph, or a collect in a graph from what holds it.
-    fn drawn_by_reference(&mut self, t: TemplateId, e: ElemId) -> bool {
+    pub(super) fn drawn_by_reference(&mut self, t: TemplateId, e: ElemId) -> bool {
         if self.drawn_by_reference.is_none() {
             let mut drawn = HashSet::default();
             let mut collected = Vec::new();
+            // Whether a graph draws a list, and what lists name.
+            let mut lists_drawn = false;
+            let mut listed = HashSet::default();
             let d = self.rd.dast;
             for t in TemplateId::below(self.tables.len()) {
                 for e in ElemId::below(self.rd.elem_count(t)) {
                     let row = self.rd.own_row(t, e);
+                    // What a list's content names: an entry of a list of
+                    // values is no child of it.
+                    if row.component_type.entry_row().is_some() && row.node != NodeId::NONE {
+                        listed.extend(
+                            (d.children(row.node).iter())
+                                .filter(|&&m| d.kind(m) == NodeKind::Macro)
+                                .filter_map(|&m| d.macro_path(m).last().copied()),
+                        );
+                    }
                     if !self.rd.under_graph(t, e) {
                         continue;
                     }
@@ -54,6 +76,7 @@ impl Planning<'_> {
                         collected.extend(found);
                         continue;
                     }
+                    lists_drawn |= row.component_type.entry_row().is_some();
                     // One drawn at an anchor of its own, the source's.
                     if row.component_type.anchor_props().is_none() {
                         continue;
@@ -73,10 +96,19 @@ impl Planning<'_> {
                 for child in self.rd.ref_children(t) {
                     let Some(owner) = child.owner else { continue };
                     let m = child.node;
+                    if (self.rd.own_row(t, owner).component_type)
+                        .entry_row()
+                        .is_some()
+                        && let Some(&last) = d.macro_path(m).last()
+                    {
+                        listed.insert(last);
+                    }
                     // Directly in a graph: one in a point is its content.
                     let in_graph = (self.rd.own_row(t, owner).component_type)
                         .graph_bounds()
                         .is_some();
+                    // It may name a list.
+                    lists_drawn |= in_graph;
                     if d.macro_has_index(m) || !in_graph {
                         continue;
                     }
@@ -89,6 +121,9 @@ impl Planning<'_> {
             }
             self.drawn_by_reference = Some(drawn);
             self.collected_for_graphs = collected;
+            if lists_drawn {
+                self.listed_in_graphs = listed;
+            }
         }
         if self
             .drawn_by_reference
@@ -97,10 +132,28 @@ impl Planning<'_> {
         {
             return true;
         }
-        // Under what a collect in a graph collects from.
+        let named = |rd: &Rows<'_>, node: NodeId| {
+            (node != NodeId::NONE && !self.listed_in_graphs.is_empty())
+                .then(|| name_of(rd, node))
+                .flatten()
+                .is_some_and(|name| self.listed_in_graphs.contains(&name))
+        };
+        if named(&self.rd, self.rd.own_row(t, e).node) {
+            return true;
+        }
+        // Under what a collect in a graph collects from, or an entry of a
+        // list a graph draws by a reference.
         let mut at = (t, e);
-        while let Some((pt, pe, _)) = self.rd.enclosing_row(at.0, at.1) {
+        while let Some((pt, pe, row)) = self.rd.enclosing_row(at.0, at.1) {
             if self.collected_for_graphs.contains(&(pt, pe)) {
+                return true;
+            }
+            if (row.component_type.entry_row().is_some()
+                || row.component_type.def().machinery.is_some())
+                && (named(&self.rd, row.node)
+                    || (self.drawn_by_reference.as_ref())
+                        .is_some_and(|drawn| drawn.contains(&(pt, pe))))
+            {
                 return true;
             }
             at = (pt, pe);

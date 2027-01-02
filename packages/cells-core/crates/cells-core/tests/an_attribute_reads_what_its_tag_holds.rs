@@ -69,3 +69,14 @@ fn an_index_in_an_attribute_reads_the_tags_own_child_first() {
         &[("p", "-3")],
     );
 }
+
+#[test]
+fn an_attribute_naming_its_own_tag_reads_it_before_another_of_its_name() {
+    // #4914, NAMES-2.1.
+    let doc = load(
+        r#"<div name="d"><p name="a" hide="$a.h"><boolean name="h">true</boolean> A</p><p name="a" hide="$a.h"><boolean name="h">false</boolean> B</p></div>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("d").unwrap()), "false B");
+}

@@ -197,6 +197,4 @@ where a fresh board draws each once, in order. `--fixtures` adds a typed math an
 npm run parity:crash -w @doenet/test-cypress -- --roundtrip --sources docs --fixtures
 # also type into each field last and leave it, with no Enter or blur
 npm run parity:crash -w @doenet/test-cypress -- --unentered --sources docs
-# keep the state in IndexedDB (`allowLocalState`) rather than through the host
-npm run parity:crash -w @doenet/test-cypress -- --roundtrip --local --only answer
 ```

@@ -218,3 +218,176 @@ fn a_copy_of_a_math_s_value_with_content_keeps_the_math_s_simplify() {
         assert_eq!(text(&doc, "T.p"), "2 x|2 y", "{simplify}");
     }
 }
+
+/// The attribute and code of each error and warning, in order of the
+/// attributes.
+fn errors_and_warnings(doc: &cells_core::Document) -> Vec<(String, &'static str)> {
+    let mut at: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| {
+            matches!(
+                d.kind,
+                cells_core::DiagnosticKind::Error | cells_core::DiagnosticKind::Warning
+            )
+        })
+        .map(|d| (d.attribute.clone().unwrap_or_default().to_string(), d.code))
+        .collect();
+    at.sort();
+    at
+}
+
+/// What says how far a value is simplified, or that a math is expanded,
+/// follows its reference on every element that takes it (#5710).
+#[test]
+fn how_far_a_value_is_simplified_follows_a_reference() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><textInput name="t" prefill="none"/>
+        <setup><function name="f" simplify="$t">x+x</function><derivative name="d" simplify="$t">x^2+x^2</derivative></setup>
+        <p name="p"><substitute match="x" replacement="y" simplify="$t">x+y</substitute>|<interval simplify="$t">(1+1,x+x)</interval>|$$f(y)|$$d(y)|$f.simplify</p>
+        <p name="q"><math expand="$b">(x+1)y</math>|<math expand="$b" simplify="$t">(x+1)y+(x+1)y</math></p>"#,
+    )
+    .unwrap();
+    assert!(errors_and_warnings(&doc).is_empty());
+    assert_eq!(text(&doc, "p"), "y + y|(1 + 1, x + x)|y + y|4 y|none");
+    assert_eq!(text(&doc, "q"), "(x + 1) y|(x + 1) y + (x + 1) y");
+    doc.request(&[req(&doc, "b", "value", 1.0)]);
+    assert_eq!(text(&doc, "q"), "x y + y|2 x y + 2 y");
+    let full = doc.typed_text("full");
+    doc.request(&[req(&doc, "t", "value", full)]);
+    assert_eq!(text(&doc, "p"), "2 y|(2, 2 x)|2 y|4 y|full");
+}
+
+/// A math simplified by a reference is simplified where it computes a
+/// number: it was blank (#5710).
+#[test]
+fn a_math_that_computes_a_number_is_simplified_by_a_reference() {
+    let mut doc = load(
+        r#"<number name="k">2</number><textInput name="t" prefill="none"/>
+        <p name="p"><math simplify="$t">$k+1</math>|<math simplify="$t">$k x+x</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2 + 1|2 x + x");
+    let full = doc.typed_text("full");
+    doc.request(&[req(&doc, "t", "value", full)]);
+    assert_eq!(text(&doc, "p"), "3|3 x");
+}
+
+/// What an `<updateValue>` writes is simplified as its reference says then,
+/// into a math; into a number it is the number (#5710).
+#[test]
+fn an_update_value_simplifies_as_its_reference_says() {
+    let mut doc = load(
+        r#"<math name="m">x</math><number name="k">2</number><textInput name="t" prefill="none"/>
+        <updateValue name="u" target="$m" newValue="$m+$m" simplify="$t"/><updateValue name="v" target="$k" newValue="$k+1" simplify="$t"/>
+        <p name="p">$m|$k</p>"#,
+    )
+    .unwrap();
+    let act = |doc: &mut cells_core::Document, name: &str| {
+        let i = doc.resolve_path(name).unwrap();
+        doc.act(i, "updateValue", &[]);
+    };
+    act(&mut doc, "u");
+    act(&mut doc, "v");
+    assert_eq!(text(&doc, "p"), "x + x|3");
+    let full = doc.typed_text("full");
+    doc.request(&[req(&doc, "t", "value", full)]);
+    act(&mut doc, "u");
+    assert_eq!(text(&doc, "p"), "4 x|3");
+}
+
+/// `<hasSameFactoring>`'s strictness follows a reference (#5362).
+#[test]
+fn the_strictness_of_a_factoring_follows_a_reference() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><p name="p"><hasSameFactoring restrictDivision="$b"><math>(2x-2)(x+1)/2</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>"#,
+    )
+    .unwrap();
+    assert!(errors_and_warnings(&doc).is_empty());
+    assert_eq!(text(&doc, "p"), "true");
+    doc.request(&[req(&doc, "b", "value", 1.0)]);
+    assert_eq!(text(&doc, "p"), "false");
+}
+
+/// `sort` of a selection is read from a value that can't change, a text that
+/// is none of its words is a warning, and one that can is refused (#5710).
+#[test]
+fn the_order_of_a_selection_is_read_from_a_fixed_value() {
+    let doc = load(
+        r#"<setup><boolean name="b">true</boolean><text name="d">decreasing</text><text name="t">true</text><booleanInput name="i"/></setup>
+        <p name="p"><selectFromSequence to="4" numToSelect="4" sort="$b"/>|<selectPrimeNumbers to="8" numToSelect="4" sort="$b"/>|<selectFromSequence to="4" numToSelect="4" sort="$d"/></p>
+        <p><selectFromSequence to="4" numToSelect="4" sort="$t"/><selectFromSequence to="4" numToSelect="4" sort="$i"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1, 2, 3, 4|2, 3, 5, 7|4, 3, 2, 1");
+    assert_eq!(
+        errors_and_warnings(&doc),
+        [
+            ("sort".to_string(), "doenet-e0090"),
+            ("sort".to_string(), "doenet-w0279")
+        ]
+    );
+}
+
+/// A text that can't change and is no size or line style is a warning at the
+/// attribute, read as not written (ATTRIBUTES-1.4, #5713).
+#[test]
+fn a_text_that_is_no_size_or_line_style_is_a_warning() {
+    let doc = load(
+        r#"<text name="t">foo</text><text name="u">Dashed</text><text name="s">Large</text>
+        <graph name="g" size="$t" decorative><line lineStyle="$t"/><line lineStyle="$u"/></graph><graph size="$s" decorative/><p name="p">$g.size</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "medium");
+    assert_eq!(
+        errors_and_warnings(&doc),
+        [
+            ("lineStyle".to_string(), "doenet-w0279"),
+            ("size".to_string(), "doenet-w0279")
+        ]
+    );
+}
+
+/// An attribute of words that names a conditional is the word its case
+/// shows, and as not written while it shows none (CHOICES-1.8, #5713).
+#[test]
+fn an_attribute_of_words_follows_the_case_a_conditional_shows() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="w" hide><case condition="$b"><text>none</text></case></conditionalContent>
+        <conditionalContent name="v" hide><case condition="$b">full</case><else>none</else></conditionalContent>
+        <conditionalContent name="z" hide><case condition="$b"><text>large</text></case></conditionalContent>
+        <conditionalContent name="d" hide><case condition="$b"><text>dashed</text></case></conditionalContent>
+        <graph name="g" size="$z" decorative><point name="P" addControls="$w">(1,2)</point><line lineStyle="$d"/></graph>
+        <p name="p">$P.addControls|$g.size|<math simplify="$v">x+x</math>|<boolean symbolicEquality simplifyOnCompare="$v"><math>x+x</math> = <math>2x</math></boolean></p>"#,
+    )
+    .unwrap();
+    assert!(errors_and_warnings(&doc).is_empty());
+    assert_eq!(text(&doc, "p"), "both|medium|x + x|false");
+    doc.request(&[req(&doc, "b", "value", 1.0)]);
+    assert_eq!(text(&doc, "p"), "none|large|2 x|true");
+}
+
+/// A boolean attribute a conditional gives is at its default while that
+/// shows nothing, and a change to it still goes to the case shown
+/// (ATTRIBUTES-1.2, ATTRIBUTES-2.2, #5716).
+#[test]
+fn a_boolean_of_a_conditional_that_shows_nothing_is_the_default() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="c" hide><case condition="$b"><boolean name="t">false</boolean></case></conditionalContent>
+        <graph name="g" showBorder="$c" showNavigation="$c" displayXAxis="$c" displayXAxisTicks="$c" displayYAxisTickLabels="$c"><point name="P" draggable="$c">(1,2)</point>
+        <polygon name="y" vertices="(0,0) (1,0) (1,1)" verticesDraggable="$c"/><lineSegment name="s" endpointsDraggable="$c"/><vector name="v" headDraggable="$c" tailDraggable="$c"/></graph>
+        <spreadsheet name="sp" rowHeaders="$c"/><answer name="n" showCorrectness="$c">1</answer><answer name="k" colorCorrectness="$c">1</answer>
+        <p name="p">$P.draggable $y.verticesDraggable $s.endpointsDraggable $v.headDraggable $v.tailDraggable $g.showBorder $g.showNavigation $g.displayXAxis $g.displayXAxisTicks $g.displayYAxisTickLabels $sp.rowHeaders $n.showCorrectness $k.colorCorrectness</p>
+        <group draggable="false"><graph><point name="Q" draggable="$c">(1,2)</point></graph></group>
+        <graph><polygon name="z" vertices="(0,0) (1,0) (1,1)" draggable="false" verticesDraggable="$c"/></graph>
+        <section showCorrectness="false"><answer name="m" showCorrectness="$c">1</answer></section>
+        <booleanInput name="i" bindValueTo="$P.draggable"/>
+        <p name="q">$Q.draggable $z.verticesDraggable $m.showCorrectness</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), ["true"; 13].join(" "));
+    // What is around the element is what it would have, not written.
+    assert_eq!(text(&doc, "q"), "false false false");
+    doc.request(&[req(&doc, "b", "value", 1.0)]);
+    assert_eq!(text(&doc, "p"), ["false"; 13].join(" "));
+    doc.request(&[req(&doc, "i", "value", 1.0)]);
+    assert_eq!(text(&doc, "p"), ["true"; 13].join(" "));
+}

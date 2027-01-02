@@ -179,12 +179,6 @@ doenetML: |
     <periodicSet name="f" offsets="1"/>
     <p>[$f.period] [$f.offsets] <boolean><periodicSet/> = <periodicSet/></boolean></p>
 expect: { shows: "[＿] [1] false" }
-expectedFailures:
-    cells:
-        ref: "#4933"
-        reason: "a period not written is NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ## As a list
@@ -227,11 +221,6 @@ expectedFailures:
     js:
         ref: "#5248"
         reason: "with no offsets, the two … are listed"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4933"
-        reason: "asList is NaN"
         fails:
             - "after the load: shows"
 ```

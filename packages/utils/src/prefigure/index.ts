@@ -16,6 +16,7 @@ export * from "./graph";
 export * from "./descendant";
 export * from "./formulaUtils";
 export * from "./pythonRaise";
+export * from "./sections";
 export * from "./annotations";
 export * from "./refTargets";
 export * from "./components/point";

@@ -94,46 +94,57 @@ impl Outlining<'_> {
         })
     }
 
-    /// The boolean attribute `a`, one reference alone, names, where its
-    /// text is known at load: a `<boolean>` that writes `true` or `false`
-    /// alone, with no extend or copy. None for any other.
-    fn known_flag(&mut self, t: TemplateId, scope: ElemId, a: crate::dast::AttrId) -> Option<bool> {
-        let d = self.dast;
-        let &[m] = d.attr_children(a) else {
-            return None;
-        };
-        if d.kind(m) != NodeKind::Macro {
-            return None;
+    /// Settle whether each select picks with replacement, where its
+    /// `withReplacement` is no literal, now that every element is made: a
+    /// constant, or one other selection's pick (CHOICES-2.6, #5347). One
+    /// that is neither is an error where the select is planned.
+    pub(super) fn settle_replacements(&mut self) {
+        let mut looping = Vec::new();
+        for i in 0..self.settled.choices.len() {
+            let Some((a, (t, e))) = self.settled.choices[i].replacement_at else {
+                continue;
+            };
+            let scope = self.outlined(t).elems[e.index()].name_scope;
+            let says = self
+                .rd()
+                .flag_param(&self.ar, t, scope, self.dast.attr_children(a));
+            let def = &mut self.settled.choices[i];
+            match says {
+                FlagParam::Known(b) => def.with_replacement = b,
+                FlagParam::Picked(at, options) => def.replacement_by = Some((at, options)),
+                _ => {}
+            }
         }
-        let p = Reader::new(self.dast, &self.settled)
-            .plan_ref(&mut self.ar, t, scope, m)
-            .ok()?;
-        let plan = &self.ar.refs[p.index()];
-        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
-            return None;
+        // A pick that a chain of these leads back to itself is a cycle, an
+        // error where the first of it is, and no pick is made of it.
+        for i in 0..self.settled.choices.len() {
+            let mut seen = vec![self.settled.choices[i].at];
+            let mut next = self.settled.choices[i].replacement_by.as_ref().map(|r| r.0);
+            while let Some((t, e)) = next.filter(|at| !seen.contains(at)) {
+                seen.push((t, e));
+                next = match self.outlined(t).elems[e.index()].body {
+                    Body::Choice(cid) => {
+                        let def = &self.settled.choices[cid.index()];
+                        def.replacement_by.as_ref().map(|r| r.0)
+                    }
+                    _ => None,
+                };
+            }
+            if next == Some(seen[0]) {
+                looping.push(i);
+            }
         }
-        let (at, x) = self.rd().static_target(&self.ar, t, p)?;
-        let row = &self.outlined(at).elems[x.index()];
-        let node = row.node;
-        if row.extend.is_some()
-            || row.cloned
-            || node == NodeId::NONE
-            || d.kind(node) != NodeKind::Element
-            || d.str(node) != "boolean"
-            || !d
-                .attrs(node)
-                .all(|a| matches!(d.attr_name(a), "name" | "hide"))
-        {
-            return None;
-        }
-        let kids = d.children(node);
-        let text: String = (kids.iter())
-            .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
-            .collect::<Option<String>>()?;
-        match text.trim() {
-            t if t.eq_ignore_ascii_case("true") => Some(true),
-            t if t.eq_ignore_ascii_case("false") => Some(false),
-            _ => None,
+        for i in looping {
+            let (t, e) = self.settled.choices[i].at;
+            self.settled.choices[i].replacement_by = None;
+            let at = self.rd().elem_label(t, e);
+            self.boxes.box_in_place(
+                &self.settled.templates,
+                &mut self.tables,
+                t,
+                e,
+                Error::Cycle(at),
+            );
         }
     }
 
@@ -180,6 +191,7 @@ impl Outlining<'_> {
         // (condition attribute, body nodes, weight) per branch, and its key.
         let mut branches: Vec<(Option<AttrId>, Vec<NodeId>, f64)> = Vec::new();
         let mut branch_keys: Vec<Box<str>> = Vec::new();
+        let mut weights_at: Vec<(usize, NodeId, AttrId)> = Vec::new();
         // Whether each branch keeps the whitespace-only text it holds: a
         // group's, a case's, an else's and an option's do where what they
         // reach keeps it; a conditionalContent's own body does not (ADR
@@ -297,6 +309,13 @@ impl Outlining<'_> {
                                 && let Some(cycle) = self.rd().cycle_through_holder(t, e, m) =>
                         {
                             return Err(cycle);
+                        }
+                        // One written with a reference: the check's.
+                        Some(a) if self.rd().attr_text(a).is_none() => {
+                            let own = d.attr(n, "selectWeight").is_some();
+                            let by = source.filter(|_| !own).unwrap_or(n);
+                            weights_at.push((branches.len(), by, a));
+                            1.0
                         }
                         Some(a) => self.rd().literal_attr(a, "selectWeight")?,
                         None => 1.0,
@@ -453,8 +472,8 @@ impl Outlining<'_> {
         // one option a select picks (`$s.x`); any other is planned with
         // the choice and evaluated by the check, which also checks the
         // select can draw its picks (ADR 0037).
-        let (num_to_select, count_at, with_replacement) = if reactive {
-            (Some(1), None, false)
+        let (num_to_select, count_at, with_replacement, replacement_at) = if reactive {
+            (Some(1), None, false, None)
         } else {
             // A select's `type` is the type the parser's normalizer wrapped
             // each piece of its bare text in, one option a piece
@@ -528,21 +547,24 @@ impl Outlining<'_> {
             if let Some(num) = num.filter(|&n| n > crate::limits::MAX_PICKS as f64) {
                 return Err(crate::limits::too_many_picks(num));
             }
-            // One reference to a boolean whose text is known at load is
-            // that boolean (#3004); one a build alone knows is an error at
-            // it, as the draws are planned by it.
-            let with_replacement = match d.attr(replacement_node, "withReplacement") {
-                Some(a) if self.rd().attr_text(a).is_none() => {
-                    let scope = self.outlined(t).elems[e.index()].name_scope;
-                    self.known_flag(t, scope, a).ok_or_else(|| {
-                        Error::AttributeWrittenAsReference {
-                            attr: "withReplacement".into(),
-                        }
-                    })?
-                }
-                _ => self.rd().attr_flag(replacement_node, "withReplacement"),
-            };
-            (num.map(|n| n as u32), count_at, with_replacement)
+            // One that is no literal is settled once every name is made
+            // (`settle_replacements`).
+            let written = d.attr(replacement_node, "withReplacement");
+            let text = written.map(|a| self.rd().attr_text(a));
+            let replacement_at = written.filter(|_| text == Some(None)).map(|a| (a, (t, e)));
+            // A comparison of numbers is a constant too (`1>0`).
+            let said = text.flatten().and_then(|s| constant_condition(&s));
+            let with_replacement = replacement_at.is_none()
+                && said.map_or_else(
+                    || self.rd().attr_flag(replacement_node, "withReplacement"),
+                    |v| v.holds,
+                );
+            (
+                num.map(|n| n as u32),
+                count_at,
+                with_replacement,
+                replacement_at,
+            )
         };
         let mut templates = Vec::with_capacity(branches.len());
         written_in.resize(branches.len(), None);
@@ -605,8 +627,9 @@ impl Outlining<'_> {
                     NodeKind::Text | NodeKind::Macro | NodeKind::Other
                 )
             });
+            let math = ComponentType::from_tag("math").expect("a tag");
             if let Some(owner) = math_owner
-                && text_only
+                && (text_only || self.rd().is_math_of_its_own(math, nodes))
                 // An empty case is the blank math.
                 && (nodes.is_empty() || nodes.iter().any(|&n| d.kind(n) != NodeKind::Other))
                 && let Some(Settle::FromMathText(settled)) = ComponentType::from_tag(d.str(owner))
@@ -627,6 +650,32 @@ impl Outlining<'_> {
                 // Read as the math it is written in reads its text: that
                 // element's attributes (`format`, `simplify`).
                 self.outlined_mut(sub).elems[x.index()].set_source(owner);
+                // The elements among its text, as a `<math>`'s own (#5626).
+                if !text_only {
+                    let written: Vec<NodeId> = (nodes.iter().copied())
+                        .filter(|&n| {
+                            self.rd().is_value_element(math, n)
+                                || self.rd().is_spliced_element(math, n)
+                                || (d.kind(n) == NodeKind::Element
+                                    && d.str(n) == "conditionalContent")
+                        })
+                        .collect();
+                    let kids = self.add_children(sub, Some(x), ROOT_SCOPE, &written, false);
+                    // A group's are its own content there (PLACEMENT-1.1).
+                    let mut values = self.value_kids(sub, math, NodeId::NONE, &kids);
+                    values.extend(
+                        kids.iter()
+                            .filter(|k| {
+                                matches!(k, Child::Elem(y) if matches!(
+                                    self.outlined(sub).elems[y.index()].body,
+                                    Body::Choice(_)
+                                ))
+                            })
+                            .cloned(),
+                    );
+                    self.mark_values(sub, &values);
+                    self.outlined_mut(sub).elems[x.index()].children = kids;
+                }
                 self.work.math_texts.push(((sub, x), mt));
                 self.work.to_plan.push((sub, x));
                 self.outlined_mut(sub).children = vec![Child::Elem(x)];
@@ -706,7 +755,10 @@ impl Outlining<'_> {
             num_to_select,
             count_at,
             with_replacement,
+            replacement_at,
+            replacement_by: None,
             weights: branches.iter().map(|b| b.2).collect(),
+            weights_at,
             for_variants: if for_variants.iter().any(|v| !v.is_empty()) {
                 for_variants
             } else {
@@ -1350,7 +1402,7 @@ impl Outlining<'_> {
 
     /// The one reference element `e` of template `t` writes as its extend,
     /// not planned yet, and the scope it is read from.
-    fn extend_written(&self, t: TemplateId, e: ElemId) -> Option<(ElemId, NodeId)> {
+    pub(super) fn extend_written(&self, t: TemplateId, e: ElemId) -> Option<(ElemId, NodeId)> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         if el.extend.is_some() || el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
@@ -1545,6 +1597,15 @@ impl Outlining<'_> {
         if row.extend.is_some() {
             return Copied::Unknown;
         }
+        // What is written inside an extend comes after what the group it
+        // extends holds (REFERENCES-1.6): no one component (#5513).
+        if row.node != NodeId::NONE
+            && ["extend", "copy", "copyWithState"]
+                .iter()
+                .any(|k| d.attr_peek(row.node, k).is_some())
+        {
+            return Copied::Several;
+        }
         // A group's own `hide` is kept by showing it whole.
         if row.node != NodeId::NONE && d.attr_peek(row.node, "hide").is_some() {
             return Copied::Several;
@@ -1592,7 +1653,10 @@ impl Outlining<'_> {
             num_to_select: Some(1),
             count_at: None,
             with_replacement: false,
+            replacement_at: None,
+            replacement_by: None,
             weights: vec![1.0],
+            weights_at: Vec::new(),
             for_variants: Vec::new(),
             iface: HashMap::default(),
             used: Vec::new(),
@@ -1785,7 +1849,9 @@ impl Outlining<'_> {
                     self.settled.choices[mine.index()].count_at = theirs.count_at;
                 }
                 if !writes("withReplacement") {
-                    self.settled.choices[mine.index()].with_replacement = theirs.with_replacement;
+                    let mine = &mut self.settled.choices[mine.index()];
+                    mine.with_replacement = theirs.with_replacement;
+                    mine.replacement_at = theirs.replacement_at;
                 }
             }
             // A select made again takes its referent's picks, as one in an
@@ -2023,10 +2089,15 @@ impl Outlining<'_> {
             let theirs = &self.settled.choices[theirs.index()];
             let (count, at) = (theirs.num_to_select, theirs.count_at);
             let again = theirs.with_replacement;
+            let again_at = theirs.replacement_at;
             let mine = &mut self.settled.choices[mine.index()];
             mine.num_to_select = count;
             mine.count_at = at;
             mine.with_replacement = again;
+            // The same attribute is read where the clone is.
+            if again_at.map(|(a, _)| a) != mine.replacement_at.map(|(a, _)| a) {
+                mine.replacement_at = again_at;
+            }
         }
         // The case a copy holds since it was made is the clone's too, not
         // the one its conditions choose now (COPIES-1.1).
@@ -2293,6 +2364,12 @@ impl Outlining<'_> {
             if seed && row.component_type != self.outlined(xs).elems[x.index()].component_type {
                 continue;
             }
+            // An extend of a neighbour in the iteration has no state of its
+            // own to be seeded: it goes on being that one, which has
+            // (`<boolean extend="$bi"/>` in an award's `<when>`).
+            if seed && self.extends_a_neighbour(ys, y) {
+                continue;
+            }
             let link = self.ar.push_ref(plan);
             if seed {
                 // Made again when first shown, as a copy with state is.
@@ -2308,6 +2385,29 @@ impl Outlining<'_> {
             self.work.clones.linked.insert((ys, y), (xs, x));
             crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
         }
+    }
+
+    /// Whether element `y` of body `ys` is written as an `extend` of
+    /// another element of that body, named alone.
+    fn extends_a_neighbour(&mut self, ys: TemplateId, y: ElemId) -> bool {
+        let row = &self.outlined(ys).elems[y.index()];
+        let (node, scope) = (row.node, row.name_scope);
+        if node == NodeId::NONE || self.dast.copy_kind(node) != Some(CopyKind::Extend) {
+            return false;
+        }
+        let Some(a) = self.dast.attr_peek(node, "extend") else {
+            return false;
+        };
+        let &[m] = self.dast.attr_children(a) else {
+            return false;
+        };
+        self.dast.kind(m) == NodeKind::Macro
+            && self.dast.macro_path(m).len() == 1
+            && Reader::new(self.dast, &self.settled)
+                .plan_ref(&mut self.ar, ys, scope, m)
+                .ok()
+                .and_then(|p| self.rd().static_target(&self.ar, ys, p))
+                .is_some_and(|(t, _)| t == ys)
     }
 
     /// Each `$ref` child of body `ys`, shown again from body `xs`, which

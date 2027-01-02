@@ -58,7 +58,7 @@ component! {
         "shuffle" => Order::Drawn,
     }
     // `numValues`, an older count name, names nothing (LISTS-2.3).
-    flags: [copyable, no_num_values, takes_no_whole_write],
+    flags: [copyable, no_num_values, takes_no_whole_write, joins_references],
     default_prop: values,
     props {
         // How many entries it lists: the live length, all of them but for
@@ -146,14 +146,6 @@ impl crate::components::ComponentType {
         matches!(self, T::Sort | T::Shuffle)
     }
 
-    /// Whether this type takes references written side by side as one
-    /// operand, their product, as a list does (LISTS-1.6, #5686): a
-    /// `<sort>`'s and a `<shuffle>`'s, whose plan splits them again where
-    /// they are not numbers or maths.
-    pub(crate) fn joins_references(self) -> bool {
-        self.reads_literals_as_math()
-    }
-
     /// Whether this type puts its operands in an order drawn, comparing
     /// none: a `<shuffle>`'s, which moves a group of several whole where a
     /// sort can't compare one (LISTS-2.5, #3163).
@@ -212,8 +204,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         sortByComponent: attrs.sortByComponent.unwrap_or(Source::given(1.0)),
         sortVectorsBy: attrs.sortVectorsBy,
         sortByProp: attrs.sortByProp,
-        children: split_joined(ctx, attrs.children),
+        children: ctx.split_joined(attrs.children),
     };
+    empty_prop_name(ctx);
     let drawn = order == Order::Drawn;
     let holds = holds_through_drags(drawn, &how.children);
     // Its operands components, objects or content, with no value (LISTS-2.5):
@@ -222,9 +215,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         .sortByProp
         .as_deref()
         .is_some_and(|s| !s.trim().is_empty());
-    if let Some(refs) = component_operands(ctx, &how.children, drawn, by_prop)? {
+    if let Some((refs, item)) = component_operands(ctx, &how.children, drawn, by_prop)? {
         let n = refs.len();
-        let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
+        let mut wiring = wire_components(ctx, &how, drawn, &refs, item)?;
         wiring.set_planned(Planned {
             numComponents: Wire::constant(n as f64),
             asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
@@ -247,56 +240,42 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// References written side by side are one operand, their product, as
-/// in a list (LISTS-1.6, #5686), where each is a number or a math; of
-/// other values (points, texts, booleans) each is its own.
-fn split_joined(ctx: &mut PlanCtx<'_, '_>, children: Vec<ListPiece>) -> Vec<ListPiece> {
-    let mut out = Vec::with_capacity(children.len());
-    for piece in children {
-        let ListPiece::Math(frags) = &piece else {
-            out.push(piece);
-            continue;
-        };
-        let refs: Option<Vec<RefId>> = frags
-            .iter()
-            .map(|f| match f {
-                PieceFrag::Ref(p) => Some(*p),
-                PieceFrag::Text(_) => None,
-            })
-            .collect();
-        let numeric = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
-            matches!(
-                ctx.entry_kind(&ListEntry::Ref(p)),
-                Some(ValueKind::Number | ValueKind::Math)
-            )
-        };
-        match refs {
-            Some(refs) if refs.len() > 1 && !refs.iter().all(|&p| numeric(ctx, p)) => {
-                out.extend(refs.into_iter().map(ListPiece::Reference))
-            }
-            _ => out.push(piece),
-        }
+/// A `sortByProp` written empty is read as not written, with a warning at it
+/// (DIAGNOSTICS-2.8, #5768).
+pub(crate) fn empty_prop_name(ctx: &mut PlanCtx<'_, '_>) {
+    if ctx
+        .written_attr_text("sortByProp")
+        .is_some_and(|t| t.trim().is_empty())
+    {
+        let tag = ctx.component_type().tag();
+        ctx.warn_at_attribute(
+            "sortByProp",
+            crate::diagnostics::IGNORED,
+            &format!(
+                "`sortByProp` is written empty, so the <{tag}> is made as if it weren't written."
+            ),
+            &crate::diagnostics::ignored("sortByProp", "empty"),
+        );
     }
-    out
 }
 
 /// The operands of a `<sort>` or `<shuffle>` whose children are all
 /// components, objects or content, each an element written in it (LISTS-2.5): a
 /// reference to each; none where any child is text or a value. A
-/// `<shuffle>`'s (`drawn`) may be groups of several, each kept whole.
+/// `<shuffle>`'s (`drawn`) may be groups of several, each kept whole. With
+/// them, the one type objects compared by a prop are, whose props alone
+/// each has (LISTS-2.8, #4719).
 fn component_operands(
     ctx: &mut PlanCtx<'_, '_>,
     children: &[ListPiece],
     drawn: bool,
     by_prop: bool,
-) -> Result<Option<Vec<RefId>>> {
+) -> Result<Option<(Vec<RefId>, Option<ComponentType>)>> {
     use crate::components::types::TypeKind;
     let mut written = Vec::with_capacity(children.len());
     let mut text = false;
-    // A list given by reference that says its type (`type="polygon"`)
-    // makes its items that type, which this core doesn't model for
-    // objects (#4719): its items are compared by a prop as they are only
-    // where it says none or theirs.
+    // The types lists given by reference say (`type="polygon"`), which
+    // their items are (LISTS-2.8, #4719).
     let mut said: Vec<Option<String>> = Vec::new();
     // A repeat's iterations in a shuffle, each one operand, kept whole
     // (#3163).
@@ -333,20 +312,48 @@ fn component_operands(
         }
     }
     // Compared by a prop, objects read elsewhere as their entries (a
-    // rectangle's vertices) are the components compared where all are of
-    // one type, so each has the prop as it is (LISTS-2.5, #4717); of
-    // several types, a list of them is of a type they share (#4719).
-    let by_prop = by_prop && {
-        let mut types = written
+    // rectangle's vertices) are the components compared (LISTS-2.5,
+    // #4717), all of the type a list of them says or, with none, of the
+    // nearest type they share (#4719).
+    let item = by_prop
+        .then(|| {
+            let mut types: Vec<ComponentType> = written
+                .iter()
+                .map(|&p| ctx.reference_type(p).ok().flatten())
+                .collect::<Option<_>>()?;
+            for ty in said.iter().flatten() {
+                types.push(ComponentType::from_tag(ty)?);
+            }
+            crate::components::types::join(&types)
+        })
+        .flatten();
+    // Objects that share none are two types (LISTS-2.5).
+    if by_prop && item.is_none() {
+        let types: Vec<ComponentType> = written
             .iter()
-            .map(|&p| ctx.reference_type(p).ok().flatten());
-        let first = types.next().flatten();
-        first.is_some_and(|first| {
-            said.iter()
-                .flatten()
-                .all(|ty| ty.eq_ignore_ascii_case(first.tag()))
-        }) && types.all(|ty| ty == first)
-    };
+            .filter_map(|&p| ctx.reference_type(p).ok().flatten())
+            .collect();
+        let object = |ty: &ComponentType| {
+            ty.response().is_none() && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
+        };
+        if !text && types.len() == written.len() && types.iter().all(object) {
+            let mut kinds: Vec<String> = Vec::new();
+            for t in &types {
+                let k = format!("<{}>", t.tag());
+                if !kinds.contains(&k) {
+                    kinds.push(k);
+                }
+            }
+            if kinds.len() > 1 {
+                return Err(Error::ListKindsMix {
+                    tag: ctx.component_type().tag().into(),
+                    kinds: kinds.join(", "),
+                    args: Box::default(),
+                });
+            }
+        }
+    }
+    let by_prop = item.is_some();
     let mut refs = Vec::with_capacity(written.len());
     // The tags of those with a value, and of content, where both are there.
     let mut values: Vec<&'static str> = Vec::new();
@@ -472,7 +479,7 @@ fn component_operands(
     if text || refs.len() < written.len() {
         return Ok(None);
     }
-    Ok((!refs.is_empty()).then_some(refs))
+    Ok((!refs.is_empty()).then_some((refs, item)))
 }
 
 /// Whether `ty` is content (LISTS-2.5), which a sort compares no value of,
@@ -582,6 +589,7 @@ fn wire_components(
     how: &How,
     drawn: bool,
     refs: &[RefId],
+    item: Option<ComponentType>,
 ) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let mut wiring = ElemWiring::with_list(ty, refs.len());
@@ -595,6 +603,17 @@ fn wire_components(
             .iter()
             .map(|_| wiring.hidden(Source::constant(NO_VALUE)))
             .collect(),
+        // A property their one type hasn't, though some of them do: they
+        // keep the order written (LISTS-2.8, #4719).
+        (false, Some(name))
+            if let Some(item) = item
+                && !has_prop(item, name) =>
+        {
+            names_no_prop(ctx, item, name);
+            refs.iter()
+                .map(|_| wiring.hidden(Source::constant(NO_VALUE)))
+                .collect()
+        }
         (false, Some(name)) => refs
             .iter()
             .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), None, name))
@@ -908,16 +927,26 @@ pub(crate) fn wire_order(
     if converted.is_none() {
         one_type(ty, &mut ops, &empty, written)?;
     }
-    // A pair written beside a point is a point (#4405).
+    // A pair written beside a point is a point (#4405), and one value is a
+    // point of one coordinate, as in a list (LISTS-2.5, #5763).
     let mut pairs = Vec::new();
+    let mut lone = false;
     if !written && ops.iter().any(|o| o.kind == ValueKind::Point) {
         for (i, o) in ops.iter_mut().enumerate() {
-            if let ListEntry::Text(_, text) = &o.entry
-                && let Ok(points) = ctx.point_entries(vec![ListPiece::Text(text.clone())], 1.0)
+            let ListEntry::Text(_, text) = &o.entry else {
+                continue;
+            };
+            if let Ok(points) = ctx.point_entries(vec![ListPiece::Text(text.clone())], 1.0)
                 && let [GivenPoint::Tuple(xy)] = &points[..]
             {
                 o.kind = ValueKind::Point;
                 pairs.push((i, xy.clone()));
+            } else if !text.contains(',')
+                && let Some(x) = ctx.entry_math(&o.entry)
+            {
+                o.kind = ValueKind::Point;
+                pairs.push((i, [Source::math(x), Source::constant(NO_VALUE)]));
+                lone = true;
             }
         }
     }
@@ -953,7 +982,7 @@ pub(crate) fn wire_order(
     // missing value would be a word. A `<sortIndices>`'s positions only
     // where one collection comes last, so a position is its operand's.
     // Points of two coordinates each, by one of them.
-    let spatial = mode == Mode::Point && of_other_dims(ctx, &ops);
+    let spatial = mode == Mode::Point && (lone || of_other_dims(ctx, &ops));
     let ordered = match mode {
         Mode::Number => true,
         Mode::Point => !spatial && by_prop.is_none(),
@@ -1022,6 +1051,11 @@ pub(crate) fn wire_order(
                         _ => None,
                     };
                     let xy = match (p, pairs.iter().find(|(k, _)| *k == i)) {
+                        // One of one coordinate has no second.
+                        (Some(p), _) if dims_of(ctx, o) == Some(1) => {
+                            [Source::coord(p, 0), Source::constant(NO_VALUE)]
+                                .map(|c| wiring.hidden(c))
+                        }
                         (Some(p), _) => [0, 1].map(|j| wiring.hidden(Source::coord(p, j))),
                         (None, Some((_, xy))) => xy.clone().map(|c| wiring.hidden(c)),
                         (None, None) => unreachable!("a point operand is a reference or a pair"),
@@ -1238,17 +1272,26 @@ pub(crate) fn wire_order(
     Ok((wiring, live_len))
 }
 
+/// How many coordinates the point operand `o` has, a reference to one,
+/// where the DoenetML fixes it.
+fn dims_of(ctx: &mut PlanCtx<'_, '_>, o: &Operand) -> Option<usize> {
+    let ListEntry::Ref(p) = o.entry else {
+        return None;
+    };
+    let ty = ctx.reference_type(p).ok().flatten()?;
+    ctx.referent_dims(p, ty)
+}
+
 /// Whether points of other than two coordinates are among `ops` (`(3,4,5)`,
 /// #2989, ADR 0137 amended): each entry is its point's value, a math, so it
-/// keeps its own dimension, ordered as points are.
+/// keeps its own dimension, ordered as points are. Of one whose count a
+/// value gives, a sort with a name or in a graph keeps two: what draws it
+/// and `$s[1].x` read an entry's coordinates (#3444).
 fn of_other_dims(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand]) -> bool {
-    ops.iter().any(|o| match o.entry {
-        ListEntry::Ref(p) => ctx
-            .reference_type(p)
-            .ok()
-            .flatten()
-            .is_some_and(|t| ctx.referent_dims(p, t).is_some_and(|d| d != 2)),
-        _ => false,
+    let two = ctx.has_a_name() || ctx.draws_in_graph();
+    ops.iter().any(|o| match dims_of(ctx, o) {
+        Some(n) => n != 2,
+        None => !two && matches!(o.entry, ListEntry::Ref(p) if ctx.names_live_dims(p)),
     })
 }
 
@@ -1572,6 +1615,19 @@ fn prop_key(
     };
     if let Some(v) = ctx.ref_of_elem(p) {
         return match ctx.ref_prop(v, name) {
+            // A point that is a blank, of an empty input, is one coordinate
+            // (#3444).
+            Some(q)
+                if ctx.ref_cells(q) == Some(1)
+                    && kind == Some(ValueKind::Point)
+                    && name.eq_ignore_ascii_case("numDimensions") =>
+            {
+                let dims = wiring.hidden(Source::reference(q));
+                Ok(wiring.hidden(Source::op(
+                    OpSpec::NanTo,
+                    vec![Arg::Own(dims), Arg::Const(1.0)],
+                )))
+            }
             Some(q) if ctx.ref_cells(q) == Some(1) => Ok(wiring.hidden(Source::reference(q))),
             _ => missing(wiring),
         };
@@ -1701,7 +1757,22 @@ fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
         }
         first = first.or(ty);
     }
-    let Some(item) = first else { return };
+    if let Some(item) = first {
+        names_no_prop(ctx, item, name);
+    }
+}
+
+/// Whether a component of type `ty` has a prop `name`, in any letter case.
+fn has_prop(ty: ComponentType, name: &str) -> bool {
+    ty.resolve_prop(name).is_some()
+        || (ty.prop_defs().iter().map(|d| d.name))
+            .chain(ty.def().combined_props.iter().map(|(n, _)| *n))
+            .chain(ty.alternate_names().map(|(n, _)| n))
+            .any(|n| n.eq_ignore_ascii_case(name))
+}
+
+/// The error at `sortByProp="name"` that a `<item>` has no such property.
+fn names_no_prop(ctx: &mut PlanCtx<'_, '_>, item: ComponentType, name: &str) {
     let (component, item) = (ctx.component_type().tag(), item.tag());
     ctx.unusable_parameters(
         "doenet-w0198",
@@ -1754,6 +1825,9 @@ pub(crate) fn operand_ports_read(
         let port = match e {
             ListEntry::Text(k, text) => {
                 let id = GivenId::Children(k);
+                if matches!(mode, Mode::Number | Mode::Math) {
+                    ctx.warn_of_half_expression(&text);
+                }
                 let wire = match mode {
                     Mode::Text => Wire::given_text(id, ctx.intern(text.trim())),
                     Mode::Math => {
@@ -1781,8 +1855,8 @@ pub(crate) fn operand_ports_read(
                         Wire::given_math(id, parsed.ok())
                     }
                     Mode::Boolean => {
-                        let v = text.trim().eq_ignore_ascii_case("true");
-                        Wire::given(id, if v { 1.0 } else { 0.0 })
+                        let v = crate::components::values::text_as_boolean(ctx, &text);
+                        Wire::given(id, f64::from(u8::from(v)))
                     }
                     Mode::Number | Mode::Point => match text.parse::<f64>() {
                         Ok(v) if !text.contains(['e', 'E', 'x', 'X', 'b', 'B', 'n', 'N']) => {
@@ -1878,6 +1952,7 @@ fn text_of(booleans: bool) -> OpSpec {
         n: 1,
         kinds: 0,
         booleans,
+        writes: false,
     })
 }
 

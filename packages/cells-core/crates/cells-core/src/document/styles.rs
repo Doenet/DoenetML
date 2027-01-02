@@ -33,15 +33,11 @@ impl Document {
     /// A value drawn at its anchor has its `draggable` as an echo, planned
     /// where read or given by a value (`echo_cell`).
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
-        // Its own `fixed`, set: a reference fixed where it sits, whose
-        // cells are its source's, which that doesn't hold
+        // Its own `fixed` or `fixLocation`, set: a reference held where it
+        // sits, whose cells are its source's, which that doesn't hold
         // (INHERITANCE-1.6, #5802). Where the cells asked for are held, the
         // hold itself refuses the request, and says it is fixed.
-        if let Some(pi) = self.component_type(comp).hold_prop(0)
-            && let Some(&cell) = self.comp_cells(comp).get(pi)
-            && let v = self.cells[cell.index()]
-            && v != 0.0
-            && !v.is_nan()
+        if (self.flag_set(comp, 0) || self.flag_set(comp, 1) && self.locates(comp, prop))
             && !self.all_held(comp, prop)
         {
             return true;
@@ -58,6 +54,32 @@ impl Document {
                     && self.anchored_draggable(comp) == Some(false)
             }
         }
+    }
+
+    /// Whether hold flag `k` of `comp` (its `fixed`, its `fixLocation`) is
+    /// set now.
+    fn flag_set(&self, comp: CompIdx, k: usize) -> bool {
+        (self.component_type(comp).hold_prop(k))
+            .and_then(|pi| self.comp_cells(comp).get(pi))
+            .map(|&cell| self.cells[cell.index()])
+            .is_some_and(|v| v != 0.0 && !v.is_nan())
+    }
+
+    /// Whether prop `prop` of `comp` says where it is, which `fixLocation`
+    /// holds (INHERITANCE-1.2): any value of a located type but its settings
+    /// and its style, and the anchor of a value drawn at one.
+    fn locates(&self, comp: CompIdx, prop: &str) -> bool {
+        let ty = self.component_type(comp);
+        if !ty.located() {
+            return matches!(prop, "anchor" | "positionFromAnchor");
+        }
+        let setting = ty.prop_index(prop).is_some_and(|pi| {
+            matches!(
+                ty.prop_defs()[pi].from,
+                crate::components::PropFrom::Hold | crate::components::PropFrom::Style
+            )
+        });
+        !setting && !ty.holds_a_boolean(prop)
     }
 
     /// Whether every cell of prop `prop` of `comp`, and of each prop a
@@ -106,72 +128,195 @@ impl Document {
         draggable != Some(0.0) && !set(value(ty.hold_prop(0))) && !set(value(ty.hold_prop(1)))
     }
 
-    /// The style number of `c` (INHERITANCE-1.5): the nearest of it and its referents
-    /// that writes `styleNumber` (a literal, or a cell when its type has
-    /// one), else its parent's, and so on up; with none written, its own
-    /// default: 1 for a graphical object, and for what is inside one (a
-    /// label takes its object's style), else 0, the page's text. A 0 on a
-    /// graphical object or around it is passed over, as style 0 draws no
-    /// graphics. Also the cells read.
+    /// The style number of `c` (INHERITANCE-1.5): what `c` writes, else
+    /// what what it shows writes ([`style_givers`](Self::style_givers)),
+    /// else the same of its parent, and so on up; with none written, its
+    /// own default: 1 for a graphical object, and for what is inside one (a
+    /// label takes its object's style), else 0, the page's text. Style 0
+    /// draws no graphics: a 0 written on a graphical object is read as if
+    /// it weren't written, and one around it stops there, so it takes style
+    /// 1. Also the cells read.
     pub fn style_number(&self, c: CompIdx) -> (f64, Vec<CellIdx>) {
+        self.style_number_past(c, None)
+    }
+
+    /// [`style_number`](Self::style_number) of `c`, as if `but`, one it
+    /// asks, wrote none and nothing had changed it.
+    fn style_number_past(&self, c: CompIdx, but: Option<CompIdx>) -> (f64, Vec<CellIdx>) {
         let mut reads = Vec::new();
         let mut graphical = false;
         let mut at = Some(c);
         while let Some(p) = at {
-            graphical |= self.component_type(p).draws_in_style_colors();
-            let mut k = Some(p);
-            while let Some(r) = k {
-                // One that writes none, nor any of its referents, has none
-                // to give where nothing names the part a write could set: a
-                // cell of its holds what is around where it is planned, not
-                // around `c` (`$n` in a styled `<pre>`), and a pruned load
-                // keeps no such cell.
-                if !self.loaded.literal_attrs.names_style_number() && !self.style_written_through(r)
-                {
-                    k = self.style_referent(r);
-                    continue;
+            let drawn = self.component_type(p).draws_in_style_colors();
+            graphical |= drawn;
+            // A cell planned for `p` holds the whole of this walk from it.
+            if but != Some(p)
+                && let Some(v) = self.planned_style(p, &mut reads)
+            {
+                return (if graphical && v == 0.0 { 1.0 } else { v }, reads);
+            }
+            for r in self.style_givers(p, but, &mut reads) {
+                match self.given_style_number(r, &mut reads) {
+                    None => {}
+                    Some(v) if v != 0.0 || !graphical => return (v, reads),
+                    Some(_) if drawn => {}
+                    Some(_) => return (1.0, reads),
                 }
-                if let Some(v) = self.own_style_number(r, &mut reads) {
-                    // Style 0 draws no graphics: a 0 written on what draws
-                    // in a style's colors, or around it, is read as if it
-                    // weren't written (INHERITANCE-1.5): its referent's,
-                    // then its container's, decides.
-                    if v != 0.0 || !graphical {
-                        return (v, reads);
-                    }
-                }
-                k = self.style_referent(r);
             }
             at = self.parent(p);
         }
         (if graphical { 1.0 } else { 0.0 }, reads)
     }
 
-    /// Whether `c`, what it refers to, or what is around it, writes a
+    /// The value of the style number planned for `c`, an element of the
+    /// source, in a cell of its own: not one it shares with what it shows,
+    /// which is that one's answer where that one sits (`$n` in a styled
+    /// `<p>`, #5174).
+    fn planned_style(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Option<f64> {
+        if self.components.dast_node[c.index()] == crate::dast::NodeId::NONE {
+            return None;
+        }
+        let cell = self.style_cell(c)?;
+        if self.style_source(c, reads).and_then(|r| self.style_cell(r)) == Some(cell) {
+            return None;
+        }
+        let v = self.cells[cell.index()];
+        reads.push(cell);
+        (!v.is_nan()).then(|| v.round())
+    }
+
+    /// The cell of `c`'s style number, where it has one.
+    fn style_cell(&self, c: CompIdx) -> Option<CellIdx> {
+        let pi = self.component_type(c).prop_index("styleNumber")?;
+        self.comp_cells(c).get(pi).copied()
+    }
+
+    /// Whether `c`, what it shows, or what is around it, writes a
     /// `styleNumber`: a literal, or a reference (`styleNumber="$sn"`,
     /// #4227). A style number planned from no attribute (a default, or
     /// one the walk gives) is not written.
     pub(crate) fn writes_style_number(&self, c: CompIdx) -> bool {
         let mut at = Some(c);
         while let Some(p) = at {
-            let mut k = Some(p);
-            while let Some(r) = k {
-                if self.attr_text(r, "styleNumber").is_some() || self.references_style(r) {
-                    return true;
-                }
-                k = self.style_referent(r);
+            if !self.style_givers(p, None, &mut Vec::new()).is_empty() {
+                return true;
             }
             at = self.parent(p);
         }
         false
     }
 
-    /// What `c` takes its style from: its referent, or, for a row of a list,
-    /// the component its reference names (`<list>$B</list>`), of its type
-    /// or one it stands for,
-    /// whose style, where it is a constant, no cell of a row holds.
-    fn style_referent(&self, c: CompIdx) -> Option<CompIdx> {
-        self.referent(c).or_else(|| self.row_stands_for(c))
+    /// Whether `c`, or what it shows, gives `c` a style, whatever it sits
+    /// in. `reads` takes the cells that say so.
+    pub(crate) fn is_given_style(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> bool {
+        (self.style_givers(c, None, reads).into_iter())
+            .any(|r| self.given_style_number(r, reads).is_some_and(|v| v != 0.0))
+    }
+
+    /// Those that give `c` a style before what it sits in does, nearest
+    /// first: `c`, then what it shows, and so on, each that writes a
+    /// `styleNumber` or that a change gave one. A reference takes what its
+    /// source writes, not what that gets from its container
+    /// (INHERITANCE-1.5), but for an entry of a list, whose list's own
+    /// `styleNumber` fills in one its source doesn't write (LISTS-1.5).
+    /// Not `but`, which isn't asked. `reads` takes the cells that say what
+    /// `c` shows now.
+    fn style_givers(
+        &self,
+        c: CompIdx,
+        but: Option<CompIdx>,
+        reads: &mut Vec<CellIdx>,
+    ) -> Vec<CompIdx> {
+        let mut givers = Vec::new();
+        // What is asked after, last first.
+        let mut next = vec![c];
+        let mut seen = Vec::new();
+        while let Some(r) = next.pop() {
+            if seen.contains(&r) {
+                continue;
+            }
+            seen.push(r);
+            if but != Some(r) && self.gives_style_number(r) {
+                givers.push(r);
+            }
+            if r != c
+                && let Some(list) = self.styles_its_entry(r)
+            {
+                next.push(list);
+            }
+            next.extend(self.style_source(r, reads));
+        }
+        givers
+    }
+
+    /// The list whose `styleNumber` fills in that of `c`, an entry of it.
+    fn styles_its_entry(&self, c: CompIdx) -> Option<CompIdx> {
+        self.parent(c).filter(|&p| {
+            let ty = self.component_type(p);
+            self.components.shape(p).entry_row().is_some()
+                || ty.gathers_components()
+                || ty.plays(crate::components::Role::ItemList)
+        })
+    }
+
+    /// What `c` shows, whose style it takes where it writes none: its
+    /// referent; the entry a reference to one names (`$l[2]`); of a row of
+    /// a list, what its entry is of (LISTS-1.5, #5811).
+    pub(crate) fn style_source(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Option<CompIdx> {
+        self.referent(c)
+            .or_else(|| self.entry_shown(c, reads))
+            .or_else(|| self.shown_by_row(c, reads))
+            .filter(|&of| of != c)
+    }
+
+    /// Whether `c` gives a style number itself: it writes one, or a change
+    /// gave it one, or it is made (a copy's clone, a row of a list) with one
+    /// in a cell of its own that what it was made from writes: that of a
+    /// clone reads what was copied with it (INHERITANCE-1.7).
+    fn gives_style_number(&self, c: CompIdx) -> bool {
+        if self.writes_own_style_number(c) {
+            return true;
+        }
+        if self.components.dast_node[c.index()] != crate::dast::NodeId::NONE {
+            return self.style_was_changed(c);
+        }
+        let Some(cell) = self.style_cell(c) else {
+            return false;
+        };
+        let mut at = c;
+        for _ in 0..64 {
+            let Some(of) = self.referent(at) else {
+                return false;
+            };
+            if self.style_cell(of) == Some(cell) {
+                return false;
+            }
+            if self.writes_own_style_number(of) {
+                return !self.cells[cell.index()].is_nan();
+            }
+            at = of;
+        }
+        false
+    }
+
+    /// Whether a change gave `c`, which writes no `styleNumber`, one of its
+    /// own (ACTIONS-1.2): something names one, so it may, and the cell
+    /// planned for `c` holds other than what `c` has with none.
+    fn style_was_changed(&self, c: CompIdx) -> bool {
+        self.loaded.literal_attrs.names_style_number()
+            && !self.session.touched.is_empty()
+            && self
+                .planned_style(c, &mut Vec::new())
+                .is_some_and(|v| v != self.style_number_past(c, Some(c)).0)
+    }
+
+    /// Whether `c` itself writes a `styleNumber` that counts: a reference,
+    /// or a literal that is a number.
+    fn writes_own_style_number(&self, c: CompIdx) -> bool {
+        match self.attr_text(c, "styleNumber") {
+            Some(text) => text.trim().parse::<f64>().is_ok_and(f64::is_finite),
+            None => self.references_style(c),
+        }
     }
 
     /// The component a row of a list made for an entry stands for, the one
@@ -207,21 +352,6 @@ impl Document {
         self.row_stands_for(c)
     }
 
-    /// Whether `c` or one of its referents writes a `styleNumber`, a
-    /// literal or a reference: a clone of what writes one (a module's
-    /// copy) holds its value in a cell of its own.
-    fn style_written_through(&self, c: CompIdx) -> bool {
-        let mut k = Some(c);
-        for _ in 0..64 {
-            let Some(r) = k else { return false };
-            if self.attr_text(r, "styleNumber").is_some() || self.references_style(r) {
-                return true;
-            }
-            k = self.style_referent(r);
-        }
-        true
-    }
-
     /// Whether `c`'s node writes a `styleNumber` that is no literal.
     fn references_style(&self, c: CompIdx) -> bool {
         self.components
@@ -231,6 +361,29 @@ impl Document {
                 node != crate::dast::NodeId::NONE
                     && self.loaded.literal_attrs.references_style(node)
             })
+    }
+
+    /// The style number `k`, one that gives one, gives: what its
+    /// reference holds, none while that is a 0 `k` can't be drawn in
+    /// (INHERITANCE-1.5), else as [`own_style_number`](Self::own_style_number)
+    /// has it.
+    fn given_style_number(&self, k: CompIdx, reads: &mut Vec<CellIdx>) -> Option<f64> {
+        if let Some(&cell) = (self.components.style_cells).get(&(k, crate::style::STYLE_NUMBER)) {
+            reads.push(cell);
+            let v = self.cells[cell.index()];
+            if v == 0.0 || v.is_nan() {
+                return None;
+            }
+        }
+        // A literal 0 it can't be drawn in: the cell planned for it holds the
+        // style around it, unless a change gave it one.
+        let zero = self.component_type(k).draws_in_style_colors()
+            && (self.attr_text(k, "styleNumber"))
+                .is_some_and(|text| text.trim().parse::<f64>() == Ok(0.0));
+        if zero && !self.style_was_changed(k) {
+            return None;
+        }
+        self.own_style_number(k, reads)
     }
 
     /// `styleNumber` as `k` has it: its cell where it has one that holds a
@@ -484,7 +637,12 @@ impl Document {
                     }
                     break;
                 }
-                if let Some(text) = self.attr_text(r, key.name()) {
+                // One its tag doesn't have (an `<equilibriumLine>`'s
+                // `lineStyle`) is an error, read as not written.
+                let text = (self.attr_text(r, key.name())).filter(|_| {
+                    crate::components::accepts_attribute(self.component_type(r), key.name())
+                });
+                if let Some(text) = text {
                     // A value it can't take is an error at load, and the
                     // style keeps its own (DIAGNOSTICS-2.8); one written
                     // empty is read as not written.

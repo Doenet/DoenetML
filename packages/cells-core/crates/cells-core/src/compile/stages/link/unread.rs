@@ -273,8 +273,8 @@ fn unread_attributes(
         if ty.is_some_and(ComponentType::is_graphical) && crate::dast::same_attr("label", name) {
             return false;
         }
-        // How a number shows, on what shows none: a container doesn't pass
-        // it down yet (INHERITANCE-1.8, #3214).
+        // How a number shows, on what shows none and holds nothing that
+        // does (INHERITANCE-1.8).
         let ignored = ty.is_some_and(|ty| crate::components::derived::ignores_setting(ty, name));
         let of_all = crate::components::PRESENTATION_ATTRS;
         (if ignored { &[] } else { of_all })
@@ -287,7 +287,12 @@ fn unread_attributes(
     };
     let mut out = Vec::new();
     let mut stack = vec![Dast::ROOT];
+    // How long the stack is while a spreadsheet's subtree is walked, at
+    // least: shorter, the walk is past it.
+    let mut sheet: Option<usize> = None;
     while let Some(n) = stack.pop() {
+        sheet = sheet.filter(|&least| stack.len() >= least);
+        let in_sheet = sheet.is_some();
         if boxed.contains(&n) {
             continue;
         }
@@ -299,11 +304,16 @@ fn unread_attributes(
                 continue;
             }
             let ty = ComponentType::from_tag(tag);
-            // A layout attribute is read as written: a reference in it
-            // would do nothing (ADR 0089).
+            if !in_sheet && ty.is_some_and(crate::components::containers::layout::places_its_cells)
+            {
+                sheet = Some(stack.len());
+            }
+            // Where a cell of a spreadsheet lands is read as written: a
+            // reference in it would do nothing (ADR 0089, ADR 0134).
             let layout = ty.and_then(|ty| {
                 dast.attrs(n).find(|&a| {
-                    crate::components::containers::layout::literal_layout(ty, dast.attr_name(a))
+                    crate::components::containers::layout::places_in_a_sheet(ty, dast.attr_name(a))
+                        && in_sheet
                         && dast
                             .attr_children(a)
                             .iter()
@@ -333,7 +343,7 @@ fn unread_attributes(
                 out.push((
                     n,
                     Error::Banned(format!(
-                        "a reference in `{}` on <{tag}>: a layout attribute is presentation, which the renderer reads as written",
+                        "a reference in `{}` on <{tag}>: where a spreadsheet's cells land is presentation, which it reads as written",
                         dast.attr_name(a)
                     )),
                 ));
@@ -555,7 +565,7 @@ const ATTRIBUTE_NAMES: &str =
 
 /// The attributes the language gives tag `tag`; None for a tag it doesn't
 /// list.
-fn language_attributes(tag: &str) -> Option<&'static [String]> {
+pub(in crate::compile) fn language_attributes(tag: &str) -> Option<&'static [String]> {
     use std::sync::OnceLock;
     static TABLE: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
     let table = TABLE.get_or_init(|| {

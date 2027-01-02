@@ -58,11 +58,6 @@ expectedFailures:
         reason: "each is 0"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#1862"
-        reason: "each is 0"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -188,11 +183,10 @@ expect:
     diagnostics: [{ level: warning, marks: '<summaryStatistics name="s" statisticsToDisplay="count mean maximum">x</summaryStatistics>' }]
 expectedFailures:
     cells:
-        ref: "#5706, #5981"
-        reason: "each is NaN; no warning, and the sum is NaN"
+        ref: "#5981"
+        reason: "no warning, and the sum is a blank"
         fails:
             - 'after the load: shows'
-            - 'after the load: renders s: statistics'
             - 'after the load: no warning at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean maximum\">x</summaryStatistics>"'
     js:
         ref: "#5981"
@@ -211,11 +205,6 @@ expect:
     diagnostics: [{ level: warning, marks: <summaryStatistics name="s"/> }]
 expectedFailures:
     js:
-        ref: "#5235"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "<summaryStatistics name=\"s\"/>"'
-    cells:
         ref: "#5235"
         reason: "no diagnostic"
         fails:
@@ -247,11 +236,6 @@ expectedFailures:
             - 'after the load: no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
             - 'after step 1 (typeMath): no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
-    cells:
-        ref: "#4235, #5706"
-        reason: "the cell is ＿"
-        fails:
-            - 'after step 1 (typeMath): renders s: statistics: "mean ＿, count 0", expected "mean (empty), count 0"'
 ```
 
 ## The table
@@ -365,10 +349,4 @@ doenetML: <summaryStatistics name="s" statisticsToDisplay="count" displayDigits=
 expect:
     shows: "123"
     renders: { s: { kind: summaryStatistics, statistics: [[count, "123"]] } }
-expectedFailures:
-    cells:
-        ref: "#5706"
-        reason: "the table rounds it"
-        fails:
-            - 'after the load: renders s: statistics: "count 120", expected "count 123"'
 ```

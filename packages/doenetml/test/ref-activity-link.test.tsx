@@ -72,6 +72,10 @@ describe("a ref to another activity", () => {
         expect(html).toContain('href="https://example.org/view/abc"');
     });
 
+    it("goes to the page's top where its target isn't there, as DoenetViewer's", () => {
+        expect(render({ url: null, activityId: "" })).toContain('href="#"');
+    });
+
     it("leaves a web address as it is", () => {
         const html = render({ url: "https://doenet.org", activityId: "" });
         expect(html).toContain('href="https://doenet.org"');

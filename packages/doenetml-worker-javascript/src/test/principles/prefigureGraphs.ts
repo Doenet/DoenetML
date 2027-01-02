@@ -233,6 +233,105 @@ const PATTERNS: Record<string, string> = { dot: "dots", diamond: "diamonds" };
 const colorIn = (color: string | undefined) =>
     color === "currentColor" ? "black" : color;
 
+/** A tag of the drawing taken out of coordinates of its own, and which of the
+ * graph's axes those turn over. */
+type Placed = { tag: Tag; mirrored: [boolean, boolean] };
+
+/** `tag`, or the one tag in it where it is coordinates over the whole of a
+ * graph with `bounds`, with an axis of the graph turned over or both. */
+function placedIn(tag: Tag, bounds: number[]): Placed {
+    if (tag.name !== "coordinates") return { tag, mirrored: [false, false] };
+    const own = numbersIn(tag.attributes.bbox);
+    const mirrored = [0, 1].map((i) => {
+        const [from, to, first, last] = [bounds, own].flatMap((box) => [
+            box[i],
+            box[i + 2],
+        ]);
+        const turned = first === -from && last === -to;
+        if (!turned && (first !== from || last !== to)) {
+            throw Error(`coordinates ${written(own)} in ${written(bounds)}`);
+        }
+        return turned;
+    }) as Placed["mirrored"];
+    const [inside, ...others] = tagsOf(tag);
+    if (!inside || others.length > 0 || Object.keys(tag.attributes).length > 1)
+        throw Error("coordinates of more than one tag");
+    return { tag: inside, mirrored };
+}
+
+/** What is drawn of a graph's two axes: how much of each, `null` for none, and
+ * their labels. */
+type Axes = { portions: (string | null)[]; labels: string[] };
+
+/** Take the tags that draw the axes of a graph with `bounds` off the front of
+ * `tags`. Half of an axis is all of the one of coordinates over that half. */
+function takeAxes(tags: Tag[], bounds: number[]): Axes {
+    const names = ["horizontal", "vertical"];
+    const axes: Axes = { portions: [null, null], labels: ["", ""] };
+    const add = (i: number, portion: string, tag: Tag) => {
+        if (axes.portions[i] !== null) throw Error("an axis drawn twice");
+        axes.portions[i] = portion;
+        axes.labels[i] = textOf(childNamed(tag, ["xlabel", "ylabel"][i]));
+    };
+    const numbered = new Set<string>();
+    for (; ; tags.shift()) {
+        const tag = tags[0];
+        if (tag?.name === "axes") {
+            const { axes: shown } = tag.attributes;
+            names.forEach((name, i) => {
+                if (shown === "all" || shown === name) add(i, "full", tag);
+            });
+        } else if (
+            tag?.name === "coordinates" &&
+            tagsOf(tag)[0]?.name === "axes"
+        ) {
+            const [own, over] = [
+                tag.attributes.bbox,
+                tag.attributes.destination,
+            ].map(numbersIn);
+            const inside = tagsOf(tag)[0];
+            const i = names.indexOf(inside.attributes.axes);
+            const [from, to] = [bounds[i], bounds[i + 2]];
+            const boxOf = (ends: number[]) =>
+                written(bounds.map((n, j) => (j % 2 === i ? ends[j >> 1] : n)));
+            const portion = [
+                ["full", (n: number) => n] as const,
+                ["positiveOnly", (n: number) => Math.max(n, 0)] as const,
+                ["negativeOnly", (n: number) => Math.min(n, 0)] as const,
+            ].find(([, cut]) => boxOf([cut(from), cut(to)]) === written(own));
+            if (
+                !portion ||
+                written(own) !== written(over) ||
+                tagsOf(tag).length > 1
+            ) {
+                throw Error(`an axis over ${written(own)}`);
+            }
+            add(i, portion[0], inside);
+        } else if (tag?.name === "tick-mark") {
+            // A number is on its axis, at its place.
+            const i = names.indexOf(tag.attributes.axis);
+            const at = numbersIn(tag.attributes.location)[0];
+            const text = /^\\\(\\text\{(.*)\}\\\)$/.exec(textOf(tag))?.[1];
+            const ends = [bounds[i], bounds[i + 2]];
+            const portion = axes.portions[i];
+            if (
+                !portion ||
+                Number(text?.replaceAll(",", "")) !== at ||
+                at < Math.min(...ends) ||
+                at > Math.max(...ends) ||
+                (portion === "positiveOnly" && at < 0) ||
+                (portion === "negativeOnly" && at > 0) ||
+                numbered.has(`${i} ${at}`)
+            ) {
+                throw Error(`the number ${text} at ${at} of an axis`);
+            }
+            numbered.add(`${i} ${at}`);
+        } else {
+            return axes;
+        }
+    }
+}
+
 /** One spacing of a grid between `ends`, from its `(first,step,last)`, the
  * multiples of the step that are within the ends; `null` when none is. Lines
  * anywhere else are an error. */
@@ -371,7 +470,7 @@ const stops = (what: string, at: number | string) =>
  * that aren't functions of `x`, the points along them. */
 function wayOf(
     pieces: Piece[],
-    { xRange: [left, right], yRange }: Drawing,
+    { xRange: [left, right], yRange, turnedUp }: Drawing,
 ): CurveHeights | CurvePath {
     if (!pieces[0].isPath) {
         // One that comes to a complex number is lost from there on, so that
@@ -391,8 +490,9 @@ function wayOf(
             return { from, to: lost < 0 ? to : steps[lost - 1], at };
         });
         return (x) => {
-            // Up an axis with its bounds reversed, PreFigure 0.7.6 draws none.
-            if (yRange[0] > yRange[1]) return null;
+            // Up an axis with its bounds reversed, PreFigure 0.7.6 draws none,
+            // unless its coordinates turn that axis over.
+            if (yRange[0] > yRange[1] !== Boolean(turnedUp)) return null;
             if (x < Math.min(left, right) || x > Math.max(left, right)) {
                 return null;
             }
@@ -400,12 +500,13 @@ function wayOf(
                 // One of no length draws nothing.
                 if (from < to && from <= x && x <= to) {
                     const y = valueOr(() => at(x)) as number;
-                    if (Number.isFinite(y)) return y;
+                    if (Number.isFinite(y)) return turnedUp ? -y : y;
                 }
             }
             return null;
         };
     }
+    if (turnedUp) throw Error("a <parametric-curve> in coordinates of its own");
     return pieces.flatMap(({ from, to, at }) => {
         // It adds up its steps, so that the last may be past the end.
         let t = from;
@@ -537,6 +638,8 @@ type Drawing = {
     defined: Map<string, DefinedFunction>;
     xRange: Pair;
     yRange: Pair;
+    /** Whether the tag is read in coordinates with the y-axis turned over. */
+    turnedUp?: boolean;
     /** Pixels to the right and up for a unit of each axis. */
     unit: Pair;
 };
@@ -630,7 +733,13 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
         // An object that draws nothing, such as a vector with no width.
         if (pieces.length === 0) return null;
         const alike = pieces.map((piece) => {
-            const { at, function: _, domain, ...style } = piece.attributes;
+            const {
+                at,
+                function: _,
+                domain,
+                spacings,
+                ...style
+            } = piece.attributes;
             return written([piece.name, style]);
         });
         if (new Set(alike).size !== 1) {
@@ -638,6 +747,30 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
         }
         if (name === "group") {
             const [{ name: kind, attributes: first }] = pieces;
+            if (kind === "slope-field" || kind === "vector-field") {
+                // Its marks in parts, each of some of the lattice.
+                const parts = pieces.map((piece) => marksOf(piece, drawing));
+                return {
+                    ...objectOf(pieces[0], drawing)!,
+                    marks: (x, y) =>
+                        parts.reduce<ReturnType<FieldMarks>>(
+                            (mark, part) => mark ?? part(x, y),
+                            null,
+                        ),
+                };
+            }
+            if (kind === "area-between-curves") {
+                // A region in parts, one beside another.
+                const parts = pieces.map((piece) => objectOf(piece, drawing)!);
+                return {
+                    ...parts[0],
+                    covers: (x) =>
+                        parts.reduce<Pair | null>(
+                            (covered, part) => covered ?? part.covers!(x),
+                            null,
+                        ),
+                };
+            }
             if (kind !== "graph" && kind !== "parametric-curve") {
                 throw Error(`a group of <${kind}>s`);
             }
@@ -788,16 +921,37 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
 
     // What is drawn later is painted over what is before it: the grid is
     // behind the axes, and both behind every object.
-    const tags = tagsOf(drawing);
-    const gridTag = tags[0]?.name === "grid" ? tags.shift() : undefined;
-    const axes = tags[0]?.name === "axes" ? tags.shift() : undefined;
-    if (tags.some(({ name }) => name === "grid" || name === "axes")) {
+    const bounds = [xMin, yMin, xMax, yMax];
+    const all = tagsOf(drawing);
+    const isGrid = (tag: Tag | undefined) =>
+        tag?.name === "grid" ||
+        (tag?.name === "coordinates" && tagsOf(tag)[0]?.name === "grid");
+    const grid = isGrid(all[0]) ? placedIn(all.shift()!, bounds) : undefined;
+    const gridTag = grid?.tag;
+    const axes = takeAxes(all, bounds);
+    const tags = all.map((tag) => placedIn(tag, bounds));
+    if (tags.some(({ tag }) => tag.name === "grid" || tag.name === "axes")) {
         throw Error("the grid or the axes are drawn over something");
     }
-    const shown = axes?.attributes.axes;
-    const xAxis = shown === "all" || shown === "horizontal";
-    const yAxis = shown === "all" || shown === "vertical";
+    const [xPortion, yPortion] = axes.portions;
     const spacings = numbersIn(gridTag?.attributes.spacings);
+    /** The grid's spacing on an axis, by its place. */
+    const spacingOn = (i: 0 | 1) => {
+        const [first, step, last] = spacings.slice(3 * i, 3 * i + 3);
+        const range = i === 0 ? xRange : yRange;
+        // PreFigure draws no line across an axis that goes down.
+        if (range[0] > range[1] !== grid!.mirrored[i]) return null;
+        return spacingOf(
+            grid!.mirrored[i] ? [-last, step, -first] : [first, step, last],
+            range,
+        );
+    };
+    const isUp = [xRange, yRange].every(
+        ([from, to], i) => from > to === grid?.mirrored[i],
+    );
+    if (grid && spacings.length === 0 && !isUp) {
+        throw Error("PreFigure leaves out lines of a grid on a reversed axis");
+    }
 
     const draws: PrefigureObject[] = [];
     /** Each name's object, by its number, `null` for one that draws nothing. */
@@ -806,7 +960,7 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
     const defined: Drawing["defined"] = new Map();
     const unit: Pair = [across / (xMax - xMin), up / (yMax - yMin)];
     const drawn: Drawing = { defined, xRange, yRange, unit };
-    for (const tag of tags) {
+    for (const { tag, mirrored } of tags) {
         if (tag.name === "definition") {
             const { name, at } = readFunction(textOf(tag), defined);
             defined.set(name, at);
@@ -826,7 +980,11 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
             addLabel(last, tag, drawn);
             continue;
         }
-        const object = objectOf(tag, drawn);
+        const [turnedOver, turnedUp] = mirrored;
+        const object = objectOf(tag, { ...drawn, turnedUp });
+        if (turnedOver || (turnedUp && object?.kind !== "curve")) {
+            throw Error(`a <${tag.name}> in coordinates of its own`);
+        }
         if (object) draws.push(object);
         lastIsEmpty = object === null;
         if (handle === undefined) continue;
@@ -859,21 +1017,18 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
         aspectRatio: across / up,
         xRange,
         yRange,
-        xAxis,
-        yAxis,
-        ...(xAxis ? { xAxisPortion: "full" } : {}),
-        ...(yAxis ? { yAxisPortion: "full" } : {}),
-        xLabel: textOf(childNamed(axes, "xlabel")),
-        yLabel: textOf(childNamed(axes, "ylabel")),
+        xAxis: xPortion !== null,
+        yAxis: yPortion !== null,
+        ...(xPortion ? { xAxisPortion: xPortion } : {}),
+        ...(yPortion ? { yAxisPortion: yPortion } : {}),
+        xLabel: axes.labels[0],
+        yLabel: axes.labels[1],
         grid:
             gridTag === undefined
                 ? "none"
                 : spacings.length === 0
                   ? "medium"
-                  : [
-                        spacingOf(spacings.slice(0, 3), xRange),
-                        spacingOf(spacings.slice(3), yRange),
-                    ],
+                  : [spacingOn(0), spacingOn(1)],
         draws,
         spoken: first ?? null,
     };

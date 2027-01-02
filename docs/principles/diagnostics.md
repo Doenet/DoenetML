@@ -550,11 +550,6 @@ expectedFailures:
         reason: "no info: an index past an end that can change is silent"
         fails:
             - 'no info at "$l[$s]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[$s]"'
 ```
 
 ### DIAGNOSTICS-1.2: every error shows as an error box
@@ -1590,11 +1585,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (setBoolean): no info at "<collect from=\"$cc.S\" componentType=\"math\"/>"'
-    cells:
-        ref: "#3075, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<collect from=\"$cc.S\" componentType=\"math\"/>"'
 ```
 
 ```yaml case
@@ -2395,11 +2385,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>S</shortDescription><title>$ti</title><math>4</math> <math>x</math></chart>"'
             - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>T</shortDescription><math>4</math> <math displayDigits=\"$n\">y</math></chart>"'
             - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>U</shortDescription><series styleNumber=\"$n\"><label>$ti</label><math>4</math> <math>z</math></series></chart>"'
-    cells:
-        ref: "#5250, #5180"
-        reason: "no warning, and no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no warning at "<math>z</math>"'
 ```
 
 ```yaml case
@@ -2422,31 +2407,6 @@ expect:
         - { level: info, marks: '$h[2]' }
         - { level: info, marks: '$i[2]' }
         - { level: info, marks: '$l[2]' }
-expectedFailures:
-    cells:
-        ref: "#5341, #5378"
-        reason: "an error where a reader can change the math, and no diagnostic for a math made from one"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "$a[2]"'
-            - 'after the load: no info at "$b[2]"'
-            - 'after the load: no info at "$c[2]"'
-            - 'after the load: no info at "$d[2]"'
-            - 'after the load: no info at "$e[2]"'
-            - 'after the load: no info at "$f[2]"'
-            - 'after the load: no info at "$g[2]"'
-            - 'after the load: no info at "$h[2]"'
-            - 'after the load: no info at "$i[2]"'
-            - 'after the load: no info at "$l[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$b[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$e[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$f[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$h[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
 ```
 
 ```yaml case
@@ -2525,17 +2485,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$h[2]"'
-    cells:
-        ref: "#5341"
-        reason: "an error where a reader can change the math"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "$a[2]"'
-            - 'after the load: no info at "$g[2]"'
-            - 'after the load: no info at "$i[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
 ```
 
 ```yaml case
@@ -2575,17 +2524,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$g[2]"'
-    cells:
-        ref: "#5341"
-        reason: "an error where a reader can change the math"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "$d[2]"'
-            - 'after the load: no info at "$h[2]"'
-            - 'after the load: no info at "$i[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$h[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
 ```
 
 ```yaml case
@@ -2613,17 +2551,6 @@ expectedFailures:
             - 'after the load: no error at "$e[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$d[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
-    cells:
-        ref: "#5341"
-        reason: "an error where a reader can change the math"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "$a[2]"'
-            - 'after the load: no info at "$b[2]"'
-            - 'after the load: no info at "$c[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$b[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
 ```
 
 ```yaml case
@@ -2658,25 +2585,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$g[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$h[2]"'
-    cells:
-        ref: "#5341"
-        reason: "an error where a reader can change the math"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "$a[2]"'
-            - 'after the load: no info at "$b[2]"'
-            - 'after the load: no info at "$c[2]"'
-            - 'after the load: no info at "$d[2]"'
-            - 'after the load: no info at "$e[2]"'
-            - 'after the load: no info at "$i[2]"'
-            - 'after the load: no info at "$j[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$b[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$e[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$j[2]"'
 ```
 
 ```yaml case
@@ -2711,19 +2619,10 @@ expectedFailures:
             - 'unexpected warning doenet-w0100 at "$e[2]"'
             - 'unexpected warning doenet-w0100 at "$d[2]"'
     cells:
-        ref: "#5341, #5180"
-        reason: "an error where a reader can change the math, and no info where a case or a pick decides it"
+        ref: "#5180"
+        reason: "no info where a pick decides it"
         fails:
-            - 'after the load (variant 1): p shows'
-            - 'after the load (variant 2): p shows'
-            - 'no info at "$a[2]"'
-            - 'no info at "$r[1].c[2]"'
-            - 'no info at "$z[2]"'
-            - 'no info at "$f.h[2]"'
             - 'no info at "$s.g[2]"'
-            - 'unexpected error cells-no-entry at "$a[2]"'
-            - 'unexpected error cells-no-entry at "$r[1].c[2]"'
-            - 'unexpected error cells-no-entry at "$z[2]"'
 ```
 
 ```yaml case
@@ -2865,17 +2764,7 @@ expectedFailures:
             - 'no error at "$c[2]"'
             - 'after the load: no info at "$f.d[2]"'
             - 'unexpected warning doenet-w0100 at "$c[2]"'
-    cells:
-        ref: "#5341, #5378, #5180"
-        reason: "an error where the fraction input can change the math, and no diagnostic where a text gives it or a case decides it"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (setBoolean): p shows'
-            - 'no info at "$a[2]"'
-            - 'no info at "$b[2]"'
-            - 'no error at "$c[2]"'
-            - 'no info at "$f.d[2]"'
-            - 'unexpected error cells-no-entry at "$a[2]"'
+
 ```
 
 ```yaml case
@@ -2896,14 +2785,6 @@ expectedFailures:
         ref: "#3949"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "$f.d[2]"'
-    cells:
-        ref: "#5180, #5378"
-        reason: "no info at load where a value could cause it: a case decides the math, or it is made from another value"
-        fails:
-            - 'after the load: no info at "$a[2]"'
-            - 'after the load: no info at "$b[2]"'
-            - 'after the load: no info at "$c[2]"'
             - 'after the load: no info at "$f.d[2]"'
 ```
 
@@ -2937,21 +2818,6 @@ expectedFailures:
             - 'after the load: no error at "$e[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
             - 'after the load: no warning at "<mathInput bindValueTo=\"$e\"/>"'
-    cells:
-        ref: "#5341"
-        reason: "an error where a reader can change the math"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "$a[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
-            - 'after the load: no info at "$b[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$b[2]"'
-            - 'after the load: no info at "$c[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
-            - 'after the load: no info at "$g[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
-            - 'after the load: no info at "$i[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
 ```
 
 ```yaml case
@@ -2987,17 +2853,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: no error at "<updateValue target=\"$P\" newValue=\"(3,4)\"/>"'
     cells:
-        ref: "#5341, #5180"
-        reason: "an error where a reader can change the math, and no info where a reader could leave the point with no position"
+        ref: "#5180"
+        reason: "no info where a reader could leave the point with no position"
         fails:
             - 'after the load: no info at "<point fixLocation>(<math name=\"c\">5</math>,1)</point>"'
-            - 'after the load: p shows'
-            - 'after the load: no info at "$c[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
-            - 'after the load: no info at "$d[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
-            - 'after the load: no info at "$g[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
 ```
 
 ```yaml case
@@ -3025,17 +2884,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
             - 'after the load: no error at "$h[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$h[2]"'
-    cells:
-        ref: "#5341"
-        reason: "an error where a reader can change the math"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "$d[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
-            - 'after the load: no info at "$f[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$f[2]"'
-            - 'after the load: no info at "$g[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
 ```
 
 ---
@@ -3093,20 +2941,6 @@ expectedFailures:
             - 'after the load: no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
             - 'after step 1 (click): no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
             - 'after step 2 (click): no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
-    cells:
-        ref: "#4101, #5180"
-        reason: "the info names neither, and comes when the button is clicked"
-        fails:
-            - 'no info at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>" quoting ["$f","fixed"]'
-            - 'no info at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>" quoting ["$P"]'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
-            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
-            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -3616,12 +3450,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P"'
             - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
-    cells:
-        ref: "#3072"
-        reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
-        fails:
-            - 'after the load: no error at "$P"'
-            - 'after the load: unexpected error doenet-w0106 at "grid=\"$P\""'
 ```
 
 ```yaml case
@@ -3723,12 +3551,6 @@ doenetML: |
     <setup><boolean name="b">true</boolean></setup><p name="o"><collect name="bad" copy="$b"/></p>
     <p name="p"><collect copy="$bad"/></p>
 expect: { showsOf: [{ name: o, shows: "⟦⟧" }, { name: p, shows: "＿" }], diagnostics: [{ level: error, marks: '<collect name="bad" copy="$b"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5012"
-        reason: "the collect is a box with no error of its own, not a blank"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -4000,15 +3822,6 @@ expect:
     diagnostics:
         - { level: error, marks: '<selectFromSequence name="s" to="$a" numToSelect="3"/>' }
         - { level: error, marks: 'to="$$f($a)"', quotes: ['$$f($a)'] }
-expectedFailures:
-    cells:
-        ref: "#5397"
-        reason: "the error for the function names `evaluate`"
-        fails:
-            - 'after the load (variant 1): no error at "to=\"$$f($a)\"" quoting ["$$f($a)"]'
-            - 'after the load (variant 1): unexpected error doenet-e0074 at "to=\"$$f($a)\""'
-            - 'after the load (variant 2): no error at "to=\"$$f($a)\"" quoting ["$$f($a)"]'
-            - 'after the load (variant 2): unexpected error doenet-e0074 at "to=\"$$f($a)\""'
 ```
 
 ```yaml case
@@ -4094,11 +3907,6 @@ expectedFailures:
         reason: "the legend is the error"
         fails:
             - "after the load: renders lg:"
-    cells:
-        ref: "#2857"
-        reason: "the legend also warns at the unknown tag"
-        fails:
-            - 'after the load: unexpected warning doenet-w0107 at "<bogus/>"'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
@@ -4867,15 +4675,6 @@ expect:
         - { level: error, marks: <shuffle name="sh"><number>3</number><text>a</text></shuffle> }
         - { level: error, marks: <sortIndices name="si"><number>3</number><text>a</text></sortIndices> }
         - { level: error, marks: <list name="l"><math>1</math><text>a</text></list> }
-expectedFailures:
-    cells:
-        ref: "#5766"
-        reason: "a math made from the sort, the shuffle or the list has an error of its own"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$s\"/>"'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$sh\"/>"'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -5225,12 +5024,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: q shows"
             - 'after the load: no error at "$l[1]"'
-            - 'after the load: no error at "$t.categories[1]"'
-    cells:
-        ref: "#3075"
-        reason: "an index into the categories of an always empty tally is a silent `＿`"
-        fails:
-            - "after the load: q shows"
             - 'after the load: no error at "$t.categories[1]"'
 ```
 
@@ -6334,11 +6127,6 @@ expectedFailures:
         fails:
             - 'no info at "$h[1]"'
             - 'unexpected warning doenet-w0104 at "$h[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$h[1]"'
 ```
 
 ```yaml case
@@ -6455,14 +6243,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$g[1][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$h[1][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$i[1][1]"'
-    cells:
-        ref: "#2674"
-        reason: "no error past the end of a point's xs, nor at an index into an entry of a sort"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - 'after the load: no error at "$P.xs[3]"'
-            - 'after the load: no error at "$i[1][1]"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
@@ -7276,16 +7056,6 @@ expect:
         - { level: warning, marks: markers, quotes: [markers, bar, line], code: doenet-w0217 }
         - { level: warning, marks: yMin="0", quotes: [yMin, pie, bar, line, scatter, box, histogram], code: doenet-w0217 }
         - { level: warning, marks: bins="4", quotes: [bins, pie, histogram], code: doenet-w0217 }
-expectedFailures:
-    cells:
-        ref: "#5089"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "yMin=\"2\""'
-            - 'after the load: no warning at "bins=\"3\""'
-            - 'after the load: no warning at "markers"'
-            - 'after the load: no warning at "yMin=\"0\""'
-            - 'after the load: no warning at "bins=\"4\""'
 ```
 
 ```yaml case
@@ -7657,14 +7427,6 @@ expect:
         - { level: error, marks: '<division name="e" name="f" type="foo"><title>U</title></division>' }
         - { level: error, marks: '<division name="h" name="i"><title>V</title></division>' }
         - { level: error, marks: '<division Name="j"><title>W</title></division>' }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "a warning at the second name, or at one in another case, beside the error of the tag"
-        fails:
-            - 'after the load: unexpected warning doenet-w0201 at "name=\"f\""'
-            - 'after the load: unexpected warning doenet-w0201 at "name=\"i\""'
-            - 'after the load: unexpected warning doenet-w0197 at "Name=\"j\""'
 ```
 
 ```yaml case
@@ -7969,11 +7731,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (setBoolean): no info at "$cc.r[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.r[2]"'
 ```
 
 ```yaml case
@@ -8029,11 +7786,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$cc[1]"'
             - 'no info at "$e[1]"'
-    cells:
-        ref: "#5180, #5378"
-        reason: "no info"
-        fails:
-            - 'no info at "$cc[1]"'
 ```
 
 ```yaml case

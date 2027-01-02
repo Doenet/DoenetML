@@ -55,7 +55,8 @@ impl Planning<'_> {
                         .then_some(k)
                 }
                 _ => None,
-            });
+            })
+            .or_else(|| self.rd.copied_label(t, e));
         // Not a graphical object's, whose `label` is refused (#4060).
         let written = (node != NodeId::NONE && !component_type.is_graphical())
             .then(|| d.attr(node, "label"))
@@ -147,6 +148,93 @@ impl Planning<'_> {
 }
 
 impl Planning<'_> {
+    /// The `<label>` `e` of a component made from one an index picks
+    /// (`extend="$r.vertices[$i]"`) is missing while the component is, which
+    /// is while the index picks none (REFERENCES-1.1, #4902). A change of
+    /// the label still reaches what it holds.
+    pub(super) fn missing_with_its_component(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let node = row.node;
+        let d = self.rd.dast;
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Element || d.str(node) != "label" {
+            return;
+        }
+        let (own, extend) = (row.component_type, row.extend);
+        let picked = |held: &Elem| held.extend.filter(|&p| self.may_be_missing(p));
+        // Its component: the one it is written in, or the one the label it
+        // extends is (`<label extend="$P.label"/>`).
+        let inside = self
+            .rd
+            .enclosing_row(t, e)
+            .filter(|&(at, ..)| at == t)
+            .and_then(|(_, x, held)| {
+                Some((vec![Step::Elem(x)], 0, held.component_type, picked(held)?))
+            });
+        let through = || {
+            let label = &self.ar.refs[extend?.index()];
+            let (at, x) = self.rd.static_target(&self.ar, t, extend?)?;
+            let (_, holder, held) = self.rd.enclosing_row(at, x)?;
+            let (Some(Step::Elem(last)), None) = (label.steps.last(), label.prop) else {
+                return None;
+            };
+            let mut steps = label.steps.clone();
+            *steps.last_mut()? = Step::Elem(holder);
+            (*last == x).then_some(())?;
+            Some((steps, label.hops, held.component_type, picked(held)?))
+        };
+        let Some((steps, hops, ty, _)) = inside.or_else(through) else {
+            return;
+        };
+        let component = self.ar.push_ref(RefPlan {
+            then: None,
+            hops,
+            steps,
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("(a labeled component)".into()),
+            node: NodeId::NONE,
+        });
+        let mut read = |name| {
+            let named = self.rd.plan_with_prop(&mut self.ar, t, component, name);
+            Some(self.hide(t, e, Source::reference(named.ok()?)))
+        };
+        // A point is missing while both its coordinates are; another
+        // component, while what it extends is.
+        let there = if ty.prop_index("x").is_some() && ty.prop_index("y").is_some() {
+            let (Some(x), Some(y)) = (read("x"), read("y")) else {
+                return;
+            };
+            Source::computed(OpSpec::BlankTo, vec![x, y])
+        } else {
+            let Some(x) = read("styleNumber") else {
+                return;
+            };
+            Source::own(x)
+        };
+        let there = self.hide(t, e, there);
+        let one = self.hide(t, e, Source::constant(1.0));
+        let pick = self.hide(t, e, Source::computed(OpSpec::BlankWith, vec![there, one]));
+        if let Some(pi) = own.prop_index("componentMissing") {
+            let zero = self.hide(t, e, Source::constant(0.0));
+            let there = Source::computed(OpSpec::BlankWith, vec![there, zero]);
+            let there = self.hide(t, e, there);
+            self.tables[t.index()].plans[e.index()].props[pi] =
+                Source::computed_k(OpSpec::BlankTo, there, 1.0);
+        }
+        for name in ["value", "text", "latex"] {
+            let Some(pi) = own.prop_index(name) else {
+                continue;
+            };
+            let source = self.tables[t.index()].plans[e.index()].props[pi].clone();
+            if matches!(source, Source::Leaf(Leaf::Const(v)) if v.is_nan()) {
+                continue;
+            }
+            let label = self.hide(t, e, source);
+            self.tables[t.index()].plans[e.index()].props[pi] =
+                Source::computed(OpSpec::Vec(VecOp::Choose { n: 1 }), vec![pick, label]);
+        }
+    }
+
     /// The name of element `e` made a label (`labelIsName`), empty for one
     /// with none.
     fn name_label(&mut self, t: TemplateId, e: ElemId) -> crate::dast::StrId {

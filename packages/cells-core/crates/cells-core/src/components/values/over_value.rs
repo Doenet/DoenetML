@@ -179,8 +179,9 @@ fn plan_over(
                 pieces.extend(points.into_iter().map(ListPiece::Reference));
             }
             // A list of points whole among points of another dimension, each
-            // of its entries one (#4971).
-            ListPiece::Reference(p)
+            // of its entries one (#4971), and so of a sequence written there
+            // (#5126).
+            ListPiece::Reference(p) | ListPiece::Element(p)
                 if matches!(
                     ctx.component_type(),
                     ComponentType::OverValuePointList | ComponentType::OverValueVectorList
@@ -343,6 +344,43 @@ fn plan_over(
                 Wire::missing(),
             ));
         }
+        // One of them a list as long as a value makes it, a sequence of a
+        // live `length` (#5126): the list they join to.
+        (_, pieces)
+            if pieces.iter().any(|piece| {
+                matches!(piece, ListPiece::Reference(p) | ListPiece::Element(p)
+                    if live_sequence(ctx, *p))
+            }) =>
+        {
+            let mut parts = Vec::with_capacity(pieces.len());
+            for piece in pieces {
+                match piece {
+                    ListPiece::Reference(p) | ListPiece::Element(p) if live_sequence(ctx, *p) => {
+                        let list = match whole_list(ctx, wiring, *p) {
+                            Some(list) => list,
+                            None => Source::sym_expr(
+                                ctx.entry_math(&ListEntry::Ref(*p))
+                                    .expect("a reference is math"),
+                                Post::None,
+                            ),
+                        };
+                        parts.push(Joined::Value(list));
+                    }
+                    _ => parts.extend(
+                        ctx.list_entries(vec![piece.clone()], f64::INFINITY)?
+                            .into_iter()
+                            .map(Joined::Entry),
+                    ),
+                }
+            }
+            let list = joined_op(ctx, wiring, parts, false)?;
+            ctx.piece_rows(pieces);
+            return Ok((
+                capped(wiring, list),
+                Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+                Wire::missing(),
+            ));
+        }
         // Pieces and references to points, one of them of another dimension
         // than two (#2989): the list of them, each written where it is read.
         (_, pieces) => {
@@ -435,6 +473,13 @@ fn plan_over(
         Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
         Wire::missing(),
     ))
+}
+
+/// Whether `p` names whole a `<sequence>` as long as a value makes it.
+fn live_sequence(ctx: &PlanCtx<'_, '_>, p: RefId) -> bool {
+    ctx.ref_prop_name(p).is_none()
+        && (ctx.ref_elem_type(p))
+            .is_some_and(|ty| ty.tag() == "sequence" && ty.def().static_count.is_none())
 }
 
 /// A vector list's pieces' tails (#4850): a vector's own, which a write of
@@ -680,6 +725,10 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
     let three = ctx.constant(3.0);
     let spatial = ctx.computed(OpSpec::Eq, vec![dims, three]);
     let tail_z = ctx.computed(OpSpec::Vec(VecOp::Choose { n: 1 }), vec![spatial, tz]);
+    // Its magnitude, as a vector's own: a request on it moves the head along
+    // the vector (LISTS-1.4, #5313).
+    let none = ctx.constant(crate::program::MISSING);
+    let magnitude = Wire::computed(OpSpec::Vec(VecOp::Magnitude), vec![dims, x, y, z, none]);
     crate::components::geometry::vector::Planned {
         tailX: Wire::own(tx),
         tailY: Wire::own(ty),
@@ -687,8 +736,7 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
         headY: Wire::own(hy),
         x: Wire::own(x),
         y: Wire::own(y),
-        // No magnitude computed for an entry of such a list yet.
-        magnitude: Wire::missing(),
+        magnitude,
         draggable: Wire::constant(1.0),
         headDraggable: Wire::constant(1.0),
         tailDraggable: Wire::constant(1.0),

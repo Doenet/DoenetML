@@ -1408,7 +1408,6 @@ export const EditorViewer = React.forwardRef<
                         allowLoadState: false,
                         allowSaveState: false,
                         saveRendererState: false,
-                        allowLocalState: false,
                         allowSaveEvents: true,
                         messageParent: false,
                         readOnly: false,

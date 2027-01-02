@@ -105,12 +105,16 @@ fn whole_words_in_a_list_give_no_hint() {
     assert_eq!(hints("<list splitSymbols>xy yz</list>"), ["doenet-i0062"]);
 }
 
-/// How a number shows, written on a container, which doesn't pass it down
-/// yet (#3214): an error there, not silently ignored.
+/// How a number shows, written on what shows none, or given by a value to a
+/// container, which passes down only one written as a number (#3214): an
+/// error there, not silently ignored.
 #[test]
-fn a_container_refuses_a_display_setting() {
-    for tag in ["section", "p", "div", "problem", "group", "text", "m"] {
-        let doc = load(&format!(r#"<{tag} displayDigits="2">3</{tag}>"#)).unwrap();
+fn a_display_setting_with_no_effect_is_refused() {
+    let given = ["section", "p", "div", "problem", "group", "m"].map(|tag| (tag, "$n"));
+    for (tag, digits) in given.into_iter().chain([("text", "2")]) {
+        let source =
+            format!(r#"<number name="n">2</number><{tag} displayDigits="{digits}">3</{tag}>"#);
+        let doc = load(&source).unwrap();
         let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
         assert!(
             codes.contains(&"cells-unsupported-attribute"),
@@ -119,6 +123,7 @@ fn a_container_refuses_a_display_setting() {
     }
     for taken in [
         r#"<number displayDigits="2">3.14159</number>"#,
+        r#"<section displayDigits="2"><p>3</p></section>"#,
         r#"<list displayDigits="2">3.14159 2</list>"#,
         r#"<sort displayDigits="3">2 1</sort><shuffle displayDigits="3">2 1</shuffle>"#,
         r#"<repeatForSequence length="2" indexName="k"><list type="number" displayDigits="$k+1">1.2345 2</list></repeatForSequence>"#,

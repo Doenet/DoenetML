@@ -527,17 +527,23 @@ fn an_index_after_a_name_standing_for_a_conditional_reads_the_shown_case() {
 }
 
 /// An `<updateValue>` named in every case of a conditional is not one
-/// action a stand-in could be: what is chained to it (`triggerWith`) would
-/// never run, and its stand-in warned w0223 at no place. It is refused,
-/// an error at what reads it (actions.md, #3163).
+/// action a stand-in could be: a reference that would show it is an error.
+/// What waits on it waits on each case's (actions.md, #3163;
+/// `props_and_tags.rs`).
 #[test]
-fn an_update_value_in_a_branch_interface_is_refused() {
-    let doc = load(
-        r#"<number name="n">0</number><number name="m">0</number><conditionalContent><case condition="$n=0"><updateValue name="a" target="$n" newValue="1"/></case><else><updateValue name="a" target="$n" newValue="0"/></else></conditionalContent><updateValue triggerWith="$a" target="$m" newValue="$m+1"/>"#,
-    )
-    .unwrap();
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-    assert_eq!(codes, ["cells-unsupported"], "{:?}", doc.diagnostics());
+fn an_update_value_in_a_branch_interface_is_refused_where_shown() {
+    let cases = r#"<number name="n">0</number><number name="m">0</number><conditionalContent><case condition="$n=0"><updateValue name="a" target="$n" newValue="1"/></case><else><updateValue name="a" target="$n" newValue="0"/></else></conditionalContent>"#;
+    for (reads, wanted) in [
+        ("<p>$a</p>", vec!["cells-unsupported"]),
+        (
+            r#"<updateValue triggerWith="$a" target="$m" newValue="$m+1"/>"#,
+            vec![],
+        ),
+    ] {
+        let doc = load(&format!("{cases}{reads}")).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, wanted, "{:?}", doc.diagnostics());
+    }
 }
 
 /// The codes of a document's diagnostics, its accessibility ones aside.
@@ -1163,11 +1169,11 @@ fn a_select_from_sequence_of_several_picks_is_a_collection_in_a_branch_interface
     assert_eq!(codes_of(&doc), ["doenet-e0093"]);
 }
 
-/// A boolean in a selection's parameter is a type mix, warned at it, and
-/// the parameter it leaves unanalysable is the error at the attribute:
-/// both, as the current core gives (VALUES-1.4, #3075).
+/// A boolean in a selection's parameter is a type mix, one error, at it:
+/// none besides at the attribute it leaves unanalysable (VALUES-1.4,
+/// #3311), but the info on what the document's variants can count.
 #[test]
-fn a_boolean_in_a_parameter_is_warned_beside_its_error() {
+fn a_boolean_in_a_parameter_is_one_error_at_it() {
     let doc = load(
         r#"<setup><boolean name="b">true</boolean></setup><p name="p"><selectFromSequence from="0" to="$b + 2"/></p>"#,
     )
@@ -1178,10 +1184,7 @@ fn a_boolean_in_a_parameter_is_warned_beside_its_error() {
         .collect();
     assert_eq!(
         marked,
-        [
-            ("doenet-w0203", None),
-            ("doenet-e0074", Some("to".to_string()))
-        ],
+        [("doenet-w0203", None), ("doenet-i0027", None)],
         "{:?}",
         doc.diagnostics()
     );
@@ -2998,12 +3001,13 @@ fn a_collect_from_a_container_in_a_case_follows_the_case() {
 <p name="p"><collect from="$c.g" componentType="point" name="k"/> $k.numItems</p>"#,
     )
     .unwrap();
-    // Only the accessibility notes on the input and the graph.
+    // Beside the accessibility notes on the input and the graph, that it
+    // finds no source while the case isn't shown.
     let said = doc.diagnostics();
-    assert!(
-        said.iter().all(|d| d.code.starts_with("doenet-a")),
-        "{said:?}"
-    );
+    let codes: Vec<_> = (said.iter().map(|d| d.code))
+        .filter(|code| !code.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["doenet-w0072"], "{said:?}");
     assert_eq!(text(&doc, "p").trim(), "0");
     for _ in 0..2 {
         set(&mut doc, "bi", "value", 1.0);
@@ -3332,7 +3336,8 @@ fn a_list_of_components_named_in_a_case_is_one_blank_while_none_shows() {
 <list name="l" extend="$cc.r"/><p name="p">$l.numItems: $l</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-i0055"));
+    let told = |d: &&cells_core::Diagnostic| d.code == "doenet-i0055";
+    assert_eq!(doc.diagnostics().iter().filter(told).count(), 1);
     assert_eq!(text(&doc, "p"), "1: ＿");
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), r"2: \text{H}, \text{He}");
@@ -3367,7 +3372,7 @@ fn a_list_of_points_named_in_the_cases_holds_points() {
 fn a_paragraph_no_name_reaches_has_no_warning_about_its_text() {
     let warned = |name: &str| {
         load(&format!(
-            r#"<p name="q">k</p><p{name}>a <select><option>b</option></select></p><text name="t">$q.text</text>"#
+            r#"<p name="q">k</p><p{name}>a <repeat for="1 2"><repeat for="1 2">b.</repeat></repeat></p><text name="t">$q.text</text>"#
         ))
         .unwrap()
         .diagnostics()

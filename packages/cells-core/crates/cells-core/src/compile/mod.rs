@@ -69,6 +69,7 @@ pub(crate) mod compare;
 pub(crate) mod diagnostics;
 pub(crate) mod graph;
 pub(crate) mod ir;
+mod name_case;
 mod read;
 mod stages;
 pub(crate) mod variants;
@@ -175,6 +176,9 @@ pub(crate) struct HostSettings {
     /// The host's `solutionDisplayMode` (`LoadOptions`): `Displayed` and
     /// `None` fix every solution's `open` (solution.display-mode).
     pub(crate) solution_display_mode: crate::api::SolutionDisplayMode,
+    /// Where the document's own counters of divisions start
+    /// (`LoadOptions::initialize_counters`).
+    pub(crate) counters_start: crate::components::containers::CountersStart,
     /// How many items the elements that read the first of a collection must
     /// read, where the document as it loads has more than they were
     /// compiled for (#3847).
@@ -227,6 +231,7 @@ impl Default for HostSettings {
             show_correctness: true,
             show_feedback: true,
             solution_display_mode: crate::api::SolutionDisplayMode::Button,
+            counters_start: Default::default(),
             live_needs: Default::default(),
         }
     }
@@ -240,8 +245,13 @@ impl Default for HostSettings {
 /// For tests, `check_cycles` off skips the cycle and count checks, and
 /// with them the structural depth, and `classify` off makes every port
 /// writable, so every value slot is essential.
+///
+/// An attribute found to hold a type mix is read as not written
+/// (VALUES-1.4, DIAGNOSTICS-2.8): it is taken out of the source, its error
+/// kept, and the document compiled again without it, so that whatever reads
+/// it, a copy or the view, reads none.
 pub(crate) fn compile(
-    dast: Dast,
+    mut dast: Dast,
     check_cycles: bool,
     classify: bool,
     prune: bool,
@@ -249,6 +259,33 @@ pub(crate) fn compile(
     share: bool,
     host: HostSettings,
 ) -> Result<CompileOutput> {
+    // Each round but the last takes out an attribute at least.
+    loop {
+        let host = host.clone();
+        match compile_once(dast, check_cycles, classify, prune, fold, share, host)? {
+            Round::Done(output) => return Ok(output),
+            Round::Again(without) => dast = *without,
+        }
+    }
+}
+
+/// What one round of [`compile`] gives.
+enum Round {
+    Done(CompileOutput),
+    /// The source without the attributes that hold a type mix, to be
+    /// compiled again.
+    Again(Box<Dast>),
+}
+
+fn compile_once(
+    dast: Dast,
+    check_cycles: bool,
+    classify: bool,
+    prune: bool,
+    fold: bool,
+    share: bool,
+    host: HostSettings,
+) -> Result<Round> {
     // What every stage reads of a reference, its first part, exists.
     dast.check_references()?;
     let mut list = {
@@ -267,6 +304,7 @@ pub(crate) fn compile(
     dast.write_answer_values();
     dast.write_matrix_input_children();
     dast.write_fraction_input_extends();
+    dast.write_joined_refs();
     dast.write_short_description_refs(
         &stages::outline::description_refs(&dast, "shortDescription"),
         stages::lint::short_description_acts,
@@ -279,6 +317,11 @@ pub(crate) fn compile(
         let found = stages::check::check(CompiledRef { dast, plans }, check_cycles)?;
         plans.structural_depth = found.structural_depth;
         let mut picks: Vec<Vec<(ElemId, PickCount)>> = vec![Vec::new(); plans.templates.len()];
+        for (cid, weights) in found.weights {
+            // Known a pass after what they read is, as a count is.
+            plans.structural_depth += u32::from(weights.iter().any(|w| w.is_nan()));
+            plans.choices[cid.index()].weights = weights;
+        }
         for &(cid, n) in &found.picks {
             let (t, e) = plans.choices[cid.index()].at;
             picks[t.index()].push((e, n));
@@ -314,12 +357,27 @@ pub(crate) fn compile(
     // the boxes' errors and the planners' warnings, which the loop added.
     let _s = crate::trace::span("diagnostics");
     extend_with_checks(&mut list, warnings);
+    if dast.take_out_mixed(&list) {
+        return Ok(Round::Again(Box::new(dast)));
+    }
+    // What is told at an attribute taken out is told once.
+    let mut told: Vec<&Diagnostic> = Vec::new();
+    list.retain(|d| match dast.mixed().iter().find(|m| *m == d) {
+        Some(m) if told.contains(&m) => false,
+        Some(m) => {
+            told.push(m);
+            true
+        }
+        None => true,
+    });
     missing_without_case(&dast, &plans, &mut list);
     made_from_what_is_typed(&dast, &mut list);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     tell_at_originals(&dast, &mut list);
     cycles_at_references(&dast, &mut list);
+    misplaced_beside_no_error(&mut list);
     quote_references(&dast, &mut list);
+    name_case::suggest_names(&dast, &mut list);
     say_what_is_refused(&dast, &mut list);
     one_position_info_at_a_place(&dast, &mut list);
     never_working_is_an_error(&mut list);
@@ -338,7 +396,7 @@ pub(crate) fn compile(
             None => Some(d),
         })
         .collect();
-    Ok(CompileOutput {
+    Ok(Round::Done(CompileOutput {
         compiled: Arc::new(Compiled {
             dast,
             plans,
@@ -349,13 +407,14 @@ pub(crate) fn compile(
                 .collect(),
             styles,
         }),
-    })
+    }))
 }
 
 /// What can never work, whatever the values, is an error at load
 /// (VALUES-1.4, DIAGNOSTICS-2.1, #3311): a type mismatch (`w0203`,
 /// `w0204`), award content of another type than its input or compared
-/// with several or none (`w0205`, `w0206`, `w0221`, ANSWERS-1.3). The
+/// with several or none (`w0205`, `w0206`, `w0221`, and `w0207` where the
+/// answer adds no input, ANSWERS-1.3). The
 /// value it leaves is as before: a blank, a `false`, an attribute read as
 /// not written.
 fn never_working_is_an_error(list: &mut [Diagnostic]) {
@@ -367,7 +426,12 @@ fn never_working_is_an_error(list: &mut [Diagnostic]) {
         "doenet-w0221",
     ];
     for d in list.iter_mut() {
-        if d.kind == Kind::Warning && NEVER.contains(&d.code) {
+        let with_none = || {
+            d.code == "doenet-w0207"
+                && (d.args.iter())
+                    .any(|(k, v)| *k == "inputAdded" && v.to_string().contains("false"))
+        };
+        if d.kind == Kind::Warning && (NEVER.contains(&d.code) || with_none()) {
             d.kind = Kind::Error;
         }
     }
@@ -482,8 +546,15 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
             && let Some(a) = dast.attr_peek(n, "extend")
             && let [m] = dast.attr_children(a)
             && dast.kind(*m) == NodeKind::Macro
-            && dast.macro_path(*m).len() == 1
             && !dast.macro_has_index(*m)
+            && match dast.macro_path(*m) {
+                [_] => true,
+                // What a choice input has chosen, which starts as nothing.
+                &[_, value] => {
+                    dast.str(n) != "number" && dast.strings.get(value) == "selectedValue"
+                }
+                _ => false,
+            }
         {
             extends.push((n, *m));
         }
@@ -548,6 +619,9 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
             continue;
         };
         let source = dast.str(*e);
+        if dast.macro_path(m).len() == 2 && source != "choiceInput" {
+            continue;
+        }
         // A fixed input takes nothing a reader types.
         let fixed = |e: NodeId| {
             dast.attr_peek(e, "fixed").is_some_and(|a| {
@@ -567,6 +641,9 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
                         && reaches_text_input(dast, &named, dast.children(*e), 0)) =>
             {
                 "no number"
+            }
+            "point" | "vector" if source == "choiceInput" && dast.macro_path(m).len() == 2 => {
+                "no tuple"
             }
             "point" | "vector" | "angle"
                 if source == "mathInput" && dast.attr_peek(*e, "list").is_none() =>
@@ -640,6 +717,8 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
                             let tag = dast.str(e);
                             tag.ends_with("Input")
                                 || tag == "slider"
+                                // A point's coordinate, which a drag sets.
+                                || (tag == "point" && dast.macro_path(n).len() == 2)
                                 || reads_input(dast, named, dast.children(e), depth + 1)
                         })
                     });
@@ -670,23 +749,92 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
         })
     };
     let mut told: HashSet<NodeId> = list.iter().filter_map(|d| d.node).collect();
-    let in_attr = |m: NodeId| {
-        NodeId::below(dast.len()).any(|n| {
-            dast.kind(n) == NodeKind::Element
-                && dast.attrs(n).any(|a| dast.attr_children(a).contains(&m))
-        })
+    // The attribute a reference is written in, with its element.
+    let attr_of = |m: NodeId| {
+        NodeId::below(dast.len())
+            .filter(|&n| dast.kind(n) == NodeKind::Element)
+            .find_map(|n| {
+                (dast.attrs(n).find(|&a| dast.attr_children(a).contains(&m)))
+                    .map(|a| (n, dast.attr_name(a)))
+            })
     };
-    for r in &plans.refs {
-        let m = r.node;
+    // A list made from what a case holds, and a collect from it, whose
+    // references are no plans of their own.
+    let mut lists_told: Vec<String> = Vec::new();
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) != NodeKind::Element || told.contains(&n) {
+            continue;
+        }
+        let (attr, code) = match dast.str(n) {
+            "collect" => ("from", "doenet-w0072"),
+            "list" if dast.copy_kind(n) == Some(CopyKind::Extend) => ("extend", "doenet-i0055"),
+            _ => continue,
+        };
+        let Some(&[m]) = dast.attr_peek(n, attr).map(|a| dast.attr_children(a)) else {
+            continue;
+        };
+        if dast.kind(m) != NodeKind::Macro || dast.macro_has_index(m) || through_select(m) {
+            continue;
+        }
+        let &[of, held] = dast.macro_path(m) else {
+            continue;
+        };
+        let Some(&[of]) = named.get(dast.strings.get(of)).map(Vec::as_slice) else {
+            continue;
+        };
+        let holds = named
+            .get(dast.strings.get(held))
+            .is_some_and(|els| els.iter().any(|&e| holds_node(dast, of, e)));
+        if dast.str(of) != "conditionalContent" || dast.copy_kind(of).is_some() || !holds {
+            continue;
+        }
+        let conditions: Vec<Option<AttrId>> = std::iter::once(of)
+            .filter(|&n| dast.attr_peek(n, "condition").is_some())
+            .chain(
+                (dast.children(of).iter().copied())
+                    .filter(|&c| dast.kind(c) == NodeKind::Element && dast.str(c) == "case"),
+            )
+            .map(|n| dast.attr_peek(n, "condition"))
+            .collect();
+        if conditions.is_empty()
+            || conditions.iter().any(|c| c.is_none_or(written_true))
+            || !(conditions.iter().flatten())
+                .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
+        {
+            continue;
+        }
+        let written = dast.macro_written(m);
+        // The parse reads `$l` of such a list as one more, unnamed and made
+        // from the same: it is told at the list.
+        if dast.attrs(n).count() == 1 && lists_told.contains(&written) {
+            continue;
+        }
+        lists_told.push(written.clone());
+        told.extend([n, m]);
+        list.push(Diagnostic::info(
+            code,
+            Some(n),
+            match code {
+                "doenet-w0072" => format!(
+                    "`${written}` names what a case holds: while no case is shown, this `<collect>` finds no source and gathers nothing."
+                ),
+                _ => format!(
+                    "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<list>` holds a blank."
+                ),
+            },
+        ));
+    }
+    let through_names = plans.refs.iter().filter_map(|r| {
+        r.steps.iter().find_map(|s| match s {
+            Step::Iface(cid, path) if !path.is_empty() => Some((r.node, *cid)),
+            _ => None,
+        })
+    });
+    let shown_blank = (plans.choices.iter()).filter_map(|c| c.by_index.as_ref()?.no_case);
+    for (m, cid) in through_names.chain(shown_blank) {
         if m.is_none() || dast.kind(m) != NodeKind::Macro || told.contains(&m) {
             continue;
         }
-        let Some(cid) = r.steps.iter().find_map(|s| match s {
-            Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
-            _ => None,
-        }) else {
-            continue;
-        };
         let def = &plans.choices[cid.index()];
         // What an extend or a copy shows is its source's to tell; the
         // conditional read whole is the case shown's items, none then.
@@ -710,20 +858,61 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
                 .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
             || from_extend
             || through_select(m)
-            || in_attr(m)
         {
             continue;
         }
-        told.insert(m);
         let written = dast.macro_written(m);
+        let at = match attr_of(m) {
+            None => m,
+            // What a tag is made from, at the tag; a copy holds the value
+            // it was made with (COPIES-2.2). One in a case of another
+            // conditional may show whenever that does.
+            Some((n, "extend")) => {
+                let at = plans.templates[def.at.0.index()].row(def.at.1).node;
+                if NodeId::below(dast.len()).any(|c| {
+                    dast.kind(c) == NodeKind::Element
+                        && dast.str(c) == "conditionalContent"
+                        && c != at
+                        && holds_node(dast, c, at)
+                }) {
+                    continue;
+                }
+                n
+            }
+            // What an action does then is the action's, a repeat over none
+            // makes none, and a condition is false.
+            Some((_, "from" | "copy" | "copyWithState" | "bindValueTo" | "for" | "condition")) => {
+                continue;
+            }
+            Some((n, _)) if matches!(dast.str(n), "updateValue" | "callAction" | "triggerSet") => {
+                continue;
+            }
+            Some(_) => m,
+        };
+        if !told.insert(at) {
+            continue;
+        }
+        told.insert(m);
         list.push(Diagnostic::info(
             "doenet-i0055",
-            Some(m),
+            Some(at),
             format!(
                 "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, it is a blank."
             ),
         ));
     }
+}
+
+/// Whether `inner` is written in `n`, at any depth.
+fn holds_node(dast: &Dast, n: NodeId, inner: NodeId) -> bool {
+    let mut todo = dast.children(n).to_vec();
+    while let Some(k) = todo.pop() {
+        if k == inner {
+            return true;
+        }
+        todo.extend_from_slice(dast.children(k));
+    }
+    false
 }
 
 /// The check's warnings `found` added to `list`, the planners': an index
@@ -800,6 +989,20 @@ fn cycles_at_references(dast: &Dast, list: &mut Vec<Diagnostic>) {
     }
     let mut seen = HashSet::default();
     list.retain(|d| !is_cycle(d) || d.node.is_none() || seen.insert((d.node, d.message.clone())));
+}
+
+/// A misplaced child with an error of its own (a reference that names
+/// nothing, in an `<hr>`) has that alone (DIAGNOSTICS-2.4).
+fn misplaced_beside_no_error(list: &mut Vec<Diagnostic>) {
+    const MISPLACED: &str = "doenet-w0107";
+    if !list.iter().any(|d| d.code == MISPLACED) {
+        return;
+    }
+    let failed: Vec<Option<NodeId>> = (list.iter())
+        .filter(|d| d.kind == Kind::Error && d.code != MISPLACED && d.attribute.is_none())
+        .map(|d| d.node)
+        .collect();
+    list.retain(|d| d.code != MISPLACED || d.kind == Kind::Error || !failed.contains(&d.node));
 }
 
 /// An error or a warning at a reference names it as written, so an author
@@ -937,17 +1140,20 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || dast.has_held_awards()
         || dast.has_copied_awards()
         || dast.has_math_cases()
+        || dast.has_no_cases()
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()
         || dast.has_case_lists_to_write()
         || !dast.matrix_input_children().is_empty()
-        || !dast.fraction_input_extends().is_empty())
+        || !dast.fraction_input_extends().is_empty()
+        || !dast.joined_refs().is_empty())
     .then(|| {
         let mut made = dast.clone();
         made.write_choice_repeats();
         made.write_answer_values();
         made.write_matrix_input_children();
         made.write_fraction_input_extends();
+        made.write_joined_refs();
         made.append_case_lists();
         made
     });
@@ -973,7 +1179,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     }
     tell_at_originals(dast, &mut list);
     cycles_at_references(dast, &mut list);
+    misplaced_beside_no_error(&mut list);
     quote_references(dast, &mut list);
+    name_case::suggest_names(dast, &mut list);
     say_what_is_refused(dast, &mut list);
     one_position_info_at_a_place(dast, &mut list);
     crate::diagnostics::sort(&mut list);
@@ -1043,7 +1251,7 @@ pub(crate) fn signature_renamed(
             let mut g = graph::template_graph_with_parents(compiled)?;
             graph::check_cycles(&g, compiled)?;
             let defined = graph::define(&mut g, compiled)?;
-            let mut constants = graph::Constants::new(&g, &defined, compiled);
+            let mut constants = graph::Constants::for_choices(&g, &defined, compiled);
             let picks = graph::check_choices(&g, &mut constants, compiled)?;
             Ok(graph::sign(&g, &defined, compiled, &picks, rename))
         },
@@ -1207,6 +1415,8 @@ fn plan_and_check<T>(
     // nothing in the compiles after, and its tag is made with the blank,
     // the box after it (DIAGNOSTICS-2.7, #4594).
     let mut naming_nothing: HashSet<NodeId> = HashSet::default();
+    // The references past a math's entries that nothing can give one.
+    let mut never_given: HashSet<NodeId> = HashSet::default();
     // The selections found to draw nothing as they were planned, which
     // the variants are found again without (#5061).
     let mut draws_nothing: HashSet<NodeId> = HashSet::default();
@@ -1363,10 +1573,11 @@ fn plan_and_check<T>(
             let _s = crate::trace::span("plan");
             let planned = Compiler::compile(
                 dast,
-                &boxed,
-                &naming_nothing,
+                Boxes::new(&boxed)
+                    .naming_nothing(&naming_nothing)
+                    .never_given(&never_given)
+                    .live_lists(&live_lists),
                 &draws_nothing,
-                &live_lists,
                 share,
                 host.clone(),
             );
@@ -1494,6 +1705,15 @@ fn plan_and_check<T>(
                 {
                     continue;
                 }
+                // References past a math's entries that nothing can give one:
+                // compiled again, each an error where it is read (#5341).
+                if let Error::NeverGiven(found) = &f.error {
+                    let known = never_given.len();
+                    never_given.extend(found);
+                    if never_given.len() > known {
+                        continue;
+                    }
+                }
                 // An extend of an option, no option, says why its select
                 // has too few: kept, as the select boxed next outlines its
                 // options no more (REFERENCES-1.9, #5087).
@@ -1538,29 +1758,24 @@ fn plan_and_check<T>(
 pub(crate) use crate::fx::FxMap;
 
 impl Compiler {
-    /// Compile `dast`, with the nodes in `boxed` as `_error` elements, and
+    /// Compile `dast`, with the nodes boxed before as `_error` elements, and
     /// every element that fails to plan boxed where it fails. A failure
     /// names the node to box before compiling again, when there is one;
     /// sealing's type checks return every element's at once (ADR 0050,
     /// decision 4).
     pub(in crate::compile) fn compile<'a>(
         dast: &'a Dast,
-        boxed: &'a HashSet<NodeId>,
-        naming_nothing: &'a HashSet<NodeId>,
+        boxes: Boxes<'a>,
         draws_nothing: &'a HashSet<NodeId>,
-        live_lists: &'a HashSet<NodeId>,
         share: bool,
         host: HostSettings,
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         let live_needs = host.live_needs.clone();
+        let counters_start = host.counters_start;
         // What boxing records, handed to each stage that boxes.
-        let (mut settled, tables, mut ar, mut boxes, mut work) = stages::outline::outline(
-            dast,
-            Boxes::new(boxed)
-                .naming_nothing(naming_nothing)
-                .live_lists(live_lists),
-        );
+        let (mut settled, tables, mut ar, mut boxes, mut work) =
+            stages::outline::outline(dast, boxes);
         boxes.restart_if_needed().map_err(one)?;
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
@@ -1596,7 +1811,10 @@ impl Compiler {
         boxes.enter(Stage::Plan);
         // A derived prop nothing in the document names is not planned
         // (ADR 0127).
-        let given_settings = crate::components::derived::given_settings(dast);
+        let mut given_settings = crate::components::derived::given_settings(dast);
+        // One that holds what a case or an option holds is given the
+        // settings of the one shown (#5918).
+        settled.settings_of_cases(&mut given_settings);
         let (names, by_path) = read_names(dast, &given_settings);
         READ_NAMES.with(|r| *r.borrow_mut() = Some(names));
         PATH_NAMES.with(|r| *r.borrow_mut() = Some(by_path));
@@ -1628,6 +1846,7 @@ impl Compiler {
         )
         .map_err(one)?;
         ar.warnings.extend(root_warnings);
+        boxes.blank_what_lists_in_error_make(&tables);
         boxes.restart_if_needed().map_err(one)?;
         // An element boxed since it was planned has no ports of its plan.
         if !planned.style_overrides.is_empty() {
@@ -1665,6 +1884,9 @@ impl Compiler {
             boolean_refs,
             style_zero,
             list_entries,
+            past_written,
+            credit_refs,
+            called,
             ..
         } = ar;
         // The references that read the flag of a list's entry, which a
@@ -1679,15 +1901,22 @@ impl Compiler {
             .collect();
         name_each_case(dast, &mut settled);
         let Settled {
-            templates, choices, ..
+            templates,
+            choices,
+            entry_rows,
+            ..
         } = settled;
         let mut plans = Plans {
+            entry_rows: (entry_rows.into_iter())
+                .map(|((t, ..), (e, _))| (t, e))
+                .collect(),
             styles: Arc::default(),
             live_needs,
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
             given_settings: given_settings.into(),
+            container_settings: Arc::new(std::mem::take(&mut planned.container_settings)),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
@@ -1697,6 +1926,7 @@ impl Compiler {
                 })
                 .collect(),
             unscored: unscored.into_iter().collect(),
+            counters_start,
             responses_shown: dast.responses_written_through(),
             entry_flags,
             refs,
@@ -1711,6 +1941,9 @@ impl Compiler {
             text_reads,
             inlined_refs,
             boolean_refs,
+            past_written,
+            credit_refs,
+            called,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
                 .collect(),
@@ -1851,6 +2084,13 @@ thread_local! {
 /// a compile, every name is.
 pub(crate) fn name_in_path(name: &str) -> bool {
     PATH_NAMES.with(|r| r.borrow().as_ref().is_none_or(|read| read.contains(&name)))
+}
+
+/// Whether a reference's path in `dast` names a `text`, or a prop that reads
+/// one, before the document is planned ([`name_in_path`]).
+pub(in crate::compile) fn text_in_path(dast: &Dast) -> bool {
+    let given_settings = crate::components::derived::given_settings(dast);
+    read_names(dast, &given_settings).1.contains(&"text")
 }
 
 /// How many entries the literal tuple `text` writes (`(4, 5, 6)`: 3),
@@ -2180,7 +2420,33 @@ fn read_names(
                     [&c] if element(c) && matches!(dast.str(c), "math" | "m")
                 )
         });
-    if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+    // So is an `<m>` holding a value in one (`<label>Area <m>$n/2</m></label>`),
+    // at any depth (INHERITANCE-1.9).
+    let label_of_live_notation = || {
+        let holds_live = |n: crate::dast::NodeId| {
+            let mut inside: Vec<crate::dast::NodeId> = dast.children(n).to_vec();
+            while let Some(c) = inside.pop() {
+                if element(c) {
+                    let within = dast.children(c);
+                    if dast.str(c) == "m"
+                        && (within.iter()).any(|&k| dast.kind(k) != crate::dast::NodeKind::Text)
+                    {
+                        return true;
+                    }
+                    inside.extend_from_slice(within);
+                }
+            }
+            false
+        };
+        (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| {
+                element(n) && matches!(dast.str(n), "label" | "shortDescription") && holds_live(n)
+            })
+    };
+    if (label_of_math || label_of_live_notation())
+        && let Some(&name) = all.iter().find(|&&a| a == "latex")
+    {
         read.push(name);
     }
     // A choice's text writes math notation in it as its text (#3723).
@@ -2199,8 +2465,12 @@ fn read_names(
         }
         false
     };
-    // So do a `<text>` and, where one is read, a title.
-    let title_read = dast.mentions_part("title");
+    // So do a `<text>` and, where one is read, a title: a chart reads its
+    // own, to draw it (chart.title).
+    let title_read = dast.mentions_part("title")
+        || (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| element(n) && dast.str(n) == "chart");
     let text_of_notation = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
@@ -2307,7 +2577,7 @@ fn read_names(
                     && p.get(..8)
                         .is_some_and(|h| h.eq_ignore_ascii_case("pointsIn")) =>
                 {
-                    &["pointX", "pointY"]
+                    &["pointX", "pointY", "rowLength", "columnLength"]
                 }
                 _ => &[],
             };
@@ -2347,7 +2617,29 @@ fn read_names(
                     )
                 })
         });
-    if by_view
+    // Markup named bare in a `<text>` is its text there (`$e` of an `<em>`,
+    // text.markup, #5515).
+    let mut markup = HashSet::default();
+    let mut in_texts = Vec::new();
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if dast.kind(n) != crate::dast::NodeKind::Element {
+            continue;
+        }
+        if dast.str(n) == "text" {
+            in_texts.extend(dast.children(n).iter().filter_map(|&c| {
+                match (dast.kind(c), dast.macro_path(c)) {
+                    (crate::dast::NodeKind::Macro, &[name]) => Some(dast.strings.get(name)),
+                    _ => None,
+                }
+            }));
+        } else if ComponentType::from_tag(dast.str(n)).is_some_and(|ty| ty.is_inline_markup())
+            && let Some(name) = dast.attr_peek(n, "name")
+        {
+            markup.extend(dast.attr_children(name).iter().map(|&k| dast.str(k).trim()));
+        }
+    }
+    let markup_in_text = in_texts.iter().any(|name| markup.contains(name));
+    if (by_view || markup_in_text)
         && let Some(&name) = all.iter().find(|&&a| a == "text")
         && !read.contains(&name)
     {

@@ -179,6 +179,9 @@ pub(crate) fn planned(value: Wire, is_latex: bool) -> Planned {
 fn plan_value(ctx: &mut PlanCtx<'_, '_>) -> Result<(ElemWiring, Wire)> {
     let children = Attrs::of(ctx.record()).children;
     let mut wiring = ElemWiring::of(ComponentType::Text);
+    if let Some(text) = ctx.case_text(&mut wiring)? {
+        return Ok((wiring, text));
+    }
     // Only spaces written: one space (VALUES-2.10), where nothing is the
     // empty text (VALUES-2.4).
     if matches!(children.value, ChildValue::Blank) && ctx.writes_only_spaces() {
@@ -206,6 +209,12 @@ pub(crate) fn text_of_children(
         Some(given) => Wire::given_text(given, id),
         None => Source::constant(id.to_value()).into(),
     };
+    // A line is its equation, as in a math (REFERENCES-2.2, #5187).
+    if let ChildValue::Reference(p) = children.value
+        && !ctx.is_copy()
+    {
+        ctx.read_as_its_equation(p);
+    }
     Ok(match children.value {
         ChildValue::Blank => literal(ctx.intern("")),
         // Each run of spaces and line breaks written is one space, at its
@@ -232,7 +241,27 @@ pub(crate) fn text_of_children(
                 .is_some_and(|ty| ty.default_prop().is_none()) =>
         {
             match ctx.stand_in(p) {
-                Some(q) => of_reference(ctx, wiring, q),
+                Some(_) => {
+                    // Through a group of a conditional or a pick (#5350).
+                    let q = ctx.through_groups_of_one(p);
+                    let valueless = |ctx: &mut PlanCtx<'_, '_>, q| {
+                        let ty = ctx.reference_type(q).ok().flatten();
+                        ty.is_some_and(|ty| ty.default_prop().is_none())
+                    };
+                    if valueless(ctx, q) {
+                        text_of(ctx, wiring, q).into()
+                    } else {
+                        of_reference(ctx, wiring, q)
+                    }
+                }
+                // A group of one that stands in as none: a conditional or a
+                // pick, or one component beside a setup (LISTS-2.4, #5350).
+                None if ctx.through_groups_of_one(p) != p => text_of(ctx, wiring, p).into(),
+                // A group of text alone: that text.
+                None if let Some(text) = ctx.text_of_group(p) => {
+                    let text = one_space_each(&text).unwrap_or(text);
+                    literal(ctx.intern(&text))
+                }
                 // A group of several: its content (PLACEMENT-1.1).
                 None if ctx.group_of_several(p) => ctx
                     .content_joined(children, wiring, text_of)?
@@ -248,6 +277,12 @@ pub(crate) fn text_of_children(
                     .unwrap_or_else(|| Source::reference(p))
                     .into(),
             }
+        }
+        // A conditional that may show no case: the empty text then, no
+        // blank (VALUES-1.7).
+        ChildValue::Reference(p) if ctx.shows_nothing_at_times(p) => {
+            let shown = of_reference(ctx, wiring, p);
+            ctx.empty_with_no_case(p, shown, wiring)
         }
         ChildValue::Reference(p) => of_reference(ctx, wiring, p),
         // One text written in it and nothing else: that text, which a
@@ -300,8 +335,7 @@ fn label_as_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -
         Some((of, name)) => name == "label" || (of == C::Label && name == "value"),
         None => ctx.ref_elem_type(p) == Some(C::Label),
     };
-    // A copy holds the label's value as it is, its seed (COPIES-1.1).
-    if !labelled || ctx.is_copy() {
+    if !labelled {
         return None;
     }
     let text = wiring.hidden(Source::reference(p));
@@ -336,7 +370,14 @@ fn of_reference(
         Some(entries) => {
             let kind = entries.first().and_then(|e| ctx.entry_kind(e));
             match &entries[..] {
-                [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
+                // One text, but for a list of one, which is set as a list is
+                // (text.change).
+                [ListEntry::Ref(q)]
+                    if kind == Some(ValueKind::Text)
+                        && !ctx
+                            .ref_elem_type(p)
+                            .is_some_and(super::list::is_settled_list) =>
+                {
                     Source::reference(*q).into()
                 }
                 _ => {
@@ -416,6 +457,13 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
     {
         return Some(Source::reference(q));
     }
+    // Markup is its text there, as written in it (text.markup, #5515).
+    if ty.is_inline_markup()
+        && !ctx.names_components_in_order(p)
+        && let Ok(q) = ctx.with_prop(p, "text")
+    {
+        return Some(Source::reference(q));
+    }
     let shown = ctx.ref_shown(p);
     let message = format!(
         "{shown} is a <{}>, which has no value a <text> can show. To show one of its properties, name it, as {shown}.prop",
@@ -450,6 +498,10 @@ pub(crate) fn shown_text_of(
 /// The text of reference `p` among other content: a static sequence's
 /// entries joined, a value its text ([`shown`]), a text itself.
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+    // A group of one is what it holds (LISTS-2.4, #5350).
+    let p = ctx.through_groups_of_one(p);
+    // A line is its equation, as in a math (REFERENCES-2.2, #5187).
+    ctx.read_as_its_equation(p);
     if let Some(text) = label_as_text(ctx, wiring, p) {
         return text;
     }
@@ -540,7 +592,7 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
 /// or a sequence whole: its items joined, as a capped
 /// list's (#3847). None for anything else.
 fn collect_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
-    let (count, items, hides) = ctx.collect_value_items(p, ctx.live_cap().min(MAX_JOINED))?;
+    let (count, items, hides) = ctx.collect_items_shown(p, ctx.live_cap().min(MAX_JOINED), true)?;
     // A hidden item is left out, as the collect shows it (LISTS-1.5).
     Some(live_joined(
         ctx,
@@ -584,9 +636,12 @@ fn live_joined(
         .into_iter()
         .enumerate()
         .map(|(i, q)| {
-            // A number or a math as it shows, not the value it is lowered to.
+            // A number, a math or a point as it shows, not the value it is
+            // lowered to.
             let text = match kind {
-                Some(kind @ (ValueKind::Number | ValueKind::Math)) => shown(ctx, wiring, q, kind),
+                Some(kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Point)) => {
+                    shown(ctx, wiring, q, kind)
+                }
                 _ => None,
             }
             .unwrap_or_else(|| {
@@ -752,6 +807,7 @@ pub(crate) fn shown(
                 n: 1,
                 kinds: 0,
                 booleans: false,
+                writes: false,
             });
             Some(Source::computed(op, vec![rounded]))
         }

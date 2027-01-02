@@ -189,12 +189,6 @@ steps:
     - { do: click, name: A, expect: { showsOf: [{ name: p, shows: false true }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: true true }] } }
     - { do: click, name: A, expect: { showsOf: [{ name: p, shows: true false }] } }
-expectedFailures:
-    cells:
-        ref: "#5536"
-        reason: "a switchable from a value is not followed"
-        fails:
-            - "after step 3 (click): p shows"
 ```
 
 ```yaml case
@@ -222,12 +216,6 @@ expectedFailures:
             - "after the load: renders A: style.filled"
             - 'no error at "stable=\"maybe\""'
             - 'no error at "switchable=\"maybe\""'
-    cells:
-        ref: "#5536"
-        reason: "no error at switchable, and the click switches"
-        fails:
-            - 'no error at "switchable=\"maybe\""'
-            - "after step 1 (click): renders B: style.filled"
 ```
 
 ### equilibriumPoint.point: in everything else it is a point

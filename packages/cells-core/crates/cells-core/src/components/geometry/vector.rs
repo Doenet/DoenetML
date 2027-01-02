@@ -172,8 +172,19 @@ fn drag_one_end(
     if prop(flag).is_some_and(|v| v.first() == Some(&0.0)) {
         return None;
     }
-    let held =
-        prop(other).filter(|v| v.len() != 2 && !v.is_empty() && v.iter().all(|x| x.is_finite()))?;
+    let mut held = prop(other).filter(|v| v.len() != 2 && !v.is_empty())?;
+    // A third coordinate the drag leaves where it is, as every drag in a
+    // graph does, is not written: it may be a symbol, or have an exact form
+    // a number would lose (`pi`, #5322, #5326).
+    let now = prop(&one.prop);
+    let third = |v: &[f64]| v.get(2).map(|x| x.to_bits());
+    if held.len() > 2 && third(&one.value).is_none_or(|z| now.as_deref().and_then(third) == Some(z))
+    {
+        held.truncate(2);
+    }
+    if !held.iter().all(|x| x.is_finite()) {
+        return None;
+    }
     Some(vec![
         one.clone(),
         crate::components::Asked {
@@ -259,8 +270,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .filter(|(_, a)| a.is_some())
         .map(|(n, _)| n)
         .collect();
-    let has_content =
-        attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty();
+    let has_content = attrs.children.as_ref().is_some_and(|n| !n.is_empty())
+        && !ctx.content_nodes_of(None).is_empty();
     let (has_displacement, has_xs) = (attrs.displacement.is_some(), !attrs.xs.is_empty());
     // A piece written as an array, a set or an interval (#3327): its own
     // `doenet-i0053` explains the count it gives, so no `doenet-w0008`
@@ -560,19 +571,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
     let own_draggable = ctx.draggable(attrs.draggable.clone())?;
-    let draggable_flags = |wiring: &mut ElemWiring| {
-        let [draggable, head_draggable] = super::drag::flags(
-            own_draggable.clone(),
-            attr::draggable,
-            attrs.headDraggable.clone(),
-            attr::headDraggable,
-            at.draggable,
-        );
-        let tail_draggable = Wire::attr(attr::tailDraggable, attrs.tailDraggable.clone())
-            .unwrap_or(Wire::own(at.draggable));
-        let _ = wiring;
-        (draggable, head_draggable, tail_draggable)
-    };
+    let [draggable, head_draggable] = super::drag::flags(
+        ctx,
+        own_draggable,
+        attr::draggable,
+        attrs.headDraggable.clone(),
+        attr::headDraggable,
+        at.draggable,
+    );
+    let tail_draggable = ctx.or_default(attrs.tailDraggable.clone(), Arg::Own(at.draggable));
+    let tail_draggable =
+        Wire::attr(attr::tailDraggable, tail_draggable).unwrap_or_else(|| Wire::own(at.draggable));
+    let flags = (draggable, head_draggable, tail_draggable);
+    let draggable_flags = |_: &mut ElemWiring| flags.clone();
     if lives.iter().any(Option::is_some)
         && [&displacement, &tail, &head]
             .iter()
@@ -768,17 +779,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let num_dims = num_dimensions(&mut wiring, MAX_POINT_DIMS, Some(live.blank));
             let [tail_z, head_z] = axis_pair(&mut wiring, Wire::constant(0.0), at.z);
             let [tail_x4, head_x4] = axis_pair(&mut wiring, Wire::constant(0.0), at.x4);
-            let [one, two, three, four] = [
-                length(&mut wiring, &[at.x]),
-                Source::computed(OpSpec::Length, vec![circle[2]]),
-                length(&mut wiring, &[at.x, at.y, at.z]),
-                length(&mut wiring, &[at.x, at.y, at.z, at.x4]),
-            ]
-            .map(|source| wiring.hidden(source));
-            let magnitude = Source::computed(
-                OpSpec::Vec(VecOp::Choose { n: 4 }),
-                vec![at.numDimensions, one, two, three, four],
-            );
+            let magnitude = magnitude_of(at.numDimensions, &[at.x, at.y, at.z, at.x4]);
             (
                 num_dims,
                 [tail_z, head_z, live.third.into()],
@@ -818,19 +819,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// The length of the displacement `coords`, of one coordinate or more; a
-/// request on it changes nothing.
-fn length(wiring: &mut ElemWiring, coords: &[Port]) -> Source {
-    let mut squares = coords
-        .iter()
-        .map(|&c| Source::computed(OpSpec::Mul, vec![c, c]));
-    let mut sum = squares.next().expect("a coordinate");
-    for square in squares {
-        let args = [sum, square].map(|s| wiring.hidden(s));
-        sum = Source::computed(OpSpec::Add, args.to_vec());
-    }
-    let sum = wiring.hidden(sum);
-    Source::computed(OpSpec::Sqrt, vec![sum])
+/// The magnitude of a vector of `dims` coordinates, the first of `coords`
+/// it has: a request on it scales them along the vector (#5313).
+fn magnitude_of(dims: Port, coords: &[Port]) -> Source {
+    let coords = (0..MAX_POINT_DIMS).map(|j| match coords.get(j) {
+        Some(&port) => Arg::Own(port),
+        None => Arg::Const(crate::program::MISSING),
+    });
+    let args = std::iter::once(Arg::Own(dims)).chain(coords).collect();
+    Source::op(OpSpec::Vec(VecOp::Magnitude), args)
 }
 
 /// One coordinate of a vector's tail and head: the tail as `start` gives
@@ -876,7 +873,10 @@ fn live_content(
         if !alone {
             return refused();
         }
-        let blank = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+        let blank = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::IsBlank { matrix: false }),
+            vec![expr],
+        ));
         let dims = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Count), vec![expr]));
         return Ok(Some(Live {
             coords: Some([x, y]),
@@ -907,7 +907,10 @@ fn live_content(
         id,
         crate::program::Post::None,
     )));
-    let blank = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+    let blank = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::IsBlank { matrix: false }),
+        vec![expr],
+    ));
     let dims = wiring.hidden(Source::dims(p));
     Ok(Some(Live {
         coords: listed.then(|| [Source::coord(p, 0), Source::coord(p, 1)]),
@@ -1098,7 +1101,7 @@ fn plan_dims(
     let [x, y, z, x4] = coords(&offset);
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     let num_dims = num_dimensions(&mut wiring, n, blank);
-    let magnitude = length(&mut wiring, &offset_ports[..n]);
+    let magnitude = magnitude_of(at.numDimensions, &offset_ports[..n]);
     let angle_brackets = angle_brackets(ctx);
     wiring.set_planned(Planned {
         displayWithAngleBrackets: angle_brackets,
@@ -1220,13 +1223,12 @@ fn plan_live(
         }
     };
     let has_third = wiring.hidden(Source::computed(OpSpec::Eq, vec![num_dims, three]));
-    // One-way: a change of it would reach the value through the coordinate
-    // and the count both.
+    // A change of one writes the coordinate, never the count.
     let [tail_z, head_z, z] = [tail_z, head_z, z].map(|c| {
         let shown = wiring.hidden(Source::vector(VecOp::Choose { n: 1 }, vec![has_third, c]));
         // With the symbol that shows it, one of a math (`(a, b, c)`).
         let as_math = SymKind::NumberAsMath {
-            writes: false,
+            writes: true,
             symbolic: true,
         };
         let math = wiring.hidden(Source::computed(OpSpec::Sym(as_math), vec![shown]));
@@ -1235,17 +1237,7 @@ fn plan_live(
             vec![math],
         ))
     });
-    let circle = wiring.hidden_vector(
-        VecOp::CircleCenterPoint,
-        vec![at.tailX, at.tailY, at.headX, at.headY],
-    );
-    let in_space = length(&mut wiring, &[at.x, at.y, at.z]);
-    let in_space = wiring.hidden(in_space);
-    let in_plane = wiring.hidden(Source::computed(OpSpec::Length, vec![circle[2]]));
-    let magnitude = Source::vector(
-        VecOp::Choose { n: 3 },
-        vec![num_dims, blank, in_plane, in_space],
-    );
+    let magnitude = magnitude_of(num_dims, &[at.x, at.y, at.z]);
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     let angle_brackets = angle_brackets(ctx);
     wiring.set_planned(Planned {
@@ -1321,13 +1313,7 @@ fn lone_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Source>
         Some(ValueKind::Point) if ctx.referent_dims(p, ComponentType::Vector) == Some(1) => {
             Ok(Some(Source::reference(ctx.with_prop(p, "x")?)))
         }
-        Some(ValueKind::Math)
-            if ctx.ref_elem_type(p) == Some(ComponentType::Math)
-                && !ctx.names_live_math(p)
-                && ctx.ref_content_one_number(p, Numbers::Lowered) =>
-        {
-            Ok(Some(Source::reference(p)))
-        }
+        _ if super::names_one_number(ctx, p) => Ok(Some(Source::reference(p))),
         _ => Ok(None),
     }
 }
@@ -1366,7 +1352,7 @@ fn lone_blank(
         crate::program::Post::None,
     )));
     let blank = wiring.hidden(Source::computed(
-        OpSpec::Sym(crate::program::SymKind::IsBlank),
+        OpSpec::Sym(crate::program::SymKind::IsBlank { matrix: false }),
         vec![expr],
     ));
     let dims = wiring.hidden(Source::dims(p));

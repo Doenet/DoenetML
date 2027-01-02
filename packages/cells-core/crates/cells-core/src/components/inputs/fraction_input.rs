@@ -4,6 +4,8 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::dast::StrId;
+use crate::document::NO_EDIT;
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind, VecOp};
 
@@ -41,6 +43,11 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
+        // Whether a student changed or typed in it (INTERACTION-1.8,
+        // #5820); `boxTyped`, whether they typed in a box.
+        immediateValueChanged: by_planner { boolean },
+        boxTyped: by_planner { private, written_by_action, boolean },
+        immediateValue: by_planner { expr_of: immediateValue },
         // The least width of each box, a size
         // (`super::min_component_width`).
         minComponentWidth: by_planner { text, rendered },
@@ -71,9 +78,6 @@ component! {
         ) { text, derived },
     }
     alternate_names {
-        immediateValueChanged: valueChanged,
-        // A box's entry is its value at once: no edit in progress.
-        immediateValue: value,
     }
     attributes {
         prefillNumerator: Content,
@@ -90,7 +94,7 @@ component! {
         parseScientificNotation: Bool(false),
     }
     actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
-    params { VALUE_CHANGED, FOCUSED }
+    params { VALUE_CHANGED, BOX_TYPED, FOCUSED }
     inner {
         numerator: FractionInputPart,
         denominator: FractionInputPart,
@@ -114,8 +118,20 @@ pub(crate) mod part {
         props {
             value: by_planner { interactive, rendered, expr_of: expr },
             expr: by_planner { interactive, rendered, expr_of: expr },
+            // What is typed in it and not entered, as a math input's
+            // (`super::super::update_box_edit`, #5820): the value being
+            // typed, and, state of the reader's, the expression typed,
+            // what it was typed over and its LaTeX as typed.
+            immediateValue: by_planner { rendered, expr_of: immediateValue },
+            immediateEdit: by_planner { private, written_by_action, expr_of: immediateEdit },
+            immediateBase: by_planner { private, written_by_action },
+            typedLatex: by_planner { private, text, written_by_action },
         }
-        params { ENTERED }
+        actions {
+            updateImmediateValue: crate::components::inputs::update_box_edit [Edit],
+            updateValue: crate::components::inputs::enter_box_edit,
+        }
+        params { ENTERED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX }
         owner: FractionInput,
     }
 }
@@ -172,24 +188,36 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         read_prefill("prefillDenominator", attr::prefillDenominator, &den_prefill);
     let at = part::Props::PORTS;
     let (num, den) = (ctx.inner(0)?, ctx.inner(1)?);
+    let empty = ctx.intern("");
     let ports = Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInput);
+    // An extend's boxes are its source's (REFERENCES-1.3): what is entered
+    // in one, and what is being typed in it, is in the other's.
+    let shared = match bound {
+        Some(p) => ctx.boxes_extended(p, at.typedLatex.index() + 1),
+        None => None,
+    };
     let expr = match bound {
+        Some(_) if let Some([n, d]) = shared.as_deref() => {
+            ctx.plan_inner(num, shared_box(n))?;
+            ctx.plan_inner(den, shared_box(d))?;
+            fraction_of(&mut wiring, num, den, at.expr)
+        }
         // A `<math>` lowered to numbers (`<math>5</math>`): read as math,
         // which a box's change writes as a fraction, `6/1` (ADR 0139,
         // fractionInput.bound, #5246); the fraction its boxes'.
         Some(p) if let Some(math) = ctx.lowered_math(p) => {
-            ctx.plan_inner(num, bound_box(math.clone(), false, false))?;
-            ctx.plan_inner(den, bound_box(math, false, true))?;
-            fraction_of(&mut wiring, num, den)
+            ctx.plan_inner(num, bound_box(math.clone(), false, false, empty))?;
+            ctx.plan_inner(den, bound_box(math, false, true, empty))?;
+            fraction_of(&mut wiring, num, den, at.expr)
         }
         // A number (`<number>5</number>`): read as math, which a box's
         // change writes as the number the fraction is, `6` or `2.5`, as
         // on the JavaScript core; one that is no number is dropped.
         Some(p) if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Number) => {
-            ctx.plan_inner(num, bound_box(Source::reference(p), true, false))?;
-            ctx.plan_inner(den, bound_box(Source::reference(p), true, true))?;
-            fraction_of(&mut wiring, num, den)
+            ctx.plan_inner(num, bound_box(Source::reference(p), true, false, empty))?;
+            ctx.plan_inner(den, bound_box(Source::reference(p), true, true, empty))?;
+            fraction_of(&mut wiring, num, den, at.expr)
         }
         Some(p) => {
             let id = ctx
@@ -197,24 +225,35 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .expect("a reference has an expression");
             ctx.plan_inner(
                 num,
-                bound_box(Source::sym_expr(id, Post::None), false, false),
+                bound_box(Source::sym_expr(id, Post::None), false, false, empty),
             )?;
             ctx.plan_inner(
                 den,
-                bound_box(Source::sym_expr(id, Post::None), false, true),
+                bound_box(Source::sym_expr(id, Post::None), false, true, empty),
             )?;
-            fraction_of(&mut wiring, num, den)
+            fraction_of(&mut wiring, num, den, at.expr)
         }
         None => {
-            ctx.plan_inner(num, owned_box(num_prefill)?)?;
-            ctx.plan_inner(den, owned_box(den_prefill)?)?;
-            fraction_of(&mut wiring, num, den)
+            ctx.plan_inner(num, owned_box(num_prefill, empty)?)?;
+            ctx.plan_inner(den, owned_box(den_prefill, empty)?)?;
+            fraction_of(&mut wiring, num, den, at.expr)
         }
     };
     let min_width = super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
     super::Defaults::of(ctx).plan(&mut wiring, ports.displayDigits, ports.displaySmallAsZero);
+    // The fraction with what is being typed in a box (#5820).
+    let immediate = fraction_of(&mut wiring, num, den, at.immediateValue);
+    let touched = super::changed_or_typed(&mut wiring, ports.valueChanged, ports.boxTyped);
+    // So is whether a reader changed it, or typed in it.
+    let state = |of: Port, own| match bound {
+        Some(p) if shared.is_some() => Source::port_of(p, of.index()).into(),
+        _ => Wire::param(own, 0.0),
+    };
     wiring.set_planned(Planned {
-        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        valueChanged: state(ports.valueChanged, param::VALUE_CHANGED),
+        immediateValueChanged: touched,
+        boxTyped: state(ports.boxTyped, param::BOX_TYPED),
+        immediateValue: immediate.into(),
         focused: Wire::param(param::FOCUSED, 0.0),
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![ports.expr]).into(),
         expr: expr.into(),
@@ -228,12 +267,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// The fraction a fraction input's boxes `num` and `den` make, whose
-/// change writes each (`SymKind::FractionOf`, #4905).
-fn fraction_of(wiring: &mut ElemWiring, num: Inner, den: Inner) -> Source {
-    let at = part::Props::PORTS;
+/// change writes each (`SymKind::FractionOf`, #4905): port `of` of each.
+fn fraction_of(wiring: &mut ElemWiring, num: Inner, den: Inner, of: Port) -> Source {
     let (n, d) = (
-        wiring.hidden_wire(num.port(at.expr).into()),
-        wiring.hidden_wire(den.port(at.expr).into()),
+        wiring.hidden_wire(num.port(of).into()),
+        wiring.hidden_wire(den.port(of).into()),
     );
     Source::computed(OpSpec::Sym(SymKind::FractionOf), vec![n, d])
 }
@@ -243,7 +281,7 @@ fn fraction_of(wiring: &mut ElemWiring, num: Inner, den: Inner) -> Source {
 /// (`SymKind::FractionPart`); typing into it writes the value with that
 /// part replaced. With `number`, `bound` is a number, read as math whose
 /// change writes the number it evaluates to.
-fn bound_box(bound: Source, number: bool, den: bool) -> ElemWiring {
+fn bound_box(bound: Source, number: bool, den: bool, empty: StrId) -> ElemWiring {
     let at = part::Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
     let mut bound = wiring.hidden(bound);
@@ -256,10 +294,22 @@ fn bound_box(bound: Source, number: bool, den: bool) -> ElemWiring {
             vec![bound],
         ));
     }
+    let immediate = box_immediate(&mut wiring);
     wiring.set_public(part::Props {
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
         expr: Source::computed(OpSpec::Sym(SymKind::FractionPart { den }), vec![bound]).into(),
+        immediateValue: immediate,
+        immediateEdit: Wire::given_math(GivenId::Param(part::param::IMMEDIATE_EDIT), None),
+        immediateBase: Wire::param(part::param::IMMEDIATE_BASE, NO_EDIT),
+        typedLatex: Wire::given_text(GivenId::Param(part::param::TYPED_LATEX), empty),
     });
+    wiring
+}
+
+/// A box of an extend: every port of it its source's box's, `ports`.
+fn shared_box(ports: &[Source]) -> ElemWiring {
+    let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
+    wiring.set_public_sources(ports.iter().cloned());
     wiring
 }
 
@@ -311,7 +361,7 @@ fn box_prefill(
 
 /// An owned box: an unbound math input whose expression starts as its
 /// prefill, or follows it until an entry, and whose value evaluates it.
-fn owned_box(prefill: Prefill) -> Result<ElemWiring> {
+fn owned_box(prefill: Prefill, empty: StrId) -> Result<ElemWiring> {
     let at = part::Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
     let expr = match prefill {
@@ -323,11 +373,32 @@ fn owned_box(prefill: Prefill) -> Result<ElemWiring> {
             Source::vector(VecOp::Follow, vec![entered, prefill, held])
         }
     };
+    let immediate = box_immediate(&mut wiring);
     wiring.set_public(part::Props {
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
         expr: expr.into(),
+        immediateValue: immediate,
+        immediateEdit: Wire::given_math(GivenId::Param(part::param::IMMEDIATE_EDIT), None),
+        immediateBase: Wire::param(part::param::IMMEDIATE_BASE, NO_EDIT),
+        typedLatex: Wire::given_text(GivenId::Param(part::param::TYPED_LATEX), empty),
     });
     Ok(wiring)
+}
+
+/// What is being typed in a box, while it is typed over its expression,
+/// else that expression (#5820).
+fn box_immediate(wiring: &mut ElemWiring) -> Wire {
+    let at = part::Props::PORTS;
+    let over = wiring.hidden(Source::computed(
+        OpSpec::Same,
+        vec![at.immediateBase, at.expr],
+    ));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, over, 1.0));
+    Source::vector(
+        VecOp::Choose { n: 2 },
+        vec![pick, at.expr, at.immediateEdit],
+    )
+    .into()
 }
 
 #[cfg(all(test, feature = "testing"))]

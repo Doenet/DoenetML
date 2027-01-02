@@ -160,42 +160,37 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some((p, n)) => (Wire::own(p), Wire::constant(n as f64)),
         None => (Wire::absent(), Wire::constant(0.0)),
     };
-    let period_wire = match period {
-        Some(p) => Wire::own(p),
-        None => Wire::absent(),
+    // None written is a blank (VALUES-2.3, #4933).
+    let period = period.unwrap_or_else(|| {
+        let blank = ctx.text_math_as("", Default::default());
+        wiring.hidden(Source::sym_expr(blank, Post::None))
+    });
+    let offsets = match offsets {
+        Some((o, _)) => o,
+        None => wiring.hidden(Source::constant(crate::program::MISSING)),
     };
-    let (expr, redundant, listed) = match (offsets, period) {
-        (Some((o, _)), Some(p)) => {
-            let set = wiring.hidden(Source::op(
-                OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
-                vec![
-                    Arg::Own(o),
-                    Arg::Own(p),
-                    Arg::Own(at.minIndex),
-                    Arg::Own(at.maxIndex),
-                    Arg::Own(at.minIndexAsList),
-                    Arg::Own(at.maxIndexAsList),
-                ],
-            ));
-            let redundant = wiring.hidden(Source::Flow(Flow::VecOut(set, 1)));
-            let listed = wiring.hidden(Source::Flow(Flow::VecOut(set, 2)));
-            let value = over_math::done_after_assuming(
-                ctx,
-                &mut wiring,
-                Wire::own(set),
-                attrs.simplify.as_deref(),
-                attrs.expand,
-                (attrs.createVectors, attrs.createIntervals),
-                attrs.assumptions.as_deref(),
-            )?;
-            (value, Wire::own(redundant), Wire::own(listed))
-        }
-        _ => (
-            (Wire::absent(), Wire::absent()),
-            Wire::constant(0.0),
-            Wire::absent(),
-        ),
-    };
+    let set = wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
+        vec![
+            Arg::Own(offsets),
+            Arg::Own(period),
+            Arg::Own(at.minIndex),
+            Arg::Own(at.maxIndex),
+            Arg::Own(at.minIndexAsList),
+            Arg::Own(at.maxIndexAsList),
+        ],
+    ));
+    let redundant = Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(set, 1))));
+    let listed = Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(set, 2))));
+    let expr = over_math::done_after_assuming(
+        ctx,
+        &mut wiring,
+        Wire::own(set),
+        attrs.simplify.as_deref(),
+        attrs.expand,
+        (attrs.createVectors, attrs.createIntervals),
+        attrs.assumptions.as_deref(),
+    )?;
     let (expr, assumptions) = expr;
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());
     wiring.set_planned(Planned {
@@ -203,7 +198,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         value,
         offsets: offsets_wire,
         numOffsets: num_offsets,
-        period: period_wire,
+        period: Wire::own(period),
         minIndex: min,
         maxIndex: max,
         redundantOffsets: redundant,

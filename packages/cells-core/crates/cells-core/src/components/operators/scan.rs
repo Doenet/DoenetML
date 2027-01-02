@@ -36,7 +36,7 @@ component! {
         /// its operands.
         "differences" => Scan::Differences => .with_entries_less(1),
     }
-    flags: [copyable, settings_for_entries],
+    flags: [copyable, settings_for_entries, joins_references],
     default_prop: numbers,
     props {
         // How many entries it lists: the live length, all of them but for

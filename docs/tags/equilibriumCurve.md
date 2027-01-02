@@ -172,12 +172,6 @@ steps:
     - { do: click, name: A, expect: { showsOf: [{ name: p, shows: false true }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: true true }] } }
     - { do: click, name: A, expect: { showsOf: [{ name: p, shows: true false }] } }
-expectedFailures:
-    cells:
-        ref: "#5536"
-        reason: "a switchable from a value is not followed"
-        fails:
-            - "after step 3 (click): p shows"
 ```
 
 ### equilibriumCurve.curve: in everything else it is a curve
@@ -235,11 +229,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<equilibriumCurve>x^2</equilibriumCurve>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p><equilibriumCurve>x^2</equilibriumCurve></p>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<equilibriumCurve>x^2</equilibriumCurve>"'
 ```
 
 ```yaml case
@@ -258,9 +247,4 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5536"
-        reason: "the lineStyle it refuses is drawn"
-        fails:
-            - "after the load: renders A: style.lineStyle"
 ```

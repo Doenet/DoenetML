@@ -34,12 +34,6 @@ expect: { showsOf: [{ name: p, shows: "\\varnothing \\varnothing|(-1,3] (-1,3]|\
 name: a prefill read as LaTeX
 doenetML: <subsetOfRealsInput name="S" format="latex" prefill="x \ge 1"/><p name="p">$S</p>
 expect: { showsOf: [{ name: p, shows: "[1,\\infty)" }] }
-expectedFailures:
-    cells:
-        ref: "#5742"
-        reason: "an inequality in LaTeX is read as the empty set"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -54,13 +48,6 @@ steps:
     - { do: typeMath, name: a, value: "(5,6)", expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
     - { do: typeMath, name: b, value: "(3,4)", expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "the attribute can't be written with a reference"
-        fails:
-            - 'p shows'
-            - 'unexpected error doenet-e0090 at "prefill=\"$r\""'
 ```
 
 ```yaml case
@@ -95,11 +82,6 @@ expect:
     diagnostics: [{ level: warning, marks: 'prefill=""' }]
 expectedFailures:
     js:
-        ref: "#5755"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "prefill=\"\""'
-    cells:
         ref: "#5755"
         reason: "no warning"
         fails:
@@ -193,13 +175,6 @@ doenetML: |
     <subsetOfRealsInput name="S"/><subsetOfRealsInput name="T" xMin="0" xMax="4" xLabel="t"/>
     <p name="p">$S.xMin $S.xMax|$T.xMin $T.xMax $T.xLabel</p>
 expect: { showsOf: [{ name: p, shows: "-10 10|0 4 t" }] }
-expectedFailures:
-    cells:
-        ref: "#5742"
-        reason: "no property xLabel"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0106 at "$T.xLabel"'
 ```
 
 ```yaml case
@@ -212,15 +187,6 @@ expectedFailures:
         reason: "a size property shows nothing"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#5742"
-        reason: "no properties width and height"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0106 at "$S.width"'
-            - 'after the load: unexpected error doenet-e0106 at "$S.height"'
-            - 'after the load: unexpected error doenet-e0106 at "$T.width"'
-            - 'after the load: unexpected error doenet-e0106 at "$T.height"'
 ```
 
 ```yaml case
@@ -280,12 +246,6 @@ doenetML: |
     <subsetOfRealsInput name="S" variable="t" prefill="(0,1) union {4}"/>
     <p name="p">$S.points|$S.intervals|$S.isolatedPoints|$S.variable|$S.format|$S.prefill</p><p name="q">$S.pointsClosed</p>
 expect: { showsOf: [{ name: p, shows: "0, 1, 4|(0,1)|4|t|text|(0,1) union {4}" }, { name: q, shows: "false, false, true" }] }
-expectedFailures:
-    cells:
-        ref: "#5470"
-        reason: "the booleans of pointsClosed show as maths"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ### subsetOfRealsInput.answer: an award compares the set it holds

@@ -335,7 +335,10 @@ fn census() {
     // The outputs of a function whose formula holds a reference are counted
     // as it changes (function.outputs, #5422): 1 more, dead where no one
     // reads the count.
-    assert!(golden[0] <= 254 && golden[1] == 653, "{golden:?}");
+    // A circle's radius that names a math is the math where it gives no
+    // number, as a coordinate is (PROPERTIES-1.3): 1 more instruction,
+    // live, and the live cap to 255 (parity first, #4057).
+    assert!(golden[0] <= 255 && golden[1] == 654, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

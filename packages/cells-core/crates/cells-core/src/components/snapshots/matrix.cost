@@ -2,7 +2,7 @@ by rows: cells 23 · essential 0 · constant 23 · instrs 0 · components 10
 by columns: cells 23 · essential 0 · constant 23 · instrs 0 · components 11
 a size fills with the default entry and cuts: cells 27 · essential 0 · constant 27 · instrs 0 · components 10
 nothing given, and a size alone: cells 17 · essential 0 · constant 17 · instrs 0 · components 3
-an entry that reads a value, and children that are one entry: cells 20 · essential 0 · constant 20 · instrs 0 · components 8
+an entry that reads a value, and children that are one entry: cells 23 · essential 0 · constant 23 · instrs 0 · components 8
 a copy of its value, by a child or extend, reads its size from the value: cells 29 · essential 0 · constant 29 · instrs 0 · components 13
 an entry by row then column: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
 an entry by cells, and an error past the end: cells 25 · essential 0 · constant 24 · instrs 1 · components 12

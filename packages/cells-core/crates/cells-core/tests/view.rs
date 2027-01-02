@@ -432,6 +432,69 @@ fn check_work_turned_off_takes_the_sections_button_away() {
     assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
 }
 
+/// Each container with a check-work button is sent whether it shows
+/// correctness, its own or the nearest around it, so the button of one that
+/// doesn't says a response was saved, not how it did
+/// (answer.show-correctness, #5846).
+#[test]
+fn a_containers_button_is_told_whether_correctness_is_shown() {
+    const A: &str = r#"<answer>x</answer>"#;
+    let shown = |source: &str, flags: DisplayFlags| {
+        let doc = load(source).unwrap();
+        let (v, root) = view(&doc, flags);
+        let sent = props(element(&root, &v, &doc, "s"));
+        assert!(sent.contains_key("showCorrectness"), "{source}: {sent:?}");
+        sent["showCorrectness"].clone()
+    };
+    for tag in [
+        "section", "problem", "aside", "proof", "p", "div", "span", "ol", "ul",
+    ] {
+        for (written, expected) in [
+            ("", true),
+            (r#" showCorrectness="false""#, false),
+            (r#" showCorrectness="true""#, true),
+        ] {
+            let source = format!(r#"<{tag} name="s" sectionWideCheckWork{written}>{A}</{tag}>"#);
+            assert_eq!(
+                shown(&source, DisplayFlags::default()),
+                Value::Bool(expected),
+                "{source}"
+            );
+        }
+        let around = format!(
+            r#"<section showCorrectness="false"><{tag} name="s" sectionWideCheckWork>{A}</{tag}></section>"#
+        );
+        assert_eq!(
+            shown(&around, DisplayFlags::default()),
+            Value::Bool(false),
+            "{around}"
+        );
+    }
+    assert_eq!(
+        shown(
+            &format!(
+                r#"<document name="s" documentWideCheckWork showCorrectness="false">{A}</document>"#
+            ),
+            DisplayFlags::default()
+        ),
+        Value::Bool(false)
+    );
+    // The host's flag hides it, whatever is written.
+    let hidden = DisplayFlags {
+        show_correctness: false,
+        ..DisplayFlags::default()
+    };
+    assert_eq!(
+        shown(
+            &format!(
+                r#"<section name="s" sectionWideCheckWork showCorrectness="true">{A}</section>"#
+            ),
+            hidden
+        ),
+        Value::Bool(false)
+    );
+}
+
 /// A spreadsheet's row written `fixed` fixes its cells (INHERITANCE-1.1).
 #[test]
 fn a_spreadsheets_fixed_row_fixes_its_cells() {
@@ -547,6 +610,147 @@ fn a_fraction_inputs_boxes_say_which_part_they_are() {
 
 /// An answer written `inline` says so, as the current core's does, so
 /// it flows with the sentence whatever input it holds.
+/// With `colorInputsSeparately` each box of a fraction input shows the
+/// credit of the awards that read it or the fraction, the answer's where
+/// none does, and none with nothing entered (#5821).
+#[test]
+fn a_fraction_inputs_boxes_show_their_own_credit() {
+    let credits = |awards: &str, typed: [&str; 2]| {
+        let of = |pruned: bool| {
+            let load = if pruned { load } else { load_unpruned };
+            let mut doc = load(&format!(
+                r#"<answer name="a" numAwardsCredited="2" colorInputsSeparately><fractionInput name="f"/>{awards}</answer>"#
+            ))
+            .unwrap();
+            let boxes: Vec<_> = (0..doc.n_components())
+                .map(|i| cells_core::CompIdx::new(i as u32))
+                .filter(|&c| doc.component_type(c).tag() == "_fractionInputComponent")
+                .collect();
+            for (&c, text) in boxes.iter().zip(typed).filter(|(_, text)| !text.is_empty()) {
+                let h = doc.parse_math_for(c, text).unwrap();
+                doc.act(c, "updateImmediateValue", &[h]);
+                doc.act(c, "updateValue", &[]);
+            }
+            doc.submit(doc.resolve_path("a").unwrap());
+            let (v, root) = view(&doc, DisplayFlags::default());
+            let credit = |c| {
+                props(&root.elements[&v.id_of(c).unwrap()])["creditAchieved"]
+                    .as_f64()
+                    .unwrap()
+            };
+            [credit(boxes[0]), credit(boxes[1])]
+        };
+        let shown = of(true);
+        assert_eq!(shown, of(false), "{awards}");
+        shown
+    };
+    let num = r#"<award credit="0.5"><when>$f.numerator = 2</when></award>"#;
+    let den = r#"<award credit="0.5"><when>$f.denominator = 3</when></award>"#;
+    let whole = r#"<award credit="0.5"><when>$f = 2/3</when></award>"#;
+    let not = r#"<award><when>$f.numerator != 5</when></award>"#;
+    let both = format!("{num}{den}");
+    assert_eq!(credits(&both, ["2", "5"]), [1.0, 0.0]);
+    assert_eq!(credits(&both, ["4", "3"]), [0.0, 1.0]);
+    assert_eq!(credits(num, ["2", "5"]), [1.0, 0.5]);
+    assert_eq!(credits(&format!("{num}{whole}"), ["2", "5"]), [1.0, 0.0]);
+    assert_eq!(credits(whole, ["2", "3"]), [1.0, 1.0]);
+    assert_eq!(credits(not, ["", ""]), [0.0, 0.0]);
+}
+
+/// An input that is `fixed`, as written, by what holds it, or by a value a
+/// reader sets, is drawn as disabled, its `disabled` still false
+/// (INHERITANCE-1.4).
+#[test]
+fn a_fixed_input_is_drawn_as_disabled() {
+    for load in [load, load_unpruned] {
+        let mut doc = load(
+            r#"<booleanInput name="b"/><mathInput name="m" fixed/><textInput name="t" fixed="$b"/>
+<booleanInput name="u"/><section fixed><choiceInput name="c"><choice>a</choice></choiceInput><matrixInput name="x"/></section>
+<fractionInput name="f" fixed/><subsetOfRealsInput name="s" fixed="$b"/><orbitalDiagramInput name="o" fixed="$b"/><slider name="l" fixed/>
+<p>$m.disabled</p>"#,
+        )
+        .unwrap();
+        let (mut v, root) = view(&doc, DisplayFlags::default());
+        let sent = |doc: &Document, v: &View, root: &Tree, name: &str, prop: &str| {
+            props(element(root, v, doc, name))[prop].as_bool().unwrap()
+        };
+        for (name, held) in [
+            ("m", true),
+            ("t", false),
+            ("u", false),
+            ("c", true),
+            ("x", true),
+            ("f", true),
+            ("s", false),
+            ("o", false),
+            ("l", true),
+        ] {
+            assert_eq!(sent(&doc, &v, &root, name, "disabled"), held, "{name}");
+        }
+        assert_eq!(doc.value("m", "disabled"), Some(0.0));
+        // The boxes of a fraction input and a matrix input too.
+        let boxes: Vec<bool> = (0..doc.n_components())
+            .map(|i| cells_core::CompIdx::new(i as u32))
+            .filter(|&c| {
+                ["_fractionInputComponent", "_matrixComponentInput"]
+                    .contains(&doc.component_type(c).tag())
+            })
+            .filter_map(|c| v.id_of(c))
+            .map(|id| props(&root.elements[&id])["disabled"] == true)
+            .collect();
+        assert_eq!(boxes, [true; 3], "the boxes");
+        for name in ["s", "o"] {
+            assert!(!sent(&doc, &v, &root, name, "fixed"), "{name}");
+        }
+        let cell = doc.cell("b", "value").unwrap();
+        doc.request(&[Request { cell, value: 1.0 }]);
+        assert_eq!(doc.value("b", "value"), Some(1.0));
+        let root = v.tree(&doc);
+        for name in ["t", "s", "o"] {
+            assert!(sent(&doc, &v, &root, name, "disabled"), "{name}");
+        }
+        for name in ["s", "o"] {
+            assert!(sent(&doc, &v, &root, name, "fixed"), "{name}");
+        }
+    }
+}
+
+/// An input with no response of its own (a subset of the reals input, an
+/// orbital diagram input, a code editor) is told of a plain `fixed` too,
+/// its own or that of what holds it, where nothing reads the prop
+/// (INHERITANCE-1.4): the first two show no controls, and the last can't be
+/// typed in.
+#[test]
+fn a_plain_fixed_is_told_of_an_input_with_no_response() {
+    for load in [load, load_unpruned] {
+        for (tag, prop) in [
+            ("subsetOfRealsInput", "fixed"),
+            ("orbitalDiagramInput", "fixed"),
+            ("codeEditor", "readOnly"),
+        ] {
+            for (content, held) in [
+                (format!(r#"<{tag} name="x"/>"#), false),
+                (format!(r#"<{tag} name="x" fixed="false"/>"#), false),
+                (format!(r#"<{tag} name="x" fixed/>"#), true),
+                (format!(r#"<{tag} name="x" disabled/>"#), true),
+                (
+                    format!(r#"<section fixed><{tag} name="x"/></section>"#),
+                    true,
+                ),
+                (
+                    format!(r#"<{tag} name="y" fixed/><{tag} name="x" extend="$y"/>"#),
+                    true,
+                ),
+            ] {
+                let doc = load(&content).unwrap();
+                let (v, root) = view(&doc, DisplayFlags::default());
+                let sent = props(element(&root, &v, &doc, "x"))[prop].as_bool();
+                assert_eq!(sent, Some(held), "{content}");
+            }
+        }
+    }
+}
+
 #[test]
 fn an_inline_answer_says_it_is_inline() {
     let doc = load(
@@ -1370,10 +1574,10 @@ fn a_button_sends_its_style() {
 #[test]
 fn derived_lines_and_curves_send_their_label_and_style() {
     let doc = load(
-        r#"<graph>
+        r#"<setup><styleDefinition styleNumber="9" lineStyle="dashed"/></setup><graph>
 <bestFitLine name="b" data="(0,0) (1,1) (2,1)" styleNumber="2"><label>b</label></bestFitLine>
 <equilibriumLine name="el" fixed><label>e</label>y=1</equilibriumLine>
-<equilibriumCurve name="ec" through="(0,0) (1,1)" lineStyle="dashed"><label>c</label></equilibriumCurve>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" styleNumber="9"><label>c</label></equilibriumCurve>
 <function name="f">x^2</function>
 <derivative name="d" styleNumber="3"><label>f'</label>$f</derivative>
 <clampFunction name="cl" lineWidth="5">$f</clampFunction>
@@ -1724,6 +1928,43 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
     };
     assert_eq!(name, "angle");
     assert_eq!(data_props["latex"], Value::from("30^\\circ"));
+}
+
+/// An angle's arc goes counterclockwise by its measure from the first point
+/// sent: the side written second, where the angle measured goes that way
+/// (#5427). A radius that is no number is sent as none (#5429).
+#[test]
+fn an_angles_arc_is_the_one_measured() {
+    let sent = |angle: &str| {
+        let doc = load(&format!(r#"<graph><angle name="a" {angle}/></graph>"#)).unwrap();
+        let (v, root) = view(&doc, DisplayFlags::default());
+        match element(&root, &v, &doc, "a") {
+            Element::Component { properties, .. } => properties.clone(),
+            _ => panic!("an angle"),
+        }
+    };
+    let at = |x: i32, y: i32| serde_json::json!([f64::from(x), f64::from(y)]);
+    for (angle, first, third) in [
+        (r#"through="(1,0) (0,0) (0,1)""#, at(1, 0), at(0, 1)),
+        (r#"through="(1,0) (0,0) (0,-1)""#, at(0, -1), at(1, 0)),
+        (
+            r#"through="(1,0) (0,0) (0,1)" chooseReflexAngle="always""#,
+            at(0, 1),
+            at(1, 0),
+        ),
+    ] {
+        let props = sent(angle);
+        assert_eq!(props["numericalFirstPoint"], first, "{angle}");
+        assert_eq!(props["numericalThirdPoint"], third, "{angle}");
+    }
+    assert_eq!(
+        sent(r#"radians="1" radius="r""#)["radius"],
+        serde_json::Value::Null
+    );
+    assert_eq!(
+        sent(r#"radians="1" radius="-3""#)["radius"],
+        serde_json::json!(-3.0)
+    );
 }
 
 /// An angle in a graph sends its three points: the PreFigure conversion
@@ -3424,8 +3665,9 @@ fn a_math_inputs_show_preview_is_its_own_else_its_answers() {
 
 /// The names a math input's editor shows as functions: the defaults with
 /// `removedFunctionNames` taken out and `additionalFunctionNames` added,
-/// `resetFunctionNames` alone when written, and not sent where none is
-/// written (CORE-REQUESTS row 38).
+/// `resetFunctionNames` alone when written, and the defaults where none is
+/// written, without `lim` and the others no math reads as a function
+/// (CORE-REQUESTS row 38, #5945).
 #[test]
 fn a_math_inputs_function_names_are_sent() {
     let doc = load(
@@ -3448,7 +3690,9 @@ fn a_math_inputs_function_names_are_sent() {
         .collect();
     assert!(a.contains(&"erf") && a.contains(&"cos") && !a.contains(&"sin") && !a.contains(&"g"));
     assert_eq!(names("b"), Some(serde_json::json!(["erf", "sin"])));
-    assert_eq!(names("c"), None);
+    let c = names("c").unwrap();
+    let has = |n: &str| c.as_array().unwrap().iter().any(|v| v == n);
+    assert!(has("sin") && has("max") && has("nPr") && !has("lim") && !has("Pr"));
 }
 
 /// A choice its `hide` hides is sent hidden among its input's choices, in
@@ -4430,6 +4674,30 @@ fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
     );
 }
 
+/// Its width written with a reference is as wide as that says (ATTRIBUTES-1.2,
+/// 1.3, #3010), and follows it; an extend in a graph of an image outside one
+/// has the width that one writes.
+#[test]
+fn an_images_width_in_a_graph_follows_a_reference() {
+    let mut doc = load(
+        r#"<mathInput name="w" prefill="40"/><image name="o" source="a.png" width="$w%"/><graph xMin="-10" xMax="30"><image name="p" source="a.png" width="$w%"/><image name="x" source="a.png" width="$w"/><image name="e" extend="$o"/></graph>"#,
+    )
+    .unwrap();
+    let widths = |doc: &_| {
+        let (v, root) = view(doc, DisplayFlags::default());
+        ["p", "x", "e"]
+            .map(|name| props(element(&root, &v, doc, name))["widthForGraph"]["size"].as_f64())
+    };
+    assert_eq!(widths(&doc), [Some(16.0), Some(40.0), Some(16.0)]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "o"))["width"]["size"], 255.0);
+    let cell = doc
+        .prop_cells(doc.resolve_path("w").unwrap(), "value")
+        .unwrap()[0];
+    doc.request(&[Request { cell, value: 5.0 }]);
+    assert_eq!(widths(&doc), [Some(2.0), Some(5.0), Some(2.0)]);
+}
+
 /// A legend is drawn on layer 1 unless it writes one (docs/tags/legend.md),
 /// so its box covers the layer-0 curves it describes, as DoenetViewer draws
 /// it.
@@ -4498,6 +4766,31 @@ fn a_legend_sends_its_position_and_box_and_a_closed_shapes_rectangle_swatch() {
         .map(|e| e["swatchType"].as_str().unwrap())
         .collect();
     assert_eq!(swatches, ["line", "line"]);
+}
+
+/// An angle is drawn filled, so its swatch is, as the current core's
+/// `Angle.js` has it; a polygon without `filled` has an unfilled one.
+#[test]
+fn an_angles_rectangle_swatch_is_filled() {
+    let doc = load(
+        r#"<graph><angle through="(1,0) (0,0) (0,1)"/><polygon styleNumber="2" vertices="(0,0) (1,0) (0,1)"/>
+             <legend name="lg" displayClosedSwatches><label>A</label><label>P</label></legend></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &v, &doc, "lg"));
+    let swatches: Vec<(&str, bool)> = lg["legendElements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                e["swatchType"].as_str().unwrap(),
+                e["filled"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(swatches, [("rectangle", true), ("rectangle", false)]);
 }
 
 /// The LaTeX typed into a math input is saved with its edit: after a
@@ -6560,17 +6853,20 @@ fn a_graph_sends_its_last_annotations_and_what_each_ref_names() {
     assert_eq!(sent[0]["text"], "a");
     assert_eq!(sent[0]["hasRefAttribute"], false);
     assert_eq!(sent[0]["refResolutions"], serde_json::json!([]));
-    assert_eq!(sent[1]["hasRefAttribute"], true);
-    assert_eq!(
-        sent[1]["refResolutions"],
-        serde_json::json!([
-            { "componentIdx": id("P"), "unresolvedPath": null },
-            { "componentIdx": id("Q"), "unresolvedPath": null },
-        ])
-    );
+    // One that names two is read as one with no `ref` (annotations.ref).
+    assert_eq!(sent[1]["hasRefAttribute"], false);
+    assert_eq!(sent[1]["refResolutions"], serde_json::json!([]));
     let mut codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     codes.sort_unstable();
-    assert_eq!(codes, ["doenet-i0020", "doenet-w0077", "doenet-w0096"]);
+    assert_eq!(
+        codes,
+        [
+            "cells-annotation-ref",
+            "cells-annotation-unread",
+            "cells-bad-attribute-value",
+            "doenet-i0020"
+        ]
+    );
     let info = doc
         .diagnostics()
         .iter()
@@ -7750,4 +8046,417 @@ fn a_property_that_leaves_an_element_is_sent() {
     let fresh_lg = props(&fresh.elements[&lg]).clone();
     assert_eq!(entry(&fresh_lg), Value::Bool(false));
     assert_eq!(after(&before, &diff, &v, &doc, "lg"), fresh_lg, "{diff:?}");
+}
+
+/// What an update says `clickTarget` is now is what a fresh tree says, as
+/// what decides it changes: the case around the action that names the text
+/// (#5809), an index in the trigger (#5801), and the text's own `fixed`
+/// (INHERITANCE-1.1).
+#[test]
+fn an_update_sends_a_click_target_as_what_decides_it_changes() {
+    let action = |named: &str| {
+        format!(
+            r#"<number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="{named}"/>"#
+        )
+    };
+    let gated = format!(
+        r#"<booleanInput name="i"/><text name="t">a</text><conditionalContent condition="$i">{}</conditionalContent>"#,
+        action("$t")
+    );
+    let fixed = format!(
+        r#"<booleanInput name="i" prefill="true"/><text name="t" fixed="$i">a</text>{}"#,
+        action("$t")
+    );
+    let indexed = format!(
+        r#"<mathInput name="i" prefill="0"/><repeatForSequence name="r" from="1" to="2"><text name="t">a</text></repeatForSequence>{}"#,
+        action("$r[$i+1].t")
+    );
+    for (source, name) in [(&gated, "t"), (&fixed, "t"), (&indexed, "r[2].t")] {
+        let mut doc = load(source).unwrap();
+        let (mut v, mut before) = view(&doc, DisplayFlags::default());
+        let i = doc.resolve_path("i").unwrap();
+        let cell = doc.prop_cells(i, "value").unwrap()[0];
+        let was = doc.cells[cell.index()];
+        for value in [1.0 - was, was] {
+            let tick = doc.request(&[Request { cell, value }]);
+            let diff = v.after_tick(&doc, &tick);
+            let now = after(&before, &diff, &v, &doc, name);
+            before = view(&doc, DisplayFlags::default()).1;
+            let fresh = props(element(&before, &v, &doc, name));
+            assert_eq!(now["clickTarget"], fresh["clickTarget"], "{source}");
+            assert_eq!(
+                now["clickTarget"],
+                Value::Bool((value == 1.0) == (source != &fixed)),
+                "{source}"
+            );
+        }
+    }
+}
+
+/// A copy's `<label>` is the copy's own, which says of the copy what its
+/// source's says of the source (COPIES-1.4, #5135): what `$P2.label` shows,
+/// and what is drawn, in that label's own style. An extend of the copy
+/// shows the copy's, and a copy of the copy its own.
+#[test]
+fn a_copied_label_says_where_the_copy_is() {
+    for copy in ["copy", "copyWithState"] {
+        let mut doc = load(&format!(
+            r#"<setup><styleDefinition styleNumber="3" textColor="red"/></setup><graph><point name="P">(0,0)<label styleNumber="3">a $P</label></point><point name="P2" {copy}="$P"/><point name="P3" copy="$P2"/><point name="P4" extend="$P2"/></graph><p name="p">$P.label|$P2.label|$P3.label|$P4.label</p>"#
+        ))
+        .unwrap();
+        let (mut v, mut before) = view(&doc, DisplayFlags::default());
+        for (name, to, expected) in [
+            (
+                "P2",
+                [3.0, 4.0],
+                ["a (0, 0)", "a (3, 4)", "a (0, 0)", "a (3, 4)"],
+            ),
+            (
+                "P3",
+                [5.0, 6.0],
+                ["a (0, 0)", "a (3, 4)", "a (5, 6)", "a (3, 4)"],
+            ),
+            (
+                "P",
+                [-1.0, 2.0],
+                ["a (-1, 2)", "a (3, 4)", "a (5, 6)", "a (3, 4)"],
+            ),
+        ] {
+            let point = doc.resolve_path(name).unwrap();
+            let asked: Vec<Request> = (doc.prop_cells(point, "xs").unwrap().iter())
+                .zip(to)
+                .map(|(&cell, value)| Request { cell, value })
+                .collect();
+            let tick = doc.request(&asked);
+            let diff = v.after_tick(&doc, &tick);
+            let drawn = ["P", "P2", "P3", "P4"]
+                .map(|n| after(&before, &diff, &v, &doc, n)["labelForGraph"].clone());
+            let latex = expected.map(|l| {
+                let l = l.replace('(', r"\(\left( ").replace(')', r" \right)\)");
+                Value::from(l)
+            });
+            assert_eq!(drawn, latex, "{copy}: {name}");
+            before = view(&doc, DisplayFlags::default()).1;
+            let read = doc.rendered_text(doc.resolve_path("p").unwrap());
+            assert_eq!(read, expected.join("|"), "{copy}: {name}");
+        }
+        let color = |n: &str| props(element(&before, &v, &doc, n))["selectedStyle"].clone();
+        for name in ["P2", "P3", "P4"] {
+            assert_eq!(color(name), color("P"), "{copy}: {name}");
+        }
+    }
+}
+
+/// A vector or a point in a graph whose coordinates change in number (its
+/// content read from an input) is sent again as it is then: with one
+/// coordinate its view read that one alone, so gaining a second was sent
+/// to no one.
+#[test]
+fn a_vector_that_gains_or_loses_a_coordinate_is_sent_again() {
+    for object in [
+        r#"<vector name="o">$mi</vector>"#,
+        r#"<vector name="o" displacement="$mi"/>"#,
+        r#"<vector name="o" head="$mi"/>"#,
+        r#"<vector name="o" tail="$mi" displacement="$mi"/>"#,
+        r#"<point name="o">$mi</point>"#,
+    ] {
+        for (from, to) in [
+            ("3", "(3,4)"),
+            ("(3,4)", "3"),
+            ("(3,4)", "(3,4,5)"),
+            ("(3,4,5)", "3"),
+        ] {
+            let mut doc = load(&format!(
+                r#"<mathInput name="mi" prefill="{from}"/><graph>{object}</graph>"#
+            ))
+            .unwrap();
+            let (mut v, before) = view(&doc, DisplayFlags::default());
+            let mi = doc.resolve_path("mi").unwrap();
+            let cell = doc.prop_cells(mi, "expr").unwrap()[0];
+            let value = doc.parse_math_for(mi, to).unwrap();
+            let tick = doc.request(&[Request { cell, value }]);
+            let diff = v.after_tick(&doc, &tick);
+            let fresh = view(&doc, DisplayFlags::default()).1;
+            assert_eq!(
+                &after(&before, &diff, &v, &doc, "o"),
+                props(element(&fresh, &v, &doc, "o")),
+                "{object}: {from} to {to}"
+            );
+        }
+    }
+}
+
+/// A ray whose parts come to have different numbers of coordinates has no
+/// value, so it isn't drawn (`ray.dimensions`, #5458): its endpoint and
+/// its through point are sent as no coordinates, and as numbers again once
+/// the parts agree.
+#[test]
+fn a_ray_whose_parts_disagree_on_their_coordinates_is_not_drawn() {
+    for (ray, through) in [
+        (
+            r#"endpoint="(1,2)" direction="$d""#,
+            serde_json::json!([3.0, 3.0]),
+        ),
+        (
+            r#"endpoint="(1,2)" through="$d""#,
+            serde_json::json!([2.0, 1.0]),
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="d" prefill="(3,4)"/><graph><ray name="r" {ray}/></graph>"#
+        ))
+        .unwrap();
+        let mut ends = |typed: &str| {
+            let d = doc.resolve_path("d").unwrap();
+            let cell = doc.prop_cells(d, "expr").unwrap()[0];
+            let value = doc.parse_math_for(d, typed).unwrap();
+            doc.request(&[Request { cell, value }]);
+            let (v, tree) = view(&doc, DisplayFlags::default());
+            let r = props(element(&tree, &v, &doc, "r"));
+            [
+                r["numericalEndpoint"].clone(),
+                r["numericalThroughpoint"].clone(),
+            ]
+        };
+        assert_eq!(
+            ends("(1,2,3)"),
+            [serde_json::json!([]), serde_json::json!([])],
+            "{ray}"
+        );
+        assert_eq!(
+            ends("(2,1)"),
+            [serde_json::json!([1.0, 2.0]), through],
+            "{ray}"
+        );
+    }
+}
+
+/// A case that turns moves the box of an error in it, and the page is sent
+/// what draws it: after each change it holds what a new page would (the
+/// error boxes of `cellsUpdatesKnown.ts`).
+#[test]
+fn an_error_box_moves_as_a_case_turns() {
+    let boxed =
+        r#"<conditionalContent><case condition="$b"><p>$nothing</p></case></conditionalContent>"#;
+    for (held, off, on) in [
+        (
+            boxed.to_string(),
+            vec!["document", "booleanInput", "error"],
+            vec!["document", "booleanInput", "p", "error"],
+        ),
+        // Only the section draws it.
+        (
+            format!("<section>before {boxed} after</section><p>q</p>"),
+            vec!["document", "booleanInput", "division", "error", "p"],
+            vec!["document", "booleanInput", "division", "p", "error", "p"],
+        ),
+        (
+            r#"<p hide="$b">a $nothing b</p>"#.to_string(),
+            vec!["document", "booleanInput", "p", "error"],
+            vec!["document", "booleanInput", "error"],
+        ),
+    ] {
+        let mut doc = load(&format!(r#"<booleanInput name="b"/>{held}"#)).unwrap();
+        let (mut v, mut page) = view(&doc, DisplayFlags::default());
+        assert_eq!(shown(&page), off, "{held}");
+        let b = doc.resolve_path("b").unwrap();
+        let cell = doc.prop_cells(b, "value").unwrap()[0];
+        for (value, want) in [(1.0, &on), (0.0, &off)] {
+            let tick = doc.request(&[Request { cell, value }]);
+            assert!(!tick.rebuilt);
+            for (id, change) in v.after_tick(&doc, &tick).elements {
+                if let Some(e) = change.element() {
+                    page.elements.insert(id, e.clone());
+                } else if let Some(now) = change.children()
+                    && let Some(
+                        Element::Component { children, .. } | Element::Error { children, .. },
+                    ) = page.elements.get_mut(&id)
+                {
+                    *children = now.to_vec();
+                }
+            }
+            assert_eq!(shown(&page), *want, "{held}: {value}");
+            assert_eq!(shown(&v.tree(&doc)), *want, "{held}: {value}, a new page");
+        }
+    }
+}
+
+/// What starts an item, inside a `<div>`, is hidden and shown: where the
+/// item's number sits is sent again (li.md, "what is hidden at the start of
+/// an item is passed over, and the number moves as it is hidden and shown").
+#[test]
+fn an_items_number_moves_as_what_starts_it_in_a_div_is_hidden() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><ul><li name="i"><div><graph hide="$b"/><p>x</p></div></li></ul>"#,
+    )
+    .unwrap();
+    let (mut v, page) = view(&doc, DisplayFlags::default());
+    let at = |e: &Element| props(e)["firstChildListItemAlignment"].clone();
+    assert_eq!(at(element(&page, &v, &doc, "i")), "flex-start");
+    let id = element_id(&page, &v, &doc, "i");
+    let b = doc.resolve_path("b").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    for (value, want) in [(1.0, "baseline"), (0.0, "flex-start")] {
+        let tick = doc.request(&[Request { cell, value }]);
+        let sent = v.after_tick(&doc, &tick);
+        let change = sent.elements.get(&id).expect("the item is sent");
+        assert_eq!(
+            change.properties().unwrap()["firstChildListItemAlignment"],
+            want
+        );
+    }
+}
+
+/// An answer's button sits with its one input where a case, a repeat or a
+/// select holds it too, as it does now: with another shown, or none, the
+/// button is the answer's own (#3973).
+#[test]
+fn an_answers_button_follows_the_one_input_it_shows() {
+    const MI: &str = r#"<mathInput name="i"/>"#;
+    let cc = |condition: &str, held: &str| {
+        format!(r#"<conditionalContent condition="{condition}">{held}</conditionalContent>"#)
+    };
+    // What the answer holds, and whether its button is its input's while
+    // `$b` is off, on, and off again.
+    for (held, off, on) in [
+        (cc("true", MI), true, true),
+        (cc("$b", MI), false, true),
+        (format!("<p>{}</p>", cc("$b", MI)), false, true),
+        (format!("{}{}", cc("$b", MI), cc("not $b", MI)), true, true),
+        (format!("{}<textInput/>", cc("$b", MI)), true, false),
+        (cc("$b", "<mathInput/><mathInput/>"), false, false),
+        (format!(r#"<repeat for="1">{MI}</repeat>"#), true, true),
+        (format!(r#"<repeat for="1 2">{MI}</repeat>"#), false, false),
+        (
+            format!("<select><option>{MI}</option></select>"),
+            true,
+            true,
+        ),
+        (format!("<p>{MI}</p>"), true, true),
+        (format!("{MI}<textInput/>"), false, false),
+    ] {
+        let source = format!(
+            r#"<booleanInput name="b"/><answer name="a">{held}<award><when>$b</when></award></answer>"#
+        );
+        let mut doc = load(&source).unwrap();
+        let (mut v, _) = view(&doc, DisplayFlags::default());
+        let a = doc.resolve_path("a").unwrap();
+        let b = doc.resolve_path("b").unwrap();
+        let value = doc.prop_cells(b, "value").unwrap()[0];
+        let mut sent = {
+            let (v, root) = view(&doc, DisplayFlags::default());
+            props(element(&root, &v, &doc, "a")).clone()
+        };
+        let id = v.id_of(a).unwrap();
+        for (turn, expected) in [(None, off), (Some(1.0), on), (Some(0.0), off)] {
+            if let Some(value_now) = turn {
+                let tick = doc.request(&[Request {
+                    cell: value,
+                    value: value_now,
+                }]);
+                let diff = v.after_tick(&doc, &tick);
+                if let Some(changed) = diff.elements.get(&id) {
+                    match (&changed.properties(), &changed.element()) {
+                        (Some(state), _) => {
+                            sent.extend(state.iter().map(|(k, v)| (k.clone(), v.clone())))
+                        }
+                        (None, Some(whole)) => sent = props(whole).clone(),
+                        _ => {}
+                    }
+                }
+            }
+            for name in ["delegateCheckWorkToInput", "delegateCheckWork"] {
+                assert_eq!(sent[name], Value::Bool(expected), "{source} {turn:?}");
+            }
+        }
+    }
+}
+
+/// Which of a curve's Bézier controls a renderer draws (#3346): none of a
+/// point whose `<controlVectors>` hides them, as it says now, and an end's
+/// outer one only where the curve goes on past that end.
+#[test]
+fn a_curve_says_which_of_its_controls_show() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/>
+           <graph>
+             <curve name="c" through="(-6,-4) (0,2) (6,-4)" extrapolateForward="$b"><bezierControls>
+               <controlVectors>(2,2)</controlVectors><controlVectors hide>(3,0)</controlVectors><controlVectors hide="$b">(2,-2)</controlVectors>
+             </bezierControls></curve>
+             <curve name="d" through="(-6,-4) (0,2) (6,-4)" extrapolateBackward/>
+             <curve name="e" through="(-6,-4) (0,2) (6,-4)"/>
+           </graph>"#,
+    )
+    .unwrap();
+    let of = |doc: &Document, name: &str| {
+        let (v, root) = view(doc, DisplayFlags::default());
+        let p = props(element(&root, &v, doc, name)).clone();
+        [
+            "hiddenControls",
+            "extrapolateBackward",
+            "extrapolateForward",
+        ]
+        .map(|k| p.get(k).cloned().unwrap_or_default())
+    };
+    let none = serde_json::Value::Null;
+    let hidden = |third: bool| serde_json::json!([false, true, third]);
+    assert_eq!(of(&doc, "c"), [hidden(false), none.clone(), none.clone()]);
+    assert_eq!(of(&doc, "d"), [none.clone(), true.into(), none.clone()]);
+    assert_eq!(of(&doc, "e"), [none.clone(), none.clone(), none.clone()]);
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    assert_eq!(of(&doc, "c"), [hidden(true), none, true.into()]);
+}
+
+/// An input a label names through a group or a repeat is sent as its value,
+/// which follows it (REFERENCES-1.11, #5338); a paragraph shows the input.
+#[test]
+fn a_label_holding_an_input_shows_its_value() {
+    let mut doc = load(
+        r#"<setup><group name="g"><mathInput name="mi" prefill="7"/></group><repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat></setup>
+        <graph><point name="Q"><label>$g</label></point><point name="R"><label>$r</label></point></graph><p name="p">$Q.label $R.label</p><p name="q">$g</p>"#,
+    )
+    .unwrap();
+    let labels = |root: &Tree| -> Vec<String> {
+        let mut all: Vec<String> = root
+            .elements
+            .values()
+            .filter_map(|e| match e {
+                Element::Component {
+                    component_type,
+                    children,
+                    ..
+                } if component_type == "label" => Some(
+                    children
+                        .iter()
+                        .map(|c| match c {
+                            Child::Text(t) => t.as_str(),
+                            _ => "[element]",
+                        })
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .collect();
+        all.sort();
+        all
+    };
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(labels(&root), ["1, 2", "7"]);
+    assert!(matches!(
+        element(&root, &v, &doc, "q"),
+        Element::Component { children, .. } if matches!(children[..], [Child::Element(_)])
+    ));
+    let mi = doc.resolve_path("mi").unwrap();
+    let entered = doc.prop_cells(mi, "value").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: entered,
+        value: 5.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    assert!(diff.elements.values().any(|u| {
+        u.children()
+            .is_some_and(|c| matches!(&c[..], [Child::Text(t)] if t == "5"))
+    }));
+    assert_eq!(labels(&v.tree(&doc)), ["1, 2", "5"]);
 }

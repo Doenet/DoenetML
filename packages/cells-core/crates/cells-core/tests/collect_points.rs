@@ -90,10 +90,19 @@ fn a_shape_follows_a_collect_whose_count_changes() {
 
 #[test]
 fn a_fit_follows_a_collect_whose_count_changes() {
-    let mut doc = clean(&format!(
+    let mut doc = load(&format!(
         r#"{}<p name="q">$b.slope</p>"#,
         COUNTED.replace("SHAPE", r#"<bestFitLine name="b" data="$c"/>"#)
-    ));
+    ))
+    .unwrap();
+    // What is typed can leave it no points: an info at `data`
+    // (bestFitLine.no-data, DIAGNOSTICS-2.9).
+    let codes: Vec<_> = (doc.diagnostics().iter())
+        .map(|d| d.code)
+        .filter(|code| !code.starts_with("doenet-a"))
+        .collect();
+    let infos = ["cells-parameter-may-empty", "cells-items-may-be-none"];
+    assert_eq!(codes, infos, "{:?}", doc.diagnostics());
     assert_eq!(shown(&doc), "2");
     type_into(&mut doc, "n", "0");
     assert_eq!(shown(&doc), "\u{ff3f}");

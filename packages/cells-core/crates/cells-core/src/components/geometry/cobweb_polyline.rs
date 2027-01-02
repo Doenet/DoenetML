@@ -13,7 +13,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::diagnostics::{LIMIT, limit_args};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::limits::two_bytes;
 use crate::program::{Reduction, SymKind, VecOp};
 
@@ -22,17 +22,17 @@ component! {
     /// the cobweb of iterating `f` from the initial point, its vertices
     /// draggable and attracted to where they belong.
     tags: ["cobwebPolyline"],
-    flags: [copyable],
+    flags: [copyable, located],
     renders: InGraph,
     props {
         // How many vertices it shows: the live length.
-        numPoints: by_planner { rendered },
+        numPoints: by_planner { rendered, no_location },
         // Within what distance a vertex is attracted.
-        attractThreshold: by_planner,
+        attractThreshold: by_planner { no_location },
         // Whether every vertex is where it belongs whatever the drag.
         lockToSolution: by_planner { boolean },
         // How many iterations a full credit asks for.
-        numIterationsRequired: by_planner,
+        numIterationsRequired: by_planner { no_location },
         // The initial point, the first vertex.
         initialPointX1: by_planner,
         initialPointX2: by_planner,
@@ -117,7 +117,7 @@ component! {
         initialPoint: Point,
         numPoints: Scalar,
         attractThreshold: Scalar,
-        lockToSolution: Bool(false),
+        lockToSolution: Flag(false),
         defaultPoint: Point,
         numIterationsRequired: Scalar,
         draggable: Flag(true),
@@ -151,6 +151,17 @@ const INVALID_POINT: (&str, &str) = (
     "The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.",
 );
 
+/// How many vertices a `numPoints` of `v` asks for: it rounded, and one,
+/// as with none written, where it is below 0 or no number
+/// (`cobwebPolyline.vertices`).
+fn vertex_count(v: f64) -> f64 {
+    if v.is_finite() && v >= 0.0 {
+        v.round()
+    } else {
+        1.0
+    }
+}
+
 /// A point attribute's coordinates, undefined with a warning when it is
 /// no point; None when not given.
 fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<GivenPoint>> {
@@ -168,6 +179,12 @@ fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<
         Some(p) => Some(p.point()?),
         None => None,
     })
+}
+
+/// `v` where the choice `gate` is 1, else missing: a vertex a live count may
+/// hide, which stays a symbol where it is one (a `defaultPoint` of `(a,b)`).
+fn gated(gate: Port, v: Port) -> Source {
+    Source::vector(VecOp::Choose { n: 1 }, vec![gate, v])
 }
 
 /// The sum of `ports`, 0 of none, as many at a time as an operator reads.
@@ -271,7 +288,7 @@ fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
             "numPoints",
             attrs.numPoints.as_ref(),
             Meanwhile::Unwritten,
-            "`numPoints` is read from what a reader enters: while that is no number, it is read as not written, one vertex",
+            "`numPoints` is read from what a reader enters: while that is no number or is below 0, it is read as not written, one vertex",
         ),
         (
             "attractThreshold",
@@ -281,9 +298,14 @@ fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
         ),
     ];
     for (name, source, meanwhile, message) in numbers {
+        // A negative `attractThreshold` has its own info.
+        let least = match name {
+            "numPoints" => 0.0,
+            _ => f64::NEG_INFINITY,
+        };
         if let Some(source) = source
             && ctx
-                .input_may_leave_invalid(source, f64::is_finite)
+                .input_may_leave_invalid(source, |v| v.is_finite() && v >= least)
                 .is_some()
         {
             ctx.info_at_attribute(
@@ -304,8 +326,17 @@ fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
 /// Plans the vertices, each from the one before (see the module's
 /// documentation), and the grades the current core gives them.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
     info_from_input(ctx, &attrs);
+    // One the DoenetML fixes below 0, or that is no number, is an error at
+    // it (DIAGNOSTICS-2.8, #5534). A written one is replaced by the count
+    // it asks for; one a value gives is held to a count as the run goes.
+    super::refuse_untaken(ctx, "numPoints", super::Takes::NotNegative);
+    if let Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = attrs.numPoints
+        && vertex_count(v) != v
+    {
+        attrs.numPoints = Some(Source::constant(vertex_count(v)));
+    }
     // Its cap: a literal `numPoints`'s, else the most it holds.
     // Whether its count is a cell, not a number written.
     let live_count = !matches!(
@@ -313,8 +344,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None | Some(Source::Leaf(Leaf::Given(..) | Leaf::Const(_)))
     );
     let cap = match &attrs.numPoints {
-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {
-            let n = v.round().max(1.0) as usize;
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            let n = v.max(1.0) as usize;
             if n > MAX_VERTICES {
                 super::past_most(ctx, MAX_VERTICES);
             }
@@ -326,19 +357,37 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let initial = point_attr(ctx, attrs.initialPoint.clone())?;
     let default_point = point_attr(ctx, attrs.defaultPoint.clone())?;
     let mut wiring = ElemWiring::with_list(ComponentType::CobwebPolyline, cap);
-    let lock = attrs.lockToSolution;
+    // Whether it is locked: as written, or a cell where a value that can
+    // change decides (`lockToSolution="$L"`, #3010).
+    let lock = matches!(
+        &attrs.lockToSolution,
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if *v != 0.0
+    );
+    let given_lock = match ctx.condition_attr_nodes("lockToSolution") {
+        Some(nodes) => Some(ctx.condition(&nodes, &mut wiring)?),
+        None => match &attrs.lockToSolution {
+            Source::Leaf(Leaf::Given(..) | Leaf::Const(_)) => None,
+            live => Some(wiring.hidden(live.clone())),
+        },
+    };
+    // Which of a vertex as placed and as locked it is, from 1.
+    let locked_pick = given_lock.map(|l| wiring.hidden(Source::computed_k(OpSpec::Add, l, 1.0)));
 
     // The live length: `numPoints` (1 by default) held in `[0, cap]`.
     let given_n = wiring.hidden_wire(
         Wire::attr(attr::numPoints, attrs.numPoints.clone()).unwrap_or_else(|| Wire::constant(1.0)),
     );
     let given_n = if live_count {
+        // Rounded (ATTRIBUTES-1.1), and one where it is below 0 or has no
+        // value, as a blank one of an empty input (#5589).
+        let finite = wiring.hidden(Source::computed_k(OpSpec::FiniteTo, given_n, 1.0));
+        let counted = wiring.hidden(Source::computed_k(OpSpec::NonNegTo, finite, 1.0));
+        let given_n = wiring.hidden(Source::computed(OpSpec::Round, vec![counted]));
         super::count_read(ctx, &mut wiring, given_n, LIVE_VERTICES, MAX_VERTICES)
     } else {
         given_n
     };
-    let at_least = wiring.hidden(Source::computed_k(OpSpec::Max, given_n, 0.0));
-    let live = wiring.hidden(Source::computed_k(OpSpec::Min, at_least, cap as f64));
+    let live = wiring.hidden(Source::computed_k(OpSpec::Min, given_n, cap as f64));
     // A negative threshold is read as not written, and one asked for
     // refused (INTERACTION-2.5, #5605).
     super::threshold_checks(
@@ -366,6 +415,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Wire::absent(),
         Wire::absent(),
     ];
+    // None written: an attribute it can't work without
+    // (cobwebPolyline.function-missing, #5533).
+    if attrs.function.is_none() && ctx.written_attr_nodes("function").is_none() {
+        return Err(Error::MissingAttribute {
+            tag: "cobwebPolyline".into(),
+            attr: "function".into(),
+            why: "with no function, there is nothing to iterate".into(),
+        });
+    }
     let f: Option<Vec<Port>> = match attrs.function {
         Some(p) => {
             let (props, _) = function_props(ctx, &mut wiring, p)?;
@@ -485,23 +543,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     for (k, &[x, y]) in items.iter().enumerate().skip(1) {
         let [px, py] = items[k - 1];
         // Where vertex `k` belongs: under the one before on the graph, or
-        // beside it on the diagonal. A blank initial `x` is no number, as
-        // the current core reads it.
+        // beside it on the diagonal; from a blank `x`, a blank (VALUES-2.3).
         let (ax, ay) = if k % 2 == 1 {
-            let ax = if k == 1 {
-                wiring.hidden(Source::computed_k(OpSpec::BlankTo, px, NO_VALUE))
-            } else {
-                px
-            };
             let ay = match &f {
                 Some(f) => {
-                    let mut eval = vec![ax];
+                    let mut eval = vec![px];
                     eval.extend(f.iter().copied());
                     wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalFunction), eval))
                 }
                 None => wiring.hidden_wire(Wire::absent()),
             };
-            (ax, ay)
+            (px, ay)
         } else {
             (py, py)
         };
@@ -535,12 +587,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ))
             });
             let attraction = vec![original[0], original[1], ax, ay, threshold];
-            points.push(match gate {
-                Some(gate) => {
+            points.push(match (locked_pick, gate) {
+                // Where it belongs while the lock holds, where a drag is
+                // dropped, else as placed.
+                (Some(pick), gate) => {
                     let placed = wiring.hidden_vector(VecOp::Attract, attraction);
-                    [placed[0], placed[1]].map(|v| Wire::computed(OpSpec::Mul, vec![v, gate]))
+                    let mut j = 0;
+                    [ax, ay].map(|a| {
+                        let held = wiring.hidden(Source::computed(OpSpec::Shown, vec![a]));
+                        let args = vec![pick, placed[j], held];
+                        j += 1;
+                        match gate {
+                            Some(gate) => {
+                                let at =
+                                    wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, args));
+                                gated(gate, at).into()
+                            }
+                            None => Source::vector(VecOp::Choose { n: 2 }, args).into(),
+                        }
+                    })
                 }
-                None => {
+                (None, Some(gate)) => {
+                    let placed = wiring.hidden_vector(VecOp::Attract, attraction);
+                    [placed[0], placed[1]].map(|v| Wire::from(gated(gate, v)))
+                }
+                (None, None) => {
                     let Ok(point) = <[Wire; 2]>::try_from(ElemWiring::vector_from(
                         x,
                         VecOp::Attract,
@@ -553,8 +624,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 }
             });
             // Correct when attracted, so where it belongs, and shown.
-            let ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
-            let ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));
+            let mut ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
+            let mut ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));
+            // A locked one is, though the function has no value there.
+            if let Some(lock) = given_lock {
+                ex = wiring.hidden(Source::computed(OpSpec::Max, vec![ex, lock]));
+                ey = wiring.hidden(Source::computed(OpSpec::Max, vec![ey, lock]));
+            }
             if live_count {
                 // One not shown is not correct, wherever it is: its place
                 // is behind a branch not picked, so moving a vertex before
@@ -654,8 +730,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     let [variable, curve, xmin, xmax, samples] = function_curve;
     let [length, cx, cy] = measures(ctx, &mut wiring, &attrs, &items);
+    let own_draggable = ctx.draggable(attrs.draggable)?;
     let [draggable, vertices_draggable] = super::drag::flags(
-        ctx.draggable(attrs.draggable)?,
+        ctx,
+        own_draggable,
         attr::draggable,
         attrs.verticesDraggable,
         attr::verticesDraggable,
@@ -664,7 +742,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         numPoints: Wire::own(live),
         attractThreshold: Wire::own(threshold),
-        lockToSolution: Wire::constant(f64::from(lock)),
+        lockToSolution: match given_lock {
+            Some(l) => Wire::own(l),
+            None => Wire::constant(f64::from(lock)),
+        },
         numIterationsRequired: Wire::own(required),
         initialPointX1: Wire::own(v0[0]),
         initialPointX2: Wire::own(v0[1]),

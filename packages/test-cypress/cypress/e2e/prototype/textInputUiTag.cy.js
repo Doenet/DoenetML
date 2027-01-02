@@ -4,8 +4,8 @@
  * name (#3352). A case that fails for a recorded reason is a known failure
  * naming its issue (`knownFailure` in `./prototype.js`).
  *
- * A reload keeps the state in the local store (`allowLocalState`), as in
- * the original.
+ * A reload keeps the state in the page, as a host keeps it
+ * (`hostKeepsState`).
  *
  * Not ported here: the three keystroke races ("keeps every key when core
  * replies before the renderer update", "shows another action's change held
@@ -16,7 +16,6 @@
  * `doenetml/test/text-input.test.tsx`.
  */
 import {
-    knownFailure,
     loadPrototype,
     openInlineChoiceMenu,
     setRunnerFlag,
@@ -342,14 +341,10 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         expectMatchingStyles();
     });
 
-    knownFailure(
-        "#3344",
-        "the cells core refuses a label that extends $A.label (reference path too deep), so #labelA is an error box",
-        "shadowed textInput's update is not ignored",
-        () => {
-            // Check for a bug where the renderer of a shadowed text input did not update correctly
-            // as its update was incorrectly being ignored.
-            loadPrototype(`
+    it("shadowed textInput's update is not ignored", () => {
+        // Check for a bug where the renderer of a shadowed text input did not update correctly
+        // as its update was incorrectly being ignored.
+        loadPrototype(`
         <graph>
         <point name="A" labelIsName />
         </graph>
@@ -363,36 +358,35 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         <label name="labelB" extend="$B.label" />
     `);
 
-            cy.get("#tiA_input").should("have.value", "A");
-            cy.get("#tiB_input").should("have.value", "A");
-            cy.get("#labelA").should("have.text", "A");
-            cy.get("#labelB").should("have.text", "A");
+        cy.get("#tiA_input").should("have.value", "A");
+        cy.get("#tiB_input").should("have.value", "A");
+        cy.get("#labelA").should("have.text", "A");
+        cy.get("#labelB").should("have.text", "A");
 
-            cy.get("#tiA_input").type("B");
-            cy.get("#tiA_input").should("have.value", "AB");
-            cy.get("#tiB_input").should("have.value", "A");
-            cy.get("#labelA").should("have.text", "A");
-            cy.get("#labelB").should("have.text", "A");
+        cy.get("#tiA_input").type("B");
+        cy.get("#tiA_input").should("have.value", "AB");
+        cy.get("#tiB_input").should("have.value", "A");
+        cy.get("#labelA").should("have.text", "A");
+        cy.get("#labelB").should("have.text", "A");
 
-            cy.get("#tiA_input").blur();
-            cy.get("#tiB_input").should("have.value", "AB");
-            cy.get("#tiA_input").should("have.value", "AB");
-            cy.get("#labelA").should("have.text", "AB");
-            cy.get("#labelB").should("have.text", "AB");
+        cy.get("#tiA_input").blur();
+        cy.get("#tiB_input").should("have.value", "AB");
+        cy.get("#tiA_input").should("have.value", "AB");
+        cy.get("#labelA").should("have.text", "AB");
+        cy.get("#labelB").should("have.text", "AB");
 
-            cy.get("#tiB_input").type("C");
-            cy.get("#tiB_input").should("have.value", "ABC");
-            cy.get("#tiA_input").should("have.value", "AB");
-            cy.get("#labelA").should("have.text", "AB");
-            cy.get("#labelB").should("have.text", "AB");
+        cy.get("#tiB_input").type("C");
+        cy.get("#tiB_input").should("have.value", "ABC");
+        cy.get("#tiA_input").should("have.value", "AB");
+        cy.get("#labelA").should("have.text", "AB");
+        cy.get("#labelB").should("have.text", "AB");
 
-            cy.get("#tiB_input").blur();
-            cy.get("#tiA_input").should("have.value", "ABC");
-            cy.get("#tiB_input").should("have.value", "ABC");
-            cy.get("#labelA").should("have.text", "ABC");
-            cy.get("#labelB").should("have.text", "ABC");
-        },
-    );
+        cy.get("#tiB_input").blur();
+        cy.get("#tiA_input").should("have.value", "ABC");
+        cy.get("#tiB_input").should("have.value", "ABC");
+        cy.get("#labelA").should("have.text", "ABC");
+        cy.get("#labelB").should("have.text", "ABC");
+    });
 
     it("with description", () => {
         loadPrototype(`
@@ -471,29 +465,24 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
             .should("have.attr", "id", "tr-input-label");
     });
 
-    knownFailure(
-        "#3677",
-        "an input has no focused prop on the cells core",
-        "focused state variable updates on focus and blur",
-        () => {
-            loadPrototype(`
+    it("focused state variable updates on focus and blur", () => {
+        loadPrototype(`
     <p><textInput name="ti">
       <label>hello</label>
     </textInput></p>
     <p name="fv">focused: <boolean extend="$ti.focused" /></p>
     `);
 
-            cy.get("#fv").should("have.text", "focused: false");
+        cy.get("#fv").should("have.text", "focused: false");
 
-            cy.log("Focus the input: focused becomes true");
-            cy.get("#ti_input").focus();
-            cy.get("#fv").should("have.text", "focused: true");
+        cy.log("Focus the input: focused becomes true");
+        cy.get("#ti_input").focus();
+        cy.get("#fv").should("have.text", "focused: true");
 
-            cy.log("Blur the input: focused becomes false");
-            cy.get("#ti_input").blur();
-            cy.get("#fv").should("have.text", "focused: false");
-        },
-    );
+        cy.log("Blur the input: focused becomes false");
+        cy.get("#ti_input").blur();
+        cy.get("#fv").should("have.text", "focused: false");
+    });
 
     it("set value from immediateValue on reload", () => {
         const doenetML = `
@@ -502,14 +491,14 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
     <p name="pv">value: $ti</p>
     <p name="piv">immediate value: $ti.immediateValue</p>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         cy.get("#ti_input").type("hello");
         cy.get("#piv").should("have.text", "immediate value: hello");
         cy.get("#pv").should("have.text", "value: ");
 
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);
@@ -518,39 +507,34 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#piv").should("have.text", "immediate value: hello");
     });
 
-    knownFailure(
-        "#2934",
-        "a textInput has no focused prop on the cells core (CORE-REQUESTS row 42)",
-        "focused state variable is not saved to database (doNotSave)",
-        () => {
-            const doenetML = `
+    it("focused state variable is not saved to database (doNotSave)", () => {
+        const doenetML = `
     <p><textInput name="ti">
       <label>hello</label>
     </textInput></p>
     <p name="fv">focused: <boolean extend="$ti.focused" /></p>
     <p name="piv">immediate value: <text extend="$ti.immediateValue" /></p>
     `;
-            setRunnerFlag("allowLocalState");
-            loadPrototype(doenetML);
+        setRunnerFlag("hostKeepsState");
+        loadPrototype(doenetML);
 
-            cy.get("#fv").should("have.text", "focused: false");
-            cy.get("#piv").should("have.text", "immediate value: ");
+        cy.get("#fv").should("have.text", "focused: false");
+        cy.get("#piv").should("have.text", "immediate value: ");
 
-            cy.get("#ti_input").focus();
-            cy.get("#fv").should("have.text", "focused: true");
+        cy.get("#ti_input").focus();
+        cy.get("#fv").should("have.text", "focused: true");
 
-            cy.get("#ti_input").type("hello");
-            cy.get("#fv").should("have.text", "focused: true");
-            cy.get("#piv").should("have.text", "immediate value: hello");
+        cy.get("#ti_input").type("hello");
+        cy.get("#fv").should("have.text", "focused: true");
+        cy.get("#piv").should("have.text", "immediate value: hello");
 
-            cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
-            cy.reload();
-            loadPrototype(doenetML);
+        cy.reload();
+        loadPrototype(doenetML);
 
-            // The immediate value is restored; whether it was focused is not.
-            cy.get("#piv").should("have.text", "immediate value: hello");
-            cy.get("#fv").should("have.text", "focused: false");
-        },
-    );
+        // The immediate value is restored; whether it was focused is not.
+        cy.get("#piv").should("have.text", "immediate value: hello");
+        cy.get("#fv").should("have.text", "focused: false");
+    });
 });

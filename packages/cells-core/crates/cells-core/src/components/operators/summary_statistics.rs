@@ -19,7 +19,7 @@ component! {
     /// (bit `k` the `k`th), from the literal `statisticsToDisplay`. A
     /// request cannot change any of them, as in the current core.
     tags: ["summaryStatistics"],
-    flags: [copyable],
+    flags: [copyable, joins_references],
     props {
         mean: by_planner { rendered },
         stdev: by_planner { rendered },
@@ -115,12 +115,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ty);
+    if attrs.children.is_empty() {
+        ctx.warn_content_needed(
+            "items",
+            "`<summaryStatistics>` has no items, so its count is 0 and its other statistics are blank. Write its data in it.",
+        );
+    }
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // Items a reader can leave none: an info at load (DIAGNOSTICS-2.9,
     // #3798).
     super::info_if_items_may_be_none_then(
         ctx,
         &pieces,
+        "statistics",
         "its count is 0 and its other statistics are blank",
     );
     // The items of a repeat or a collect among them are data each.
@@ -142,7 +149,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if args.is_empty() {
             return match s {
                 Statistic::Count => Wire::constant(0.0),
-                _ => Wire::absent(),
+                _ => Wire::missing(),
             };
         }
         let op = VecOp::Reduce {

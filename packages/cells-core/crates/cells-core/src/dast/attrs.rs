@@ -61,7 +61,9 @@ impl LiteralAttrs {
         // is made while the load is at its peak.
         let (mut n_nodes, mut n_attrs) = (0, 0);
         for n in elements() {
-            let k = dast.attrs(n).filter(|&a| literal(a)).count();
+            let k = (dast.attrs(n).chain(dast.attrs_had(n)))
+                .filter(|&a| literal(a))
+                .count();
             n_nodes += (k > 0) as usize;
             n_attrs += k;
         }
@@ -103,7 +105,7 @@ impl LiteralAttrs {
                 out.overruled_latex.push(n);
             }
             let start = out.attrs.len() as u32;
-            for a in dast.attrs(n).filter(|&a| literal(a)) {
+            for a in (dast.attrs(n).chain(dast.attrs_had(n))).filter(|&a| literal(a)) {
                 let mut texts = dast
                     .attr_children(a)
                     .iter()

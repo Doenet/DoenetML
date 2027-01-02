@@ -547,7 +547,7 @@ N	2 cellN0 +1
 S	2 lambda^2
 S	2(1-x)(1+x)(-2)
 S	2(2,-3)+(3,4)
-S	2+
+! a missing operand	2+
 ! a missing operand	2+()
 ! a missing operand	2+()+5
 S	2+0i

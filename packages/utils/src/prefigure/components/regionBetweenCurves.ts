@@ -1,8 +1,17 @@
-import { asFiniteNumber, escapeXml, pushWarning } from "../common";
 import {
+    asFiniteNumber,
+    domainText,
+    emptyGroup,
+    escapeXml,
+    pushWarning,
+} from "../common";
+import {
+    formulaHasNoValue,
     parseFormulaDefinition,
     rewriteExpressionVariable,
 } from "../formulaUtils";
+import { differsAtWholeNumbers, pythonValues } from "../pythonRaise";
+import { regionSections } from "../sections";
 import type { ConverterArgs, CurveFunctionDefinition } from "../types";
 
 function isFormulaDefinition(definition: unknown): boolean {
@@ -18,7 +27,8 @@ function isFormulaDefinition(definition: unknown): boolean {
  *
  * Only formula-typed child functions are supported. Other function types
  * (piecewise, interpolated, bezier, etc.) and the `flipFunctions` attribute
- * are not yet supported and produce a warning.
+ * are not yet supported and produce a warning. Where a function has no value
+ * in between, there is an area for each part where both have one.
  */
 export function convertRegionBetweenCurvesToPrefigure({
     sv,
@@ -70,6 +80,15 @@ export function convertRegionBetweenCurvesToPrefigure({
         return null;
     }
 
+    // No graph fills a region beside a function with no value (#5700).
+    if (
+        fDefinitions
+            .slice(0, 2)
+            .some((definition) => formulaHasNoValue(definition, "x"))
+    ) {
+        return emptyGroup(handle);
+    }
+
     // A formula PreFigure cannot evaluate warns from inside
     // parseFormulaDefinition.
     const formulaWarning = {
@@ -103,13 +122,37 @@ export function convertRegionBetweenCurvesToPrefigure({
     const def1 = `<definition>${escapeXml(`${fName1}(x)=${def1Expr}`)}</definition>`;
     const def2 = `<definition>${escapeXml(`${fName2}(x)=${def2Expr}`)}</definition>`;
 
-    const areaAttrs = [
-        `at="${escapeXml(handle)}"`,
-        `function1="${escapeXml(fName1)}"`,
-        `function2="${escapeXml(fName2)}"`,
-        `domain="${escapeXml(`(${boundMin},${boundMax})`)}"`,
-        ...styleAttrs,
-    ];
-
-    return `${def1}${def2}<area-between-curves ${areaAttrs.join(" ")} />`;
+    // PreFigure stops at a region where a function has no value (#5673), so it
+    // is given the parts where both have one.
+    const domain = { min: boundMin, max: boundMax };
+    const sections = regionSections(
+        [
+            pythonValues(fDefinitions[0], "x"),
+            pythonValues(fDefinitions[1], "x"),
+        ],
+        domain,
+    ) ?? [domain];
+    if (sections.length === 0) {
+        return emptyGroup(handle);
+    }
+    const asFloats = fDefinitions
+        .slice(0, 2)
+        .some((definition) =>
+            differsAtWholeNumbers(definition, [boundMin, boundMax]),
+        );
+    const areas = sections.map((section, i) => {
+        const areaAttrs = [
+            `at="${escapeXml(sections.length === 1 ? handle : `${handle}_${i}`)}"`,
+            `function1="${escapeXml(fName1)}"`,
+            `function2="${escapeXml(fName2)}"`,
+            `domain="${domainText(section, asFloats)}"`,
+            ...styleAttrs,
+        ];
+        return `<area-between-curves ${areaAttrs.join(" ")} />`;
+    });
+    const area =
+        areas.length === 1
+            ? areas[0]
+            : `<group at="${escapeXml(handle)}">${areas.join("")}</group>`;
+    return `${def1}${def2}${area}`;
 }

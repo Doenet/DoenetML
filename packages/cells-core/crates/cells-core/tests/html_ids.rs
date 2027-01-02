@@ -246,6 +246,33 @@ fn a_matchings_items_have_opaque_ids() {
     );
 }
 
+/// A matching or a card sort with no name is named by an id that is the same
+/// on every load, whatever the host's entropy, as its `submitted` event says
+/// it (SAVING-2.5, #3349); what it holds still has opaque ids.
+#[test]
+fn an_unnamed_matching_has_the_same_id_on_every_load() {
+    let doc = load(
+        r#"<matching><match><premise><p>one</p></premise><response>uno</response></match></matching>
+<cardSort><pile><card><p>a1</p></card></pile><card>c</card></cardSort>
+<repeatForSequence name="r" length="2"><matching><match><premise>x</premise><response>y</response></match></matching></repeatForSequence>"#,
+    )
+    .unwrap();
+    let ids = |salt: u64, tag: &str| {
+        let mut view = View::with_salt(&doc, DisplayFlags::default(), HashMap::new(), salt);
+        html_ids_of(&view.tree(&doc), tag)
+    };
+    for tag in ["matching", "cardSort"] {
+        assert_eq!(ids(1, tag), ids(2, tag), "{tag}");
+        assert!(
+            ids(1, tag).iter().all(|id| !id.starts_with("_oid_")),
+            "{tag}"
+        );
+    }
+    let items = ids(1, "p");
+    assert!(items.iter().all(|id| id.starts_with("_oid_")), "{items:?}");
+    assert_ne!(items, ids(2, "p"));
+}
+
 /// A copy `$g` of a graph goes to its source (CORE-REQUESTS row 85): its
 /// graph carries the `$g` written, and its point the original point.
 #[test]
@@ -333,4 +360,96 @@ fn external_content_is_named_from_its_edge() {
     let doc = load_dast(dast).unwrap();
     let (_v, root) = view(&doc, DisplayFlags::default());
     assert_eq!(html_ids_of(&root, "answer"), ["gradedApplet.cc.a"]);
+}
+
+/// An equation alone in its iteration is named in it, as on the current
+/// core: a link to it goes to `#r:2.eq` (#2934). Any other component alone
+/// in one is the iteration, `#Ps:2` (repeat.md), and what it holds is named
+/// from there, `r:2.a`, but for what a repeat in it makes.
+#[test]
+fn an_equation_alone_in_its_iteration_has_its_own_name_after_it() {
+    let doc = load(
+        r#"<repeatForSequence name="r" length="2"><men name="eq">x</men></repeatForSequence><mdn><repeat name="q" for="1 2"><mrow name="eq">x</mrow></repeat></mdn><repeat name="t" for="1 2"><repeat name="u" for="1 2"><p name="p"/></repeat></repeat><repeat name="g" for="1 2"><group name="h"><p name="a"/></group></repeat><graph><repeat name="Ps" for="1 2" valueName="v"><point name="P">($v, 1)</point></repeat></graph>"#,
+    )
+    .unwrap();
+    let mut v = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    let root = v.tree(&doc);
+    for (path, id) in [
+        ("r[2].eq", "r:2.eq"),
+        ("t[2].u[1].p", "t:2.u:1"),
+        ("g[2].a", "g:2.a"),
+        ("Ps[2].P", "Ps:2"),
+    ] {
+        assert_eq!(html_id(&doc, &v, &root, path).as_deref(), Some(id));
+    }
+    let row = doc.resolve_path("q[2].eq").unwrap();
+    assert_eq!(v.html_id(row), Some("q:2.eq"));
+}
+
+/// Every entry of a list whose count follows an index has its id, also one
+/// there only later: a list of a spreadsheet row's points, one blank while
+/// the index names no row, `l:1`, `l:2` and `l:3` when it does. A cell with
+/// no point is the blank among them (spreadsheet.points-in-cells, #2970).
+#[test]
+fn entries_a_list_gains_have_their_ids() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="1" minNumColumns="3"><row><cell>(1,2)</cell><cell>B</cell><cell>(3,4)</cell></row></spreadsheet><mathInput name="n"/><p><pointList name="l" extend="$s.pointsInRows[$n]"/></p>"#,
+    )
+    .unwrap();
+    let mut v = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    let first = v.tree(&doc);
+    assert_eq!(html_ids_of(&first, "point"), ["l:1"]);
+    let n = doc.resolve_path("n").unwrap();
+    let one = doc.parse_math_for(n, "1").unwrap();
+    doc.act(n, "updateImmediateValue", &[one]);
+    doc.act(n, "updateValue", &[]);
+    let again = v.tree(&doc);
+    let mut shown: Vec<(String, String)> = (again.elements.values())
+        .filter_map(|e| match e {
+            Element::Component {
+                component_type,
+                html_id,
+                properties,
+                ..
+            } if component_type == "point" => Some((
+                html_id.clone()?,
+                properties["coordsLatex"].as_str()?.to_string(),
+            )),
+            _ => None,
+        })
+        .collect();
+    shown.sort();
+    let coords = |x: u8, y: u8| format!("\\left( {x}, {y} \\right)");
+    let expected = [
+        ("l:1", coords(1, 2)),
+        ("l:2", "＿".into()),
+        ("l:3", coords(3, 4)),
+    ];
+    assert_eq!(shown, expected.map(|(id, latex)| (id.to_string(), latex)));
+}
+
+/// A point whose coordinates are blank shows them (`( ＿, ＿ )`), also in a
+/// list whose count a value gives: a cobweb's vertex computed from a blank is
+/// a point, where a spreadsheet's place may hold none ("an initial point from
+/// an input that is empty, a number and a point", cobwebPolyline.md).
+#[test]
+fn a_blank_vertex_in_a_counted_list_shows_its_coordinates() {
+    let doc = load(
+        r#"<setup><function name="f">x^2</function></setup><mathInput name="x0"/><graph><cobwebPolyline name="a" function="$f" initialPoint="$x0" numPoints="2" lockToSolution/></graph><p name="p">$a.vertices</p>"#,
+    )
+    .unwrap();
+    let mut v = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    let mut shown: Vec<String> = (v.tree(&doc).elements.values())
+        .filter_map(|e| match e {
+            Element::Component {
+                component_type,
+                properties,
+                ..
+            } if component_type == "point" => Some(properties["coordsLatex"].as_str()?.to_string()),
+            _ => None,
+        })
+        .collect();
+    shown.sort();
+    let pair = |x: &str| format!("\\left( ＿, {x} \\right)");
+    assert_eq!(shown, [pair("0"), pair("＿")]);
 }

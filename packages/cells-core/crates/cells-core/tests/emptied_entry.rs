@@ -19,13 +19,13 @@ fn cleared(doenet: &str) -> (String, String) {
 }
 
 #[test]
-fn an_images_aspect_ratio_cleared_is_the_blank_through_a_reload() {
-    let blank = "\u{ff3f}|\u{ff3f}".to_string();
+fn an_images_aspect_ratio_cleared_keeps_its_value_through_a_reload() {
+    let kept = "0.5|1.5".to_string();
     assert_eq!(
         cleared(
             r#"<graph><image source="a.png" name="im" decorative/></graph><mathInput name="mi" bindValueTo="$im.aspectRatio"/><p name="p">$im.aspectRatio|<number>$im.aspectRatio + 1</number></p>"#
         ),
-        (blank.clone(), blank)
+        (kept.clone(), kept)
     );
 }
 

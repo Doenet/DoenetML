@@ -76,9 +76,8 @@ pub const OVERRIDES: &[(ComponentType, Place, Want)] = &[
     // instead (TYPES-2.5).
     (C::Answer, Place::Children, Want::SameAs(Place::Inputs)),
     (C::Award, Place::Children, Want::SameAs(Place::Owner)),
-    // `simplify="full"`, `expand`: a keyword, or on.
+    // `simplify="full"`: a keyword, or on.
     (C::Math, Place::Attr("simplify"), Want::Literal(C::Text)),
-    (C::Math, Place::Attr("expand"), Want::Literal(C::Text)),
 ];
 
 impl ComponentType {
@@ -169,7 +168,7 @@ impl AttrKind {
         match self {
             K::Bool { .. } | K::LiteralFlag | K::On => Want::Literal(C::Boolean),
             K::Number { .. } | K::Literal { .. } => Want::Literal(C::Number),
-            K::Text | K::Choice(_) | K::Length => Want::Literal(C::Text),
+            K::Text | K::Choice(_) => Want::Literal(C::Text),
             K::Written => Want::Nothing,
             K::Component | K::Link | K::After(_) => Want::Component(&[]),
             K::Flag { .. } | K::FlagOrWords(_) => Want::Value(PropType::Is(C::Boolean)),

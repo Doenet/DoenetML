@@ -162,6 +162,7 @@ spec! {
                     <intersection name="int1">$l</intersection>
                     <intersection name="int2"/>
                   </graph>"#;
+        diagnostics["cells-content-needed", "cells-content-needed"]
         expect { "int1.numPoints" = 0, "int2.numPoints" = 0 }
     }
 

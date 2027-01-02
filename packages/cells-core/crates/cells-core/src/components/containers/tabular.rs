@@ -1,23 +1,18 @@
 //! `<tabular>` and its `<row>`: a table of rows, after its `<column>`s.
 //!
-//! Their alignment and borders are layout settings written as literals
-//! (ADR 0089: a reference in one is refused), which the view draws as
-//! written (`view/layout.rs`). Each is also a property of its name, as in
+//! Their alignment and borders are layout settings, which the view draws
+//! as written (ADR 0089, `view/layout.rs`), or as the reference in one
+//! reads (#4032). Each is also a property of its name, as in
 //! the current core (PROPERTIES-2.1, #4023), settled when planned by the
 //! same rules (`table_layout`): its own word, else the one it falls back
 //! on, else its default. A tabular's `numColumns` follows its rows as
 //! they change: an aggregate over them (`AggOp::NumColumns`).
 
 use crate::compile::api::*;
-use crate::components::containers::table_layout::{BORDERS, HALIGNS, VALIGNS};
+use crate::components::containers::table_layout::{TableRead, own_setting, setting_words, settled};
 use crate::components::define::*;
 use crate::components::{AggOp, Aggregate, Collection};
 use crate::error::Result;
-
-/// A text property settled when planned.
-pub(super) fn given_text(ctx: &mut PlanCtx<'_, '_>, text: &str) -> Wire {
-    Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(text)))))
-}
 
 /// `<tabular>`.
 pub(crate) mod tabular_tag {
@@ -44,6 +39,16 @@ pub(crate) mod tabular_tag {
             // The furthest column a `<column>` lands at, which
             // `numColumns` reads.
             columnsReach: by_planner { private },
+            // The text a setting written with a reference reads (#4032),
+            // which the view and the cells fall back on; else not made.
+            hAlignRead: by_planner { text, rendered, private },
+            vAlignRead: by_planner { text, rendered, private },
+            topBorderRead: by_planner { text, rendered, private },
+            startBorderRead: by_planner { text, rendered, private },
+            bottomBorderRead: by_planner { text, rendered, private },
+            endBorderRead: by_planner { text, rendered, private },
+            widthRead: by_planner { text, rendered, private },
+            heightRead: by_planner { text, rendered, private },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
             // Attributes read back as the current core shows them (ADR 0124).
@@ -58,37 +63,65 @@ pub(crate) mod tabular_tag {
 
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let setting = |ctx: &mut PlanCtx<'_, '_>, name: &str, values: &[&str]| {
-            let word = ctx.own_layout_setting(name).unwrap_or(values[0]);
-            given_text(ctx, word)
+        let setting = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &str, read| {
+            let (own, given) = own_setting(ctx, wiring, name, read)?;
+            let default = setting_words(name).map_or("", |words| words[0]);
+            Ok::<_, crate::error::Error>((own, settled(ctx, wiring, name, given, default)))
         };
+        let at = Props::PORTS;
+        let (h_align_read, h_align) = setting(ctx, &mut wiring, "hAlign", at.hAlignRead)?;
+        let (v_align_read, v_align) = setting(ctx, &mut wiring, "vAlign", at.vAlignRead)?;
+        let (top_border_read, top_border) =
+            setting(ctx, &mut wiring, "topBorder", at.topBorderRead)?;
+        let (start_border_read, start_border) =
+            setting(ctx, &mut wiring, "startBorder", at.startBorderRead)?;
+        let (bottom_border_read, bottom_border) =
+            setting(ctx, &mut wiring, "bottomBorder", at.bottomBorderRead)?;
+        let (end_border_read, end_border) =
+            setting(ctx, &mut wiring, "endBorder", at.endBorderRead)?;
         // Not read: not made (ADR 0127).
         let height = if !ctx.reads_prop("height") {
             Wire::absent()
+        } else if let Some(live) = ctx.live_own(&mut wiring, "height", TableRead::Size) {
+            live
         } else {
             crate::components::containers::table_layout::written_size(ctx, "height")?
                 .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
         };
+        let mut read = |name: &str| {
+            let text = ctx.layout_setting_read(name, &mut wiring)?;
+            Ok::<_, crate::error::Error>(text.map_or_else(Wire::absent, Wire::from))
+        };
+        let (width_read, height_read) = (read("width")?, read("height")?);
+        // A `<column>` only a build places (in a repeat or a choice) is not
+        // counted here: the walk over the rows counts none.
+        let columns_reach = match ctx.live_columns_reach(&mut wiring) {
+            Some(live) => live,
+            None => (ctx.columns_reach()).map_or_else(Wire::absent, |n| Wire::constant(n as f64)),
+        };
         let planned = Planned {
+            widthRead: width_read,
+            heightRead: height_read,
             height,
-            hAlign: setting(ctx, "hAlign", HALIGNS),
-            vAlign: setting(ctx, "vAlign", VALIGNS),
-            topBorder: setting(ctx, "topBorder", BORDERS),
-            startBorder: setting(ctx, "startBorder", BORDERS),
-            bottomBorder: setting(ctx, "bottomBorder", BORDERS),
-            endBorder: setting(ctx, "endBorder", BORDERS),
+            hAlign: h_align,
+            hAlignRead: h_align_read,
+            vAlign: v_align,
+            vAlignRead: v_align_read,
+            topBorder: top_border,
+            topBorderRead: top_border_read,
+            startBorder: start_border,
+            startBorderRead: start_border_read,
+            bottomBorder: bottom_border,
+            bottomBorderRead: bottom_border_read,
+            endBorder: end_border,
+            endBorderRead: end_border_read,
             numColumns: Wire::from(Source::aggregate(Aggregate {
                 op: AggOp::NumColumns {
                     reach: Props::PORTS.columnsReach.index() as u8,
                 },
                 over: Collection::TableRows,
             })),
-            // A `<column>` only a build places (in a repeat or a choice)
-            // is not counted here: the walk over the rows counts none.
-            columnsReach: Wire::from(Source::constant(
-                ctx.columns_reach()
-                    .map_or(crate::compile::api::NO_VALUE, |n| n as f64),
-            )),
+            columnsReach: columns_reach,
         };
         wiring.set_planned(planned);
         Ok(wiring)
@@ -114,6 +147,12 @@ pub(crate) mod row {
             // Attributes read back as the current core shows them (ADR 0124).
             header: echo("false"),
             rowNum: echo(""),
+            // The text a setting written with a reference reads (#4032),
+            // which the view and the cells fall back on; else not made.
+            hAlignRead: by_planner { text, rendered, private },
+            vAlignRead: by_planner { text, rendered, private },
+            startBorderRead: by_planner { text, rendered, private },
+            bottomBorderRead: by_planner { text, rendered, private },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
             // Whether it is a header row, live where its `header` is a
@@ -132,13 +171,19 @@ pub(crate) mod row {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         crate::components::containers::spreadsheet::check_places(ctx, &["rowNum"]);
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let setting = |ctx: &mut PlanCtx<'_, '_>, name: &str, values: &[&str]| {
-            let word = ctx
-                .own_layout_setting(name)
-                .or_else(|| ctx.tabular_layout_setting(name))
-                .unwrap_or(values[0]);
-            given_text(ctx, word)
+        let setting = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &str, read| {
+            let (own, mut given) = own_setting(ctx, wiring, name, read)?;
+            given.extend(ctx.tabular_layout_setting(name));
+            let default = setting_words(name).map_or("", |words| words[0]);
+            Ok::<_, crate::error::Error>((own, settled(ctx, wiring, name, given, default)))
         };
+        let at = Props::PORTS;
+        let (h_align_read, h_align) = setting(ctx, &mut wiring, "hAlign", at.hAlignRead)?;
+        let (v_align_read, v_align) = setting(ctx, &mut wiring, "vAlign", at.vAlignRead)?;
+        let (start_border_read, start_border) =
+            setting(ctx, &mut wiring, "startBorder", at.startBorderRead)?;
+        let (bottom_border_read, bottom_border) =
+            setting(ctx, &mut wiring, "bottomBorder", at.bottomBorderRead)?;
         // Written with something in it, and not as text alone: a
         // reference (a bare `header` is on, a literal).
         let reference = ctx
@@ -151,10 +196,14 @@ pub(crate) mod row {
         };
         let planned = Planned {
             headerFlag: header,
-            hAlign: setting(ctx, "hAlign", HALIGNS),
-            vAlign: setting(ctx, "vAlign", VALIGNS),
-            startBorder: setting(ctx, "startBorder", BORDERS),
-            bottomBorder: setting(ctx, "bottomBorder", BORDERS),
+            hAlign: h_align,
+            hAlignRead: h_align_read,
+            vAlign: v_align,
+            vAlignRead: v_align_read,
+            startBorder: start_border,
+            startBorderRead: start_border_read,
+            bottomBorder: bottom_border,
+            bottomBorderRead: bottom_border_read,
         };
         wiring.set_planned(planned);
         Ok(wiring)

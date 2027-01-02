@@ -35,6 +35,22 @@ export function formatNumber(value: unknown): string | null {
 }
 
 /**
+ * `xml` in coordinates of its own over the whole graph, with the axes in
+ * `mirrored` turned over: a number there is at the place of its negative in
+ * the graph. PreFigure leaves out grid lines and functions' graphs on an axis
+ * from a larger number to a smaller one; turned over, it goes up.
+ */
+export function inMirroredCoordinates(
+    xml: string,
+    [xFrom, yFrom, xTo, yTo]: GraphBounds,
+    mirrored: { x?: boolean; y?: boolean },
+): string {
+    const [x, y] = [mirrored.x ? -1 : 1, mirrored.y ? -1 : 1];
+    const bbox = [x * xFrom, y * yFrom, x * xTo, y * yTo].map(formatNumber);
+    return `<coordinates bbox="(${bbox.join(",")})">${xml}</coordinates>`;
+}
+
+/**
  * Converts a 2D point-like value to a PreFigure coordinate string `(x,y)`.
  * Returns null when coordinates are missing or non-finite.
  */
@@ -282,6 +298,9 @@ export function clipLineLikeToBounds({
     // (dx, dy): direction vector from point1 to point2
     // the `b*`: the bbox bound
     const { x0, y0, dx, dy, bxMin, byMin, bxMax, byMax } = inputs;
+    // A graph whose bounds are reversed has the larger first.
+    const [left, right] = [Math.min(bxMin, bxMax), Math.max(bxMin, bxMax)];
+    const [bottom, top] = [Math.min(byMin, byMax), Math.max(byMin, byMax)];
 
     // clippedTMin/clippedTMax: parameter range narrowed to the visible bbox
     let clippedTMin = tMin;
@@ -307,10 +326,10 @@ export function clipLineLikeToBounds({
         return p0 >= minBound && p0 <= maxBound;
     };
 
-    if (!updateRange(x0, dx, bxMin, bxMax)) {
+    if (!updateRange(x0, dx, left, right)) {
         return null;
     }
-    if (!updateRange(y0, dy, byMin, byMax)) {
+    if (!updateRange(y0, dy, bottom, top)) {
         return null;
     }
 
@@ -345,4 +364,31 @@ export function darkModeAxisStrokeAttr(darkMode: boolean): string {
  */
 export function emptyGroup(handle: string): string {
     return `<group at="${escapeXml(handle)}" />`;
+}
+
+/**
+ * A finite number as Python reads a float. PreFigure reads a list of numbers
+ * into a numpy array, which is of whole numbers when each is written as one,
+ * and so is what it takes from there, on which a negative power such as
+ * `x^(-1)` raises rather than giving a number.
+ */
+export function pythonFloat(value: number): string {
+    const text = `${value}`;
+    return /[.eE]/.test(text) ? text : `${text}.0`;
+}
+
+/** A domain as PreFigure reads it, its ends as floats where `asFloats`. */
+export function domainText(
+    { min, max }: { min: number; max: number },
+    asFloats: boolean,
+): string {
+    const end = (value: number) =>
+        Number.isFinite(value)
+            ? asFloats
+                ? pythonFloat(value)
+                : `${value}`
+            : value > 0
+              ? "inf"
+              : "-inf";
+    return `(${end(min)},${end(max)})`;
 }

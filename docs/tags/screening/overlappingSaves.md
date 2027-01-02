@@ -27,12 +27,10 @@ sent, and when, no spec states, as in [statePersistence.md](statePersistence.md)
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 156 | keeps the newest work when an older save reaches the store last | open: another spec | `how a document reports its state to its host`, `SAVING-2.1: a reload restores what the reader entered` | Of two saves that overlap, the later work is kept, whichever ends last, and the host is sent it alone, with its credit. | internal |
-| 196 | never pairs a payload with a score from the other side of a save | open: another spec | `how a document reports its state to its host` | The credit a host is sent is that of the work sent with it. | internal |
-| 234 | keeps an older save out of local storage as well as out of the pair | JavaScript internals | `SAVING-2.1: a reload restores what the reader entered` | Of two saves that overlap, the later work is what the browser keeps. | internal |
-| 261 | still reports a submission that an ordinary save overtook | open: another spec | `how a document reports its state to its host` | A submission that another save overtakes is still reported to the host as one. | internal |
-| 307 | hands over a submission overtaken while it was writing local state | open: another spec | `how a document reports its state to its host` | The same when it is overtaken as it writes to the browser. | internal |
-| 363 | stores nothing for a document that has been replaced | open: another spec | `how a document reports its state to its host` | A save begun before the document was replaced sends the host nothing. That nothing is stored is internal. | internal |
+| 106 | keeps the newest work when an older save reaches the store last | open: another spec | `how a document reports its state to its host`, `SAVING-2.1: a reload restores what the reader entered` | Of two saves that overlap, the later work is kept, whichever ends last, and the host is sent it alone, with its credit. | internal |
+| 146 | never pairs a payload with a score from the other side of a save | open: another spec | `how a document reports its state to its host` | The credit a host is sent is that of the work sent with it. | internal |
+| 184 | still reports a submission that an ordinary save overtook | open: another spec | `how a document reports its state to its host` | A submission that another save overtakes is still reported to the host as one. | internal |
+| 230 | stores nothing for a document that has been replaced | open: another spec | `how a document reports its state to its host` | A save begun before the document was replaced sends the host nothing. That nothing is stored is internal. | internal |
 
 ## [`statePersistenceTimers.test.ts`](../../../packages/doenetml-worker-javascript/src/test/utils/statePersistenceTimers.test.ts)
 

@@ -79,12 +79,6 @@ expectedFailures:
         fails:
             - 'no info at "symbol=\"$ti\""'
             - 'no info at "charge=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "symbol=\"$ti\""'
-            - 'no info at "charge=\"$mi\""'
 ```
 
 ### ion.one-element: of two things that name the element, one is used
@@ -211,11 +205,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "symbol=\"$ti\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "symbol=\"$ti\""'
 ```
 
 ## The charge
@@ -309,11 +298,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "charge=\"$mi\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "charge=\"$mi\""'

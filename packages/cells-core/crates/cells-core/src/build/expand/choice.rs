@@ -2,7 +2,18 @@
 //! conditional content's cases, and references through a branch interface.
 
 use super::*;
+use crate::compile::ir::num_to_select_port;
 use crate::components::SameCell;
+
+/// What says which of its members a stand-in is.
+#[derive(Clone, Copy)]
+enum ChosenBy {
+    /// The case shown; with whether none is, for a list whose length a
+    /// value gives, in a conditional with no else.
+    Case(SlotId, Option<SlotId>),
+    /// An index from a value, and whether it names no member.
+    Index(SlotId, SlotId),
+}
 
 /// Expand, choices: a select's picks, a conditional content's cases, and
 /// references through a branch interface.
@@ -223,7 +234,7 @@ impl<'c> Builder<'c> {
                 .expect("a reactive choice has its choice");
             let choice = self.slot(m, choice);
             let members = self.stand_ins[&w].clone();
-            self.stand_in_sources(w, &members, choice, None);
+            self.stand_in_sources(w, &members, ChosenBy::Case(choice, None));
         }
         Some(w)
     }
@@ -374,21 +385,25 @@ impl<'c> Builder<'c> {
     }
 
     /// Sources and kinds of stand-in `w` for `members`: each prop chooses
-    /// among theirs by `choice`; an index from a value, with `none`,
-    /// whether it names no member: a list is then one blank. The members hold one kind of value per
-    /// prop, which the stand-in holds too.
-    fn stand_in_sources(
-        &mut self,
-        w: CompIdx,
-        members: &[CompIdx],
-        choice: SlotId,
-        none: Option<SlotId>,
-    ) {
+    /// among theirs by what `by` says; where that may name no member, a
+    /// list is then one blank (REFERENCES-1.3, CHOICES-1.5). The members
+    /// hold one kind of value per prop, which the stand-in holds too.
+    fn stand_in_sources(&mut self, w: CompIdx, members: &[CompIdx], by: ChosenBy) {
         let component_type = self.components.component_type[w.index()];
         let symbolic = members.iter().any(|&m| self.is_symbolic(m));
         let expr = component_type.prop_index("expr");
         let scope = self.components.scope[w.index()];
-        for pi in 0..self.slots().n_public(w) {
+        let (choice, none) = match by {
+            ChosenBy::Case(choice, none) => (choice, none),
+            ChosenBy::Index(index, none) => (index, Some(none)),
+        };
+        // What says how many entries a list has: its length, and what hides
+        // each but the first.
+        let n_public = self.slots().n_public(w);
+        let shape = self.components.shape(w);
+        let length = component_type.entry_count_prop();
+        let hides: Vec<usize> = shape.hide_slots(n_public).skip(1).collect();
+        for pi in 0..n_public {
             let branch_slots: Vec<SlotId> = members
                 .iter()
                 .map(|&m| {
@@ -410,10 +425,7 @@ impl<'c> Builder<'c> {
                                     return form;
                                 }
                                 self.op_slot(
-                                    OpSpec::Sym(SymKind::NumberAsMath {
-                                        writes: false,
-                                        symbolic: false,
-                                    }),
+                                    crate::components::values::math::chosen_as_math(Some(mt)),
                                     &[value],
                                     scope,
                                 )
@@ -444,19 +456,16 @@ impl<'c> Builder<'c> {
             let s = self.slot(w, pi);
             // By an index from a value: in chunks where it chooses among
             // more than one choose reads, and what it names nothing by.
-            let source = if let Some(none) = none {
+            let counts = length == Some(pi) || hides.contains(&pi);
+            let source = if let Some(none) = none
+                && (counts || matches!(by, ChosenBy::Index(..)))
+            {
                 let chosen = self.choose_over(choice, &branch_slots, false, scope);
-                BuiltSource::Alias(if component_type.live_len() == Some(pi) {
+                BuiltSource::Alias(if length == Some(pi) {
                     let one = self.const_slot(1.0);
                     let which = self.op_slot(OpSpec::Add, &[none, one], scope);
                     self.choose_over(which, &[chosen, one], false, scope)
-                } else if self
-                    .components
-                    .shape(w)
-                    .hide_slots(self.slots().n_public(w))
-                    .skip(1)
-                    .any(|h| h == pi)
-                {
+                } else if counts {
                     let hidden = self.op_slot(OpSpec::Truthy, &[chosen], scope);
                     self.op_slot(OpSpec::Max, &[hidden, none], scope)
                 } else {
@@ -553,7 +562,36 @@ impl<'c> Builder<'c> {
                 return Ok(options);
             }
         }
+        // Another selection's pick, in the nearest scope of its template
+        // around this one, says whether an option may come twice.
+        let mut with_replacement = def.with_replacement;
+        if let Some((at, says)) = &def.replacement_by {
+            let (mut s, mut u) = (scope, t);
+            while u != at.0 {
+                s = self.scopes[s].0;
+                u = (self.compiled.plans.templates[u.index()].parent)
+                    .ok_or_else(Self::draws_unknown)?
+                    .0;
+            }
+            let Body::Choice(by) = self.compiled.plans.templates[u.index()].row(at.1).body else {
+                return Ok(Vec::new());
+            };
+            let picked = self.pick(by, s)?;
+            with_replacement = (picked.first())
+                .and_then(|&b| says.get(b).copied())
+                .unwrap_or(false);
+        }
         let mut weights = def.weights.clone();
+        if weights.iter().any(|w| w.is_nan()) {
+            let at: Vec<(usize, NodeId)> = (def.weights_at.iter())
+                .map(|&(option, by, _)| (option, by))
+                .collect();
+            for (i, (option, by)) in at.into_iter().enumerate() {
+                if weights[option].is_nan() {
+                    weights[option] = self.live_weight(scope, t, e, (i, by));
+                }
+            }
+        }
         let mut picks = Vec::with_capacity(num_to_select as usize);
         for _ in 0..num_to_select {
             h = splitmix(h);
@@ -568,7 +606,7 @@ impl<'c> Builder<'c> {
                 r -= w;
             }
             picks.push(b);
-            if !def.with_replacement {
+            if !with_replacement {
                 weights[b] = 0.0;
             }
         }
@@ -597,6 +635,34 @@ impl<'c> Builder<'c> {
         gathered
     }
 
+    /// The weight of the option `by` writes, the `i`th written with a
+    /// reference, of the select at `(scope, t, e)`, where its scope or the
+    /// document's variant decides it: what the build before found, 0 in the
+    /// first; kept in `weights`, so another build follows one that drew by
+    /// another (#5805).
+    fn live_weight(
+        &mut self,
+        scope: ScopeId,
+        t: TemplateId,
+        e: ElemId,
+        (i, by): (usize, NodeId),
+    ) -> f64 {
+        let key = (scope, by);
+        let drawn = self.counts.get(key.0, key.1);
+        let select = self.scope_comps[scope.index()][e.index()];
+        if select != CompIdx::NONE && !self.weights.iter().any(|w| w.1 == key) {
+            let port = num_to_select_port(
+                self.compiled.plans.templates[t.index()]
+                    .row(e)
+                    .component_type,
+            ) + 1
+                + i;
+            let slot = self.slot(select, port);
+            self.weights.push((slot, key, drawn));
+        }
+        f64::from(f32::from_bits(drawn))
+    }
+
     /// Sources of the interface components of reactive choices: each
     /// public prop chooses among the branches' cells by the choice cell.
     /// Must run before instance sources.
@@ -609,9 +675,22 @@ impl<'c> Builder<'c> {
                 continue;
             };
             let choice = self.slot(inst.comp, choice);
+            let no_else = self.compiled.plans.choices[inst.cid.index()].may_show_none();
+            let scope = self.components.scope[inst.comp.index()];
             for &ic in &inst.iface_comps {
                 let members = self.stand_ins[&ic].clone();
-                self.stand_in_sources(ic, &members, choice, None);
+                let counted = self.components.component_type[ic.index()].entry_count_prop();
+                // The list made of the whole of what a case holds is one of
+                // no items then (CHOICES-1.8).
+                let whole = members.iter().any(|&m| {
+                    let node = self.components.dast_node[m.index()];
+                    self.compiled.dast.is_whole_case_list(node)
+                });
+                let none = counted.filter(|_| no_else && !whole).map(|_| {
+                    let zero = self.const_slot(0.0);
+                    self.op_slot(OpSpec::Eq, &[choice, zero], scope)
+                });
+                self.stand_in_sources(ic, &members, ChosenBy::Case(choice, none));
             }
         }
         self.stand_ins_done = true;
@@ -628,7 +707,7 @@ impl<'c> Builder<'c> {
             let one = self.choose_over(index, &ones, false, scope);
             let some = self.op_slot(OpSpec::IsFinite, &[one], scope);
             let none = self.op_slot(OpSpec::Not, &[some], scope);
-            self.stand_in_sources(w, &members, index, Some(none));
+            self.stand_in_sources(w, &members, ChosenBy::Index(index, none));
         }
     }
 

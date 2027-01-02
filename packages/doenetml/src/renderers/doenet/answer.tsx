@@ -84,9 +84,19 @@ const DRAWS_BUTTON = new Set([
     "fractionInput",
 ]);
 
+/** The inputs made of several boxes, where Enter in a box enters what they
+ * hold and submits nothing, as in `DoenetViewer`: the rest may still be
+ * empty. A choice's own inputs aren't the answer's either. */
+const ENTER_ONLY_ENTERS = new Set([
+    "matrixInput",
+    "fractionInput",
+    "choiceInput",
+]);
+
 type StoredElement = {
     type?: string;
     name?: string;
+    children?: readonly unknown[];
     data?: {
         htmlId?: string;
         props?: Record<string, unknown>;
@@ -149,6 +159,41 @@ function useInputChild(
     );
 }
 
+/** The name of the first input at any depth among `children` (in a `<p>`,
+ * say), by the flat DAST. */
+function firstInputName(
+    elements: unknown[],
+    children: readonly unknown[],
+): string | undefined {
+    for (const child of children) {
+        if (typeof child !== "object" || child === null) continue;
+        const id = (child as { id?: unknown }).id;
+        if (typeof id !== "number") continue;
+        const element = elements[id] as StoredElement | undefined;
+        if (element?.type !== "element") continue;
+        if (element.name?.endsWith("Input")) return element.name;
+        const inside = firstInputName(elements, element.children ?? []);
+        if (inside) return inside;
+    }
+    return undefined;
+}
+
+/** Whether Enter in the answer's one input, wherever in it that is written,
+ * submits it; `wanted` says that it has just one. */
+function useEnterSubmits(
+    children: readonly unknown[],
+    wanted: boolean,
+): boolean {
+    return useAppSelector((state) => {
+        if (!wanted) return false;
+        const name = firstInputName(
+            elementsArraySelector(state) as unknown[],
+            children,
+        );
+        return name !== undefined && !ENTER_ONLY_ENTERS.has(name);
+    });
+}
+
 /** Whether an answer stacks its inputs and button, as `DoenetViewer`'s
  * (`haveBlockInputChild`): one of its inputs is a choice input that is not
  * inline. An expanded text input leaves the answer inline. */
@@ -204,11 +249,17 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     } = node.data.props;
 
     const send = useCoreAction("answer", id);
-    const submitAnswer = React.useCallback(() => send("submitAnswer"), [send]);
-    const { pending, submitWithPending } = useSubmitWithPending(submitAnswer);
+    // Pressed again with nothing changed, it submits nothing.
+    const submitAnswer = React.useCallback(
+        () => send("submitAnswer", { ifChanged: true }),
+        [send],
+    );
+    const { pending, submitWithPending, submitEntry } =
+        useSubmitWithPending(submitAnswer);
 
     const toInput = Boolean(delegateCheckWorkToInput);
     const input = useInputChild(node.children, toInput);
+    const enterSubmits = useEnterSubmits(node.children, toInput);
     // Its description, as `DoenetViewer` draws it: in the input the
     // answer made, which takes the answer's description; else here, behind
     // an info button after its button, which names it, and no second time
@@ -295,6 +346,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
                 nextCreditFactor,
             }}
             pending={pending}
+            coreChecksChanged={true}
             onSubmit={submitWithPending}
         />
     );
@@ -306,7 +358,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     return (
         <span id={htmlId} style={answerStyle(stacked)}>
             <AnswerSubmitContext.Provider
-                value={disabled ? null : submitWithPending}
+                value={enterSubmits && !disabled ? submitEntry : null}
             >
                 <DelegatedCheckWorkContext.Provider value={delegated}>
                     {inputs}

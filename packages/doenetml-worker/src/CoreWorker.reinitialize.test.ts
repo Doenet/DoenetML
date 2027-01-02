@@ -72,7 +72,6 @@ const FLAGS = {
     allowLoadState: true,
     allowSaveState: true,
     saveRendererState: false,
-    allowLocalState: false,
     allowSaveEvents: true,
     messageParent: false,
     autoSubmit: false,

@@ -2,7 +2,8 @@
 //! or `<polygon>` whose `vertices` are one reference, or that extends
 //! another shape (as written, or as a clone in a copied container), is
 //! settled once every name is in the table, by what the reference names:
-//! a repeat-like element whose iterations each hold one point (a repeat,
+//! a repeat-like element whose iterations each hold one point, or as many
+//! points each where a value gives their count (#4852) (a repeat,
 //! a list over a math value's points, another shape settled so) or a
 //! collect of points whose count its source does not say makes it
 //! a repeat-like type of its own, its count the source's and its item a
@@ -25,10 +26,8 @@ impl Outlining<'_> {
         for &(t, e) in &pending {
             self.settle_over_iteration(t, e, &mut done);
         }
-        // A clone of one is one too, keyed by the copy it is in (the
-        // build's `repeat_node`): a copy holding two of them is refused,
-        // as their iterations would share that key.
-        let mut copies: HashMap<(TemplateId, ElemId), usize> = HashMap::default();
+        // A clone of one is one too, keyed by its own element key (the
+        // build's `repeat_node`), so a copy may hold several.
         loop {
             let mut changed = false;
             for t in 0..self.settled.templates.len() {
@@ -56,7 +55,6 @@ impl Outlining<'_> {
                     crate::compile::read::record_read(&mut self.work.reads, t, c, ep);
                     self.make_over_iterations(t, c, over);
                     done.insert((t, c), true);
-                    *copies.entry((t, self.copy_of(t, c))).or_default() += 1;
                     changed = true;
                 }
             }
@@ -64,37 +62,47 @@ impl Outlining<'_> {
                 break;
             }
         }
-        #[allow(
-            clippy::iter_over_hash_type,
-            reason = "each boxes its own copy; diagnostics are sorted"
-        )]
-        for ((t, copy), n) in copies {
-            if n > 1 && !self.tables[t.index()].is_box(copy) {
-                self.boxes.box_in_place(
-                    &self.settled.templates,
-                    &mut self.tables,
-                    t,
-                    copy,
-                    Error::UncopyableType(
-                        "two shapes over a repeat's points inside one copied container".into(),
-                    ),
-                );
-            }
+        if done.values().any(|&over| over) {
+            self.aim_extends_at_iterations(&done);
         }
     }
 
-    /// The copy clone `c` of template `t` is in: the nearest element
-    /// around it that is no clone.
-    fn copy_of(&self, t: TemplateId, c: ElemId) -> ElemId {
-        let mut copy = c;
-        while self.outlined(t).elems[copy.index()].cloned {
-            let up = self.outlined(t).elems[copy.index()].name_scope;
-            if up == ROOT_SCOPE || up == copy {
-                break;
+    /// What extends a vertex of a shape now over a repeat's points
+    /// (`extend="$pl.vertices[2]"`), planned when it was a static shape
+    /// with a list, extends the point of that iteration, or a coordinate
+    /// of it, as `$r[2]` is (#4852).
+    fn aim_extends_at_iterations(&mut self, done: &HashMap<(TemplateId, ElemId), bool>) {
+        use crate::components::PropAt;
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for x in ElemId::below(self.outlined(t).elems.len()) {
+                let Some(p) = self.outlined(t).elems[x.index()].extend else {
+                    continue;
+                };
+                let (k, coord) = match self.ar.refs[p.index()].prop.map(|rp| rp.sel) {
+                    Some(PropSel::At(PropAt::Item(k))) => (k, None),
+                    Some(PropSel::At(PropAt::Coord(k, j))) => (k, Some(["x", "y"][j])),
+                    _ => continue,
+                };
+                let Some((st, se)) = self.rd().static_target(&self.ar, t, p) else {
+                    continue;
+                };
+                if !done.get(&(st, se)).copied().unwrap_or(false) {
+                    continue;
+                }
+                let item = self.outlined(st).elems[se.index()]
+                    .component_type
+                    .def()
+                    .item;
+                let prop = coord.and_then(|name| RefProp::named(item?.ty, name));
+                let plan = self.ar.ref_mut(p);
+                plan.steps.extend([
+                    Step::Iter(IndexPlan::constant(k as i64)),
+                    Step::Elem(ElemId::from_index(0)),
+                ]);
+                plan.prop = prop;
             }
-            copy = up;
         }
-        copy
     }
 
     /// Settle shape `e` of template `t`, the shape its reference names
@@ -114,6 +122,11 @@ impl Outlining<'_> {
         done.insert((t, e), false);
         let over = self.over_iteration_source(t, e).and_then(|p| {
             let (st, se) = self.rd().static_target(&self.ar, t, p)?;
+            // Another shape's vertices (`vertices="$pl.vertices"`): that
+            // shape, where it is over a repeat's points too.
+            if self.rd().names_a_shapes_vertices(&self.ar, t, p) {
+                return self.settle_over_iteration(st, se, done).then_some(p);
+            }
             // The points of a list whose length a value gives (a cobweb's
             // `vertices`, #2989): a vertex for each it has.
             let own = self.outlined(t).elems[e.index()].component_type;
@@ -142,7 +155,11 @@ impl Outlining<'_> {
                     && rd.gathered_count(&mut self.ar, st, se).is_none())
                 .then_some(p);
             }
-            self.rd().point_per_iteration(st, se, item).map(|_| p)
+            let one = self.rd().point_per_iteration(st, se, item).is_some();
+            // Several an iteration, of a shape (#4852).
+            let rd = Reader::new(self.dast, &self.settled);
+            (one || own.is_graphical() && rd.names_repeat_of_several_points(&mut self.ar, t, p))
+                .then_some(p)
         });
         let Some(p) = over else {
             return false;
@@ -190,7 +207,9 @@ impl Outlining<'_> {
                     let ty = self.outlined(st).elems[se.index()].component_type;
                     ty.def().items_named.is_some() && !ty.lists_points()
                 });
-            return (!shape || self.rd().names_all_items(&self.ar, t, p).is_some()).then_some(p);
+            let vertices = self.rd().names_all_items(&self.ar, t, p).is_some()
+                || self.rd().names_a_shapes_vertices(&self.ar, t, p);
+            return (!shape || vertices).then_some(p);
         }
         match d.attr_peek(node, "vertices") {
             Some(a) => {

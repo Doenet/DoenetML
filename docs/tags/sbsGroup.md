@@ -210,17 +210,6 @@ doenetML: |
 expect: { renders: { s: { widths: [30, 30], margins: [10, 10] }, t: { widths: [50, 50], margins: [0, 0] } } }
 steps:
     - { do: slide, name: w, to: 40, expect: { renders: { s: { widths: [40, 40], margins: [5, 5] }, t: { widths: [50, 50], margins: [0, 0] } } } }
-expectedFailures:
-    cells:
-        ref: "#5752"
-        reason: "an error: the width takes no reference"
-        fails:
-            - 'after the load: renders s: it does not resolve (notFound)'
-            - 'after the load: renders t: it does not resolve (notFound)'
-            - 'after the load: unexpected error cells-banned at "<sbsGroup width=\"$w%\"><sideBySide name=\"s\"><p>a</p><p>b</p></sideBySide><sideBySide name=\"t\" width=\"50%\"><p>c</p><p>d</p></sideBySide></sbsGroup>"'
-            - 'after step 1 (slide): renders s: it does not resolve (notFound)'
-            - 'after step 1 (slide): renders t: it does not resolve (notFound)'
-            - 'after step 1 (slide): unexpected error cells-banned at "<sbsGroup width=\"$w%\"><sideBySide name=\"s\"><p>a</p><p>b</p></sideBySide><sideBySide name=\"t\" width=\"50%\"><p>c</p><p>d</p></sideBySide></sbsGroup>"'
 ```
 
 ```yaml case
@@ -258,16 +247,6 @@ expectedFailures:
             - 'no info at "widths=\"$(w1)% 10%\""'
             - 'no info at "margins=\"$(m)%\""'
             - 'no info at "vAligns=\"$v bottom\""'
-    cells:
-        ref: "#5752, #5180"
-        reason: "an error: the attributes take no reference; and no info at load where a reader could cause it"
-        fails:
-            - 'renders s: it does not resolve (notFound)'
-            - 'renders t: it does not resolve (notFound)'
-            - 'no info at "widths=\"$(w1)% 10%\""'
-            - 'no info at "margins=\"$(m)%\""'
-            - 'no info at "vAligns=\"$v bottom\""'
-            - 'unexpected error cells-banned at "<sbsGroup widths=\"$(w1)% 10%\" margins=\"$(m)%\" vAligns=\"$v bottom\">'
 ```
 
 ```yaml case
@@ -341,13 +320,6 @@ expectedFailures:
             - 'after the load: renders s: widths is [30,70], expected [50,50]'
             - 'after the load: no error at "widths=\"30% abc\""'
             - 'after the load: no error at "vAlign=\"up\""'
-    cells:
-        ref: "#3072"
-        reason: "no error at either"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "widths=\"30% abc\""'
-            - 'after the load: no error at "vAlign=\"up\""'
 ```
 
 ```yaml case
@@ -397,11 +369,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<p>x</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<sbsGroup><p>x</p><sideBySide><p>a</p></sideBySide></sbsGroup>"'
-    cells:
-        ref: "#5232"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p>x</p>"'
 ```
 
 ## Open items

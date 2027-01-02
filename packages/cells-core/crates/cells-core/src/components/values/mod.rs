@@ -30,6 +30,7 @@ pub(crate) mod piecewise_function;
 pub(crate) mod sequence_parameters;
 // regions-geometry group
 pub(crate) mod chart;
+pub(crate) mod chart_diagnostics;
 pub(crate) mod periodic_set;
 pub(crate) mod pluralize;
 pub(crate) mod subset_of_reals;
@@ -425,7 +426,7 @@ fn plan_limited(
     };
     // Its rows count a capped list read whole as its cap only where it is
     // listed so.
-    ctx.element_rows(&pieces, n, wide);
+    ctx.element_rows(&pieces, n, wide, &[]);
     let mut wiring = ElemWiring::with_list(component_type, n);
     // A boolean list's entry written as math text with references
     // (`!$p.open`, `$a and $b`) is a condition, as in a `<boolean>`.
@@ -942,6 +943,9 @@ fn entry_wire(
             }
             ListEntry::Text(k, text) => {
                 let id = GivenId::Children(k);
+                if matches!(kind, EntryKind::Number | EntryKind::Math) {
+                    ctx.warn_of_half_expression(&text);
+                }
                 match kind {
                     EntryKind::Number => match text.parse::<f64>() {
                         Ok(v) => Wire::given(id, v),
@@ -954,20 +958,8 @@ fn entry_wire(
                     },
                     EntryKind::Text => Wire::given_text(id, ctx.intern(&text)),
                     EntryKind::Boolean => {
-                        let word = text.trim();
-                        // A word is not true or false (VALUES-1.4): an
-                        // error at the list, and not true (#5734).
-                        if !word.eq_ignore_ascii_case("true")
-                            && !word.eq_ignore_ascii_case("false")
-                            && word.parse::<f64>().is_err()
-                            && word.chars().all(char::is_alphanumeric)
-                        {
-                            let message = format!(
-                                "`{word}` is not true or false: write `true` or `false`, or compare it"
-                            );
-                            ctx.type_mix(None, &message);
-                        }
-                        Wire::given(id, f64::from(u8::from(text.eq_ignore_ascii_case("true"))))
+                        let v = text_as_boolean(ctx, &text);
+                        Wire::given(id, f64::from(u8::from(v)))
                     }
                     // As written: a given expression a write may change, or
                     // blank for text that is no math.
@@ -1019,6 +1011,9 @@ pub(crate) fn fit_entry(
     kind: EntryKind,
     p: RefId,
 ) -> crate::error::Result<Option<Source>> {
+    if matches!(kind, EntryKind::Number | EntryKind::Math) && ctx.blank_label(p) {
+        return Ok(Some(Source::constant(crate::program::MISSING)));
+    }
     let Some(have) = ctx.entry_kind(&ListEntry::Ref(p)) else {
         // An object or notation with no value (a `<line>`, an `<m>`) among
         // booleans: false, with a warning, as in a `<boolean>` (#3163).
@@ -1108,7 +1103,19 @@ pub(crate) fn joined_as(
         return Source::constant(crate::program::MISSING);
     }
     if commas {
-        return join_any(wiring, ports, false);
+        // One list whole takes a change, each item its part (text.change).
+        return match u8::try_from(ports.len()) {
+            Ok(n) => {
+                let op = crate::program::OpSpec::Sym(SymKind::Join {
+                    n,
+                    kinds: 0,
+                    booleans: false,
+                    writes: true,
+                });
+                Source::computed(op, ports)
+            }
+            Err(_) => join_any(wiring, ports, false),
+        };
     }
     in_chunks(wiring, ports, |ports, _| {
         let op = crate::program::OpSpec::Sym(SymKind::JoinWith {
@@ -1153,6 +1160,7 @@ pub(crate) fn join(ports: Vec<Port>, booleans: bool) -> Source {
         n: crate::limits::byte(ports.len()),
         kinds: 0,
         booleans,
+        writes: false,
     });
     Source::computed(op, ports)
 }
@@ -1866,7 +1874,7 @@ pub(crate) mod evaluate {
                 Some(ConstrainTarget::Graph {
                     expr,
                     function: true,
-                    flipped: false,
+                    flipped: crate::components::Flipped::No,
                 }),
             ) => {
                 let mut fp = Vec::new();
@@ -1971,6 +1979,8 @@ pub(crate) mod evaluate {
         // While a conditional given shows nothing there is an input fewer
         // than the function takes: a blank, as of a function that is one.
         let mut f = f;
+        // Whether the function's conditional shows one: 2, else 1.
+        let mut shows_one = None;
         if miscounted || shown.is_some() || !count.at_times.is_empty() || live_takes.is_some() {
             let blank = wiring.hidden(match ctx.entry_math(&ListEntry::Text(0, String::new())) {
                 Some(id) => Source::sym_expr(id, Post::None),
@@ -1989,10 +1999,13 @@ pub(crate) mod evaluate {
                 }
             }
             for c in count.at_times.iter().map(|(c, _)| c).chain(&shown) {
-                let shown = wiring.hidden(Source::reference(ctx.with_prop(*c, "choice")?));
+                let case = wiring.hidden(Source::reference(ctx.with_prop(*c, "choice")?));
                 let one = constant(&mut wiring, 1.0);
-                let any = wiring.hidden(Source::computed(OpSpec::Min, vec![shown, one]));
+                let any = wiring.hidden(Source::computed(OpSpec::Min, vec![case, one]));
                 let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                if shown == Some(*c) {
+                    shows_one = Some(pick);
+                }
                 for expr in [&mut f.expr, &mut f.eval_expr] {
                     let op = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
                     *expr = wiring.hidden(Source::computed(op, vec![pick, blank, *expr]));
@@ -2072,6 +2085,15 @@ pub(crate) mod evaluate {
             Wire::own(at_inputs(&mut wiring, Some(1.0)))
         };
         let numeric = numeric(&mut wiring);
+        // Of no function a number is missing too, not NaN (#5205).
+        let numeric = match shows_one {
+            Some(pick) => {
+                let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                let op = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
+                wiring.hidden(Source::computed(op, vec![pick, missing, numeric]))
+            }
+            None => numeric,
+        };
         // Of one input: a function of several with no formula is its
         // expression, the blank.
         let applied = if k == 1 {
@@ -2177,6 +2199,9 @@ pub mod response {
             value: by_planner { expr_of: submitted },
             // A score: what a renderer colors its input by.
             creditAchieved: by_planner { score },
+            // A fraction input's denominator's, where an award reads one of
+            // its boxes: `creditAchieved` is its numerator's then (#5821).
+            denominatorCredit: by_planner { score, private },
             // Of a value the answer records, no input's: the type a host
             // is told it is, and the name of the component it is the value
             // of, a space between.
@@ -2440,4 +2465,23 @@ pub mod tuple {
         });
         wiring
     }
+}
+
+/// Whether bare text among booleans, as an entry or an item, is `true`. A
+/// number or another word is neither true nor false (VALUES-1.4): an error
+/// at the tag, and not true (#5734, #5763).
+pub(crate) fn text_as_boolean(ctx: &mut PlanCtx<'_, '_>, text: &str) -> bool {
+    let word = text.trim();
+    let is = |b: &str| word.eq_ignore_ascii_case(b);
+    if !is("true") && !is("false") {
+        let number = word.parse::<f64>().is_ok();
+        if number || word.chars().all(char::is_alphanumeric) {
+            let what = if number { "a number, " } else { "" };
+            let message = format!(
+                "`{word}` is {what}not true or false: write `true` or `false`, or compare it"
+            );
+            ctx.type_mix(None, &message);
+        }
+    }
+    is("true")
 }

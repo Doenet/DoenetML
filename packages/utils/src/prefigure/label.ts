@@ -655,14 +655,41 @@ function getLineLabelAlignment({
 }
 
 /**
- * Reorders two raw [x, y] points so the first is the leftward point.
- * For vertical lines, the lower point comes first.
+ * Points and bounds as they lie on the screen, where x grows to the right and
+ * y upward: with a graph's axis reversed, its coordinate is negated in both.
+ */
+function asOnScreen(
+    points: [Point, Point],
+    bounds: GraphBounds | undefined,
+): { points: [Point, Point]; bounds: GraphBounds | undefined } {
+    if (!bounds) {
+        return { points, bounds };
+    }
+    const [xMin, yMin, xMax, yMax] = bounds.map(Number);
+    const sx = xMin > xMax ? -1 : 1;
+    const sy = yMin > yMax ? -1 : 1;
+    if (sx === 1 && sy === 1) {
+        return { points, bounds };
+    }
+    const turned = ([x, y]: Point): Point => [sx * x, sy * y];
+    return {
+        points: [turned(points[0]), turned(points[1])],
+        bounds: [sx * xMin, sy * yMin, sx * xMax, sy * yMax],
+    };
+}
+
+/**
+ * Reorders two raw [x, y] points so the first is the leftward point on the
+ * screen, for a label turned along the line to read left to right. For
+ * vertical lines, the lower point comes first.
  */
 export function orientEndpointsForLineLabel(
     p1Raw: Point,
     p2Raw: Point,
+    graphBounds: GraphBounds | undefined,
 ): [Point, Point] {
-    if (p1Raw[0] > p2Raw[0] || (p1Raw[0] === p2Raw[0] && p1Raw[1] > p2Raw[1])) {
+    const [p1, p2] = asOnScreen([p1Raw, p2Raw], graphBounds).points;
+    if (p1[0] > p2[0] || (p1[0] === p2[0] && p1[1] > p2[1])) {
         return [p2Raw, p1Raw];
     }
     return [p1Raw, p2Raw];
@@ -972,7 +999,7 @@ function locationFromBiasWithAbsoluteEndpointOffset({
  * - `absoluteEndpointOffset` (`boolean`): enables endpoint offsets measured in
  *   screen pixels instead of a fixed fractional inset.
  * - `graphBounds` (`[xMin, yMin, xMax, yMax]`): graph bounds used to convert
- *   pixel offsets into graph units.
+ *   pixel offsets into graph units, and to tell which way an axis runs.
  * - `graphDimensions` (`[widthPx, heightPx]`): rendered graph size in pixels,
  *   used with `graphBounds` for pixel-to-graph conversion.
  *
@@ -984,14 +1011,18 @@ function locationFromBiasWithAbsoluteEndpointOffset({
  */
 export function lineLabelLocationValue(
     labelPosition: unknown,
-    ep1: Point,
-    ep2: Point,
+    ep1Raw: Point,
+    ep2Raw: Point,
     options: {
         absoluteEndpointOffset?: boolean;
         graphBounds?: GraphBounds;
         graphDimensions?: GraphDimensions;
     } = {},
 ): number | null {
+    const {
+        points: [ep1, ep2],
+        bounds: graphBounds,
+    } = asOnScreen([ep1Raw, ep2Raw], options.graphBounds);
     const endpointBias = chooseEndpointBiasForLabelPosition(
         labelPosition,
         ep1,
@@ -1007,7 +1038,7 @@ export function lineLabelLocationValue(
             bias: endpointBias,
             ep1,
             ep2,
-            graphBounds: options.graphBounds,
+            graphBounds,
             graphDimensions: options.graphDimensions,
         });
     }
@@ -1045,8 +1076,8 @@ export function lineLabelLocationValue(
  */
 export function getLabelForLine({
     stateValues,
-    ep1,
-    ep2,
+    ep1: ep1Raw,
+    ep2: ep2Raw,
     diagnostics,
     warningPrefix,
     warningPosition,
@@ -1070,6 +1101,10 @@ export function getLabelForLine({
         };
     }
 
+    const {
+        points: [ep1, ep2],
+        bounds: graphBounds,
+    } = asOnScreen([ep1Raw, ep2Raw], stateValues?.graphBounds);
     const labelAttrs = [THEME_AWARE_LABEL_COLOR_ATTR];
     const rawPosition = stateValues?.labelPosition;
     const normalizedPosition = normalizeKey(rawPosition ?? "");
@@ -1084,7 +1119,7 @@ export function getLabelForLine({
         : lineLabelLocationValue(rawPosition, ep1, ep2, {
               absoluteEndpointOffset:
                   stateValues?.lineLabelAbsoluteEndpointOffset === true,
-              graphBounds: stateValues?.graphBounds,
+              graphBounds,
               graphDimensions: stateValues?.graphDimensions,
           });
 
@@ -1111,7 +1146,7 @@ export function getLabelForLine({
             location: alignmentLocation,
             ep1,
             ep2,
-            graphBounds: stateValues?.graphBounds,
+            graphBounds,
             labelText: stateValues?.label,
             labelHasLatex: stateValues?.labelHasLatex,
         });

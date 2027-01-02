@@ -119,6 +119,18 @@ pub(in crate::build) enum Resolved {
     },
 }
 
+/// Whether what an indexed reference names exists, as a collect that
+/// gathers the reference asks (#5039).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(in crate::build) enum Present {
+    /// It doesn't: an index past the end.
+    Never,
+    /// It does, whatever changes.
+    Always,
+    /// While this slot holds 1.
+    When(SlotId),
+}
+
 /// One expanded choice.
 #[derive(Debug, Clone)]
 pub(in crate::build) struct ChoiceInst {
@@ -258,9 +270,35 @@ pub(in crate::build) struct Builder<'c> {
     /// The lists with an entry that names an item a collect gathers
     /// (`gathered_row_givers`).
     pub(in crate::build) rows_waiting: Vec<Instance>,
+    /// Whether the document has a graph, so a list's rows are drawn
+    /// somewhere.
+    pub(in crate::build) graphs: bool,
     /// Bare copies of a collect, given copies of what it gathers once it
     /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
     pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
+    /// The indexed references a collect gathers while a slot holds 1.
+    pub(in crate::build) present: Vec<(SlotId, (ScopeId, NodeId), bool)>,
+    /// Each option's weight its scope decides, by what names it in every
+    /// build, and the weight drawn by (`Structure::weights`).
+    pub(in crate::build) weights: Vec<(SlotId, (ScopeId, NodeId), u32)>,
+    /// The `$ref` children that name a math held as a number, and their
+    /// copies (`RefPlan::names_a_math`).
+    pub(in crate::build) math_refs: HashSet<CompIdx>,
+    /// While [`Builder::present`] walks a reference: whether each entry it
+    /// takes exists, and the live length of the list it takes the first of.
+    pub(in crate::build) entry_watch: Option<Vec<Present>>,
+    pub(in crate::build) watched_live: Option<SlotId>,
+    /// The indexed `$ref` children still to be placed: after the collects,
+    /// or as a collect that gathers one reaches it (`place_indexed`).
+    pub(in crate::build) indexed: HashMap<CompIdx, (RefId, ScopeId)>,
+    /// Those a collect placed.
+    pub(in crate::build) indexed_placed: HashMap<CompIdx, (RefId, ScopeId)>,
+    /// The collects whose expansion has begun, and the point lists expanded.
+    pub(in crate::build) collects_begun: HashSet<CompIdx>,
+    pub(in crate::build) points_expanded: HashSet<CompIdx>,
+    /// Whether the collects are being expanded: an index into one, or into
+    /// a point list, still to be expanded expands it.
+    pub(in crate::build) gathering: bool,
     /// Each curve a collect gathers into a graph, with its original and
     /// the collect: sampled again over that graph once every prop has its
     /// source (`sampled_in_graph`, #4910).
@@ -449,6 +487,12 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
     /// The lists of a live length a collect gathers from.
     pub(in crate::build) lengths: Vec<Length>,
+    /// The indexed references a collect gathers while a slot holds 1:
+    /// that slot, what names each in every build, and whether it was.
+    pub(in crate::build) present: Vec<(SlotId, (ScopeId, NodeId), bool)>,
+    /// Each option's weight its scope decides, by what names it in every
+    /// build, and the weight drawn by (`Structure::weights`).
+    pub(in crate::build) weights: Vec<(SlotId, (ScopeId, NodeId), u32)>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
@@ -657,6 +701,8 @@ impl<'c> Builder<'c> {
             gates,
             stand_ins,
             lengths,
+            present,
+            weights,
             sites,
             missing,
             consts,
@@ -701,6 +747,8 @@ impl<'c> Builder<'c> {
             gates,
             stand_ins,
             lengths,
+            present,
+            weights,
             sites,
             missing,
             consts,
@@ -958,7 +1006,9 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                of_property: Default::default(),
                 holds_input: Default::default(),
+                unscored: Default::default(),
                 hidden_with: Default::default(),
                 hidden_around: Default::default(),
                 pieces: Default::default(),
@@ -994,6 +1044,16 @@ impl<'c> Builder<'c> {
             repeats: Vec::new(),
             gates: Vec::new(),
             lengths: Vec::new(),
+            present: Vec::new(),
+            weights: Vec::new(),
+            math_refs: Default::default(),
+            entry_watch: None,
+            watched_live: None,
+            indexed: HashMap::default(),
+            indexed_placed: HashMap::default(),
+            collects_begun: Default::default(),
+            points_expanded: Default::default(),
+            gathering: false,
             case_scopes: HashMap::default(),
             sites: Vec::new(),
             deferred_sites: Vec::new(),
@@ -1005,6 +1065,7 @@ impl<'c> Builder<'c> {
             collects_done: false,
             waiting: Vec::new(),
             rows_waiting: Vec::new(),
+            graphs: c.plans.hold_a_graph(),
             op_scratch: Vec::new(),
             collect_copies: Vec::new(),
             sampled_copies: Vec::new(),
@@ -1766,6 +1827,9 @@ impl<'c> Builder<'c> {
                         if node == NodeId::NONE {
                             self.components.ref_node.insert(idx, rc.node);
                         }
+                        if self.compiled.plans.refs[plan.index()].names_a_math(self.compiled.dast) {
+                            self.math_refs.insert(idx);
+                        }
                         self.pending.push((idx, plan, scope, rc.has_index));
                         ChildEntry::comp(idx)
                     }
@@ -1817,13 +1881,16 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
-        let collects = std::mem::take(&mut self.collects);
-        for comp in collects {
-            if let Err(e) = self.expand_collect(comp) {
-                self.fail_at_comp(comp);
-                return Err(e);
-            }
+        self.indexed = pending
+            .iter()
+            .filter(|p| p.3)
+            .map(|&(idx, plan, scope, _)| (idx, (plan, scope)))
+            .collect();
+        self.gathering = true;
+        for i in 0..self.collects.len() {
+            self.expand_collect_once(self.collects[i])?;
         }
+        self.gathering = false;
         self.collects_done = true;
         let waiting = std::mem::take(&mut self.waiting);
         for &inst in &waiting {
@@ -1846,18 +1913,17 @@ impl<'c> Builder<'c> {
             self.copy_gathered(copy, collect, scope);
         }
         self.gathered_row_givers();
-        let pointlists = std::mem::take(&mut self.pointlists);
-        for comp in pointlists {
-            if let Err(e) = self.expand_pointlist(comp) {
-                self.fail_at_comp(comp);
-                return Err(e);
-            }
+        for i in 0..self.pointlists.len() {
+            self.expand_pointlist_once(self.pointlists[i])?;
         }
         for (copy, list, scope) in std::mem::take(&mut self.point_copies) {
             let kids = self.children_copied(copy, list, scope);
             self.set_children(copy, &kids);
         }
         for &(idx, plan, scope, _) in pending.iter().filter(|p| p.3) {
+            if self.indexed.remove(&idx).is_none() {
+                continue;
+            }
             if let Err(e) = self.place(idx, plan, scope) {
                 self.fail_at(self.compiled.plans.refs[plan.index()].node);
                 return Err(e);
@@ -2333,7 +2399,7 @@ impl<'c> Builder<'c> {
             match term {
                 IndexTerm::Const(k) => base += k,
                 IndexTerm::Cell(q, neg) => cells.push((self.resolve_one(*q, scope).ok()?, *neg)),
-                IndexTerm::Iter(_) => return None,
+                IndexTerm::Iter(_) | IndexTerm::Holding(_) => return None,
             }
         }
         Some((base, cells))
@@ -2752,6 +2818,28 @@ impl<'c> Builder<'c> {
                         self.set_source(s, BuiltSource::Alias(from));
                     }
                 }
+                // Where it is drawn, a value written directly in a graph:
+                // the graph keeps it (graph.anchor, #2934), as the compile
+                // graph has it.
+                let node = self.compiled.plans.refs[plan.index()].node;
+                let parent = self.components.parent[idx.index()];
+                if let (Some(x), Some(y)) = (
+                    component_type.prop_index("anchorX"),
+                    component_type.prop_index("anchorY"),
+                ) && parent != CompIdx::NONE
+                    && !self.comp_instance[parent.index()].is_none()
+                {
+                    let inst = self.instances[self.comp_instance[parent.index()].index()];
+                    let tpl = &self.compiled.plans.templates[inst.template.index()];
+                    if let Some((list, k)) = tpl.value_anchor(inst.elem, node) {
+                        let (list, k) = (self.slot(parent, list), self.const_slot(k as f64));
+                        let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
+                        let sx = self.slot(idx, x);
+                        self.set_source(sx, source);
+                        let sy = self.slot(idx, y);
+                        self.set_source(sy, BuiltSource::VecOut(sx, 1));
+                    }
+                }
             }
             (target, None) => {
                 // What a select picks, shown by a bare reference to the
@@ -2847,6 +2935,7 @@ impl<'c> Builder<'c> {
                 }
                 // A copy of a list has rows of its own over its entries.
                 self.rows_of(idx, &[], &[]);
+                self.rows_placed_as(idx, referent);
                 if component_type.holds_list_points()
                     && self.components.child_count[idx.index()] == 0
                 {
@@ -2895,7 +2984,7 @@ impl<'c> Builder<'c> {
     /// `fixed` or `fixLocation` holds it by a constant (INHERITANCE-1.6,
     /// #5802). One that a value sets as the document runs is not followed:
     /// the copy is its source's then.
-    fn held_where_placed(&mut self, idx: CompIdx) {
+    pub(super) fn held_where_placed(&mut self, idx: CompIdx) {
         let ty = self.components.component_type[idx.index()];
         for k in 0..crate::components::DISABLED {
             let Some(pi) = ty
@@ -2909,12 +2998,14 @@ impl<'c> Builder<'c> {
             let mut set = false;
             while at != CompIdx::NONE {
                 let up = self.components.component_type[at.index()];
-                if let Some(ci) = up.hold_prop(k) {
-                    set = self.plan_of(at).and_then(|plan| plan.props.get(ci)).is_some_and(
-                        |source| {
-                            matches!(source, Source::Leaf(Leaf::Const(v)) if *v != 0.0 && !v.is_nan())
-                        },
-                    );
+                // One a reference made has no plan: it is held where it sits
+                // too.
+                let planned = up
+                    .hold_prop(k)
+                    .and_then(|ci| self.plan_of(at)?.props.get(ci));
+                if let Some(source) = planned {
+                    set =
+                        matches!(source, Source::Leaf(Leaf::Const(v)) if *v != 0.0 && !v.is_nan());
                     break;
                 }
                 at = self.components.parent[at.index()];
@@ -3148,6 +3239,9 @@ impl<'c> Builder<'c> {
         let component_type = self.components.component_type[referent.index()];
         self.components.component_type[idx.index()] = component_type;
         self.components.referent[idx.index()] = referent;
+        if self.math_refs.contains(&referent) {
+            self.math_refs.insert(idx);
+        }
         let n = self.slots().n_public(referent);
         self.n_public[idx.index()] = self.n_public[referent.index()];
         if let Some(own) = self.components.shape(referent).own {
@@ -3314,6 +3408,127 @@ impl<'c> Builder<'c> {
         originals.into_iter().map(copy).collect()
     }
 
+    /// [`Self::expand_collect`], unless it has begun: in its turn, or
+    /// before it, where another gathers through one of its items.
+    pub(in crate::build) fn expand_collect_once(&mut self, comp: CompIdx) -> Result<()> {
+        if !self.collects_begun.insert(comp) {
+            return Ok(());
+        }
+        self.expand_collect(comp)
+            .inspect_err(|_| self.fail_at_comp(comp))
+    }
+
+    /// [`Self::expand_pointlist`], unless it is expanded: in its turn, or
+    /// before it, where a collect gathers one of its points.
+    pub(in crate::build) fn expand_pointlist_once(&mut self, comp: CompIdx) -> Result<()> {
+        if !self.points_expanded.insert(comp) {
+            return Ok(());
+        }
+        self.expand_pointlist(comp)
+            .inspect_err(|_| self.fail_at_comp(comp))
+    }
+
+    /// Place component `c`, which a collect reached, where it is an
+    /// indexed `$ref` child still to be placed, after what it names holds;
+    /// its reference and scope, for one that is indexed
+    /// (`Stamp::place_indexed`).
+    fn place_indexed(&mut self, c: CompIdx) -> Result<Option<(RefId, ScopeId)>> {
+        if let Some((plan, scope)) = self.indexed.remove(&c) {
+            if self.waits_for_collects(plan, scope) {
+                self.indexed.insert(c, (plan, scope));
+                return Ok(None);
+            }
+            let placed = match self.resolve(plan, scope) {
+                Ok((target, _)) => self
+                    .place_held(&target)
+                    .and_then(|()| self.place(c, plan, scope)),
+                Err(e) => Err(e),
+            };
+            if let Err(e) = placed {
+                self.fail_at(self.compiled.plans.refs[plan.index()].node);
+                return Err(e);
+            }
+            self.indexed_placed.insert(c, (plan, scope));
+        }
+        Ok(self.indexed_placed.get(&c).copied())
+    }
+
+    /// Place the indexed `$ref` children under what a walk arrived at.
+    fn place_held(&mut self, target: &Resolved) -> Result<()> {
+        let mut todo = match target {
+            Resolved::Missing => return Ok(()),
+            Resolved::Comp(c) => vec![*c],
+            Resolved::Iter(repeat, s) => self.iteration_components(*repeat, *s),
+            Resolved::Chosen { items, .. } => {
+                return items.iter().try_for_each(|item| self.place_held(item));
+            }
+        };
+        while let Some(c) = todo.pop() {
+            if c == CompIdx::NONE {
+                continue;
+            }
+            self.place_indexed(c)?;
+            todo.extend(self.child_comps(c));
+        }
+        Ok(())
+    }
+
+    /// The type a collect takes `c` for: its own, but a math for a
+    /// reference to one that is held as a number or as a point, and for an
+    /// entry of a reference to a list of them.
+    pub(in crate::build) fn collected_as(&self, c: CompIdx) -> ComponentType {
+        let ty = self.components.component_type[c.index()];
+        let list = self.components.parent[c.index()];
+        if (ty == Role::Value.ty() || ty.coords_positions().is_some())
+            && (self.math_refs.contains(&c) || self.math_refs.contains(&list))
+        {
+            return Role::MathValue.ty();
+        }
+        ty
+    }
+
+    /// `e` where it is of `component_type`, else its descendants that are
+    /// ([`Self::collect_descendants`]). An indexed reference (`$l[$i]`) is
+    /// placed first, and gathered while what it names exists (#5039).
+    pub(in crate::build) fn descend(
+        &mut self,
+        e: CompIdx,
+        component_type: ComponentType,
+        out: &mut Vec<CompIdx>,
+    ) -> Result<()> {
+        let indexed = self.place_indexed(e)?;
+        let before = out.len();
+        let ty = self.collected_as(e);
+        if ty.gathered_by(component_type) {
+            out.push(e);
+        } else if ty.collected_through() {
+            self.collect_descendants(e, component_type, out)?;
+            if out.len() > before {
+                self.gather_in_case(e, before, out);
+            }
+        }
+        if out.len() > before
+            && let Some((plan, scope)) = indexed
+        {
+            let open = match self.present(plan, scope)? {
+                Present::Never => false,
+                Present::Always => true,
+                Present::When(slot) => {
+                    let key = (scope, self.compiled.plans.refs[plan.index()].node);
+                    let open = self.counts.get(key.0, key.1) != 0;
+                    if !self.present.iter().any(|p| p.1 == key) {
+                        self.present.push((slot, key, open));
+                    }
+                    open
+                }
+            };
+            if !open {
+                out.truncate(before);
+            }
+        }
+        Ok(())
+    }
+
     /// Descendants of `c` of `component_type`, in document order, not
     /// recursing into a match, nor into a case that is not shown (#3848),
     /// each case that holds one kept in `gates`; and of a list whose length
@@ -3323,21 +3538,16 @@ impl<'c> Builder<'c> {
         c: CompIdx,
         component_type: ComponentType,
         out: &mut Vec<CompIdx>,
-    ) {
+    ) -> Result<()> {
         let first = out.len();
         let live = self.live_length_key(c);
         let paragraphs = self.writes_paragraphs(c, component_type);
         for e in self.child_comps(c) {
-            let ty = self.components.component_type[e.index()];
-            if paragraphs || ty.gathered_by(component_type) {
+            if paragraphs {
                 out.push(e);
-            } else if ty.collected_through() {
-                let before = out.len();
-                self.collect_descendants(e, component_type, out);
-                if out.len() > before {
-                    self.gather_in_case(e, before, out);
-                }
+                continue;
             }
+            self.descend(e, component_type, out)?;
         }
         // Its rows are its entries, a place for each it might have.
         if let Some(key) = live
@@ -3356,6 +3566,7 @@ impl<'c> Builder<'c> {
             }
             out.truncate(first + gathered as usize);
         }
+        Ok(())
     }
 
     /// Keeps what was gathered in `case` from `before` on only while the
@@ -3683,6 +3894,18 @@ impl<'c> Builder<'c> {
             .flatten()
     }
 
+    /// Whether component `c` is written as an extend or a copy of a
+    /// property (`extend="$n.value"`).
+    pub(in crate::build) fn extends_a_property(&self, c: CompIdx) -> bool {
+        let instance = (self.comp_instance.get(c.index()).copied())
+            .filter(|&i| i != InstanceId::NONE)
+            .and_then(|i| self.instances.get(i.index()));
+        instance.is_some_and(|inst| {
+            let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+            (row.extend).is_some_and(|p| self.compiled.plans.refs[p.index()].prop.is_some())
+        })
+    }
+
     /// Sources for every prop of one instantiated element.
     pub(in crate::build) fn instance_sources(&mut self, inst: Instance) -> Result<()> {
         let comp = inst.comp;
@@ -3700,6 +3923,9 @@ impl<'c> Builder<'c> {
         // What a renderer reads through the reference (ADR 0024).
         if let Some(referent) = extend {
             self.components.referent[comp.index()] = referent;
+        }
+        if self.extends_a_property(comp) {
+            self.components.of_property.insert(comp);
         }
         // The owner of the prop it copies, whose display settings fill in
         // its own (ADR 0107).

@@ -32,11 +32,12 @@ pub(super) struct HoldAttr {
 
 /// Every attribute that holds an element. A new one is a row here.
 pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
-    // An element whose value is held: no request changes it.
+    // An element whose value is held: no request changes it. What an answer
+    // records of a response is none's to hold: a submission writes it.
     HoldAttr {
         name: "fixed",
         inherited: true,
-        holds: every_type,
+        holds: all_but_responses,
         prop: Some(0),
     },
     // A located type's location is held (ADR 0022); in this core every
@@ -67,8 +68,8 @@ pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
     },
 ];
 
-fn every_type(_: ComponentType) -> bool {
-    true
+fn all_but_responses(ty: ComponentType) -> bool {
+    !ty.plays(crate::components::Role::Response)
 }
 
 /// Whether flag `k` of [`HOLD_PROPS`] is set by default on the entries of
@@ -99,7 +100,7 @@ fn is_constant(source: &Source, v: f64) -> bool {
 }
 
 /// Whether `source` is absent: nothing planned it yet.
-fn is_absent(source: &Source) -> bool {
+pub(super) fn is_absent(source: &Source) -> bool {
     matches!(source, Source::Leaf(Leaf::Const(v)) if v.to_bits() == NO_VALUE.to_bits())
 }
 
@@ -262,6 +263,35 @@ impl<'a> Planning<'a> {
         self.planned.echoes.get(&(row.node, op)).copied()
     }
 
+    /// Adds to `spares`, what `fixLocation` spares of element `e`, the
+    /// ports past the table its props that are no location are made of
+    /// (a cobweb's `numPoints` read from an input), so a change of one
+    /// reaches what it reads (INHERITANCE-1.2, #5562).
+    fn spare_what_it_reads(&self, t: TemplateId, e: ElemId, spares: &mut Vec<u16>) {
+        let defs = self.rd.own_row(t, e).component_type.prop_defs();
+        let props = &self.tables[t.index()].plans[e.index()].props;
+        let mut next: Vec<usize> = (defs.iter().enumerate())
+            .filter(|(_, d)| d.no_location)
+            .map(|(pi, _)| pi)
+            .collect();
+        while let Some(pi) = next.pop() {
+            let args = match props.get(pi) {
+                Some(Source::Flow(Flow::Alias(arg))) => std::slice::from_ref(arg),
+                Some(Source::Flow(Flow::Op(_, args))) => args,
+                _ => continue,
+            };
+            for arg in args {
+                if let Arg::Own(port) = arg
+                    && port.index() >= defs.len()
+                    && !spares.contains(&(port.index() as u16))
+                {
+                    spares.push(port.index() as u16);
+                    next.push(port.index());
+                }
+            }
+        }
+    }
+
     /// [`Self::plan_hold`]; `again` keeps each flag already planned.
     pub(super) fn plan_holds(&mut self, t: TemplateId, e: ElemId, again: bool) -> Result<Hold> {
         let component_type = self.rd.own_row(t, e).component_type;
@@ -334,6 +364,9 @@ impl<'a> Planning<'a> {
                         && let Some(port) = self.echoed_position(t, e)
                     {
                         spares.push(crate::compile::ir::HOLDS_PAST_TABLE | port.index() as u16);
+                    }
+                    if k == 1 {
+                        self.spare_what_it_reads(t, e, &mut spares);
                     }
                     by.push(HoldBy { flag, spares });
                 }
@@ -858,10 +891,7 @@ impl<'a> Planning<'a> {
             if writes || row.cloned || row.copy.unlinked() || depth >= 16 {
                 return Ok(None);
             }
-            return Ok(match self.written_flag_at(rt, q, name, depth + 1)? {
-                Some(Some(flag)) => Some(Some(flag)),
-                _ => None,
-            });
+            return self.written_flag_at(rt, q, name, depth + 1);
         }
         let Some(attr) = self.rd.dast.attr(row.node, name) else {
             return Ok(Some(None));
@@ -1772,12 +1802,15 @@ impl<'a> Planning<'a> {
         };
         let row = self.rd.referent_row(t, e);
         // One a reference names, a write may change (ATTRIBUTES-2.4). A
-        // `disabled` its container gives is not its own to give a copy.
+        // `disabled` its container gives is not its own to give a copy, until
+        // a change makes it so: where the container writes `false`, its
+        // value is its own throughout, since both start at false (#5548).
         let its_own = || {
             k != DISABLED
                 || (row.node != NodeId::NONE && self.rd.dast.attr(row.node, name).is_some())
-                || (self.rd.nearest_attr(t, e, name, true).is_none()
-                    && self.named_giver(t, e, k).is_none())
+                || (self.named_giver(t, e, k).is_none()
+                    && (self.rd.nearest_attr(t, e, name, true))
+                        .is_none_or(|giver| literal(giver) == Some(0.0)))
         };
         if !as_written && self.is_among(t, e, &self.flag_holders[k]) && its_own() {
             return None;
@@ -2125,6 +2158,7 @@ fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
         // (INHERITANCE-1.2, #2983).
         .filter(|(_, d)| {
             matches!(d.from, PropFrom::Hold | PropFrom::Style)
+                || d.no_location
                 || component_type.holds_a_boolean(d.name)
         })
         .map(|(i, _)| i as u16)

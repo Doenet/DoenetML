@@ -22,6 +22,7 @@
 //! refused, never left blank.
 
 use super::Planning;
+use super::condition::{OnOff, as_subset};
 use crate::compile::ir::MathRead;
 use crate::compile::*;
 use crate::components::prop::{
@@ -29,6 +30,7 @@ use crate::components::prop::{
     when,
 };
 use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
+use crate::order::Gather as _;
 
 /// The text of the response at `one`, of kind `kind`, to `digits`.
 fn shown_to_digits(
@@ -128,7 +130,7 @@ impl<'a> Planning<'a> {
         wiring: &mut ElemWiring,
         t: TemplateId,
         (p, r): (RefId, ElemId),
-        ever: Port,
+        (ever, hand): (Port, bool),
     ) -> Port {
         // A list held entry by entry: its entries joined.
         let listed = self.rd.entry_response(t, r).is_some();
@@ -154,9 +156,9 @@ impl<'a> Planning<'a> {
                 wiring.hidden(Source::computed_k(OpSpec::NanTo, some, 0.0))
             }
             Some(ValueKind::Math | ValueKind::Point) => {
-                response_entered(wiring, r, (None, false), ever)
+                response_entered(wiring, r, (None, false), (ever, hand))
             }
-            Some(ValueKind::List) => response_entered(wiring, r, (None, true), ever),
+            Some(ValueKind::List) => response_entered(wiring, r, (None, true), (ever, hand)),
             Some(ValueKind::Boolean) | None => ever,
         }
     }
@@ -437,7 +439,7 @@ impl<'a> Planning<'a> {
         let text_answer = self.rd.answer_is_text(t, e, el)?;
         for (code, message, args) in self.rd.answer_type_diagnostics(t, e, el) {
             self.ar
-                .warn_at_attr_with(el, "type", code, &message, args.into_iter().collect());
+                .warn_at_attr_with(el, "type", code, &message, args.into_iter().gathered());
             // A type that names no type is an error at it, and the input or
             // content decides (DIAGNOSTICS-2.8, #5234).
             if code == "doenet-w0078"
@@ -702,28 +704,10 @@ impl<'a> Planning<'a> {
         }
         // A `<when>` that is all of an answer's content, with no award, is
         // its condition, as an award's is (answer.when-condition, #3667).
-        let lone_when = if awards.is_empty() {
-            let kept: Vec<NodeId> = text_nodes
-                .iter()
-                .copied()
-                .filter(|&n| !self.rd.is_blank(n))
-                .collect();
-            // Written there, or shown by a composite there (#3667).
-            let whens: Vec<(ElemId, NodeId)> = self
-                .rd
-                .elem_children(t, e)
-                .into_iter()
-                .filter(|&k| self.rd.owned_row(t, e, k).component_type.plays(Role::When))
-                .map(|k| (k, self.rd.owned_row(t, e, k).written()))
-                .collect();
-            match (&kept[..], &whens[..]) {
-                ([], [one]) => Some(*one),
-                ([w_el], [one]) if one.1 == *w_el => Some(*one),
-                _ => None,
-            }
-        } else {
-            None
-        };
+        let lone_when = self
+            .rd
+            .lone_when(t, e, &text_nodes)
+            .filter(|_| awards.is_empty());
         let text_nodes = if lone_when.is_some() {
             Vec::new()
         } else {
@@ -749,16 +733,22 @@ impl<'a> Planning<'a> {
         // is one holding an input and nothing to check, which records what
         // is typed and earns nothing, as the current core draws it (#2928).
         let nothing = text_nodes.is_empty() && awards.is_empty() && lone_when.is_none();
+        // An input elsewhere naming it with `forAnswer` is its input
+        // (ANSWERS-1.2). So is a `<parsons>`, there or in it, though of no
+        // response kind: it records the order it is left in (#5244).
+        let other_input = !self.rd.for_answer(t, e).is_empty()
+            || self.rd.has_for_answer_recorder(t, e)
+            || self.rd.elem_children(t, e).into_iter().any(|k| {
+                crate::compile::read::records_on_submit(self.rd.own_row(t, k).component_type)
+            });
         if nothing
             && inputs.is_empty()
             && !boxed_awards
             && !own_ignored
             && !self.rd.hand_graded(el)?
+            && !other_input
         {
-            return Err(Error::UnsupportedFor {
-                reason: "nothingToCheck",
-                message: "an <answer> with nothing to check".into(),
-            });
+            return Err(self.nothing_to_check(el, "an <answer> with nothing to check"));
         }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
@@ -772,6 +762,8 @@ impl<'a> Planning<'a> {
                 "an <award> with both a <when> and content".into(),
             ));
         }
+        let plain = self.one_plain_input(t, e, &inputs);
+        let full = self.awards_giving_all(t, el, &forms, plain);
         let mut never = Vec::new();
         if several {
             for form in forms.iter().filter(|f| f.when.is_none()) {
@@ -818,7 +810,7 @@ impl<'a> Planning<'a> {
             }
         } else {
             never = self.warn_award_type_mix(t, e, el, scope, &inputs, &forms);
-            self.warn_list_with_one_value(t, e, el, scope, &inputs, &forms, &text_nodes);
+            self.warn_list_with_one_value((t, e, el), scope, &inputs, &forms, &text_nodes, &full);
         }
         // Content beside an input written elsewhere with `forAnswer` is
         // compared with an input of the answer's own, not that one,
@@ -841,8 +833,9 @@ impl<'a> Planning<'a> {
         }
         // One whose every condition is boxed for reading the answer has no
         // input either: outlining makes it none (`conditions_alone`).
+        // Nor has one whose input is another.
         let nothing_beside_input = nothing
-            && (!boxed_awards
+            && (!(boxed_awards || other_input)
                 || !inputs.is_empty()
                 || (self.rd.elem_children(t, e).into_iter()).any(|k| {
                     let row = self.rd.owned_row(t, e, k);
@@ -945,6 +938,8 @@ impl<'a> Planning<'a> {
             // Set from the first referenced input below.
             (false, None, _) => Source::absent(),
         };
+        // The variable of the subset of the reals it is compared with.
+        let mut subset = None;
         let correct = if text_nodes.is_empty() {
             Source::absent()
         } else if let Some((k, branches)) = self.lone_conditional(t, e, &text_nodes) {
@@ -979,6 +974,7 @@ impl<'a> Planning<'a> {
             // DIAGNOSTICS-2.2).
             self.warn_dangling(el, &text_nodes);
             let id = self.answer_math(t, scope, &[el], &text_nodes)?;
+            subset = self.math_subset_variable(t, id);
             Source::sym_expr(id, Post::None)
         };
         let mut submitted = Source::Leaf(Leaf::given_math(None));
@@ -988,18 +984,21 @@ impl<'a> Planning<'a> {
             self.plan_written_responses(t, e, &mut responses);
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
-            let mut compare = self.compare_attrs(&[el])?;
             let scope = self.rd.own_row(t, e).name_scope;
-            compare = self.with_operands(t, scope, compare, &mut wiring)?;
-            compare.unordered |= !compare.ordered && self.content_unordered(t, e, &text_nodes);
-            let sets = self.content_is_set(&text_nodes);
-            self.warn_exact_unneeded(&compare, sets);
-            let eq = compare.content_equals();
-            let compared = compare.content_operands(
-                &mut wiring,
-                [Arg::Own(ports.submitted), Arg::Own(ports.correct)],
-            );
+            let compare = self.compare_attrs(t, scope, &[el])?;
+            let compare = self.with_operands(t, scope, compare, &mut wiring)?;
             let one_input = made_input || inputs.len() == 1;
+            // A subset of the reals is compared as the set it is (#5542).
+            let (given, right) = match subset {
+                Some(v) => (
+                    as_subset(&mut wiring, Arg::Own(ports.submitted), v),
+                    as_subset(&mut wiring, Arg::Own(ports.correct), v),
+                ),
+                None => (ports.submitted, ports.correct),
+            };
+            let sides = [Arg::Own(given), Arg::Own(right)];
+            let compared =
+                self.content_compared((t, scope, e), &text_nodes, compare, &mut wiring, sides)?;
             let props = self.answer_props(
                 t,
                 e,
@@ -1012,7 +1011,7 @@ impl<'a> Planning<'a> {
                     credit: if nothing {
                         Source::constant(0.0)
                     } else {
-                        Source::op(OpSpec::Sym(eq), compared)
+                        compared
                     },
                     weight,
                     kind: Kind::Math { list: own_list },
@@ -1042,29 +1041,37 @@ impl<'a> Planning<'a> {
                 (never.contains(&form.e), several),
                 &mut responses,
                 (&awards, j, credited),
+                &full,
             )?);
         }
         // The inputs written in it its awards read none of, a response
         // each too, after those (ANSWERS-1.2).
         let read = responses.len();
         self.plan_written_responses(t, e, &mut responses);
+        let apart = self.rd.color_inputs_separately(el)?;
+        // Its one input, a fraction input made a response to hold its boxes'
+        // credits, is its response all the same (#5821).
+        let read = match responses[..] {
+            [(_, r)] if apart && read == 0 && self.digits_kind(t, r) == Some(ValueKind::Math) => 1,
+            _ => read,
+        };
         self.plan_iteration_responses(t, e);
         // The values it records (ADR 0098), after its inputs.
         let records_values = !self.rd.value_responses_of(t, e).is_empty();
         self.plan_considered(t, e, &considered, &responses)?;
-        if self.rd.color_inputs_separately(el)? {
-            self.plan_input_credits(t, e, &awards, &reads, &responses, credited)?;
+        if apart {
+            self.plan_input_credits(t, (e, el), &awards, &reads, &responses, credited)?;
         }
         let best = match lone_when {
             Some((w, w_el)) => {
-                let compare = self.compare_attrs(&[w_el, el])?;
+                let compare = self.compare_attrs(t, w, &[w_el, el])?;
                 self.plan_when(t, w, w_el, compare)?;
                 wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met)))
             }
             None => credited_awards(&mut wiring, &awards, credited),
         };
         let despite_blank = if lone_when.is_none() {
-            self.credit_despite_blank(&mut wiring, t, e, el, &awards, credited)
+            self.credit_despite_blank(&mut wiring, t, e, el, &awards, credited)?
         } else {
             None
         };
@@ -1182,7 +1189,7 @@ impl<'a> Planning<'a> {
     /// nothing on one side (`cells-missing-operand`), as a math's text
     /// is (#3509, #3700).
     fn warn_dangling(&mut self, at: NodeId, nodes: &[NodeId]) {
-        use crate::compile::ir::expr::{Token, dangling_operator, missing_operand, tokenize};
+        use crate::compile::ir::expr::{Token, dangling_operator, tokenize};
         let d = self.rd.dast;
         let mut toks = Vec::new();
         let mut text = String::new();
@@ -1202,13 +1209,19 @@ impl<'a> Planning<'a> {
             }
         }
         if dangling_operator(&toks) {
-            self.ar.warn_with(
-                at,
-                crate::compile::ir::expr::MISSING_OPERAND,
-                &missing_operand(&text),
-                [("text", text.trim().to_string())].into(),
-            );
+            self.warn_of_blank(at, &text);
         }
+    }
+
+    /// The warning at `at` that math `text` has an operator with nothing on
+    /// one side.
+    fn warn_of_blank(&mut self, at: NodeId, text: &str) {
+        self.ar.warn_with(
+            at,
+            crate::compile::ir::expr::MISSING_OPERAND,
+            &crate::compile::ir::expr::missing_operand(text),
+            [("text", text.trim().to_string())].into(),
+        );
     }
 
     /// The first reference in award `award` (written in answer `answer`)
@@ -1685,12 +1698,15 @@ impl<'a> Planning<'a> {
         // last submitted is not blank: a math, an expression; a text, one
         // not all white space; anything else, a submit (ADR 0098).
         let hand = self.rd.hand_graded(el)?;
+        if let Some(error) = self.hand_graded_by_reference(el) {
+            self.ar.error_at(el, &error);
+        }
         // Its responses, read from it, show the digits it asks (#2991):
         // read where the document shows them (`Document::display_settings`).
         self.rd.dast.attr(el, "displayDigitsForResponses");
         let credit = if hand { Source::constant(0.0) } else { credit };
         let responded = match kind {
-            Kind::Math { list } => math_entered(wiring, ports.submitted, list),
+            Kind::Math { list } => math_entered(wiring, ports.submitted, (list, hand)),
             Kind::Text => {
                 let empty = self.ar.intern_literal(d, "");
                 let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
@@ -1719,22 +1735,43 @@ impl<'a> Planning<'a> {
         let responded_port = wiring.hidden(responded);
         // With `matchBlanks`, nothing entered may match (ANSWERS-1.9): no
         // guard.
-        let match_blanks =
-            self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
+        let scope = self.rd.own_row(t, e).name_scope;
+        let (match_blanks, despite_if) = match self.on_off(t, scope, &[el], "matchBlanks")? {
+            OnOff::Is(on) => (on, None),
+            OnOff::Live(live) => (
+                false,
+                match despite_blank {
+                    None => Some(self.live_port(t, scope, live, wiring)?),
+                    Some(_) => None,
+                },
+            ),
+        };
         // Its responses in a repeat's iterations, and the values it
         // records, which may be blank too.
         let below = self.rd.iteration_responses_of(t, e).next().is_some();
         let values = self.rd.value_responses_of(t, e);
-        let guarded = !hand
-            && (!match_blanks || despite_blank.is_some())
-            && (own || below || !entered_by.is_empty() || !values.is_empty());
-        let entered_below = if guarded && below {
+        let entered_by = if hand {
+            // Whatever its form reads of them: any completes it.
+            let kinds = self.response_kinds.iter().filter(|k| k.0 == t);
+            kinds
+                .map(|k| k.1)
+                .filter(|&r| {
+                    (self.rd.enclosing_row(t, r)).is_some_and(|(at, of, _)| (at, of) == (t, e))
+                })
+                .collect()
+        } else {
+            entered_by
+        };
+        let any = own || below || !entered_by.is_empty() || !values.is_empty();
+        let guarded = !hand && any && (!match_blanks || despite_blank.is_some());
+        // A hand-graded one is complete once any of them is (ADR 0098).
+        let entered_below = if (guarded || hand) && below {
             Source::given(0.0)
         } else {
             Source::absent()
         };
-        let (credit, entered) = if !guarded {
-            (credit, Source::constant(1.0))
+        let entered = if !guarded && !(hand && any) {
+            None
         } else {
             let mut entered = own.then_some(responded_port);
             if below {
@@ -1760,7 +1797,7 @@ impl<'a> Planning<'a> {
                         wiring,
                         r,
                         (kind, self.list_responses.contains(&(t, r))),
-                        ever,
+                        (ever, hand),
                     ),
                 };
                 entered = Some(match entered {
@@ -1769,26 +1806,40 @@ impl<'a> Planning<'a> {
                 });
             }
             for &(p, r) in values {
-                let one = self.value_entered(wiring, t, (p, r), ever);
+                let one = self.value_entered(wiring, t, (p, r), (ever, hand));
                 entered = Some(match entered {
                     None => one,
                     Some(b) => wiring.hidden(Source::computed(OpSpec::Max, vec![b, one])),
                 });
             }
-            let credit = wiring.hidden(credit);
-            let earned = Source::computed(OpSpec::Mul, vec![credit, ports.entered]);
-            (
-                match despite_blank {
+            entered
+        };
+        let responded = Source::own(match entered {
+            Some(entered) if hand => entered,
+            _ => responded_port,
+        });
+        let (credit, entered) = match entered.filter(|_| guarded) {
+            None => (credit, Source::constant(1.0)),
+            Some(entered) => {
+                let credit = wiring.hidden(credit);
+                // Or while a value its `matchBlanks` reads is true.
+                let counts = match despite_if {
+                    None => ports.entered,
+                    Some(on) => {
+                        wiring.hidden(Source::computed(OpSpec::Max, vec![ports.entered, on]))
+                    }
+                };
+                let earned = Source::computed(OpSpec::Mul, vec![credit, counts]);
+                let credit = match despite_blank {
                     None => earned,
                     Some(kept) => {
                         let earned = wiring.hidden(earned);
                         Source::computed(OpSpec::Max, vec![earned, kept])
                     }
-                },
-                Source::own(entered.expect("a guard")),
-            )
+                };
+                (credit, Source::own(entered))
+            }
         };
-        let responded = Source::own(responded_port);
         // No credit before the first submission (ANSWERS-1.9, #3009): a
         // credit is a record of a submission.
         let raw = wiring.hidden(credit);
@@ -1852,6 +1903,7 @@ impl<'a> Planning<'a> {
             hand,
             (ports.showCorrectness, ports.colorCorrectnessWritten),
         );
+        let submit_label = self.submit_label(t, e, hand, Some(wiring));
         Ok(answer::Props {
             response,
             correct,
@@ -1908,7 +1960,7 @@ impl<'a> Planning<'a> {
                 OpSpec::Mul,
                 vec![ports.responseHasBeenSubmitted, ports.numResponses],
             ),
-            submitLabel: self.submit_label(t, e, hand),
+            submitLabel: submit_label,
             numResponses: num_responses,
             currentResponses: listed.0,
             submittedResponses: listed.1,
@@ -2288,32 +2340,24 @@ impl<'a> Planning<'a> {
     /// A list of maths, the answer's content or an award's, compared with
     /// the answer's one `<mathInput>`, which takes one value and refuses a
     /// list entered (LISTS-1.7, ANSWERS-1.8): `doenet-w0221` at the content.
-    #[allow(clippy::too_many_arguments)]
+    /// With `matchPartial` it can earn a part: a warning, or an info where
+    /// another award, one of `full`, can give all; and of one item it works.
     fn warn_list_with_one_value(
         &mut self,
-        t: TemplateId,
-        e: ElemId,
-        el: NodeId,
+        (t, e, el): (TemplateId, ElemId, NodeId),
         scope: ElemId,
         inputs: &[ElemId],
         forms: &[crate::compile::read::AwardForm],
         text_nodes: &[NodeId],
+        full: &[ElemId],
     ) {
         let d = self.rd.dast;
-        let [input] = inputs else {
-            return;
-        };
-        let node = self.rd.owned_row(t, e, *input).written();
-        if node == NodeId::NONE
-            || d.str(node) != "mathInput"
-            || d.attr(node, "list")
-                .is_some_and(|_| self.rd.attr_on(node, "list"))
-        {
+        if !self.one_plain_input(t, e, inputs) {
             return;
         }
-        let mut at: Vec<(NodeId, Vec<NodeId>, bool)> = Vec::new();
+        let mut at: Vec<(Vec<NodeId>, Vec<NodeId>, bool)> = Vec::new();
         if !text_nodes.is_empty() {
-            at.push((el, text_nodes.to_vec(), true));
+            at.push((vec![el], text_nodes.to_vec(), false));
         }
         // A `<math>` child is one math, a list written in it an error at
         // it (`doenet-e0098`), no list (#3668).
@@ -2321,10 +2365,20 @@ impl<'a> Planning<'a> {
             .iter()
             .filter(|f| f.when.is_none() && f.content_el == f.el)
         {
-            at.push((form.el, form.nodes.clone(), false));
+            let mut els = form.attr_els();
+            els.push(el);
+            let beside = full.iter().any(|&other| other != form.e);
+            at.push((els, form.nodes.clone(), beside));
         }
-        for (n, nodes, own) in at {
+        for (els, nodes, beside) in at {
             if !self.content_is_list(t, scope, &nodes) || !self.list_of_maths(&nodes) {
+                continue;
+            }
+            let (n, own) = (els[0], els[0] == el);
+            let partial = (els.iter())
+                .find(|&&n| d.attr(n, "matchPartial").is_some())
+                .is_some_and(|&n| self.rd.attr_on(n, "matchPartial"));
+            if self.say_plain_input_against(t, scope, n, &nodes, partial, beside) {
                 continue;
             }
             let message = if own {
@@ -2335,6 +2389,19 @@ impl<'a> Planning<'a> {
             let args = Vec::from([("ownContent", own.to_string())]);
             self.ar.warn_with(n, "doenet-w0221", message, args);
         }
+    }
+
+    /// Whether the inputs of answer `e` are one `<mathInput>` that takes
+    /// one value.
+    fn one_plain_input(&self, t: TemplateId, e: ElemId, inputs: &[ElemId]) -> bool {
+        let d = self.rd.dast;
+        let &[input] = inputs else {
+            return false;
+        };
+        let node = self.rd.owned_row(t, e, input).written();
+        node != NodeId::NONE
+            && d.str(node) == "mathInput"
+            && !(d.attr(node, "list")).is_some_and(|_| self.rd.attr_on(node, "list"))
     }
 
     /// Whether list content `nodes` holds maths (or numbers): not a
@@ -2352,18 +2419,36 @@ impl<'a> Planning<'a> {
             })
     }
 
-    /// A `<list>` of texts in an award of a math answer (written in a group
-    /// or a select there) can never earn credit: `doenet-w0205` at the
-    /// list, as at one written alone (#3668).
-    fn warn_text_list(&mut self, list: NodeId) {
-        let message = "This `<list>` is compared with the answer's `<mathInput>`, which gives a `math`, so it can never earn credit. Write it as a `math`, or use an input of its type.";
-        let args = Vec::from([
-            ("isReference", "false".to_string()),
-            ("contentType", "list".to_string()),
-            ("input", "mathInput".to_string()),
-            ("inputType", "math".to_string()),
-        ]);
-        self.ar.warn_with(list, "doenet-w0205", message, args);
+    /// A collection `n` of texts or booleans (`kind`) in an award of a math
+    /// answer can never earn credit: `doenet-w0205` at it, as at one text
+    /// written alone or named (#3668, #3311).
+    fn warn_no_math(&mut self, n: NodeId, kind: &str) {
+        let d = self.rd.dast;
+        let ends = "compared with the answer's `<mathInput>`, which gives a `math`, so it can never earn credit.";
+        let (message, mut args) = if d.is_macro(n) {
+            let reference = format!("${}", d.macro_display(n));
+            (
+                format!(
+                    "`{reference}` gives a `{kind}`, which is {ends} Compare a `math`, or use an input that gives a `{kind}`."
+                ),
+                Vec::from([
+                    ("isReference", "true".to_string()),
+                    ("reference", reference),
+                    ("type", kind.to_string()),
+                ]),
+            )
+        } else {
+            let tag = d.str(n).to_string();
+            (
+                format!(
+                    "This `<{tag}>` is {ends} Write it as a `math`, or use an input of its type."
+                ),
+                Vec::from([("isReference", "false".to_string()), ("contentType", tag)]),
+            )
+        };
+        args.push(("input", "mathInput".to_string()));
+        args.push(("inputType", "math".to_string()));
+        self.ar.warn_with(n, "doenet-w0205", &message, args);
     }
 
     fn warn_award_type_mix(
@@ -2480,8 +2565,14 @@ impl<'a> Planning<'a> {
             let Some(kind) = self.rd.ref_value_kind(&self.ar, t, p) else {
                 continue;
             };
-            let Some(kind_word) = word(kind) else {
-                continue;
+            // A boolean is no text a text input gives; beside a math it is
+            // a type mix where the math is read.
+            let kind_word = match kind {
+                ValueKind::Boolean if input_word == "text" => "boolean",
+                kind => match word(kind) {
+                    Some(word) => word,
+                    None => continue,
+                },
             };
             if kind_word == input_word {
                 continue;
@@ -2856,8 +2947,11 @@ impl<'a> Planning<'a> {
             let _ = d.attr(el, "selectMultiple");
             // `matchPartial` its own, or the answer's (the current core's
             // `fallBackToParentStateVariable`).
-            let partial = ci_record.is_some_and(choice_input::matches_partial)
-                | self.rd.attr_on(el, "matchPartial");
+            let scope = self.rd.own_row(t, e).name_scope;
+            let partial = match ci_record.is_some_and(choice_input::matches_partial) {
+                true => OnOff::Is(true),
+                false => self.on_off(t, scope, &[el], "matchPartial")?,
+            };
             let n = choices.len();
             // The response is a list (ADR 0077, amended): the input's
             // `selectedIndices`, its second named sequence, entry by
@@ -2923,15 +3017,29 @@ impl<'a> Planning<'a> {
                 })
                 .collect();
             wiring.set_sequence("submittedTexts", submitted_texts);
-            let credit = Self::multiple_choice_credit(
-                &mut wiring,
-                ci,
-                first,
-                &choices,
-                shuffled,
-                partial,
-                come_and_go,
-            );
+            let credit_if = |wiring: &mut ElemWiring, partial: bool| {
+                Self::multiple_choice_credit(
+                    wiring,
+                    ci,
+                    first,
+                    &choices,
+                    shuffled,
+                    partial,
+                    come_and_go,
+                )
+            };
+            let credit = match partial {
+                OnOff::Is(partial) => credit_if(&mut wiring, partial),
+                // Read from a value: each way, the one it asks for now
+                // picked.
+                OnOff::Live(live) => {
+                    let on = self.live_port(t, scope, live, &mut wiring)?;
+                    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+                    let (no, yes) = (credit_if(&mut wiring, false), credit_if(&mut wiring, true));
+                    let (no, yes) = (wiring.hidden(no), wiring.hidden(yes));
+                    Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, no, yes])
+                }
+            };
             let props = self.answer_props(
                 t,
                 e,
@@ -3085,24 +3193,29 @@ impl<'a> Planning<'a> {
                 ));
             }
         };
-        let compare = self.compare_attrs(els)?;
+        // A list `unordered` itself is compared so, as one of maths is.
+        let content = self.content_unordered(t, e, &kept);
+        let compare = self.compare_attrs(t, scope, els)?.beside_content(content);
         let mut args = vec![typed];
         for k in 1..=count {
             let q = self.entry_ref(t, p, k);
             args.push(Arg::Own(wiring.hidden(Source::reference(q))));
         }
-        Ok(Some(wiring.hidden(Source::op(
-            OpSpec::Sym(SymKind::TextListEquals {
-                typed: 0,
-                n: byte(count),
-                case_insensitive: compare.case_insensitive,
-                partial: compare.partial,
-                unordered: compare.unordered,
-                exact: compare.exact_positions,
-                live: 0,
-            }),
-            args,
-        ))))
+        self.each_way(t, scope, compare, wiring, &mut |_, compare, wiring| {
+            Ok(wiring.hidden(Source::op(
+                OpSpec::Sym(SymKind::TextListEquals {
+                    typed: 0,
+                    n: byte(count),
+                    case_insensitive: compare.case_insensitive,
+                    partial: compare.partial,
+                    unordered: compare.unordered,
+                    exact: compare.exact_positions,
+                    live: 0,
+                }),
+                args.clone(),
+            )))
+        })
+        .map(Some)
     }
 
     /// The credit a `selectMultiple` choice input's submitted list earns
@@ -3230,11 +3343,6 @@ impl<'a> Planning<'a> {
                 ));
             }
         };
-        let equals = OpSpec::Sym(SymKind::TextEquals {
-            case_insensitive: self.rd.attr_on(el, "caseInsensitiveMatch"),
-            matching: crate::program::TextMatch::Answer,
-            blanks: true,
-        });
         // A `<text>` child's content is the answer's (ADR 0067).
         let content_el = text_child.unwrap_or(el);
         let content = match text_child {
@@ -3247,15 +3355,20 @@ impl<'a> Planning<'a> {
             // A hand-graded answer may have nothing to check (ADR 0098).
             // So may one holding an input, which earns nothing (#2928), and
             // one whose awards are `boxed`, the error at them.
-            let nothing = content.is_empty() && text_child.is_none();
+            let lone_when = self.rd.lone_when(t, e, &content);
+            let nothing = content.is_empty() && text_child.is_none() && lone_when.is_none();
             if nothing && inputs.is_empty() && !boxed && !self.rd.hand_graded(el)? {
-                return Err(Error::UnsupportedFor {
-                    reason: "nothingToCheck",
-                    message: "an <answer type=\"text\"> with nothing to check".into(),
-                });
+                return Err(
+                    self.nothing_to_check(el, "an <answer type=\"text\"> with nothing to check")
+                );
             }
             let ports = answer::Props::PORTS;
-            let credit = if nothing {
+            let credit = if let Some((w, w_el)) = lone_when {
+                // Its condition, as a boolean answer's.
+                let compare = self.compare_attrs(t, w, &[w_el, el])?;
+                self.plan_when(t, w, w_el, compare)?;
+                Source::alias(Arg::Elem(w, when::Props::PORTS.met))
+            } else if nothing {
                 Source::constant(0.0)
             } else {
                 let scope = self.rd.own_row(t, e).name_scope;
@@ -3275,7 +3388,8 @@ impl<'a> Planning<'a> {
                                 self.rd.owned_row(t, e, k).component_type,
                             )?),
                         )));
-                        wiring.hidden(Source::computed(equals, vec![ports.submitted, value]))
+                        let sides = [Arg::Own(ports.submitted), Arg::Own(value)];
+                        self.text_compared(t, scope, &[el], &mut wiring, sides)?
                     }
                     _ => {
                         // A list of texts: compared entry by entry
@@ -3292,7 +3406,8 @@ impl<'a> Planning<'a> {
                         } else {
                             let correct =
                                 self.plan_text_content(t, e, scope, &mut wiring, content_el)?;
-                            wiring.hidden(Source::computed(equals, vec![ports.submitted, correct]))
+                            let sides = [Arg::Own(ports.submitted), Arg::Own(correct)];
+                            self.text_compared(t, scope, &[el], &mut wiring, sides)?
                         }
                     }
                 };
@@ -3354,7 +3469,7 @@ impl<'a> Planning<'a> {
                     let mut els = vec![w_el];
                     els.extend(form.attr_els());
                     els.push(el);
-                    let compare = self.compare_attrs(&els)?;
+                    let compare = self.compare_attrs(t, w, &els)?;
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);
                     award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met)))
@@ -3384,18 +3499,11 @@ impl<'a> Planning<'a> {
                         )?;
                         // Without regard to case as the award, else its
                         // answer, says.
-                        let equals = OpSpec::Sym(SymKind::TextEquals {
-                            case_insensitive: self.compare_attrs(&els)?.case_insensitive,
-                            matching: crate::program::TextMatch::Answer,
-                            blanks: true,
-                        });
-                        award_wiring.hidden(Source::op(
-                            equals,
-                            vec![
-                                Arg::Elem(e, answer::Props::PORTS.submitted),
-                                Arg::Own(correct),
-                            ],
-                        ))
+                        let sides = [
+                            Arg::Elem(e, answer::Props::PORTS.submitted),
+                            Arg::Own(correct),
+                        ];
+                        self.text_compared(t, scope, &els, &mut award_wiring, sides)?
                     }
                 }
             };
@@ -3440,7 +3548,7 @@ impl<'a> Planning<'a> {
             self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
             planned.push(a);
         }
-        let despite_blank = self.credit_despite_blank(&mut wiring, t, e, el, &planned, credited);
+        let despite_blank = self.credit_despite_blank(&mut wiring, t, e, el, &planned, credited)?;
         let best = credited_awards(&mut wiring, &planned, credited);
         let props = self.answer_props(
             t,
@@ -3496,7 +3604,52 @@ impl<'a> Planning<'a> {
                 return Ok(wiring.hidden(Source::reference(p)));
             }
         }
+        // A number that is itself a type mix (`<number>$b</number>`) is one
+        // error, at what is mixed (VALUES-1.4, #3311).
+        let mut written = nodes.iter().copied().filter(|&n| !self.rd.is_blank(n));
+        if let (Some(n), None) = (written.next(), written.next())
+            && let Some(m) = self.boolean_in_a_number(t, scope, n)
+        {
+            let message = crate::compile::read::boolean_as_number(&self.rd.dast.macro_display(m));
+            self.ar.type_mix(m, &message);
+            return Ok(wiring.hidden(Source::constant(0.0)));
+        }
         self.plan_condition_content(t, scope, nodes, compare, wiring)
+    }
+
+    /// Whether `nodes` are one reference to a boolean.
+    fn lone_boolean_ref(&mut self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> bool {
+        let mut written = nodes.iter().copied().filter(|&n| !self.rd.is_blank(n));
+        let (Some(m), None) = (written.next(), written.next()) else {
+            return false;
+        };
+        self.rd.dast.is_macro(m)
+            && (self.rd.plan_ref(&mut self.ar, t, scope, m)).is_ok_and(|p| {
+                self.rd.ref_value_kind(&self.ar, t, p)
+                    == Some(crate::compile::read::ValueKind::Boolean)
+            })
+    }
+
+    /// The reference to a boolean that `<number>` or `<integer>` `n`
+    /// holds alone and doesn't count (`convertBoolean`).
+    fn boolean_in_a_number(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> Option<NodeId> {
+        let d = self.rd.dast;
+        if d.kind(n) != crate::dast::NodeKind::Element
+            || !matches!(d.str(n), "number" | "integer")
+            || self.rd.attr_on(n, "convertBoolean")
+        {
+            return None;
+        }
+        let mut held = (d.children(n).iter().copied()).filter(|&k| !self.rd.is_blank(k));
+        let (Some(m), None) = (held.next(), held.next()) else {
+            return None;
+        };
+        if !d.is_macro(m) {
+            return None;
+        }
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?;
+        (self.rd.ref_value_kind(&self.ar, t, p) == Some(crate::compile::read::ValueKind::Boolean))
+            .then_some(m)
     }
 
     /// A boolean answer (ADR 0077): a `<booleanInput>` child's value is
@@ -3562,8 +3715,8 @@ impl<'a> Planning<'a> {
                 ));
             }
         };
-        let compare = self.compare_attrs(&[el])?;
         let scope = self.rd.own_row(t, e).name_scope;
+        let compare = self.compare_attrs(t, scope, &[el])?;
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
         let weight = wiring.held_weight(self.plan_weight(t, e, el)?);
         let ports = answer::Props::PORTS;
@@ -3585,7 +3738,14 @@ impl<'a> Planning<'a> {
         // One holding an input and nothing to check earns nothing (#2928);
         // so does a hand-graded one with nothing to check (ADR 0098, #3716),
         // and one whose awards are `boxed`, the error at them.
-        let credit = if awards.is_empty()
+        let lone_when = (self.rd.lone_when(t, e, &content)).filter(|_| awards.is_empty());
+        let credit = if let Some((w, w_el)) = lone_when {
+            // A `<when>` that is all it holds is its condition, compared
+            // with nothing (answer.when-condition).
+            let compare = self.compare_attrs(t, w, &[w_el, el])?;
+            self.plan_when(t, w, w_el, compare)?;
+            Source::alias(Arg::Elem(w, when::Props::PORTS.met))
+        } else if awards.is_empty()
             && boolean_child.is_none()
             && content.is_empty()
             && (!inputs.is_empty() || boxed || self.rd.hand_graded(el)?)
@@ -3602,10 +3762,10 @@ impl<'a> Planning<'a> {
                     ));
                 }
                 None if content.is_empty() => {
-                    return Err(Error::UnsupportedFor {
-                        reason: "nothingToCheck",
-                        message: "an <answer type=\"boolean\"> with nothing to check".into(),
-                    });
+                    return Err(self.nothing_to_check(
+                        el,
+                        "an <answer type=\"boolean\"> with nothing to check",
+                    ));
                 }
                 None => self.correct_boolean(t, scope, &content, compare, &mut wiring)?,
             };
@@ -3628,7 +3788,7 @@ impl<'a> Planning<'a> {
                 let mut award_wiring = ElemWiring::of(Role::Award.ty());
                 let mut els = form.attr_els();
                 els.push(el);
-                let compare = self.compare_attrs(&els)?;
+                let compare = self.compare_attrs(t, self.rd.own_row(t, a).name_scope, &els)?;
                 let credit = self.award_credit(t, a, &form.attr_els(), &mut award_wiring)?;
                 let (written, credit) = clamp_credit(&mut award_wiring, credit);
                 let holds = match form.when {
@@ -3639,7 +3799,7 @@ impl<'a> Planning<'a> {
                         let mut els = vec![w_el];
                         els.extend(form.attr_els());
                         els.push(el);
-                        let compare = self.compare_attrs(&els)?;
+                        let compare = self.compare_attrs(t, w, &els)?;
                         // Each input a `$bi` in it names has its response,
                         // planned once (as a math answer's are).
                         for (m, scope) in form.when_macros(&self.rd, t)? {
@@ -3775,6 +3935,56 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether `sides`, a response and the math written as `nodes` of
+    /// element `e`, compare as `compare` says, its references read from
+    /// `scope`.
+    fn content_compared(
+        &mut self,
+        (t, scope, e): (TemplateId, ElemId, ElemId),
+        nodes: &[NodeId],
+        compare: super::condition::Compare,
+        wiring: &mut ElemWiring,
+        sides: [Arg; 2],
+    ) -> Result<Source> {
+        let content = self.content_unordered(t, e, nodes);
+        let sets = self.content_is_set(nodes);
+        let compare = compare.beside_content(content);
+        let one = |cp: &mut Self, compare: super::condition::Compare, wiring: &mut _| {
+            cp.warn_exact_unneeded(&compare, sets);
+            let compared = compare.content_operands(wiring, sides);
+            Source::op(OpSpec::Sym(compare.content_equals()), compared)
+        };
+        if !compare.is_live() {
+            return Ok(one(self, compare, wiring));
+        }
+        let port = self.each_way(t, scope, compare, wiring, &mut |cp, compare, wiring| {
+            let compared = one(cp, compare, wiring);
+            Ok(wiring.hidden(compared))
+        })?;
+        Ok(Source::own(port))
+    }
+
+    /// Whether `sides`, a response and a text, are the same, without
+    /// regard to case as the nearest of `els` says, read from `scope`.
+    fn text_compared(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        els: &[NodeId],
+        wiring: &mut ElemWiring,
+        sides: [Arg; 2],
+    ) -> Result<Port> {
+        let compare = self.compare_attrs(t, scope, els)?.of_case();
+        self.each_way(t, scope, compare, wiring, &mut |_, compare, wiring| {
+            let equals = OpSpec::Sym(SymKind::TextEquals {
+                case_insensitive: compare.case_insensitive,
+                matching: crate::program::TextMatch::Answer,
+                blanks: true,
+            });
+            Ok(wiring.hidden(Source::op(equals, sides.to_vec())))
+        })
+    }
+
     /// `<when>` `w` (at `w_el`): its condition, its value.
     pub(super) fn plan_when(
         &mut self,
@@ -3823,6 +4033,9 @@ impl<'a> Planning<'a> {
             }
             met => met?,
         };
+        if !unread && let Some(text) = self.blank_in_condition(t, w, &nodes) {
+            self.warn_of_blank(w_el, &text);
+        }
         // `$w` is whether its condition holds of the values it names now,
         // while its award's credit is of what the answer submitted.
         let port = if unread || self.rd.own_row(t, w).name == StrId::NONE {
@@ -3876,9 +4089,10 @@ impl<'a> Planning<'a> {
         (never, several): (bool, bool),
         responses: &mut Vec<((u32, ElemId), ElemId)>,
         (awards, j, credited): (&[ElemId], usize, u8),
-    ) -> Result<Vec<(u32, ElemId)>> {
+        full: &[ElemId],
+    ) -> Result<Vec<ReadInput>> {
         let mut wiring = ElemWiring::of(Role::Award.ty());
-        let mut reads = Vec::new();
+        let mut reads: Vec<ReadInput> = Vec::new();
         let credit = self.award_credit(t, form.e, &form.attr_els(), &mut wiring)?;
         let (written, credit) = clamp_credit(&mut wiring, credit);
         // The nearest setting holds: the `<when>`'s own, then the award's,
@@ -3886,9 +4100,10 @@ impl<'a> Planning<'a> {
         let mut els: Vec<NodeId> = form.when.iter().map(|&(_, w_el)| w_el).collect();
         els.extend(form.attr_els());
         els.push(answer_el);
-        let compare = self.compare_attrs(&els)?;
         let scope = self.rd.own_row(t, form.e).name_scope;
-        let compare = self.with_operands(t, scope, compare, &mut wiring)?;
+        let compare = self.compare_attrs(t, scope, &els)?;
+        let mut compare = self.with_operands(t, scope, compare, &mut wiring)?;
+        compare.beside_full = full.iter().any(|&other| other != form.e);
         let holds = match form.when {
             Some((w, w_el)) => {
                 self.rd.refuse_when_elements(t, w_el)?;
@@ -3904,9 +4119,21 @@ impl<'a> Planning<'a> {
                     // input's too, #3879).
                     let Some((key, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
                         // An input read through its `immediateValue` is one
-                        // the award reads, for its own credit (#4453).
+                        // the award reads, for its own credit (#4453); so is
+                        // a fraction input's box by its name (#5821).
                         let r = &self.ar.refs[p.index()];
-                        if r.prop.is_some_and(|q| q.is("immediateValue"))
+                        let boxes = r.prop.and_then(|q| {
+                            if q.is("immediateValue") {
+                                Some(WHOLE)
+                            } else {
+                                ["numerator", "denominator"]
+                                    .map(|name| q.is(name))
+                                    .into_iter()
+                                    .position(|is| is)
+                                    .map(|k| 1 << k)
+                            }
+                        });
+                        if let Some(boxes) = boxes
                             && let Some((rt, x)) = self.rd.static_target(&self.ar, t, p)
                             && rt == t
                             && self
@@ -3916,16 +4143,11 @@ impl<'a> Planning<'a> {
                                 .response()
                                 .is_some()
                         {
-                            let key = (r.hops, x);
-                            if !reads.contains(&key) {
-                                reads.push(key);
-                            }
+                            add_read(&mut reads, (r.hops, x), boxes);
                         }
                         continue;
                     };
-                    if !reads.contains(&key) {
-                        reads.push(key);
-                    }
+                    add_read(&mut reads, key, WHOLE);
                     if !responses.iter().any(|(k, _)| *k == key)
                         && let Some(r) = self.rd.answer_response(t, answer_e, key)
                     {
@@ -4008,7 +4230,7 @@ impl<'a> Planning<'a> {
                 match cloned {
                     Some(cw) => {
                         let w_el = self.rd.referent_row(t, w).node;
-                        let compare = self.compare_attrs(&[w_el, answer_el])?;
+                        let compare = self.compare_attrs(t, cw, &[w_el, answer_el])?;
                         self.plan_when(t, cw, w_el, compare)?;
                         wiring.hidden(Source::alias(Arg::Elem(cw, when::Props::PORTS.met)))
                     }
@@ -4026,6 +4248,11 @@ impl<'a> Planning<'a> {
             {
                 wiring.hidden(Source::constant(0.0))
             }
+            // So too a reference to a boolean, which is one error, at the
+            // award, and no type mix besides (#3311).
+            None if several && never && self.lone_boolean_ref(t, form.e, &form.nodes) => {
+                wiring.hidden(Source::constant(0.0))
+            }
             // Beside several inputs, content that can earn credit is one
             // reference to what holds a `<when>` (an iteration of a repeat
             // of whens): the condition it holds (answer.when-condition,
@@ -4040,11 +4267,11 @@ impl<'a> Planning<'a> {
                 Some(
                     crate::compile::read::ValueKind::Math | crate::compile::read::ValueKind::Number
                 )
-            ) && let Some(lists) =
+            ) && let Some((kind, at)) =
                 self.written_non_math_collection(t, form.e, &form.nodes) =>
             {
-                for list in lists {
-                    self.warn_text_list(list);
+                for n in at {
+                    self.warn_no_math(n, kind);
                 }
                 wiring.hidden(Source::constant(0.0))
             }
@@ -4073,17 +4300,16 @@ impl<'a> Planning<'a> {
                 ));
                 let mut args = vec![pick, wiring.hidden(Source::constant(0.0))];
                 for nodes in &branches {
+                    if form.content_el == form.el {
+                        self.warn_dangling(form.el, nodes);
+                    }
                     let id = self.answer_math(t, form.e, &els, nodes)?;
                     let correct = wiring.hidden(Source::sym_expr(id, Post::None));
-                    let mut compare = compare;
-                    compare.unordered |=
-                        !compare.ordered && self.content_unordered(t, form.e, nodes);
                     let submitted = Arg::Elem(answer_e, answer::Props::PORTS.submitted);
-                    let compared =
-                        compare.content_operands(&mut wiring, [submitted, Arg::Own(correct)]);
-                    args.push(
-                        wiring.hidden(Source::op(OpSpec::Sym(compare.content_equals()), compared)),
-                    );
+                    let sides = [submitted, Arg::Own(correct)];
+                    let at = (t, scope, form.e);
+                    let compared = self.content_compared(at, nodes, compare, &mut wiring, sides)?;
+                    args.push(wiring.hidden(compared));
                 }
                 let n = crate::limits::byte(args.len() - 1);
                 wiring.hidden(Source::vector(VecOp::Choose { n }, args))
@@ -4096,17 +4322,25 @@ impl<'a> Planning<'a> {
                     els.insert(0, form.content_el);
                 }
                 els.push(answer_el);
+                // As an answer's own content; a `<math>` in it warns at
+                // itself (answer.compare).
+                if form.content_el == form.el {
+                    self.warn_dangling(form.el, &form.nodes);
+                }
                 let id = self.answer_math(t, form.e, &els, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
-                let mut compare = compare;
-                compare.unordered |=
-                    !compare.ordered && self.content_unordered(t, form.e, &form.nodes);
-                let sets = self.content_is_set(&form.nodes);
-                self.warn_exact_unneeded(&compare, sets);
-                let submitted = Arg::Elem(answer_e, answer::Props::PORTS.submitted);
+                let mut sides = [
+                    Arg::Elem(answer_e, answer::Props::PORTS.submitted),
+                    Arg::Own(correct),
+                ];
+                // A subset of the reals is compared as the set it is (#5542).
+                if let Some(v) = self.math_subset_variable(t, id) {
+                    sides = sides.map(|s| Arg::Own(as_subset(&mut wiring, s, v)));
+                }
+                let at = (t, scope, form.e);
                 let compared =
-                    compare.content_operands(&mut wiring, [submitted, Arg::Own(correct)]);
-                wiring.hidden(Source::op(OpSpec::Sym(compare.content_equals()), compared))
+                    self.content_compared(at, &form.nodes, compare, &mut wiring, sides)?;
+                wiring.hidden(compared)
             }
         };
         // One held in a case or an option is there while that is (#3709).
@@ -4177,13 +4411,15 @@ impl<'a> Planning<'a> {
     /// that the awards reading it which the answer credits earn
     /// (`Reduction::AwardCredited`) over the most they give, in its
     /// `creditAchieved`. A response no award reads keeps none, as does one
-    /// whose awards give nothing (a renderer then shows the answer's).
+    /// whose awards give nothing (a renderer then shows the answer's). A
+    /// fraction input's is its numerator's, by the awards that read that or
+    /// the fraction, its denominator's in `denominatorCredit` (#5821).
     fn plan_input_credits(
         &mut self,
         t: TemplateId,
-        answer_e: ElemId,
+        (answer_e, answer_el): (ElemId, NodeId),
         awards: &[ElemId],
-        reads: &[Vec<(u32, ElemId)>],
+        reads: &[Vec<ReadInput>],
         responses: &[((u32, ElemId), ElemId)],
         credited: u8,
     ) -> Result<()> {
@@ -4195,13 +4431,37 @@ impl<'a> Planning<'a> {
             )));
         }
         let at = award::Props::PORTS;
+        let matching = self.awards_matching_blanks(t, answer_e, answer_el, awards)?;
         for &(key, r) in responses {
-            let reading: Vec<usize> = (0..m).filter(|&j| reads[j].contains(&key)).collect();
-            if reading.is_empty() {
+            // The awards that read a box of it: its one, or its numerator
+            // and its denominator.
+            let reading = |of: u8| -> Vec<usize> {
+                (0..m)
+                    .filter(|&j| {
+                        reads[j]
+                            .iter()
+                            .any(|&(k, boxes)| k == key && boxes & of != 0)
+                    })
+                    .collect()
+            };
+            if reading(WHOLE).is_empty() {
                 continue;
             }
+            // Told apart only where an award reads one of the two.
+            let apart = reads
+                .iter()
+                .flatten()
+                .any(|&(k, boxes)| k == key && boxes != WHOLE);
             let planned = std::mem::take(&mut self.tables[t.index()].plans[r.index()].props);
             let mut w = ElemWiring::of(Role::Response.ty());
+            // Whether each award matches blanks, where a value says.
+            let mut blanks = vec![None; m];
+            for (j, matching) in matching.iter().enumerate() {
+                if let OnOff::Live(live) = *matching {
+                    let scope = self.rd.owned_row(t, answer_e, awards[j]).name_scope;
+                    blanks[j] = Some(self.live_port(t, scope, live, &mut w)?);
+                }
+            }
             let mut every = Vec::with_capacity(2 * m + 1);
             if credited == 0 {
                 every.push(credited_count(&mut w, answer_e));
@@ -4212,40 +4472,64 @@ impl<'a> Planning<'a> {
             for &a in awards {
                 every.push(w.hidden(Source::alias(Arg::Elem(a, at.fractionSatisfiedIfSubmit))));
             }
-            let (mut earned, mut most) = (None, None);
-            for j in reading {
-                let credited_j = w.hidden(Source::computed(
-                    OpSpec::Vec(VecOp::Reduce {
-                        op: crate::program::Reduction::AwardCredited {
-                            k: credited,
-                            j: byte(j),
-                        },
-                        n: byte(every.len()),
-                    }),
-                    every.clone(),
-                ));
-                let gives = w.hidden(Source::alias(Arg::Elem(awards[j], at.credit)));
-                let mut fold = |acc: Option<Port>, p: Port| {
-                    Some(match acc {
-                        None => p,
-                        Some(b) => w.hidden(Source::computed(OpSpec::Max, vec![b, p])),
-                    })
-                };
-                earned = fold(earned, credited_j);
-                most = fold(most, gives);
-            }
-            let (Some(earned), Some(most)) = (earned, most) else {
-                unreachable!("a response some award reads");
+            let mut credit_of = |reading: Vec<usize>| -> Source {
+                let (mut earned, mut most) = (None, None);
+                for j in reading {
+                    let credited_j = w.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Reduce {
+                            op: crate::program::Reduction::AwardCredited {
+                                k: credited,
+                                j: byte(j),
+                            },
+                            n: byte(every.len()),
+                        }),
+                        every.clone(),
+                    ));
+                    // Nothing entered earns nothing (ANSWERS-1.9).
+                    let credited_j = if matches!(matching[j], OnOff::Is(true)) {
+                        credited_j
+                    } else {
+                        let entered = Arg::Elem(answer_e, answer::Props::PORTS.entered);
+                        let mut entered = w.hidden(Source::alias(entered));
+                        if let Some(on) = blanks[j] {
+                            entered = w.hidden(Source::computed(OpSpec::Max, vec![entered, on]));
+                        }
+                        w.hidden(Source::computed(OpSpec::Mul, vec![credited_j, entered]))
+                    };
+                    let gives = w.hidden(Source::alias(Arg::Elem(awards[j], at.credit)));
+                    let mut fold = |acc: Option<Port>, p: Port| {
+                        Some(match acc {
+                            None => p,
+                            Some(b) => w.hidden(Source::computed(OpSpec::Max, vec![b, p])),
+                        })
+                    };
+                    earned = fold(earned, credited_j);
+                    most = fold(most, gives);
+                }
+                match (earned, most) {
+                    (Some(earned), Some(most)) => Source::computed(OpSpec::Div, vec![earned, most]),
+                    // No award reads it: the answer's.
+                    _ => Source::absent(),
+                }
+            };
+            let (credit, denominator) = if apart {
+                (credit_of(reading(1)), credit_of(reading(2)))
+            } else {
+                let both = Source::own(response::Props::PORTS.creditAchieved);
+                (credit_of(reading(WHOLE)), both)
             };
             let mut planned = planned.into_iter();
             let mut next = || planned.next().unwrap_or_else(Source::absent);
             let (response, submitted, value) = (next(), next(), next());
-            let recorded = planned.nth(1).unwrap_or_else(Source::absent);
+            let recorded = planned
+                .nth(response::Props::AT.recorded - response::Props::AT.creditAchieved)
+                .unwrap_or_else(Source::absent);
             w.set_public_sources(response::Props {
                 response,
                 submitted,
                 value,
-                creditAchieved: Source::computed(OpSpec::Div, vec![earned, most]),
+                creditAchieved: credit,
+                denominatorCredit: denominator,
                 recorded,
             });
             self.tables[t.index()].plans[r.index()].props = w.finish().0;
@@ -4470,6 +4754,51 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// The awards `forms` of the answer at `el` that can give full credit:
+    /// one whose `credit` isn't written, is 1 or more or can change, and
+    /// which no comparison of one value with a list limits to a part or to
+    /// none (LISTS-1.7), its content's with a `plain` input among them.
+    /// Asked, and so worked out, only of several with `matchPartial`.
+    fn awards_giving_all(
+        &mut self,
+        t: TemplateId,
+        el: NodeId,
+        forms: &[AwardForm],
+        plain: bool,
+    ) -> Vec<ElemId> {
+        let d = self.rd.dast;
+        let partial = |f: &AwardForm| {
+            (f.when.iter().map(|&(_, w)| w))
+                .chain(f.attr_els())
+                .chain([el])
+                .any(|n| d.attr(n, "matchPartial").is_some())
+        };
+        if forms.len() < 2 || !forms.iter().any(partial) {
+            return Vec::new();
+        }
+        let mut all = Vec::new();
+        for form in forms {
+            let credit = (form.attr_els().iter()).find_map(|&n| d.attr(n, "credit"));
+            let part = credit
+                .and_then(|c| self.rd.attr_text(c))
+                .and_then(|s| (s.trim().parse().ok()).or_else(|| constant_number(s.trim())))
+                .is_some_and(|v: f64| v < 1.0);
+            let scope = self.rd.own_row(t, form.e).name_scope;
+            let holds = match form.when {
+                Some((_, when)) => self.condition_can_hold(t, scope, d.children(when)),
+                None => {
+                    !plain
+                        || !self.content_is_list(t, scope, &form.nodes)
+                        || self.content_can_hold(t, scope, &form.nodes)
+                }
+            };
+            if !part && holds {
+                all.push(form.e);
+            }
+        }
+        all
+    }
+
     /// An award's `credit`: what the attribute says (1 without one), which
     /// is not state, so a literal is a constant.
     fn award_credit(
@@ -4535,9 +4864,10 @@ impl<'a> Planning<'a> {
                 let nodes = d.attr_children(c);
                 let v = (self.rd).plan_value(&mut self.ar, t, a, "credit", nodes, None)?;
                 // A text is the number it spells, else no credit (#5739).
-                let v = self.rd.number_of_text_ref(&self.ar, t, v);
+                let v = self.rd.number_of_text_ref(&mut self.ar, t, v);
                 if let Some(&at) = els.iter().find(|&&el| d.attr_peek(el, "credit").is_some()) {
                     self.rd.warn_credit_of_blank(&mut self.ar, t, at, &v);
+                    self.rd.note_credit(&mut self.ar, at, &v);
                     crate::compile::diagnostics::credit_out_of_range(&mut self.ar, d, at);
                 }
                 v
@@ -4578,36 +4908,62 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether each of `awards`, of answer `e` (written at `el`), matches
+    /// blanks: its own `matchBlanks`, or else the answer's.
+    fn awards_matching_blanks(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+        awards: &[ElemId],
+    ) -> Result<Vec<OnOff>> {
+        awards
+            .iter()
+            .map(|&a| {
+                let row = self.rd.owned_row(t, e, a);
+                let (node, scope) = (row.node, row.name_scope);
+                self.on_off(t, scope, &[node, el], "matchBlanks")
+            })
+            .collect()
+    }
+
     /// The credit `awards`, of answer `e` (written at `el`), earn with
     /// nothing entered: that of those with `matchBlanks`, their own or else
     /// the answer's (ANSWERS-1.9). None where they are as the answer says.
     fn credit_despite_blank(
-        &self,
+        &mut self,
         wiring: &mut ElemWiring,
         t: TemplateId,
         e: ElemId,
         el: NodeId,
         awards: &[ElemId],
         credited: u8,
-    ) -> Option<Port> {
-        let own = |node: NodeId| {
-            (node != NodeId::NONE && self.rd.dast.attr(node, "matchBlanks").is_some())
-                .then(|| self.rd.attr_on(node, "matchBlanks"))
-        };
-        let answers = own(el).unwrap_or(false);
-        let matching: Vec<ElemId> = awards
-            .iter()
-            .copied()
-            .filter(|&a| own(self.rd.owned_row(t, e, a).node).unwrap_or(answers))
-            .collect();
-        if matching.len() == if answers { awards.len() } else { 0 } {
-            return None;
+    ) -> Result<Option<Port>> {
+        let scope = self.rd.own_row(t, e).name_scope;
+        let answers = self.on_off(t, scope, &[el], "matchBlanks")?;
+        let matching = self.awards_matching_blanks(t, e, el, awards)?;
+        if let OnOff::Is(answers) = answers
+            && (matching.iter()).all(|m| matches!(m, OnOff::Is(on) if *on == answers))
+        {
+            return Ok(None);
         }
-        Some(if matching.is_empty() {
-            wiring.hidden(Source::constant(0.0))
-        } else {
-            credited_awards(wiring, &matching, credited)
-        })
+        let mut earned = Vec::with_capacity(awards.len());
+        for (&a, matching) in awards.iter().zip(matching) {
+            match matching {
+                OnOff::Is(false) => {}
+                OnOff::Is(true) => earned.push(award_earned(wiring, a)),
+                OnOff::Live(live) => {
+                    let scope = self.rd.owned_row(t, e, a).name_scope;
+                    let on = self.live_port(t, scope, live, wiring)?;
+                    let one = award_earned(wiring, a);
+                    earned.push(wiring.hidden(Source::computed(OpSpec::Mul, vec![one, on])));
+                }
+            }
+        }
+        Ok(Some(match earned.is_empty() {
+            true => wiring.hidden(Source::constant(0.0)),
+            false => credited_of(wiring, earned, credited),
+        }))
     }
 
     /// The responses answer `e` of template `t` owns in the iterations of
@@ -4717,6 +5073,10 @@ impl<'a> Planning<'a> {
             self.plan_entry_response(t, r, items, None);
             return Ok(());
         }
+        // Past an end the DoenetML fixes (`$l[3] = c` alone in a condition),
+        // an error where it is written, though it is recorded as missing
+        // (DIAGNOSTICS-2.7, #2674).
+        self.error_past_fixed_end(t, p);
         // A list of texts or booleans is held entry by entry, where the
         // DoenetML gives its count.
         if self.rd.lists_words(&self.ar, t, p) {
@@ -4746,6 +5106,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::Leaf(Leaf::missing_text()),
                 creditAchieved: Source::absent(),
+                denominatorCredit: Source::absent(),
                 recorded: Source::Leaf(Leaf::GivenText(Some(untold))),
             }
             .into_vec();
@@ -4803,6 +5164,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::given(crate::program::MISSING),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
+                denominatorCredit: Source::absent(),
                 recorded: recorded.clone(),
             },
             // A list (`<list isResponse>`), one math holding its values
@@ -4821,6 +5183,7 @@ impl<'a> Planning<'a> {
                     submitted: Source::Leaf(Leaf::given_math(None)),
                     value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.submitted]),
                     creditAchieved: Source::absent(),
+                    denominatorCredit: Source::absent(),
                     recorded: recorded.clone(),
                 }
             }
@@ -4852,6 +5215,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
+                denominatorCredit: Source::absent(),
                 recorded: recorded.clone(),
             },
             _ => {
@@ -4984,6 +5348,7 @@ impl<'a> Planning<'a> {
             submitted: submitted_joined,
             value: Source::own(at.submitted),
             creditAchieved: Source::absent(),
+            denominatorCredit: Source::absent(),
             recorded: Source::Leaf(Leaf::GivenText(Some(told))),
         });
         let (props, list) = w.finish();
@@ -5081,6 +5446,7 @@ impl<'a> Planning<'a> {
             submitted,
             value,
             creditAchieved: Source::absent(),
+            denominatorCredit: Source::absent(),
             recorded: match marked {
                 Some(told) => Source::Leaf(Leaf::GivenText(Some(told))),
                 None => Source::absent(),
@@ -5244,16 +5610,15 @@ impl<'a> Planning<'a> {
     /// texts or booleans, by what is written: a collect of `<text>`s, a
     /// sequence of letters, a select, repeat or group of texts or
     /// booleans, or a reference to one (#3668). Compared with a math input
-    /// it can never earn credit. As a collection it is no warning (a
-    /// `<text>` alone is, ANSWERS-1.3), but a `<list>` of texts written in
-    /// it, in a group or a select written there, is, at the list: returned
-    /// with it, to warn.
+    /// it can never earn credit (ANSWERS-1.3): the type of its items, and
+    /// what is in error, each `<list>` written in it, in a group or a
+    /// select written there, else the collection written, else it itself.
     fn written_non_math_collection(
         &mut self,
         t: TemplateId,
         scope: ElemId,
         nodes: &[NodeId],
-    ) -> Option<Vec<NodeId>> {
+    ) -> Option<(&'static str, Vec<NodeId>)> {
         let d = self.rd.dast;
         let content: Vec<NodeId> = nodes
             .iter()
@@ -5267,11 +5632,19 @@ impl<'a> Planning<'a> {
         if d.kind(n) == crate::dast::NodeKind::Element && matches!(d.str(n), "text" | "boolean") {
             return None;
         }
-        if !matches!(
-            self.written_item_kind(t, scope, n, 0),
-            Some(crate::compile::read::ValueKind::Text | crate::compile::read::ValueKind::Boolean)
-        ) {
-            return None;
+        let kind = match self.written_item_kind(t, scope, n, 0)? {
+            crate::compile::read::ValueKind::Text => "text",
+            crate::compile::read::ValueKind::Boolean => "boolean",
+            _ => return None,
+        };
+        // What a group holding one collection alone is.
+        let mut alone = n;
+        while d.kind(alone) == crate::dast::NodeKind::Element
+            && d.str(alone) == "group"
+            && let mut held = (d.children(alone).iter().copied()).filter(|&k| !self.rd.is_blank(k))
+            && let (Some(one), None) = (held.next(), held.next())
+        {
+            alone = one;
         }
         let mut lists = Vec::new();
         let mut stack = vec![n];
@@ -5286,7 +5659,27 @@ impl<'a> Planning<'a> {
             }
         }
         lists.order();
-        Some(lists)
+        // Said at the collection, not of a group of groups, nor of a group
+        // that holds a reference to one, named (ANSWERS-1.8): the award
+        // earns nothing there, silently.
+        let depth = std::iter::successors(Some(n), |&k| {
+            let is_group = d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == "group";
+            is_group.then(|| (d.children(k).iter().copied()).find(|&k| !self.rd.is_blank(k)))?
+        })
+        .count();
+        let named_group_of_a_reference = d.is_macro(n)
+            && self.named_whole(t, scope, n).is_some_and(|(rt, re)| {
+                let node = self.rd.own_row(rt, re).written();
+                node != NodeId::NONE
+                    && d.str(node) == "group"
+                    && (d.children(node).iter())
+                        .filter(|&&k| !self.rd.is_blank(k))
+                        .all(|&k| d.is_macro(k))
+            });
+        if lists.is_empty() && depth <= 2 && !named_group_of_a_reference {
+            lists.push(alone);
+        }
+        Some((kind, lists))
     }
 
     /// Whether `nodes` are one `<collect>` with no `componentType`, which is
@@ -5311,7 +5704,10 @@ impl<'a> Planning<'a> {
         scope: ElemId,
         m: NodeId,
     ) -> Option<(TemplateId, ElemId)> {
-        let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?;
+        let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, m) else {
+            // A select of several picks, which no one reference reads.
+            return self.rd.select_named(t, scope, m);
+        };
         let r = &self.ar.refs[p.index()];
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;
@@ -5373,25 +5769,39 @@ impl<'a> Planning<'a> {
             "text" => Some(K::Text),
             "boolean" => Some(K::Boolean),
             "math" | "number" | "integer" => Some(K::Math),
-            "list" => named("type").map_or(Some(K::Math), |s| kind_named(&s)),
+            "list" => match named("type") {
+                Some(s) => kind_named(&s),
+                // Untyped, it is of what its items are.
+                None => (self.items_kind(t, scope, n, depth)).or(Some(K::Math)),
+            },
             "collect" => named("componentType").and_then(|s| kind_named(&s)),
             "sequence" => named("type").map_or(Some(K::Math), |s| kind_named(&s)),
-            "select" | "group" | "repeat" | "option" => {
-                let mut kind = None;
-                for k in d.children(n).to_vec() {
-                    if self.rd.is_blank(k) {
-                        continue;
-                    }
-                    let kk = self.written_item_kind(t, scope, k, depth + 1)?;
-                    if kind.is_some_and(|x| x != kk) {
-                        return None;
-                    }
-                    kind = Some(kk);
-                }
-                kind
-            }
+            "select" | "group" | "repeat" | "option" => self.items_kind(t, scope, n, depth),
             _ => None,
         }
+    }
+
+    /// The one [kind](Self::written_item_kind) every item written in
+    /// element `n` is of.
+    fn items_kind(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+        depth: u32,
+    ) -> Option<crate::compile::read::ValueKind> {
+        let mut kind = None;
+        for k in self.rd.dast.children(n).to_vec() {
+            if self.rd.is_blank(k) {
+                continue;
+            }
+            let kk = self.written_item_kind(t, scope, k, depth + 1)?;
+            if kind.is_some_and(|x| x != kk) {
+                return None;
+            }
+            kind = Some(kk);
+        }
+        kind
     }
 
     /// Whether element `n`, written as an answer's or an award's content,
@@ -5492,6 +5902,16 @@ impl<'a> Planning<'a> {
                         "math" | "number" | "integer"
                     )
                 }),
+            // One of texts or booleans written in it is of those.
+            "list"
+                if d.attr_peek(n, "type").is_none()
+                    && (d.children(n).iter()).any(|&k| {
+                        d.kind(k) == crate::dast::NodeKind::Element
+                            && matches!(d.str(k), "text" | "boolean")
+                    }) =>
+            {
+                false
+            }
             // A `<list>` with no type is one of maths (LISTS-1.8).
             "list" => d.attr_peek(n, "type").is_none_or(|a| {
                 self.rd.attr_text(a).is_some_and(|ty| {
@@ -5608,6 +6028,25 @@ impl<'a> Planning<'a> {
         let source = crate::components::values::text::shown(&mut ctx, wiring, p, kind)
             .unwrap_or_else(|| Source::reference(p));
         Ok(wiring.hidden(source))
+    }
+
+    /// The error at a `handGraded` of answer `el` written with a reference:
+    /// it is read as the document loads (ANSWERS), as not written.
+    fn hand_graded_by_reference(&self, el: NodeId) -> Option<Error> {
+        let written = self.rd.dast.attr(el, "handGraded")?;
+        let attr = "handGraded".into();
+        (self.rd.attr_text(written).is_none())
+            .then_some(Error::AttributeWrittenAsReference { attr })
+    }
+
+    /// What answer `el`, with nothing to check, is refused for: `message`,
+    /// or the reference that would say whether it is graded by hand.
+    fn nothing_to_check(&self, el: NodeId, message: &str) -> Error {
+        self.hand_graded_by_reference(el)
+            .unwrap_or_else(|| Error::UnsupportedFor {
+                reason: "nothingToCheck",
+                message: message.into(),
+            })
     }
 
     /// The text the content of `el` (a text answer or one of its awards)
@@ -5749,9 +6188,19 @@ impl<'a> Planning<'a> {
         let value = Source::Leaf(Leaf::GivenText(Some(empty)));
         // An expanded answer's input is expanded (textInput.expanded), at
         // the default sizes.
-        use crate::components::inputs::text_input::{Sizes, default_size, wiring_of};
+        use crate::components::inputs::text_input::{
+            Sizes, default_size, follow_expanded, wiring_of,
+        };
         let node = self.rd.own_row(t, e).written();
-        let expanded = node != NodeId::NONE && self.rd.attr_flag(node, "expanded");
+        let written = (node != NodeId::NONE)
+            .then(|| self.rd.dast.attr(node, "expanded"))
+            .flatten();
+        // Written with a reference, followed.
+        let follows = written
+            .filter(|&a| self.rd.attr_text(a).is_none())
+            .map(|a| self.rd.dast.attr_children(a).to_vec());
+        let expanded =
+            follows.is_some() || written.is_some() && self.rd.attr_flag(node, "expanded");
         let sizes = Sizes {
             expanded,
             width: self
@@ -5761,8 +6210,16 @@ impl<'a> Planning<'a> {
                 .ar
                 .intern_literal(self.rd.dast, default_size("height", expanded)),
         };
-        self.tables[t.index()].plans[ti.index()].props =
-            wiring_of(value.into(), empty, sizes).finish().0;
+        let width = Source::Leaf(Leaf::GivenText(Some(sizes.width)));
+        let mut wiring = wiring_of(value.into(), empty, sizes);
+        if let Some(nodes) = follows {
+            let record = self.parsed.record(t, ti)?;
+            let mut ctx = super::ctx::PlanCtx::new(self, t, ti, record, Vec::new(), None);
+            follow_expanded(&mut ctx, &mut wiring, &nodes, width, None)?;
+            self.store_wiring(t, ti, wiring);
+        } else {
+            self.tables[t.index()].plans[ti.index()].props = wiring.finish().0;
+        }
         self.hold_made_input(t, ti)?;
         Ok(ti)
     }
@@ -5955,14 +6412,27 @@ fn award_awarded(
 /// With `credited` 0 (`numAwardsCredited` given by a reference, #3760),
 /// the count the answer's last submission took is the first input.
 fn credited_awards(wiring: &mut ElemWiring, awards: &[ElemId], credited: u8) -> Port {
-    if credited == 1 || awards.len() >= usize::from(u8::MAX) {
+    let counted = credited != 1 && awards.len() < usize::from(u8::MAX);
+    if !counted {
         return best_award(wiring, awards);
     }
-    let mut awarded: Vec<Port> = Vec::with_capacity(awards.len() + 1);
+    let earned = awards.iter().map(|&a| award_earned(wiring, a)).collect();
+    credited_of(wiring, earned, credited)
+}
+
+/// [`credited_awards`] of what each of the awards earned.
+fn credited_of(wiring: &mut ElemWiring, earned: Vec<Port>, credited: u8) -> Port {
+    if credited == 1 || earned.len() >= usize::from(u8::MAX) {
+        let best = earned
+            .into_iter()
+            .reduce(|b, one| wiring.hidden(Source::computed(OpSpec::Max, vec![b, one])));
+        return best.expect("an award");
+    }
+    let mut awarded: Vec<Port> = Vec::with_capacity(earned.len() + 1);
     if credited == 0 {
         awarded.push(answer::Props::PORTS.awardsCreditedSubmitted);
     }
-    awarded.extend(awards.iter().map(|&a| award_earned(wiring, a)));
+    awarded.extend(earned);
     wiring.hidden(Source::computed(
         OpSpec::Vec(VecOp::Reduce {
             op: crate::program::Reduction::TopSum { k: credited },
@@ -5996,15 +6466,30 @@ fn best_award(wiring: &mut ElemWiring, awards: &[ElemId]) -> Port {
     best.expect("an award")
 }
 
+/// An input an award reads, and which of its boxes, by bit: a fraction
+/// input's numerator and denominator, or [`WHOLE`].
+type ReadInput = ((u32, ElemId), u8);
+
+/// All of an input's boxes.
+const WHOLE: u8 = 3;
+
+/// Adds that an award reads `boxes` of input `key` to `reads`.
+fn add_read(reads: &mut Vec<ReadInput>, key: (u32, ElemId), boxes: u8) {
+    match reads.iter_mut().find(|(k, _)| *k == key) {
+        Some((_, read)) => *read |= boxes,
+        None => reads.push((key, boxes)),
+    }
+}
+
 /// Whether response `r` (reading its input as `kind`) holds something
 /// entered: a math not missing, a text not empty, a choice selected; a
-/// boolean, once its answer was submitted (`ever`). As a hidden port of
-/// `wiring`.
+/// boolean, once its answer was submitted (`ever`); for an answer graded by
+/// `hand`, not a matrix of blanks either. As a hidden port of `wiring`.
 fn response_entered(
     wiring: &mut ElemWiring,
     r: ElemId,
     (kind, list): (Option<ResponseKind>, bool),
-    ever: Port,
+    (ever, hand): (Port, bool),
 ) -> Port {
     let sub = wiring.hidden(Source::alias(Arg::Elem(
         r,
@@ -6012,7 +6497,7 @@ fn response_entered(
     )));
     match kind {
         Some(ResponseKind::Math(_)) | None => {
-            let entered = math_entered(wiring, sub, list);
+            let entered = math_entered(wiring, sub, (list, hand));
             wiring.hidden(entered)
         }
         Some(ResponseKind::Index(_)) => {
@@ -6036,8 +6521,15 @@ fn empty_list_if_missing(live: Arg) -> Source {
 
 /// Whether the math submitted at `port` is something entered (ANSWERS-1.9):
 /// not missing, as a wholly blank one is submitted
-/// (`ActionView::submitted_value`), and a `list` input's with an entry.
-fn math_entered(wiring: &mut ElemWiring, port: Port, list: bool) -> Source {
+/// (`ActionView::submitted_value`), and a `list` input's with an entry. For
+/// an answer graded by `hand`, not a matrix of blanks either, as a matrix
+/// input left as it was submits (#5825).
+fn math_entered(wiring: &mut ElemWiring, port: Port, (list, hand): (bool, bool)) -> Source {
+    if hand && !list {
+        let blank = OpSpec::Sym(SymKind::IsBlank { matrix: true });
+        let blank = wiring.hidden(Source::computed(blank, vec![port]));
+        return Source::computed(OpSpec::Not, vec![blank]);
+    }
     let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![port]));
     let entered = if list {
         let count = wiring.hidden(Source::computed(
@@ -6354,7 +6846,9 @@ impl Planning<'_> {
                     && (d.attr_peek(c, "name").is_some() || names_any(d, d.children(c)))
             })
         }
-        (branches.len() == def.branches.len() && !branches.iter().any(|b| names_any(d, b)))
-            .then_some((k, branches))
+        (branches.len() == def.branches.len()
+            && !branches.iter().any(|b| names_any(d, b))
+            && !self.rd.cases_hold_elements(cid))
+        .then_some((k, branches))
     }
 }

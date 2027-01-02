@@ -63,6 +63,7 @@ pub(in crate::compile) fn parse<'p>(
 ) -> Parsed {
     let mut parsing = Parsing { rd, tables, ar };
     let mut parsed = crate::trace::span("parse maths").run(|| parsing.parse_maths(math_texts));
+    parsing.check_latex_read_as_math();
     crate::trace::span("parse records").run(|| parsing.parse_records(to_plan, &mut parsed));
     parsed
 }
@@ -187,6 +188,129 @@ impl Parsing<'_> {
         parsed
     }
 
+    /// Math notation read as math, written in a `<math>`, a `<number>` or a
+    /// `<boolean>` or named by a bare reference there, is a blank where its
+    /// LaTeX is no math (VALUES-1.2, #5767): a warning at the notation, or,
+    /// where a reader gives the LaTeX, an info for good (DIAGNOSTICS-2.9).
+    /// Notation only shown is as it is written, and one that holds a value
+    /// other than text says nothing.
+    fn check_latex_read_as_math(&mut self) {
+        let d = self.rd.dast;
+        let mut told = HashSet::default();
+        for ti in 0..self.tables.len() {
+            let t = TemplateId::from_index(ti);
+            for ei in 0..self.rd.outlined(t).elems.len() {
+                let e = ElemId::from_index(ei);
+                let el = self.rd.elem(t, e);
+                let node = el.node;
+                if node == NodeId::NONE
+                    || el.cloned
+                    || d.kind(node) != NodeKind::Element
+                    || !matches!(d.str(node), "math" | "number" | "integer" | "boolean")
+                    || self.tables[ti].is_box(e)
+                {
+                    continue;
+                }
+                let scope = el.name_scope;
+                for &c in d.children(node) {
+                    if let Some((at, notation)) = self.notation_read(t, scope, c)
+                        && told.insert(notation)
+                    {
+                        self.check_latex(at, notation);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The math notation content `c` is, or names bare, and where it sits.
+    fn notation_read(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        c: NodeId,
+    ) -> Option<((TemplateId, ElemId), NodeId)> {
+        let d = self.rd.dast;
+        match d.kind(c) {
+            NodeKind::Element => {
+                let ty = ComponentType::from_tag(d.str(c))?;
+                ty.is_notation().then_some(((t, scope), c))
+            }
+            NodeKind::Macro => {
+                let &[name] = d.macro_path(c) else {
+                    return None;
+                };
+                if d.macro_has_index(c) {
+                    return None;
+                }
+                let (hops, x) = self.rd.lookup_in_doc(t, scope, name, 0, c).ok()??;
+                let at = self.rd.template_up(t, hops);
+                let row = self.rd.elem(at, x);
+                (row.component_type.is_notation() && row.node != NodeId::NONE)
+                    .then_some(((at, row.name_scope), row.node))
+            }
+            _ => None,
+        }
+    }
+
+    /// See [`Self::check_latex_read_as_math`]: notation `node`, whose names
+    /// are read from `scope`.
+    fn check_latex(&mut self, (t, scope): (TemplateId, ElemId), node: NodeId) {
+        let d = self.rd.dast;
+        let tag = d.str(node).to_string();
+        let children = d.children(node);
+        if children.iter().all(|&c| d.kind(c) == NodeKind::Text) {
+            let latex: String = children.iter().map(|&c| d.str(c)).collect();
+            let latex = latex.trim();
+            if latex.is_empty() || crate::sym::Engine::new().latex_is_math(latex) {
+                return;
+            }
+            self.ar.warn_with(
+                node,
+                "doenet-w0196",
+                &format!(
+                    "The LaTeX of this `<{tag}>`, `{latex}`, can't be read as math, so the math made from it is a blank."
+                ),
+                [
+                    ("component", tag.clone()),
+                    ("latex", latex.to_string()),
+                ]
+                .into(),
+            );
+            return;
+        }
+        // Text a reader enters, as LaTeX; a value's LaTeX is always math.
+        let of_text = |c: NodeId| {
+            d.kind(c) == NodeKind::Macro
+                && matches!(d.macro_path(c), &[name] if self
+                .rd
+                .lookup_in_doc(t, scope, name, 0, c)
+                .ok()
+                .flatten()
+                .is_some_and(|(hops, x)| {
+                    let row = self.rd.elem(self.rd.template_up(t, hops), x);
+                    {
+                        let ty = row.component_type;
+                        (ty.default_prop().and_then(|p| ty.prop_type(p)))
+                            .unwrap_or(crate::components::PropType::Is(ty))
+                            .held_as_text() == Some(true)
+                    }
+                }))
+        };
+        let entered: Vec<NodeId> = children.iter().copied().filter(|&c| of_text(c)).collect();
+        if !entered.is_empty() && self.rd.reads_an_input(t, scope, &entered) {
+            let mut info = Diagnostic::info(
+                "cells-latex-from-input",
+                Some(node),
+                format!(
+                    "If a reader enters text that isn't math in LaTeX, the math made from this `<{tag}>` is a blank."
+                ),
+            );
+            info.args = crate::diagnostics::texts(vec![("component", tag)]);
+            self.ar.report(info);
+        }
+    }
+
     /// A blank in a `<math>` written as a `<number>`'s content warns at
     /// the number, whose value can't hold one (#3509): each number whose
     /// one child is a math of `blank`.
@@ -260,7 +384,17 @@ impl Parsing<'_> {
             if def.attributes.is_empty() && def.children.built() {
                 continue;
             }
-            let record = self.rd.parse_record(self.ar, t, e);
+            let mut record = self.rd.parse_record(self.ar, t, e);
+            // The attributes the component shown gives a tag that holds what
+            // it holds (#5918).
+            for (name, p) in self.rd.attrs_of_cases(t, e) {
+                let at = def.attributes.iter().position(|a| a.name == name);
+                let value = record::AttrValue::Scalar(self.rd.shown_attr(t, e, *p));
+                record = match at {
+                    Some(at) => record.map(|r| r.reading_attr(at, value)),
+                    None => record,
+                };
+            }
             parsed.records.insert((t, e), record);
         }
     }

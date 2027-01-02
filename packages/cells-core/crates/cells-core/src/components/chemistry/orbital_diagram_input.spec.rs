@@ -97,10 +97,19 @@ spec! {
         expect { "o.value" = r#"[{"orbitalText":"1s","boxes":["UD"]}]"# }
     }
 
-    case "a prefill the load does not know is refused" {
+    // One the load does not know is followed (#3010).
+    case "a prefill that is no diagram is refused" {
         doenet r#"<mathInput name="n" prefill="5"/><atom atomicNumber="$n" name="a"/>
-                  <orbitalDiagramInput name="o" prefill="$a.orbitalDiagram"><label>o</label></orbitalDiagramInput>"#;
-        diagnostics ["cells-unsupported"]
+                  <orbitalDiagramInput name="o" prefill="$a.orbitalDiagram"><label>o</label></orbitalDiagramInput>
+                  <orbitalDiagramInput name="q" prefill="$n"><label>q</label></orbitalDiagramInput>"#;
+        diagnostics ["cells-setting-default", "cells-unsupported"]
+        expect { "o.numRows" = 3 }
+    }
+
+    case "a prefill written empty is read as not written, with a warning" {
+        doenet r#"<orbitalDiagramInput name="o" prefill=""/>"#;
+        diagnostics["doenet-e0072"]
+        expect { "o.value" = "[{\"orbitalText\":\"\",\"boxes\":[]}]" }
     }
 
     // A prefill with an entry that is no box is an error at it, read as
@@ -110,5 +119,41 @@ spec! {
         diagnostics["cells-bad-attribute-value"]
         expect { "o.value" = "[{\"orbitalText\":\"\",\"boxes\":[]}]",
                  "g.value" = "[{\"orbitalText\":\"\",\"boxes\":[\"U\",\"UD\",\"\"]},{\"orbitalText\":\"\",\"boxes\":[\"D\"]}]" }
+    }
+
+    // INTERACTION-1.1, #3010: followed until a reader changes a row, which
+    // keeps the rows as they were.
+    case "a prefill and its labels that change are followed until a change" {
+        doenet r#"<textInput name="ti" prefill="Li"/><textInput name="tl" prefill="a"/><atom name="n" symbol="$ti"/>
+                  <orbitalDiagramInput name="o" prefill="$n.orbitalDiagram" prefillLabel="$tl"/>
+                  <orbitalDiagramInput name="q" prefill="(u) (d)" prefillLabel="$tl"/>"#;
+        diagnostics ["cells-setting-default"]
+        expect {
+            "o.value" = r#"[{"orbitalText":"a","boxes":["UD"]},{"orbitalText":"2s","boxes":["U"]}]"#,
+            "o.numRows" = 2,
+            "q.value" = r#"[{"orbitalText":"a","boxes":["U"]},{"orbitalText":"","boxes":["D"]}]"#,
+        }
+        request { "ti.value" = "H", "tl.value" = "b c" }
+        expect {
+            "o.value" = r#"[{"orbitalText":"b","boxes":["U"]}]"#, "o.numRows" = 1,
+            "q.value" = r#"[{"orbitalText":"b","boxes":["U"]},{"orbitalText":"c","boxes":["D"]}]"#,
+        }
+        act("o", "addDownArrow")
+        expect { "o.value" = r#"[{"orbitalText":"b","boxes":["UD"]}]"# }
+        request { "ti.value" = "Li", "tl.value" = "d" }
+        expect {
+            "o.value" = r#"[{"orbitalText":"b","boxes":["UD"]}]"#, "o.numRows" = 1,
+            "q.value" = r#"[{"orbitalText":"d","boxes":["U"]},{"orbitalText":"","boxes":["D"]}]"#,
+        }
+        act("o", "addRow")
+        act("o", "addBox")
+        expect { "o.value" = r#"[{"orbitalText":"b","boxes":["UD"]},{"orbitalText":"","boxes":[""]}]"#, "o.numRows" = 2 }
+    }
+
+    // #5742: labels written beside a prefill that is a diagram.
+    case "labels written beside a diagram are in place of its own" {
+        doenet r#"<orbitalDiagram name="d" labels="1s 2p">(ud) (u, , )</orbitalDiagram>
+                  <orbitalDiagramInput name="q" prefill="$d" prefillLabel="a"/>"#;
+        expect { "q.value" = r#"[{"orbitalText":"a","boxes":["UD"]},{"orbitalText":"2p","boxes":["U","",""]}]"# }
     }
 }

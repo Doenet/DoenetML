@@ -21,6 +21,7 @@ pub(crate) struct Ports {
     pub(crate) num_submissions: Port,
     pub(crate) max_num_attempts: Port,
     pub(crate) suppress: Port,
+    pub(crate) show_correctness: Port,
 }
 
 /// A container's check-work wires.
@@ -32,9 +33,26 @@ pub(crate) struct Wired {
     pub(crate) suppress: Wire,
     pub(crate) create_button: Wire,
     pub(crate) credit_for_check_work: Wire,
+    /// Whether its button says how a submission did
+    /// (answer.show-correctness, #5846), and its heading's color how far it
+    /// is: its `showCorrectness`, kept for the page only where it may have a
+    /// button or, for a heading ([`Wired::heading`]), may be off.
+    pub(crate) draws_correctness: Wire,
     /// `sectionWideCheckWork` when written as a literal (absent is false);
     /// None for a reference.
     pub(crate) literal: Option<bool>,
+}
+
+impl Wired {
+    /// These, of a container with a heading, which its credit colors only
+    /// where correctness is shown: `show` is its `showCorrectness`, at `at`.
+    pub(crate) fn heading(mut self, show: &Source, at: Port) -> Self {
+        let on = matches!(show, Source::Leaf(Leaf::Const(v)) if *v != 0.0);
+        if self.literal == Some(false) && !on {
+            self.draws_correctness = Wire::own(at);
+        }
+        self
+    }
 }
 
 /// A `maxNumAttempts` a write may change (#3678): a literal, or, not
@@ -166,6 +184,7 @@ pub(crate) fn plan(
             suppress: under.map_or(Wire::constant(0.0), Wire::own),
             create_button: Wire::constant(0.0),
             credit_for_check_work,
+            draws_correctness: Wire::absent(),
             literal,
         };
     }
@@ -213,6 +232,11 @@ pub(crate) fn plan(
         suppress,
         create_button,
         credit_for_check_work,
+        draws_correctness: if literal == Some(false) {
+            Wire::absent()
+        } else {
+            Wire::own(ports.show_correctness)
+        },
         literal,
     }
 }
@@ -371,6 +395,7 @@ macro_rules! sectioning_scoring {
                 num_submissions: $at.numSubmissions,
                 max_num_attempts: $at.maxNumAttempts,
                 suppress: $at.suppressAnswerSubmitButtons,
+                show_correctness: $at.showCorrectness,
             },
             $attrs.sectionWideCheckWork.clone(),
             $attrs.maxNumAttempts.clone(),
@@ -382,6 +407,7 @@ macro_rules! sectioning_scoring {
             ),
             ($at.showCorrectness, $at.colorCorrectnessWritten),
         );
+        let w = w.heading(&correctness.show, $at.showCorrectness);
         let aggregating = cw::aggregates(
             $ctx,
             $wiring,
@@ -452,6 +478,7 @@ macro_rules! scored_container {
                     // answer.color-correctness): its own, else its
                     // container's (INHERITANCE-1.5).
                     showCorrectness: by_planner { boolean },
+                    drawsCorrectness: by_planner { private, rendered, boolean },
                     colorCorrectness: by_planner { boolean },
                     colorCorrectnessWritten: by_planner { private, boolean },
                     // What its check-work button says (answer.submit-label).
@@ -498,6 +525,7 @@ macro_rules! scored_container {
                         num_submissions: at.numSubmissions,
                         max_num_attempts: at.maxNumAttempts,
                         suppress: at.suppressAnswerSubmitButtons,
+                        show_correctness: at.showCorrectness,
                     },
                     attrs.sectionWideCheckWork,
                     attrs.maxNumAttempts,
@@ -517,6 +545,7 @@ macro_rules! scored_container {
                 let (aggregate, weight_written) =
                     aggregating.wires(&mut wiring, at.aggregateScores, attrs.weight);
                 $(let text = super::$text(ctx, &mut wiring)?;)?
+let submit_label = crate::components::containers::section::submit_label_if_read(ctx, &mut wiring);
                 wiring.set_planned(Planned {
                     $(text: { let _ = stringify!($text); text },)?
                     weightWritten: weight_written,
@@ -524,7 +553,7 @@ macro_rules! scored_container {
                     showCorrectness: correctness.show.into(),
                     colorCorrectness: correctness.color.into(),
                     colorCorrectnessWritten: correctness.color_written.into(),
-                    submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
+                    submitLabel: submit_label,
                     sectionWideCheckWork: w.section_wide,
                     numSubmissions: w.num_submissions,
                     maxNumAttempts: w.max_num_attempts,
@@ -532,6 +561,7 @@ macro_rules! scored_container {
                     suppressAnswerSubmitButtons: w.suppress,
                     createSubmitAllButton: w.create_button,
                     creditAchievedForCheckWork: w.credit_for_check_work,
+                    drawsCorrectness: w.draws_correctness,
                 });
                 Ok(wiring)
             }

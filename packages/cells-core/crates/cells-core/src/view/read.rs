@@ -22,6 +22,8 @@ pub(crate) struct Reader<'d> {
     pub(crate) doc: &'d Document,
     /// Each component's element id, by component index.
     ids: Rc<[u32]>,
+    /// Each component's html id, by component index.
+    html_ids: Rc<[Option<String>]>,
     /// The host's words in the document's language, by tag.
     words: Rc<std::collections::HashMap<String, String>>,
     /// The cells read, in the order first read.
@@ -32,6 +34,9 @@ pub(crate) struct Reader<'d> {
     /// Whether the element is drawn in a graph: it takes its in-graph
     /// props (the bridge's `inGraph`).
     pub(crate) in_graph: bool,
+    /// Whether the host lets correctness show
+    /// ([`DisplayFlags::show_correctness`](super::DisplayFlags)).
+    pub(crate) shows_correctness: bool,
     /// What is being typed into the element, a math input (#3359), as
     /// [`View::type_latex`](super::View::type_latex) recorded it.
     pub(crate) typed: Option<TypedLatex>,
@@ -54,18 +59,26 @@ impl<'d> Reader<'d> {
     pub(crate) fn new(
         doc: &'d Document,
         ids: Rc<[u32]>,
+        html_ids: Rc<[Option<String>]>,
         words: Rc<std::collections::HashMap<String, String>>,
     ) -> Self {
         Reader {
             doc,
             ids,
+            html_ids,
             words,
             deps: Vec::new(),
             seen: HashSet::default(),
             refs: Vec::new(),
             in_graph: false,
+            shows_correctness: true,
             typed: None,
         }
+    }
+
+    /// The html id of `c`, as its element's `htmlId`, if it has one.
+    pub(crate) fn html_id(&self, c: CompIdx) -> Option<&str> {
+        self.html_ids.get(c.index())?.as_deref()
     }
 
     /// The word for `tag` in the document's language, else `english`.
@@ -212,6 +225,18 @@ impl<'d> Reader<'d> {
             self.follow(cell);
         }
         self.doc.revealed(c)
+    }
+
+    /// Whether a click on `c` presses something; the cells the core read
+    /// are recorded, so an action shown or hidden, an index that names
+    /// another or a `fixed` that turns describes it again (#5809, #5801).
+    pub(crate) fn click_target(&mut self, c: CompIdx) -> bool {
+        let mut reads = Vec::new();
+        let is_one = self.doc.click_target_reading(c, &mut reads);
+        for cell in reads {
+            self.follow(cell);
+        }
+        is_one
     }
 
     /// The number `c` takes from its document-wide counter (ADR 0044),
@@ -420,10 +445,9 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
         return hidden_by_hide(r, of);
     }
     slot.and_then(|slot| cells.get(slot).copied())
-        .is_some_and(|cell| {
-            let v = r.cell(cell);
-            !v.is_nan() && v != 0.0
-        })
+        // One the load doesn't keep hides nothing.
+        .and_then(|cell| r.kept(cell))
+        .is_some_and(|v| !v.is_nan() && v != 0.0)
 }
 
 /// The component children of `c`, in order.
@@ -607,7 +631,10 @@ fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, boo
 
 /// [`hidden_by_hide`] for the document's own text, which records no reads.
 pub(crate) fn hides(doc: &Document, c: CompIdx) -> bool {
-    hidden_by_hide(&mut Reader::new(doc, Rc::from([]), Rc::default()), c)
+    hidden_by_hide(
+        &mut Reader::new(doc, Rc::from([]), Rc::from([]), Rc::default()),
+        c,
+    )
 }
 
 /// Whether `c` is hidden by its `hide`: the nearest of it and its

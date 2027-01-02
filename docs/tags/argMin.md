@@ -267,10 +267,4 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
             - 'after the load: no info at "<argMin><sequence length=\"$n\"/></argMin>"'
-    cells:
-        ref: "#4179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<argMin><sequence length=\"$n\"/></argMin>"'
-            - 'after step 1 (typeMath): no info at "<argMin><sequence length=\"$n\"/></argMin>"'
 ```

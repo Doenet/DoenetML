@@ -203,7 +203,41 @@ impl<'a> SourceReader<'a> {
         let Some((cur_t, e)) = self.static_target(ar, t, p) else {
             return false;
         };
-        let el = &self.outlined(cur_t).elems[e.index()];
+        self.is_one_draw(cur_t, e)
+    }
+
+    /// [`Self::draws_one`] of what `p`, whose path is read to `(rt, x)`,
+    /// names in an iteration, or in a case or an option of the choice `x`:
+    /// one draw in one of them is one value.
+    pub(in crate::compile) fn draws_one_within(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+        (rt, x): (TemplateId, ElemId),
+    ) -> bool {
+        let (cid, path): (_, &[NameId]) = match ar.refs[p.index()].steps.last() {
+            Some(Step::Iface(cid, path)) => (*cid, path),
+            Some(Step::Item(Collection::Picks, _)) => {
+                match self.outlined(rt).elems[x.index()].body {
+                    Body::Choice(cid) => (cid, &[]),
+                    _ => return false,
+                }
+            }
+            _ => return self.is_one_draw(rt, x),
+        };
+        self.choice(cid).branches.iter().any(|&b| {
+            let held = match path {
+                [] => self.one_elem(b),
+                path => self.iface_member(b, path),
+            };
+            held.is_some_and(|x| self.is_one_draw(b, self.stands_in_element(b, x).unwrap_or(x)))
+        })
+    }
+
+    /// Whether element `e` of template `t` is a sampler or a selection that
+    /// draws one.
+    fn is_one_draw(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
         let Some(attr) = crate::components::structure::one_draw_count_attr(el.component_type)
         else {
             return false;
@@ -671,9 +705,9 @@ impl<'a> SourceReader<'a> {
         }
     }
 
-    /// Number `v` as an attribute reads it: one reference to a boolean is
-    /// a type mix, the blank with a warning at it, as in a number's content
-    /// (VALUES-1.4, #4541).
+    /// Number `v` as an attribute reads it: one reference to a boolean, or
+    /// to a label, is a type mix, the blank with an error at it, as in a
+    /// number's content (VALUES-1.4, #4541, #4976).
     pub(in crate::compile) fn no_boolean(
         &self,
         ar: &mut Arenas,
@@ -687,6 +721,9 @@ impl<'a> SourceReader<'a> {
                 let node = ar.refs[p.index()].node;
                 let message = boolean_as_number(&self.dast.macro_display(node));
                 ar.type_mix(node, &message)
+            }
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
+                self.label_as_number(ar, t, p).unwrap_or(v)
             }
             v => v,
         }
@@ -882,7 +919,7 @@ impl<'a> SourceReader<'a> {
     /// read as a number. Anything else is `source` itself.
     pub(in crate::compile) fn number_of_text_ref(
         &self,
-        ar: &Arenas,
+        ar: &mut Arenas,
         t: TemplateId,
         source: Source,
     ) -> Source {
@@ -890,6 +927,11 @@ impl<'a> SourceReader<'a> {
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
                 if self.ref_value_kind(ar, t, p) == Some(ValueKind::Text) =>
             {
+                // A label's text is a text's where a text is read and
+                // nowhere else (REFERENCES-2.2, #4976).
+                if let Some(mix) = self.label_as_number(ar, t, p) {
+                    return mix;
+                }
                 Source::op(
                     OpSpec::Sym(SymKind::TextAsNumber {
                         nan: true,
@@ -900,6 +942,22 @@ impl<'a> SourceReader<'a> {
             }
             source => source,
         }
+    }
+
+    /// The type mix of a reference an author wrote that names a label (or
+    /// a `<title>`), read where a number is: the blank, with an error at it.
+    fn label_as_number(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<Source> {
+        let ty = self.names_what_shows_its_text(ar, t, p)?;
+        let node = ar.refs[p.index()].node;
+        if node == NodeId::NONE || !self.dast.is_macro(node) {
+            return None;
+        }
+        let shown = format!("${}", self.dast.macro_display(node));
+        let message = format!(
+            "{shown} is a <{}>, which has no value a number is read from. To read one of its properties, name it, as {shown}.prop",
+            ty.tag()
+        );
+        Some(ar.type_mix(node, &message))
     }
 
     /// The items of `atoms`, the runs of a list of scalars, split at each
@@ -1058,6 +1116,11 @@ impl<'a> SourceReader<'a> {
                 }
                 (_, [Token::Cell(_)]) if d.kind(item.macros[0]) == NodeKind::Macro => {
                     let p = self.plan_ref(ar, t, scope, item.macros[0])?;
+                    // A label is no number (REFERENCES-2.2, #4976).
+                    if let Some(mix) = self.label_as_number(ar, t, p) {
+                        out.push(mix);
+                        continue;
+                    }
                     // A coordinate naming a math is the math where it gives
                     // no number, as in the content (`($m, 2)`).
                     // A text is the math it writes.
@@ -1076,6 +1139,13 @@ impl<'a> SourceReader<'a> {
                         read: None,
                     };
                     let id = self.parse_math_text(ar, t, scope, &mt)?;
+                    let slopes = d.attr_name(a).eq_ignore_ascii_case("throughSlopes");
+                    let letter =
+                        |t: &Token| matches!(t, Token::Ident(w) if expr::is_a_letter(w) && w.len() == 1);
+                    if slopes && mt.toks.iter().any(letter) {
+                        out.push(Source::constant(f64::NAN));
+                        continue;
+                    }
                     if exact && ar.arena.no_cells(id) {
                         // The item's text, not the whole attribute's.
                         ar.sym_text
@@ -1086,7 +1156,7 @@ impl<'a> SourceReader<'a> {
                     if !ar.arena.is_numeric(id) {
                         // The other slopes stay those of their points
                         // (function.points-not-numbers, #5201).
-                        if d.attr_name(a).eq_ignore_ascii_case("throughSlopes") {
+                        if slopes {
                             out.push(Source::constant(f64::NAN));
                             continue;
                         }
@@ -1389,7 +1459,7 @@ impl<'a> SourceReader<'a> {
                 self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
-                    let id = self.parse_tokens(ar, entry, src)?;
+                    let id = self.parse_coord(ar, entry, src)?;
                     out.push(self.plan_coord(ar, t, id, entry));
                 }
                 Ok(Some(out))
@@ -1430,11 +1500,30 @@ impl<'a> SourceReader<'a> {
         };
         self.refuse_live_coords(ar, t, parts)?;
         let (xt, yt) = (&x[..], &y[..]);
-        let (x, y) = (
-            self.parse_tokens(ar, x, src)?,
-            self.parse_tokens(ar, y, src)?,
-        );
+        let (x, y) = (self.parse_coord(ar, x, src)?, self.parse_coord(ar, y, src)?);
         Ok([self.plan_coord(ar, t, x, xt), self.plan_coord(ar, t, y, yt)])
+    }
+
+    /// A coordinate's tokens as an expression, as [`Self::parse_tokens`]
+    /// reads them, but one with an operand missing (`(1+, 2)`) as the engine
+    /// reads it, the operand a blank (`math.display-blanks`): `(1 + ＿, 2)`.
+    fn parse_coord(&self, ar: &mut Arenas, toks: &[Token], src: MathSrc<'_>) -> Result<ExprId> {
+        match self.parse_tokens(ar, toks, src) {
+            Err(Error::BadMath { reason, .. }) if reason == crate::compile::ir::lower::MISSING => {
+                let leaves = (toks.iter())
+                    .filter_map(|tok| match tok {
+                        Token::Cell(p) => Some(*p),
+                        _ => None,
+                    })
+                    .map(|p| ar.arena.push(expr::Expr::Cell(p)))
+                    .collect();
+                let id = ar.arena.push(expr::Expr::Written(leaves));
+                ar.sym_text
+                    .insert(id, SymText::Spelled(expr::spelled(toks)));
+                Ok(id)
+            }
+            parsed => parsed,
+        }
     }
 
     /// Math text that is a point of other than two dimensions (#2989): a
@@ -1479,7 +1568,7 @@ impl<'a> SourceReader<'a> {
                 self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
-                    let id = self.parse_tokens(ar, entry, src)?;
+                    let id = self.parse_coord(ar, entry, src)?;
                     out.push(self.plan_coord(ar, t, id, entry));
                 }
                 Ok(Some(out))
@@ -1567,6 +1656,15 @@ impl<'a> SourceReader<'a> {
                 let p = self.plan_ref(ar, t, scope, m)?;
                 Ok(match self.several_as_coords(ar, t, p, m) {
                     Some(blank) => GivenPoint::Tuple(blank),
+                    // A boolean is no coordinates (VALUES-1.4, #3311).
+                    None if self.ref_value_kind(ar, t, p) == Some(ValueKind::Boolean) => {
+                        let w = super::maths::written(&self.dast.macro_display(m));
+                        let message = format!(
+                            "`{w}` is true or false, not coordinates, so it is a blank here"
+                        );
+                        let blank = ar.type_mix(m, &message);
+                        GivenPoint::Tuple([blank.clone(), blank])
+                    }
                     None => GivenPoint::Ref(p),
                 })
             }
@@ -1602,6 +1700,9 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> bool {
+        if self.names_a_list_math(ar, t, p) {
+            return true;
+        }
         let plan = &ar.refs[p.index()];
         let Some(prop) = plan.prop else {
             return false;
@@ -1614,11 +1715,38 @@ impl<'a> SourceReader<'a> {
                 });
         !bare_input
             && plan.entries.is_empty()
-            && (plan.then.is_none() && prop.is_points_as_math()
-                || matches!(
-                    self.ref_type(ar, t, p),
-                    Typed::Is(crate::components::PropType::ListOf(_))
-                ))
+            && matches!(
+                self.ref_type(ar, t, p),
+                Typed::Is(crate::components::PropType::ListOf(_))
+            )
+    }
+
+    /// Whether reference `p` names whole a list held as one math: a
+    /// function's `extrema`, or the iterates of a `<functionIterates>`, by
+    /// the property or by its name alone (#3311).
+    pub(in crate::compile) fn names_a_list_math(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        use crate::components::structure::function_iterates::iterates_count;
+        let plan = &ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        match plan.prop {
+            Some(prop) => {
+                prop.is_points_as_math()
+                    || matches!(prop.sel, crate::components::PropSel::At(PropAt::Position(at))
+                        if iterates_count(prop.of, Some(at)).is_some())
+            }
+            None => {
+                !(self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
+                    && (self.ref_target_type(ar, t, p).ok().flatten())
+                        .is_some_and(|ty| iterates_count(ty, None).is_some())
+            }
+        }
     }
 
     /// The blank coordinates reference `p`, written alone at `m`, gives
@@ -2065,6 +2193,7 @@ fn gathers_values(ty: crate::components::ComponentType) -> bool {
 fn values_over(ty: crate::components::ComponentType, over: crate::components::Collection) -> bool {
     use crate::components::{AggOp, Aggregate, PropFrom};
     ty.default_prop().is_none()
+        && !ty.is_graphical()
         && ty.prop_defs().iter().any(|d| {
             matches!(
                 d.from,

@@ -163,6 +163,13 @@ impl Outlining<'_> {
                     &orders,
                     &held,
                 );
+                // One made from itself is a cycle, not a mix with what it
+                // holds (NAMES-1.7, #5414).
+                if matches!(r, Err(Error::ListKindsMix { .. }))
+                    && let Some(cycle) = self.list_cycle(t, e)
+                {
+                    r = Err(cycle);
+                }
                 let item = r.as_ref().ok().and_then(|s| s.item);
                 if held.get(&(t, e)).copied() != item {
                     changed = true;
@@ -281,6 +288,7 @@ impl Outlining<'_> {
                     // An item whose type the load can't read: a list of
                     // maths, with a warning suggesting `type` (LISTS-1.8).
                     if self.dast.attr_peek(node, "type").is_none()
+                        && !self.settled.pasted_lists.contains_key(&(t, e))
                         && let Some(at) = self.list_unreadable(t, e, &refs[k])
                     {
                         self.ar.warn(
@@ -639,7 +647,7 @@ impl Outlining<'_> {
         match list::hint(&text) {
             // Each a symbol, where the list says so (#2986).
             Some(Hint::Words(_))
-                if (self.rd().list_read_opts(node, NodeId::NONE)).is_some_and(|o| o.no_split) => {}
+                if (self.rd().list_read_opts(&[node])).is_some_and(|o| o.no_split) => {}
             Some(Hint::Words(w)) => {
                 self.ar.warn_with(
                     node,
@@ -759,6 +767,15 @@ impl Outlining<'_> {
         }
     }
 
+    /// Whether `el` is a sort that names the property it compares its items
+    /// by (`sortByProp`).
+    fn sorts_by_prop(&self, el: &Elem) -> bool {
+        !el.component_type.orders_by_draw()
+            && (self.dast.attr_peek(el.node, "sortByProp"))
+                .and_then(|a| self.rd().attr_text(a))
+                .is_some_and(|s| !s.trim().is_empty())
+    }
+
     /// Whether the elements written in `e` of template `t`, and what the
     /// references `macros` written there name, are all components.
     fn holds_components(&mut self, t: TemplateId, e: ElemId, macros: &[NodeId]) -> bool {
@@ -774,9 +791,14 @@ impl Outlining<'_> {
                     .plays(Role::Group)
                 && this.rd().kept_whole(rt, k)
         };
+        // Compared by a prop, an object read elsewhere as its entries (a
+        // rectangle, as its vertices) is one too (LISTS-2.5, #4719).
+        let by_prop = self.sorts_by_prop(&self.outlined(t).elems[e.index()]);
+        let held = |ty: ComponentType| {
+            is_component(ty) || by_prop && crate::compile::read::read_as_entries(ty)
+        };
         self.rd().elem_children(t, e).into_iter().all(|k| {
-            is_component(self.outlined(t).elems[k.index()].component_type)
-                || whole_group(self, t, k)
+            held(self.outlined(t).elems[k.index()].component_type) || whole_group(self, t, k)
         }) && macros.iter().all(|&m| {
             let rd = Reader::new(self.dast, &self.settled);
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, e, m) else {
@@ -787,7 +809,7 @@ impl Outlining<'_> {
             }
             match self.rd().static_target(&self.ar, t, p) {
                 Some((rt, x)) => {
-                    is_component(self.outlined(rt).elems[x.index()].component_type)
+                    held(self.outlined(rt).elems[x.index()].component_type)
                         || whole_group(self, rt, x)
                 }
                 None => false,
@@ -802,6 +824,10 @@ impl Outlining<'_> {
     fn add_item_refs(&mut self, t: TemplateId, e: ElemId) {
         let d = self.dast;
         let node = self.outlined(t).elems[e.index()].node;
+        // Its one reference is made its item already (`list_of_a_group`).
+        if self.settled.pasted_lists.contains_key(&(t, e)) {
+            return;
+        }
         let mut elems = self.outlined(t).elems[e.index()]
             .children
             .iter()
@@ -1088,6 +1114,55 @@ impl Outlining<'_> {
             .collect()
     }
 
+    /// The cycle `<list>` `e` of template `t` is on, made from itself by an
+    /// extend or a reference among its items, through other lists too
+    /// (NAMES-1.7, #5414); marked at the list's own reference on it.
+    fn list_cycle(&self, t: TemplateId, e: ElemId) -> Option<Error> {
+        let d = self.dast;
+        let rd = self.rd();
+        // The references list `x` is made from, with what each names whole.
+        let made_from = |(xt, x): (TemplateId, ElemId)| {
+            let node = self.outlined(xt).elems[x.index()].node;
+            let is_list = node != NodeId::NONE && d.str(node) == "list";
+            let extend = is_list
+                .then(|| d.attr_peek(node, "extend"))
+                .flatten()
+                .and_then(|a| rd.single_macro(a));
+            let kids = if is_list { d.children(node) } else { &[] };
+            let items = kids.iter().copied();
+            let items = items.filter(|&n| d.kind(n) == NodeKind::Macro);
+            (extend.into_iter().chain(items))
+                .filter_map(|m| {
+                    let [name] = d.macro_path(m) else {
+                        return None;
+                    };
+                    if d.macro_has_index(m) {
+                        return None;
+                    }
+                    let (hops, y) = rd.lookup_in_doc(xt, x, *name, 0, m).ok().flatten()?;
+                    Some((m, (rd.template_up(xt, hops), y)))
+                })
+                .collect::<Vec<_>>()
+        };
+        made_from((t, e)).into_iter().find_map(|(m, first)| {
+            let mut seen = HashSet::default();
+            let mut stack = vec![first];
+            while let Some(at) = stack.pop() {
+                if at == (t, e) {
+                    return Some(Error::CycleAt {
+                        label: format!("${}", d.macro_written(m)),
+                        marks: vec![m],
+                        boxes: Vec::new(),
+                    });
+                }
+                if seen.insert(at) {
+                    stack.extend(made_from(at).into_iter().map(|(_, y)| y));
+                }
+            }
+            None
+        })
+    }
+
     /// What `<list>` `e` of template `t` settles as, its references `refs`,
     /// with `inherited` the type its source's `type` gives it, when it is
     /// an extend with none of its own (`types_of_sources`).
@@ -1147,6 +1222,10 @@ impl Outlining<'_> {
             for c in children {
                 if let Child::Elem(c) = c {
                     let kid = &rd.outlined(t).elems[c.index()];
+                    // What a constraint of the list reads is no item (#5314).
+                    if kid.is_value() {
+                        continue;
+                    }
                     // An empty list with no `type` adds no type (counted
                     // after the rest, `empties`).
                     if empty_untyped(rd, kid) {
@@ -1233,6 +1312,10 @@ impl Outlining<'_> {
             .filter(|c| {
                 !matches!(c, Child::Elem(k)
                     if list_groups.contains(k)
+                        // Typed among the references, as `$g` is (#5350).
+                        || self
+                            .group_from(self.outlined(t).elems[k.index()].node)
+                            .is_some_and(|m| refs.iter().any(|p| self.ar.refs[p.index()].node == m))
                         || self.repeats_written_collections(t, *k)
                         || self.repeats_an_input(t, *k))
             })
@@ -1286,6 +1369,7 @@ impl Outlining<'_> {
         }) {
             return Err(error);
         }
+        let written_items = items.len();
         for &p in refs {
             // A name every case gives a list of components: one of those of
             // the case shown (LISTS-1.8, #3840).
@@ -1434,6 +1518,16 @@ impl Outlining<'_> {
                     continue;
                 }
                 items.push(entry(x).unwrap_or(x));
+            }
+        }
+        // Inputs a reference names (a repeat of them) are their values
+        // (REFERENCES-1.11, #5350).
+        for i in &mut items[written_items..] {
+            if i.is_input()
+                && let Some(crate::components::types::StandsIn::IsItsValue { ty, .. }) =
+                    i.typing().and_then(|t| t.stands_in)
+            {
+                *i = entry(ty).unwrap_or(ty);
             }
         }
         // A repeat or a collect written in it makes as many items as it
@@ -1756,12 +1850,16 @@ impl Outlining<'_> {
             }
             held.push(self.rd().static_target(&self.ar, t, p)?);
         }
+        let by_prop = self.sorts_by_prop(el);
         let mut first = None;
         for (at, x) in held {
             let ty = self.outlined(at).elems[x.index()].component_type;
             // A group of several is one item (LISTS-2.11).
             let group = ty.plays(Role::Group) && self.rd().elem_children(at, x).len() > 1;
-            if !is_component(ty) && !group {
+            if !is_component(ty)
+                && !group
+                && !(by_prop && crate::compile::read::read_as_entries(ty))
+            {
                 return None;
             }
             let item = match ty.plays(Role::ItemList) {
@@ -2473,6 +2571,80 @@ impl Outlining<'_> {
         })
     }
 
+    /// The reference element `n`, a `<group>` that writes nothing of its own
+    /// but a `name`, extends or copies.
+    fn group_from(&self, n: NodeId) -> Option<NodeId> {
+        self.rd().bare_group_of(n, &["extend", "copy"])
+    }
+
+    /// Whether reference `p` of template `t` names a group of one, which an
+    /// item of a list made from it stands for (LISTS-2.4, #5350).
+    fn names_group_of_one(&self, t: TemplateId, p: RefId) -> bool {
+        let rd = self.rd();
+        rd.static_target(&self.ar, t, p).is_some_and(|(rt, re)| {
+            let from = &self.outlined(rt).elems[re.index()];
+            from.component_type.plays(Role::Group)
+                && (rd.stands_in_element(rt, re).is_some()
+                    || from.node != NodeId::NONE && lone_reference(self.dast, from.node).is_some())
+        })
+    }
+
+    /// What reference `m`, read from `scope` of template `t`, names; through
+    /// a copy or an extend of a container that holds nothing yet (`$c.l` of
+    /// `<section copy="$s" name="c"/>`), what the name is in its source,
+    /// which is of the type the copy's will be. None where it names nothing.
+    fn named_or_in_source(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        depth: u32,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        let rd = Reader::new(d, &self.settled);
+        let (template, elem) = match rd.plan_ref_naming(&mut self.ar, t, scope, m) {
+            Ok(p) => return Some(p),
+            Err(Error::AwaitsClones { template, elem }) => (template, elem),
+            Err(_) => return None,
+        };
+        if template != t.get() || depth > 16 || d.macro_has_index(m) {
+            return None;
+        }
+        let copy = ElemId::new(elem);
+        let same = |a, b| d.strings.get(a).trim() == d.strings.get(b).trim();
+        let name = self.outlined(t).elems[copy.index()].name;
+        let path = d.macro_path(m);
+        let after = path.iter().position(|&s| same(s, name))? + 1;
+        // The source of a copy, one written in the same template.
+        let mut plan = None;
+        let mut at = copy;
+        for &name in &path[after..] {
+            at = loop {
+                if let Some(x) = self.rd().child_named(t, at, name).ok()? {
+                    break x;
+                }
+                if !self.outlined(t).elems[at.index()].clones_pending {
+                    return None;
+                }
+                let (scope, m) = self.extend_written(t, at)?;
+                let q = self.named_or_in_source(t, scope, m, depth + 1)?;
+                let of = &self.ar.refs[q.index()];
+                let Some(&Step::Elem(source)) = of.steps.last() else {
+                    return None;
+                };
+                if of.prop.is_some() || of.hops > 0 || of.steps.len() > 1 || source == at {
+                    return None;
+                }
+                plan = Some(of.clone());
+                at = source;
+            };
+        }
+        let mut plan = plan?;
+        plan.steps = vec![Step::Elem(at)];
+        plan.node = m;
+        Some(self.ar.push_ref(plan))
+    }
+
     pub(super) fn list_refs(&mut self, t: TemplateId, e: ElemId) -> Vec<RefId> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
@@ -2494,10 +2666,22 @@ impl Outlining<'_> {
         {
             macros.push(m);
         }
-        let rd = Reader::new(self.dast, &self.settled);
+        let made: Vec<NodeId> = (d.children(node).iter())
+            .filter_map(|&n| self.group_from(n))
+            .collect();
         let mut out = Vec::new();
+        for m in made {
+            let rd = Reader::new(self.dast, &self.settled);
+            if let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m)
+                && self.names_group_of_one(t, p)
+            {
+                out.push(p);
+            }
+        }
         for m in macros {
-            let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+            let planned = self.named_or_in_source(t, scope, m, 0);
+            let rd = Reader::new(self.dast, &self.settled);
+            let Some(p) = planned else {
                 // A select of several gives each pick as an item.
                 out.extend(
                     rd.select_picks(&mut self.ar, t, scope, m)
@@ -2511,7 +2695,9 @@ impl Outlining<'_> {
                 .record_responses(&self.ar, t, p)
                 .map_or(0, |(made, _)| made.len());
             if n == 0 {
-                out.push(p);
+                // A pick that is a group is of the type of what that holds.
+                let q = rd.through_picks_of_one(&mut self.ar, t, p).unwrap_or(p);
+                out.push(if self.names_group_of_one(t, q) { q } else { p });
             }
             for k in 1..=n {
                 if let Some(one) = rd.record_entry(&self.ar, t, p, k) {
@@ -2644,8 +2830,8 @@ type SourceTypes = HashMap<(TemplateId, ElemId), String>;
 
 /// The one reference element `n` holds, where it is a `<group>` or a
 /// `<select>` of one `<option>` written with no attribute and holding that
-/// reference and blank text alone: an item of the reference's type in a
-/// list (#5730).
+/// reference, blank text and `<setup>`s alone: an item of the reference's
+/// type in a list (#5730, #5350).
 fn lone_reference(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
     let one = |n: NodeId| {
         let mut found = None;
@@ -2653,6 +2839,7 @@ fn lone_reference(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
             match d.kind(c) {
                 NodeKind::Text if d.str(c).trim().is_empty() => {}
                 NodeKind::Macro if found.is_none() => found = Some(c),
+                NodeKind::Element if d.str(c) == "setup" => {}
                 _ => return None,
             }
         }

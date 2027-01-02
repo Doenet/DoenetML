@@ -57,6 +57,7 @@ pub(crate) mod module;
 pub(crate) mod paginator;
 
 pub use section::SECTION_TAGS;
+pub(crate) use section::{CountersStart, counters_start};
 
 /// The children that describe what holds them, one written in a group there
 /// included (PLACEMENT-1.1).
@@ -135,6 +136,7 @@ pub mod document {
             // inputs (answer.show-correctness, answer.color-correctness):
             // its own, else true (INHERITANCE-1.5).
             showCorrectness: by_planner { boolean },
+            drawsCorrectness: by_planner { private, rendered, boolean },
             colorCorrectness: by_planner { boolean },
             colorCorrectnessWritten: by_planner { private, boolean },
             // What its check-work button says (answer.submit-label).
@@ -191,6 +193,7 @@ pub mod document {
                 num_submissions: at.numSubmissions,
                 max_num_attempts: at.maxNumAttempts,
                 suppress: at.suppressAnswerSubmitButtons,
+                show_correctness: at.showCorrectness,
             },
             attrs.sectionWideCheckWork,
             attrs.maxNumAttempts,
@@ -223,13 +226,15 @@ pub mod document {
         } else {
             super::title::of_child(ctx, "").into()
         };
+        let submit_label =
+            crate::components::containers::section::submit_label_if_read(ctx, &mut wiring);
         wiring.set_planned(Planned {
             locale,
             title,
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),
-            submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
+            submitLabel: submit_label,
             sectionWideCheckWork: check.section_wide,
             numSubmissions: check.num_submissions,
             maxNumAttempts: check.max_num_attempts,
@@ -237,6 +242,7 @@ pub mod document {
             suppressAnswerSubmitButtons: check.suppress,
             createSubmitAllButton: check.create_button,
             creditAchievedForCheckWork: check.credit_for_check_work,
+            drawsCorrectness: check.draws_correctness,
         });
         Ok(wiring)
     }
@@ -438,13 +444,13 @@ pub mod sticky_group {
 
     component! {
         /// `<stickyGroup>`: a container whose members snap to one another when
-        /// dragged. `threshold` NaN means the default.
+        /// dragged. `threshold` NaN is a blank one, which attracts nothing.
         tags: ["stickyGroup"],
         flags: [container],
         encloses: Sticky(threshold, relativeToGraphScales, angleThreshold),
         props {
-            // NaN while it isn't written; a negative one is read as not
-            // written (INTERACTION-2.5, #5605).
+            // The default while it isn't written (#5606); a negative one is
+            // read as not written (INTERACTION-2.5, #5605).
             threshold: by_planner,
             relativeToGraphScales: by_planner { boolean },
             // How near an edge's direction, in radians, a rigid member that
@@ -475,16 +481,15 @@ pub mod sticky_group {
         let a = Attrs::of(ctx.record());
         threshold_checks(ctx, None, "threshold", a.threshold.as_ref(), true);
         threshold_checks(ctx, None, "angleThreshold", a.angleThreshold.as_ref(), true);
-        // Not written, the threshold is NaN, which the snap reads as half a
-        // unit, or a fiftieth of the graph's scale (`snap::Params`).
+        // Not written, the threshold is half a unit, or a fiftieth of the
+        // graph's scale.
         let relative = ctx
             .attr_fixed_text("relativeToGraphScales")
             .is_some_and(|t| t.trim().eq_ignore_ascii_case("true") || t.trim().is_empty());
-        let default = if relative && ctx.parent_in_graph() {
-            0.02
-        } else {
-            0.5
-        };
+        let in_graph = ctx
+            .enclosing_graph_prop(super::graph::Props::PORTS.curveXmin)
+            .is_some();
+        let default = if relative && in_graph { 0.02 } else { 0.5 };
         let angle_default = 0.03 * std::f64::consts::PI;
         let mut wiring = ElemWiring::of(ComponentType::StickyGroup);
         let held =
@@ -497,7 +502,23 @@ pub mod sticky_group {
                     None => Wire::given_by(id, unwritten),
                 }
             };
-        let threshold = held(&mut wiring, a.threshold, attr::threshold, NO_VALUE, default);
+        // By a `relativeToGraphScales` a value gives, by that value.
+        let follows = a.threshold.is_none()
+            && in_graph
+            && a.relativeToGraphScales.is_some()
+            && ctx.attr_fixed_text("relativeToGraphScales").is_none();
+        let threshold = if follows {
+            let at = Props::PORTS.relativeToGraphScales;
+            let place = wiring.hidden(Source::computed_k(OpSpec::Add, at, 1.0));
+            let [apart, scaled] = [0.5, 0.02].map(|v| wiring.hidden(Source::constant(v)));
+            Source::vector(
+                crate::program::VecOp::Choose { n: 2 },
+                vec![place, apart, scaled],
+            )
+            .into()
+        } else {
+            held(&mut wiring, a.threshold, attr::threshold, default, default)
+        };
         let angle = held(
             &mut wiring,
             a.angleThreshold,

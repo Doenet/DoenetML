@@ -194,7 +194,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 },
             },
             ListEntry::Math(id) => Source::math(id),
-            ListEntry::Ref(p) => Source::reference(p),
+            // A label is no number (REFERENCES-2.2, #4976).
+            ListEntry::Ref(p) => match ctx.blank_label(p) {
+                true => Source::absent(),
+                false => Source::reference(p),
+            },
         })
         .collect();
     if exclude.len() > MAX_EXCLUDE {
@@ -498,6 +502,7 @@ fn plan_maths(ctx: &mut PlanCtx<'_, '_>, mut attrs: Attrs) -> Result<ElemWiring>
                 None => Source::absent(),
             },
             ListEntry::Math(id) => Source::sym_expr(id, crate::program::Post::None),
+            ListEntry::Ref(p) if ctx.blank_label(p) => Source::absent(),
             // A math cell of the value read, a number's as math.
             ListEntry::Ref(p) => ctx
                 .operand_expr(&Source::reference(p))

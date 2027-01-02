@@ -95,10 +95,8 @@ describe(
             cy.get("#prefig").should("contain.text", "dark");
 
             cy.then(() => requestThemes.length).then((refreshStartIndex) => {
-                // The prototype keeps a graph whose XML a save leaves
-                // unchanged, and builds nothing for it, so the save
-                // also moves the line's second point, (3,4) to
-                // (3,5): the refresh then makes new XML and a build.
+                // The save also moves the line's second point, (3,4) to
+                // (3,5), so the refresh makes new XML.
                 cy.contains(".cm-line", 'through="(1,2) (3,4)"')
                     .click()
                     .type(
@@ -134,8 +132,8 @@ describe(
                 cy.get("#after").should("have.text", "after");
             });
 
-            // A save that leaves the graph's XML unchanged sends no
-            // build, and the picture stays dark.
+            // A save draws the document afresh, so a graph whose XML it
+            // leaves unchanged is built again too, and dark again.
             cy.then(() => requestThemes.length).then((savedCount) => {
                 cy.get(".cm-content")
                     .click()
@@ -150,7 +148,11 @@ describe(
                 cy.wait(1300);
 
                 cy.then(() => {
-                    expect(requestThemes.length).to.equal(savedCount);
+                    const themesAfterSave = requestThemes.slice(savedCount);
+                    expect(themesAfterSave.length).to.be.greaterThan(0);
+                    expect(themesAfterSave.every((t) => t === "dark")).to.equal(
+                        true,
+                    );
                 });
                 cy.get("#prefig").should("contain.text", "dark");
                 cy.get("#prefig").should("not.contain.text", "light");

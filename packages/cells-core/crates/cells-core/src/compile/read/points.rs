@@ -213,7 +213,8 @@ impl<'a> SourceReader<'a> {
                         // read as one point (#4852).
                         None if !live
                             && toks.len() > 1
-                            && self.names_repeat_of_points(ar, t, p) =>
+                            && (self.names_repeat_of_points(ar, t, p)
+                                || self.names_repeat_of_several_points(ar, t, p)) =>
                         {
                             return Err(repeat_beside_points(d.attr_name(a)));
                         }
@@ -617,6 +618,14 @@ impl<'a> SourceReader<'a> {
     /// math's that isn't written as one tuple of two (#2989).
     pub(in crate::compile) fn names_live_math(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let d = self.dast;
+        // A math's `vector` is its tuple in one cell (#3444).
+        let plan = &ar.refs[p.index()];
+        if plan.entries.is_empty()
+            && plan.then.is_none()
+            && (plan.prop.as_ref()).is_some_and(|rp| rp.name() == "vector")
+        {
+            return true;
+        }
         if self.ref_value_kind(ar, t, p) != Some(ValueKind::Math) || self.names_math_list(ar, t, p)
         {
             return false;
@@ -645,8 +654,71 @@ impl<'a> SourceReader<'a> {
             .collect();
         // Two fixed coordinates, or more than a point has.
         let fixed = crate::compile::tuple_dims(&text).is_some_and(|n| n != 3)
-            && !self.holds_a_listed_tuple(mt, me);
+            && !self.holds_a_listed_tuple(mt, me)
+            && !self.settled.rewritten_maths.contains(&(mt, me));
         !listed && !fixed
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a `<math>`
+    /// written as a tuple whose text names nothing: one expression, which
+    /// takes a tuple of any size (#3480).
+    pub(in crate::compile) fn names_held_tuple(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        let (d, target) = (self.dast, self.static_target(ar, t, p));
+        target.is_some_and(|(mt, me)| {
+            let node = self.elem(mt, me).node;
+            node != NodeId::NONE
+                && d.str(node) == "math"
+                && d.children(node)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+                && self.held_entries(ar, mt, me).is_some()
+        })
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a point or a
+    /// vector whose coordinates are one reference to a math of as many as
+    /// it has as the document runs (`coords="$mi"`).
+    pub(in crate::compile) fn names_live_dims(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: u8,
+    ) -> bool {
+        let Some((t, e)) = self.whole_coords(ar, t, p).filter(|_| depth < 32) else {
+            return false;
+        };
+        let (el, d) = (self.elem(t, e), self.dast);
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        let nodes = match d.attr_peek(el.node, "coords") {
+            Some(a) => d.attr_children(a),
+            None => d.children(el.node),
+        };
+        let said: Vec<NodeId> = (nodes.iter().copied())
+            .filter(|&n| !self.is_not_content(n))
+            .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+            .collect();
+        match said[..] {
+            [] => (el.extend).is_some_and(|q| self.names_live_dims(ar, t, q, depth + 1)),
+            [m] if d.kind(m) == NodeKind::Macro => (self.plan_ref_naming(ar, t, el.name_scope, m))
+                .is_ok_and(|q| {
+                    self.names_live_math(ar, t, q)
+                        || self.names_held_tuple(ar, t, q)
+                        || self.names_live_dims(ar, t, q, depth + 1)
+                }),
+            _ => false,
+        }
     }
 
     /// Whether reference `p`, planned from `t`, names whole a point or a
@@ -1341,6 +1413,61 @@ impl<'a> SourceReader<'a> {
         (body.elems[x.index()].component_type == item).then_some(x)
     }
 
+    /// The elements of type `item` each iteration of repeat-like element
+    /// `e` of template `t` holds, in order, where it holds nothing else
+    /// (#4852: two points of a step curve), as [`Self::point_per_iteration`]
+    /// gives the one. None where it holds none.
+    pub(in crate::compile) fn points_per_iteration(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        item: ComponentType,
+    ) -> Option<Vec<ElemId>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let Body::Repeat { template } = el.body else {
+            return None;
+        };
+        if !matches!(
+            el.component_type.structure_kind(),
+            Some(StructureKind::Repeat { .. })
+        ) {
+            return None;
+        }
+        let body = self.outlined(template);
+        let mut points = Vec::new();
+        for ch in &body.children {
+            match *ch {
+                Child::Elem(x) if body.elems[x.index()].component_type == item => points.push(x),
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        (!points.is_empty()).then_some(points)
+    }
+
+    /// Whether a shape whose vertices are what reference `p` of template
+    /// `t` names is over that repeat's points, several an iteration
+    /// (#4852): one whose count a value gives. One the DoenetML counts is
+    /// that many vertices, read as they are.
+    pub(in crate::compile) fn names_repeat_of_several_points(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            && self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+                let point = crate::components::Role::ListPoint.ty();
+                self.points_per_iteration(rt, x, point)
+                    .is_some_and(|points| points.len() > 1)
+            })
+            && self.repeat_iteration_points(ar, t, p).is_none()
+    }
+
     /// The one component each iteration of repeat-like element `e` of
     /// template `t` holds, its element in the repeat's body: None when
     /// an iteration holds text or more than one. A bare reference to the
@@ -1639,6 +1766,25 @@ impl<'a> SourceReader<'a> {
         self.names_a_list(ar, t, p) || self.input_holds_a_list(ar, rt, x) == Some(true)
     }
 
+    /// Whether reference `p` of template `t` names whole the vertices of a
+    /// shape that is, or may be, over a repeat's points (`$pl.vertices`).
+    pub(in crate::compile) fn names_a_shapes_vertices(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.entries.is_empty()
+            && plan.prop.is_some_and(|rp| rp.name() == "vertices")
+            && self.static_target(ar, t, p).is_some_and(|(st, se)| {
+                let ty = self.outlined(st).elems[se.index()].component_type;
+                ty.is_graphical()
+                    && (ty.over_iterations().is_some()
+                        || ty.def().machinery == Some(Machinery::OverIterations))
+            })
+    }
+
     /// Whether reference `p` of template `t` names whole one math that is a
     /// list of points: a function's `maxima`, or a list input.
     pub(in crate::compile) fn names_points_as_math(
@@ -1877,7 +2023,7 @@ impl<'a> SourceReader<'a> {
 
     /// The one reference attribute `a` writes beside other points (not
     /// within a tuple) that names whole a repeat each iteration of which
-    /// is one point and whose count a value gives (#4852): a shape whose
+    /// is one point, or several, and whose count a value gives (#4852): a shape whose
     /// vertices these are is over that repeat's points, the others before
     /// and after them (ADR 0075, amended). None where it is the
     /// attribute's only reference, or there are two.
@@ -1910,6 +2056,7 @@ impl<'a> SourceReader<'a> {
                     };
                     if self.names_repeat_of_points(ar, t, p)
                         && self.repeat_iteration_points(ar, t, p).is_none()
+                        || self.names_repeat_of_several_points(ar, t, p)
                     {
                         if found.is_some() {
                             return None;

@@ -4,7 +4,11 @@ import { useDescription } from "./_description";
 import { GraphErrorsContext } from "./_graph-errors";
 import { useMathJaxOutOfTabOrder } from "@doenet/doenetml-editor/mathjax-tab-order.js";
 import { createPortal } from "react-dom";
-import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
+import {
+    type DrawnLabel,
+    standTextsOnTheirBottom,
+    syncAxisLabel,
+} from "./jsxgraph/label";
 import {
     type GraphDisplay,
     displayOf,
@@ -174,7 +178,20 @@ export const GraphInGraph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     );
 };
 
-export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
+/**
+ * A graph: made anew, its board with it, when its controls panel comes or
+ * goes (`addControls` from a reference). The board's element sits deeper in
+ * the page beside a panel, so React replaces it, and a board draws only in
+ * the element it was made in.
+ */
+export const Graph: BasicComponent<GraphData> = (props) => (
+    <GraphWithBoard
+        key={hasGraphControls(props.node.data.props) ? "controls" : "alone"}
+        {...props}
+    />
+);
+
+const GraphWithBoard: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // The board is the element named as the graph, as `DoenetViewer`'s is,
     // so JSXGraph names its parts after it (`<id>_navigationbar`).
     const boardId = useElementId(htmlId);
@@ -223,6 +240,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
             renderer: "svg",
         });
         board.options.text.display = "internal";
+        standTextsOnTheirBottom(board);
         // An object's label is drawn in the board's SVG, on JSXGraph's
         // layer for texts: painted last, it is over an image or a filled
         // shape of any `layer` (graph.painting-order).
@@ -285,48 +303,64 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         node.data.props.yMin,
     ];
 
-    if (
-        board &&
-        (!previousBoundingBox.current ||
-            !arrayEq(boundingBox, previousBoundingBox.current))
-    ) {
+    // Once drawn, not while drawing: what follows the board's bounds (a point
+    // drawn at the edge it is past) is told, and draws itself again.
+    React.useLayoutEffect(() => {
+        if (
+            !board ||
+            (previousBoundingBox.current &&
+                arrayEq(boundingBox, previousBoundingBox.current))
+        ) {
+            return;
+        }
+        // Noted first: the board tells of any change of its bounds, and one the
+        // core made is no pan or zoom to send back to it.
+        previousBoundingBox.current = boundingBox;
         board.setBoundingBox(boundingBox);
         // seem to need to call fullUpdate to get the ticks correct
         board.fullUpdate();
-
-        previousBoundingBox.current = boundingBox;
-    }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [board, ...boundingBox]);
 
     const props = node.data.props;
 
     // Its size: the board's box follows its width and ratio (a width from
-    // an input the reader types in), but JSXGraph, made with no resize of
-    // its own (it kept growing), keeps the canvas it was made with, and the
-    // ticks it laid out for it, until told. Told once a change is drawn,
-    // keeping its bounds, as a board made at that size draws it.
+    // an input the reader types in) and the room the page has (a phone
+    // turned, a panel of controls moved above the board), but JSXGraph, made
+    // with no resize of its own (it kept growing), keeps the canvas it was
+    // made with, and the ticks it laid out for it, until told. Told once a
+    // change is drawn, keeping its bounds, as a board made at that size
+    // draws it.
     const box = graphBoxStyle(props);
     const boxKey = `${box.width}|${box.aspectRatio}`;
-    const drawnBox = React.useRef(boxKey);
-    React.useLayoutEffect(() => {
+    const fitBoard = React.useCallback(() => {
         const element = boardRef.current;
-        if (!board || !element || drawnBox.current === boxKey) return;
-        drawnBox.current = boxKey;
+        if (!board || !element) return;
+        const { clientWidth: width, clientHeight: height } = element;
+        // One not shown now has no size, and keeps the one it had.
+        if (!width || !height) return;
+        if (width === board.canvasWidth && height === board.canvasHeight) {
+            return;
+        }
         resizing.current = true;
         try {
-            board.resizeContainer(
-                element.clientWidth,
-                element.clientHeight,
-                true,
-                true,
-            );
-            board.setBoundingBox(boundingBox);
+            board.resizeContainer(width, height, true, true);
+            if (previousBoundingBox.current) {
+                board.setBoundingBox(previousBoundingBox.current);
+            }
             board.fullUpdate();
         } finally {
             resizing.current = false;
         }
-        // The box's size alone redraws it; the bounds are the props'.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [board, boxKey]);
+    }, [board]);
+    React.useLayoutEffect(fitBoard, [fitBoard, boxKey]);
+    React.useEffect(() => {
+        const element = boardRef.current;
+        if (!element || typeof ResizeObserver !== "function") return;
+        const observer = new ResizeObserver(fitBoard);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [fitBoard]);
 
     // Its axes and grid (#3345): each axis made, remade or removed as what
     // it shows changes, and a grid of its own spacings.

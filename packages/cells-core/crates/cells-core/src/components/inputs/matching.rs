@@ -367,6 +367,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 "matches",
                 "doenet-w0229",
                 "A `<premise>`'s `matches` names something that is no `<response>` of its `<matching>`.",
+                &[],
             );
         }
         if mask.count_ones() > 1 && !attrs.allowMultipleMatches {
@@ -606,6 +607,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         at.credit,
     )?;
     let submitted_once = wiring.hidden(Source::computed_k(OpSpec::Min, at.numSubmissions, 1.0));
+    let submit_label =
+        crate::components::containers::section::submit_label_if_read(ctx, &mut wiring);
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
         numSubmittedResponses: Source::computed_k(OpSpec::Mul, submitted_once, n as f64).into(),
@@ -639,7 +642,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showCorrectness: correctness.show.into(),
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),
-        submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
+        submitLabel: submit_label,
     });
     Ok(wiring)
 }

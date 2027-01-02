@@ -90,17 +90,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "10 20 30|2 2" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "10 20 30|5 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5210"
-        reason: "refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<piecewiseFunction name=\"f\"><repeat for=\"1 2 3\" valueName=\"v\"><function domain=\"[$v,$v+1)\">10$v</function></repeat></piecewiseFunction>"'
-            - 'after the load: unexpected error cells-unsupported at "<piecewiseFunction name=\"g\"><conditionalContent><case condition=\"$b\"><function domain=\"(0,1)\">5</function></case></conditionalContent><function>2</function></piecewiseFunction>"'
-            - "after step 1 (setBoolean): p shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<piecewiseFunction name=\"f\"><repeat for=\"1 2 3\" valueName=\"v\"><function domain=\"[$v,$v+1)\">10$v</function></repeat></piecewiseFunction>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<piecewiseFunction name=\"g\"><conditionalContent><case condition=\"$b\"><function domain=\"(0,1)\">5</function></case></conditionalContent><function>2</function></piecewiseFunction>"'
 ```
 
 ```yaml case
@@ -393,12 +382,6 @@ expect:
         - { name: p, shows: '\begin{cases} x & \text{if } s < x < t\\ x^{2} & \text{if } 0 < x < 1\\ 5 & \text{otherwise} \end{cases}' }
         - { name: q, shows: "0.25 5" }
         - { name: r, shows: '\begin{cases} 5 & \text{if } 0 < x < 1\\ 6 & \text{otherwise} \end{cases}' }
-expectedFailures:
-    cells:
-        ref: "#5272"
-        reason: "the piece is left out"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -406,12 +389,6 @@ name: a piece with letters before one that holds every number has its line, and 
 doenetML: <p name="p"><piecewiseFunction><function domain="(s,t)">x^2</function><function>x</function></piecewiseFunction></p>
 expect:
     showsOf: [{ name: p, shows: '\begin{cases} x^{2} & \text{if } s < x < t\\ x & \text{otherwise} \end{cases}' }]
-expectedFailures:
-    cells:
-        ref: "#5272"
-        reason: "the piece is left out"
-        fails:
-            - "after the load: p shows"
 ```
 
 ## Extrema
@@ -534,11 +511,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<piecewiseFunction name=\"f\"><math>x^2</math><function domain=\"(0,1)\">x</function><function>2</function></piecewiseFunction>"'
             - 'after the load: unexpected warning doenet-w0107 at "$$f(0.5)"'
             - 'after the load: unexpected warning doenet-w0107 at "$$f(3)"'
-    cells:
-        ref: "#5211"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<math>x^2</math>"'
 ```
 
 ## Open items

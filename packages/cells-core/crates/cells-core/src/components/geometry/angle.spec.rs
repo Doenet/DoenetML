@@ -68,10 +68,11 @@ spec! {
         expect { "a.x2" = 0, "a.y2" = 1, "a.x1" = 1, "a.y1" = 1, "a.radians" = PI / 2.0 }
     }
 
-    case "between three lines: no angle, an info" {
+    case "between three lines: the third is ignored, with a warning (#5433)" {
         doenet r#"<line name="l1"/><line name="l2" through="(0,0) (0,1)"/><line name="l3" through="(0,0) (1,1)"/>
                   <angle name="a" betweenLines="$l1 $l2 $l3"/>"#;
-        diagnostics["doenet-i0017"]
+        diagnostics["cells-attribute-ignored"]
+        expect { "a.degrees" = 90 }
     }
 
     case "a measure written as math is an expression, kept as written (ADR 0043)" {
@@ -166,5 +167,18 @@ spec! {
                   <angle name="ad" degrees="$d"/><angle name="an" degrees="$n"/>
                   <text name="t">$ad.radians</text><text name="u">$an.radians</text>"#;
         expect { "t.value" = "π/2", "u.value" = "π/3" }
+    }
+
+    // Which of its two measures it has follows a reference (#5428).
+    case "the choice given by a text input" {
+        doenet r#"<textInput name="i" prefill="never"/><graph><angle name="a" through="(0,-1) (0,0) (1,0)" chooseReflexAngle="$i"/><angle name="b" through="(1,0) (0,0) (0,-1)" chooseReflexAngle="$i"/></graph>"#;
+        diagnostics["cells-setting-default", "cells-setting-default"]
+        expect { "a.degrees" = 90, "b.degrees" = 90, "a.chooseReflexAngle" = "never" }
+        request { "i.value" = "Always" }
+        expect { "a.degrees" = 270, "b.degrees" = 270, "a.chooseReflexAngle" = "always" }
+        request { "i.value" = "allowed" }
+        expect { "a.degrees" = 90, "b.degrees" = 270 }
+        request { "i.value" = "other" }
+        expect { "a.degrees" = 90, "b.degrees" = 90, "a.chooseReflexAngle" = "never" }
     }
 }

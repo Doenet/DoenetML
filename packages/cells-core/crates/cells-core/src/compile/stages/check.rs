@@ -16,6 +16,8 @@ pub(in crate::compile) struct Checks {
     pub(in crate::compile) attrs: Vec<Vec<PortAttrs>>,
     /// Each select's `numToSelect`, by choice (ADR 0037).
     pub(in crate::compile) picks: Vec<(ChoiceId, PickCount)>,
+    /// The options' weights of each select that writes one with a reference.
+    pub(in crate::compile) weights: Vec<(ChoiceId, Vec<f64>)>,
     /// The repeats' counts' warnings and the refuse warnings.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
     /// The `<math>`s an input or an action writes to, by node (#3509).
@@ -42,14 +44,15 @@ pub(in crate::compile) fn check(
     };
     let defined = crate::trace::span("define").run(|| graph::define(&mut g, compiled))?;
     // What no tick changes, and every load-time choice over it (ADR 0037).
-    let (constant, picks, ignored) = crate::trace::span("constants").run(|| {
-        let mut constants = graph::Constants::new(&g, &defined, compiled);
+    let (constant, picks, ignored, weights) = crate::trace::span("constants").run(|| {
+        let mut constants = graph::Constants::for_choices(&g, &defined, compiled);
         let picks = graph::check_choices(&g, &mut constants, compiled)?;
         graph::check_sizes(&mut constants, compiled)?;
         Ok::<_, Failure>((
             constants.constants(),
             picks,
             std::mem::take(&mut constants.warnings),
+            std::mem::take(&mut constants.weights),
         ))
     })?;
     let attrs = defined.attrs(&g, compiled, &constant);
@@ -73,6 +76,7 @@ pub(in crate::compile) fn check(
         structural_depth: cycles.structural_depth,
         attrs,
         picks,
+        weights,
         warnings,
         written_maths,
     })

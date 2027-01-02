@@ -4,7 +4,7 @@
  * CI. See README.md ("Crash scan").
  *
  *   node parity/crash.mjs [--interact] [--harsh] [--roundtrip] [--unentered]
- *       [--local] [--sources docs,spec,cypress] [--dir DIR]
+ *       [--sources docs,spec,cypress] [--dir DIR]
  *       [--sample N] [--seed S] [--only TEXT] [--fixtures] [--jobs J]
  *       [--url URL] [--dist DIR] [--out FILE]
  *
@@ -29,8 +29,7 @@
  * by itself (an animation) is listed apart (`unstable`). `--recheck FILE`
  * scans only the documents an earlier result flagged. `--shard k/n` scans
  * every n-th document, from the k-th, so a long scan can run in parts. `--unentered` also
- * types into each field last, with no Enter or blur. `--local` keeps the
- * state in IndexedDB (`allowLocalState`) instead of through the host.
+ * types into each field last, with no Enter or blur.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -47,7 +46,6 @@ function parseArgs(argv) {
         interact: false,
         roundtrip: false,
         unentered: false,
-        local: false,
         recheck: null,
         shard: null,
         harsh: false,
@@ -69,7 +67,6 @@ function parseArgs(argv) {
         else if (a === "--roundtrip") o.roundtrip = o.interact = true;
         else if (a === "--unentered")
             o.unentered = o.roundtrip = o.interact = true;
-        else if (a === "--local") o.local = true;
         else if (a === "--harsh") o.harsh = true;
         else if (a === "--fixtures") o.fixtures = true;
         else if (a === "--sources")
@@ -306,28 +303,18 @@ function snapshotDiff(before, after) {
 
 /**
  * Save and load state for a round trip, starting from none. As a host
- * does (the default): the page reports its state with
+ * does: the page reports its state with
  * `SPLICE.reportScoreAndState`, kept here, and the next load gets it back
- * as `initialState`. With `local`, the worker keeps it in IndexedDB
- * itself (`allowLocalState`), where every document shares the attempt's
- * key. Off again with `on` false.
+ * as `initialState`. Off again with `on` false.
  */
-async function useSavedState(page, base, on, local) {
+async function useSavedState(page, base, on) {
     await page.goto(base, { waitUntil: "load" });
-    await page.evaluate(
-        async ([on, local]) => {
-            const s = JSON.parse(localStorage.getItem("test settings") ?? "{}");
-            s.allowSaveState = on && !local;
-            s.allowLoadState = on && !local;
-            s.allowLocalState = on && local;
-            localStorage.setItem("test settings", JSON.stringify(s));
-            await new Promise((res) => {
-                const r = indexedDB.deleteDatabase("keyval-store");
-                r.onsuccess = r.onerror = r.onblocked = () => res();
-            });
-        },
-        [on, local],
-    );
+    await page.evaluate((on) => {
+        const s = JSON.parse(localStorage.getItem("test settings") ?? "{}");
+        s.allowSaveState = on;
+        s.allowLoadState = on;
+        localStorage.setItem("test settings", JSON.stringify(s));
+    }, on);
 }
 
 /** Keep the latest state the page reports, as `window.__savedState`. */
@@ -431,7 +418,7 @@ async function scanOne(context, base, doc, opts) {
     };
     try {
         if (opts.roundtrip) {
-            await useSavedState(page, base, true, opts.local);
+            await useSavedState(page, base, true);
             await page.addInitScript(KEEP_REPORTED_STATE);
         }
         if (!(await open(page))) return { issues, steps };
@@ -573,15 +560,9 @@ async function scanOne(context, base, doc, opts) {
         if (opts.roundtrip && alive === true) {
             // The state as the worker keeps it, a second after the last
             // change; then the document again, in a fresh page, from it.
-            let state = null;
-            if (opts.local) {
-                // The worker keeps its state a second after the last change.
-                await page.waitForTimeout(2200);
-            } else {
-                state = await flushedState(page);
-                // None is fine where nothing changed: the reload then
-                // starts afresh, and a difference shows below.
-            }
+            // None is fine where nothing changed: the reload then starts
+            // afresh, and a difference shows below.
+            const state = await flushedState(page);
             // Then the page as a reload should draw it: with nothing being
             // edited, and an edit not entered entered (SAVING-2.4, "an
             // input that isn't being edited shows its edit entered"). The

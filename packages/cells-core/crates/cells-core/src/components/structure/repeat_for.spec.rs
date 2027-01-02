@@ -101,6 +101,21 @@ spec! {
         expect { "r.count" = 1, "r[1].d.expr" = "2 y" }
     }
 
+    // REPEATS-2.1, #3826: each entry as the text it shows, alone.
+    case "of type text over a math, one text per entry it holds" {
+        doenet r#"<mathInput name="m" prefill="(a, b/2)"/>
+                  <repeat name="r" for="$m" type="text" valueName="v"><text name="t">$v!</text></repeat>"#;
+        expect { "r.count" = 2, "r[1].t.value" = "a!", "r[2].t.value" = "b/2!" }
+        request { "m.expr" = "y" }
+        expect { "r.count" = 1, "r[1].t.value" = "y!" }
+    }
+
+    // The type written types the item over a `for` in error too (#3311).
+    case "of type boolean over what is in error, a type mix where a number reads it" {
+        doenet r#"<collect name="c"/><repeat for="$c" type="boolean" valueName="v"><number>$v+1</number></repeat>"#;
+        diagnostics["cells-bad-collect", "doenet-w0203"]
+    }
+
     case "over a sequence whose count follows an input, its numbers" {
         doenet r#"<mathInput name="n" prefill="3"/><sequence name="s" from="2" to="$n"/>
                   <repeat name="r" for="$s" valueName="i"><number name="k">$i</number></repeat>"#;

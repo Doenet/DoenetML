@@ -81,3 +81,70 @@ fn an_extend_writes_over_each_case() {
         assert_eq!(text(&doc, "p"), "(5, 8)|(5, 1)|(5, 8)|(5, 1)|(7, 8)|(7, 1)");
     }
 }
+
+/// A tag that writes children too, made of a component each case or option
+/// holds, is that one component: it has what each writes, literals the same
+/// in each, and holds what the one shown holds, then its own (REFERENCES-1.9,
+/// #5918).
+#[test]
+fn a_tag_with_children_holds_what_each_case_holds_beside_them() {
+    let graph = |p: &str| {
+        format!(r#"<graph name="t" xMin="-3" styleNumber="2"><point name="P">{p}</point></graph>"#)
+    };
+    let (one, two) = (graph("(1,2)"), graph("(5,6)"));
+    let own = r#"<graph name="g" extend="$s.t"><point name="Q">(3,4)</point></graph>
+        <p name="q">$g.P|$Q|$g.xMin|$g.styleNumber|$Q.styleNumber</p>"#;
+    let mut doc = load(&format!(
+        r#"<booleanInput name="b"/><conditionalContent name="s"><case condition="$b">{one}</case><else>{two}</else></conditionalContent>{own}"#
+    ))
+    .unwrap();
+    assert!(!has(&doc, "cells-unsupported"));
+    for _ in 0..2 {
+        assert_eq!(text(&doc, "q"), "(5, 6)|(3, 4)|-3|2|2");
+        common::set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "q"), "(1, 2)|(3, 4)|-3|2|2");
+        common::set(&mut doc, "b", "value", 0.0);
+    }
+    let doc = load(&format!(
+        r#"<select name="s"><option>{one}</option><option>{one}</option></select>{own}"#
+    ))
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "(1, 2)|(3, 4)|-3|2|2");
+}
+
+/// It takes one number, not one more for the component in it, and is hidden
+/// as that one is written, unless it says otherwise.
+#[test]
+fn a_tag_with_children_is_the_component_each_option_holds() {
+    let t = r#"<section name="t"><p name="k">a</p></section>"#;
+    let doc = load(&format!(
+        r#"<setup><select name="s"><option>{t}</option><option>{t}</option></select></setup>
+        <section name="u" extend="$s.t"><p>more</p></section><section name="v"/>
+        <p name="q">$u.sectionNumber|$v.sectionNumber</p>"#
+    ))
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "1|2");
+    let t = r#"<p name="t" hide>a</p>"#;
+    let doc = load(&format!(
+        r#"<setup><select name="s"><option>{t}</option><option>{t}</option></select></setup>
+        <p name="u" extend="$s.t"> more</p><p name="v" extend="$s.t" hide="false"> more</p>
+        <p name="q">$u.hide|$v.hide</p>"#
+    ))
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "true|false");
+    assert_eq!(text(&doc, "v"), "a more");
+}
+
+/// Where the cases write different attributes, and no property says all that
+/// one does (the half of an axis drawn), the one tag can't have each's:
+/// refused, not drawn as one component in another. (One a property gives is
+/// read from the one shown, `tests/case_copies.rs`.)
+#[test]
+fn cases_that_write_different_attributes_are_refused() {
+    let doc = load(
+        r#"<select name="s"><option><graph name="t" displayXAxis="positiveOnly"/></option><option><graph name="t"/></option></select>
+        <graph extend="$s.t"><point/></graph>"#,
+    )
+    .unwrap();
+    assert!(has(&doc, "cells-unsupported"));
+}

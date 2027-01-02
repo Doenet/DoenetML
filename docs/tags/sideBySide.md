@@ -99,14 +99,6 @@ expect:
         - { name: q, shows: "50, 50 | top, top" }
         - { name: r, shows: "50, 50 | top, top" }
         - { name: t, shows: "50, 50 | top, top" }
-expectedFailures:
-    cells:
-        ref: "#5540, #5553"
-        reason: "a setup counts as a panel, and the properties show nothing where a group, a module or a repeat gives one"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - "after the load: t shows"
 ```
 
 ```yaml case
@@ -136,14 +128,6 @@ doenetML: |
 expect: { renders: { s: { widths: [50, 50] }, t: { widths: [50, 50] }, u: { widths: [50, 50] } } }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { t: { widths: [33.333333333333336, 33.333333333333336, 33.333333333333336] }, u: { widths: [50, 50] } } } }
-expectedFailures:
-    cells:
-        ref: "#5554"
-        reason: "the cases that aren't shown count as panels"
-        fails:
-            - "after the load: renders t: widths"
-            - "after the load: renders u: widths"
-            - "after step 1 (setBoolean): renders u: widths"
 ```
 
 ```yaml case
@@ -694,14 +678,6 @@ expectedFailures:
             - 'after the load: no error at "width=\"-30%\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20%\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-30%\""'
-    cells:
-        ref: "#5092"
-        reason: "a negative width is taken, with no error"
-        fails:
-            - 'after the load: renders sW: widths'
-            - 'after the load: renders gW: widths'
-            - 'after the load: no error at "width=\"-20%\""'
-            - 'after the load: no error at "width=\"-30%\""'
 ```
 
 ```yaml case

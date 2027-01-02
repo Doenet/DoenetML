@@ -678,14 +678,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "from=\"$n\""'
-    cells:
-        ref: "#3798, #3896, #5345"
-        reason: "no info at load where a reader could cause it, the error for a selectWeight is at the whole select, and the one for an index quotes the list alone"
-        fails:
-            - 'no error at "to=\"$l[$n]\""'
-            - 'no error at "selectWeight=\"$n\""'
-            - 'unexpected error doenet-e0070 at "to=\"$l[$n]\""'
-            - 'unexpected error cells-banned at "<select><option selectWeight=\"$n\">u</option><option>v</option></select>"'
 ```
 
 ```yaml case
@@ -705,13 +697,6 @@ expect:
         - { level: error, marks: 'to="$Q.x"', quotes: ["$Q.x"] }
         - { level: error, marks: 'numToSelect="$ans.creditAchieved"', quotes: ["$ans.creditAchieved"] }
         - { level: error, marks: 'to="$sec.creditAchieved"', quotes: ["$sec.creditAchieved"] }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "a numToSelect an input is bound to is no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "numToSelect=\"$k\""'
 ```
 
 ```yaml case
@@ -763,12 +748,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "length=\"$n\""'
-    cells:
-        ref: "#3798, #5348"
-        reason: "`includeParentNumber` from a value is refused, and what reads that section's number reports nothing of its own"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<subsection name=\"s2\" includeParentNumber=\"$b\"/>"'
-            - 'after the load: no error at "to=\"$s2.sectionNumber\"" quoting ["$s2.sectionNumber"]'
 ```
 
 ```yaml case
@@ -790,27 +769,6 @@ expect:
         - { level: error, marks: 'mean="$a.anchor"', quotes: ["$a.anchor"] }
         - { level: error, marks: 'mean="$ml[1].anchor"', quotes: ["$ml[1].anchor"] }
         - { level: error, marks: 'to="$qt"', quotes: ["$qt"] }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "another error, at the whole tag"
-        fails:
-            - 'after the load: no error at "mean=\"$n.anchor\""'
-            - 'after the load: no error at "mean=\"$n3.anchor\""'
-            - 'after the load: no error at "mean=\"$n0.anchor\""'
-            - 'after the load: no error at "mean=\"$mi.anchor\""'
-            - 'after the load: no error at "mean=\"$uv.anchor\""'
-            - 'after the load: no error at "mean=\"$mm.anchor\""'
-            - 'after the load: no error at "mean=\"$a.anchor\""'
-            - 'after the load: no error at "mean=\"$ml[1].anchor\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$n.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$n3.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$n0.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$mi.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$uv.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$mm.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$a.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$ml[1].anchor\"/>"'
 ```
 
 ```yaml case
@@ -826,17 +784,6 @@ expect:
         - { level: error, marks: 'mean="$ml[1].anchor"', quotes: ["$ml[1].anchor"] }
         - { level: error, marks: 'mean="$r[1].n.anchor"', quotes: ["$r[1].n.anchor"] }
         - { level: error, marks: 'mean="$sl.n.anchor"', quotes: ["$sl.n.anchor"] }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "another error, at the whole tag"
-        fails:
-            - 'after the load: no error at "mean=\"$ml[1].anchor\""'
-            - 'after the load: no error at "mean=\"$r[1].n.anchor\""'
-            - 'after the load: no error at "mean=\"$sl.n.anchor\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$ml[1].anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$r[1].n.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$sl.n.anchor\"/>"'
 ```
 
 ```yaml case
@@ -903,12 +850,6 @@ expectedFailures:
             - 'after the load: no info at "to=\"$n\""'
             - 'after the load: unexpected info doenet-i0014 at "<selectFromSequence from=\"$v\" to=\"$v\"/>"'
             - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence from=\"$v\" to=\"$v\"/>"'
-    cells:
-        ref: "#3798, #5346"
-        reason: "no info at load where a reader could cause it, and the value of a repeat over a written list is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"$v\""'
 ```
 
 ```yaml case
@@ -918,13 +859,6 @@ doenetML: |
     <graph><point fixed>($k, 2)</point><number name="n">3</number><math>$k</math><text>$k</text><m>$k</m><md><mrow>$k</mrow></md><mathInput><label><number>$k</number></label></mathInput><updateValue target="$q" newValue="$k"><label>$k</label></updateValue><text name="tx">3</text></graph>
     <p name="p"><selectFromSequence from="3" to="$k"/> <selectFromSequence from="3" to="$j"/> <selectFromSequence from="3" to="$h"/> <selectFromSequence from="3" to="$n"/> <selectRandomNumbers type="discreteUniform" from="3" to="$tx"/></p>
 expect: { showsOf: [{ name: p, shows: "3 3 3 3 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5346"
-        reason: "a number a point outside a graph reads is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0070 at "to=\"$j\""'
 ```
 
 ```yaml case
@@ -1001,13 +935,6 @@ expect:
         - { level: error, marks: 'numToSelect="$n1"' }
         - { level: error, marks: 'numToSelect="$n2"' }
         - { level: error, marks: 'to="$n3"' }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "no error for the one a spreadsheet's cell holds"
-        fails:
-            - 'after the load: no error at "to=\"$n3\""'
-            - 'after the load: unexpected info doenet-i0027 at "<selectPrimeNumbers to=\"$n3\"/>"'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader
@@ -1469,17 +1396,6 @@ variants: [1, 2, 3, 4]
 expect:
     showsOf: [{ name: p, shows: "true, true, 2, 3" }]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#5447"
-        reason: "refused, for the number of values left out"
-        fails:
-            - "after the load (variant 1): p shows"
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"s\" from=\"1\" to=\"2000\" exclude=\"$odds\" numToSelect=\"2\" coprime/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"t\" from=\"1\" to=\"2000\" exclude=\"$odds\" numToSelect=\"3\" coprime/>"'
-            - "after the load (variant 2): p shows"
-            - "after the load (variant 3): p shows"
-            - "after the load (variant 4): p shows"
 ```
 
 ```yaml case
@@ -1789,13 +1705,6 @@ expect:
         - { level: error, marks: '<selectFromSequence from="$a9" to="5" numToSelect="2" coprime/>' }
         - { level: error, marks: '<selectFromSequence to="$a11" numToSelect="2" withReplacement excludeCombinations="(1 1) (2 2)"/>' }
         - { level: error, marks: '<selectFromSequence from="2" to="4" exclude="$a14" numToSelect="2" coprime/>' }
-expectedFailures:
-    cells:
-        ref: "#5394, #5395"
-        reason: "`coprime` and excludeCombinations a value makes impossible are no error, and a range from a prime selection is one"
-        fails:
-            - 'no error at "<selectPrimeNumbers to=\"$a6\" numToSelect=\"3\"/>"'
-            - 'unexpected error doenet-e0074 at "to=\"$a6\""'
 ```
 
 ```yaml case
@@ -1841,18 +1750,6 @@ expect:
         - { level: error, marks: '<selectFromSequence to="$d5"/>' }
         - { level: error, marks: '<selectFromSequence to="$a7" exclude="$b7" numToSelect="$a7-1"/>' }
         - { level: error, marks: '<selectFromSequence to="3" exclude="$a9 $b9" numToSelect="2"/>' }
-expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "errors on the selections that can always be made, and at the parameter on those that can't"
-        fails:
-            - 'after the load (variant 1): pp10 shows'
-            - 'after the load (variant 2): pp10 shows'
-            - 'no error at "<selectFromSequence to=\"$d5\"/>"'
-            - 'no error at "<selectFromSequence to=\"$a7\" exclude=\"$b7\" numToSelect=\"$a7-1\"/>"'
-            - 'unexpected error doenet-e0074 at "to=\"$d5\""'
-            - 'unexpected error doenet-e0074 at "exclude=\"$b7\""'
-            - 'unexpected error doenet-e0074 at "to=\"$a10+$c10+40000*$b10/$b10\""'
 ```
 
 ```yaml case
@@ -1904,22 +1801,6 @@ expectedFailures:
         reason: "no info at an index past the count of some variants"
         fails:
             - 'after the load: no info at "$b6[2]"'
-    cells:
-        ref: "#5395, #3906"
-        reason: "errors on the selections that can always be made, and at the parameter on those that can't, and no info at an index past the count of some variants"
-        fails:
-            - 'after the load: no info at "$b6[2]"'
-            - 'after the load: pp4 shows'
-            - 'after the load: pp6 shows'
-            - 'after the load: no error at "<selectFromSequence to=\"$b1[2]+$a1\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<selectFromSequence to=\"$b2[$k2]\"/>"'
-            - 'after the load: no error at "<selectFromSequence from=\"$b8[2]\" to=\"$b8[2]+3\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b1[2]+$a1\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b2[$k2]\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b4[$k4]\""'
-            - 'after the load: unexpected error doenet-e0074 at "exclude=\"$b6[2]\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b7[$i7]+1\""'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"$b8[2]\""'
 ```
 
 ```yaml case
@@ -1975,26 +1856,6 @@ expect:
         - { level: error, marks: '<selectFromSequence type="math" from="$a8" length="2" numToSelect="3"/>' }
         - { level: error, marks: '<selectFromSequence type="letters" from="$a10" length="3"/>' }
         - { level: error, marks: '<selectFromSequence type="letters" from="a" step="$b11" length="3"/>' }
-expectedFailures:
-    cells:
-        ref: "#5396"
-        reason: "refused, those that can always be made too"
-        fails:
-            - 'after the load (variant 1): pp2 shows'
-            - 'after the load (variant 2): pp2 shows'
-            - 'after the load (variant 1): pp3 shows'
-            - 'after the load (variant 2): pp3 shows'
-            - 'after the load (variant 1): pp7 shows'
-            - 'after the load (variant 2): pp7 shows'
-            - 'after the load (variant 1): pp9 shows'
-            - 'after the load (variant 2): pp9 shows'
-            - 'after the load (variant 1): pp12 shows'
-            - 'after the load (variant 2): pp12 shows'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"$a2\" to=\"z\" numToSelect=\"2\" name=\"s2\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"$a3 \" numToSelect=\"3\" name=\"s3\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$a7\" step=\"1\" length=\"2\" numToSelect=\"2\" name=\"s7\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" length=\"$a9\" exclude=\"x+1 x+1\" numToSelect=\"2\" name=\"s9\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$b12\" length=\"3\" numToSelect=\"3\" name=\"s12\"/>"'
 ```
 
 ```yaml case
@@ -2058,27 +1919,6 @@ expect:
         - { level: error, marks: '<selectFromSequence from="$m11" to="$m11+3"/>' }
         - { level: error, marks: '<selectFromSequence to="$a12" numToSelect="2"/>' }
         - { level: error, marks: '<selectFromSequence to="$a13" numToSelect="2"/>' }
-expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "the errors are at the parameter"
-        fails:
-            - 'no error at "<selectFromSequence from=\"$b1\" to=\"$b1+3\"/>"'
-            - 'no error at "<selectFromSequence from=\"0*$b2+1\" to=\"0*$b2+4\"/>"'
-            - 'no error at "<selectFromSequence from=\"$b3\" length=\"3\"/>"'
-            - 'no error at "<selectPrimeNumbers from=\"0*$b6+2\" to=\"20\"/>"'
-            - 'no error at "<selectFromSequence from=\"$m7\" to=\"$m7+3\"/>"'
-            - 'no error at "<selectFromSequence to=\"$l9[$k9]\"/>"'
-            - 'no error at "<selectFromSequence from=\"$m11\" to=\"$m11+3\"/>"'
-            - 'no error at "<selectFromSequence to=\"$a13\" numToSelect=\"2\"/>"'
-            - 'unexpected error doenet-e0074 at "from=\"$b1\""'
-            - 'unexpected error doenet-e0074 at "from=\"0*$b2+1\""'
-            - 'unexpected error doenet-e0074 at "from=\"$b3\""'
-            - 'unexpected error doenet-e0074 at "from=\"0*$b6+2\""'
-            - 'unexpected error doenet-e0074 at "from=\"$m7\""'
-            - 'unexpected error doenet-e0074 at "to=\"$l9[$k9]\""'
-            - 'unexpected error doenet-e0074 at "from=\"$m11\""'
-            - 'unexpected error doenet-e0074 at "to=\"$a13\""'
 ```
 
 ```yaml case
@@ -2101,15 +1941,6 @@ expect:
     diagnostics:
         - { level: error, marks: '<selectFromSequence from="3" step="$b1" length="5" exclude="3" numToSelect="2"/>' }
         - { level: error, marks: '<selectFromSequence from="1" to="$a2" length="3" exclude="1"/>' }
-expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "an error at `from`, on the one that can always be made too"
-        fails:
-            - 'after the load: no error at "<selectFromSequence from=\"3\" step=\"$b1\" length=\"5\" exclude=\"3\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<selectFromSequence from=\"1\" to=\"$a2\" length=\"3\" exclude=\"1\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"3\""'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"1\""'
 ```
 
 ```yaml case
@@ -2202,14 +2033,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "to=\"$n\""'
             - 'after the load: no error at "<selectFromSequence type=\"letters\"'
-    cells:
-        ref: "#3798, #5395, #5396"
-        reason: "no info at load where a reader could cause it, and errors on selections that can always be made"
-        fails:
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i3\" to=\"$i3+5\" numToSelect=\"3\"/>"'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$i4\" numToSelect=\"$i4\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$i9\" to=\"$i9+3\" numToSelect=\"4\"/>"'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i11\" to=\"$i11+0.3\" step=\"0.1\" numToSelect=\"4\"/>"'
 ```
 
 ```yaml case
@@ -2228,17 +2051,6 @@ expect:
         - { level: error, marks: '<selectFromSequence to="$v2" numToSelect="3"/>' }
         - { level: error, marks: '<selectFromSequence to="$v3" numToSelect="3"/>' }
         - { level: error, marks: '<selectFromSequence to="$v4" numToSelect="2"/>' }
-expectedFailures:
-    cells:
-        ref: "#5346"
-        reason: "each is an error at the parameter"
-        fails:
-            - 'after the load: no error at "<selectFromSequence to=\"$v2\" numToSelect=\"3\"/>"'
-            - 'after the load: no error at "<selectFromSequence to=\"$v3\" numToSelect=\"3\"/>"'
-            - 'after the load: no error at "<selectFromSequence to=\"$v4\" numToSelect=\"2\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$v2\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$v3\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$v4\""'
 ```
 
 ```yaml case
@@ -2279,15 +2091,6 @@ expect:
     diagnostics:
         - { level: error, marks: '<select numToSelect="$a1" withReplacement="$b1">u</select>' }
         - { level: error, marks: 'withReplacement="$x2 > 0"', quotes: ['$x2 > 0'] }
-expectedFailures:
-    cells:
-        ref: "#5347, #5397"
-        reason: "any reference is an error at the attribute, which doesn't name the part"
-        fails:
-            - 'after the load: no error at "<select numToSelect=\"$a1\" withReplacement=\"$b1\">u</select>"'
-            - 'after the load: no error at "withReplacement=\"$x2 > 0\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$b1\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$x2 > 0\""'
 ```
 
 ```yaml case
@@ -2405,14 +2208,6 @@ expectedFailures:
             - 'unexpected error doenet-e0036 at "<selectFromSequence to=\"2\" numToSelect=\"3\" withReplacement=\"$n10\"/>"'
             - 'unexpected info doenet-i0014 at "<selectFromSequence to=\"$k\"/>"'
             - 'unexpected error doenet-e0036 at "<selectFromSequence to=\"$k\"/>"'
-    cells:
-        ref: "#5347"
-        reason: "a withReplacement written with a reference is refused"
-        fails:
-            - 'after the load (variant 1): no error at "$n10"'
-            - 'after the load (variant 1): unexpected error doenet-e0090 at "withReplacement=\"$n10\""'
-            - 'after the load (variant 2): no error at "$n10"'
-            - 'after the load (variant 2): unexpected error doenet-e0090 at "withReplacement=\"$n10\""'
 ```
 
 ```yaml case
@@ -2681,15 +2476,6 @@ expectedFailures:
             - 'unexpected error doenet-e0073 at "<select name=\"s\" numToSelect=\"$a\" withReplacement=\"$o\" type=\"text\">u</select>"'
             - "after the load (variant 2): p shows"
             - "after the load (variant 2): r shows"
-    cells:
-        ref: "#5347, #5446"
-        reason: "any selection is refused there"
-        fails:
-            - "after the load (variant 1): p shows"
-            - "after the load (variant 1): r shows"
-            - 'unexpected error doenet-e0090 at "withReplacement=\"$o\""'
-            - "after the load (variant 2): p shows"
-            - "after the load (variant 2): r shows"
 ```
 
 ```yaml case
@@ -2727,14 +2513,6 @@ doenetML: |
     <p name="ps"><boolean>$s.numItems = $na</boolean> $m1.t.numItems $m2.t.numItems $r[1].u</p><module name="w1" copy="$w"/><module name="w2" copy="$w" z="d"/>
 variants: [1, 2, 3]
 expect: { showsOf: [{ name: ps, shows: "true 2 3 «u»" }, { name: w1.p, shows: "c, d, e" }, { name: w2.p, shows: "b, c, d" }] }
-expectedFailures:
-    cells:
-        ref: "#5396"
-        reason: "a letters sequence whose length reads an index is refused"
-        fails:
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
 ```
 
 ```yaml case
@@ -2784,21 +2562,6 @@ doenetML: |
     <p name="ps"><select numToSelect="3" withReplacement="$t" type="text">u u</select>|<select numToSelect="3" withReplacement="$c" type="text">u u</select>|<select numToSelect="3" withReplacement="$cmp" type="text">u u</select>|<select numToSelect="3" withReplacement="$n > 1" type="text">u u</select>|<select numToSelect="3" withReplacement="1>0" type="text">u u</select></p>
     <p name="q"><selectFromSequence from="2" to="3" numToSelect="2" sort coprime="$t"/>|<selectFromSequence from="2" to="4" exclude="3" numToSelect="2" sort coprime="$f"/></p><module name="m1" copy="$m"/>
 expect: { showsOf: [{ name: ps, shows: "u, u, u|u, u, u|u, u, u|u, u, u|u, u, u" }, { name: q, shows: "2, 3|2, 4" }, { name: m1.p, shows: "u, u, u" }] }
-expectedFailures:
-    cells:
-        ref: "#5347"
-        reason: "`withReplacement` takes only a boolean written `true` or `false`, `coprime` no reference, and an expression with no reference is read as false"
-        fails:
-            - "after the load: ps shows"
-            - "after the load: q shows"
-            - "after the load: showsOf m1.p"
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$c\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$cmp\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$n > 1\""'
-            - 'after the load: unexpected error doenet-e0035 at "<select numToSelect=\"3\" withReplacement=\"1>0\" type=\"text\">u u</select>"'
-            - 'after the load: unexpected error doenet-e0090 at "coprime=\"$t\""'
-            - 'after the load: unexpected error doenet-e0090 at "coprime=\"$f\""'
-            - 'after the load: unexpected error doenet-e0090 at "<module name=\"m1\" copy=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -2814,15 +2577,6 @@ expect:
         - { level: error, marks: '<select numToSelect="$a" withReplacement="$c">u</select>' }
         - { level: error, marks: '<select numToSelect="$a" withReplacement="$n > 1">u</select>' }
         - { level: error, marks: '<select numToSelect="3" withReplacement="$f">u v</select>' }
-expectedFailures:
-    cells:
-        ref: "#5347"
-        reason: "a constant is refused at the attribute"
-        fails:
-            - 'after the load: no error at "<select numToSelect=\"$a\" withReplacement=\"$c\">u</select>"'
-            - 'after the load: no error at "<select numToSelect=\"$a\" withReplacement=\"$n > 1\">u</select>"'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$c\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$n > 1\""'
 ```
 
 ```yaml case
@@ -2844,15 +2598,6 @@ expectedFailures:
             - 'no error at "$x"'
             - 'unexpected warning doenet-w0203 at "withReplacement=\"$n\""'
             - 'unexpected warning doenet-w0203 at "withReplacement=\"$x\""'
-    cells:
-        ref: "#3311, #5347"
-        reason: "no error, and no error box; it is refused at the attribute"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$n"'
-            - 'no error at "$x"'
-            - 'unexpected error doenet-e0090 at "withReplacement=\"$n\""'
-            - 'unexpected error doenet-e0090 at "withReplacement=\"$x\""'
 ```
 
 ```yaml case
@@ -2874,11 +2619,6 @@ expectedFailures:
         fails:
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
-            - 'unexpected error doenet-e0074 at "to=\"$b + 2\""'
-    cells:
-        ref: "#3311"
-        reason: "a warning at the reference, and a second diagnostic, an error, at the attribute"
-        fails:
             - 'unexpected error doenet-e0074 at "to=\"$b + 2\""'
 ```
 
@@ -2911,15 +2651,6 @@ expect:
     diagnostics:
         - { level: error, marks: 'coprime="$b"' }
         - { level: error, marks: 'withReplacement="$b"' }
-expectedFailures:
-    cells:
-        ref: "#5347"
-        reason: "one from another selection is an error"
-        fails:
-            - 'after the load: p3 shows'
-            - 'after the load: p4 shows'
-            - 'after the load: unexpected error doenet-e0090 at "coprime=\"$s\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$s\""'
 ```
 
 ```yaml case
@@ -2931,14 +2662,6 @@ expect:
     diagnostics:
         - { level: error, marks: 'to="$sec.sectionNumber"' }
         - { level: error, marks: 'to="$g.xMax"' }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "no error where the `to` reads a fixed graph's axis"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "to=\"$g.xMax\""'
-            - 'after the load: unexpected info doenet-i0027 at "<selectFromSequence to=\"$g.xMax\"/>"'
 ```
 
 ```yaml case
@@ -2992,13 +2715,6 @@ expect:
         - { level: error, marks: '<selectFromSequence to="$a10" exclude="$k10" numToSelect="2"/>' }
         - { level: error, marks: '<selectFromSequence to="$a12" exclude="$k12" numToSelect="2"/>' }
         - { level: error, marks: '<selectFromSequence to="6" numToSelect="$m13"/>' }
-expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "an error on the count from a `<math>` that can always be made"
-        fails:
-            - 'after the load: pp14 shows'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"6\" numToSelect=\"$m14\" name=\"s14\"/>"'
 ```
 
 ```yaml case
@@ -3063,18 +2779,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0074 at "to=\"$m11\""'
             - 'after the load: unexpected error doenet-e0074 at "to=\"$m12\""'
             - 'after the load: unexpected error doenet-e0074 at "to=\"$a13+$n13^2\""'
-    cells:
-        ref: "#5397, #5402"
-        reason: "an error where a constant number has valueOnNaN or a constant math simplify, and the errors for other forms are at the whole tag, or don't name the part"
-        fails:
-            - 'after the load: no error at "numToSelect=\"$m6\""'
-            - 'after the load: no error at "to=\"$$f7($a7)\""'
-            - 'after the load: no error at "to=\"$m14\""'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"30\" numToSelect=\"$m6\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$$f7($a7)\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$m11\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$m12\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$m14\""'
 ```
 
 ```yaml case
@@ -3107,16 +2811,6 @@ expect:
     diagnostics: []
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "true, true, true" }, { name: p4, shows: "«x»|«x»|«s»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5393, #5395, #5396"
-        reason: "a selection whose range and count read the same pick is an error, a count of 1.5 picks nothing, and the letters are refused"
-        fails:
-            - 'after the load (variant 1): p2 shows'
-            - 'after the load (variant 2): p2 shows'
-            - 'after the load (variant 3): p2 shows'
-            - 'after the load (variant 4): p2 shows'
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"a\" to=\"$l\" numToSelect=\"3\"/>"'
 ```
 
 ```yaml case
@@ -3133,26 +2827,6 @@ variants: [1, 2]
 expect:
     showsOf: [{ name: p, shows: '\frac{4}{3}' }, { name: q, shows: '\pi' }, { name: r, shows: '\sqrt{2}' }, { name: s, shows: 'x + 5' }, { name: t, shows: "3" }]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#5396"
-        reason: "refused"
-        fails:
-            - 'after the load (variant 1): p shows'
-            - 'after the load (variant 2): p shows'
-            - 'after the load (variant 1): q shows'
-            - 'after the load (variant 2): q shows'
-            - 'after the load (variant 1): r shows'
-            - 'after the load (variant 2): r shows'
-            - 'after the load (variant 1): s shows'
-            - 'after the load (variant 2): s shows'
-            - 'after the load (variant 1): t shows'
-            - 'after the load (variant 2): t shows'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$a/3\" step=\"1/3\" length=\"1\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"pi\" to=\"$a\" />"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$b\" step=\"1/2\" length=\"1\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x+$a\" step=\"1\" length=\"2\" exclude=\"x+$a\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"1\" to=\"4\" exclude=\"1 2 $a\"/>"'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
@@ -4361,15 +4035,6 @@ steps:
     - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: 5 1 }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: 5 1 }] } }
     - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: 7 2 }] } }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "an updateValue named in every case is refused"
-        fails:
-            - "unexpected error cells-unsupported at"
-            - "after step 1 (click): p shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 3 (click): p shows"
 ```
 
 ```yaml case
@@ -5009,12 +4674,6 @@ expectedFailures:
         fails:
             - 'no info at "$paras[2].text"'
             - 'no info at "$atoms[2].symbol"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$paras[2].text"'
-            - 'no info at "$atoms[2].symbol"'
 ```
 
 ```yaml case
@@ -5050,12 +4709,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "<list name=\"l\" extend=\"$cc.r\"/>"'
-            - 'no info at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<list name=\"l\" extend=\"$cc.r\"/>"'
             - 'no info at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
@@ -7967,14 +7620,6 @@ expectedFailures:
         reason: "the info goes once the index names an entry"
         fails:
             - 'no info at "$cc[1]"'
-    cells:
-        ref: "#5514"
-        reason: "an error, which counts the empty branch as holding several"
-        fails:
-            - 'after the load: p shows'
-            - 'no info at "$cc[1]"'
-            - 'unexpected error doenet-e0095 at "$cc[1]"'
-            - 'after step 1 (setBoolean): p shows'
 ```
 
 ```yaml case
@@ -8003,20 +7648,6 @@ expectedFailures:
             - 'after step 6 (load): p shows'
             - 'after step 6 (load): no error at "$s[1]"'
             - 'after step 6 (load): unexpected warning doenet-w0188 at "$s[1]"'
-    cells:
-        ref: "#5514"
-        reason: "an error, which counts the empty option as holding several"
-        fails:
-            - 'after the load: no info at "$s[1]"'
-            - 'after the load: unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 1 (load): no info at "$s[1]"'
-            - 'after step 1 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 2 (load): no info at "$s[1]"'
-            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 3 (load): no info at "$s[1]"'
-            - 'after step 3 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 4 (load): no info at "$s[1]"'
-            - 'after step 4 (load): unexpected error doenet-e0095 at "$s[1]"'
 ```
 
 ```yaml case
@@ -8200,13 +7831,6 @@ doenetML: |
     <select name="d"><option><graph name="h"><point>(1,2)</point></graph></option><option><graph name="h"><point>(1,2)</point></graph></option></select><graph name="k" extend="$d.h"><point>(3,4)</point></graph>
     <p name="q">$u.title, $g.caption, $z.figureEnumeration</p>
 expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one, two, 3" }, { name: k, shows: "[graph: point, point]" }] }
-expectedFailures:
-    cells:
-        ref: "#5918"
-        reason: "each is nested around the picked one"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: k shows'
 ```
 
 ```yaml case
@@ -8217,13 +7841,6 @@ doenetML: |
     <select name="d"><option><graph name="h"><point>(1,2)</point></graph></option><option><graph name="h"><point>(1,2)</point></graph></option></select><graph name="k" copy="$d.h"><point>(3,4)</point></graph>
     <p name="q">$u.title</p>
 expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one" }, { name: k, shows: "[graph: point, point]" }] }
-expectedFailures:
-    cells:
-        ref: "#5918"
-        reason: "each is nested around the picked one"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: k shows'
 ```
 
 ```yaml case
@@ -8234,16 +7851,6 @@ doenetML: |
 expect: { showsOf: [{ name: u, shows: "two y more" }, { name: q, shows: "two" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one" }] } }
-expectedFailures:
-    cells:
-        ref: "#5918"
-        reason: "content written in an extend of what the cases hold is refused"
-        fails:
-            - 'after the load: u shows'
-            - 'after the load: q shows'
-            - 'after step 1 (setBoolean): u shows'
-            - 'after step 1 (setBoolean): q shows'
-            - 'unexpected error cells-unsupported at "<section name=\"u\" extend=\"$cc.s\">'
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
@@ -9354,19 +8961,6 @@ variants: [1, 2]
 expect: { showsOf: [{ name: p, shows: "2 2 2 3" }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2 2 2 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5613"
-        reason: "an error at each"
-        fails:
-            - 'after the load (variant 1): p shows'
-            - 'unexpected error doenet-e0106 at "$s.numItems"'
-            - 'unexpected error doenet-e0106 at "$e.numItems"'
-            - 'unexpected error doenet-e0106 at "$c.numItems"'
-            - 'unexpected error doenet-e0106 at "$k.numItems"'
-            - 'after step 1 (reload) (variant 1): p shows'
-            - 'after the load (variant 2): p shows'
-            - 'after step 1 (reload) (variant 2): p shows'
 ```
 
 ```yaml case
@@ -9382,15 +8976,6 @@ expect: { showsOf: [{ name: p, shows: "3 5" }, { name: q, shows: "1" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "2 2" }, { name: q, shows: "4" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2 2" }, { name: q, shows: "4" }] } }
-expectedFailures:
-    cells:
-        ref: "#5613"
-        reason: "an error where a case holds a reference to a list"
-        fails:
-            - 'after the load: q shows'
-            - 'unexpected error doenet-w0104 at "$ee.numItems"'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 2 (reload): q shows'
 ```
 
 ```yaml case
@@ -9428,14 +9013,6 @@ expectedFailures:
         reason: "no warning in the variant that picks the list"
         fails:
             - 'no warning at "$s.numItems"'
-    cells:
-        ref: "#5613"
-        reason: "an error, whichever is picked"
-        fails:
-            - 'after the load: p shows'
-            - 'no warning at "$s.numItems"'
-            - 'unexpected error doenet-e0106 at "$s.numItems"'
-            - 'after step 1 (load): p shows'
 ```
 
 ---
@@ -9540,15 +9117,6 @@ expect: { showsOf: [{ name: p, shows: "true" }] }
 steps:
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false" }] } }
     - { do: setBoolean, name: w, value: true, expect: { showsOf: [{ name: p, shows: "true" }] } }
-expectedFailures:
-    cells:
-        ref: "#5217"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): p shows'
-            - 'unexpected error cells-unsupported at "<boolean>'
 ```
 
 ```yaml case

@@ -1,6 +1,6 @@
 /**
  * `tagSpecific/selectfromsequence.cy.js`, ported to the prototype viewer on the cells core (#2934).
- * Both cases reload from the local store and check the page still answers.
+ * Both cases reload from the state the page kept and check the page still answers.
  */
 import { toMathJaxString } from "../../../src/util/mathDisplay";
 
@@ -15,7 +15,7 @@ describe(
 
         it("selectfromsequence depending on selectfromsequence handles reload", () => {
             cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowLocalState").click();
+            cy.get("#testRunner_hostKeepsState").click();
             cy.wait(100);
             cy.get("#testRunner_toggleControls").click();
 
@@ -63,7 +63,7 @@ describe(
 
         it("selectfromsequence depending on selectfromsequence handles reload 2", () => {
             cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowLocalState").click();
+            cy.get("#testRunner_hostKeepsState").click();
             cy.wait(100);
             cy.get("#testRunner_toggleControls").click();
 

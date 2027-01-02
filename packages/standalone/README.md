@@ -94,10 +94,10 @@ embeds in pages that ship their own MathJax (e.g. PreTeXt books).
 Two `data-doenet` attributes (or `renderDoenet{Viewer,Editor}ToContainer`
 config keys / React props) control this:
 
-| Attribute                             | Prop                 | Meaning                                                                                       |
-| ------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------- |
-| `data-doenet-mathjax-url`             | `mathjaxUrl`         | URL of the MathJax script to load when the page provides none.                               |
-| `data-doenet-use-existing-mathjax`    | `useExistingMathjax` | Force reuse of a host MathJax even when it is not yet detectable (host loads it after Doenet). |
+| Attribute                          | Prop                 | Meaning                                                                                        |
+| ---------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
+| `data-doenet-mathjax-url`          | `mathjaxUrl`         | URL of the MathJax script to load when the page provides none.                                 |
+| `data-doenet-use-existing-mathjax` | `useExistingMathjax` | Force reuse of a host MathJax even when it is not yet detectable (host loads it after Doenet). |
 
 ```html
 <div class="doenetml-applet" data-doenet-use-existing-mathjax="true">
@@ -122,10 +122,10 @@ language of the **chrome** (buttons, panel headers, diagnostics). They
 genuinely differ — a Spanish-speaking student may work a French physics
 problem.
 
-| Attribute                       | Prop / config key | Meaning                                                                    |
-| ------------------------------- | ----------------- | -------------------------------------------------------------------------- |
-| `data-doenet-document-locale`   | `documentLocale`  | BCP-47 tag for the content's language (`es`, `es-MX`). Defaults to `en`.   |
-| `data-doenet-ui-locale`         | `uiLocale`        | BCP-47 tag for the chrome's language. Defaults to following `documentLocale`. |
+| Attribute                     | Prop / config key | Meaning                                                                       |
+| ----------------------------- | ----------------- | ----------------------------------------------------------------------------- |
+| `data-doenet-document-locale` | `documentLocale`  | BCP-47 tag for the content's language (`es`, `es-MX`). Defaults to `en`.      |
+| `data-doenet-ui-locale`       | `uiLocale`        | BCP-47 tag for the chrome's language. Defaults to following `documentLocale`. |
 
 ```html
 <div class="doenetml-applet" data-doenet-document-locale="es-MX">
@@ -317,7 +317,10 @@ initialized with (e.g. its core was never created) — equally safe to tear
 down. The one exception is a viewer holding its saves after a failed restore
 (see [A failed restore holds saving](#a-failed-restore-holds-saving)): it
 still acknowledges, but sends no report, so what the student did since the
-failure is lost on teardown, as the notice beside the document warns them.
+failure is lost on teardown, as the notice beside the document warns them. And a cells
+viewer still waiting for your answer to `SPLICE.getState` acknowledges only
+once that wait is over (see
+[Reports wait for the answer](#reports-wait-for-the-answer)).
 
 This split suits a host topology where the party managing lifecycle (which
 sends `flushState` and waits for the acknowledgement) is not the party
@@ -340,7 +343,9 @@ phone no longer strands up to a minute of work. The flushed work arrives as
 an ordinary `SPLICE.reportScoreAndState` message, so a host that already
 persists those saves it with no extra code. Nothing is torn down on the way,
 so a page that comes back — a re-foregrounded tab, a back/forward-cache
-restore — carries on with its state already saved.
+restore — carries on with its state already saved. (Not
+while the cells viewer
+[waits for your answer to `SPLICE.getState`](#reports-wait-for-the-answer).)
 
 > **Important:** for this to survive a real unload, your listener has to
 > persist **synchronously**. The report is handed over by dispatching the
@@ -371,7 +376,9 @@ saved state for this document (an object previously received from
 `reportScoreAndState`, whose `cid` matches the request), respond:
 
 ```js
-{ subject: "SPLICE.getState.response", message_id, state }
+{
+    subject: ("SPLICE.getState.response", message_id, state);
+}
 ```
 
 Quote the `message_id`: a response carrying state is only read by the viewer
@@ -381,8 +388,17 @@ second attempt at the same document, or that document opened twice on a
 page, carries the identical `cid`. An unaddressed answer would be restored
 by all of them.
 
-If there is no saved state, no response is needed. To surface a load
-failure to the student instead, respond with
+**Always answer.** If there is no saved state, say so with `state: null` (an
+empty object, `state: {}`, says the same):
+
+```js
+{ subject: "SPLICE.getState.response", message_id, state: null }
+```
+
+Until you do, the cells viewer holds back its reports (see
+[Reports wait for the answer](#reports-wait-for-the-answer)).
+
+To surface a load failure to the student instead, respond with
 `{ subject: "SPLICE.getState.response", error: { code, message } }`,
 either quoting the request's `message_id` or leaving it out — an error is
 the one reply the viewer will take unaddressed, since it puts no one's work
@@ -393,7 +409,7 @@ of those viewers shows the notice and stops reporting (see
 [A failed restore holds saving](#a-failed-restore-holds-saving)) until a
 usable answer reaches it or the student replaces the saved work — so a
 viewer whose host has nothing saved for it stays held. A reply quoting a
-*different* id is ignored, since that id belongs to some other request.
+_different_ id is ignored, since that id belongs to some other request.
 
 The `message` is shown to the student **beside** the document, not in place
 of it: the request stays open until an answer carries usable state, so an
@@ -411,7 +427,7 @@ logged to the console instead:
 - An error whose `code` is `unsupported_subject`, `unauthorized`,
   `wrong_origin` or `bad_request`. Those are an LTI platform's postMessage
   vocabulary for a message it will not act on, not a host's load failure:
-  Canvas answers *any* message on *any* of its pages, so a Doenet activity
+  Canvas answers _any_ message on _any_ of its pages, so a Doenet activity
   embedded in one gets `unsupported_subject` back for every `SPLICE` message
   it sends. The other three refuse a subject the platform does recognize,
   and are reserved alongside it. They all mean the page is not a host, which
@@ -433,6 +449,36 @@ for the coordinator beside a book's own persistence layer.
 
 Passing `initialState` in the config (or `initialState: null` for "start
 fresh") skips this request entirely.
+
+#### Reports wait for the answer
+
+The document that boots fresh is blank, and reporting it would store it over
+saved work that you are still fetching. So from the request on, the cells
+viewer sends no `SPLICE.reportScoreAndState` and does not call
+`reportScoreAndStateCallback`, until
+
+- you answer with `state: null`: what was held is reported at once;
+- you answer with state: the viewer reports again once the restored document
+  has loaded, and the blank one is never reported;
+- you answer with an error: see
+  [A failed restore holds saving](#a-failed-restore-holds-saving);
+- about 10 seconds pass with no answer: what the student has done by then is
+  reported. If they have done nothing yet, nothing is reported until they do,
+  so your copy stays as it is. An answer later than that is still restored, in
+  place of what the student has done by then; but once they have done
+  something, it may have been stored over your copy before you read it.
+
+While the viewer waits:
+
+- `SPLICE.flushState` is acknowledged only once the wait is over, after the
+  held report, so allow for up to 10 seconds if you don't answer `getState`.
+- A page that goes away sends nothing, because the viewer can't tell whether
+  that would replace saved work. What a student did in that time is lost. A
+  page that is only hidden and comes back reports it as usual.
+- Unmounting the viewer without a flush loses the same.
+
+Only answering quickly, with `state: null` when nothing is saved, keeps this
+window short.
 
 #### A failed restore holds saving
 
@@ -456,11 +502,6 @@ on. A later answer to the same request that carries usable state also ends
 the hold, by restoring the work. A rebuild of the viewer (a new
 `doenetML`, attempt, or a retry) ends it too, and its own `getState` request
 raises it again if the answer is the same.
-
-The hold covers what goes to the host only. A viewer with
-`flags.allowLocalState` still writes the browser's own IndexedDB copy, and
-on its next boot restores from that copy without asking the host at all, so
-the hold does not carry over to that boot.
 
 So reply with an error whenever stored state exists but cannot be produced —
 for instance when the stored JSON fails to parse — rather than with no state:
@@ -569,7 +610,9 @@ posts its content height to `window.parent` after the viewer has rendered
 and on every size change:
 
 ```js
-{ subject: "lti.frameResize", height }
+{
+    subject: ("lti.frameResize", height);
+}
 ```
 
 Hosts that embed the page in an iframe use it to size the frame. The

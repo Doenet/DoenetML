@@ -8,7 +8,6 @@
  * variable after its rendered text; here only the rendered text is read, and
  * the document, `#_id_0` in the original, is `.doenet-document`.
  */
-import { knownFailure } from "./prototype";
 import { cesc } from "@doenet/utils";
 import { toMathJaxString } from "../../../src/util/mathDisplay";
 
@@ -43,19 +42,16 @@ $fi.iterates
             cy.get(".doenet-document").should("contain.text", "9, 14, 19");
         });
 
-        knownFailure(
-            "#3015",
-            "the cells core refuses a copy of a sequence",
-            "dynamically change index resolutions with reference inside composite",
-            () => {
-                // Note: this tests the DOM, corresponding to test of same name in `extend_references.test.ts`
-                // An index after a `<group>` names nothing (NAMES-1.3), whatever it holds;
-                // an iteration whose whole content is one reference to a list
-                // selects among the list's entries, which change as the list does.
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            doenetML: `
+        it("dynamically change index resolutions with reference inside composite", () => {
+            // Note: this tests the DOM, corresponding to test of same name in `extend_references.test.ts`
+            // An index after a `<group>` of several components names nothing, and is
+            // an error (NAMES-1.3);
+            // an iteration whose whole content is one reference to a list
+            // selects among the list's entries, which change as the list does.
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        doenetML: `
   
     <mathInput name="n">1</mathInput>
     <sequence name="s" length="$n" />
@@ -74,44 +70,42 @@ $fi.iterates
     </section>
 
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                function check(n) {
-                    const entries = [...Array(n).keys()].map((i) => i + 1);
-                    // `p` and `p4` are unique names, so their ids are not qualified
-                    // by the section, as `p3`, written in both, is
-                    cy.get(cesc("#p")).should(
+            function check(n) {
+                const entries = [...Array(n).keys()].map((i) => i + 1);
+                // `p` and `p4` are unique names, so their ids are not qualified
+                // by the section, as `p3`, written in both, is
+                cy.get(cesc("#p")).should(
+                    "have.text",
+                    [-6, ...entries, -8].join(", "),
+                );
+                cy.get(cesc("#sec1.p3"))
+                    .should("contain.text", "3rd entry: ")
+                    .and("contain.text", "'$g[3]' names nothing");
+                for (const name of ["#sec2.p3", "#p4"]) {
+                    cy.get(cesc(name)).should(
                         "have.text",
-                        [-6, ...entries, -8].join(", "),
+                        `2nd entry: ${n >= 2 ? 2 : "＿"}`,
                     );
-                    cy.get(cesc("#sec1.p3")).should(
-                        "have.text",
-                        "3rd entry: ＿",
-                    );
-                    for (const name of ["#sec2.p3", "#p4"]) {
-                        cy.get(cesc(name)).should(
-                            "have.text",
-                            `2nd entry: ${n >= 2 ? 2 : "＿"}`,
-                        );
-                    }
                 }
+            }
 
-                check(1);
+            check(1);
 
-                for (const n of [2, 0, 3, 1]) {
-                    cy.get("#n" + " textarea")
-                        .type(`{end}{backspace}${n}{enter}`, {
-                            force: true,
-                        })
-                        .then(() => {
-                            check(n);
-                        });
-                }
-            },
-        );
+            for (const n of [2, 0, 3, 1]) {
+                cy.get("#n" + " textarea")
+                    .type(`{end}{backspace}${n}{enter}`, {
+                        force: true,
+                    })
+                    .then(() => {
+                        check(n);
+                    });
+            }
+        });
 
         it("render commas around repeat inside document", () => {
             cy.window().then(async (win) => {

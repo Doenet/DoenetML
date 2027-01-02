@@ -6,7 +6,7 @@ import { useTextRendererStyle } from "../../utils/use-renderer-style";
 import { useContentT } from "../../i18n";
 import { MathSlot, MathSlotProvider, useMathSlots } from "./_math-slots";
 import "@doenet/doenetml-editor/styles/renderers/math.css";
-import { useElementId } from "../utils";
+import { IdPrefixContext, useElementId } from "../utils";
 
 /**
  * `<m>` and the math-valued types: the LaTeX the core sends in `latex`,
@@ -25,6 +25,9 @@ type MData = {
         equationTag?: string;
         latexTemplate?: string;
         embeddedInputs?: number[];
+        /** The html ids of an aligned display's rows, without the page's
+         * prefix: what a `<ref>` to a row links to. */
+        rowHtmlIds?: string[];
     };
 };
 
@@ -35,7 +38,13 @@ export const M: BasicComponentWithPassthroughChildren<MData> = ({
 }) => {
     const style = useTextRendererStyle(node.data.props.selectedStyle);
     const id = useElementId(htmlId);
-    const { latexTemplate, embeddedInputs } = node.data.props;
+    const { latexTemplate, embeddedInputs, rowHtmlIds } = node.data.props;
+    // The display typesets its rows, so each has an empty anchor before it, as
+    // `DoenetViewer`'s, for a link to it to go to.
+    const prefix = React.useContext(IdPrefixContext);
+    const anchors = rowHtmlIds?.map((rowId) => (
+        <span key={rowId} id={prefix + rowId} />
+    ));
     // Construct a suitable `renderMode` prop for `_ServerSafeMath`
     const renderMode =
         node.data.props.renderMode === "numbered"
@@ -43,27 +52,33 @@ export const M: BasicComponentWithPassthroughChildren<MData> = ({
             : node.data.props.renderMode;
     if (typeof latexTemplate === "string" && embeddedInputs?.length) {
         return (
-            <MathWithEmbeddedInputs
-                htmlId={id}
-                style={style}
-                template={latexTemplate}
-                embeddedInputs={embeddedInputs}
-                renderMode={renderMode}
-            >
-                {children}
-            </MathWithEmbeddedInputs>
+            <>
+                {anchors}
+                <MathWithEmbeddedInputs
+                    htmlId={id}
+                    style={style}
+                    template={latexTemplate}
+                    embeddedInputs={embeddedInputs}
+                    renderMode={renderMode}
+                >
+                    {children}
+                </MathWithEmbeddedInputs>
+            </>
         );
     }
 
     return (
-        <span id={htmlId} style={style}>
-            <_ServerSafeMath
-                latex={node.data.props.latex}
-                renderMode={renderMode}
-            >
-                {children}
-            </_ServerSafeMath>
-        </span>
+        <>
+            {anchors}
+            <span id={htmlId} style={style}>
+                <_ServerSafeMath
+                    latex={node.data.props.latex}
+                    renderMode={renderMode}
+                >
+                    {children}
+                </_ServerSafeMath>
+            </span>
+        </>
     );
 };
 

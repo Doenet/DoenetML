@@ -587,7 +587,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numRows=\"$n\""'
-            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -614,16 +613,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "hAlign=\"$a\""'
-    cells:
-        ref: "#4032, #5180"
-        reason: "a reference in a layout attribute is cells-banned, and the cell an error box with no hAlign; no info at load where a reader could cause it"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $c.hAlign is'
-            - 'after step 1 (typeText): shows'
-            - 'after step 1 (typeText): $c.hAlign is'
-            - 'no info at "hAlign=\"$a\""'
-            - 'unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
 ```
 
 ```yaml case
@@ -820,14 +809,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "simplify=\"$t\""'
-    cells:
-        ref: "#5710"
-        reason: "a function's simplify takes no reference"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "simplify=\"$t\""'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$b\""'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$t\""'
 ```
 
 ```yaml case
@@ -839,20 +820,6 @@ doenetML: |
 variants: [1, 2, 3]
 expect:
     showsOf: [{ name: p, shows: "[1, 2, 3, 4|2, 3, 5, 7|4, 3, 2, 1]" }]
-expectedFailures:
-    cells:
-        ref: "#5710"
-        reason: "a selection's sort takes no reference"
-        fails:
-            - "after the load (variant 1): p shows"
-            - 'after the load (variant 1): unexpected error doenet-e0090 at "sort=\"$b\""'
-            - 'after the load (variant 1): unexpected error doenet-e0090 at "sort=\"$d\""'
-            - "after the load (variant 2): p shows"
-            - 'after the load (variant 2): unexpected error doenet-e0090 at "sort=\"$b\""'
-            - 'after the load (variant 2): unexpected error doenet-e0090 at "sort=\"$d\""'
-            - "after the load (variant 3): p shows"
-            - 'after the load (variant 3): unexpected error doenet-e0090 at "sort=\"$b\""'
-            - 'after the load (variant 3): unexpected error doenet-e0090 at "sort=\"$d\""'
 ```
 
 ```yaml case
@@ -871,13 +838,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'after the load: no warning at "sort=\"$t\""'
-    cells:
-        ref: "#5710"
-        reason: "a selection's sort takes no reference"
-        fails:
-            - 'after the load: no warning at "sort=\"$t\""'
-            - 'after the load: unexpected error doenet-e0090 at "sort=\"$b\""'
-            - 'after the load: unexpected error doenet-e0090 at "sort=\"$t\""'
 ```
 
 ```yaml case
@@ -896,14 +856,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#5715"
-        reason: "a boolean isn't a number, a warning at it"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-w0203 at "$b"'
-            - "after step 1 (setBoolean): p shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -1010,13 +962,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "draggable=\"$f\""'
             - 'after the load: unexpected warning doenet-w0203 at "showBorder=\"$f\""'
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$t\""'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box, and the attribute has no value"
-        fails:
-            - "after the load: renders g: border"
-            - "after the load: $P.draggable is"
-            - "after the load: $g.showBorder is"
 ```
 
 ```yaml case
@@ -1111,12 +1056,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g\" grid=\"$t\" size=\"$t\" addControls=\"$t\" fixed><point name=\"P\" labelPosition=\"$t\" addControls=\"$t\">(1,2)<label>A</label></point><line name=\"l\" lineStyle=\"$t\"/></graph>"'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
             - 'after the load: unexpected info doenet-i0048 at "<boolean symbolicEquality simplifyOnCompare=\"$t\"><math>x+x</math> = <math>2x</math></boolean>"'
-    cells:
-        ref: "#5713"
-        reason: "no diagnostic at a size or a line style"
-        fails:
-            - 'after the load: no warning at "size=\"$t\""'
-            - 'after the load: no warning at "lineStyle=\"$t\""'
 ```
 
 ```yaml case
@@ -1199,13 +1138,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "hide=\"$n\""'
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): renders g: border"
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box, and the attribute has no value"
-        fails:
-            - "after the load: renders g: border"
-            - "after the load: $P.draggable is"
-            - "after step 1 (typeMath): renders g: border"
 ```
 
 ```yaml case
@@ -1247,14 +1179,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" addControls=\"$n\">(1,2)</point>"'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$n\">x+x</math>"'
             - 'after the load: unexpected warning doenet-w0106 at "addControls=\"$Q\""'
-    cells:
-        ref: "#3311, #5677, #5630"
-        reason: "the axis isn't drawn, and the error for a point in addControls is at the attribute, not at the reference"
-        fails:
-            - "after the load: renders g: xAxis"
-            - "after the load: renders g: yAxis"
-            - 'after the load: no error at "$Q"'
-            - 'after the load: unexpected error doenet-w0106 at "addControls=\"$Q\""'
 ```
 
 ```yaml case
@@ -1376,16 +1300,12 @@ expectedFailures:
             - 'no info at "addControls=\"$w\""'
             - 'unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
     cells:
-        ref: "#5716, #5713"
-        reason: "a boolean is false, with no info, and the text a conditional gives addControls is a false error, so addControls never follows it"
+        ref: "#5716"
+        reason: "no info at a boolean or at addControls"
         fails:
-            - "after the load: renders g: border"
-            - "after the load: $P.draggable is"
             - 'no info at "showBorder=\"$c\""'
             - 'no info at "draggable=\"$c\""'
             - 'no info at "addControls=\"$w\""'
-            - "after step 1 (setBoolean): $P.addControls is"
-            - 'unexpected error doenet-w0203 at "$w"'
 ```
 
 ```yaml case

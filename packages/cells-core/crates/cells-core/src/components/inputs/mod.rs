@@ -125,6 +125,87 @@ pub(crate) fn focus_changed(
     vec![view.request(pi, if focused { 1.0 } else { 0.0 })]
 }
 
+/// Whether a reader changed an input of boxes, port `changed`, or typed in
+/// one of them, port `typed` (INTERACTION-1.8, #5820).
+fn changed_or_typed(
+    wiring: &mut crate::compile::api::ElemWiring,
+    changed: crate::compile::api::Port,
+    typed: crate::compile::api::Port,
+) -> crate::compile::api::Wire {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+    let both = wiring.hidden(Source::computed(OpSpec::Add, vec![changed, typed]));
+    Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(both)]).into()
+}
+
+/// The requests that set to 1 flag `name` of the input whose box acts.
+fn mark_owner(view: &crate::document::ActionView<'_>, name: &str) -> Option<crate::tick::Request> {
+    let mut at = view.parent_of(view.comp());
+    while let Some(c) = at {
+        if let Some(pi) = view.type_of(c).prop_index(name) {
+            return Some(view.request_of(c, pi, 1.0));
+        }
+        at = view.parent_of(c);
+    }
+    None
+}
+
+/// The props of a box that hold what is typed in it: its expression, the
+/// edit, what it was typed over, and its LaTeX.
+fn box_edit_props(view: &crate::document::ActionView<'_>) -> Option<[usize; 4]> {
+    let ty = view.type_of(view.comp());
+    Some([
+        ty.prop_index("expr")?,
+        ty.prop_index("immediateEdit")?,
+        ty.prop_index("immediateBase")?,
+        ty.prop_index("typedLatex")?,
+    ])
+}
+
+/// `updateImmediateValue(expr, latex?)` of a box of a matrix or a fraction
+/// input: what is being typed in it, as a math input's (#5820).
+pub(crate) fn update_box_edit(
+    view: &crate::document::ActionView<'_>,
+    args: &[f64],
+) -> Vec<crate::tick::Request> {
+    let (Some([expr, edit, base, typed]), Some(&new)) = (box_edit_props(view), args.first()) else {
+        return Vec::new();
+    };
+    let latex = args.get(1).copied().unwrap_or(crate::compile::ir::NO_VALUE);
+    let mut out = vec![
+        view.request(edit, new),
+        view.request(base, view.value(expr)),
+        view.request(typed, latex),
+    ];
+    out.extend(mark_owner(view, "boxTyped"));
+    out
+}
+
+/// `updateValue` of a box: what is being typed in it entered, where it was
+/// typed over the expression the box holds. An entry equal to it changes
+/// nothing, but ends the following of a prefill (INTERACTION-1.8).
+pub(crate) fn enter_box_edit(
+    view: &crate::document::ActionView<'_>,
+    _args: &[f64],
+) -> Vec<crate::tick::Request> {
+    let Some([expr, edit, base, _]) = box_edit_props(view) else {
+        return Vec::new();
+    };
+    let (over, now, new) = (view.value(base), view.value(expr), view.value(edit));
+    let same = |a: f64, b: f64| a == b || (a.is_nan() && b.is_nan());
+    if over == crate::document::NO_EDIT || !same(over, now) {
+        return Vec::new();
+    }
+    let mut out = vec![
+        view.request(expr, new),
+        view.request(base, crate::document::NO_EDIT),
+    ];
+    if !same(new, now) {
+        out.extend(mark_owner(view, "valueChanged"));
+    }
+    out
+}
+
 pub(crate) mod call_action;
 pub mod choice_input;
 pub(crate) mod fraction_input;
@@ -285,23 +366,26 @@ pub mod boolean_input {
     }
 
     /// The value bound by reference `p`: an alias of it. A number, a math,
-    /// a text or a point is not true or false: a type mix, with a warning,
-    /// and false, which a check changes nothing of (VALUES-1.4,
-    /// INTERACTION-1.1, #3614).
+    /// a text or a point is not true or false: a type mix, an error, and
+    /// None, bound to nothing (VALUES-1.4, INTERACTION-1.1, #3311).
     fn bound(
         ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
         p: crate::compile::api::RefId,
-    ) -> crate::compile::api::Wire {
+    ) -> Option<crate::compile::api::Wire> {
         use crate::compile::api::{Source, ValueKind};
         match ctx.ref_kind(p) {
             Some(
-                kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
+                kind @ (ValueKind::Number
+                | ValueKind::Math
+                | ValueKind::Text
+                | ValueKind::Point
+                | ValueKind::List),
             ) if !ctx.reads_response(p) => {
                 let message = ctx.not_a_boolean(p, kind);
                 ctx.type_mix(Some(p), &message);
-                Source::constant(0.0).into()
+                None
             }
-            _ => Source::reference(p).into(),
+            _ => Some(Source::reference(p).into()),
         }
     }
 
@@ -323,10 +407,18 @@ pub mod boolean_input {
             (ChildValue::Blank, None, None) => ctx.condition_attr_nodes("prefill"),
             _ => None,
         };
-        let value: Wire = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
+        let binding = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
             (ChildValue::Reference(p), _) if !element => bound(ctx, *p),
             (_, Some(p)) if element => bound(ctx, *p),
             (ChildValue::Blank, Some(p)) => bound(ctx, *p),
+            _ => None,
+        };
+        let own = !element && matches!(attrs.children.value, ChildValue::Reference(_));
+        let value: Wire = match (&attrs.children.value, binding) {
+            (_, Some(bound)) => bound,
+            // A value written in it that is no boolean is false, which a
+            // check changes nothing of (#3614).
+            _ if own => Source::constant(0.0).into(),
             // A prefill naming a value is followed until a value is
             // written to the input (ADR 0012, amended; #3649), not bound:
             // the prefill until then, else what was written, held as its
@@ -1101,7 +1193,9 @@ pub(crate) mod slider {
                 .and_then(|t| t.trim().parse::<f64>().ok())
                 .filter(|v| v.is_finite())
         };
-        super::item_slider::warn_text(ctx)?;
+        if (ctx.content_written()?.iter()).any(|w| matches!(w, Written::Text)) {
+            super::item_slider::warn_text(ctx);
+        }
         let step = ctx.written_attr_text("step").map(|t| t.trim().to_string());
         let step_ok = !literal(ctx, "step").is_some_and(|v| v <= 0.0);
         if !step_ok {
@@ -1186,7 +1280,7 @@ pub(crate) mod slider {
             (None, None) => {
                 // One that reads the slider itself is a cycle, and the
                 // slider starts as with none (NAMES-1.7, #5175).
-                let initial = attrs.initialValue.filter(|s| !ctx.reads_itself(s));
+                let initial = attrs.initialValue.filter(|s| !ctx.reads_itself(s, true));
                 starts_at(&mut wiring, attr::initialValue, initial)
             }
         };

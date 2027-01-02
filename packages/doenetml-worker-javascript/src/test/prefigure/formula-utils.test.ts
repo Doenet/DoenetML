@@ -3,6 +3,7 @@ import me from "math-expressions";
 import {
     astToPythonExpression,
     astToVariableName,
+    formulaHasNoValue,
     parseFormulaDefinition,
 } from "../../utils/prefigure/formulaUtils";
 import { textToAst } from "../../utils/math";
@@ -331,11 +332,49 @@ describe("PreFigure formula translation @group4", () => {
         },
     );
 
-    it("rejects Python keywords as names", { tags: ["internal"] }, () => {
-        expect(fromText("lambda^2").unsupportedFeature).eq("lambda");
-        expect(astToVariableName("lambda")).eq(null);
+    it("writes a real odd root of a negative number", () => {
+        const text = (formula: string) => fromText(formula).expression;
+        expect(text("x^(1/3)")).eq("copysign(abs(x)^(1/3), x)");
+        expect(text("x^(-1/3)")).eq("copysign(abs(x)^(-(1/3)), x)");
+        expect(text("(x-1)^(2/6)")).eq("copysign(abs(x - 1)^(2/6), x - 1)");
+        expect(text("2x^(2/3)+1")).eq("2*abs(x)^(2/3) + 1");
+        for (const other of ["x^(1/2)", "x^(3/4)", "x^(3/6)", "8^(1/3)"]) {
+            expect(text(other)).eq(other);
+        }
+    });
+
+    it("gives Python keywords another name", { tags: ["internal"] }, () => {
+        expect(fromText("lambda^2").expression).eq("lambda_^2");
+        expect(astToVariableName("lambda")).eq("lambda_");
         expect(astToVariableName("theta")).eq("theta");
     });
+
+    it(
+        "tells a formula with no value from one PreFigure cannot evaluate",
+        { tags: ["internal"] },
+        () => {
+            const noValue = (text: string) =>
+                formulaHasNoValue(
+                    {
+                        functionType: "formula",
+                        formula: me.fromText(text).tree,
+                        variables: ["x"],
+                    },
+                    "x",
+                );
+            for (const text of ["k x", "sin(k)", "sin^k(x)", "sign(x) + k_1"]) {
+                expect(noValue(text), text).eq(true);
+            }
+            for (const text of [
+                "sign(x)",
+                "pi x + e",
+                "log_2(x)",
+                "sin^2(x)",
+            ]) {
+                expect(noValue(text), text).eq(false);
+            }
+        },
+    );
 
     it(
         "parseFormulaDefinition warns about a formula it cannot translate",

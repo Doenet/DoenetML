@@ -527,3 +527,96 @@ fn latex_typed_that_parses_the_same_makes_an_answer_not_just_submitted() {
     assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
     assert_eq!(v(&doc, "a", "credit"), 1.0);
 }
+
+/// The box `path` leads to, of a matrix input, or the `k`th of a fraction
+/// input.
+fn part(doc: &Document, name: &str, k: usize) -> cells_core::CompIdx {
+    let c = doc.resolve_path(name).unwrap();
+    doc.children(c)
+        .filter_map(|c| match c {
+            cells_core::Child::Component(k) => Some(k),
+            _ => None,
+        })
+        .filter(|&c| doc.component_type(c).tag() == "_fractionInputComponent")
+        .nth(k)
+        .unwrap()
+}
+
+/// What is typed in a box of a matrix input or a fraction input is the
+/// input's `immediateValue` and not its value until it is entered, by the
+/// reader or a reload (INTERACTION-1.8, SAVING-2.4, #5820); an answer
+/// submitted meanwhile takes what was entered.
+#[test]
+fn an_edit_in_a_box_is_no_value_until_it_is_entered() {
+    let src = r#"<answer name="a"><matrixInput name="m" numRows="2"/><award><math>(1,2)</math></award></answer>
+<answer name="b"><fractionInput name="f"/><award><math>1/2</math></award></answer>
+<p name="p">$m.text|$m.immediateValue|$m.valueChanged $m.immediateValueChanged</p>
+<p name="q">$f.text|$f.immediateValue|$f.valueChanged $f.immediateValueChanged</p>
+<p name="s">$a.submittedResponse|$b.submittedResponse</p>"#;
+    let mut doc = load(src).unwrap();
+    let edit = |doc: &mut Document, c, s: &str| {
+        let h = doc.parse_math_for(c, s).unwrap();
+        doc.act(c, "updateImmediateValue", &[h]);
+    };
+    let (m1, m2) = (
+        doc.resolve_path("m[1][1][1]").unwrap(),
+        doc.resolve_path("m[2][1][1]").unwrap(),
+    );
+    let (num, den) = (part(&doc, "f", 0), part(&doc, "f", 1));
+    edit(&mut doc, m1, "1");
+    edit(&mut doc, num, "1");
+    let blank = "\u{ff3f}";
+    assert_eq!(
+        shown(&doc, "p"),
+        format!("[[{blank}], [{blank}]]|[[1], [{blank}]]|false true")
+    );
+    assert_eq!(shown(&doc, "q"), format!("{blank}|1/{blank}|false true"));
+    for (c, s) in [(m1, "1"), (m2, "2"), (num, "1"), (den, "2")] {
+        edit(&mut doc, c, s);
+        doc.act(c, "updateValue", &[]);
+    }
+    edit(&mut doc, m2, "9");
+    edit(&mut doc, den, "9");
+    for name in ["a", "b"] {
+        let c = doc.resolve_path(name).unwrap();
+        doc.act(c, "submitAnswer", &[]);
+    }
+    assert_eq!(v(&doc, "b", "credit"), 1.0);
+    assert_eq!(shown(&doc, "s"), "[[1], [2]]|1/2");
+    assert_eq!(shown(&doc, "p"), "[[1], [2]]|[[1], [9]]|true true");
+    assert_eq!(shown(&doc, "q"), "1/2|1/9|true true");
+    // A reload enters it; what was submitted stays.
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(shown(&fresh, "p"), "[[1], [9]]|[[1], [9]]|true true");
+    assert_eq!(shown(&fresh, "q"), "1/9|1/9|true true");
+    assert_eq!(shown(&fresh, "s"), "[[1], [2]]|1/2");
+}
+
+/// An extend's box shares its source's edit, and a value changed from
+/// elsewhere drops the edit typed over it (#5820).
+#[test]
+fn an_edit_in_a_box_is_shared_by_an_extend_and_dropped_by_a_change() {
+    let mut doc = load(
+        r#"<math name="x">(1,2)</math><matrixInput name="m" bindValueTo="$x"/><matrixInput name="n"/><matrixInput name="e" extend="$n"/><mathInput name="i" bindValueTo="$x"/><p name="p">$m.immediateValue|$n.immediateValue|$e.immediateValue</p>"#,
+    )
+    .unwrap();
+    let edit = |doc: &mut Document, c, s: &str| {
+        let h = doc.parse_math_for(c, s).unwrap();
+        doc.act(c, "updateImmediateValue", &[h]);
+    };
+    let e = doc.resolve_path("e[1][1][1]").unwrap();
+    edit(&mut doc, e, "z");
+    assert_eq!(shown(&doc, "p"), "[[1], [2]]|[[z]]|[[z]]");
+    let m = (0..doc.n_components())
+        .map(|i| cells_core::CompIdx::new(i as u32))
+        .find(|&c| doc.component_type(c).tag() == "_matrixComponentInput")
+        .unwrap();
+    edit(&mut doc, m, "7");
+    assert_eq!(shown(&doc, "p"), "[[7], [2]]|[[z]]|[[z]]");
+    common::type_into(&mut doc, "i", "(3,4)");
+    assert_eq!(shown(&doc, "p"), "[[3], [4]]|[[z]]|[[z]]");
+    // An entry over a value that has moved is none.
+    doc.act(m, "updateValue", &[]);
+    assert_eq!(shown(&doc, "i"), "(3, 4)");
+}

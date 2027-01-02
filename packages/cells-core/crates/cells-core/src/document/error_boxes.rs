@@ -9,7 +9,7 @@ use crate::fx::HashMap;
 use serde::Serialize;
 
 use super::*;
-use crate::components::{Role, TablePart};
+use crate::components::{Role, TablePart, TextKind};
 use crate::dast::{Dast, NodeKind};
 use crate::diagnostics::Kind;
 
@@ -282,11 +282,14 @@ impl Document {
                 .is_ok()
     }
 
-    /// Whether each component is shown now: rendered, not hidden, and not
-    /// in a case not chosen.
+    /// Whether each component is shown now: rendered or drawn as its value,
+    /// not hidden, and not in a case not chosen.
     fn shown_components(&self) -> Vec<bool> {
         let n = self.n_components();
-        let placed = self.rendered_components();
+        // Rendered, or drawn in text as its value: a function, a derivative
+        // or a line outside a graph, whose box then follows it as another
+        // component's does (#4825).
+        let (placed, _, as_value) = self.components.placement(self.root);
         let value_of = |c: CompIdx, prop: &str| {
             self.prop_cells(c, prop)
                 .and_then(|v| v.first().map(|&cell| self.cells[cell.index()]))
@@ -298,13 +301,29 @@ impl Document {
                     let hidden = value_of(k, "hide").is_some_and(|h| h != 0.0 && !h.is_nan());
                     let inactive = self.component_type(k).plays(Role::Case)
                         && value_of(k, "active").is_some_and(|a| a != 1.0);
-                    if !placed[k.index()] || hidden || inactive {
+                    if !(placed[k.index()] || as_value[k.index()]) || hidden || inactive {
                         return false;
                     }
                     at = self.parent(k);
                 }
                 true
             })
+            .collect()
+    }
+
+    /// The cells [`Document::shown_components`] reads that can change:
+    /// where the error boxes go is the same until one of them does.
+    pub(crate) fn shown_by(&self) -> crate::fx::HashSet<CellIdx> {
+        let first = |c: CompIdx, prop: &str| self.prop_cells(c, prop)?.first().copied();
+        CompIdx::below(self.n_components())
+            .flat_map(|c| {
+                let active = (self.component_type(c).plays(Role::Case))
+                    .then(|| first(c, "active"))
+                    .flatten();
+                [first(c, "hide"), active]
+            })
+            .flatten()
+            .filter(|&cell| !self.is_const(cell))
             .collect()
     }
 
@@ -350,6 +369,21 @@ impl Document {
                 c = p;
                 place = BoxPlace::After;
             }
+        }
+        // What a math or a number holds in a composite (a group, a case) is
+        // in its value, which draws no children: after it, as what it holds
+        // itself.
+        let mut up = self.parent(c);
+        while let Some(p) = up {
+            let value = matches!(
+                self.component_type(p).text_kind(),
+                Some(TextKind::Math(..) | TextKind::Number(_))
+            );
+            if value && rendered[p.index()] {
+                c = p;
+                place = BoxPlace::After;
+            }
+            up = self.parent(p);
         }
         // A row, a cell or a column of a tabular, or what is in one, draws
         // no box among the table's rows and cells: after the tabular
@@ -527,6 +561,10 @@ fn node_parents(dast: &Dast) -> Vec<NodeId> {
             for &k in dast.attr_children(a) {
                 add(k, &mut stack);
             }
+        }
+        // Those of an attribute read as not written for a type mix in it.
+        for &(k, _) in dast.mixed_in().iter().filter(|&&(_, of)| of == n) {
+            add(k, &mut stack);
         }
         if dast.kind(n) == NodeKind::Macro {
             for part in dast.macro_parts(n) {

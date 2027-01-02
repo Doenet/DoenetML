@@ -92,18 +92,31 @@ pub(crate) mod numbered_display_math {
     }
 }
 
+/// A row's tag, at port `counted`, while its flag, at port `numbered`, is
+/// on: the first of one, or none, the missing value.
+pub(crate) fn tag_while(
+    numbered: crate::compile::api::Port,
+    counted: crate::compile::api::Port,
+) -> crate::compile::api::Source {
+    crate::compile::api::Source::vector(
+        crate::program::VecOp::Choose { n: 1 },
+        vec![numbered, counted],
+    )
+}
+
 /// `<mrow>`: one line of a display, numbered or not.
 pub(crate) mod math_row {
     use crate::compile::api::*;
     use crate::components::define::*;
-    use crate::error::{Error, Result};
+    use crate::error::Result;
 
     component! {
         /// `<mrow>`: one line of an `<md>` or an `<mdn>`, LaTeX like an
-        /// `<m>`. It is `numbered` by its own `number`, a literal, else
-        /// when it sits in an `<mdn>`; numbered, its `equationNumber` counts
-        /// the document's numbered equations up to it, and its `equationTag`
-        /// is that number as text, empty otherwise.
+        /// `<m>`. It is `numbered` by its own `number`, else when it sits
+        /// in an `<mdn>`; numbered, its `equationNumber` counts the
+        /// document's numbered equations up to it, and its `equationTag` is
+        /// that number as text, the missing value otherwise (VALUES-2.3), as
+        /// the current core's.
         tags: ["mrow"],
         flags: [container],
         encloses: Notation,
@@ -111,6 +124,9 @@ pub(crate) mod math_row {
             numbered: by_planner { rendered },
             equationNumber: aggregate(Count, Equations) { rendered },
             equationTag: by_planner { text, rendered },
+            // Its number as text where a value decides whether it is
+            // numbered: `equationTag` while it is.
+            countedTag: by_planner { text, private },
             // Its LaTeX and that LaTeX's text, as an `<m>`'s (#4266).
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
@@ -126,39 +142,40 @@ pub(crate) mod math_row {
             anchor: [anchorX, anchorY],
         }
         attributes {
-            number: LiteralFlag,
+            number: OptFlag,
         }
         planner: Plan(plan),
     }
 
-    /// Whether it is numbered, decided when compiled: its `number`
-    /// attribute, which must be a literal (whether it is numbered decides
-    /// what each equation after it counts), else whether the display it
-    /// sits in, through the structure, is an `<mdn>`.
+    /// Whether it is numbered: its `number` attribute, a constant where it
+    /// is written as one, else whether the display it sits in, through the
+    /// structure, is an `<mdn>`. One a value gives (`number="mod($i,2)=1"`)
+    /// is followed: what it numbers, and each equation after it, counts on
+    /// or not as it changes (ATTRIBUTES-1.2, 1.3).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let numbered = match attrs.number {
-            Some(Some(on)) => on,
-            Some(None) => {
-                return Err(Error::Unsupported(
-                    "'number' on an <mrow> must be a literal true or false: \
-                     it decides what the equations after it count"
-                        .into(),
-                ));
-            }
-            None => (ctx.enclosing_type()).is_some_and(|ty| ty.def().flags.numbers_rows),
+            Some(number) => crate::components::containers::layout::number_flag(number),
+            None => Source::constant(f64::from(
+                (ctx.enclosing_type()).is_some_and(|ty| ty.def().flags.numbers_rows),
+            )),
         };
-        let tag = if numbered {
-            Source::computed(super::TAG, vec![Props::PORTS.equationNumber])
-        } else {
-            Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))
+        let at = Props::PORTS;
+        let counted = Source::computed(super::TAG, vec![at.equationNumber]);
+        let (tag, counted) = match numbered {
+            Source::Leaf(Leaf::Const(on)) if on != 0.0 => (counted, Source::absent()),
+            Source::Leaf(Leaf::Const(_)) => {
+                (Source::constant(crate::program::MISSING), Source::absent())
+            }
+            _ => (super::tag_while(at.numbered, at.countedTag), counted),
         };
         let mut wiring = ElemWiring::of(ctx.component_type());
         let (latex, text) =
             crate::components::containers::notation::latex_and_text(ctx, &mut wiring, None)?;
         wiring.set_planned(Planned {
-            numbered: Wire::constant(f64::from(numbered)),
+            numbered: numbered.into(),
             equationTag: tag.into(),
+            countedTag: counted.into(),
             latex,
             text,
         });

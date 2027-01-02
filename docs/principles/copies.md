@@ -467,17 +467,6 @@ expectedFailures:
         fails:
             - "after the load: $c2 is"
             - "after the load: $c3 is"
-    cells:
-        ref: "#4754"
-        reason: "a copy of a substitute is refused (e0065)"
-        fails:
-            - "after the load: q shows"
-            - "after the load: $c1 is"
-            - "after the load: $c2 is"
-            - "after the load: $c3 is"
-            - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c1\" copy=\"$t\" type=\"math\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c2\" copy=\"$s\" type=\"text\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c3\" copy=\"$s\" type=\"text\" replacement=\"z\"/>"'
 ```
 
 ```yaml case
@@ -986,14 +975,6 @@ steps:
     - { do: typeMath, name: b, value: "((1,2),(3,4))", expect: { showsOf: [{ name: q, shows: "[2]" }, { name: r, shows: "[＿]" }] } }
     - { do: typeMath, name: c, value: "5", expect: { showsOf: [{ name: s, shows: "[＿]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[2]" }, { name: r, shows: "[＿]" }, { name: s, shows: "[＿]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<math copy=\"$m[2]\"/>"'
-            - 'no info at "<math copy=\"$n[2][1]\"/>"'
-            - 'no info at "<math copy=\"$k[2]\"/>"'
 ```
 
 ```yaml case
@@ -4969,16 +4950,11 @@ steps:
     - { do: setBoolean, name: bl, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|true true" }] } }
 expectedFailures:
     cells:
-        ref: "#2982, #4597, #4747, #4749, #4766"
-        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; the extend of a copy of a copy of the list shows 0, 1"
+        ref: "#2982, #4597, #4749, #4766"
+        reason: "a list has no hidden or styleNumber property, nor a math hidden; the extend of a copy of a copy of the list shows 0, 1"
         fails:
             - 'after the load: v shows'
-            - 'after the load: unexpected error cells-list-of-lists at "$g"'
             - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 2 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 3 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 4 (setBoolean): unexpected error cells-list-of-lists at "$g"'
 ```
 
 ```yaml case

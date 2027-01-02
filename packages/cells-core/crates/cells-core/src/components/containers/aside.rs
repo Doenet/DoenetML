@@ -2,12 +2,10 @@
 //! as the current core numbers it ("Aside 2"; `Sectioning.js`, an aside is a
 //! division numbered with its siblings).
 
-use super::section::join_with;
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::texts::Sep;
 
 component! {
     /// `<aside>`: a collapsible block whose `<title>` is the summary,
@@ -63,6 +61,7 @@ component! {
         justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
         creditAchievedForCheckWork: by_planner { rendered },
         showCorrectness: by_planner { boolean },
+        drawsCorrectness: by_planner { private, rendered, boolean },
         colorCorrectness: by_planner { boolean },
         colorCorrectnessWritten: by_planner { private, boolean },
         // What its check-work button says (answer.submit-label).
@@ -77,6 +76,12 @@ component! {
         postponeRendering,
         // Whether its heading bar shows its credit rather than its progress.
         completedColorRequiresCredit,
+        completedColor,
+        inProgressColor,
+        notStartedColor,
+        completedColorDarkMode,
+        inProgressColorDarkMode,
+        notStartedColorDarkMode,
         colorAnswersSeparately,
         submitLabel,
         submitLabelNoCorrectness,
@@ -84,7 +89,7 @@ component! {
     attributes {
         // The digits its credit shows where a reference reads it.
         displayDigitsForCreditAchieved: Text,
-        includeParentNumber: LiteralFlag,
+        includeParentNumber: OptFlag,
         // Which words its untitled heading shows (ADR 0058), as a
         // section's: the view composes the heading from them too.
         includeAutoName: LiteralFlag,
@@ -119,24 +124,15 @@ fn title_word(_label: usize) -> &'static str {
     "Aside"
 }
 
-/// An aside's `includeParentNumber`, a literal (off unless given), and its
+/// An aside's `includeParentNumber` (off unless given), and its
 /// `label`, which has one word.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let include = match attrs.includeParentNumber {
-        None => 0.0,
-        Some(Some(on)) => f64::from(on),
-        Some(None) => {
-            return Err(crate::error::Error::Unsupported(
-                "'includeParentNumber' on an <aside> must be a literal: it decides how it is numbered"
-                    .into(),
-            ));
-        }
-    };
+    let include = (attrs.includeParentNumber.clone()).unwrap_or_else(|| Source::constant(0.0));
     super::section::refuse_as_list(attrs.asList, "aside")?;
     let mut wiring = ElemWiring::of(ComponentType::Aside);
-    if let Some(boxed) = super::section::unwritten_boxed(ctx, "aside", false)? {
-        wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
+    if let Some(boxed) = super::section::unwritten_boxed(ctx, &mut wiring, "aside", false)? {
+        wiring.replace(Props::PORTS.boxed, boxed);
     }
     let words = [
         attrs.includeAutoName,
@@ -148,9 +144,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let (w, correctness, aggregate, weight_written) =
         super::check_work::sectioning_scoring!(ctx, &mut wiring, attrs, at);
-    let section_number =
-        super::section::section_number(ctx, &mut wiring, at.number, include != 0.0);
+    let section_number = super::section::section_number(
+        ctx,
+        &mut wiring,
+        at.number,
+        super::section::IncludeParent::of(&include, at.includeParentNumber),
+    );
     let title = title(ctx, &mut wiring, words);
+    let submit_label = super::section::submit_label_if_read(ctx, &mut wiring);
     wiring.set_planned(Planned {
         sectionNumber: section_number.into(),
         weightWritten: weight_written,
@@ -158,7 +159,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showCorrectness: correctness.show.into(),
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),
-        submitLabel: super::section::submit_label_if_read(ctx),
+        submitLabel: submit_label,
         completedColorRequiresCredit: super::section::completed_color_requires_credit(ctx),
         sectionWideCheckWork: w.section_wide,
         numSubmissions: w.num_submissions,
@@ -167,9 +168,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         suppressAnswerSubmitButtons: w.suppress,
         createSubmitAllButton: w.create_button,
         creditAchievedForCheckWork: w.credit_for_check_work,
+        drawsCorrectness: w.draws_correctness,
 
         title: title.into(),
-        includeParentNumber: Wire::constant(include),
+        includeParentNumber: include.into(),
         label: Wire::constant(0.0),
         collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
         openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
@@ -202,38 +204,29 @@ fn title(
         }
         None => {}
     }
-    // A flag written with a reference decides nothing here: no title.
-    if words.contains(&Some(None)) {
-        return Source::absent();
-    }
     // Its name and its number unless its flags say otherwise, as a
     // section's untitled heading (`includeAutoNameIfNoTitle`, ...).
-    let [name, number_on, name_if, number_if, no_auto] = words;
-    let flag = |f: Option<Option<bool>>, default: bool| f.flatten().unwrap_or(default);
-    let no_auto = flag(no_auto, false);
-    let with_name = flag(name, false) || (flag(name_if, true) && !no_auto);
-    let with_number = flag(number_on, false) || (flag(number_if, true) && !no_auto);
-    let number = at.sectionNumber;
+    let [name, number, name_if, number_if, no_auto] = words;
     let word = ctx
         .host_word("section-name.aside")
         .unwrap_or_else(|| "Aside".to_string());
-    let parts = match (with_name, with_number) {
-        (false, false) => return text(ctx, ""),
-        (true, false) => "section-title-prefix[name]",
-        (false, true) => "section-title-prefix[number]",
-        (true, true) => "section-title-prefix[name-number]",
-    };
-    if let Some(template) = ctx.host_word(parts) {
-        return super::section::from_template(ctx, wiring, &template, &word, number);
-    }
-    match (with_name, with_number) {
-        (true, false) => text(ctx, &word),
-        (false, true) => Source::own(number),
-        _ => {
-            let word = wiring.hidden(text(ctx, &word));
-            Source::computed(join_with(2, Sep::Space), vec![word, number])
-        }
-    }
+    super::section::auto_title(
+        ctx,
+        wiring,
+        &word,
+        [
+            (name, at.includeAutoName, false),
+            (name_if, at.includeAutoNameIfNoTitle, true),
+            (no_auto, at.noAutoTitle, false),
+        ],
+        Some((
+            at.sectionNumber,
+            [
+                (number, at.includeAutoNumber, false),
+                (number_if, at.includeAutoNumberIfNoTitle, true),
+            ],
+        )),
+    )
 }
 
 #[cfg(all(test, feature = "testing"))]

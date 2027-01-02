@@ -2127,11 +2127,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
             - 'unexpected warning doenet-w0203 at "$Qs"'
-    cells:
-        ref: "#3311"
-        reason: "a second diagnostic, a warning at the reference"
-        fails:
-            - 'after the load: unexpected error doenet-w0203 at "$Qs"'
 ```
 
 ```yaml case
@@ -3474,12 +3469,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
-    cells:
-        ref: "#5669"
-        reason: "a warning, not an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
 ```
 
 ```yaml case
@@ -4342,14 +4331,6 @@ expectedFailures:
             - 'no error at "$P.X1"'
             - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
             - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
-    cells:
-        ref: "#5343"
-        reason: "the errors suggest no name"
-        fails:
-            - 'no error at "$n.Value"'
-            - 'no error at "$P.X1"'
-            - 'unexpected error doenet-e0106 at "$n.Value"'
-            - 'unexpected error doenet-e0106 at "$P.X1"'
 ```
 
 ```yaml case
@@ -4456,16 +4437,6 @@ expectedFailures:
         fails:
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
-    cells:
-        ref: "#3163"
-        reason: "$a, named in every case, reaches the choice, but an action in a branch interface isn't supported: an error box at the chained action, and m stays 0"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue triggerWith='
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported at "<updateValue triggerWith='
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected error cells-unsupported at "<updateValue triggerWith='
 ```
 
 ```yaml case

@@ -67,11 +67,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<cobwebPolyline function=\"$f\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p><cobwebPolyline function=\"$f\"/></p>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<cobwebPolyline function=\"$f\"/>"'
 ```
 
 ```yaml case
@@ -85,12 +80,6 @@ expect:
     showsOf: [{ name: p, shows: w }]
     renders:
         a: { label: w }
-expectedFailures:
-    cells:
-        ref: "#5535"
-        reason: "its label is not sent"
-        fails:
-            - "after the load: renders a: label"
 ```
 
 ```yaml case
@@ -124,11 +113,6 @@ expectedFailures:
         reason: "no error at a cobweb with no function"
         fails:
             - 'after the load: no error at "<cobwebPolyline name=\"a\"/>"'
-    cells:
-        ref: "#5533"
-        reason: "no error at a cobweb with no function"
-        fails:
-            - 'after the load: no error at "<cobwebPolyline name=\"a\"/>"'
 ```
 
 ```yaml case
@@ -145,11 +129,6 @@ expectedFailures:
         reason: "the document stops loading"
         fails:
             - "does not load: Error: globalDependencyValues.f is not a function"
-    cells:
-        ref: "#5533"
-        reason: "no error at a cobweb with no function"
-        fails:
-            - 'after the load: no error at "<cobwebPolyline name=\"a\" numPoints=\"3\"/>"'
 ```
 
 ## Vertices
@@ -200,11 +179,6 @@ expectedFailures:
         reason: "the document stops loading"
         fails:
             - "does not load: Error: Invalid array length"
-    cells:
-        ref: "#5534"
-        reason: "the number of vertices is not rounded"
-        fails:
-            - "after the load: renders a: vertices"
 ```
 
 ```yaml case
@@ -220,12 +194,6 @@ expect:
         - { level: error, marks: numPoints="-1" }
 expectedFailures:
     js:
-        ref: "#5534"
-        reason: "it has no vertices, and no error"
-        fails:
-            - "after the load: renders a: vertices"
-            - 'after the load: no error at "numPoints=\"-1\""'
-    cells:
         ref: "#5534"
         reason: "it has no vertices, and no error"
         fails:
@@ -251,13 +219,6 @@ expectedFailures:
         reason: "no error"
         fails:
             - 'after the load: no error at "numPoints=\"x\""'
-    cells:
-        ref: "#5534"
-        reason: "it has no vertices, a number of NaN, and no error"
-        fails:
-            - "after the load: renders a: vertices"
-            - "after the load: $a.numPoints is"
-            - 'after the load: no error at "numPoints=\"x\""'
 ```
 
 ```yaml case
@@ -278,12 +239,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numPoints=\"$n\""'
-    cells:
-        ref: "#5589"
-        reason: "a blank count gives 17 blank vertices more"
-        fails:
-            - "after the load: p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -427,12 +382,6 @@ expect:
 steps:
     - { do: drag, name: a, part: 2, to: [3, 7], expect: { renders: { a: { vertices: [[0, 0], [0, 0]] } } } }
     - { do: drag, name: free, part: 2, to: [3, 7], expect: { renders: { free: { vertices: [[0, 0], [3, 7]] } } } }
-expectedFailures:
-    cells:
-        ref: "#5562"
-        reason: "the vertex moves"
-        fails:
-            - "after step 1 (drag): renders a: vertices"
 ```
 
 ### cobwebPolyline.attraction: a vertex near where it belongs goes there
@@ -525,11 +474,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "initialPoint=\"$x0\""'
-    cells:
-        ref: "#5535"
-        reason: "the vertices computed from a blank are NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -571,14 +515,6 @@ expect:
     showsOf: [{ name: p, shows: "(4,0), (4,2)" }]
 steps:
     - { do: setBoolean, name: L, value: false, expect: { showsOf: [{ name: p, shows: "(4,0), (0,0)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "lockToSolution takes no reference, and there is no cobweb"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0090 at "lockToSolution=\"$L\""'
-            - "after step 1 (setBoolean): p shows"
 ```
 
 ```yaml case
@@ -648,13 +584,6 @@ steps:
     - { do: click, name: two, expect: { showsOf: [{ name: p, shows: "false" }] } }
     - { do: drag, name: a, part: 2, to: [0.5, 0.75], expect: { showsOf: [{ name: p, shows: "true" }, { name: q, shows: "(0.5,0), (0.5,0.75)" }] } }
     - { do: click, name: three, expect: { showsOf: [{ name: p, shows: "true, false" }, { name: q, shows: "(0.5,0), (0.5,0.75), (a,b)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5535"
-        reason: "a vertex left at defaultPoint is NaN"
-        fails:
-            - "after the load: q shows"
-            - "after step 3 (click): q shows"
 ```
 
 ```yaml case

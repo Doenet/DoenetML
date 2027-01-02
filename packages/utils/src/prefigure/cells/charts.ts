@@ -349,7 +349,8 @@ export function chartPrefigureFromInput(
     }
     const { darkMode, widthPx, translate: t } = input;
     const heightPx = widthPx / input.aspectRatio;
-    const showLegend = input.legend && chartLegendHasItems(geometry);
+    const shape = input.type === "line" ? "line" : "scatter";
+    const showLegend = input.legend && chartLegendHasItems(geometry, shape);
     const legendPosition = input.legendPosition;
 
     if (geometry.kind === "pie") {
@@ -422,7 +423,7 @@ export function chartPrefigureFromInput(
             ...axes,
             ...legend,
             geometry,
-            shape: input.type === "line" ? "line" : "scatter",
+            shape,
             markers: input.markers,
         });
     }

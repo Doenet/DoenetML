@@ -229,13 +229,12 @@ const moveLine: Resolver = draggable((t, c, { point1coords, point2coords }) => {
     );
 });
 
-/** A click that flips the 0/1 prop `prop` when the element's literal
- * `switchable` holds, as the current core's switchPoint and switchLine. */
+/** A click that flips the 0/1 prop `prop` while the element is `switchable`,
+ * written or by a reference (ATTRIBUTES-1.2), as the current core's
+ * switchPoint and switchLine. */
 function switchFlag(prop: string): Resolver {
     return (t, c) => {
-        const switchable = t.attrThrough(c, "switchable");
-        if (switchable === null || switchable.trim().toLowerCase() === "false")
-            return { kind: "none" };
+        if (!isTrue(t, c, "switchable")) return { kind: "none" };
         const cell = cellOf(t, c, prop);
         return {
             kind: "request",
@@ -250,6 +249,12 @@ function switchFlag(prop: string): Resolver {
 function allows(t: CellsTable, c: number, prop: string): boolean {
     const cell = t.cell(c, prop);
     return cell === undefined || t.value(cell) !== 0;
+}
+
+/** Whether `c` has a prop `prop` and it is neither 0 nor missing. */
+function isTrue(t: CellsTable, c: number, prop: string): boolean {
+    const cell = t.cell(c, prop);
+    return cell !== undefined && t.value(cell) > 0;
 }
 
 /** A drag of a shape with one flag (a line's, a ray's, a circle's, a
@@ -340,33 +345,21 @@ export function boundToNumber(t: CellsTable, c: number): boolean {
 
 /**
  * A box of a matrix or a fraction input, drawn as a math input, so typed
- * into as one: LaTeX typed (`updateRawValue`), parsed by the core with the
- * box's options and kept until Enter (`updateValue` with no text), which
- * writes it, since a box has no edit apart from its value. Text written
- * into it (`updateValue` with `text`) is entered as a math input's.
+ * into as one: LaTeX typed (`updateRawValue`) is the box's edit, which the
+ * core keeps apart from its value (#5820), and Enter (`updateValue` with no
+ * text) enters it. Text written into it (`updateValue` with `text`) is
+ * entered as a math input's.
  */
 const MATH_BOX: Record<"updateRawValue" | "updateValue", Resolver> = {
-    updateRawValue: (t, c, { rawRendererValue }) => {
-        const latex = String(rawRendererValue ?? "");
-        t._typedLatex.set(c, {
-            latex,
-            handle: parseTypedLatex(t.core, c, latex),
-            base: t.value(cellOf(t, c, "expr")),
-        });
-        return { kind: "none" };
-    },
+    updateRawValue: (t, c, args) =>
+        RENDERER_ACTIONS.mathInput.updateRawValue(t, c, args),
     updateValue: (t, c, args) => {
         if (args.text !== undefined) {
             return RENDERER_ACTIONS.mathInput.updateValue(t, c, args);
         }
-        const typed = t._typedLatex.get(c);
         t._typedLatex.delete(c);
-        return typed === undefined
-            ? { kind: "none" }
-            : {
-                  kind: "request",
-                  pairs: [[cellOf(t, c, "expr"), typed.handle]],
-              };
+        t.core.view_type_latex(c, undefined, NaN, NaN);
+        return { kind: "act", component: c, action: "updateValue" };
     },
 };
 
@@ -376,16 +369,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // point renderer does not send them yet.
     point: {
         move: movePoint,
-        pointClicked: (_t, c) => ({
-            kind: "act",
-            component: c,
-            action: "pointClicked",
-        }),
-        pointFocused: (_t, c) => ({
-            kind: "act",
-            component: c,
-            action: "pointFocused",
-        }),
+        ...coreActs(["pointClicked", "pointFocused"]),
     },
     graph: {
         changeBoundingBox: (t, c, { xMin, xMax, yMin, yMax }) => ({
@@ -650,7 +634,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             // No text (a renderer's Enter or blur): a math input's edit
             // typed is entered, as a textInput's is (#3277), as a number by
             // one bound to a number (#3460); a box (a matrix input's, a
-            // fraction input's) has none.
+            // fraction input's) enters its own (`MATH_BOX`).
             if (text === undefined) {
                 if (t.componentType(c) !== "mathInput") return { kind: "none" };
                 t._typedLatex.delete(c);
@@ -697,7 +681,17 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     answer: {
-        submitAnswer: (_t, c) => ({ kind: "submit", answer: c }),
+        // A reader's press (`ifChanged`) submits nothing while the answer is
+        // as it was submitted, when there is no button to press
+        // (answer.resubmit). Asked here, where actions come in order, not
+        // of what the page last drew: an entry still on its way is
+        // submitted, not lost. Without it, a host's, it always submits.
+        submitAnswer: (t, c, { ifChanged }) =>
+            ifChanged &&
+            isTrue(t, c, "justSubmitted") &&
+            isTrue(t, c, "numSubmissions")
+                ? { kind: "none" }
+                : { kind: "submit", answer: c },
     },
     solution: {
         revealSolution: (t, c) => ({
@@ -800,9 +794,8 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     // A matrix input's box: text written into it, as a math input's
-    // (`updateValue` with `text`); or LaTeX typed into it, parsed by the
-    // core with the box's options and kept until Enter (`updateValue`
-    // with none), which writes it: a box has no edit apart from its value.
+    // (`updateValue` with `text`); or LaTeX typed into it, its edit until
+    // Enter (`updateValue` with none), which enters it (`MATH_BOX`).
     _matrixComponentInput: {
         updateRawValue: (t, c, args) => MATH_BOX.updateRawValue(t, c, args),
         updateValue: (t, c, args) => MATH_BOX.updateValue(t, c, args),
@@ -1098,6 +1091,13 @@ for (const [type, name] of [
     ["regularPolygon", "polygon"],
     ["polyline", "polyline"],
     ["curve", "curve"],
+    // What a graph draws as a curve.
+    ["function", "curve"],
+    ["piecewiseFunction", "curve"],
+    ["derivative", "curve"],
+    ["clampFunction", "curve"],
+    ["wrapFunctionPeriodic", "curve"],
+    ["parabola", "curve"],
     // Drawn by the point's, the line's and the curve's renderers.
     ["endpoint", "point"],
     ["equilibriumPoint", "point"],
@@ -1190,23 +1190,47 @@ for (const [type, name] of [
         sized(1, "height"),
     );
     // A regular polygon's radius: its vertices scaled about its center. As
-    // the current core's changeRadius (`Math.max(1e-15, radius)`), one
-    // taken to 0 keeps a size, so it can grow back (#5282), and a negative
-    // one is that size too. Its vertices are all the bridge has of it, so
-    // that size is one whose direction a vertex keeps beside its center:
-    // 1e-15 beside a center at (2, 1) is two steps of a double, and its
-    // angle is lost. A billionth of the center's size, or of 1, is drawn
-    // as 0 and keeps the angle to about 1e-7.
-    RENDERER_ACTIONS.regularPolygon.changeRadius = placeVertices(
-        "regularPolygon",
-        ([x, y], [cx, cy], { radius }) => {
-            const r0 = Math.hypot(x - cx, y - cy);
-            if (!finite(radius) || r0 === 0) return [x, y];
-            const least = 1e-9 * Math.max(1, Math.abs(cx), Math.abs(cy));
-            const k = Math.max(least, radius) / r0;
-            return [cx + (x - cx) * k, cy + (y - cy) * k];
-        },
-    );
+    // the current core's changeRadius (`Math.max(1e-15, radius)`), one taken
+    // to 0, or below, keeps a size: the core takes no two vertices in one
+    // place. It is the least that keeps them apart beside the center, a few
+    // steps of a double, so that it is shown as 0 (`displaySmallAsZero`,
+    // 1e-14) where the center is no further out than a graph's usual ones.
+    // The angle is lost at that size, so the bridge keeps which way the
+    // vertices were for when it grows (#5282). Where it doesn't know (a
+    // state restored at 0), the first is to the right of the center.
+    const directions = new WeakMap<CellsTable, Map<number, Point[]>>();
+    RENDERER_ACTIONS.regularPolygon.changeRadius = (t, c, { radius }) => {
+        const vs = vertices(t, c);
+        if (!finite(radius) || vs.length === 0) return { kind: "none" };
+        const [cx, cy] = centerOf(vs);
+        const n = vs.length;
+        const r0 = Math.hypot(vs[0][0] - cx, vs[0][1] - cy);
+        const size = Math.max(1, Math.abs(cx), Math.abs(cy));
+        const least =
+            (4 * Number.EPSILON * size) / Math.sin(Math.PI / Math.max(n, 2));
+        if (!directions.has(t)) directions.set(t, new Map());
+        const kept = directions.get(t)!;
+        let ways: Point[];
+        if (r0 > 1000 * least) {
+            ways = vs.map(([x, y]) => [(x - cx) / r0, (y - cy) / r0]);
+            kept.set(c, ways);
+        } else {
+            const before = kept.get(c);
+            ways =
+                before?.length === n
+                    ? before
+                    : vs.map((_, i) => [
+                          Math.cos((2 * Math.PI * i) / n),
+                          Math.sin((2 * Math.PI * i) / n),
+                      ]);
+        }
+        const r = Math.max(least, radius);
+        return RENDERER_ACTIONS.regularPolygon.movePolygon(t, c, {
+            pointCoords: Object.fromEntries(
+                ways.map(([dx, dy], i) => [i, [cx + dx * r, cy + dy * r]]),
+            ),
+        });
+    };
     // A circle's radius, from its graph control: a request on `radius`,
     // which the core marks interactive (CORE-REQUESTS row 30). As the
     // current core's changeRadius, one that is no finite number changes
@@ -1269,11 +1293,46 @@ function setPage(
     };
 }
 
+// The reader's focus entering or leaving an input: its `focused` (#3677). A
+// box of a fraction or a matrix has none of its own: the input it is in is
+// focused while any of its boxes is, as in the current core.
+const focusChanged: Resolver = (t, c, { focused }) => {
+    let input: number | null = c;
+    if (BOX_TYPES.has(t.componentType(c))) {
+        do {
+            input = t.parent(input);
+        } while (
+            input !== null &&
+            !["fractionInput", "matrixInput"].includes(t.componentType(input))
+        );
+    }
+    return input === null || t.cell(input, "focused") === undefined
+        ? { kind: "none" }
+        : {
+              kind: "act",
+              component: input,
+              action: "focusChanged",
+              args: [focused ? 1 : 0],
+          };
+};
+const BOX_TYPES = new Set(["_fractionInputComponent", "_matrixComponentInput"]);
+for (const type of [
+    "textInput",
+    "mathInput",
+    "booleanInput",
+    "choiceInput",
+    ...BOX_TYPES,
+]) {
+    RENDERER_ACTIONS[type] = { ...RENDERER_ACTIONS[type], focusChanged };
+}
+
 // A container's button submitting every answer it holds (ADR 0097): the
 // core's action of that name.
 for (const type of [
     "document",
     "section",
+    "aside",
+    "proof",
     "p",
     "div",
     "span",
@@ -1291,15 +1350,22 @@ for (const type of [
     };
 }
 
-/** Renderer actions that are the core's actions of the same names. */
+/** Renderer actions that are the core's actions of the same names. A click
+ * or a focus takes the id of the pointer's gesture, a number, where it has
+ * one: what waits on several objects under the pointer is pressed once
+ * (#3346). */
 function coreActs(names: string[]): Record<string, Resolver> {
     return Object.fromEntries(
         names.map((action) => [
             action,
-            (_t: CellsTable, c: number): Effect => ({
+            (_t: CellsTable, c: number, { gestureId }): Effect => ({
                 kind: "act",
                 component: c,
                 action,
+                ...(typeof gestureId === "number" &&
+                /(Clicked|Focused)$/.test(action)
+                    ? { args: [gestureId] }
+                    : {}),
             }),
         ]),
     );

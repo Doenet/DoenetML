@@ -33,4 +33,14 @@ impl Core {
             .written_tag(cells_core::CompIdx::new(idx))
             .map(str::to_string)
     }
+
+    /// Attribute `name` of component `idx` as written, else as the nearest
+    /// of its referents writes it, one given by a reference (`switchable="$b"`)
+    /// as what it now holds: for the bridge, which has only the text.
+    pub fn attr_through(&self, idx: u32, name: &str) -> Option<String> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc.attr_through(cells_core::CompIdx::new(idx), name)
+    }
 }

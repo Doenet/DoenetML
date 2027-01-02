@@ -28,7 +28,7 @@ pub struct PatternOpts {
     /// `1` in a product the math has no operand for.
     pub implicit_identities: bool,
     /// `allowPermutations` (on by default): the operands of `+` and `*` in
-    /// any order.
+    /// any order, and the sides of `=` either way round.
     pub permutations: bool,
     /// `requireNumericMatches`: each placeholder matches a number.
     pub numeric: bool,
@@ -157,6 +157,18 @@ fn placeholders(pattern: &Expr, parameters: Option<&Expr>) -> (Value, Vec<String
         }
     };
     (tree, names)
+}
+
+/// Whether `parameter`, a variable, stands nowhere in `pattern`, so that
+/// what it matches is a blank. False for one that is no variable.
+pub(crate) fn is_absent(pattern: &Expr, parameter: &Expr) -> bool {
+    let parameter = to_js(parameter);
+    let mut found = !is_variable(&parameter);
+    replace(&to_js(pattern), &mut |node| {
+        found |= *node == parameter;
+        None
+    });
+    !found
 }
 
 /// Whether `tree` names a variable, as the current core's
@@ -534,7 +546,14 @@ fn match_inner(tree: &Value, pattern: &Value, ctx: &Ctx) -> Option<Map<String, V
         return None;
     }
 
-    match_operands(op, &operands, pattern_operands, ctx)
+    let in_order = match_operands(op, &operands, pattern_operands, ctx);
+    // An equation is one statement whichever side is written first, so it
+    // matches either way round (#5113), as written first.
+    if in_order.is_none() && ctx.allow_permutations && op == "=" {
+        let reversed: Vec<&Value> = operands.iter().rev().copied().collect();
+        return match_operands(op, &reversed, pattern_operands, ctx);
+    }
+    in_order
 }
 
 /// Cap on how many tree operands will be permuted **at one node**. `8! =

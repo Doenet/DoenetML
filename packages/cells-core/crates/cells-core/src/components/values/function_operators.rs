@@ -6,6 +6,7 @@
 
 use crate::compile::api::*;
 use crate::compile::ir::{Leaf, expr::tuple_entries};
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::values::curve::{self, FunctionParts, function_curve, referenced_function};
 use crate::error::{Error, Result};
@@ -124,7 +125,7 @@ component! {
         numOutputs: Value,
         symbolic: LiteralFlag,
         // How a formula is shown, which holds no value: read back.
-        simplify: Text,
+        simplify: TextOrRef,
         expand: Bool(false),
         // Whether a point constrained to it goes to the nearest point of its
         // graph, rather than the one over it.
@@ -159,6 +160,10 @@ fn impossible(d: &crate::dast::Dast, node: crate::dast::NodeId) -> Option<Error>
 fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
     let component_type = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
+    if let Some(OrRef::Ref(p)) = attrs.simplify {
+        let words = crate::components::derived::FUNCTION_SIMPLIFY;
+        super::math::told_word(ctx, "simplify", p, words);
+    }
     let nodes = attrs.children.unwrap_or_default();
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(component_type);

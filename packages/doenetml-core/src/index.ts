@@ -48,6 +48,7 @@ import type {
 export type {
     AnalysisResolution,
     AnswerChange,
+    SubmissionContext,
     Attempt,
     Update,
     ComponentIdx,

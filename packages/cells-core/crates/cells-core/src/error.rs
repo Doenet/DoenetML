@@ -15,7 +15,7 @@ pub(crate) const NO_PAIR: &str = "a point list's entry is a pair, `(a, b)`";
 pub(crate) const NO_TUPLE: &str = "expected a tuple like (x, y)";
 
 /// An error the core reports.
-#[derive(Debug, Clone, Error)]
+#[derive(Clone, Error)]
 pub enum Error {
     /// The DAST JSON handed to the core does not parse or has the wrong shape.
     #[error("invalid DAST JSON: {0}")]
@@ -97,7 +97,8 @@ pub enum Error {
     /// makes (a repeat's `for`): an extend is the same thing again, so it
     /// can't make other content (REFERENCES-1.9).
     #[error(
-        "this extend of '{referent}' writes `{attribute}`, which decides what the <{tag}> holds, but an extend is the same <{tag}> again; remove `{attribute}`, or use copy to make a new <{tag}> from '{referent}'"
+        "this extend of '{referent}' writes `{attribute}`, which decides what the <{tag}> holds, but an extend is the same <{tag}> again; remove `{attribute}`{shown}, or use copy to make a new <{tag}> from '{referent}'",
+        shown = if tag == "angle" { ", or use inDegrees to show its measure in degrees" } else { "" }
     )]
     ExtendAttributeChangesContent {
         /// The attribute written.
@@ -295,6 +296,11 @@ pub enum Error {
     /// Never reported.
     #[error("collections of more items than what reads them was compiled for")]
     MoreItems(Vec<(crate::dast::NodeId, u32)>),
+    /// References past the entries a math is written with that nothing can
+    /// give one: the next compile has each an error where it reads it
+    /// (#5341). Never reported.
+    #[error("references that can never give anything")]
+    NeverGiven(Vec<crate::dast::NodeId>),
     /// A reference, written as `shown`, is read where one value is and
     /// names a component with none (a list of groups, a `<circle>`): a
     /// type mismatch, a warning at it and the blank in its place
@@ -338,6 +344,17 @@ pub enum Error {
         referent_type: String,
         /// The tag of the extending element.
         component_type: String,
+    },
+    /// An extend of, or a reference to, a case, an else or an option, which
+    /// is no component of its own (`doenet-e0061`, REFERENCES-1.9).
+    #[error(
+        "`<{tag}>` is part of a `<{parent}>`, and means something only there, so it can't be extended."
+    )]
+    PartOfAChoice {
+        /// The part's tag.
+        tag: String,
+        /// The tag it is part of.
+        parent: &'static str,
     },
     /// An element's `extend` names a component no chain of relations makes
     /// one of the element's type (ADR 0076 §3): which relation is missing,
@@ -609,6 +626,15 @@ pub enum Error {
     /// A literal index past an end the DoenetML fixes (DIAGNOSTICS-2.7).
     #[error("'${0}' names nothing: the index is past the end")]
     IndexPastEnd(String),
+    /// A coordinate by its name, past the ones the DoenetML gives a point
+    /// (`$P.z` of `<point name="P">(1,2)</point>`): it names nothing.
+    #[error("'${written}' names nothing: the last coordinate there is number {dims}")]
+    NoCoordinate {
+        /// The reference, as written without its `$`.
+        written: String,
+        /// How many coordinates there are.
+        dims: usize,
+    },
     /// A reference indexes a component that is neither a repeat nor a collect.
     #[error(
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
@@ -841,6 +867,21 @@ pub enum Error {
         /// The tag it is written in.
         tag: String,
     },
+    /// A `copy` read as a value whose source holds an input (`doenet-e0100`,
+    /// REFERENCES-1.11, COPIES-1.1): the input is a new one written there.
+    #[error(
+        "This `<{copy_tag} {attribute}>` pastes its source's `<{input}>` here as a new input, which is shown where it is written, but the `<{tag}>` it is in doesn't show its children. To use the input's value there, put a reference to the input, such as `$x` for a `<{input} name=\"x\"/>`, in place of the copy."
+    )]
+    PastedInputNotShown {
+        /// The input's tag.
+        input: String,
+        /// The tag that reads the copy.
+        tag: String,
+        /// The copy's tag.
+        copy_tag: String,
+        /// `copy` or `copyWithState`, as written.
+        attribute: &'static str,
+    },
     /// A comma outside brackets in a type's one math value, its content or
     /// an attribute (`doenet-e0098`, LISTS-1.7): the message says what to write
     /// instead (`one_value::comma_message`).
@@ -1052,7 +1093,11 @@ pub enum Error {
     /// analyse (`$a^2`): `doenet-e0074` at the attribute, quoting `part`,
     /// what it can't analyse (CHOICES-2.6, #3163).
     #[error(
-        "`{attr}` of `<{tag}>` reads `{part}`, which DoenetML can't analyse to show that the selection can always be made. A parameter can be a literal; a reference to one value another random selection selects, a repeat's index or value, a module attribute, or a `<number>`, `<integer>` or `<math>` of these; and these combined with `+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round`."
+        "`{attr}` of `<{tag}>` reads {}, which DoenetML can't analyse to show that the selection can always be made. A parameter can be a literal; a reference to one value another random selection selects, a repeat's index or value, a module attribute, or a `<number>`, `<integer>` or `<math>` of these; and these combined with `+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round`.",
+        match within.as_deref() {
+            Some((reference, tag)) => format!("`{reference}`, a `<{tag}>` holding `{part}`"),
+            None => format!("`{part}`"),
+        }
     )]
     ChoiceNotAnalysable {
         /// The choice's tag.
@@ -1061,6 +1106,9 @@ pub enum Error {
         attr: String,
         /// What it can't analyse, as written.
         part: String,
+        /// The `<number>` or `<math>` that is in, where it is in one: the
+        /// reference to it, as written, and its tag.
+        within: Option<Box<(String, String)>>,
     },
     /// A load-time choice whose parameter reads a text another selection
     /// picks, which is no number for some pick: it can't be made in every
@@ -1241,6 +1289,14 @@ pub enum Error {
         /// where they are known: boxed, as most are none.
         args: Box<Vec<(&'static str, String)>>,
     },
+}
+
+/// Its message, as shown: only a panic on an `Err` prints it. A derived one
+/// would be 8 kB of the wasm.
+impl std::fmt::Debug for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
 }
 
 /// The core's result type, failing with [`enum@Error`].

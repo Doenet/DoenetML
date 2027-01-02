@@ -63,7 +63,8 @@ type ChoiceInputData = {
         selectedIndices: number[];
         selectMultiple: boolean;
         /**
-         * 1-based indices into node.children giving the display order of choices.
+         * 1-based places of the choices, in display order. The hidden ones
+         * are counted, though node.children does not hold them.
          */
         choiceOrder: number[];
         /** Parallel to choiceOrder: whether each choice (in display order) is disabled. */
@@ -166,7 +167,6 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const checkWork = useDelegatedCheckWork(htmlId);
     const { descriptionId, description } = useDescription(props, htmlId);
 
-    // choiceOrder[i] is a 1-based index into node.children (original order).
     // Build the visible, ordered list of choices.
     const choiceOrder = asArray<number>(props.choiceOrder);
     const choicesHidden = asArray<boolean>(props.choicesHidden);
@@ -177,7 +177,12 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
         if (choicesHidden[displayIdx]) {
             continue;
         }
-        const child = node.children[choiceOrder[displayIdx] - 1];
+        // A hidden choice keeps its place but is not among the children.
+        const place = choiceOrder[displayIdx];
+        const hiddenBefore = choiceOrder.filter(
+            (p, i) => p < place && choicesHidden[i],
+        ).length;
+        const child = node.children[place - 1 - hiddenBefore];
         if (!child || typeof child === "string") {
             continue;
         }
@@ -215,6 +220,8 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
 
         sendSelected(newSelectedIndices);
     }
+
+    const sendFocused = (focused: boolean) => send("focusChanged", { focused });
 
     const inputType = props.selectMultiple ? "checkbox" : "radio";
     // Its `<label>`, with its markup, as in `DoenetViewer`.
@@ -260,6 +267,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 labelPosition={props.labelPosition}
                 externalLabelHtmlId={externalLabelHtmlId}
                 onSelect={sendSelected}
+                onFocusChanged={sendFocused}
             />
         );
     }
@@ -298,6 +306,16 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                     : named.description
             }
             aria-details={descriptionId}
+            onFocus={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    sendFocused(true);
+                }
+            }}
+            onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    sendFocused(false);
+                }
+            }}
         >
             {displayLabel ? (
                 <div id={labelId} style={{ paddingInline: "2px" }}>
@@ -549,6 +567,7 @@ function InlineChoiceInput({
     labelPosition,
     externalLabelHtmlId,
     onSelect,
+    onFocusChanged,
 }: {
     htmlId?: string;
     options: Option[];
@@ -567,6 +586,8 @@ function InlineChoiceInput({
     /** The id of a `<label for>` written apart from it. */
     externalLabelHtmlId?: string | null;
     onSelect: (selectedIndices: number[]) => void;
+    /** Focus enters the input, or leaves it for elsewhere. */
+    onFocusChanged: (focused: boolean) => void;
 }) {
     const darkMode = useAppSelector(darkModeSelector);
     // Flipped to have react-select place the open menu again; see
@@ -677,11 +698,13 @@ function InlineChoiceInput({
             onFocus={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) {
                     slotEditing.setEditing(true);
+                    onFocusChanged(true);
                 }
             }}
             onBlur={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) {
                     slotEditing.setEditing(false);
+                    onFocusChanged(false);
                 }
             }}
         >

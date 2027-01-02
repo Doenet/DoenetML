@@ -66,8 +66,9 @@ impl<'c> Builder<'c> {
                 if targets.is_empty() || targets == [missing] {
                     return Ok(missing);
                 }
-                // The fourth of a point of three is the blank (#4315).
-                if j >= 3 && targets.len() <= j as usize {
+                // The fourth of a point of three is the blank (#4315), and
+                // the third of one of two (an iterate of two, #4287).
+                if j >= 2 && targets.len() >= 2 && targets.len() <= j as usize {
                     return Ok(missing);
                 }
                 if targets.len() < 2 || targets.len() <= j as usize {
@@ -108,6 +109,7 @@ impl<'c> Builder<'c> {
                     n: crate::limits::byte(targets.len()),
                     kinds: 0,
                     booleans: false,
+                    writes: false,
                 });
                 self.op_slot(join, &targets, scope)
             }
@@ -280,6 +282,10 @@ impl<'c> Builder<'c> {
                     Resolved::Iter(..) => return Err(Error::NotIndexable(display(self))),
                     Resolved::Chosen { .. } => unreachable!("walked above"),
                 };
+                if self.gathering && matches!(step, Step::Item(..)) && self.pointlists.contains(&c)
+                {
+                    self.expand_pointlist_once(c)?;
+                }
                 // A written index of an iteration or of a list's points
                 // reads its one entry: collecting all of each of a
                 // repeat's iterations made a rebuild quadratic (#3576).
@@ -319,6 +325,16 @@ impl<'c> Builder<'c> {
                             .collect()
                     }
                     Step::Item(Collection::Gathered, _) => {
+                        // One gathered from what another gathers, before it.
+                        if self.gathering
+                            && !self.collected.contains_key(&c)
+                            && self.collects.contains(&c)
+                        {
+                            self.expand_collect_once(c)?;
+                            if !self.collected.contains_key(&c) {
+                                return Ok(Resolved::Missing);
+                            }
+                        }
                         let Some(items) = self.collected.get(&c) else {
                             return Err(Error::NotIndexable(display(self)));
                         };
@@ -376,9 +392,85 @@ impl<'c> Builder<'c> {
         })
     }
 
+    /// Whether each of the first `n` entries of a list is within its live
+    /// length, `live`: a slot that holds 1 while it is.
+    fn entries_within(&mut self, live: Option<SlotId>, n: usize, scope: ScopeId) -> Vec<SlotId> {
+        let one = self.const_slot(1.0);
+        (1..=n)
+            .map(|k| match live {
+                None => one,
+                Some(live) => {
+                    let k = self.const_slot(k as f64);
+                    let over = self.op_slot(OpSpec::Lt, &[live, k], scope);
+                    self.op_slot(OpSpec::Add, &[over, one], scope)
+                }
+            })
+            .collect()
+    }
+
+    /// Whether what plan `p`, an indexed reference read from `scope`, names
+    /// exists, as the template graph asks it (`Stamp::present`).
+    pub(in crate::build) fn present(&mut self, p: RefId, scope: ScopeId) -> Result<Present> {
+        let (target, prop) = self.resolve(p, scope)?;
+        let mut all = vec![self.present_at(&target, scope)];
+        let entries = !self.compiled.plans.refs[p.index()].entries.is_empty();
+        if entries && all[0] != Present::Never {
+            self.watched_live = match target {
+                Resolved::Comp(c) => self.live_slot(c),
+                _ => None,
+            };
+            self.entry_watch = Some(Vec::new());
+            let walked = self.value_targets(target, prop, p, None, scope);
+            all.extend(self.entry_watch.take().unwrap_or_default());
+            self.watched_live = None;
+            walked?;
+        }
+        let mut found = Present::Always;
+        for one in all {
+            found = match (found, one) {
+                (Present::Never, _) | (_, Present::Never) => Present::Never,
+                (Present::Always, x) | (x, Present::Always) => x,
+                (Present::When(a), Present::When(b)) => {
+                    Present::When(self.op_slot(OpSpec::Mul, &[a, b], scope))
+                }
+            };
+        }
+        Ok(found)
+    }
+
+    /// Whether `target`, where a walk arrived, is anything.
+    fn present_at(&mut self, target: &Resolved, scope: ScopeId) -> Present {
+        let (index, items) = match target {
+            Resolved::Missing => return Present::Never,
+            Resolved::Comp(_) | Resolved::Iter(..) => return Present::Always,
+            Resolved::Chosen { index, items } => (*index, items),
+        };
+        if items.is_empty() {
+            return Present::Never;
+        }
+        let slots: Vec<SlotId> = items
+            .iter()
+            .map(|item| match self.present_at(item, scope) {
+                Present::Never => self.missing_slot(),
+                Present::Always => self.const_slot(1.0),
+                Present::When(s) => s,
+            })
+            .collect();
+        Present::When(self.choose_over(index, &slots, false, scope))
+    }
+
     /// Of `c`, a list with a live length, the choice between its entry `k`
     /// and nothing: 1 while `k` is within the length, else 2.
     fn live_gate(&mut self, c: CompIdx, k: i64, scope: ScopeId) -> Option<SlotId> {
+        let live = self.live_slot(c)?;
+        let k = self.const_slot(k as f64);
+        let over = self.op_slot(OpSpec::Lt, &[live, k], scope);
+        let one = self.const_slot(1.0);
+        Some(self.op_slot(OpSpec::Add, &[over, one], scope))
+    }
+
+    /// The live length of list `c`, where a value gives it.
+    fn live_slot(&self, c: CompIdx) -> Option<SlotId> {
         let ty = self.components.component_type[c.index()];
         let pi = ty.live_len()?;
         if pi >= self.slots().n_public(c) {
@@ -397,11 +489,7 @@ impl<'c> Builder<'c> {
         {
             return None;
         }
-        let live = self.slot(c, pi);
-        let k = self.const_slot(k as f64);
-        let over = self.op_slot(OpSpec::Lt, &[live, k], scope);
-        let one = self.const_slot(1.0);
-        Some(self.op_slot(OpSpec::Add, &[over, one], scope))
+        Some(self.slot(c, pi))
     }
 
     /// `s`, what entry `k` of `c` gives, while `k` is within `c`'s live
@@ -435,7 +523,7 @@ impl<'c> Builder<'c> {
                     });
                 }
                 IndexTerm::Const(c) => k += c,
-                IndexTerm::Iter(_) => {
+                IndexTerm::Iter(_) | IndexTerm::Holding(_) => {
                     unreachable!("planning refuses an iteration's position beside a cell")
                 }
             }
@@ -459,21 +547,23 @@ impl<'c> Builder<'c> {
     }
 
     pub(in crate::build) fn index_value(&self, ip: &IndexPlan, scope: ScopeId) -> i64 {
+        let position = |hops: u32| {
+            let mut s = scope;
+            for _ in 0..hops {
+                s = self.scopes[s].0;
+            }
+            // In a pick of a select, which pick it is.
+            match self.pick_ordinal.get(&s) {
+                Some(&j) => j as i64,
+                None => self.scopes[s].2 as i64,
+            }
+        };
         let mut total = 0i64;
         for t in &ip.terms {
             total += match t {
                 IndexTerm::Const(c) => *c,
-                IndexTerm::Iter(hops) => {
-                    let mut s = scope;
-                    for _ in 0..*hops {
-                        s = self.scopes[s].0;
-                    }
-                    // In a pick of a select, which pick it is.
-                    match self.pick_ordinal.get(&s) {
-                        Some(&j) => j as i64,
-                        None => self.scopes[s].2 as i64,
-                    }
-                }
+                IndexTerm::Iter(hops) => position(*hops),
+                IndexTerm::Holding(h) => h.of(position(h.hops)),
                 IndexTerm::Cell(..) => unreachable!("a cell index is resolved as `Chosen`"),
             };
         }
@@ -724,10 +814,11 @@ impl<'c> Builder<'c> {
                 Some(expr) => expr,
                 None if s == missing || self.value_type(s) != ValueType::Number => s,
                 None => {
-                    let math = OpSpec::Sym(crate::program::SymKind::NumberAsMath {
-                        writes: false,
-                        symbolic: false,
-                    });
+                    let ty = match self.slot_comp[s.index()] {
+                        CompIdx::NONE => None,
+                        c => Some(self.components.component_type[c.index()]),
+                    };
+                    let math = crate::components::values::math::chosen_as_math(ty);
                     let e = self.op_slot(math, &[s], scope);
                     self.typed_slots.push((e, ValueType::Math));
                     e
@@ -810,13 +901,69 @@ impl<'c> Builder<'c> {
         expected: Option<usize>,
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
+        let case_of = match target {
+            Resolved::Comp(w) if self.compiled.counts_a_case(plan) => {
+                Some(self.components.parent[w.index()])
+            }
+            _ => None,
+        };
+        let entry = match target {
+            Resolved::Comp(c) => self.entry_read_through(plan, c),
+            _ => None,
+        };
         let mut slots = self.port_targets_of(target, prop, plan, expected, scope)?;
+        // A property of an entry: nothing while the entry isn't there.
+        if let Some(q) = entry {
+            self.while_present(q, &mut slots, scope)?;
+        }
+        // As the template graph makes it.
+        if let Some(cc) = case_of
+            && let Some(choice) = self.components.component_type[cc.index()].choice_prop()
+        {
+            let choice = self.slot(cc, choice);
+            let one = self.const_slot(1.0);
+            let shown = self.op_slot(OpSpec::Min, &[choice, one], scope);
+            for s in &mut slots {
+                *s = self.choose_over(shown, &[*s], false, scope);
+            }
+        }
         if let Some(op) = self.compiled.plans.read_only(plan) {
             for s in &mut slots {
                 *s = self.shown(op, *s, scope);
             }
         }
         Ok(slots)
+    }
+
+    /// The entry reference `plan` reads a property of, where `c` is the
+    /// hidden component made for it ([`Plans::entry_read_through`]).
+    ///
+    /// [`Plans::entry_read_through`]: crate::compile::ir::Plans::entry_read_through
+    fn entry_read_through(&self, plan: RefId, c: CompIdx) -> Option<RefId> {
+        if self.compiled.plans.entry_rows.is_empty() {
+            return None;
+        }
+        let i = *self.comp_instance.get(c.index())?;
+        if i.is_none() {
+            return None;
+        }
+        let inst = &self.instances[i.index()];
+        (self.compiled.plans).entry_read_through(plan, inst.template, inst.elem)
+    }
+
+    /// `slots` while what plan `q` names is there; nothing while it isn't
+    /// (#4378), as the template graph makes them.
+    fn while_present(&mut self, q: RefId, slots: &mut [SlotId], scope: ScopeId) -> Result<()> {
+        match self.present(q, scope)? {
+            Present::Always => {}
+            Present::Never => slots.fill(self.missing_slot()),
+            Present::When(there) => {
+                for s in slots {
+                    *s = self.choose_over(there, &[*s], false, scope);
+                }
+            }
+        }
+        Ok(())
     }
 
     /// What `slot` holds, through `op`, where no request reaches back to
@@ -919,6 +1066,12 @@ impl<'c> Builder<'c> {
             }
             _ => None,
         };
+        let of_component = match &target {
+            Resolved::Comp(c) if !prop.is_some_and(|rp| rp.of.prop_is_integer(&rp.name())) => {
+                Some(*c)
+            }
+            _ => None,
+        };
         let slots = match coords {
             Some((kind, inputs)) => {
                 let s = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
@@ -938,6 +1091,7 @@ impl<'c> Builder<'c> {
                 n: 1,
                 kinds: 0,
                 booleans: true,
+                writes: false,
             });
             let s = self.op_slot(spec, &[one], scope);
             self.derived.insert(s, crate::program::ValueType::Text);
@@ -951,7 +1105,9 @@ impl<'c> Builder<'c> {
                 match self.value_type(one) {
                     crate::program::ValueType::Math if then.number => (one, one),
                     crate::program::ValueType::Math => (one, missing),
-                    _ => (nan, one),
+                    // The expression it stands for, where it has one
+                    // (an angle's `radians` of a symbol).
+                    _ => (self.expr_target(one).unwrap_or(nan), one),
                 }
             }
             // A point's coordinates: the tuple of them.
@@ -963,20 +1119,23 @@ impl<'c> Builder<'c> {
             }
             _ => return Ok(vec![missing]),
         };
+        // Whether an entry is `true` (#5470).
+        if then.whether == Some(Whether::True) {
+            let s = self.op_slot(OpSpec::Sym(SymKind::IsTrue), &[expr], scope);
+            self.derived.insert(s, crate::program::ValueType::Number);
+            return Ok(vec![s]);
+        }
         // Whether a math or a number is a number (#4176).
-        if then.is_number {
+        if then.whether == Some(Whether::Number) {
             let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
             let s = self.op_slot(spec, &[expr, node, nan], scope);
             self.derived.insert(s, crate::program::ValueType::Number);
-            // Past the live end of a list, no entry to be one (#4378).
-            if let Some(c) = of_list {
-                let k = self.compiled.plans.refs[plan.index()]
-                    .entries
-                    .first()
-                    .and_then(|e| e.index.constant_value());
-                return Ok(vec![self.gated(c, k, s, scope)]);
+            // Past the end of a list, no entry to be one (#4378).
+            let mut slots = vec![s];
+            if of_list.is_some() {
+                self.while_present(plan, &mut slots, scope)?;
             }
-            return Ok(vec![s]);
+            return Ok(slots);
         }
         // A math's number, as a math (#3646).
         if then.number {
@@ -994,6 +1153,10 @@ impl<'c> Builder<'c> {
             self.derived.insert(s, crate::program::ValueType::Text);
             return Ok(vec![s]);
         }
+        // The settings of the list, not an entry of it, or of the component
+        // whose property it is (INHERITANCE-1.8), as the template graph
+        // reads them.
+        let shows_by = of_list.or(of_component);
         let mut inputs = vec![expr, node];
         for name in [
             "displayDigits",
@@ -1003,11 +1166,23 @@ impl<'c> Builder<'c> {
             "avoidScientificNotation",
             "displayBlanks",
         ] {
-            // The list's own setting, not an entry of it.
-            let setting = of_list.and_then(|c| {
-                let pi = self.components.component_type[c.index()].prop_index(name)?;
-                (pi < self.slots().n_public(c)).then(|| self.slot(c, pi))
-            });
+            let setting = match shows_by {
+                Some(c) => {
+                    let ty = self.components.component_type[c.index()];
+                    match ty.prop_index(name) {
+                        Some(pi) => (pi < self.slots().n_public(c)).then(|| self.slot(c, pi)),
+                        None => match crate::components::derived::display_echo(ty, name) {
+                            Some(op) => {
+                                let of = Resolved::Comp(c);
+                                let echo = self.echo_slot(of, op, plan, scope, 0)?;
+                                Some(echo.unwrap_or_else(|| self.echo_default(op)))
+                            }
+                            None => None,
+                        },
+                    }
+                }
+                None => None,
+            };
             inputs.push(setting.unwrap_or(nan));
         }
         let spec = OpSpec::Sym(SymKind::MathText {
@@ -1046,6 +1221,13 @@ impl<'c> Builder<'c> {
                         (index, of.map(|&m| Resolved::Comp(m)).collect())
                     }
                     None => {
+                        // A property is a value of its own, and keeps only
+                        // the number display settings (PROPERTIES-1.1).
+                        if self.extends_a_property(c)
+                            && !crate::components::derived::echoes_a_display_setting(op)
+                        {
+                            return Ok(None);
+                        }
                         let next = match self.components.referent[c.index()] {
                             CompIdx::NONE => self.written_extend_referent(c),
                             r => Some(r),
@@ -1198,6 +1380,26 @@ impl<'c> Builder<'c> {
                     None => return Ok(vec![self.missing_slot()]),
                 }
             }
+            // What the containers around it write (INHERITANCE-1.5, #3214).
+            if let Resolved::Comp(c) = target
+                && let Some(around) = self.settings_around(c)
+            {
+                let ty = self.components.component_type[c.index()];
+                let read = inputs.clone();
+                for (k, v, other) in
+                    crate::components::derived::filled_by_container(op, ty, &around)
+                {
+                    let mut fill = self.const_slot(v);
+                    if let Some(other) = other {
+                        let [zero, one] = [0.0, 1.0].map(|v| self.const_slot(v));
+                        let given = self.op_slot(OpSpec::Mul, &[read[other], zero], scope);
+                        let free = self.op_slot(OpSpec::NanTo, &[given, one], scope);
+                        let some = self.op_slot(OpSpec::Mul, &[fill, free], scope);
+                        fill = self.op_slot(OpSpec::Div, &[some, free], scope);
+                    }
+                    inputs[k] = self.op_slot(OpSpec::NanTo, &[read[k], fill], scope);
+                }
+            }
             // A matrix's rows or columns with two indices: the entry of the
             // matrix itself they name.
             let entries = self.compiled.plans.refs[plan.index()].entries.clone();
@@ -1263,6 +1465,15 @@ impl<'c> Builder<'c> {
         Ok(slots)
     }
 
+    /// The display settings the containers around `c` write.
+    fn settings_around(&self, c: CompIdx) -> Option<crate::document::Settings> {
+        let up =
+            |c: CompIdx| Some(self.components.parent[c.index()]).filter(|p| *p != CompIdx::NONE);
+        let around = std::iter::successors(up(c), |&k| up(k));
+        (self.compiled.plans.container_settings)
+            .of(around.map(|k| self.components.dast_node[k.index()]))
+    }
+
     /// The piece `plan`'s one index takes of the text `slot` holds, derived
     /// prop `op` of a text (`$t.words[2]`, #2988) or an element's words
     /// (`$m.functionSymbols[2]`), as the template graph takes it
@@ -1322,6 +1533,15 @@ impl<'c> Builder<'c> {
         let n = slots.len() / width;
         if entry.index.is_dynamic() {
             let index = self.dynamic_index(&entry.index, scope)?;
+            if self.entry_watch.is_some() {
+                let live = self.watched_live.take();
+                let within = self.entries_within(live, n, scope);
+                let here = match within.is_empty() {
+                    true => Present::Never,
+                    false => Present::When(self.choose_over(index, &within, false, scope)),
+                };
+                self.entry_watch.as_mut().expect("watched").push(here);
+            }
             let mut out = Vec::with_capacity(width);
             for j in 0..width {
                 let column: Vec<SlotId> = (0..n).map(|k| slots[k * width + j]).collect();
@@ -1333,6 +1553,18 @@ impl<'c> Builder<'c> {
             return Ok(out);
         }
         let k = self.index_value(&entry.index, scope);
+        if self.entry_watch.is_some() {
+            let live = self.watched_live.take();
+            let here = match (in_range(n, k), live) {
+                (None, _) => Present::Never,
+                (Some(_), None) => Present::Always,
+                (Some(i), Some(_)) => {
+                    let within = self.entries_within(live, i + 1, scope);
+                    Present::When(within[i])
+                }
+            };
+            self.entry_watch.as_mut().expect("watched").push(here);
+        }
         Ok(match in_range(n, k) {
             Some(i) => slots[i * width..(i + 1) * width].to_vec(),
             None => vec![self.missing_slot(); width],
@@ -1570,8 +1802,10 @@ impl Builder<'_> {
             for _ in 0..64 {
                 let r = k?;
                 let node = self.components.dast_node[r.index()];
+                let ty = self.components.component_type[r.index()];
                 if node != NodeId::NONE
                     && let Some(a) = dast.attr_peek(node, name)
+                    && crate::components::accepts_attribute(ty, name)
                 {
                     let mut text = String::new();
                     for &ch in dast.attr_children(a) {

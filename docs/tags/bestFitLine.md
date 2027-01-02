@@ -84,11 +84,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "data=\"$ps\""'
-    cells:
-        ref: "#5462"
-        reason: "no info"
-        fails:
-            - 'no info at "data=\"$ps\""'
 ```
 
 ### bestFitLine.no-data: with no points there is no line
@@ -114,12 +109,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "<bestFitLine name=\"l\"/>"'
-    cells:
-        ref: "#5462"
-        reason: "the slope and the intercept are NaN, and there is no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<bestFitLine name=\"l\"/>"'
 ```
 
 ```yaml case
@@ -140,13 +129,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "data=\"$r\""'
-    cells:
-        ref: "#5464, #5462"
-        reason: "an error at the line, which stays blank, and no info"
-        fails:
-            - 'no info at "data=\"$r\""'
-            - 'unexpected error cells-arity-mismatch at "<bestFitLine name=\"l\" data=\"$r\"/>"'
-            - "after step 1 (click): p shows"
 ```
 
 ### bestFitLine.not-points: a point of `data` is a point in the plane

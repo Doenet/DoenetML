@@ -174,7 +174,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_sequence("x", coordinates);
     let stat = |s: Statistic| -> Wire {
         if args.is_empty() {
-            return Wire::absent();
+            return Wire::missing();
         }
         let op = VecOp::Reduce {
             op: Reduction::Statistic(s),

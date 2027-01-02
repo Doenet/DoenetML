@@ -43,6 +43,7 @@ const CURVE_DESCENDANT_CONFIG = {
         "selectedStyle",
         "label",
         "labelHasLatex",
+        "labelWrittenAt",
         "hidden",
     ],
     variablesOptional: true,
@@ -180,6 +181,8 @@ const GRAPHICAL_DESCENDANT_CONFIGS = [
             "yOffset",
             "markLength",
             "maxMarks",
+            "attributePositions",
+            "lineOpacityWritten",
             "selectedStyle",
             "hidden",
         ],
@@ -196,6 +199,8 @@ const GRAPHICAL_DESCENDANT_CONFIGS = [
             "yOffset",
             "markLength",
             "maxMarks",
+            "attributePositions",
+            "lineOpacityWritten",
             "normalize",
             "selectedStyle",
             "hidden",
@@ -221,7 +226,7 @@ function descendantDependency({
     const dependency: DescendantDependency = {
         dependencyType: "descendant",
         componentTypes: [componentType],
-        variableNames,
+        variableNames: [...variableNames, "layer"],
     };
 
     if (variablesOptional) {
@@ -289,6 +294,14 @@ function prefigureBaseDependencies() {
         displayYAxis: {
             dependencyType: "stateVariable",
             variableName: "displayYAxis",
+        },
+        xAxisPortion: {
+            dependencyType: "stateVariable",
+            variableName: "xAxisPortion",
+        },
+        yAxisPortion: {
+            dependencyType: "stateVariable",
+            variableName: "yAxisPortion",
         },
         xLabel: {
             dependencyType: "stateVariable",
@@ -819,6 +832,24 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
                 ...collectGraphTexts(dependencyValues),
             ];
             descendants.sort(sortDescendantsByOrder);
+
+            // A function is drawn by the curve it adapts to, made after what
+            // is written: painted where the function is.
+            const functionOfCurve = new Map(
+                Object.entries(
+                    dependencyValues.functionToCurveComponentIdx ?? {},
+                ).map(([functionIdx, curveIdx]) => [
+                    curveIdx,
+                    Number(functionIdx),
+                ]),
+            );
+            for (const [i, descendant] of descendants.entries()) {
+                const idx = descendant.componentIdx as number;
+                descendants[i] = {
+                    ...descendant,
+                    paintOrder: functionOfCurve.get(idx) ?? idx,
+                };
+            }
 
             const handledDescendantIndices = new Set(
                 descendants

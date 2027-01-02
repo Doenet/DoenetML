@@ -110,6 +110,27 @@ fn an_entry_an_index_from_a_value_names_is_clicked() {
     assert_eq!(text(&doc, "n"), "2");
 }
 
+/// What waits on an action every case declares waits on each case's: it was
+/// refused (#3163, #3840).
+#[test]
+fn a_trigger_naming_an_action_of_every_case_follows_the_one_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><number name="k">0</number><p name="p"><number name="n">0</number> <number name="m">0</number></p>
+           <conditionalContent name="cc"><case condition="$b"><updateValue name="x" target="$k" newValue="7"/></case><else><updateValue name="x" target="$k" newValue="5"/></else></conditionalContent>
+           <updateValue triggerWith="$cc.x" target="$n" newValue="$n+1"/><triggerSet triggerWith="$cc.x"><updateValue target="$m" newValue="$k"/></triggerSet>"#,
+    )
+    .unwrap();
+    let act = |doc: &mut Document| {
+        let x = doc.resolve_path("cc.x").unwrap();
+        doc.act(x, "updateValue", &[]);
+    };
+    act(&mut doc);
+    assert_eq!(text(&doc, "p"), "1 5");
+    common::set(&mut doc, "b", "value", 1.0);
+    act(&mut doc);
+    assert_eq!(text(&doc, "p"), "2 7");
+}
+
 /// A trigger naming what every case declares waits on a click of each
 /// case's, one an index from a value chooses too
 /// (ACTIONS-1.1, CHOICES-1.5, #5909).

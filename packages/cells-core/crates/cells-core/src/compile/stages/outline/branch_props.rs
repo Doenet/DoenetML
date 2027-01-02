@@ -4,7 +4,7 @@
 //! can write, which a reference reads as an interface name.
 
 use super::*;
-use crate::compile::read::{Typed, Written, response_names};
+use crate::compile::read::{Description, Typed, Written, description_name, response_names};
 use crate::compile::{BranchItem, BranchProp, OrderedList};
 use crate::components::PropType;
 
@@ -120,7 +120,8 @@ impl Outlining<'_> {
         );
         if branches.is_empty()
             || self.tables[at.0.index()].is_box(at.1)
-            || el.component_type.prop_index(name).is_some()
+            || (el.component_type.prop_index(name).is_some()
+                && !self.rd().counts_what_it_shows(at.0, at.1, name))
             || crate::components::derived::of_every_type(name)
             || !matches!(
                 self.rd().iface_step(cid, name, name),
@@ -260,6 +261,144 @@ impl Outlining<'_> {
             let id = self.made_name(".=math".into());
             self.make_in_branches(&branches, &given, math, id, m);
             self.settled.case_maths.insert(cid, id);
+        }
+    }
+
+    /// Name, in each case or option of the choices from `from` on, the title,
+    /// caption or short description it gives what holds the choice, where
+    /// some give one: `$s.title` reads that of the one shown through it
+    /// (REFERENCES-1.7, PLACEMENT-1.1), and in one that gives none what the
+    /// holder's is without one (`Section 1`).
+    pub(super) fn name_case_descriptions(&mut self, from: usize) {
+        for c in from..self.settled.choices.len() {
+            let at = self.settled.choices[c].at;
+            let branches = self.settled.choices[c].branches.clone();
+            for &ty in crate::components::DESCRIBED_THROUGH {
+                let rd = self.rd();
+                let found: Option<Vec<Option<ElemId>>> = (branches.iter())
+                    .map(|&b| match rd.description(b, &rd.outlined(b).children, ty) {
+                        Description::Written(x) => Some(Some(x)),
+                        Description::Nothing => Some(None),
+                        _ => None,
+                    })
+                    .collect();
+                let Some(found) = found.filter(|f| f.iter().any(Option::is_some)) else {
+                    continue;
+                };
+                let mut holder = None;
+                if found.contains(&None) {
+                    holder = rd.described_alone_by(at, ty);
+                    if holder.is_none() || !self.dast.mentions_part(ty.tag()) {
+                        continue;
+                    }
+                }
+                let id = self.made_name(description_name(ty));
+                for (&b, x) in branches.iter().zip(found) {
+                    let x = match (x, holder) {
+                        (Some(x), _) => x,
+                        (None, Some(holder)) => self.make_undescribed(b, holder, ty),
+                        (None, None) => continue,
+                    };
+                    let by_scope = &mut self.settled.names.by_scope;
+                    by_scope.insert((b, ROOT_SCOPE, id), x);
+                }
+            }
+        }
+    }
+
+    /// Make in branch `b`, shown nowhere, a `ty` (a title) that holds what
+    /// `holder`'s is where nothing written gives it one: its own prop of
+    /// that name, or nothing where it has none.
+    fn make_undescribed(
+        &mut self,
+        b: TemplateId,
+        (t, e): (TemplateId, ElemId),
+        ty: ComponentType,
+    ) -> ElemId {
+        let of = self.outlined(t).elems[e.index()].component_type;
+        let hops = self.rd().hops_to(b, t);
+        let made = self.add_synthetic(b, ty, StrId::NONE);
+        if let (Some(sel), Some(hops)) = (of.resolve_prop(ty.tag()), hops) {
+            let p = self.ar.push_ref(RefPlan {
+                then: None,
+                hops,
+                steps: vec![Step::Elem(e)],
+                prop: Some(RefProp::of(of, sel)),
+                entries: Vec::new(),
+                display: RefDisplay::Written,
+                node: NodeId::NONE,
+            });
+            let x = self
+                .push_elem(b, NodeId::NONE, Role::TextValue.ty(), StrId::NONE, made)
+                .expect("it has no name");
+            self.outlined_mut(b).elems[x.index()].extend = Some(p);
+            self.settled.branch_prop_elems.insert((b, x));
+            self.outlined_mut(b).elems[made.index()].children = vec![Child::Elem(x)];
+            self.work.to_plan.push((b, x));
+        }
+        self.work.to_plan.push((b, made));
+        made
+    }
+
+    /// Make, for the choices from `from` on whose text what holds them reads
+    /// (a `<p>`'s or an `<li>`'s where the document reads a `text`, a
+    /// `<choice>`'s always), a text in each case or option: its content as
+    /// it shows (CHOICES-1.3, INHERITANCE-1.12), planned there as the text
+    /// of a `<p>` holding it would be. The text of a select's holder reads
+    /// those of its picks, which only the build knows.
+    pub(super) fn make_case_texts(&mut self, from: usize) {
+        let mut text_read = None;
+        for c in from..self.settled.choices.len() {
+            let def = &self.settled.choices[c];
+            let (mut at, branches) = (def.at, def.branches.clone());
+            if branches.is_empty() || self.tables[at.0.index()].is_box(at.1) {
+                continue;
+            }
+            // Cases of words and references are read where they stand.
+            let plain = |&b: &TemplateId| {
+                let tpl = self.outlined(b);
+                tpl.children.iter().all(|ch| match *ch {
+                    Child::Elem(x) => {
+                        let el = &tpl.elems[x.index()];
+                        let made = el.node == NodeId::NONE;
+                        made && matches!(el.children[..], [Child::Text(_)])
+                            || self.rd().is_words_alone(el)
+                    }
+                    Child::Text(_) | Child::Macro(_) => true,
+                })
+            };
+            if def.reactive && branches.iter().all(plain) {
+                continue;
+            }
+            let (mut in_text, mut in_choice) = (false, false);
+            while let Some((t, e)) = self.rd().outlined_around(at) {
+                let ty = self.outlined(t).elems[e.index()].component_type;
+                in_choice |= ty.plays(Role::Choice);
+                in_text |= ty.container() && ty.prop_index("text").is_some();
+                at = (t, e);
+            }
+            let read = in_choice
+                || in_text
+                    && *text_read.get_or_insert_with(|| crate::compile::text_in_path(self.dast));
+            if !read {
+                continue;
+            }
+            let id = self.made_name(".=text".into());
+            let (t, e) = self.settled.choices[c].at;
+            let el = &self.outlined(t).elems[e.index()];
+            let written = match el.node {
+                NodeId::NONE => el.source(),
+                node => node,
+            };
+            for b in branches {
+                let x = self.add_synthetic(b, Role::TextValue.ty(), StrId::NONE);
+                // Where what it leaves out is said.
+                self.outlined_mut(b).elems[x.index()].set_source(written);
+                self.work.to_plan.push((b, x));
+                self.settled.case_text_elems.insert((b, x));
+                self.settled.names.by_scope.insert((b, ROOT_SCOPE, id), x);
+            }
+            self.settled.case_texts.insert(ChoiceId::from_index(c), id);
         }
     }
 
@@ -974,14 +1113,21 @@ impl Outlining<'_> {
                         }
                         continue;
                     }
-                    if !self.settled.choices[c].reactive {
-                        continue;
-                    }
                     let own = el.name != StrId::NONE
                         && self.settled.names.id_of(d, el.name) == Some(id)
                         || groups
                             .get_or_insert_with(|| self.groups_of_a_choice())
                             .contains(&(cid, id));
+                    if own
+                        && let read = self.choice_followed(cid)
+                        && self.rd().nothing_in_some(read)
+                    {
+                        self.make_shown_item(read, m, i, expr, &rest);
+                        continue;
+                    }
+                    if !self.settled.choices[c].reactive {
+                        continue;
+                    }
                     let path: Box<[NameId]> = if own { Box::new([]) } else { Box::new([id]) };
                     self.make_member_clones(cid, &path);
                     if self.rd().iface_indexable_by(cid, &path, !rest.is_empty()) {
@@ -1040,6 +1186,38 @@ impl Outlining<'_> {
     }
 
     /// Make what index `expr`, at place `i` of reference `m` with names
+    /// `rest` after it, reads after choice `cid`, a branch of which holds
+    /// nothing ([`SourceReader::nothing_in_some`]), those of the choices its
+    /// branches show first, which its own read (#5514).
+    fn make_shown_item(&mut self, cid: ChoiceId, m: NodeId, i: usize, expr: &[NodeId], rest: &str) {
+        for b in self.settled.choices[cid.index()].branches.clone() {
+            if let Some(inner) = self.rd().choice_shown(b)
+                && self.rd().nothing_in_some(inner)
+            {
+                self.make_shown_item(inner, m, i, expr, rest);
+            }
+        }
+        let at = self.settled.choices[cid.index()].at;
+        let scope = self.outlined(at.0).elems[at.1.index()].name_scope;
+        self.make_branch_item(cid, Box::new([]), scope, m, i, expr, rest);
+    }
+
+    /// The conditional an index after the group holding `cid`, made for a
+    /// reference to one (`<group>$cc</group>`), reads: the one named; else
+    /// `cid`.
+    fn choice_followed(&self, cid: ChoiceId) -> ChoiceId {
+        let (t, e) = self.settled.choices[cid.index()].at;
+        let named = self.outlined(t).elems[e.index()]
+            .extend
+            .and_then(|p| self.rd().static_target(&self.ar, t, p))
+            .map(|(ot, oe)| self.outlined(ot).elems[oe.index()].body.clone());
+        match named {
+            Some(Body::Choice(c)) => c,
+            _ => cid,
+        }
+    }
+
+    /// Make what index `expr`, at place `i` of reference `m` with names
     /// `rest` after it, reads after interface path `path` of `cid`, whose
     /// conditional sees the names of scope `scope`.
     #[allow(clippy::too_many_arguments)]
@@ -1093,6 +1271,9 @@ impl Outlining<'_> {
         let given: Vec<Given> = branches
             .iter()
             .map(|&b| {
+                if path.is_empty() && self.rd().shows_nothing(b) {
+                    return Given::Nothing;
+                }
                 let Some(x) = self.rd().iface_member(b, &path) else {
                     return Given::Unread;
                 };

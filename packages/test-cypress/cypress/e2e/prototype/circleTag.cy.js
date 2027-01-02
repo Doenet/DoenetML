@@ -230,7 +230,7 @@ describe("Prototype Circle Tag Tests", { tags: ["@group3"] }, function () {
     <p>radius: <math extend="$circ.radius" name="r2" /></p>
     <p>Center: <math extend="$circ.center" name="c" /></p>
   `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         cy.get("#a").should("have.text", "a"); // loaded
@@ -251,7 +251,7 @@ describe("Prototype Circle Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#r .mq-editable-field").should("contain.text", "3");
         cy.get("#r2").should("contain.text", "3");
 
-        cy.wait(2000); // the local state is saved after a debounce
+        cy.wait(2000); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);

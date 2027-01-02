@@ -82,12 +82,6 @@ expectedFailures:
         fails:
             - 'no warning at "<math>x</math>"'
             - 'unexpected warning doenet-w0194 at "<matrix><row>1 2</row><row>3 4</row><math>x</math></matrix>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the matrix"
-        fails:
-            - 'no warning at "<math>x</math>"'
-            - 'unexpected warning doenet-w0194 at "<matrix><row>1 2</row><row>3 4</row><math>x</math></matrix>"'
 ```
 
 ```yaml case
@@ -103,15 +97,6 @@ expectedFailures:
         fails:
             - 'no warning at "<math>5</math>"'
             - 'unexpected warning doenet-w0194 at "<matrix><group><row>1 2</row><math>5</math></group></matrix>"'
-    cells:
-        ref: "#5381, #5232"
-        reason: "a group of rows or columns is refused"
-        fails:
-            - "after the load: shows"
-            - 'no warning at "<math>5</math>"'
-            - 'unexpected error cells-no-default-prop at "<matrix><group><row>1 2</row><row>3 4</row></group></matrix>"'
-            - 'unexpected error cells-no-default-prop at "<matrix><group><column>1 2</column></group></matrix>"'
-            - 'unexpected error cells-no-default-prop at "<matrix><group><row>1 2</row><math>5</math></group></matrix>"'
 ```
 
 ```yaml case
@@ -123,13 +108,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}|\\begin{bmatrix} x \\end{bmatrix}" }, { name: q, shows: "\\begin{bmatrix} 1 & 2 \\end{bmatrix}" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}" }] } }
-expectedFailures:
-    cells:
-        ref: "#5381"
-        reason: "the select's row and the case's are left out"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (setBoolean): q shows"
 ```
 
 ```yaml case
@@ -139,12 +117,6 @@ doenetML: |
     <setup><matrix name="M"><math>x</math></matrix><math name="B">z</math><group name="g">$B</group></setup>
     <p><matrix>1+<math>2</math>+<math>3</math></matrix>|<matrix copy="$M"><row>5 6</row></matrix>|<matrix copy="$M"><math>y</math></matrix>|<matrix copy="$M">$B</matrix>|<matrix copy="$M">$g</matrix></p>
 expect: { shows: "\\begin{bmatrix} 1 + 2 + 3 \\end{bmatrix}|\\begin{bmatrix} 5 & 6 \\end{bmatrix}|\\begin{bmatrix} y \\end{bmatrix}|\\begin{bmatrix} z \\end{bmatrix}|\\begin{bmatrix} z \\end{bmatrix}" }
-expectedFailures:
-    cells:
-        ref: "#5384"
-        reason: "the text and the maths aren't joined"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -236,12 +208,6 @@ doenetML: |
     <setup><matrix name="A"><row>1 2 3</row></matrix><math name="M">$A</math></setup>
     <p><matrix numRows="2" numColumns="2">$A</matrix>|<matrix numRows="2" numColumns="2">$M</matrix></p>
 expect: { shows: "\\begin{bmatrix} 1 & 2 \\ 0 & 0 \\end{bmatrix}|\\begin{bmatrix} 1 & 2 \\ 0 & 0 \\end{bmatrix}" }
-expectedFailures:
-    cells:
-        ref: "#5373"
-        reason: "the first entry is the whole matrix"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -320,12 +286,6 @@ principle: INHERITANCE-1.8
 doenetML: |
     <p><matrix functionSymbols="h"><row><math>h(x)</math> h(x)</row></matrix>|<matrix><column functionSymbols="h"><math>h(x)</math> <math functionSymbols="f">h(x)</math></column></matrix></p>
 expect: { shows: "\\begin{bmatrix} h(x) & h(x) \\end{bmatrix}|\\begin{bmatrix} h(x) \\ h x \\end{bmatrix}" }
-expectedFailures:
-    cells:
-        ref: "#5364"
-        reason: "a math in a row doesn't take functionSymbols"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -334,12 +294,6 @@ principle: INHERITANCE-1.8
 doenetML: |
     <p><matrix parseScientificNotation><row>1E2 <math>1E2</math></row></matrix>|<matrix><row parseScientificNotation>1E2</row><row>3E</row></matrix></p>
 expect: { shows: "\\begin{bmatrix} 100 & 100 \\end{bmatrix}|\\begin{bmatrix} 100 \\ 3 E \\end{bmatrix}" }
-expectedFailures:
-    cells:
-        ref: "#5364"
-        reason: "a math in a row doesn't take the matrix's parseScientificNotation"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -356,12 +310,6 @@ doenetML: |
     <setup><math name="f">f</math><math name="g">g</math></setup>
     <p><matrix referencesAreFunctionSymbols="$f"><row>$f(x) $g(x)</row><row referencesAreFunctionSymbols="$g">$f(x) $g(x)</row></matrix>|<matrix referencesAreFunctionSymbols="$f"><column>$f(x) $g(x)</column></matrix></p>
 expect: { shows: "\\begin{bmatrix} f(x) & g x \\ f x & g(x) \\end{bmatrix}|\\begin{bmatrix} f(x) \\ g x \\end{bmatrix}" }
-expectedFailures:
-    cells:
-        ref: "#5364"
-        reason: "the matrix's isn't read"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -374,12 +322,6 @@ expect:
     showsOf:
         - { name: p, shows: "\\begin{bmatrix} x y & y z \\ a b & b c \\end{bmatrix}|\\begin{bmatrix} \\operatorname{xy} & \\operatorname{yz} \\ \\operatorname{ab} & \\operatorname{bc} \\end{bmatrix}" }
         - { name: q, shows: "\\begin{bmatrix} \\operatorname{xy} & y z & \\operatorname{zx} \\ a b & \\operatorname{bc} & c a \\end{bmatrix}|\\begin{bmatrix} \\operatorname{xy} & a b \\ y z & \\operatorname{bc} \\ \\operatorname{zx} & c a \\end{bmatrix}" }
-expectedFailures:
-    cells:
-        ref: "#5364"
-        reason: "a math in a row doesn't take the matrix's splitSymbols"
-        fails:
-            - "after the load: q shows"
 ```
 
 ## Its properties
@@ -441,11 +383,6 @@ expectedFailures:
         reason: "a reference to the matrix shows its blanks"
         fails:
             - "after the load: q shows"
-    cells:
-        ref: "#5364"
-        reason: "the text shows the blanks"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -501,12 +438,6 @@ steps:
     - { do: typeMath, name: j, value: "7", expect: { showsOf: [{ name: p, shows: "[[2 x]]|[[7]]|[[y]]|y" }] } }
     - { do: typeMath, name: k, value: "9", expect: { showsOf: [{ name: p, shows: "[[2 x]]|[[7]]|[[9]]|9" }] } }
     - { do: typeMath, name: i, value: "8", expect: { showsOf: [{ name: p, shows: "[[8]]|[[7]]|[[9]]|9" }] } }
-expectedFailures:
-    cells:
-        ref: "#5374"
-        reason: "the entry written as text doesn't change"
-        fails:
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case

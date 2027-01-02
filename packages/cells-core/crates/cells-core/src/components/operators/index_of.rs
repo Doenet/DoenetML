@@ -39,7 +39,7 @@ component! {
         /// unless `allowUnsorted`; 0 when they are not, or there are none.
         "searchSorted" => Find::Place,
     }
-    flags: [copyable],
+    flags: [copyable, joins_references],
     value: Number,
     props {
         value: by_planner { rendered },
@@ -270,6 +270,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             ty.tag()
         )));
     }
+    info_what_a_reader_leaves(
+        ctx,
+        ty.tag(),
+        &written,
+        find == Find::Place && !unsorted,
+        as_text,
+    );
     if find == Find::Place && !unsorted {
         warn_unless_sorted(ctx, ty.tag(), &pieces, as_text, as_math);
     }
@@ -283,6 +290,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     }
     let sym_mode = if as_text { Mode::Text } else { Mode::Math };
     let mut wiring = ElemWiring::of(ty);
+    // A label is no number or math to look for (REFERENCES-2.2, #4976).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))) = &attrs.target
+        && !as_text
+    {
+        ctx.blank_label(*p);
+    }
     let value = match (takes_target, attrs.target) {
         // An attribute it can't work without: an error at it, boxing it
         // (DIAGNOSTICS-2.1, #5235).
@@ -484,6 +497,74 @@ fn side_and_unsorted(side: Option<&str>, allow: Option<Option<bool>>) -> Result<
     Ok((right, unsorted))
 }
 
+/// The info of a search (written `tag`) among `items` a reader could leave
+/// it none of, or, where they are to be in order (`ordered`), out of it,
+/// which gives 0 (DIAGNOSTICS-2.9, #4179).
+fn info_what_a_reader_leaves(
+    ctx: &mut PlanCtx<'_, '_>,
+    tag: &str,
+    items: &[ListEntry],
+    ordered: bool,
+    as_text: bool,
+) {
+    let none = super::info_if_items_may_be_none_then(
+        ctx,
+        items,
+        "position",
+        &format!("`<{tag}>` gives 0"),
+    );
+    if none
+        || !ordered
+        || !super::reader_decides_items(ctx, items)
+        || stay_in_order(ctx, items, as_text)
+    {
+        return;
+    }
+    ctx.info_at_attribute(
+        None,
+        "cells-items-may-be-unsorted",
+        &format!(
+            "what `<{tag}>` looks through is read from what a reader enters: while it isn't in ascending order, `<{tag}>` gives 0"
+        ),
+        &[("component", tag.to_string())],
+    );
+}
+
+/// Whether no reader can put `items` out of order: there is one, or each
+/// is a number written, or a slider's, none of whose values passes any of
+/// the next one's.
+fn stay_in_order(ctx: &mut PlanCtx<'_, '_>, items: &[ListEntry], as_text: bool) -> bool {
+    if let [item] = items {
+        return !matches!(*item, ListEntry::Ref(p) if ctx.reference_entries(p).is_some()
+            || super::over_math::names_live_items(ctx, p));
+    }
+    if as_text {
+        return false;
+    }
+    let mut last = f64::NEG_INFINITY;
+    for item in items {
+        let texts = match *item {
+            ListEntry::Ref(p) => ctx.texts_a_reader_gives(p),
+            _ => None,
+        };
+        let Some(texts) = texts.or_else(|| Some(vec![ctx.entry_written(item)?])) else {
+            return false;
+        };
+        let Some(values) = texts
+            .iter()
+            .map(|t| real_number(t))
+            .collect::<Option<Vec<f64>>>()
+        else {
+            return false;
+        };
+        if values.iter().any(|&v| v < last) {
+            return false;
+        }
+        last = values.into_iter().fold(last, f64::max);
+    }
+    true
+}
+
 /// The warning of a `<searchSorted>` (written `tag`) whose values the
 /// DoenetML writes, in it or in a list it names, not in increasing order
 /// (#4352, #4179).
@@ -644,7 +725,7 @@ pub(crate) mod list {
         /// is. A `<searchSorted>`'s, entry k where the target's entry k
         /// would go.
         tags: ["numberList"],
-        flags: [copyable, internal],
+        flags: [copyable, internal, joins_references],
         roles: [IndexPositions],
         default_prop: numbers,
         props {
@@ -733,9 +814,12 @@ pub(crate) mod list {
                 "<{tag} target>: a collection whose count a value gives, beside targets after it or another such collection: write one, last"
             )));
         }
-        for entry in target {
+        // Those of a live count are one entry each already, past the end some
+        // of them until the list grows.
+        let fixed = (target.len()).saturating_sub(counts.len() * ctx.live_cap());
+        for (k, entry) in target.into_iter().enumerate() {
             match entry {
-                ListEntry::Ref(p) => match ctx.reference_entries(p) {
+                ListEntry::Ref(p) if k < fixed => match ctx.reference_entries(p) {
                     Some(entries) => targets.extend(entries),
                     None => targets.push(ListEntry::Ref(p)),
                 },
@@ -768,6 +852,7 @@ pub(crate) mod list {
                 "<{tag}> of a collection whose count a value gives: only maths, or numbers with one collection, written last"
             )));
         }
+        info_what_a_reader_leaves(ctx, &tag, &written, place && !unsorted, as_text);
         if place && !unsorted {
             warn_unless_sorted(ctx, &tag, &pieces, as_text, as_math);
         }

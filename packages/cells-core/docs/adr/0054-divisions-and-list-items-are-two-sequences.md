@@ -187,3 +187,15 @@ place among the divisions, and advances the list items as a division
 does. `Numbered::block` says, from a type's `label`, whether it is a
 block: an `<aside>` always is, and a section's tag decides
 (`section::is_block`).
+
+## Amendment (2026-12-31): the host says where the document's counters start
+
+`initializeCounters` is a load option (`LoadOptions::initialize_counters`,
+#3996): the number the document's first division on a counter takes, by the
+tag of a division it counts. As in the current core, the first entry for a
+counter is the one taken, an entry for any tag also starts the list items
+counted among the document's own children, and only the document's own
+counters start there: a section numbers what is inside it from 1. It is
+planned into the compile (`Plans::counters_start`), so the template graph
+and the build count from the same numbers. A saved state doesn't hold it:
+the host gives it with each load.

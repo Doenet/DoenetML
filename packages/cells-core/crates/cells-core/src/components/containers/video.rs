@@ -1,7 +1,7 @@
 //! `<video>`: a video laid out in the flow of the document (ADR 0078,
 //! [`super::media`]).
 
-use super::media::{FULL, layout};
+use super::media::{FULL, Shown, layout_following, sizing_infos};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -46,8 +46,8 @@ component! {
     list_item: Top,
     sequence: [segments] quiet [segments] written [segments],
     props {
-        size: by_planner { text },
-        width: by_planner { rendered },
+        size: by_planner { text, rendered },
+        width: by_planner { text },
         // Its player's width over its height: as written, 1 where that is
         // no finite number, else 16/9, as the current core's.
         aspectRatio: by_planner { rendered },
@@ -63,8 +63,8 @@ component! {
         fractionWatched: by_planner { written_by_action, read_by_action },
     }
     attributes {
-        size: Choice(FULL),
-        width: Length,
+        size: ChoiceOrRef(FULL),
+        width: LengthOrRef,
         aspectRatio: Scalar,
         youtube: Text,
         source: Text,
@@ -89,10 +89,11 @@ component! {
 /// Its layout settled from its literal attributes, and its source.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let l = layout(ctx, attrs.size, attrs.width, FULL);
     let youtube = ctx.intern(attrs.youtube.as_deref().unwrap_or("").trim());
     let source = ctx.intern(attrs.source.as_deref().unwrap_or("").trim());
     let mut wiring = ElemWiring::with_list(ComponentType::Video, 2 * MAX_SEGMENTS);
+    sizing_infos(ctx, "full");
+    let l = layout_following(ctx, &mut wiring, attrs.size, attrs.width, FULL, Shown::Text)?;
     // What the player reports, each its own cell, saved with the page.
     let given = |id: u32, v: f64| Wire::given(GivenId::ParamAt(param::WATCH, id), v);
     wiring.set_sequence(

@@ -65,6 +65,19 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
+    // An equation, whichever side is written first, unless the order counts
+    // (#5113).
+    case "an equation matches either way round" {
+        doenet r#"<mathInput name="e" prefill="x^2+3x+1=y"/>
+                  <matchesPattern name="m" pattern="y = () + () + ()">$e</matchesPattern>
+                  <matchesPattern name="o" pattern="y = () + () + ()" allowPermutations="false">$e</matchesPattern>"#;
+        expect { "m.value" = 1, "m.patternMatches" = "x^2, 3 x, 1", "o.value" = 0 }
+        request { "e.expr" = "y=x^2+3x+1" }
+        expect { "m.value" = 1, "o.value" = 1 }
+        request { "e.expr" = "x^2+3x+1<y" }
+        expect { "m.value" = 0 }
+    }
+
     // The matches it excludes, as written, one list: empty when none is.
     // The compare attributes it takes as a `<boolean>` compare nothing.
     case "its excludeMatches reads back, and the compare attributes change nothing" {

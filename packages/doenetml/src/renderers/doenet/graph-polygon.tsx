@@ -145,10 +145,24 @@ function Shape({
                 addClicked(vertices);
                 addFocused(vertices);
             };
-            const objects = [polygon, ...vertices];
-            return { objects, polygon, vertices, attachVertexHandlers };
+            const labeled = closed ? polygon : labelCurve(board, vertices);
+            const objects = [
+                polygon,
+                ...vertices,
+                ...(closed ? [] : [labeled]),
+            ];
+            return {
+                objects,
+                polygon,
+                vertices,
+                labeled,
+                attachVertexHandlers,
+            };
         },
-        update: ({ polygon, vertices, attachVertexHandlers }, props) => {
+        update: (
+            { polygon, vertices, labeled, attachVertexHandlers },
+            props,
+        ) => {
             const { numericalVertices, verticesDraggable, filled } = props;
             // Held in place (`fixed`, `fixLocation`), neither the shape nor
             // a vertex is dragged.
@@ -200,6 +214,7 @@ function Shape({
                 refresh(border);
             }
             refresh(polygon);
+            if (!closed) refresh(labeled);
         },
         style: ({ polygon, vertices }, { filled }) => {
             const borders = (polygon as any).borders as JSG.Segment[];
@@ -211,7 +226,30 @@ function Shape({
                 lit: [polygon],
             };
         },
-        label: { of: (made) => made.polygon, kind: "shape", color: LINE_COLOR },
+        label: {
+            of: (made) => made.labeled,
+            kind: closed ? "shape" : "outline",
+            color: LINE_COLOR,
+        },
     });
     return null;
+}
+
+/** What carries an open polygon's label: a curve through its vertices, not
+ * seen and not pressed, as `DoenetViewer` draws a polyline as a curve and
+ * JSXGraph places a curve's label on it. */
+function labelCurve(board: JSG.Board, vertices: JSG.Point[]) {
+    const curve: JSG.Curve = board.create("curve", [[], []], {
+        name: "",
+        withLabel: false,
+        fixed: true,
+        highlight: false,
+        strokeOpacity: 0,
+    });
+    curve.hasPoint = () => false;
+    curve.updateDataArray = () => {
+        curve.dataX = vertices.map((v) => v.X());
+        curve.dataY = vertices.map((v) => v.Y());
+    };
+    return curve;
 }

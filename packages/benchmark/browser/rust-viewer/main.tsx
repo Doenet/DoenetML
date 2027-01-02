@@ -98,7 +98,6 @@ async function cellsTimings(): Promise<CellsTimings | null> {
 const flags = {
     ...defaultFlags,
     allowSaveState: false,
-    allowLocalState: false,
 };
 
 /** One tick through the prototype path, in ms: the core's tick and the

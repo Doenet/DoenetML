@@ -487,11 +487,6 @@ expectedFailures:
             - 'after step 2 (wait): o shows'
             - 'after step 3 (wait): o shows'
             - 'no info at "animationInterval=\"$mi\""'
-    cells:
-        ref: "#4173"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "animationInterval=\"$mi\""'
 ```
 
 ```yaml case
@@ -520,8 +515,8 @@ expectedFailures:
         fails:
             - 'no info at "animationInterval=\"$mi\""'
     cells:
-        ref: "#4174, #4173"
-        reason: "the change applies to the step under way: shortened, it takes several steps at once; lengthened, the step is late; no info at load where a reader could cause it"
+        ref: "#4174"
+        reason: "the change applies to the step under way: shortened, it takes several steps at once; lengthened, the step is late"
         fails:
             - 'after step 4 (wait): o shows'
             - 'after step 5 (wait): o shows'
@@ -529,7 +524,6 @@ expectedFailures:
             - 'after step 8 (wait): o shows'
             - 'after step 9 (wait): o shows'
             - 'after step 10 (wait): o shows'
-            - 'no info at "animationInterval=\"$mi\""'
 ```
 
 ## Its settings

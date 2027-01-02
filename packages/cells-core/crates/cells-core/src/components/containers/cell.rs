@@ -1,8 +1,7 @@
 //! `<cell>`: a cell of a `<row>`, in a `<tabular>` or a `<spreadsheet>`,
 //! with its content read as text, math and a number.
 
-use super::table_layout;
-use super::tabular::given_text;
+use super::table_layout::{self, TableRead};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -45,6 +44,12 @@ component! {
         rowNum: echo(""),
         colNum: echo(""),
         prefill: echo(""),
+        // The text a setting written with a reference reads (#4032),
+        // which the view and the cells fall back on; else not made.
+        hAlignRead: by_planner { text, rendered, private },
+        bottomBorderRead: by_planner { text, rendered, private },
+        endBorderRead: by_planner { text, rendered, private },
+        colSpanRead: by_planner { text, rendered, private },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
     }
@@ -56,7 +61,7 @@ component! {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     crate::components::containers::spreadsheet::check_places(ctx, &["rowNum", "colNum"]);
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let content = ctx.content_nodes();
+    let content = ctx.content_nodes_of(None);
     // Text a reader may type over (spreadsheet.reader-edits): a literal
     // written inside, or nothing (its `prefill`). Its math is read from
     // its text, as the current core's is, so it follows what is typed.
@@ -84,6 +89,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .iter()
                 .any(|n| crate::compile::name_read(n))
         });
+    // One value, by reference or written in it: typing into the cell changes
+    // that value, as an input bound to it does.
+    let value = match typed && place.is_none() {
+        true => ctx.sole_value_child()?,
+        false => None,
+    };
+    let value = match value {
+        Some(p) => {
+            crate::components::inputs::text_input::text_written_through(ctx, &mut wiring, p)?
+        }
+        None => None,
+    };
     let mut read_text = false;
     let (text, nodes) = if let Some(p) = place {
         (Wire::from(Source::reference(p)), Vec::new())
@@ -105,6 +122,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 (Wire::given_text(GivenId::Children(0), id), Vec::new())
             }
         }
+    } else if let Some(text) = value {
+        (text, content)
     } else if !content.is_empty() {
         let text = ctx
             .children_joined(&mut wiring)?
@@ -209,11 +228,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => Wire::constant(if ctx.parent_flag("header") { 1.0 } else { 0.0 }),
     };
     let col_span = ctx.written_attr_text("colSpan");
-    let span = table_layout::col_span_value(col_span.as_deref());
-    let covers = table_layout::col_span(col_span.as_deref());
-    let h_align = layout_setting(ctx, "hAlign", false)?;
-    let bottom_border = layout_setting(ctx, "bottomBorder", false)?;
-    let end_border = layout_setting(ctx, "endBorder", true)?;
+    let col_span_read =
+        (ctx.layout_setting_read("colSpan", &mut wiring)?).map_or_else(Wire::absent, Wire::from);
+    let span = (ctx.live_own(&mut wiring, "colSpan", TableRead::ColSpan)).unwrap_or_else(|| {
+        // NaN for a word, as its property shows it.
+        Wire::from(Source::constant(table_layout::col_span_value(
+            col_span.as_deref(),
+        )))
+    });
+    let covers = (ctx.live_own(&mut wiring, "colSpan", TableRead::Covers))
+        .unwrap_or_else(|| Wire::constant(table_layout::col_span(col_span.as_deref()) as f64));
+    let at = Props::PORTS;
+    let (h_align_read, h_align) = layout_setting(ctx, &mut wiring, "hAlign", at.hAlignRead, false)?;
+    let (bottom_border_read, bottom_border) =
+        layout_setting(ctx, &mut wiring, "bottomBorder", at.bottomBorderRead, false)?;
+    let (end_border_read, end_border) =
+        layout_setting(ctx, &mut wiring, "endBorder", at.endBorderRead, true)?;
     // None but where a `prefill` of references gives it: no author's
     // value per cell (the writable census).
     let prefill_text = if read_text {
@@ -236,8 +266,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         hAlign: h_align,
         bottomBorder: bottom_border,
         endBorder: end_border,
-        colSpan: Wire::from(Source::constant(span)),
-        span: Wire::from(Source::constant(covers as f64)),
+        hAlignRead: h_align_read,
+        bottomBorderRead: bottom_border_read,
+        endBorderRead: end_border_read,
+        colSpanRead: col_span_read,
+        colSpan: span,
+        span: covers,
     });
     Ok(wiring)
 }
@@ -251,38 +285,45 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// Where only a build knows the column (a repeat or a choice among the
 /// cells before it) and a `<column>` writes the setting, the property is
 /// not made, with a warning where the document reads it: no wrong value.
-fn layout_setting(ctx: &mut PlanCtx<'_, '_>, name: &str, last: bool) -> Result<Wire> {
-    let values = table_layout::setting_words(name).unwrap_or(&[""]);
-    if let Some(word) = ctx.own_layout_setting(name) {
-        return Ok(given_text(ctx, word));
+///
+/// Two wires: the text its own attribute reads, where that holds a
+/// reference (#4032), planned at `read`, and the setting.
+fn layout_setting(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    name: &str,
+    read: Port,
+    last: bool,
+) -> Result<(Wire, Wire)> {
+    let default = table_layout::setting_words(name).map_or("", |words| words[0]);
+    let (own, mut given) = table_layout::own_setting(ctx, wiring, name, read)?;
+    if name != "endBorder" {
+        given.extend(ctx.row_layout_setting(name));
     }
-    let row = match name {
-        "endBorder" => None,
-        _ => ctx.row_layout_setting(name),
-    };
-    if let Some(word) = row {
-        return Ok(given_text(ctx, word));
-    }
-    let column = match name {
-        "bottomBorder" => ColumnSetting::Unset,
-        _ => ctx.cell_column_setting(name, last),
-    };
-    let word = match column {
-        ColumnSetting::Set(word) => word,
-        ColumnSetting::Unset => ctx.tabular_layout_setting(name).unwrap_or(values[0]),
-        ColumnSetting::Varies => {
-            if ctx.reads_prop(name) {
-                ctx.warn(
-                    "cells-unsupported",
-                    &format!(
-                        "this <cell>'s {name} is not known: which <column> it is in depends on a repeat or a choice before it in its row, or on a <column> inside one"
-                    ),
-                );
+    // A word settles it, whatever comes after.
+    if !given.iter().any(|s| matches!(s, LayoutSetting::Word(_))) {
+        let column = match name {
+            "bottomBorder" => ColumnSetting::Set(Vec::new()),
+            _ => ctx.cell_column_setting(wiring, name, last),
+        };
+        match column {
+            ColumnSetting::Set(column) => given.extend(column),
+            ColumnSetting::Varies => {
+                if ctx.reads_prop(name) {
+                    ctx.warn(
+                        "cells-unsupported",
+                        &format!(
+                            "this <cell>'s {name} is not known: which <column> it is in depends on a repeat or a choice before it in its row, or on a <column> inside one"
+                        ),
+                    );
+                }
+                return Ok((own, Wire::absent()));
             }
-            return Ok(Wire::absent());
         }
-    };
-    Ok(given_text(ctx, word))
+        given.extend(ctx.tabular_layout_setting(name));
+    }
+    let word = table_layout::settled(ctx, wiring, name, given, default);
+    Ok((own, word))
 }
 
 #[cfg(all(test, feature = "testing"))]

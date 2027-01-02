@@ -58,6 +58,16 @@ impl<'a> Rows<'a> {
         Rows { whole }
     }
 
+    /// [`Reader::shown_attr`].
+    pub(super) fn shown_attr(&self, t: TemplateId, e: ElemId, p: RefId) -> Source {
+        self.whole.shown_attr(t, e, p)
+    }
+
+    /// [`Reader::attrs_of_cases`].
+    pub(super) fn attrs_of_cases(&self, t: TemplateId, e: ElemId) -> &'a [(String, RefId)] {
+        self.whole.attrs_of_cases(t, e)
+    }
+
     /// Whether `e` is a list whose `extend` is read as its content, as
     /// outlining settled it.
     pub(super) fn extends_as_content(&self, t: TemplateId, e: ElemId) -> bool {
@@ -114,6 +124,12 @@ impl<'a> Rows<'a> {
         self.whole.settled().point_orders.contains(&(t, e))
     }
 
+    /// Whether math `e`, written as a pair, may come to have another number
+    /// of entries, as outlining settled it (#3444).
+    pub(super) fn may_change_its_entries(&self, t: TemplateId, e: ElemId) -> bool {
+        self.whole.settled().rewritten_maths.contains(&(t, e))
+    }
+
     /// The items of the repeat whose body is `sub` when they are several
     /// references' records (CHOICES-1.5), as outlining settled them.
     pub(super) fn record_set(&self, sub: TemplateId) -> Option<&'a RecordSet> {
@@ -143,6 +159,24 @@ impl<'a> Rows<'a> {
     /// ([`Reader::module_attr_scope`]): from the module's parent.
     pub(super) fn module_attr_scope(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> ElemId {
         self.whole.module_attr_scope(ar, t, e)
+    }
+
+    /// The nodes of an attribute's condition as the author wrote it
+    /// ([`Reader::condition_written`]).
+    pub(super) fn condition_written<'n>(&'n self, nodes: &'n [NodeId]) -> &'n [NodeId] {
+        self.whole.condition_written(nodes)
+    }
+
+    /// What a boolean parameter of a selection says
+    /// ([`Reader::flag_param`]).
+    pub(super) fn flag_param(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> FlagParam {
+        self.whole.flag_param(ar, t, scope, nodes)
     }
 
     /// The component of module `module`'s `<moduleAttributes>` that

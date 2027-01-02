@@ -140,6 +140,11 @@ pub(crate) const PALETTE: u8 = (OVERRIDES.len() + Key::ALL.len()) as u8;
 /// case puts in its scope is there now (#4195).
 pub(crate) const PLACED: u8 = PALETTE + 1;
 
+/// The setting number of a `styleNumber` written as a reference on what
+/// draws in a style's colors: what the reference holds, before a 0 gives
+/// way to the style around it (INHERITANCE-1.5, #5172).
+pub(crate) const STYLE_NUMBER: u8 = PLACED + 1;
+
 /// The setting number of `key` of a `<styleDefinition>`.
 pub(crate) fn definition_setting(key: Key) -> u8 {
     let at = Key::ALL.iter().position(|&k| k == key).unwrap_or(0);
@@ -159,7 +164,7 @@ pub(crate) fn setting_key(k: u8) -> Option<Key> {
 /// Whether setting number `k` is a scope's, read into its table: a
 /// definition's or a palette's, not a component's override.
 pub(crate) fn is_scope_setting(k: u8) -> bool {
-    usize::from(k) >= OVERRIDES.len()
+    usize::from(k) >= OVERRIDES.len() && k != STYLE_NUMBER
 }
 
 /// Whether attribute `name` of definition or palette `n` is a reference
@@ -776,7 +781,7 @@ pub(crate) fn checked_value(key: Key, text: &str, lower: bool) -> Result<Val, &'
 }
 
 /// The keywords a keyword key takes, lowercased; none for another key.
-fn keywords(key: Key) -> Option<&'static [&'static str]> {
+pub(crate) fn keywords(key: Key) -> Option<&'static [&'static str]> {
     Some(match key {
         Key::MarkerStyle => &[
             "circle",
@@ -843,8 +848,9 @@ pub(crate) fn parse_value(key: Key, text: &str, lower: bool) -> Val {
 /// `markerStyle`, else its style number's in its scope; a style number
 /// given by reference is the run's, so warns of nothing (ADR 0013), as
 /// does a point hidden as written; and a field drawn with a dashed or
-/// dotted line, whose marks PreFigure draws solid (`doenet-w0175`), a
-/// warning at the field. Every other marker, line and fill style
+/// dotted line or an opacity, whose marks PreFigure draws solid
+/// (`doenet-w0175`) and opaque (`doenet-w0280`), a warning at the
+/// attribute, or at the field where a style definition gives it. Every other marker, line and fill style
 /// a style takes is one PreFigure draws (`doenet-w0091`, `w0092`,
 /// `w0094` reach none).
 pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables, out: &mut Sink) {
@@ -943,8 +949,41 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables, out: &mut
                     let message = format!(
                         "{subject}: PreFigure draws a field's marks as solid lines; `lineStyle` '{line}' is ignored."
                     );
-                    out.warning("doenet-w0175", Some(c), message)
+                    let said = out
+                        .warning("doenet-w0175", Some(c), message)
                         .args(vec![("subject", subject), ("lineStyle", line)]);
+                    if d.attr_peek(c, "lineStyle").is_some() {
+                        said.attribute("lineStyle");
+                    }
+                }
+                // And opaque, whatever opacity it is given (`doenet-w0280`),
+                // one written on it or in a `<styleDefinition>`; a style's
+                // own is no one's request.
+                let own = match literal(d, c, "lineOpacity") {
+                    Some(Ok(t)) if !t.trim().is_empty() => t.trim().parse::<f64>().ok(),
+                    Some(Err(())) => None,
+                    _ => {
+                        let style = inner.scope.style(n.unwrap_or(1.0));
+                        style
+                            .at(Key::LineOpacity)
+                            .and_then(|_| style.number(Key::LineOpacity))
+                    }
+                };
+                if let Some(opacity) = own.filter(|&v| v < 1.0) {
+                    let subject = match literal(d, c, "name") {
+                        Some(Ok(name)) => format!("<{tag}> ({})", name.trim()),
+                        _ => format!("<{tag}>"),
+                    };
+                    let message = format!(
+                        "{subject}: PreFigure draws a field's marks opaque; `lineOpacity` {opacity} is ignored."
+                    );
+                    let said = out.warning("doenet-w0280", Some(c), message).args(vec![
+                        ("subject", subject),
+                        ("lineOpacity", opacity.to_string()),
+                    ]);
+                    if d.attr_peek(c, "lineOpacity").is_some() {
+                        said.attribute("lineOpacity");
+                    }
                 }
             }
             walk(d, c, tables, &inner, out);

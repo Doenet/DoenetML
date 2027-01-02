@@ -841,7 +841,7 @@ impl ComponentType {
 
 #[path = "types.props.rs"]
 mod props;
-pub use props::{COMMON, POINTS_AS_MATH, PropType};
+pub use props::{COMMON, COORDS_AS_MATH, MEASURES_AS_MATH, POINTS_AS_MATH, PropType};
 
 #[path = "types.places.rs"]
 mod places;
@@ -1015,6 +1015,14 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     if super::one_tag(from, to) {
         return ExtendAs::Copy;
     }
+    // A tuple of a function's iterates is the math it holds
+    // (functionIterates.values, #4287).
+    if from == ComponentType::Tuple && AuthorType::of(to).is_some() && !to.container() {
+        return match extend_as(ComponentType::Math, to, referent) {
+            ExtendAs::Copy | ExtendAs::Prop(_) => ExtendAs::Prop("value"),
+            not => not,
+        };
+    }
     let (Some(have), Some(want)) = (AuthorType::of(from), AuthorType::of(to)) else {
         return ExtendAs::Copy;
     };
@@ -1059,6 +1067,15 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     // #5747).
     if from == ComponentType::Coords && is_a(to, ComponentType::Text) {
         return ExtendAs::NotA(None);
+    }
+    // A label holds a value, and is not made from one (REFERENCES-2.2).
+    if to == ComponentType::Label
+        && super::PropType::Is(from).value_kind().is_some()
+        && !from.is_input()
+    {
+        return ExtendAs::NotA(Some(format!(
+            "To show it in a <label>, write <label>${referent}</label>"
+        )));
     }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),

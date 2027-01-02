@@ -33,7 +33,6 @@ function fakeCore(strings: string[]) {
         type_props: () => "[]",
         type_read_once: () => "[]",
         type_echoes: () => "[]",
-        node_attrs_json: () => "{}",
         n_components: () => 0,
         comp_type_ptr: () => CELLS,
         comp_name_ptr: () => CELLS,

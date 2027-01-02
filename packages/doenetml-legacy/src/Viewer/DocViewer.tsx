@@ -21,7 +21,6 @@ import * as Comlink from "comlink";
 
 import { MdError } from "react-icons/md";
 import { UiButton } from "@doenet/ui-components";
-import { get as idb_get } from "idb-keyval";
 import { createCoreWorker, initializeCoreWorker } from "../utils/docUtils";
 import {
     directionOf,
@@ -2465,8 +2464,6 @@ export function DocViewer({
      * the document's — see `stillSpeaksForDocument`.
      */
     async function loadStateAndInitialize(coreIdWhenCalled: string) {
-        let loadedState = false;
-
         // [#1714] Test seam — hold the load open (or fail it) across a
         // rebuild, which is what makes the load's staleness guards — the ones
         // below, and the safety net at its launch site — reachable
@@ -2485,105 +2482,41 @@ export function DocViewer({
         }
         cid.current = documentCid;
 
-        if (flags.allowLocalState) {
-            let localInfo;
-
+        if (flags.allowLoadState) {
             try {
-                localInfo = await idb_get(
-                    `${activityId}|${docId}|${attemptNumber}|${cid.current}`,
-                );
-                if (localInfo.data_format_version !== data_format_version) {
-                    // the data saved does not match the current version, so we ignore it
-                    localInfo = undefined;
+                // Note: initialState === null means don't attempt to load in any state
+                if (initialState) {
+                    processLoadedDocState(initialState);
+                } else if (initialState === undefined) {
+                    requestStateViaSplice({
+                        cid: cid.current,
+                        activityId,
+                        docId,
+                        attemptNumber,
+                        userId,
+                    });
                 }
-            } catch (e) {
-                // ignore error
-            }
-
-            if (!stillSpeaksForDocument(coreIdWhenCalled)) {
-                // Same rule after the IndexedDB read, which is the longest
-                // wait here: handing the successor's core the state saved for
-                // the document it replaced would start it from the wrong
-                // renderer state entirely.
-                return;
-            }
-
-            if (localInfo) {
-                const coreState = JSON.parse(
-                    localInfo.coreState,
-                    serializedComponentsReviver,
-                );
-                const rendererState =
-                    localInfo.rendererState &&
-                    JSON.parse(
-                        localInfo.rendererState,
-                        serializedComponentsReviver,
-                    );
-                const coreInfo = JSON.parse(
-                    localInfo.coreInfo,
-                    serializedComponentsReviver,
-                );
-
-                // Record whether or not we loaded the renderer state before starting core
-                loadedInitialRendererState.current = Boolean(rendererState);
-
-                initializeRenderers(
-                    {
-                        rendererState,
-                        coreInfo,
-                    },
-                    coreIdWhenCalled,
-                );
-
-                initialCoreData.current = {
-                    coreState,
-                    requestedVariant: JSON.parse(
-                        coreInfo.generatedVariantString,
-                        serializedComponentsReviver,
-                    ),
-                };
-
-                loadedState = true;
-            }
-        }
-
-        if (!loadedState) {
-            if (flags.allowLoadState) {
-                try {
-                    // Note: initialState === null means don't attempt to load in any state
-                    if (initialState) {
-                        processLoadedDocState(initialState);
-                    } else if (initialState === undefined) {
-                        requestStateViaSplice({
-                            cid: cid.current,
-                            activityId,
-                            docId,
-                            attemptNumber,
-                            userId,
-                        });
-                    }
-                } catch (e: any) {
-                    if (!stillSpeaksForDocument(coreIdWhenCalled)) {
-                        // This load belongs to a document that has since been
-                        // rebuilt, or to a viewer that has gone away, so the
-                        // failure is not its to report — the same rule the
-                        // boot ladder follows.
-                        return;
-                    }
-                    let message = "";
-                    if ("message" in e) {
-                        message = e.message;
-                    }
-                    showFailureMessage(`Error loading doc state: ${message}`);
-                    // The core will never be started, so a host holding a boot
-                    // slot for this document has to hear about it (#1709).
-                    // Report just the failure signal, keeping the specific
-                    // message above on screen: `failCoreStart` would raise the
-                    // generic one over it, and offer a retry that would put
-                    // the same state to the same parser.
-                    reportCoreStartFailed();
+            } catch (e: any) {
+                if (!stillSpeaksForDocument(coreIdWhenCalled)) {
+                    // This load belongs to a document that has since been
+                    // rebuilt, or to a viewer that has gone away, so the
+                    // failure is not its to report — the same rule the
+                    // boot ladder follows.
                     return;
                 }
+                let message = "";
+                if ("message" in e) {
+                    message = e.message;
+                }
+                showFailureMessage(`Error loading doc state: ${message}`);
+                // The core will never be started, so a host holding a boot
+                // slot for this document has to hear about it (#1709).
+                // Report just the failure signal, keeping the specific
+                // message above on screen: `failCoreStart` would raise the
+                // generic one over it, and offer a retry that would put
+                // the same state to the same parser.
+                reportCoreStartFailed();
+                return;
             }
         }
 
@@ -3040,8 +2973,8 @@ export function DocViewer({
      * on screen, and spends the successor's single `reportCoreStartFailed`,
      * which latches on the CURRENT `coreId`.
      *
-     * The waits on both paths make that window wide: a load awaits a cid and
-     * then IndexedDB, and a boot awaits a handshake per attempt, backs off
+     * The waits on both paths make that window wide: a load awaits a cid,
+     * and a boot awaits a handshake per attempt, backs off
      * between attempts (#1711), and then evaluates. (The `SPLICE.getState`
      * round trip a load may start is not one of them: the load never awaits
      * it. It posts the request and hands straight off to the boot, and the
@@ -3933,7 +3866,7 @@ export function DocViewer({
             // (an unreadable saved record, a `cidFromText` that rejects) still
             // has to become a visible error rather than an unhandled
             // rejection. Only while the load still speaks for the document,
-            // though: it waits on a cid and on IndexedDB, so a rebuild can
+            // though: it waits on a cid, so a rebuild can
             // supersede it, and a stale give-up screen would both cover what
             // the successor is showing and spend its single
             // `reportCoreStartFailed` — see `stillSpeaksForDocument`.

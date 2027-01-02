@@ -47,7 +47,7 @@ fn writes_to_a_fraction_that_differ_by_rounding_agree() {
 fn writes_to_a_latex_tuple_that_differ_by_rounding_agree() {
     for rigid in ["", "rigid"] {
         let mut doc = load(&format!(
-            r#"<p name="p"><math name="P" format="latex">\left(0,1\right)</math></p><graph><point name="A">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point><polyline name="pl" {rigid} vertices="$P ($P.x+0.1,3) $A"/></graph><p name="q">$pl.vertices</p>"#
+            r#"<p name="p"><math name="P" format="latex">\left(0,1\right)</math></p><graph><point name="A">(5,5)<attractTo threshold="0.4"><point>(5.4,5.3)</point></attractTo></point><polyline name="pl" {rigid} vertices="$P ($P.x+0.1,3) $A"/></graph><p name="q">$pl.vertices</p>"#
         ))
         .unwrap();
         drag(

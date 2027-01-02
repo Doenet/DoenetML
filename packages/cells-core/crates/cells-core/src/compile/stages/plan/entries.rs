@@ -60,6 +60,12 @@ impl Planning<'_> {
                 self.ar.ref_mut(p).prop = Some(RefProp::of(ty, sel));
                 continue;
             }
+            // One that something may make a tuple of another number of entries
+            // is read at each of its coordinates as the document runs
+            // (#3444).
+            if self.rd.may_change_its_entries(rt, e) {
+                continue;
+            }
             let node = plan.node;
             let shown = display_of(self.rd.dast, plan);
             let message = if wanted == 2 {

@@ -583,6 +583,60 @@ fn extend_errors(ctx: &PlanCtx<'_, '_>) -> Result<()> {
     Ok(())
 }
 
+/// Whether it is a dropdown: as written on it or its source, else its
+/// answer's (choiceInput.inline).
+fn is_inline(ctx: &PlanCtx<'_, '_>) -> bool {
+    let written = |text: String| !text.trim().eq_ignore_ascii_case("false");
+    match (
+        ctx.written_attr_text("inline"),
+        ctx.extend_chain_attr_text("inline"),
+    ) {
+        (Some(text), _) | (None, Some(text)) => written(text),
+        (None, None) => ctx.extend_shown().is_none() && ctx.parent_flag("inline"),
+    }
+}
+
+/// `labelPosition` places a dropdown's label; a list of buttons has its
+/// label above it, so there it changes nothing (choiceInput.label-position,
+/// #3728). An `inline` that is no literal decides neither at load.
+fn warn_label_position(ctx: &mut PlanCtx<'_, '_>, inline: bool) {
+    if !inline
+        && ctx.written_attr_nodes("labelPosition").is_some()
+        && (ctx.written_attr_nodes("inline").is_none() || ctx.written_attr_text("inline").is_some())
+    {
+        ctx.warn_at_attribute(
+            "labelPosition",
+            "doenet-w0012",
+            "labelPosition is ignored for non-inline choiceInput",
+            &[],
+        );
+    }
+}
+
+/// What is said of an extend that writes only settings of its own, which is
+/// its source again (#4989): the error of an `inline` one that can't show
+/// a choice, and a warning at a `labelPosition` that places nothing.
+pub(crate) fn check_extend_settings(ctx: &mut PlanCtx<'_, '_>) -> Result<()> {
+    let inline = is_inline(ctx);
+    warn_label_position(ctx, inline);
+    if inline && ctx.written_attr_nodes("inline").is_some() {
+        inline_shows(ctx)?;
+    }
+    Ok(())
+}
+
+/// The error of an inline copy or extend of a source with an input in a
+/// choice: a dropdown shows its choices as text (REFERENCES-1.11).
+fn inline_shows(ctx: &PlanCtx<'_, '_>) -> Result<()> {
+    match ctx.source_input_in("choice") {
+        Some(input) => Err(ctx.marked_here(Error::InputNotShown {
+            input,
+            tag: "choice".into(),
+        })),
+        None => Ok(()),
+    }
+}
+
 /// What starts a choice input chosen and is ignored, a warning at the
 /// attribute ignored (choiceInput.preselect, DIAGNOSTICS-2.8): with
 /// `bindValueTo`, its `preselectChoice` and every `preSelect`, as the
@@ -685,15 +739,7 @@ const PRESELECT_NO_CHOICE: &str = "cells-preselect-no-choice";
 /// last, with `preserveLastChoice`). With `selectMultiple`, what is
 /// chosen is its choices' flags.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    // Written on it or its source, else its answer's (choiceInput.inline).
-    let written = |text: String| !text.trim().eq_ignore_ascii_case("false");
-    let inline = match (
-        ctx.written_attr_text("inline"),
-        ctx.extend_chain_attr_text("inline"),
-    ) {
-        (Some(text), _) | (None, Some(text)) => written(text),
-        (None, None) => ctx.extend_shown().is_none() && ctx.parent_flag("inline"),
-    };
+    let inline = is_inline(ctx);
     // An inline choice input written with an input in a choice: the
     // dropdown shows the choice as text, so the input is an error at it,
     // in a choice an extend may not add too (REFERENCES-1.11).
@@ -718,27 +764,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.error_at_input_in("choice", "choice");
     }
     let attrs = Attrs::of(ctx.record());
-    // `labelPosition` places a dropdown's label; a list of buttons has its
-    // label above it, so there it changes nothing (choiceInput.label-position,
-    // #3728). An `inline` that is no literal decides neither at load.
-    if !inline
-        && ctx.written_attr_nodes("labelPosition").is_some()
-        && (ctx.written_attr_nodes("inline").is_none() || ctx.written_attr_text("inline").is_some())
-    {
-        ctx.warn_at_attribute(
-            "labelPosition",
-            "doenet-w0012",
-            "labelPosition is ignored for non-inline choiceInput",
-            &[],
-        );
-    }
-    // A dropdown shows its choices as text: an inline copy or extend of a
-    // source with an input in a choice can't (REFERENCES-1.11).
-    if inline && let Some(input) = ctx.source_input_in("choice") {
-        return Err(ctx.marked_here(Error::InputNotShown {
-            input,
-            tag: "choice".into(),
-        }));
+    warn_label_position(ctx, inline);
+    if inline {
+        inline_shows(ctx)?;
     }
     let multiple = attrs.selectMultiple;
     if multiple && attrs.selectedIndex.is_some() {
@@ -966,6 +994,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // The places chosen, as shown, and how many: with `selectMultiple`
     // from the choices' flags, else the one `selectedIndex` names.
     let bound_multiple = multiple && attrs.bindValueTo.is_some();
+    // The rank each choice holds.
+    let mut place_ranks: Vec<Port> = Vec::new();
     let (first, indices, count): (Wire, Vec<Port>, Wire) = if multiple && own_choices {
         let ranks: Vec<Port> = choices
             .iter()
@@ -986,6 +1016,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 }
             })
             .collect();
+        // A shuffle's are its choices', whose order is given beside them; of
+        // choices that come and go, each holds the rank of its place.
+        place_ranks.clone_from(&ranks);
         if live_choices.is_some() {
             // Each place's choice's digit, by what it is worth: none of a
             // place with no choice.
@@ -1189,8 +1222,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 inputs,
             )
         };
+        // Of its own choices, read from their ranks, below.
         let chosen: Vec<Port> = indices
             .iter()
+            .filter(|_| place_ranks.is_empty())
             .map(|&k| {
                 let c = choice_at(&mut wiring, k);
                 named(&mut wiring, c)
@@ -1223,7 +1258,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             _ => Source::absent(),
         };
-        (joined(chosen), submitted)
+        let chosen = if chosen.is_empty() {
+            Source::absent()
+        } else {
+            joined(chosen)
+        };
+        (chosen, submitted)
     } else {
         (Source::absent(), Source::absent())
     };
@@ -1245,6 +1285,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect()
     } else {
         texts.clone()
+    };
+    // A text written to it chooses the choices it names (#3695).
+    let response_values = if place_ranks.is_empty() || shown_ports.is_empty() || n > 64 {
+        response_values
+    } else {
+        let ordered = permuted && live_choices.is_none();
+        let args = if ordered {
+            [&place_ranks[..], &texts, &order_ports].concat()
+        } else {
+            [&place_ranks[..], &shown_ports].concat()
+        };
+        Source::computed(
+            OpSpec::Sym(SymKind::TextsRanked {
+                n: byte(n),
+                ordered,
+            }),
+            args,
+        )
     };
     // Where its places can be written (#3695): one place chosen, or of
     // several, its choices its own and not bound; its texts then the texts
@@ -1466,10 +1524,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let bound: Option<Wire> = match attrs.bindValueTo {
         Some(p) if !multiple && own_choices && n <= usize::from(u8::MAX) => {
             use crate::program::SymKind;
+            // Another choice input's values chosen: their text (#2995).
+            let chosen = ctx.chosen_texts(p);
             // A math names the choice whose text, read as math, it is as
             // written, and choosing writes that math.
             // A number names the choice whose text is that number.
-            let kind = ctx.entry_kind(&ListEntry::Ref(p));
+            let kind = match chosen {
+                Some(_) => Some(ValueKind::Text),
+                None => ctx.entry_kind(&ListEntry::Ref(p)),
+            };
             let (math, number) = match kind {
                 Some(ValueKind::Math) => (true, false),
                 Some(ValueKind::Number) => (false, true),
@@ -1483,7 +1546,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     ));
                 }
             };
-            let (value, op) = if number {
+            let (value, op) = if let Some(chosen) = chosen {
+                (chosen, SymKind::TextPlace { n: byte(n) })
+            } else if number {
                 (Source::reference(p), SymKind::NumberPlace { n: byte(n) })
             } else if math {
                 // The expression, not its numeric value.
@@ -1525,18 +1590,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // name (choiceInput.bind), a bit a choice, which the choices read.
     let bound_chosen: Wire = match attrs.bindValueTo {
         Some(p) if multiple => {
-            let text = ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text);
-            if !text || !own_choices || n > MAX_BOUND_CHOICES || permuted {
+            let chosen = ctx.chosen_texts(p);
+            let text =
+                chosen.is_some() || ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text);
+            if !text || !own_choices || n > MAX_BOUND_CHOICES || live_choices.is_some() {
                 return Err(Error::Unsupported(
-                    "<choiceInput selectMultiple bindValueTo> of what is no text, with its choices shuffled or copied, or of more than 30 choices"
+                    "<choiceInput selectMultiple bindValueTo> of what is no text, with its choices copied or in a <conditionalContent>, or of more than 30 choices"
                         .into(),
                 ));
             }
-            let text = crate::components::values::text::text_of(ctx, &mut wiring, p);
+            let text = match chosen {
+                Some(chosen) => chosen,
+                None => crate::components::values::text::text_of(ctx, &mut wiring, p),
+            };
             let mut args = vec![wiring.hidden(text)];
             args.extend(texts.iter().copied());
+            // A shuffle's order, in which a choice made writes them.
+            if permuted {
+                args.extend(order_ports.iter().copied());
+            }
             Source::computed(
-                OpSpec::Sym(crate::program::SymKind::TextItemsNamed { n: byte(n) }),
+                OpSpec::Sym(crate::program::SymKind::TextItemsNamed {
+                    n: byte(n),
+                    ordered: permuted,
+                }),
                 args,
             )
             .into()

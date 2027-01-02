@@ -9,18 +9,17 @@
  * kind is free to move (the others are fixed or hidden), so that is the
  * one dragged.
  *
- * Both applets are known failures on the cells core's rows 212 (no
- * `<componentSize>`), 213 (a copied module's names dropped from its ids)
- * and 214 (a copy of a `doenet:` module read without its
- * `<moduleAttributes>`). A third case checks that no id repeats in a page
- * with two copies of one `doenet:` module: ids need only be unique and
- * stable, not spelled as `DoenetViewer` spells them. It passes on the
+ * The original moves a line to `x = 1.2`, 0.2 from where it snaps, which is
+ * the threshold itself; a pointer's drag there lands a rounding error past
+ * it, so the drag here is to 1.15.
+ *
+ * A third case checks that no id repeats in a page with two copies of one
+ * `doenet:` module: ids need only be unique and stable, not spelled as `DoenetViewer` spells them. It passes on the
  * cells core: there each copy keeps its own name in its ids
  * (`first.a`, `second.a`).
  */
 import { cesc } from "@doenet/utils";
 import { toMathJaxString } from "../../../src/util/mathDisplay";
-import { knownFailure } from "./prototype";
 
 /**
  * Drag the one free `kind` (`"point"` or `"line"`) on the page's board with
@@ -619,13 +618,9 @@ describe(
             );
         });
 
-        knownFailure(
-            "#2934",
-            "the Next button stays disabled; rows 212 and 214 are fixed, and what is left on the page is the copy's initialValueDx and numIterationsRequired, which the tutorial module doesn't declare (an error, module.undeclared)",
-            "cobweb intro tutorial",
-            () => {
-                const externalDoenetMLs = {
-                    tutorial: `<module name="initialCobwebTutorial">
+        it("cobweb intro tutorial", () => {
+            const externalDoenetMLs = {
+                tutorial: `<module name="initialCobwebTutorial">
     <moduleAttributes>
     <function name="function">x(4-x)</function>
     <number name="x0">0.5</number>
@@ -1111,12 +1106,12 @@ describe(
 
 </module>
 `,
-                };
+            };
 
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            doenetML: `
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        doenetML: `
   <setup>
     <function name="f">2x-x^2/3</function>
   </setup>
@@ -1125,385 +1120,280 @@ describe(
  
   <p>Credit achieved: <number extend="$_document1.creditAchieved" name="ca" /></p>
   `,
-                            externalDoenetMLs,
-                        },
-                        "*",
-                    );
-                });
+                        externalDoenetMLs,
+                    },
+                    "*",
+                );
+            });
 
-                let f = (x) => 2 * x - x ** 2 / 3;
+            let f = (x) => 2 * x - x ** 2 / 3;
 
-                cy.get("#ca").should("have.text", "0");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc1.addPoint1_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc1.addPoint1_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get("#ca").should("have.text", "0");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get(cesc("#cobwebTutorial.cc0.cc1.addPoint1_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc1.addPoint1_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("point", [0.9, -0.1]);
+            dragFree("point", [0.9, -0.1]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get("#ca").should("have.text", "0.167");
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get("#ca").should("have.text", "0.167");
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc2.addVline1_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc2.addVline1_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc2.addVline1_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc2.addVline1_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("line", [1.2, 1], [1.2, 2]);
+            dragFree("line", [1.15, 1], [1.15, 2]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.167");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.333");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.167");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "0.333");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc3.addHline1_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc3.addHline1_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc3.addHline1_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc3.addHline1_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("line", [2, 1.5], [3, 1.5]);
-                cy.get(cesc("#cobwebTutorial.cc0.cc3.addPoint2_button")).should(
-                    "be.visible",
-                );
-                cy.get("#ca").should("have.text", "0.333");
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc3.addPoint2_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            dragFree("line", [2, 1.5], [3, 1.5]);
+            cy.get(cesc("#cobwebTutorial.cc0.cc3.addPoint2_button")).should(
+                "be.visible",
+            );
+            cy.get("#ca").should("have.text", "0.333");
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get(cesc("#cobwebTutorial.cc0.cc3.addPoint2_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("point", [-0.1, 1.7]);
+            dragFree("point", [-0.1, 1.7]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.333");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.5");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.333");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "0.5");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc4.addPoint3_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc4.addPoint3_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc4.addPoint3_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc4.addPoint3_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("point", [1.8, 0]);
+            dragFree("point", [1.8, 0]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.5");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.667");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.5");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "0.667");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc5.addVline2_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc5addVline2_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc5.addVline2_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc5addVline2_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("line", [1.5, 3], [1.5, 4]);
+            dragFree("line", [1.5, 3], [1.5, 4]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.667");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.833");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.667");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "0.833");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc6.addHline2_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc6.addHline2_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addHline2_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addHline2_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("line", [4, 2.3], [5, 2.3]);
+            dragFree("line", [4, 2.3], [5, 2.3]);
 
-                cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).should(
-                    "be.visible",
-                );
-                cy.get("#ca").should("have.text", "0.833");
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc6.addPoint4_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).should(
+                "be.visible",
+            );
+            cy.get("#ca").should("have.text", "0.833");
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("point", [0.1, 2.5]);
+            dragFree("point", [0.1, 2.5]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.833");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "1");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.833");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "1");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc7.shortcutButton_button"),
-                ).click();
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc7.shortcutButton_button"),
-                ).should("not.exist");
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "1");
+            cy.get(
+                cesc("#cobwebTutorial.cc0.cc7.shortcutButton_button"),
+            ).click();
+            cy.get(
+                cesc("#cobwebTutorial.cc0.cc7.shortcutButton_button"),
+            ).should("not.exist");
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "1");
 
-                cy.get(cesc("#cobwebTutorial.resetTutorial_button")).click();
+            cy.get(cesc("#cobwebTutorial.resetTutorial_button")).click();
 
-                cy.get("#ca").should("have.text", "0");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc1.addPoint1_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc1addPoint1_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get("#ca").should("have.text", "0");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get(cesc("#cobwebTutorial.cc0.cc1.addPoint1_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc1addPoint1_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("point", [0.9, -0.1]);
+            dragFree("point", [0.9, -0.1]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get("#ca").should("have.text", "0.167");
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get("#ca").should("have.text", "0.167");
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc2.addVline1_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc2.addVline1_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc2.addVline1_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc2.addVline1_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("line", [1.2, 1], [1.2, 2]);
+            dragFree("line", [1.15, 1], [1.15, 2]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.167");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.333");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.167");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "0.333");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc3.addHline1_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc3.addHline1_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc3.addHline1_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc3.addHline1_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("line", [2, 1.5], [3, 1.5]);
+            dragFree("line", [2, 1.5], [3, 1.5]);
 
-                cy.get(cesc("#cobwebTutorial.cc0.cc3.addPoint2_button")).should(
-                    "be.visible",
-                );
-                cy.get("#ca").should("have.text", "0.333");
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc3.addPoint2_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc3.addPoint2_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc3.addPoint2_button")).should(
+                "be.visible",
+            );
+            cy.get("#ca").should("have.text", "0.333");
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get(cesc("#cobwebTutorial.cc0.cc3.addPoint2_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc3.addPoint2_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("point", [-0.1, 1.7]);
+            dragFree("point", [-0.1, 1.7]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.333");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.5");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.333");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "0.5");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc4.addPoint3_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc4.addPoint3_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc4.addPoint3_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc4.addPoint3_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("point", [1.8, 0]);
+            dragFree("point", [1.8, 0]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.5");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.667");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.5");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "0.667");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc5.addVline2_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc5.addVline2_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc5.addVline2_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc5.addVline2_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("line", [1.5, 3], [1.5, 4]);
+            dragFree("line", [1.5, 3], [1.5, 4]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.667");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.833");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.667");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "0.833");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc6.addHline2_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc6.addHline2_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addHline2_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addHline2_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("line", [4, 2.3], [5, 2.3]);
+            dragFree("line", [4, 2.3], [5, 2.3]);
 
-                cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).should(
-                    "be.visible",
-                );
-                cy.get("#ca").should("have.text", "0.833");
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc6.addPoint4_button"),
-                ).click();
-                cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).should(
-                    "not.exist",
-                );
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).should(
+                "be.visible",
+            );
+            cy.get("#ca").should("have.text", "0.833");
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).click();
+            cy.get(cesc("#cobwebTutorial.cc0.cc6.addPoint4_button")).should(
+                "not.exist",
+            );
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
 
-                dragFree("point", [0.1, 2.5]);
+            dragFree("point", [0.1, 2.5]);
 
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "not.be.disabled",
-                );
-                cy.get("#ca").should("have.text", "0.833");
-                cy.get(cesc("#cobwebTutorial.next_button")).click();
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "1");
+            cy.get(cesc("#cobwebTutorial.next_button")).should(
+                "not.be.disabled",
+            );
+            cy.get("#ca").should("have.text", "0.833");
+            cy.get(cesc("#cobwebTutorial.next_button")).click();
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "1");
 
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc7.shortcutButton_button"),
-                ).click();
-                cy.get(
-                    cesc("#cobwebTutorial.cc0.cc7.shortcutButton_button"),
-                ).should("not.exist");
-                cy.get(cesc("#cobwebTutorial.next_button")).should(
-                    "be.disabled",
-                );
-                cy.get("#ca").should("have.text", "1");
-            },
-        );
+            cy.get(
+                cesc("#cobwebTutorial.cc0.cc7.shortcutButton_button"),
+            ).click();
+            cy.get(
+                cesc("#cobwebTutorial.cc0.cc7.shortcutButton_button"),
+            ).should("not.exist");
+            cy.get(cesc("#cobwebTutorial.next_button")).should("be.disabled");
+            cy.get("#ca").should("have.text", "1");
+        });
 
         it("the last vertex's label shows its subscripts, not their tags", () => {
             // docs cobwebPolyline.mdx:67: the core sends the label as HTML,

@@ -42,6 +42,10 @@ pub(in crate::compile) struct Boxes<'a> {
     /// nothing now, and the tag is made with the blank (DIAGNOSTICS-2.7,
     /// #4594). Outlining hands them to the arenas.
     pub(in crate::compile) naming_nothing: Option<&'a HashSet<NodeId>>,
+    /// References past the entries a math is written with, which an earlier
+    /// compile found nothing can give one: each an error (DIAGNOSTICS-2.7,
+    /// #5341). Outlining hands them to the arenas.
+    pub(in crate::compile) never_given: Option<&'a HashSet<NodeId>>,
     /// The lists an earlier compile found differ in length under a name
     /// every branch of a choice declares (`Error::BranchListsDiffer`):
     /// each is a capped list now, its length a cell.
@@ -51,6 +55,9 @@ pub(in crate::compile) struct Boxes<'a> {
     marked: HashSet<NodeId>,
     /// The elements boxed for what they read, which report nothing.
     silent: HashSet<NodeId>,
+    /// The references one thing was refused as made from, each with the
+    /// list it names: where that is a box too, its error is the only one.
+    of_lists: Vec<(NodeId, TemplateId, ElemId)>,
 }
 
 /// What boxing records: the boxes' errors, and the failure to compile again
@@ -64,9 +71,11 @@ impl<'a> Boxes<'a> {
             restart: None,
             stage: Stage::Outline,
             naming_nothing: None,
+            never_given: None,
             live_lists: None,
             marked: HashSet::default(),
             silent: HashSet::default(),
+            of_lists: Vec::new(),
         }
     }
 
@@ -74,6 +83,13 @@ impl<'a> Boxes<'a> {
     /// nothing ([`Boxes::naming_nothing`]).
     pub(in crate::compile) fn naming_nothing(mut self, refs: &'a HashSet<NodeId>) -> Self {
         self.naming_nothing = Some(refs);
+        self
+    }
+
+    /// The same record, with the references an earlier compile found nothing
+    /// gives an entry ([`Boxes::never_given`]).
+    pub(in crate::compile) fn never_given(mut self, refs: &'a HashSet<NodeId>) -> Self {
+        self.never_given = Some(refs);
         self
     }
 
@@ -95,9 +111,28 @@ impl<'a> Boxes<'a> {
             restart: self.restart,
             stage: self.stage,
             naming_nothing: None,
+            never_given: None,
             live_lists: None,
             marked: self.marked,
             silent: self.silent,
+            of_lists: self.of_lists,
+        }
+    }
+
+    /// Notes that one thing is refused as made from reference `m`, which
+    /// names list `e` of template `t`, one a later stage may box.
+    pub(in crate::compile) fn made_of_a_list(&mut self, m: NodeId, t: TemplateId, e: ElemId) {
+        self.of_lists.push((m, t, e));
+    }
+
+    /// Once every stage that boxes is done: one thing made from a list in
+    /// error is the blank, and reports nothing more (DIAGNOSTICS-2.4,
+    /// DIAGNOSTICS-2.5, #5766), so the compile is made again with that
+    /// reference naming nothing.
+    pub(in crate::compile) fn blank_what_lists_in_error_make(&mut self, tables: &[Tables]) {
+        let of = std::mem::take(&mut self.of_lists);
+        if let Some(&(m, ..)) = of.iter().find(|&&(_, t, e)| tables[t.index()].is_box(e)) {
+            self.fail(Error::BoxedReferent(String::new()), Some(m));
         }
     }
 
@@ -418,11 +453,13 @@ impl Boxes<'_> {
         // and dropped by the compile's loop from a box no cycle made
         // (`plan_and_check`, #4346).
         // So is a setting written as a reference to a point, an error at
-        // its attribute reported beside the box's (DIAGNOSTICS-2.8, #3072).
+        // its attribute reported beside the box's (DIAGNOSTICS-2.8, #3072),
+        // and an attribute read as not written, a warning at it (#5768).
         warnings.retain(|d| {
             d.node.is_none_or(|n| !boxes.contains(&n))
                 || crate::compile::variants::is_variant_stop(d.code)
                 || (d.code == "doenet-w0106" && d.attribute.is_some())
+                || (d.code == crate::diagnostics::IGNORED && d.attribute.is_some())
         });
     }
 

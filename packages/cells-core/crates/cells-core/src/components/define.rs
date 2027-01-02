@@ -61,6 +61,7 @@ const BLANK: PropDef = PropDef {
     written_by_action: false,
     rendered: false,
     takes_no_change: false,
+    no_location: false,
     score: false,
     read_by_action: false,
     span: 1,
@@ -336,7 +337,13 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     AggOp::Values { .. },
                     Collection::Iterations | Collection::Gathered
                 )
-                | (AggOp::Products, Collection::Iterations)
+                | (
+                    AggOp::Products
+                        | AggOp::PointsMean { .. }
+                        | AggOp::PointsMeasure { .. }
+                        | AggOp::Rigid(_),
+                    Collection::Iterations
+                )
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -419,6 +426,12 @@ impl Prop {
     /// No write to this prop ever lands ([`PropDef::takes_no_change`]).
     pub(super) const fn takes_no_change(mut self) -> Self {
         self.def.takes_no_change = true;
+        self
+    }
+    /// Not a location, so `fixLocation` leaves it to change
+    /// ([`PropDef::no_location`]).
+    pub(super) const fn no_location(mut self) -> Self {
+        self.def.no_location = true;
         self
     }
     /// A grader reads this prop: an output wherever its component is.
@@ -597,6 +610,7 @@ pub(super) const fn definition(
             shows_evaluations: false,
             gives_domain: false,
             reads_no_text: false,
+            joins_references: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -1024,6 +1038,13 @@ impl ComponentDef {
         self.flags.center_in_numbers = true;
         self
     }
+    /// References written side by side in it are one operand
+    /// ([`super::Flags::joins_references`]).
+    pub(super) const fn joins_references(mut self) -> Self {
+        self.flags.joins_references = true;
+        self
+    }
+
     /// Text in it is read as nothing ([`super::Flags::reads_no_text`]).
     pub(super) const fn reads_no_text(mut self) -> Self {
         self.flags.reads_no_text = true;
@@ -2519,7 +2540,7 @@ macro_rules! component {
             $crate::components::define::has(PROPS, stringify!($expr)),
             concat!("component!: constrain_target names `", stringify!($expr), "`, which is not a prop"),
         );
-        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: false, flipped: false }
+        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: false, flipped: $crate::components::Flipped::No }
     }};
     (@constrain_target function $expr:ident) => {{
         const _: () = assert!(
@@ -2537,7 +2558,7 @@ macro_rules! component {
                 k += 1;
             }
         };
-        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: true, flipped: false }
+        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: true, flipped: $crate::components::Flipped::No }
     }};
     (@constrain_target by_element $f:ident) => {{
         $crate::components::ConstrainTarget::ByElement($crate::components::ByElementTarget($f))
@@ -2602,7 +2623,6 @@ macro_rules! component {
     (@kind Text) => { $crate::components::AttrKind::Text };
     (@kind TextOrRef) => { $crate::components::AttrKind::TextOrRef };
     (@kind Choice($c:expr)) => { $crate::components::AttrKind::Choice($c) };
-    (@kind Length) => { $crate::components::AttrKind::Length };
     (@kind ChoiceOrRef($c:expr)) => { $crate::components::AttrKind::ChoiceOrRef($c) };
     (@kind FlagOrWords($c:expr)) => { $crate::components::AttrKind::FlagOrWords($c) };
     (@kind LengthOrRef) => { $crate::components::AttrKind::LengthOrRef };
@@ -2614,7 +2634,7 @@ macro_rules! component {
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, Written, LiteralFlag, Content, Text, TextOrRef, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, Written, LiteralFlag, Content, Text, TextOrRef, Choice(values), ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
@@ -2640,7 +2660,6 @@ macro_rules! component {
     (@field Text) => { Option<String> };
     (@field TextOrRef) => { Option<$crate::components::OrRef<String>> };
     (@field Choice($c:expr)) => { Option<&'static str> };
-    (@field Length) => { Option<$crate::components::Length> };
     (@field ChoiceOrRef($c:expr)) => { Option<$crate::components::OrRef<&'static str>> };
     (@field FlagOrWords($c:expr)) => { Option<$crate::components::WordFlag> };
     (@field LengthOrRef) => { Option<$crate::components::OrRef<$crate::components::Length>> };
@@ -2672,7 +2691,6 @@ macro_rules! component {
     (@get Text, $r:ident, $a:expr) => { $r.text($a) };
     (@get TextOrRef, $r:ident, $a:expr) => { $r.text_or_ref($a) };
     (@get Choice($c:expr), $r:ident, $a:expr) => { $r.choice($a) };
-    (@get Length, $r:ident, $a:expr) => { $r.length($a) };
     (@get ChoiceOrRef($c:expr), $r:ident, $a:expr) => { $r.choice_or_ref($a) };
     (@get FlagOrWords($c:expr), $r:ident, $a:expr) => { $r.word_flag($a) };
     (@get LengthOrRef, $r:ident, $a:expr) => { $r.length_or_ref($a) };

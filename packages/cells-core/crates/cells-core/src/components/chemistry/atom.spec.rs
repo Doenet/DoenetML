@@ -53,6 +53,7 @@ spec! {
                   <atom name="a" atomicNumber="$n"/>
                   <textInput name="s" prefill="o"><label>s</label></textInput>
                   <atom name="b" symbol="$s"/>"#;
+        diagnostics["cells-setting-default", "cells-setting-default"]
         expect { "a.name" = "Hydrogen", "b.name" = "Oxygen" }
         request { "n.value" = 52, "s.value" = "Fe" }
         expect { "a.name" = "Tellurium", "a.group" = 16, "b.name" = "Iron", "b.atomicNumber" = 26 }

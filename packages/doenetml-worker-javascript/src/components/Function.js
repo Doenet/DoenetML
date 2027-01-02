@@ -25,6 +25,7 @@ import {
 } from "../utils/numberDisplay";
 import {
     returnLabelAttributes,
+    returnLabelWrittenAtStateVariableDefinition,
     returnWrapNonLabelsDescriptionsSugarFunction,
 } from "../utils/label";
 import {
@@ -477,7 +478,11 @@ export default class Function extends InlineComponent {
 
         let styleDescriptionDefinitions =
             returnTextStyleDescriptionDefinitions();
-        Object.assign(stateVariableDefinitions, styleDescriptionDefinitions);
+        Object.assign(
+            stateVariableDefinitions,
+            styleDescriptionDefinitions,
+            returnLabelWrittenAtStateVariableDefinition(),
+        );
 
         Object.assign(
             stateVariableDefinitions,
@@ -5070,7 +5075,12 @@ export default class Function extends InlineComponent {
             componentType: "curve",
             // Shadow selectedStyle so the adapted curve inherits the
             // function's per-component lineStyle/lineWidth overrides.
-            stateVariablesToShadow: ["label", "labelHasLatex", "selectedStyle"],
+            stateVariablesToShadow: [
+                "label",
+                "labelHasLatex",
+                "labelWrittenAt",
+                "selectedStyle",
+            ],
         },
         {
             stateVariable: "formula",

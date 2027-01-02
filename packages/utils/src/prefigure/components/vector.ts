@@ -1,5 +1,6 @@
 import {
     asFiniteNumber,
+    clipLineLikeToBounds,
     emptyGroup,
     escapeXml,
     extractFinitePointPair,
@@ -50,7 +51,18 @@ export function convertVectorToPrefigure({
         return null;
     }
 
-    const [ep1, ep2] = orientEndpointsForLineLabel(tail, head);
+    // The label is on the part of the vector in the graph.
+    const visible = clipLineLikeToBounds({
+        point1: tail,
+        point2: head,
+        bounds: sv.graphBounds,
+        tMin: 0,
+        tMax: 1,
+    });
+    const [ep1, ep2] = orientEndpointsForLineLabel(
+        ...(visible ?? ([tail, head] as [Point, Point])),
+        sv.graphBounds,
+    );
     const labelInfo = getLabelForLine({
         stateValues: sv,
         ep1,
@@ -87,7 +99,10 @@ export function convertVectorToPrefigure({
     }
 
     // Keep location policy aligned with line-family Doenet labelPosition mapping.
-    const location = lineLabelLocationValue(sv?.labelPosition, ep1, ep2) ?? 0.5;
+    const location =
+        lineLabelLocationValue(sv?.labelPosition, ep1, ep2, {
+            graphBounds: sv.graphBounds,
+        }) ?? 0.5;
 
     const anchor: Point = [
         Number((ep1[0] + (ep2[0] - ep1[0]) * location).toFixed(12)),
@@ -98,9 +113,13 @@ export function convertVectorToPrefigure({
         return vectorXml;
     }
 
-    // TODO: Map vector labelPosition to PreFigure label alignment once we have
-    // parity requirements for vector-native label placement.
-    const labelXml = `<label p="${escapeXml(anchorText)}" alignment="north" ${THEME_AWARE_LABEL_COLOR_ATTR}>${label}</label>`;
+    // Above the vector or below it, as `getLabelForLine` finds it fits: a
+    // free-standing label is upright, not turned along the vector, so a lean
+    // along the line means nothing to it.
+    const below = labelInfo.labelAttrs.some((attr) =>
+        attr.startsWith('alignment="s'),
+    );
+    const labelXml = `<label p="${escapeXml(anchorText)}" alignment="${below ? "south" : "north"}" ${THEME_AWARE_LABEL_COLOR_ATTR}>${label}</label>`;
 
     return `${vectorXml}${labelXml}`;
 }

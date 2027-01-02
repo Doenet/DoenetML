@@ -10,7 +10,7 @@ use cells_core::testing::test_utils::{load, load_error};
 #[test]
 fn a_hand_graded_given_by_a_reference_is_refused_by_name() {
     let (code, message) = load_error(r#"<boolean name="b"/><answer name="a" handGraded="$b"/>"#);
-    assert_eq!(code, "cells-unsupported");
+    assert_eq!(code, "doenet-e0090");
     assert!(message.contains("handGraded"), "{message}");
 }
 

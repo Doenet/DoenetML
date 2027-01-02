@@ -222,16 +222,113 @@ impl SourceReader<'_> {
         })
     }
 
+    /// What describes the element that holds `kids` of template `t`, as one
+    /// of type `ty` (REFERENCES-1.7): the last there, one in a group or a
+    /// module as if written in its place, one in every case or option of a
+    /// choice read through that.
+    pub(in crate::compile) fn description(
+        &self,
+        t: TemplateId,
+        kids: &[Child],
+        ty: ComponentType,
+    ) -> Description {
+        for c in kids.iter().rev() {
+            let Child::Elem(x) = *c else { continue };
+            let el = &self.outlined(t).elems[x.index()];
+            if el.component_type == ty {
+                return Description::Written(x);
+            }
+            let found = match el.body {
+                Body::Plain if stands_as_written(el) => self.description(t, &el.children, ty),
+                Body::Choice(cid) => self.described_in_each(cid, x, ty),
+                Body::Repeat { template }
+                    if self.may_describe(template, &self.outlined(template).children, ty, true) =>
+                {
+                    Description::Unknown
+                }
+                _ => Description::Nothing,
+            };
+            if !matches!(found, Description::Nothing) {
+                return found;
+            }
+        }
+        Description::Nothing
+    }
+
+    /// What the choice at element `at` describes with a `ty` of its cases or
+    /// options (a section, of a title), where nothing else written there may:
+    /// the component around it, past the groups it is written in.
+    pub(in crate::compile) fn described_alone_by(
+        &self,
+        mut at: (TemplateId, ElemId),
+        ty: ComponentType,
+    ) -> Option<(TemplateId, ElemId)> {
+        loop {
+            let (t, e) = self.outlined_around(at)?;
+            let holder = &self.outlined(t).elems[e.index()];
+            if t != at.0 {
+                return None;
+            }
+            let others = holder.children.iter().filter(|c| match **c {
+                Child::Elem(x) => x != at.1,
+                _ => false,
+            });
+            for c in others {
+                let found = self.description(t, std::slice::from_ref(c), ty);
+                if !matches!(found, Description::Nothing) {
+                    return None;
+                }
+            }
+            if !stands_as_written(holder) {
+                return Some((t, e));
+            }
+            at = (t, e);
+        }
+    }
+
+    /// [`Self::description`], of choice `cid`, element `x`: known where it
+    /// always shows one case or option, and each writes one.
+    fn described_in_each(&self, cid: ChoiceId, x: ElemId, ty: ComponentType) -> Description {
+        let def = self.choice(cid);
+        let mut known = true;
+        let mut any = false;
+        for &b in &def.branches {
+            match self.description(b, &self.outlined(b).children, ty) {
+                Description::Written(_) => {}
+                // What is read there is what it is with none, where the
+                // outline makes that (`name_case_descriptions`).
+                Description::Nothing => continue,
+                Description::InEach(..) | Description::Unknown => known = false,
+            }
+            any = true;
+        }
+        let one = match def.reactive {
+            true => !def.may_show_none(),
+            false => def.num_to_select == Some(1),
+        };
+        if !any {
+            Description::Nothing
+        } else if one && known {
+            Description::InEach(cid, x)
+        } else {
+            Description::Unknown
+        }
+    }
+
     /// Whether a repeat, a select or a conditional among the children of
     /// element `e` of template `t` may give it a child of type `ty` that
-    /// describes it: which one it is, the run decides.
+    /// describes it, the last there: which one it is, the run decides.
     pub(in crate::compile) fn may_be_described_by(
         &self,
         t: TemplateId,
         e: ElemId,
         ty: ComponentType,
     ) -> bool {
-        self.may_describe(t, &self.outlined(t).elems[e.index()].children, ty, false)
+        let kids = &self.outlined(t).elems[e.index()].children;
+        matches!(
+            self.description(t, kids, ty),
+            Description::InEach(..) | Description::Unknown
+        )
     }
 
     fn may_describe(&self, t: TemplateId, kids: &[Child], ty: ComponentType, made: bool) -> bool {
@@ -294,12 +391,61 @@ impl SourceReader<'_> {
         out
     }
 
-    /// How many of the children of element `e` of template `t` are text
-    /// that isn't blank.
-    pub(in crate::compile) fn texts_written(&self, t: TemplateId, e: ElemId) -> usize {
-        (self.outlined(t).elems[e.index()].children.iter())
-            .filter(|c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()))
-            .count()
+    /// The panels element `e` of template `t`, a `<sideBySide>`, holds, as
+    /// the view counts them (`num_panels`); None where the compile doesn't
+    /// know how many one of its children gives.
+    pub(in crate::compile) fn panels_of(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        self.panels_among(t, &self.outlined(t).elems[e.index()].children)
+    }
+
+    fn panels_among(&self, t: TemplateId, children: &[Child]) -> Option<usize> {
+        let mut n = 0;
+        for c in children {
+            let Child::Elem(k) = c else {
+                let blank =
+                    matches!(c, Child::Text(s) if self.dast.strings.get(*s).trim().is_empty());
+                n += usize::from(!blank);
+                continue;
+            };
+            let row = &self.outlined(t).elems[k.index()];
+            let ty = row.component_type;
+            n += match (&row.body, ty.tag()) {
+                _ if ty.def().renders == crate::components::Renders::Never => 0,
+                (Body::Repeat { template }, "repeat" | "repeatForSequence") => {
+                    let times = usize::try_from(self.written_iterations(t, *k)?).ok()?;
+                    times * self.panels_among(*template, &self.outlined(*template).children)?
+                }
+                (Body::Plain, "group" | "module" | "stickyGroup") => {
+                    self.panels_among(t, &row.children)?
+                }
+                // One box, shown or not.
+                (Body::Choice(_), _)
+                    if row.node != NodeId::NONE && self.dast.str(row.node) == "feedback" =>
+                {
+                    1
+                }
+                // One case is always shown, and each holds as many (#5554).
+                (Body::Choice(cid), "conditionalContent")
+                    if let choice = self.choice(*cid)
+                        && choice.reactive
+                        && !choice.may_show_none()
+                        && !choice.by_iteration
+                        && choice.by_index.is_none()
+                        && choice.follows.is_none() =>
+                {
+                    let mut held = (choice.branches.iter())
+                        .map(|&b| self.panels_among(b, &self.outlined(b).children));
+                    let first = held.next()??;
+                    if held.any(|n| n != Some(first)) {
+                        return None;
+                    }
+                    first
+                }
+                _ if ty.structure_kind().is_some() || ty.def().machinery.is_some() => return None,
+                _ => 1,
+            };
+        }
+        Some(n)
     }
 
     /// The list of components that is all branch `b` of a choice holds.
@@ -337,7 +483,7 @@ impl SourceReader<'_> {
                 _ => false,
             });
         let kids = self.elem_children(t, e);
-        // Compared by a prop (`sortByProp`), objects of one type read
+        // Compared by a prop (`sortByProp`), objects that share a type, read
         // elsewhere as their entries (a rectangle's vertices) are kept
         // whole too, as the sort plans them (`sort::component_operands`,
         // #4717).
@@ -345,18 +491,12 @@ impl SourceReader<'_> {
             && d.attr_peek(el.node, "sortByProp")
                 .and_then(|a| self.attr_text(a))
                 .is_some_and(|s| !s.trim().is_empty());
-        let first = kids
-            .first()
-            .map(|&k| self.outlined(t).elems[k.index()].component_type);
-        let object = |k: ElemId| {
-            let ty = self.outlined(t).elems[k.index()].component_type;
-            Some(ty) == first
-                && ty.response().is_none()
-                && ty.list_entry().is_some()
-                && ty
-                    .typing()
-                    .is_some_and(|x| x.kind == crate::components::types::TypeKind::Object)
-        };
+        let types: Vec<ComponentType> = (kids.iter())
+            .filter(|&&k| !self.kept_whole(t, k))
+            .map(|&k| self.outlined(t).elems[k.index()].component_type)
+            .collect();
+        let by_prop = by_prop && crate::components::types::join(&types).is_some();
+        let object = |k: ElemId| read_as_entries(self.outlined(t).elems[k.index()].component_type);
         // A shuffle moves a repeat's iterations whole, each one (#3163).
         let drawn = el.component_type.orders_by_draw();
         let all = !el.children.is_empty()
@@ -370,15 +510,15 @@ impl SourceReader<'_> {
 
     /// Whether element `k` of template `t` is, in a list of components, one
     /// kept whole: one no value can be read of, a conditional (a
-    /// `<feedback>`) with what it shows, or a group of several or of one
-    /// such (LISTS-2.5).
+    /// `<feedback>`) with what it shows, or a group of several, of one
+    /// such or of one beside text (LISTS-2.5).
     pub(in crate::compile) fn kept_whole(&self, t: TemplateId, k: ElemId) -> bool {
         use crate::components::types::TypeKind;
         let ty = self.outlined(t).elems[k.index()].component_type;
         if ty.plays(Role::Group) {
             return match self.elem_children(t, k)[..] {
                 [] => false,
-                [one] => self.kept_whole(t, one),
+                [one] => self.kept_whole(t, one) || self.holds_text(t, k),
                 _ => true,
             };
         }
@@ -392,6 +532,13 @@ impl SourceReader<'_> {
             && ty
                 .typing()
                 .is_some_and(|x| matches!(x.kind, TypeKind::Object | TypeKind::Content))
+    }
+
+    /// Whether text other than space is written beside what element `k` of
+    /// template `t` holds.
+    fn holds_text(&self, t: TemplateId, k: ElemId) -> bool {
+        (self.outlined(t).elems[k.index()].children.iter())
+            .any(|c| matches!(*c, Child::Text(s) if !self.dast.strings.get(s).trim().is_empty()))
     }
 
     /// Whether element `k` of template `t` is a repeat whose iterations
@@ -518,9 +665,40 @@ impl SourceReader<'_> {
     }
 }
 
+/// Whether a component of type `ty` is an object read elsewhere as its
+/// entries (a rectangle, as its vertices), which a sort by a prop compares
+/// as itself (LISTS-2.5, #4717).
+pub(in crate::compile) fn read_as_entries(ty: ComponentType) -> bool {
+    ty.response().is_none()
+        && ty.list_entry().is_some()
+        && ty
+            .typing()
+            .is_some_and(|x| x.kind == crate::components::types::TypeKind::Object)
+}
+
 /// Whether `el` is a group or a module, whose content its parent reads as
 /// if it were written in its place (PLACEMENT-1.1).
 fn stands_as_written(el: &Elem) -> bool {
     matches!(el.body, Body::Plain)
         && (el.component_type.plays(Role::Group) || el.component_type.plays(Role::Module))
+}
+
+/// What describes an element ([`SourceReader::description`]).
+#[derive(Debug, Clone, Copy)]
+pub(in crate::compile) enum Description {
+    /// One written in its template.
+    Written(ElemId),
+    /// One in each case or option of a choice in its template, or in some
+    /// of them and none in the others, the element given.
+    InEach(ChoiceId, ElemId),
+    /// None.
+    Nothing,
+    /// Whether there is one, or which it is, only the run says.
+    Unknown,
+}
+
+/// The name, one no author can write, that what describes a component as
+/// one of type `ty` bears in each case or option of a choice.
+pub(in crate::compile) fn description_name(ty: ComponentType) -> String {
+    format!(".={}", ty.tag())
 }

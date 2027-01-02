@@ -42,16 +42,18 @@ export function labelMaskCss(props: GraphLabelProps): string {
 /** How a kind of object places its label: a point beside itself, a line
  * (a segment, a ray, a vector) beside itself by JSXGraph's position, a
  * curve (a function's, one through points, an equilibrium curve) by
- * JSXGraph's position too, a shape (a polygon, an angle) where JSXGraph
- * puts a shape's label, and an outline (a circle, a region) there too, but
- * at JSXGraph's default label offset, which those keep. */
-export type LabelKind = "point" | "line" | "curve" | "shape" | "outline";
+ * JSXGraph's position too, a shape (a polygon) where JSXGraph puts a
+ * shape's label, an outline (a circle, a region, a polyline) there too, but
+ * at JSXGraph's default label offset, which those keep, and an angle on the
+ * side of its arc that JSXGraph picks by the way the angle opens. */
+export type LabelKind =
+    "point" | "line" | "curve" | "shape" | "outline" | "angle";
 
 type Placement = {
     position?: string;
     offset: [number, number];
-    anchorX: "left" | "right" | "middle";
-    anchorY: "top" | "bottom" | "middle";
+    anchorX: "left" | "right" | "middle" | "auto";
+    anchorY: "top" | "bottom" | "middle" | "auto";
 };
 
 /** A point's label by its `labelPosition`, as `calculatePointLabelAnchor`. */
@@ -199,7 +201,12 @@ export function labelPlacement(
         // DoenetViewer's circle and region renderers leave as is).
         return { offset: [10, 10], anchorX: "left", anchorY: "middle" };
     }
-    // A polygon's and an angle's label: JSXGraph sets their offset to 0.
+    if (kind === "angle") {
+        // JSXGraph reads which way the angle opens, and turns the label's
+        // anchor away from its arc.
+        return { offset: [0, 0], anchorX: "auto", anchorY: "auto" };
+    }
+    // A polygon's label: JSXGraph sets its offset to 0.
     return { offset: [0, 0], anchorX: "left", anchorY: "middle" };
 }
 
@@ -235,6 +242,33 @@ export function labelAttributes(
         highlightStrokeOpacity: 1,
     };
 }
+
+/** How far a text's baseline is above the bottom of its line, for the
+ * canvas's font: 3px of its 12px. */
+const DESCENT = "-0.25em";
+
+/**
+ * Have a board's SVG texts that are anchored at their bottom stand on their
+ * anchor by their line's bottom, as an HTML text (`DoenetViewer`'s) does:
+ * JSXGraph puts an SVG text's baseline there, 3px lower.
+ */
+export function standTextsOnTheirBottom(board: JSG.Board) {
+    const renderer = board.renderer as unknown as {
+        updateInternalText?: (text: SvgText) => void;
+    };
+    const draw = renderer.updateInternalText;
+    if (!draw) return;
+    renderer.updateInternalText = function (text) {
+        draw.call(this, text);
+        if (
+            text.getAnchorY() === "bottom" &&
+            text.rendNode.getAttribute("dy") !== DESCENT
+        ) {
+            text.rendNode.setAttribute("dy", DESCENT);
+        }
+    };
+}
+type SvgText = { rendNode: SVGElement; getAnchorY(): string };
 
 /** What a label was last drawn as, so it changes only when its props do. */
 export type DrawnLabel = { key: string | null };

@@ -92,3 +92,126 @@ fn a_heading_is_completed_by_the_credit_its_division_tracks() {
         assert_eq!(color(&source), want, "{source}");
     }
 }
+
+/// The colors of the heading of `S` in the light theme and the dark one,
+/// after `act`, shown under `flags`.
+fn heading(
+    source: &str,
+    flags: DisplayFlags,
+    act: impl Fn(&mut cells_core::Document),
+) -> [String; 2] {
+    let mut doc = load(source).unwrap();
+    act(&mut doc);
+    let id = doc.resolve_path("S").unwrap().index();
+    let mut view = View::new(&doc, flags, Default::default());
+    let flat = serde_json::to_value(view.tree(&doc)).unwrap();
+    let elements = flat["elements"].as_object().unwrap();
+    let sent = elements.values().find(|e| e["id"] == id).unwrap();
+    ["titleColor", "titleColorDarkMode"]
+        .map(|k| sent["properties"][k].as_str().unwrap().to_string())
+}
+
+/// Where correctness is hidden, by the division, around it or by the host,
+/// its heading keeps the color it has before any submission, whether the
+/// answers are right, wrong or partly right; shown, it follows them.
+#[test]
+fn a_heading_keeps_its_color_where_correctness_is_hidden() {
+    let hidden_by_host = DisplayFlags {
+        show_correctness: false,
+        ..DisplayFlags::default()
+    };
+    let submit = |doc: &mut cells_core::Document| {
+        let a = doc.resolve_path("A").unwrap();
+        doc.submit(a);
+    };
+    let answers = [
+        RIGHT.to_string(),
+        RIGHT.replace("<math>x</math>", "<math>y</math>"),
+        RIGHT.replace("<award>", r#"<award credit="0.5">"#),
+    ];
+    for (n, answer) in answers.iter().enumerate() {
+        for (open, close) in [
+            (r#"<problem name="S" boxed HIDE>"#, "</problem>"),
+            (
+                r#"<section HIDE><problem name="S" boxed>"#,
+                "</problem></section>",
+            ),
+            (r#"<aside name="S" aggregateScores HIDE>"#, "</aside>"),
+            (r#"<proof name="S" aggregateScores HIDE>"#, "</proof>"),
+            (
+                r#"<section name="S" boxed sectionWideCheckWork HIDE>"#,
+                "</section>",
+            ),
+            (
+                r#"<section name="S" boxed completedColorRequiresCredit aggregateScores HIDE>"#,
+                "</section>",
+            ),
+            (
+                r#"<cascade><section name="S" boxed inProgressColor="yellow" HIDE>"#,
+                "</section></cascade>",
+            ),
+            (
+                r#"<section HIDE><cascade boxAll><section name="S" inProgressColor="yellow">"#,
+                "</section></cascade></section>",
+            ),
+        ] {
+            let source = |hide: &str| {
+                let open = open.replace("HIDE", hide);
+                format!(r#"<section inProgressColor="yellow">{open}{answer}{close}</section>"#)
+            };
+            let shown = source("");
+            let before = heading(&shown, DisplayFlags::default(), |_| ());
+            let after = heading(&shown, DisplayFlags::default(), submit);
+            assert_eq!(before == after, n == 1, "{shown}");
+            assert_eq!(heading(&shown, hidden_by_host, submit), before, "{shown}");
+            let hidden = source(r#"showCorrectness="false""#);
+            assert_eq!(
+                heading(&hidden, DisplayFlags::default(), submit),
+                before,
+                "{hidden}"
+            );
+        }
+    }
+    // One with nothing to score is completed from the start, hidden or not.
+    let empty = |hide: &str| format!(r#"<problem name="S" boxed{hide}><p>a</p></problem>"#);
+    let nothing = |_: &mut cells_core::Document| ();
+    let shown = heading(&empty(""), DisplayFlags::default(), nothing);
+    assert_eq!(shown[0], "var(--lightGreen)");
+    assert_eq!(heading(&empty(""), hidden_by_host, nothing), shown);
+    assert_eq!(
+        heading(
+            &empty(r#" showCorrectness="false""#),
+            DisplayFlags::default(),
+            nothing
+        ),
+        shown
+    );
+}
+
+/// The color follows as correctness is hidden and shown again.
+#[test]
+fn a_heading_follows_whether_correctness_is_hidden() {
+    let source = format!(
+        r#"<booleanInput name="b" prefill="true"/><problem name="S" boxed showCorrectness="$b">{RIGHT}</problem>"#
+    );
+    let mut doc = load(&source).unwrap();
+    let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
+    view.tree(&doc);
+    let [s, a, b] = ["S", "A", "b"].map(|n| doc.resolve_path(n).unwrap());
+    let id = view.id_of(s).unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let mut sent = |doc: &mut cells_core::Document, on: Option<f64>| {
+        let tick = match on {
+            None => doc.submit(a),
+            Some(value_now) => doc.request(&[cells_core::Request {
+                cell: value,
+                value: value_now,
+            }]),
+        };
+        let changes = serde_json::to_value(view.after_tick(doc, &tick)).unwrap();
+        changes["elements"][id.to_string()].to_string()
+    };
+    assert!(sent(&mut doc, None).contains("lightGreen"));
+    assert!(sent(&mut doc, Some(0.0)).contains("mainGray"));
+    assert!(sent(&mut doc, Some(1.0)).contains("lightGreen"));
+}

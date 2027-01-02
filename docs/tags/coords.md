@@ -186,13 +186,6 @@ expect: { shows: "(2,4,6) 6|(2,4,6)|(0,0,0), (2,4,6)" }
 name: one value is a point of one dimension
 doenetML: <setup><coords name="c">5</coords></setup><p>$c|<point>$c</point></p>
 expect: { shows: "5|5" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "an error: a point has two coordinates"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point>$c</point>"'
 ```
 
 ```yaml case

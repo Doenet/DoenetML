@@ -24,6 +24,7 @@ spec! {
         doenet r#"<mathInput name="n" prefill="1"><label>n</label></mathInput>
                   <atom name="a" atomicNumber="$n"/>
                   <electronConfiguration name="e" extend="$a.electronConfiguration"/>"#;
+        diagnostics["cells-setting-default"]
         expect { "e.text" = "1s¹" }
         request { "n.value" = 3 }
         expect { "e.text" = "1s² 2s¹" }

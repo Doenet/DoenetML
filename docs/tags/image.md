@@ -40,13 +40,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106'
             - 'after step 1 (typeText)'
             - 'after step 2 (typeText)'
-    cells:
-        ref: "#4057"
-        reason: "the width is a number, which a text input doesn't take"
-        fails:
-            - 'after the load: w shows'
-            - 'after the load: unexpected error cells-value-does-not-fit'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue that the core API'
 ```
 
 ```yaml case
@@ -94,14 +87,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0218 at "width=\"900 furlongs\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"wide\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
-    cells:
-        ref: "#5092"
-        reason: "a negative width and one with an unknown unit are read as pixels, neither with a diagnostic"
-        fails:
-            - 'after the load: renders i2: width'
-            - 'after the load: renders i3: width'
-            - 'after the load: no error at "width=\"-20px\""'
-            - 'after the load: no error at "width=\"900 furlongs\""'
 ```
 
 ```yaml case

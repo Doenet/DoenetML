@@ -64,6 +64,47 @@ pub struct Length {
     pub gathered: u32,
 }
 
+/// An indexed reference a `<collect>` gathers (`$l[$i]`), or gathers
+/// through: only while what it names exists, so a change of that rebuilds
+/// (#5039).
+#[derive(Debug, Clone, Copy)]
+pub struct Indexed {
+    /// The cell that holds 1 while it exists.
+    pub present: crate::document::CellIdx,
+    /// The scope it is read in and the reference, which name it in every
+    /// build.
+    pub key: (ScopeId, NodeId),
+    /// Whether the build gathered it.
+    pub open: bool,
+}
+
+/// An option's weight a select drew by whose value its scope or the
+/// document's variant decides: a build that drew by another draws again
+/// (#5805).
+#[derive(Debug, Clone, Copy)]
+pub struct Weight {
+    /// The cell that holds it.
+    pub cell: crate::document::CellIdx,
+    /// The select's scope and the element that writes it, which name it in
+    /// every build.
+    pub key: (ScopeId, NodeId),
+    /// The weight the build drew by ([`Weight::bits`]).
+    pub drawn: u32,
+}
+
+impl Weight {
+    /// Weight `v` as a build keeps it among its counts; one that is no
+    /// positive number is 0.
+    pub fn bits(v: f64) -> u32 {
+        let w = v as f32;
+        if w > 0.0 && w.is_finite() {
+            w.to_bits()
+        } else {
+            0
+        }
+    }
+}
+
 /// A reference site as built (a core API `showReference`, ADR 0120): the
 /// site, by its place in the DAST's sites, the component it stands in as
 /// if its last child (in the iteration it is in), and the component the
@@ -173,6 +214,10 @@ pub struct Structure {
     pub gates: Vec<Gate>,
     /// Every list of a live length a collect gathers from.
     pub lengths: Vec<Length>,
+    /// Every option's weight that its scope decides.
+    pub weights: Vec<Weight>,
+    /// Every indexed reference a collect gathers whose index a value gives.
+    pub indexed: Vec<Indexed>,
     /// Every reference site it built.
     pub sites: Vec<SiteComp>,
     /// Each seeded cell of a copy with state (ADR 0056), in component

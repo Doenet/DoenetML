@@ -5,7 +5,7 @@
 //! the two never disagree; its entries are that order, numbers, which no
 //! request changes.
 
-use super::sort::{How, Out, wire_order};
+use super::sort::{How, Out, empty_prop_name, wire_order};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -17,7 +17,7 @@ component! {
     /// ordered as `<sort>` orders them (`type`, `sortByComponent`,
     /// `sortVectorsBy`, `sortByProp`).
     tags: ["sortIndices"],
-    flags: [copyable],
+    flags: [copyable, joins_references],
     default_prop: numbers,
     props {
         // How many positions it lists: the live length (ADR 0129,
@@ -56,6 +56,7 @@ component! {
 /// The order port of [`wire_order`], as the entries.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    empty_prop_name(ctx);
     let how = How {
         r#type: attrs.r#type,
         sortByComponent: attrs.sortByComponent.unwrap_or(Source::given(1.0)),

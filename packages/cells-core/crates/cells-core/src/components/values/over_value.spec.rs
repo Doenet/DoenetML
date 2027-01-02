@@ -29,7 +29,8 @@ spec! {
                   <number name="x2" extend="$mn[2].x"/>"#;
         expect {
             "mn.numComponents" = 2, "x2.value" = 2,
-            "gmin.numComponents" = 1, "gmax.numComponents" = 0,
+            // No greatest value is one blank (VALUES-2.3, #5198).
+            "gmin.numComponents" = 1, "gmax.numComponents" = 1,
         }
     }
 

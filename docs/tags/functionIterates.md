@@ -485,12 +485,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no error at "$fi.iterates"'
             - 'unexpected warning doenet-w0203 at "$fi.iterates"'
-    cells:
-        ref: "#3311, #3983"
-        reason: "no error, and no error box; the iterates are shown, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$fi.iterates"'
 ```
 
 ## Points
@@ -553,14 +547,6 @@ expect:
         P: { coords: [2, 3] }
         Q: { coords: [1, 2] }
         $r[3].R: { coords: [2, 3] }
-expectedFailures:
-    cells:
-        ref: "#4287"
-        reason: "a point from an iterate is an error, and isn't drawn"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders Q: it is not drawn"
-            - 'after the load: unexpected error doenet-e0065 at "<point name=\"Q\" extend=\"$fi[1]\"/>"'
 ```
 
 ```yaml case

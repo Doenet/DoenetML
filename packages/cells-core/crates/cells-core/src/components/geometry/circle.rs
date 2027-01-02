@@ -192,20 +192,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let center = match attrs.center {
-        // A number (`center="3"`), a point of one coordinate, is no
-        // center: an error at the attribute, and the center blank; the
-        // circle is made (#4070).
-        Some(PointAttr::OtherDims(ref coords, Error::BadMath { ref text, .. }))
-            if coords.len() == 1 && text.trim().parse::<f64>().is_ok() =>
-        {
-            let error = Error::BadMath {
-                text: text.clone(),
-                reason: crate::error::NO_POINT.into(),
-            };
-            ctx.error_not_boxing(&error.at_attr("center"));
-            // The blank, which shows as one (ADR 0046).
-            let blank = || Source::constant(crate::program::MISSING);
-            Some(GivenPoint::Tuple([blank(), blank()]))
+        // A number (`center="3"`) is no center, and the circle is made
+        // (#4070).
+        ref given if let Some(blank) = super::number_for_a_point(ctx, "center", given) => {
+            Some(blank)
         }
         // One of three coordinates loses its third.
         ref given @ Some(PointAttr::OtherDims(ref coords, _)) if coords.len() == 3 => {
@@ -396,7 +386,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let radius = radius_wire(&mut wiring);
             [
                 Wire::own(tp(0, 0)),
-                Wire::computed(OpSpec::Sub, vec![tp(0, 1), at.radius]),
+                Wire::computed(OpSpec::SubCoord, vec![tp(0, 1), at.radius]),
                 radius,
             ]
         }

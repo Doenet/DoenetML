@@ -1,5 +1,6 @@
 blank, it is the empty set: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
 a prefill read in its variable: cells 24 · essential 2 · constant 11 · instrs 11 · components 3
+a variable and a prefill from other values: cells 71 · essential 23 · constant 18 · instrs 30 · components 9
 points added, toggled and deleted: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
 intervals toggled between shown points: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
 a point inside an interval is additional, and splits it when toggled: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
@@ -10,4 +11,5 @@ a math input bound to it edits it too: cells 30 · essential 8 · constant 14 ·
 a LaTeX prefill, and a point held to the line and rounded to dx: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
 a label child: cells 19 · essential 2 · constant 12 · instrs 5 · components 4
 in a math, it is its subset: cells 28 · essential 4 · constant 12 · instrs 12 · components 5
+a prefill written empty is read as not written, with a warning: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
 a prefill that is no set, and an end that is no number, read as not written: cells 47 · essential 10 · constant 12 · instrs 25 · components 6

@@ -46,6 +46,11 @@ export type CoreInitializeOptions = {
     docId?: string;
     attemptNumber?: number;
     requestedVariantIndex?: number;
+    /** The number the document's first division on a counter takes, by the
+     * type of a division it counts, which the cells core starts at. The
+     * JavaScript worker takes them through `generateJavascriptDast`
+     * instead. */
+    initializeCounters?: Record<string, number>;
     /** The last state report the attempt sent, as the host stored it,
      * which the load restores. The cells worker takes its own reports and
      * refuses any other; the JavaScript worker takes its state through

@@ -1,5 +1,5 @@
 its layout attributes are presentation: cells 10 · essential 1 · constant 8 · instrs 1 · components 8
-a reference in a layout attribute is refused: cells 8 · essential 0 · constant 8 · instrs 0 · components 4
+a reference in its alignment is read, and followed: cells 33 · essential 6 · constant 19 · instrs 8 · components 9
 an attribute nothing reads is an error, and the tag is made without it: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
 its settings are properties: a cell's from itself, its row, its column, then the tabular: cells 14 · essential 0 · constant 14 · instrs 0 · components 13
 a cell takes the column it starts in, and its end border from the last it covers: cells 14 · essential 0 · constant 14 · instrs 0 · components 12

@@ -41,12 +41,6 @@ expect:
     renders:
         do: { orbitals: [{ label: 1s, boxes: [UD] }, { label: 2p, boxes: [U, "", ""] }] }
         dq: { orbitals: [{ label: a, boxes: [UD] }, { label: 2p, boxes: [U, "", ""] }] }
-expectedFailures:
-    cells:
-        ref: "#5742"
-        reason: "prefillLabel is ignored beside a prefill by reference"
-        fails:
-            - 'after the load: renders dq: orbitals: "1s [UD], 2p [U][][]", expected "a [UD], 2p [U][][]"'
 ```
 
 ```yaml case
@@ -77,14 +71,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "symbol=\"$ti\""'
-    cells:
-        ref: "#3010, #5180"
-        reason: "a prefill that can change is refused, and there is no info at symbol"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeText): p shows'
-            - 'no info at "symbol=\"$ti\""'
-            - 'unexpected error cells-unsupported at "<orbitalDiagramInput name=\"o\"'
 ```
 
 ```yaml case
@@ -128,11 +114,6 @@ expect:
     diagnostics: [{ level: warning, marks: 'prefill=""' }]
 expectedFailures:
     js:
-        ref: "#5755"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "prefill=\"\""'
-    cells:
         ref: "#5755"
         reason: "no warning"
         fails:

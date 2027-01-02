@@ -62,6 +62,10 @@ pub enum SubsetPart {
     Intervals,
     /// Its points that are no end of an interval.
     IsolatedPoints,
+    /// The subset as a comparison reads it, intervals and points, or the
+    /// math itself where it names no subset or is a number or a list
+    /// (`subsetOfReals.display-mode`, #5542).
+    Compared,
 }
 
 impl Subset {
@@ -268,6 +272,19 @@ impl Subset {
         }
     }
 
+    /// `e` as a comparison with a subset in `var` reads it: the subset it
+    /// names; `None` for `e` itself, where it names none, or is a number or
+    /// a list, which stay the values they are (#5542).
+    pub(crate) fn compared(e: &Expr, var: &Expr) -> Option<Expr> {
+        if matches!(e, Expr::Seq(SeqKind::List, _)) || number_value(e).is_some() {
+            return None;
+        }
+        match Subset::read(e, var) {
+            Subset::Invalid => None,
+            s => Some(s.expr(var, false)),
+        }
+    }
+
     /// The subset as an expression: intervals and points, or inequalities
     /// in `var`, as the JavaScript core writes one.
     pub(crate) fn expr(&self, var: &Expr, inequalities: bool) -> Expr {
@@ -310,14 +327,14 @@ impl Subset {
     /// entry alone, nothing for none.
     pub(crate) fn part(&self, part: SubsetPart, var: &Expr, inequalities: bool) -> Expr {
         let Subset::Pieces(ps) = self else {
-            return if part == SubsetPart::Value {
+            return if matches!(part, SubsetPart::Value | SubsetPart::Compared) {
                 Expr::Blank
             } else {
                 Expr::Seq(SeqKind::List, Vec::new())
             };
         };
         let mut xs: Vec<Expr> = match part {
-            SubsetPart::Value => return self.expr(var, inequalities),
+            SubsetPart::Value | SubsetPart::Compared => return self.expr(var, inequalities),
             SubsetPart::Points | SubsetPart::PointsClosed => {
                 let mut points: Vec<(f64, bool)> = Vec::new();
                 let mut add = |x: f64, inside: bool| {

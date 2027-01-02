@@ -871,6 +871,20 @@ impl Emit<'_> {
             repeats: self.x.repeats,
             gates: self.x.gates,
             lengths: self.x.lengths,
+            weights: (self.x.weights.iter())
+                .map(|&(s, key, drawn)| crate::build::Weight {
+                    cell: slot_to_cell[s.index()],
+                    key,
+                    drawn,
+                })
+                .collect(),
+            indexed: (self.x.present.iter())
+                .map(|&(s, key, open)| crate::build::Indexed {
+                    present: slot_to_cell[s.index()],
+                    key,
+                    open,
+                })
+                .collect(),
             sites: self.x.sites,
             copy_seeds,
             late_seeds,

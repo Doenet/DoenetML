@@ -1629,40 +1629,30 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2928",
-            "the prototype math input has no preview",
-            "MathInput preview open with error message passes accessibility checks",
-            () => {
-                // The original sent the raw LaTeX `\frac{1` with `callAction1`;
-                // here a fraction with no denominator is typed.
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            doenetML: `
+        it("MathInput preview open with error message passes accessibility checks", () => {
+            // The original sent the raw LaTeX `\frac{1` with `callAction1`;
+            // here what doesn't parse is typed (mathInput.invalid).
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        doenetML: `
     <p><mathInput name="mi" showPreview /></p>
                     `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#mi textarea").type("1/", { force: true });
-
-                cy.wait(600);
-                cy.get("#mi [data-test='MathInput Preview']").should(
-                    "be.visible",
+                    },
+                    "*",
                 );
-                cy.get("#mi-preview .MathJax").should("not.exist");
-                cy.get("#mi-preview").should(
-                    "contain.text",
-                    "Invalid expression:",
-                );
+            });
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#mi textarea").type("a@", { force: true });
+
+            cy.wait(600);
+            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+            cy.get("#mi-preview .MathJax").should("not.exist");
+            cy.get("#mi-preview").should("contain.text", "Invalid expression:");
+
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
     },
 );

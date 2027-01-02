@@ -29,6 +29,9 @@ pub(super) struct Compare {
     pub(super) post: Post,
     /// Some entries matching gives a fraction (`matchPartial`).
     pub(super) partial: bool,
+    /// Whether another award of the answer can give full credit, where
+    /// `partial` ([`Planning::say_one_value_against_a_list`]).
+    pub(super) beside_full: bool,
     /// Entries match in any order (`unorderedCompare`).
     pub(super) unordered: bool,
     /// Entries match only where they stand (`matchByExactPositions`).
@@ -70,6 +73,46 @@ pub(super) struct Compare {
     pub(super) level_port: Option<Port>,
     /// `expandOnCompare`, where `level_ref` is.
     pub(super) level_expand: bool,
+    /// How far a literal `simplifyOnCompare` simplifies.
+    pub(super) simplify: crate::program::Simplify,
+    /// The on/off settings read from a value (`symbolicEquality="$b"`),
+    /// each by its place in [`FLAGS`]: every field above is as with these
+    /// on, and [`Planning::each_way`] plans the comparison with each on and
+    /// off.
+    pub(super) live: [Option<Live>; FLAGS.len()],
+}
+
+/// The on/off settings of a comparison.
+const FLAGS: [&str; 9] = [
+    "symbolicEquality",
+    "expandOnCompare",
+    "unorderedCompare",
+    "matchPartial",
+    "matchByExactPositions",
+    "allowedErrorIsAbsolute",
+    "includeErrorInNumberExponents",
+    "matchBlanks",
+    "caseInsensitiveMatch",
+];
+
+/// The most of them a comparison reads from values: each doubles what is
+/// planned.
+const MAX_LIVE_FLAGS: usize = 5;
+
+/// What an on/off setting reads, which can change as the document runs.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Live {
+    /// One reference to a boolean.
+    Ref(RefId),
+    /// A condition (`"not $b"`, `"$n > 2"`).
+    Written(AttrId),
+}
+
+/// An on/off setting (ATTRIBUTES-1.4).
+#[derive(Debug, Clone, Copy)]
+pub(super) enum OnOff {
+    Is(bool),
+    Live(Live),
 }
 
 impl Default for Compare {
@@ -78,6 +121,7 @@ impl Default for Compare {
             syntactic: false,
             post: Post::None,
             partial: false,
+            beside_full: false,
             unordered: false,
             exact_positions: false,
             ordered: false,
@@ -94,11 +138,69 @@ impl Default for Compare {
             level_ref: None,
             level_port: None,
             level_expand: false,
+            simplify: crate::program::Simplify::None,
+            live: [None; FLAGS.len()],
         }
     }
 }
 
 impl Compare {
+    /// Whether a setting is read from a value.
+    pub(super) fn is_live(&self) -> bool {
+        self.live.iter().any(Option::is_some)
+    }
+
+    /// Compared with content that is `unordered` itself as `content` says,
+    /// where no `unorderedCompare` is written `false`.
+    pub(super) fn beside_content(mut self, content: OnOff) -> Compare {
+        if self.live[2].is_none() && !self.unordered && !self.ordered {
+            match content {
+                OnOff::Is(on) => self.unordered = on,
+                OnOff::Live(live) => {
+                    self.unordered = true;
+                    self.live[2] = Some(live);
+                }
+            }
+        }
+        self
+    }
+
+    /// Of its settings read from values, only `caseInsensitiveMatch`: two
+    /// texts compared whole read no other.
+    pub(super) fn of_case(mut self) -> Compare {
+        self.live[..8].fill(None);
+        self
+    }
+
+    /// With the setting at `k` of [`FLAGS`], read from a value, on or off.
+    fn with_flag(mut self, k: usize, on: bool) -> Compare {
+        self.live[k] = None;
+        match FLAGS[k] {
+            "symbolicEquality" if !on => {
+                self.syntactic = false;
+                self.post = Post::None;
+                (self.level_ref, self.level_port) = (None, None);
+                // It does nothing but where the comparison is symbolic.
+                self.live[1] = None;
+            }
+            "symbolicEquality" => {}
+            "expandOnCompare" => {
+                self.level_expand = on;
+                if self.syntactic && self.level_ref.is_none() {
+                    self.post = Post::of_level(self.simplify, on);
+                }
+            }
+            "unorderedCompare" => (self.unordered, self.ordered) = (on, !on),
+            "matchPartial" => self.partial = on,
+            "matchByExactPositions" => self.exact_positions = on,
+            "allowedErrorIsAbsolute" => self.error_is_absolute = on,
+            "includeErrorInNumberExponents" => self.error_in_exponents = on,
+            "matchBlanks" => self.match_blanks = on,
+            _ => self.case_insensitive = on,
+        }
+        self
+    }
+
     /// As the engine's options.
     pub(super) fn opts(&self) -> crate::sym::CompareOpts {
         crate::sym::CompareOpts {
@@ -416,18 +518,24 @@ impl<'a> Planning<'a> {
                     .rd
                     .plan_value_ref(&mut self.ar, t, scope, n, "a condition"))
                 .is_ok_and(|p| self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text))
-            || self.names_a_group(n)
-                && (self.text_ref(t, scope, n))
-                    .is_ok_and(|p| self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text))
+            || (self.names_what_holds_one(n) || self.rd.dast.names_in_a_case(n))
+                && (self.text_ref(t, scope, n)).is_ok_and(|p| {
+                    // A conditional's, by what its cases hold.
+                    let ty = self.rd.ref_type(&self.ar, t, p);
+                    self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text)
+                        || matches!(ty, crate::compile::Typed::Is(ty)
+                                if ty.value_kind() == Some(ValueKind::Text))
+                })
     }
 
-    /// Whether the last name of reference `n` is a `<group>`'s.
-    fn names_a_group(&self, n: NodeId) -> bool {
+    /// Whether the last name of reference `n` is a `<group>`'s, or a
+    /// `<conditionalContent>`'s, which is the label its case shows (#4513).
+    fn names_what_holds_one(&self, n: NodeId) -> bool {
         let d = self.rd.dast;
         d.kind(n) == NodeKind::Macro
             && d.macro_path(n).last().is_some_and(|&name| {
                 let name = d.strings.get(name).trim();
-                d.writes_as("group", name)
+                d.writes_as("group", name) || d.writes_as("conditionalContent", name)
             })
     }
 
@@ -552,6 +660,7 @@ impl<'a> Planning<'a> {
         let mut lists: Vec<RefId> = Vec::with_capacity(2);
         // A list's own `unordered` (LISTS-2.3), as `unorderedCompare`.
         let mut unordered = compare.unordered;
+        let mut by_value: Vec<RefId> = Vec::new();
         for n in [sides.0, sides.1] {
             let Ok(p) = self
                 .rd
@@ -566,10 +675,12 @@ impl<'a> Planning<'a> {
             if row.component_type.list_entry() != Some(crate::components::EntryKind::Text) {
                 return Ok(None);
             }
-            unordered |= !compare.ordered
-                && row.node != NodeId::NONE
-                && self.rd.dast.attr_peek(row.node, "unordered").is_some()
-                && self.rd.attr_on(row.node, "unordered");
+            if !compare.ordered {
+                match self.list_unordered(p, (rt, x)) {
+                    Ok(on) => unordered |= on,
+                    Err(flag) => by_value.push(flag),
+                }
+            }
             lists.push(p);
         }
         let mut entries: Vec<Vec<Port>> = Vec::with_capacity(2);
@@ -590,8 +701,8 @@ impl<'a> Planning<'a> {
         let (typed, wanted) = (entries[0].len(), entries[1].len());
         let mut args = entries.concat();
         let args: Vec<Port> = std::mem::take(&mut args);
-        Ok(Some(wiring.hidden(Source::computed(
-            OpSpec::Sym(SymKind::TextListEquals {
+        let equal = |unordered: bool| {
+            let op = SymKind::TextListEquals {
                 typed: crate::limits::byte(typed),
                 n: crate::limits::byte(wanted),
                 case_insensitive: compare.case_insensitive,
@@ -599,9 +710,12 @@ impl<'a> Planning<'a> {
                 unordered,
                 exact: compare.exact_positions,
                 live: 0,
-            }),
-            args,
-        ))))
+            };
+            Source::computed(OpSpec::Sym(op), args.clone())
+        };
+        Ok(Some(Self::in_order_or_not(
+            wiring, unordered, &by_value, equal,
+        )))
     }
 
     /// One relation with a list on a side (boolean.lists, #3536), whose
@@ -725,6 +839,7 @@ impl<'a> Planning<'a> {
         }
         // Each side's entries, as ports holding texts.
         let mut unordered = compare.unordered;
+        let mut by_value: Vec<RefId> = Vec::new();
         let mut entries: Vec<Vec<Port>> = Vec::with_capacity(2);
         for (k, s) in sides.iter().enumerate() {
             entries.push(match s {
@@ -738,11 +853,12 @@ impl<'a> Planning<'a> {
                         .rd
                         .static_target(&self.ar, t, *p)
                         .expect("a list read above");
-                    let node = self.rd.own_row(rt, x).node;
-                    unordered |= !compare.ordered
-                        && node != NodeId::NONE
-                        && self.rd.dast.attr_peek(node, "unordered").is_some()
-                        && self.rd.attr_on(node, "unordered");
+                    if !compare.ordered {
+                        match self.list_unordered(*p, (rt, x)) {
+                            Ok(on) => unordered |= on,
+                            Err(flag) => by_value.push(flag),
+                        }
+                    }
                     (1..=counts[k])
                         .map(|j| {
                             let q = self.entry_ref(t, *p, j);
@@ -771,8 +887,8 @@ impl<'a> Planning<'a> {
             let swapped = counts[0] == 0;
             let live = if swapped { [live[1], live[0]] } else { live };
             let (typed, wanted) = (entries[0].len(), entries[1].len());
-            let eq = wiring.hidden(Source::computed(
-                OpSpec::Sym(SymKind::TextListEquals {
+            let equal = |unordered: bool| {
+                let op = SymKind::TextListEquals {
                     typed: crate::limits::byte(typed),
                     n: crate::limits::byte(wanted),
                     case_insensitive: compare.case_insensitive,
@@ -780,9 +896,10 @@ impl<'a> Planning<'a> {
                     unordered,
                     exact: compare.exact_positions,
                     live: u8::from(live[0]) | u8::from(live[1]) << 1,
-                }),
-                entries.concat(),
-            ));
+                };
+                Source::computed(OpSpec::Sym(op), entries.concat())
+            };
+            let eq = Self::in_order_or_not(wiring, unordered, &by_value, equal);
             return Ok(Some(negated(wiring, eq, rel == "!=")));
         }
         // A membership or a containment: each entry of the smaller side
@@ -1124,6 +1241,20 @@ impl<'a> Planning<'a> {
                 "a text value in a condition that is not one `=` or `!=`",
             ));
         };
+        // Compared with what a reference that names nothing gives, it is
+        // never met, and `!=` always: the error stays at the reference
+        // (DIAGNOSTICS-2.7).
+        let sides = [&lhs, &rhs];
+        let mut nothing = false;
+        for k in sides.into_iter().flat_map(|s| placeholders(s)) {
+            nothing |= !self.reads_text(t, scope, refs[k])
+                && (self.rd)
+                    .plan_value_ref(&mut self.ar, t, scope, refs[k], "a condition")
+                    .is_ok_and(|p| self.ar.refs[p.index()].names_nothing());
+        }
+        if nothing {
+            return Ok(wiring.hidden(Source::constant(f64::from(u8::from(negate)))));
+        }
         // A text never equals a number or a math, not even one that shows
         // the same (`$mi = $t`), as the current core compares them.
         let mixed = [&lhs, &rhs].into_iter().any(|s| {
@@ -1143,8 +1274,9 @@ impl<'a> Planning<'a> {
                             })
                 })
         });
-        if mixed && !negate && split_equality(spelled).is_some() {
-            return Ok(wiring.hidden(Source::constant(0.0)));
+        // So `!=` is true (`boolean.compare-text`, #5153).
+        if mixed && split_equality(spelled).is_some() {
+            return Ok(wiring.hidden(Source::constant(f64::from(u8::from(negate)))));
         }
         let mut side = |cp: &mut Self, s: &str| -> Result<Port> {
             let lone = s
@@ -1257,6 +1389,132 @@ impl<'a> Planning<'a> {
         wiring: &mut ElemWiring,
     ) -> Result<Port> {
         let compare = self.with_operands(t, scope, compare, wiring)?;
+        self.each_way(t, scope, compare, wiring, &mut |cp, compare, wiring| {
+            cp.plan_condition_compared(t, scope, nodes, compare, wiring)
+        })
+    }
+
+    /// A comparison under `compare`, as `plan` makes it: where some of its
+    /// on/off settings are read from values (`symbolicEquality="$b"`,
+    /// ATTRIBUTES-1.4), made with each on and off, and the one those values
+    /// ask for now picked.
+    pub(super) fn each_way(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        compare: Compare,
+        wiring: &mut ElemWiring,
+        plan: &mut dyn FnMut(&mut Self, Compare, &mut ElemWiring) -> Result<Port>,
+    ) -> Result<Port> {
+        if !compare.is_live() {
+            return plan(self, compare, wiring);
+        }
+        if compare.live.iter().flatten().count() > MAX_LIVE_FLAGS {
+            return Err(Error::Unsupported(format!(
+                "a comparison with more than {MAX_LIVE_FLAGS} of its on/off settings read from values"
+            )));
+        }
+        let mut ports = [None; FLAGS.len()];
+        for (port, live) in ports.iter_mut().zip(compare.live) {
+            if let Some(live) = live {
+                *port = Some(self.live_port(t, scope, live, wiring)?);
+            }
+        }
+        self.each_way_of(compare, &ports, wiring, plan)
+    }
+
+    fn each_way_of(
+        &mut self,
+        compare: Compare,
+        ports: &[Option<Port>; FLAGS.len()],
+        wiring: &mut ElemWiring,
+        plan: &mut dyn FnMut(&mut Self, Compare, &mut ElemWiring) -> Result<Port>,
+    ) -> Result<Port> {
+        let next = (0..FLAGS.len()).find(|&k| compare.live[k].is_some());
+        let Some((k, port)) = next.and_then(|k| Some((k, ports[k]?))) else {
+            return plan(self, compare, wiring);
+        };
+        let on = self.each_way_of(compare.with_flag(k, true), ports, wiring, plan)?;
+        // What it says of the content is said once.
+        let said = self.ar.warnings.len();
+        let off = self.each_way_of(compare.with_flag(k, false), ports, wiring, plan)?;
+        self.ar.warnings.truncate(said);
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, port, 1.0));
+        Ok(wiring.hidden(Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![pick, off, on],
+        )))
+    }
+
+    /// Whether the value an on/off setting reads is true, 1 or 0: one with
+    /// no value is false (VALUES-1.3).
+    pub(super) fn live_port(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        live: Live,
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
+        let read = match live {
+            Live::Ref(p) => Arg::Ref(p, Sel::Whole),
+            Live::Written(a) => {
+                let nodes = self.rd.dast.attr_children(a);
+                Arg::Own(self.plan_condition(t, scope, wiring, nodes)?)
+            }
+        };
+        Ok(wiring.hidden(Source::op(OpSpec::Truthy, vec![read])))
+    }
+
+    /// On/off setting `name` from the nearest of `els` that writes it, read
+    /// from `scope` (ATTRIBUTES-1.4): a boolean is its value; a value of
+    /// another type, or a name of nothing, is an error at it, and the setting
+    /// is as if not written there.
+    pub(super) fn on_off(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        els: &[NodeId],
+        name: &str,
+    ) -> Result<OnOff> {
+        let d = self.rd.dast;
+        for &el in els {
+            let Some(a) = (el != NodeId::NONE).then(|| d.attr(el, name)).flatten() else {
+                continue;
+            };
+            if self.rd.attr_text(a).is_some() {
+                return Ok(OnOff::Is(self.rd.attr_on(el, name)));
+            }
+            let Some(m) = self.rd.single_macro(a) else {
+                return Ok(OnOff::Live(Live::Written(a)));
+            };
+            let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+            if self.ar.refs[p.index()].names_nothing() {
+                continue;
+            }
+            match self.rd.ref_value_kind(&self.ar, t, p) {
+                Some(
+                    kind @ (ValueKind::Number
+                    | ValueKind::Math
+                    | ValueKind::Text
+                    | ValueKind::Point),
+                ) => {
+                    let message = crate::compile::read::not_a_boolean(&d.macro_display(m), kind);
+                    self.ar.type_mix(m, &message);
+                }
+                _ => return Ok(OnOff::Live(Live::Ref(p))),
+            }
+        }
+        Ok(OnOff::Is(false))
+    }
+
+    fn plan_condition_compared(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+        compare: Compare,
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
         if let Some(port) = self.plan_text_condition(t, scope, nodes, compare, wiring)? {
             return Ok(port);
         }
@@ -1310,6 +1568,64 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The text of condition `nodes`, planned from `scope`, when a math in it
+    /// has an operator with nothing on one side (`2+ = 3`,
+    /// `boolean.written-blanks`), each reference spelled `…`. The words a
+    /// text is compared with are no math: `$t = A+` holds no blank.
+    pub(super) fn blank_in_condition(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Option<String> {
+        fn leaves(tree: Clause, out: &mut Vec<String>) {
+            match tree {
+                Clause::Leaf(s) => out.push(s),
+                Clause::Not(inner) => leaves(*inner, out),
+                Clause::And(parts) | Clause::Or(parts) => {
+                    parts.into_iter().for_each(|part| leaves(part, out));
+                }
+            }
+        }
+        let dangles = |s: &str| {
+            let mut toks = Vec::new();
+            for (i, piece) in s.split('\u{0}').enumerate() {
+                if i % 2 == 1 {
+                    toks.push(Token::Ident("x".into()));
+                } else if expr::tokenize(piece, &mut toks).is_err() {
+                    return false;
+                }
+            }
+            expr::dangling_operator(&toks)
+        };
+        let (spelled, refs) = self.spelled(nodes);
+        let mut clauses = Vec::new();
+        leaves(Clause::parse(&spelled), &mut clauses);
+        clauses.retain(|s| dangles(s));
+        let whole = dangles(&spelled);
+        if !whole && clauses.is_empty() {
+            return None;
+        }
+        // What reading them plans or says was said as the condition was
+        // planned.
+        let (planned, said) = (self.ar.refs.len(), self.ar.warnings.len());
+        let texts: Vec<bool> = (refs.iter())
+            .map(|&m| self.reads_text(t, scope, m) || self.names_text_list(t, scope, m))
+            .collect();
+        self.ar.truncate_refs(planned);
+        self.ar.warnings.truncate(said);
+        // Only a condition with a text in it is read clause by clause:
+        // elsewhere a `||` may be the bars of two absolute values.
+        let blank = match texts.contains(&true) {
+            true => (clauses.iter()).any(|s| !placeholders(s).any(|k| texts[k])),
+            false => whole,
+        };
+        blank.then(|| {
+            let shown = |(i, piece)| if i % 2 == 1 { "…" } else { piece };
+            spelled.split('\u{0}').enumerate().map(shown).collect()
+        })
+    }
+
     /// `simplifyOnCompare` and `expandOnCompare` act only under
     /// `symbolicEquality`: one written on an answer, an award, a when or a
     /// boolean
@@ -1328,7 +1644,9 @@ impl<'a> Planning<'a> {
                     self.rd.attr_on(el, name) && matches!(d.str(el), "answer" | "award" | "when")
                 })
         };
-        if first("matchByExactPositions").is_some()
+        if let Some(exact) = first("matchByExactPositions")
+            && (d.attr(exact, "matchByExactPositions"))
+                .is_some_and(|a| self.rd.attr_text(a).is_some())
             && let Some(el) = first("unorderedCompare")
         {
             self.ar.warn_at_attribute(
@@ -1491,6 +1809,7 @@ impl<'a> Planning<'a> {
         };
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
         let nothing = self.ar.refs[p.index()].names_nothing();
+        let p = self.rd.word_shown(&mut self.ar, t, p);
         let level = match self.rd.ref_value_kind(&self.ar, t, p) {
             _ if nothing => None,
             Some(ValueKind::Text) => {
@@ -1515,9 +1834,28 @@ impl<'a> Planning<'a> {
 
     /// How `=` compares, from the first of `els` that gives each attribute
     /// (`symbolicEquality`, `simplifyOnCompare`, `expandOnCompare`): an
-    /// award's say, then its answer's.
-    pub(super) fn compare_attrs(&mut self, els: &[NodeId]) -> Result<Compare> {
+    /// award's say, then its answer's. A reference in one is read from
+    /// `scope`.
+    pub(super) fn compare_attrs(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        els: &[NodeId],
+    ) -> Result<Compare> {
         self.warn_needs_symbolic(els);
+        // The nearest written decides; one read from a value is on here,
+        // and planned both ways ([`Self::each_way`]).
+        let mut live = [None; FLAGS.len()];
+        let mut is_on = [false; FLAGS.len()];
+        for (k, name) in FLAGS.into_iter().enumerate() {
+            is_on[k] = match self.on_off(t, scope, els, name)? {
+                OnOff::Is(on) => on,
+                OnOff::Live(read) => {
+                    live[k] = Some(read);
+                    true
+                }
+            };
+        }
         // Each setting further out than the nearest written is read too: it
         // passes down to the awards that don't write it again, so an
         // answer's that every award writes again is no attribute nothing
@@ -1529,9 +1867,10 @@ impl<'a> Planning<'a> {
         }
         // The nearest written decides.
         let on = |name: &str| {
-            els.iter()
-                .find(|&&el| self.rd.dast.attr(el, name).is_some())
-                .is_some_and(|&el| self.rd.attr_on(el, name))
+            FLAGS
+                .iter()
+                .position(|&f| f == name)
+                .is_some_and(|k| is_on[k])
         };
         let syntactic = on("symbolicEquality");
         // Read either way: it does nothing but where the comparison is
@@ -1647,7 +1986,16 @@ impl<'a> Planning<'a> {
                 }
             }
         };
+        // What changes nothing is not planned both ways.
+        if !syntactic {
+            live[1] = None;
+        }
+        if allowed_error == 0.0 && error_ref.is_none() {
+            (live[5], live[6]) = (None, None);
+        }
         Ok(Compare {
+            simplify,
+            live,
             sign_errors,
             periodic_matches,
             allowed_error,
@@ -1657,18 +2005,20 @@ impl<'a> Planning<'a> {
             error_in_exponents: on("includeErrorInNumberExponents"),
             syntactic,
             partial: on("matchPartial"),
+            beside_full: false,
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
             ordered: els
                 .iter()
-                .find(|&&el| self.rd.dast.attr(el, "unorderedCompare").is_some())
-                .is_some_and(|&el| !self.rd.attr_on(el, "unorderedCompare")),
+                .any(|&el| self.rd.dast.attr(el, "unorderedCompare").is_some())
+                && !on("unorderedCompare"),
             exact_at: els
                 .iter()
                 .copied()
                 .find(|&el| self.rd.dast.attr(el, "matchByExactPositions").is_some())
                 .filter(|&el| {
-                    self.rd.attr_on(el, "matchByExactPositions")
+                    live[4].is_none()
+                        && self.rd.attr_on(el, "matchByExactPositions")
                         && matches!(self.rd.dast.str(el), "answer" | "award" | "when")
                 }),
             match_blanks: on("matchBlanks"),
@@ -1704,6 +2054,9 @@ impl<'a> Planning<'a> {
         for tok in toks {
             let Token::Cell(p) = tok else { continue };
             let (written, ty) = match self.rd.static_target(&self.ar, t, *p) {
+                // A property of it is a new value, compared in order
+                // (PROPERTIES-1.1, #4451).
+                Some((tt, e)) if self.spells_a_prop(tt, e, *p) => continue,
                 Some((tt, e)) => (
                     self.unordered_as_written(tt, e),
                     self.rd.referent_row(tt, e).component_type,
@@ -1735,37 +2088,124 @@ impl<'a> Planning<'a> {
         (fixed, by_value)
     }
 
+    /// Whether the list `at` of texts, which reference `p` names, is written
+    /// `unordered`; where that is written as a value, a reference to it.
+    fn list_unordered(
+        &mut self,
+        p: RefId,
+        (rt, x): (TemplateId, ElemId),
+    ) -> std::result::Result<bool, RefId> {
+        let row = self.rd.own_row(rt, x);
+        let (node, ty) = (row.node, row.component_type);
+        let written = (node != NodeId::NONE)
+            .then(|| self.rd.dast.attr_peek(node, "unordered"))
+            .flatten();
+        match (written, ty.resolve_prop("unordered")) {
+            (Some(a), Some(sel)) if self.rd.attr_text(a).is_none() => {
+                let mut plan = self.ar.refs[p.index()].clone();
+                plan.prop = Some(RefProp::of(ty, sel));
+                Err(self.ar.push_ref(plan))
+            }
+            (written, _) => Ok(written.is_some() && self.rd.attr_on(node, "unordered")),
+        }
+    }
+
+    /// The comparison `equal` makes, in any order where `unordered` is; else
+    /// in any order while one of the values `by_value` is true.
+    fn in_order_or_not(
+        wiring: &mut ElemWiring,
+        unordered: bool,
+        by_value: &[RefId],
+        equal: impl Fn(bool) -> Source,
+    ) -> Port {
+        let mut on: Option<Port> = None;
+        for &flag in by_value.iter().filter(|_| !unordered) {
+            let one = vec![Arg::Ref(flag, Sel::Whole)];
+            let one = wiring.hidden(Source::op(OpSpec::Truthy, one));
+            on = Some(match on {
+                None => one,
+                Some(on) => wiring.hidden(Source::computed(OpSpec::Max, vec![on, one])),
+            });
+        }
+        let Some(on) = on else {
+            return wiring.hidden(equal(unordered));
+        };
+        let (ordered, any) = (wiring.hidden(equal(false)), wiring.hidden(equal(true)));
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+        wiring.hidden(Source::vector(
+            VecOp::Choose { n: 2 },
+            vec![pick, ordered, any],
+        ))
+    }
+
+    /// Whether reference `p`, which names element `e` of template `t`, is
+    /// written with a property of it at its end (`$m.value`).
+    fn spells_a_prop(&self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let d = self.rd.dast;
+        let node = self.ar.refs[p.index()].node;
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Macro {
+            return false;
+        }
+        let [_, .., last] = d.macro_path(node) else {
+            return false;
+        };
+        let row = self.rd.referent_row(t, e);
+        let last = d.strings.get(*last);
+        let its_name = row.node != NodeId::NONE
+            && (d.attr(row.node, "name"))
+                .is_some_and(|a| self.rd.attr_text(a).as_deref() == Some(last));
+        !its_name
+            && !row.component_type.def().flags.compares_unordered
+            && row.component_type.resolve_prop(last).is_some()
+    }
+
     /// Whether content `nodes` of element `at`, an award or an answer, is one value
     /// written `unordered` (a `<list unordered>`, or a reference alone to
-    /// one, [`Self::written_unordered`]): compared with the response in any
+    /// one, [`Self::unordered_as_written`]): compared with the response in any
     /// order, as such a value alone on a side of a `<when>` is.
-    pub(super) fn content_unordered(&self, t: TemplateId, at: ElemId, nodes: &[NodeId]) -> bool {
+    /// Where that is written as a value, what it reads.
+    pub(super) fn content_unordered(
+        &mut self,
+        t: TemplateId,
+        at: ElemId,
+        nodes: &[NodeId],
+    ) -> OnOff {
         let d = self.rd.dast;
         let mut sole = None;
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 _ if sole.is_none() => sole = Some(n),
-                _ => return false,
+                _ => return OnOff::Is(false),
             }
         }
-        let Some(n) = sole else {
-            return false;
-        };
-        match d.kind(n) {
-            NodeKind::Element => self
-                .rd
-                .value_elem(t, n)
-                .is_some_and(|e| self.written_unordered(t, e)),
+        let named = sole.and_then(|n| match d.kind(n) {
+            NodeKind::Element => self.rd.value_elem(t, n).map(|e| (0, e)),
             NodeKind::Macro if d.macro_path(n).len() == 1 && !d.macro_has_index(n) => {
                 let row = self.rd.referent_row(t, at);
-                match self.rd.lookup(t, row.name_scope, d.macro_path(n)[0]) {
-                    Ok(Some((hops, e))) => self.written_unordered(self.rd.template_up(t, hops), e),
-                    _ => false,
-                }
+                (self.rd.lookup(t, row.name_scope, d.macro_path(n)[0]))
+                    .ok()
+                    .flatten()
             }
-            _ => false,
+            _ => None,
+        });
+        let Some((hops, e)) = named else {
+            return OnOff::Is(false);
+        };
+        let rt = self.rd.template_up(t, hops);
+        if let Some(on) = self.unordered_as_written(rt, e) {
+            return OnOff::Is(on);
         }
+        let ty = self.rd.referent_row(rt, e).component_type;
+        if ty.resolve_prop("unordered").is_none() {
+            return OnOff::Is(false);
+        }
+        OnOff::Live(Live::Ref(self.ar.push_ref(RefPlan::made(
+            hops,
+            vec![Step::Elem(e)],
+            RefProp::named(ty, "unordered"),
+            RefDisplay::Spelled("(whether a list is unordered)".into()),
+        ))))
     }
 
     /// Whether element `e` of template `t` is a math written `unordered`,
@@ -1773,11 +2213,8 @@ impl<'a> Planning<'a> {
     /// `<math name="m">$u</math>` is unordered as `u` is, as its `unordered`
     /// prop follows a sole child's), read from the source, at most
     /// [`UNORDERED_DEPTH`] references deep.
-    fn written_unordered(&self, t: TemplateId, e: ElemId) -> bool {
-        self.unordered_as_written(t, e) == Some(true)
-    }
-
-    /// [`Self::written_unordered`], three ways: `Some` where the source
+    ///
+    /// Three ways: `Some` where the source
     /// writes it literally (or not at all), `None` where it is written as a
     /// value (`unordered="$b"`), which the comparison reads where it runs
     /// (ADR 0041, decision 7, amended).
@@ -1917,6 +2354,34 @@ impl<'a> Planning<'a> {
         self.ar.push_ref(plan)
     }
 
+    /// The variable of the `<subsetOfReals>` that `p` names, itself or by
+    /// its `value`, as a reference to it: a comparison with one reads both
+    /// sides as sets in that variable, whatever its `displayMode`
+    /// (`subsetOfReals.display-mode`, #5542). None where `p` names anything
+    /// else.
+    pub(super) fn subset_variable(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &self.ar.refs[p.index()];
+        let whole = plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan
+                .prop
+                .is_none_or(|prop| matches!(&*prop.name(), "value" | "expr"));
+        let ty = (self.rd.ref_target_type(&self.ar, t, p).ok().flatten())
+            .filter(|ty| whole && ty.is_subset_of_reals())?;
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::named(ty, "variable")?);
+        Some(self.ar.push_ref(plan))
+    }
+
+    /// [`Self::subset_variable`] of math `id`, where it is one reference
+    /// alone (an award's content).
+    pub(super) fn math_subset_variable(&mut self, t: TemplateId, id: ExprId) -> Option<RefId> {
+        match *self.ar.arena.get(id) {
+            Expr::Cell(p) => self.subset_variable(t, p),
+            _ => None,
+        }
+    }
+
     /// A symbolic math source from the engine's spelling of an operand
     /// (each `$ref` written `cellN<plan>`), as a hidden port of `wiring`.
     pub(super) fn sym_operand(&mut self, wiring: &mut ElemWiring, sym: String, post: Post) -> Port {
@@ -1926,6 +2391,19 @@ impl<'a> Planning<'a> {
         self.ar.sym_text.insert(id, SymText::Spelled(sym));
         wiring.hidden(Source::sym_expr(id, post))
     }
+}
+
+/// `side`, a side of a comparison, as the subset of the reals it names in
+/// `variable`, or as it is where it names none (#5542).
+pub(super) fn as_subset(wiring: &mut ElemWiring, side: Arg, variable: RefId) -> Port {
+    let variable = Arg::Ref(variable, Sel::Whole);
+    wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::Subset {
+            part: crate::sym::SubsetPart::Compared,
+            inequalities: false,
+        }),
+        vec![side, variable],
+    ))
 }
 
 /// Recursive descent over a condition's tokens. Operands are math, planned
@@ -2356,10 +2834,23 @@ impl<'t> CondParser<'t> {
                 false => Post::None,
             };
             let lists = u8::from(self.names_list(&a)) | (u8::from(self.names_list(&b)) << 1);
+            // A subset of the reals is the set it is (#5542): what may be an
+            // element of it stays as it is.
+            use crate::sym::SetRel;
+            let (va, vb) = (self.subset_variable(cp, &a), self.subset_variable(cp, &b));
+            let subsets = match rel {
+                SetRel::ElementOf | SetRel::Contains => (va, vb),
+                SetRel::Subset | SetRel::Superset => (va.or(vb), vb.or(va)),
+            };
             let (a, b) = (
                 self.symbolic(cp, wiring, &a, post),
                 self.symbolic(cp, wiring, &b, post),
             );
+            let mut set = |side, variable: Option<RefId>| match variable {
+                Some(v) => as_subset(wiring, Arg::Own(side), v),
+                None => side,
+            };
+            let (a, b) = (set(a, subsets.0), set(b, subsets.1));
             let (a, b) = (self.compare.side(wiring, a), self.compare.side(wiring, b));
             // An element matches as the comparison's settings say, whole.
             // An allowed error read from a value isn't carried into a set
@@ -2408,7 +2899,10 @@ impl<'t> CondParser<'t> {
                     )));
                 }
                 let h = cp.sym_operand(wiring, render_tokens(inner), Post::None);
-                return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
+                return Ok(wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::IsBlank { matrix: false }),
+                    vec![h],
+                )));
             }
             // `isnumber(v)` and `isinteger(v)`: whether `v`, read as
             // written, is a finite number, or an integer (VALUES-2.9), the
@@ -2693,10 +3187,17 @@ impl<'t> CondParser<'t> {
         // is (`boolean.compare`, #5576).
         // What counts booleans is always a number.
         let dollars = |o: &Operand| self.toks[o.span.clone()].contains(&Token::Op('$'));
+        // A subset of the reals is compared as the set it is (#5542).
+        let subsets = match equality {
+            true => (self.subset_variable(cp, &a), self.subset_variable(cp, &b)),
+            false => (None, None),
+        };
         let in_engine = equality
             && !self.counts(&a.span)
             && !self.counts(&b.span)
             && (a.numeric.is_none()
+                || subsets.0.is_some()
+                || subsets.1.is_some()
                 || b.numeric.is_none()
                 || self.compare.allowed_error > 0.0
                 || self.compare.error_ref.is_some()
@@ -2705,10 +3206,11 @@ impl<'t> CondParser<'t> {
                 || dollars(&b));
         let (a, b) = if in_engine {
             let post = self.compare.post;
-            let (a, b) = (
+            let sides = (
                 self.symbolic(cp, wiring, &a, post),
                 self.symbolic(cp, wiring, &b, post),
             );
+            let (a, b) = Self::as_subsets(wiring, sides, subsets);
             (self.compare.side(wiring, a), self.compare.side(wiring, b))
         } else {
             (self.number(cp, wiring, &a), self.number(cp, wiring, &b))
@@ -2772,6 +3274,37 @@ impl<'t> CondParser<'t> {
             "=" => eq,
             _ => wiring.hidden(Source::computed(OpSpec::Not, vec![eq])),
         })
+    }
+
+    /// The variable of the subset of the reals operand `a` names alone
+    /// ([`Planning::subset_variable`]).
+    fn subset_variable(&self, cp: &mut Planning, a: &Operand) -> Option<RefId> {
+        let mut toks = &self.toks[a.span.clone()];
+        while let [Token::LParen, inner @ .., Token::RParen] = toks {
+            toks = inner;
+        }
+        match toks {
+            [Token::Cell(p)] => cp.subset_variable(self.t, *p),
+            _ => None,
+        }
+    }
+
+    /// Operands `a` and `b`, planned as `ports`, as the sets they name
+    /// where one of them is a `<subsetOfReals>`: each in its own variable,
+    /// any other side in the subset's (#5542).
+    fn as_subsets(
+        wiring: &mut ElemWiring,
+        (a, b): (Port, Port),
+        variables: (Option<RefId>, Option<RefId>),
+    ) -> (Port, Port) {
+        let (Some(va), Some(vb)) = (variables.0.or(variables.1), variables.1.or(variables.0))
+        else {
+            return (a, b);
+        };
+        (
+            as_subset(wiring, Arg::Own(a), va),
+            as_subset(wiring, Arg::Own(b), vb),
+        )
     }
 
     /// Whether operands `a` and `b`, planned as `ports`, are equal as
@@ -2921,8 +3454,9 @@ impl<'t> CondParser<'t> {
         }
     }
 
-    /// Number `n` of operand `a`, else, where `a` holds a reference to a
-    /// math and `n` is no number, the value of `a` simplified (#3698).
+    /// Number `n` of operand `a`, else, where `a` is math written there or
+    /// holds a reference to a math and `n` is no number, the value of `a`
+    /// simplified (#3698).
     fn simplified_number(
         &mut self,
         cp: &mut Planning,
@@ -2931,11 +3465,20 @@ impl<'t> CondParser<'t> {
         n: Port,
     ) -> Port {
         // Only a math can be an expression that is no number as it
-        // stands; a number, a boolean or a text reference can't.
-        let reads_math = self.toks[a.span.clone()].iter().any(|t| match t {
-            Token::Cell(p) => self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Math),
-            _ => false,
-        });
+        // stands, a reference to one or one with a letter written there; a
+        // number, a boolean or a text reference can't.
+        let toks = &self.toks[a.span.clone()];
+        let written = a.numeric.is_none()
+            && !self.names_list(a)
+            && toks.iter().enumerate().any(|(i, t)| {
+                matches!(t, Token::Ident(w) if !matches!(w.as_str(), "pi" | "e" | "infinity"))
+                    && toks.get(i + 1) != Some(&Token::LParen)
+            });
+        let reads_math = written
+            || toks.iter().any(|t| match t {
+                Token::Cell(p) => self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Math),
+                _ => false,
+            });
         if !reads_math {
             return n;
         }

@@ -162,7 +162,7 @@ spec! {
                   <searchSorted name="d" target="80">$o</searchSorted>
                   <searchSorted name="e" target="4">1 $mi 5</searchSorted>
                   <searchSorted name="f" target="80" allowUnsorted>$l</searchSorted>"#;
-        diagnostics["doenet-w0164", "doenet-w0164", "doenet-w0164"]
+        diagnostics["doenet-w0164", "doenet-w0164", "doenet-w0164", "cells-items-may-be-unsorted"]
         expect {
             "a.value" = 0, "b.value" = 0, "c.value" = 0, "d.value" = 3, "e.value" = 0,
             "f.value" = 3,

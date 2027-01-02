@@ -7,7 +7,7 @@
 
 mod common;
 
-use cells_core::testing::test_utils::{load, load_error};
+use cells_core::testing::test_utils::load;
 use cells_core::{Document, Request};
 use common::set;
 
@@ -126,13 +126,14 @@ fn interned_ids_survive_a_rebuild() {
 }
 
 #[test]
-fn text_in_arithmetic_or_beside_a_number_is_refused_by_what_it_is() {
-    let src = r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti != $n</boolean>"#;
-    let (code, what) = load_error(src);
-    assert!(
-        code == "cells-unsupported" && what.contains("text value"),
-        "{src}: {code} {what}"
-    );
+fn a_text_in_arithmetic_or_beside_a_number_is_never_equal_to_it() {
+    // Beside a number it is unequal, as `=` is false (boolean.compare-text,
+    // #5153).
+    let doc = load(
+        r#"<textInput name="ti"/><number name="n">3</number><boolean name="b">$ti != $n</boolean>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("b").unwrap()), "true");
     // A text in arithmetic is compared as the words written, as in the
     // current core: never equal to a number.
     let doc = load(r#"<textInput name="ti" prefill="1"/><boolean name="b">$ti + 1 = 2</boolean>"#)

@@ -2,7 +2,6 @@
  * `tagSpecific/matching.cy.js`, ported to the prototype viewer on the cells core (#2934).
  * Found by author name and role, as in the original.
  */
-import { knownFailure } from "./prototype";
 
 describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
     const root = "#m";
@@ -619,20 +618,16 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
             .should("have.text", "Not moved yet: press Move");
     });
 
-    knownFailure(
-        "#3349",
-        "an unnamed matching's submitted event names it by an opaque id that changes each load, so its count isn't found after the reload (CORE-REQUESTS row 260)",
-        "the response count button is keyed by the submitted event's name",
-        () => {
-            // An unnamed matching's DOM id is its index; its `submitted` event
-            // names it by its state id. The count must be read by the latter.
-            cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowSaveEvents").click();
-            cy.wait(100);
-            cy.get("#testRunner_toggleControls").click();
+    it("the response count button is keyed by the submitted event's name", () => {
+        // An unnamed matching's DOM id is its index; its `submitted` event
+        // names it by its state id. The count must be read by the latter.
+        cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_allowSaveEvents").click();
+        cy.wait(100);
+        cy.get("#testRunner_toggleControls").click();
 
-            const counts = {};
-            const doenetML = `
+        const counts = {};
+        const doenetML = `
 <matching shuffleOrder="false">
     <label>Unnamed</label>
     <match><premise>one</premise><response>uno</response></match>
@@ -642,59 +637,55 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
     <match><premise>two</premise><response>dos</response></match>
 </matching>
 `;
-            cy.window().then((win) => {
-                win.addEventListener("message", (e) => {
-                    if (
-                        e.data.subject === "SPLICE.sendEvent" &&
-                        e.data.data.verb === "submitted"
-                    ) {
-                        const name = JSON.parse(e.data.data.object).rootName;
-                        counts[name] = (counts[name] ?? 0) + 1;
-                    }
-                });
-                win.postMessage({ doenetML }, "*");
-            });
-
-            const roots = () =>
-                cy.get('.doenet-viewer [data-test="matching-root"]');
-            function submit(n, matchFirst) {
-                if (matchFirst) {
-                    roots()
-                        .eq(n)
-                        .find('[data-test="matching-select"]')
-                        .select("A: " + (n === 0 ? "uno" : "dos"));
-                    roots().eq(n).find('[data-test="matching-apply"]').click();
+        cy.window().then((win) => {
+            win.addEventListener("message", (e) => {
+                if (
+                    e.data.subject === "SPLICE.sendEvent" &&
+                    e.data.data.verb === "submitted"
+                ) {
+                    const name = JSON.parse(e.data.data.object).rootName;
+                    counts[name] = (counts[name] ?? 0) + 1;
                 }
-                roots().eq(n).find('[id$="_button"]').click();
+            });
+            win.postMessage({ doenetML }, "*");
+        });
+
+        const roots = () =>
+            cy.get('.doenet-viewer [data-test="matching-root"]');
+        function submit(n, matchFirst) {
+            if (matchFirst) {
+                roots()
+                    .eq(n)
+                    .find('[data-test="matching-select"]')
+                    .select("A: " + (n === 0 ? "uno" : "dos"));
+                roots().eq(n).find('[data-test="matching-apply"]').click();
             }
+            roots().eq(n).find('[id$="_button"]').click();
+        }
 
-            // one submission of the unnamed matching, two of m2
-            submit(0, true);
-            submit(1, true);
-            roots().eq(1).find('[data-test="matching-reset"]').click();
-            submit(1, false);
-            cy.wrap(counts).should((c) => {
-                expect(Object.values(c).sort()).deep.equal([1, 2]);
-                expect(c.m2).eq(2);
-            });
+        // one submission of the unnamed matching, two of m2
+        submit(0, true);
+        submit(1, true);
+        roots().eq(1).find('[data-test="matching-reset"]').click();
+        submit(1, false);
+        cy.wrap(counts).should((c) => {
+            expect(Object.values(c).sort()).deep.equal([1, 2]);
+            expect(c.m2).eq(2);
+        });
 
-            cy.reload();
-            cy.window().then((win) => {
-                win.postMessage(
-                    {
-                        doenetML,
-                        answerResponseCounts: counts,
-                    },
-                    "*",
-                );
-            });
-            roots()
-                .eq(0)
-                .find(".answer-response-button")
-                .should("have.text", "1");
-            cy.get("#m2 .answer-response-button").should("have.text", "2");
-        },
-    );
+        cy.reload();
+        cy.window().then((win) => {
+            win.postMessage(
+                {
+                    doenetML,
+                    answerResponseCounts: counts,
+                },
+                "*",
+            );
+        });
+        roots().eq(0).find(".answer-response-button").should("have.text", "1");
+        cy.get("#m2 .answer-response-button").should("have.text", "2");
+    });
 
     it("the drag handle is at least 24 by 24 CSS px", () => {
         post(datesDoenetML());

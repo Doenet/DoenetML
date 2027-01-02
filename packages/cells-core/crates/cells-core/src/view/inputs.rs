@@ -13,7 +13,7 @@ use super::read::{
     BLANK, Reader, children_of_type, described_by, hidden_by_hide, is_tag, kept_child, list_cells,
     prop_cell,
 };
-use super::values::{embedded_input, is_display_math};
+use super::values::{embedded_input, is_display_math, stands_as_shown};
 
 /// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
@@ -97,7 +97,43 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out
 }
 
+/// Whether answer `c`'s button sits with its one input: as its plan has it,
+/// but where what is chosen as the document runs or loads (the case shown of
+/// a `<conditionalContent>`, a repeat's iterations, a select's picks) holds
+/// some, by the inputs it has now, which the plan doesn't count.
+fn one_input_checks(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    fn count(r: &mut Reader<'_>, c: CompIdx, chosen: &mut bool) -> usize {
+        let doc = r.doc;
+        let mut n = 0;
+        for k in doc.component_children(c) {
+            let ty = doc.component_type(k);
+            match ty.tag() {
+                _ if ty.response().is_some() => n += 1,
+                "award" | "considerAsResponses" | "answer" => {}
+                "conditionalContent" | "repeat" | "repeatForSequence" | "select" => {
+                    *chosen = true;
+                    if stands_as_shown(r, k) {
+                        n += count(r, k, chosen);
+                    }
+                }
+                "case" if !stands_as_shown(r, k) => {}
+                _ => n += count(r, k, chosen),
+            }
+        }
+        n
+    }
+    let mut chosen = false;
+    let n = count(r, c, &mut chosen);
+    if chosen {
+        n == 1 && !r.bool(c, "delegateCheckWorkToAncestor")
+    } else {
+        r.bool(c, "delegateCheckWorkToInput")
+    }
+}
+
 fn answer_button_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let to_input = one_input_checks(r, c);
+    let to_ancestor = r.bool(c, "delegateCheckWorkToAncestor");
     props([
         ("creditAchieved", r.num(c, "credit").into()),
         ("numSubmissions", r.num(c, "numSubmissions").into()),
@@ -109,17 +145,14 @@ fn answer_button_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // (answer.show-correctness, answer.color-correctness).
         ("showCorrectness", r.bool(c, "showCorrectness").into()),
         ("colorCorrectness", r.bool(c, "colorCorrectness").into()),
-        ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
+        ("delegateCheckWork", (to_ancestor || to_input).into()),
         // Whether it draws a check-work button: none when the document
         // submits by itself (`autoSubmit`), as the current core's
         // `suppressCheckWork` and a matching's `showCheckWork`.
         ("showCheckWork", (!r.doc.auto_submit()).into()),
         // Its button then sits with its one input, compact unless the
         // input takes a block of its own.
-        (
-            "delegateCheckWorkToInput",
-            r.bool(c, "delegateCheckWorkToInput").into(),
-        ),
+        ("delegateCheckWorkToInput", to_input.into()),
         // Its button's label (answer.submit-label): one written (or
         // inherited) is used whether correctness is shown or not; the
         // default where the host hides correctness, which the core does
@@ -460,23 +493,22 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             error.map_or(Value::Null, Value::from),
         );
     }
-    // The names its editor shows as functions, where one of the attributes
-    // that change them is written (CORE-REQUESTS row 38).
+    // The names its editor shows as functions (CORE-REQUESTS row 38): the
+    // editor's own defaults are the JavaScript core's.
     let attr = |name: &str| r.doc.attr_through(c, name);
     let (additional, removed, reset) = (
         attr("additionalFunctionNames"),
         attr("removedFunctionNames"),
         attr("resetFunctionNames"),
     );
-    if let Some(names) = crate::components::inputs::math_input::effective_function_names(
+    let names = crate::components::inputs::math_input::effective_function_names(
         additional.as_deref(),
         removed.as_deref(),
         reset.as_deref(),
-    ) {
-        out.insert("effectiveFunctionNames".into(), names.into());
-    }
+    );
+    out.insert("effectiveFunctionNames".into(), names.into());
     presentation(r, c, &mut out);
-    input_credit(r, c, &mut out);
+    input_credit(r, c, false, &mut out);
     out
 }
 
@@ -503,7 +535,7 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         }
     }
     out.insert("validationState".into(), "unvalidated".into());
-    input_credit(r, c, &mut out);
+    input_credit(r, c, false, &mut out);
     out
 }
 
@@ -516,7 +548,7 @@ pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ),
     ]);
     presentation(r, c, &mut out);
-    input_credit(r, c, &mut out);
+    input_credit(r, c, false, &mut out);
     out
 }
 
@@ -574,7 +606,7 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // A choice its `hide` hides is not drawn (CORE-REQUESTS row 15).
     let hidden: Vec<bool> = shown.iter().map(|&k| hidden_by_hide(r, k)).collect();
     out.insert("choicesHidden".into(), hidden.into());
-    input_credit(r, c, &mut out);
+    input_credit(r, c, false, &mut out);
     out
 }
 
@@ -626,8 +658,9 @@ fn places(
 /// The credit an input shows of the answer that reads it: its own when
 /// the answer colors its inputs separately and gives one (ADR 0077), else
 /// the answer's; and whether that answer was just submitted, so an input
-/// outside it (`forAnswer`) is colored as one inside it is (#3879).
-pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+/// outside it (`forAnswer`) is colored as one inside it is (#3879). Of a
+/// fraction input, what its numerator shows, or its `denominator`.
+pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, denominator: bool, out: &mut Props) {
     let doc = r.doc;
     let Some(a) = doc.input_answer(c) else {
         return;
@@ -666,9 +699,12 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         );
         return;
     }
-    let own = doc
-        .answer_input_credit(a, c)
-        .map_or(f64::NAN, |cell| r.cell(cell));
+    let own = if denominator {
+        doc.answer_denominator_credit(a, c)
+    } else {
+        doc.answer_input_credit(a, c)
+    };
+    let own = own.map_or(f64::NAN, |cell| r.cell(cell));
     let credit = if own.is_nan() {
         r.num(a, "credit")
     } else {
@@ -707,6 +743,12 @@ fn checking_container(r: &mut Reader<'_>, a: CompIdx) -> Option<CompIdx> {
     None
 }
 
+/// Whether an input is drawn as disabled: one that is `disabled` or `fixed`
+/// takes nothing the reader enters (INHERITANCE-1.4).
+pub(crate) fn takes_nothing(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    r.bool(c, "disabled") || r.kept_prop(c, "fixed") == Some(1.0)
+}
+
 /// An input's label, where it sits, and its short description.
 pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // Where its label sits: its `labelPosition` prop (ADR 0089).
@@ -719,7 +761,7 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let text = label(r, c);
     let labeled = !text.trim().is_empty();
     // Whether it takes a reader's input (INHERITANCE-1.4, ADR 0122).
-    out.insert("disabled".into(), r.bool(c, "disabled").into());
+    out.insert("disabled".into(), takes_nothing(r, c).into());
     out.insert("labelHasLatex".into(), label_has_latex(&text).into());
     out.insert("label".into(), text.into());
     label_element(r, c, out);
@@ -1169,38 +1211,92 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     for child in doc.children(c) {
         let piece = match child {
             Child::Text(t) => t.to_string(),
-            Child::Component(k) => {
-                if hidden_by_hide(r, k) {
-                    String::new()
-                } else if is_tag(doc, k, "label") {
-                    label_value(r, k)
-                } else if is_display_math(doc, k) {
-                    crate::program::text_ops::delimited_latex(&r.md_latex(k))
-                } else if is_tag(doc, k, "math") {
-                    crate::program::text_ops::delimited_latex(&r.math_latex(k))
-                } else if is_tag(doc, k, "point") {
-                    // Its coordinates as math (`$p.coords`), as the current
-                    // core's label typesets them.
-                    // One that is missing is a blank, as other values are.
-                    match super::graph::point_latex(r, k) {
-                        latex if latex == BLANK => latex,
-                        latex => format!("\\({latex}\\)"),
-                    }
-                } else if is_tag(doc, k, "mathValue")
-                    && let Some(cell) = prop_cell(doc, k, "value")
-                    && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
-                    && !r.cell(cell).is_nan()
-                {
-                    format!("\\({}\\)", r.held_latex(cell))
-                } else {
-                    record_all(r, k);
-                    doc.rendered_text(k)
-                }
-            }
+            Child::Component(k) => label_piece(r, k),
         };
         out.push_str(&piece);
     }
     out.trim().to_string()
+}
+
+/// A label's child component `k` as the label draws it.
+fn label_piece(r: &mut Reader<'_>, k: CompIdx) -> String {
+    let doc = r.doc;
+    if hidden_by_hide(r, k) {
+        String::new()
+    } else if is_tag(doc, k, "label") {
+        label_value(r, k)
+    } else if is_display_math(doc, k) {
+        crate::program::text_ops::delimited_latex(&r.md_latex(k))
+    } else if is_tag(doc, k, "math") {
+        crate::program::text_ops::delimited_latex(&r.math_latex(k))
+    } else if is_tag(doc, k, "point") {
+        // Its coordinates as math (`$p.coords`), as the current
+        // core's label typesets them.
+        // One that is missing is a blank, as other values are.
+        match super::graph::point_latex(r, k) {
+            latex if latex == BLANK => latex,
+            latex => format!("\\({latex}\\)"),
+        }
+    } else if is_tag(doc, k, "line") {
+        // Its equation, as a math is (REFERENCES-2.2, #5187).
+        match r.value_latex(k) {
+            latex if latex == BLANK => latex,
+            latex => crate::program::text_ops::delimited_latex(&latex),
+        }
+    } else if let Some(points) = points_listed(r, k) {
+        // A list of points, a sort or a collect of them: each as
+        // one alone (LISTS-1.1, #5512).
+        let pieces: Vec<String> = points.into_iter().map(|q| label_piece(r, q)).collect();
+        pieces.join(", ")
+    } else if crate::components::values::boolean::valueless_in_math(doc.component_type(k))
+        && doc
+            .component_type(k)
+            .typing()
+            .is_some_and(|t| t.kind == crate::components::types::TypeKind::Object)
+    {
+        // An object with no value to show is the blank.
+        BLANK.into()
+    } else if is_tag(doc, k, "mathValue")
+        && let Some(cell) = prop_cell(doc, k, "value")
+        && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
+        && !r.cell(cell).is_nan()
+    {
+        format!("\\({}\\)", r.held_latex(cell))
+    } else {
+        record_all(r, k);
+        doc.rendered_text(k)
+    }
+}
+
+/// The points `k`, a list shown with commas, shows, in order: None for
+/// anything else, or where it shows any other.
+fn points_listed(r: &mut Reader<'_>, k: CompIdx) -> Option<Vec<CompIdx>> {
+    let doc = r.doc;
+    let ty = doc.component_type(k);
+    if !super::kinds::shows_items(ty)
+        || doc
+            .attr_through(k, "asList")
+            .is_some_and(|a| a.trim().eq_ignore_ascii_case("false"))
+    {
+        return None;
+    }
+    let children = super::tree::components_in_order(r, k, doc.children(k).collect());
+    let live = (ty.live_len())
+        .and_then(|pi| doc.comp_cells(k).get(pi).copied())
+        .map_or(usize::MAX, |cell| r.cell(cell).max(0.0) as usize);
+    let mut points = Vec::new();
+    for child in children.into_iter().take(live) {
+        match child {
+            Child::Text(t) if t.trim().is_empty() => {}
+            Child::Component(q) if is_tag(doc, q, "point") => {
+                if !hidden_by_hide(r, q) {
+                    points.push(q);
+                }
+            }
+            _ => return None,
+        }
+    }
+    (!points.is_empty()).then_some(points)
 }
 
 pub(crate) use crate::program::text_ops::label_has_latex;

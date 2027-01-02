@@ -59,7 +59,11 @@ component! {
 }
 
 /// What a point constrained to it is held in: the region over the axis.
-fn constrain_target(_ctx: &mut PlanCtx<'_, '_>, _record: &Record) -> Result<ConstrainTarget> {
+fn constrain_target(
+    _ctx: &mut PlanCtx<'_, '_>,
+    _p: RefId,
+    _record: &Record,
+) -> Result<ConstrainTarget> {
     Ok(ConstrainTarget::Region {
         x_axis: true,
         flipped: false,

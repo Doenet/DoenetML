@@ -393,8 +393,12 @@ function functionBounds(
     flip: boolean,
 ): { parMin: number; parMax: number } {
     const g = graph.data.props;
-    const min = viewNumber(flip ? g.yMin : g.xMin);
-    const max = viewNumber(flip ? g.yMax : g.xMax);
+    const ends = [
+        viewNumber(flip ? g.yMin : g.xMin),
+        viewNumber(flip ? g.yMax : g.xMax),
+    ];
+    // An axis may go down (`graph.crossed-bounds`).
+    const [min, max] = [Math.min(...ends), Math.max(...ends)];
     const domain = (
         (fDefinitions as { domain?: unknown }[] | undefined)?.[0]?.domain as
             unknown[] | null | undefined
@@ -421,10 +425,23 @@ function functionBounds(
 const functionCurve: CellsAdapter = (el, { graph }) => {
     const p = el.data.props;
     const { parMin, parMax } = functionBounds(p.fDefinitions, graph, false);
+    // The view sends none for a function with no formula yet; the JS core
+    // gives a blank one, which has no value to draw.
+    const sent = viewDefinitions(p.fDefinitions);
+    const fDefinitions =
+        sent.length > 0
+            ? sent
+            : [
+                  {
+                      functionType: "formula",
+                      formula: "\uff3f",
+                      variables: ["x"],
+                  },
+              ];
     return descendant(el, "curve", {
         ...labelAndStyle(el),
         curveType: "function",
-        fDefinitions: viewDefinitions(p.fDefinitions),
+        fDefinitions,
         parMin,
         parMax,
         flipFunction: false,
@@ -444,11 +461,85 @@ function initCubicPoly(x1: number, x2: number, t1: number, t2: number) {
 }
 
 /**
+ * How a spline runs on past an end, as `Curve.js` makes it
+ * (`extrapolateBackwardCoeffs`, `extrapolateForwardCoeffs`): per coordinate,
+ * a quadratic in the parameter past the end. It is a line, or a parabola
+ * along an axis with the end's curvature, fast enough to cross a graph of
+ * `size` within `span`, as many parameters as the spline has. `segment` is
+ * the spline's first cubic, or its last one where `forward`. Undefined where
+ * the spline has no direction at its end.
+ */
+function bezierExtrapolation(
+    segment: number[][],
+    forward: boolean,
+    span: number,
+    size: number[],
+): number[][] | undefined {
+    const [[x, xSpeed, xBend], [y, ySpeed, yBend]] = segment.map(
+        ([a, b, c, d]) =>
+            forward
+                ? [a + b + c + d, b + 2 * c + 3 * d, 2 * c + 6 * d]
+                : [a, b, 2 * c],
+    );
+    const curvature =
+        (ySpeed * xBend - xSpeed * yBend) / (xSpeed ** 2 + ySpeed ** 2) ** 2;
+
+    let coeffs: number[][];
+    if ([curvature, xSpeed, ySpeed].some((v) => Math.abs(v) < 1e-12)) {
+        const scale = Math.max(
+            1,
+            Math.min(
+                size[0] / span / Math.abs(xSpeed),
+                size[1] / span / Math.abs(ySpeed),
+            ),
+        );
+        coeffs = [
+            [x, xSpeed * scale, 0],
+            [y, ySpeed * scale, 0],
+        ];
+    } else {
+        // Along the axis it keeps its speed on (`along`), and the one it
+        // bends on (`bend`).
+        const bends = [ySpeed * curvature, -xSpeed * curvature];
+        const vertical = forward
+            ? bends[0] * xSpeed < 0
+            : bends[0] * xSpeed > 0;
+        const [along, bend] = vertical ? [0, 1] : [1, 0];
+        const ratio = bends[along] / bends[bend];
+        const factor = bends[bend] * (1 + ratio ** 2) ** 2;
+        const a = Math.abs((factor / 2) * span ** 2);
+        const b = Math.abs(ratio * span);
+        const fastEnough = Math.min(
+            size[along] / span,
+            (b + Math.sqrt(b ** 2 + 4 * a * size[bend])) / (2 * a),
+        );
+        const written = vertical ? xSpeed : ySpeed;
+        const speed =
+            Math.sign(written) * Math.max(Math.abs(written), fastEnough);
+        coeffs = [[], []];
+        coeffs[along] = [[x, y][along], speed, 0];
+        coeffs[bend] = [
+            [x, y][bend],
+            -speed * ratio,
+            (factor * speed ** 2) / 2,
+        ];
+    }
+    return coeffs.flat().every(Number.isFinite) ? coeffs : undefined;
+}
+
+/**
  * A spline's two `bezier` definitions, one per coordinate, as `Curve.js`
  * makes them: each segment's cubic from its through points and the control
- * vectors between them (a control point less its through point).
+ * vectors between them (a control point less its through point), and how it
+ * runs on past the ends it is extrapolated at. The view says only by the
+ * parameter's range which those are.
  */
-function bezierDefinitions(throughPoints: unknown, controlPoints: unknown) {
+function bezierDefinitions(
+    throughPoints: unknown,
+    controlPoints: unknown,
+    { parMin, parMax }: { parMin: number; parMax: number },
+    graph: CellsFlatDastElement,
+) {
     const points = viewPoints(throughPoints) ?? [];
     const controls = Array.isArray(controlPoints) ? controlPoints : [];
     const vector = (i: number, side: 0 | 1): number[] => {
@@ -464,13 +555,29 @@ function bezierDefinitions(throughPoints: unknown, controlPoints: unknown) {
             initCubicPoly(p1[dim], p2[dim], 3 * cv1[dim], -3 * cv2[dim]),
         );
     });
+    const span = points.length - 1;
+    const g = graph.data.props;
+    const size = [
+        Math.abs(viewNumber(g.xMax) - viewNumber(g.xMin)),
+        Math.abs(viewNumber(g.yMax) - viewNumber(g.yMin)),
+    ];
+    const backward =
+        span > 0 && parMin < 0
+            ? bezierExtrapolation(splineCoeffs[0], false, span, size)
+            : undefined;
+    const forward =
+        span > 0 && parMax > span
+            ? bezierExtrapolation(splineCoeffs[span - 1], true, span, size)
+            : undefined;
     const definition = {
         functionType: "bezier",
         numThroughPoints: points.length,
         numericalThroughPoints: points,
         splineCoeffs,
-        extrapolateForward: false,
-        extrapolateBackward: false,
+        extrapolateForward: forward !== undefined,
+        extrapolateForwardCoeffs: forward,
+        extrapolateBackward: backward !== undefined,
+        extrapolateBackwardCoeffs: backward,
     };
     return [
         { ...definition, component: 0 },
@@ -503,6 +610,8 @@ const planeCurve: CellsAdapter = (el, { graph }) => {
             ? bezierDefinitions(
                   p.numericalThroughPoints,
                   p.numericalControlPoints,
+                  sent,
+                  graph,
               )
             : viewDefinitions(p.fDefinitions);
     return descendant(el, p.componentType as string, {
@@ -577,7 +686,9 @@ const angle: CellsAdapter = (el) => {
 function graphText(textType: string): CellsAdapter {
     return (el) => {
         const p = el.data.props;
-        const anchor = viewPoint(p.numericalAnchor) ?? [NaN, NaN];
+        // At the origin where it sends none; one with a coordinate that is no
+        // number isn't drawn (`graph.anchor`).
+        const anchor = viewPoint(p.numericalAnchor) ?? [0, 0];
         const sv: PrefigureStateValues = {
             anchor: me.fromAst(["tuple", ...anchor]),
             positionFromAnchor: p.positionFromAnchor,
@@ -585,7 +696,11 @@ function graphText(textType: string): CellsAdapter {
                 p.selectedStyle as PrefigureStateValues["selectedStyle"],
         };
         if (textType === "text" || textType === "number") {
-            sv.text = p.value ?? p.text;
+            // A boolean is its word, `true` or `false` (boolean.text).
+            sv.text =
+                typeof p.value === "boolean"
+                    ? String(p.value)
+                    : (p.value ?? p.text);
         } else if (textType === "label") {
             sv.value = p.value;
             sv.hasLatex = p.hasLatex;
@@ -598,6 +713,28 @@ function graphText(textType: string): CellsAdapter {
         return { ...descendant(el, el.name, sv), textType };
     };
 }
+
+/**
+ * The values the cells core sends by the name of their tag and the JS core as
+ * a `<number>`, a `<math>` or, for a boolean, a text, with the text type each
+ * is drawn as.
+ */
+const CELLS_GRAPH_TEXT_TYPES: Record<string, string> = {
+    and: "text",
+    boolean: "text",
+    iff: "text",
+    implies: "text",
+    indexOf: "math",
+    isBetween: "text",
+    isBlank: "text",
+    isInteger: "text",
+    isNumber: "text",
+    not: "text",
+    or: "text",
+    searchSorted: "math",
+    substitute: "math",
+    xor: "text",
+};
 
 export const GEOMETRY_ADAPTERS: CellsAdapterTable = {
     point,
@@ -616,9 +753,9 @@ export const GEOMETRY_ADAPTERS: CellsAdapterTable = {
     angle,
     // Each drawn as the text type it is or inherits from (`graphTextType`).
     ...Object.fromEntries(
-        Object.entries(GRAPH_TEXT_TYPES).map(([name, textType]) => [
-            name,
-            graphText(textType),
-        ]),
+        Object.entries({
+            ...GRAPH_TEXT_TYPES,
+            ...CELLS_GRAPH_TEXT_TYPES,
+        }).map(([name, textType]) => [name, graphText(textType)]),
     ),
 };

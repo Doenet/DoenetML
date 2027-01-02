@@ -236,6 +236,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &format!("`{name}` is read from what a reader enters: while that is no number, the polygon is blank"),
         );
     }
+    super::info_if_position_from_input(ctx, Some("vertices"));
+    super::info_if_position_from_input(ctx, Some("center"));
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::RegularPolygon);
     // The count: what `numVertices` (else `numSides`) gives, else 3, a
@@ -270,16 +272,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let hi = wiring.hidden(Source::constant(MAX_PLACED_VERTICES as f64));
     let num_vertices = Wire::computed(OpSpec::Vec(VecOp::Clamp), vec![rounded, lo, hi]);
     let n = at.numVertices;
+    let own_draggable = ctx.draggable(attrs.draggable.clone())?;
     let [draggable, vertices_draggable] = super::drag::flags(
-        ctx.draggable(attrs.draggable.clone())?,
+        ctx,
+        own_draggable,
         attr::draggable,
         attrs.verticesDraggable.clone(),
         attr::verticesDraggable,
         at.draggable,
     );
     warn_unused(ctx, attrs.vertices.len(), attrs.center.is_some());
-    let center = super::in_plane(ctx, "center", attrs.center)?;
+    let center = match super::number_for_a_point(ctx, "center", &attrs.center) {
+        Some(blank) => Some(blank),
+        None => super::in_plane(ctx, "center", attrs.center)?,
+    };
     let vertices = attrs.vertices;
+    if let (None, [v1, v2, ..]) = (&center, &vertices[..]) {
+        super::warn_if_one_place(ctx, "vertices", &[[v1, v2]]);
+    }
     // The circumradius from the first size given.
     let circumradius = |wiring: &mut ElemWiring| -> Port {
         for (size, a) in [
@@ -380,7 +390,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         cy,
         firstVertexX: first_x,
         firstVertexY: first_y,
-        circumradius: Wire::own(circle[2]),
+        // A blank where its points are no numbers, not math of them.
+        circumradius: Wire::from(Source::computed_k(
+            OpSpec::NanTo,
+            circle[2],
+            crate::program::MISSING,
+        )),
         inradius,
         sideLength: side_length,
         perimeter,

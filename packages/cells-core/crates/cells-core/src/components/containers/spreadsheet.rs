@@ -8,6 +8,7 @@
 //! typed there.
 
 use crate::compile::api::*;
+use crate::compile::ir::{Arg, Flow, Sel};
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::document::{ActionView, CompIdx};
@@ -123,6 +124,8 @@ pub(crate) mod grid_row {
             },
             sheetTexts: by_planner { private, text, derived },
             sheetRow: by_planner { private, derived },
+            // How many rows the grid has, for its places' `columnLength`.
+            columnLength: by_planner { private, derived },
         }
         children: None,
     }
@@ -157,6 +160,10 @@ pub(crate) mod place {
             // only where a reference reads a point in a cell (ADR 0127).
             pointX: by_planner { derived },
             pointY: by_planner { derived },
+            // How many places its row and its column have: how many points
+            // a list of those of an indexed one holds (#2970).
+            rowLength: by_planner { private, derived },
+            columnLength: by_planner { private, derived },
         }
         combined_props {
             point: [pointX, pointY],
@@ -322,8 +329,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let min_cols = least(attrs.minNumColumns, attr::minNumColumns, 4.0);
     let fixed_rows = least(attrs.fixedRowsTop, attr::fixedRowsTop, 0.0);
     let fixed_cols = least(attrs.fixedColumnsLeft, attr::fixedColumnsLeft, 0.0);
-    let flag = |source: Option<Source>, a: Attr| {
-        source
+    let flag = |ctx: &mut PlanCtx<'_, '_>, source: Option<Source>, a: Attr| {
+        ctx.or_default(source, Arg::Const(1.0))
             .map(|s| Wire::scalar(s, GivenId::Attr(a, 0)))
             .unwrap_or_else(|| Wire::constant(1.0))
     };
@@ -338,38 +345,64 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let unit = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("px")))));
         Wire::computed(super::section::join_with(2, Sep::Empty), vec![px, unit])
     };
-    // A list written as numbers, read back as the list of them; one
-    // written with a reference is the renderer's alone.
+    // A list written as numbers and references to them, read back as the
+    // list of them.
     let mut hidden = |name: &str| -> Result<Wire> {
         if !ctx.reads_prop(name) {
             return Ok(Wire::absent());
         }
-        let referenced = ctx
-            .written_attr_nodes(name)
-            .is_some_and(|nodes| !nodes.is_empty());
-        let text = match ctx.written_attr_text(name) {
-            Some(text) => text,
-            None if referenced && !crate::compile::name_in_path(name) => return Ok(Wire::absent()),
-            None if referenced => {
-                return Err(crate::Error::Unsupported(format!(
-                    "<spreadsheet {name}> written with a reference, read back"
-                )));
+        let apart = |c: char| c.is_whitespace() || c == ',';
+        let nodes = ctx.written_attr_nodes(name).unwrap_or_default();
+        let mut entries = Vec::new();
+        for (i, &n) in nodes.iter().enumerate() {
+            let Some(text) = ctx.written_text(&[n]) else {
+                // An entry by itself, not a part of one (`$n+1`).
+                let bounded = |at: Option<usize>, end: bool| {
+                    at.and_then(|at| nodes.get(at)).is_none_or(|&m| {
+                        ctx.written_text(&[m]).is_some_and(|t| {
+                            if end {
+                                t.ends_with(apart)
+                            } else {
+                                t.starts_with(apart)
+                            }
+                        })
+                    })
+                };
+                let whole = bounded(i.checked_sub(1), true) && bounded(Some(i + 1), false);
+                let v = ctx.scalar_of(&[n])?;
+                let number = match &v {
+                    Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => matches!(
+                        ctx.ref_kind(*p),
+                        Some(ValueKind::Number | ValueKind::Math | ValueKind::Text)
+                    ),
+                    _ => false,
+                };
+                if !(whole && number) {
+                    // The page draws it from what is written, so only what
+                    // names it can't have it.
+                    if !crate::compile::name_in_path(name) {
+                        return Ok(Wire::absent());
+                    }
+                    return Err(crate::Error::Unsupported(format!(
+                        "<spreadsheet {name}> written with a reference that isn't one number, read back"
+                    )));
+                }
+                // Never a text's id read as a number.
+                entries.push(ctx.number_of_text(v));
+                continue;
+            };
+            for t in text.split(apart).filter(|t| !t.is_empty()) {
+                match t.parse::<f64>() {
+                    Ok(v) => entries.push(Source::constant(v)),
+                    Err(_) => return Ok(Wire::absent()),
+                }
             }
-            None => String::new(),
-        };
-        let numbers: Option<Vec<f64>> = text
-            .split(|c: char| c.is_whitespace() || c == ',')
-            .filter(|t| !t.is_empty())
-            .map(|t| t.parse::<f64>().ok())
-            .collect();
-        let Some(numbers) = numbers else {
-            return Ok(Wire::absent());
-        };
+        }
         let mut args = Vec::new();
-        for v in numbers {
+        for v in entries {
             // No expression: the entry is the number.
             args.push(wiring.hidden(Source::constant(NO_VALUE)));
-            args.push(wiring.hidden(Source::constant(v)));
+            args.push(wiring.hidden(v));
         }
         Ok(Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args))
     };
@@ -382,8 +415,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         minNumColumns: min_cols,
         fixedRowsTop: fixed_rows,
         fixedColumnsLeft: fixed_cols,
-        rowHeaders: flag(attrs.rowHeaders, attr::rowHeaders),
-        columnHeaders: flag(attrs.columnHeaders, attr::columnHeaders),
+        rowHeaders: flag(ctx, attrs.rowHeaders, attr::rowHeaders),
+        columnHeaders: flag(ctx, attrs.columnHeaders, attr::columnHeaders),
         numRows: Wire::computed(OpSpec::Max, vec![at.minNumRows, at.placedRows]),
         numColumns: Wire::computed(OpSpec::Max, vec![at.minNumColumns, at.placedColumns]),
     });
@@ -411,6 +444,11 @@ fn row(ctx: &mut ItemCtx<'_>) -> grid_row::Planned {
         },
         sheetRow: if evaluated {
             Wire::own(ctx.index_from_zero())
+        } else {
+            Wire::absent()
+        },
+        columnLength: if crate::compile::reads_name("columnLength") {
+            Wire::own(ctx.owner(grid::Props::PORTS.numRows))
         } else {
             Wire::absent()
         },
@@ -459,13 +497,23 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
         let mut coord = |k: f64| {
             let k = ctx.constant(k);
             let entry = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![own.math, k]);
-            let x = ctx.computed(OpSpec::Sym(SymKind::Evaluate), vec![entry]);
+            // `q` of `(x,q)` is a symbolic number, as a point's (#3441).
+            let x = ctx.computed(OpSpec::Sym(SymKind::Coordinate), vec![entry]);
             Wire::computed(
                 OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
                 vec![pick, none, x],
             )
         };
         (coord(1.0), coord(2.0))
+    } else {
+        (Wire::absent(), Wire::absent())
+    };
+    let (row_length, column_length) = if crate::compile::reads_name("columnLength") {
+        let row = grid_row::Props::PORTS;
+        (
+            Wire::own(ctx.owner(row.numColumns)),
+            Wire::own(ctx.owner(row.columnLength)),
+        )
     } else {
         (Wire::absent(), Wire::absent())
     };
@@ -480,6 +528,8 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
     place::Planned {
         pointX: point_x,
         pointY: point_y,
+        rowLength: row_length,
+        columnLength: column_length,
         typed: Source::Leaf(Leaf::GivenText(None)).into(),
         math: Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![own.text]),
         number,
@@ -545,6 +595,13 @@ pub(crate) mod placement {
     /// Whether `ty` is a place of a spreadsheet's grid.
     pub(crate) fn is_place(ty: ComponentType) -> bool {
         ty == ComponentType::SpreadsheetPlace
+    }
+
+    /// What a place shows once its formula is computed (`evaluatedCellB1`):
+    /// its type and that prop of it.
+    pub(crate) fn evaluated() -> Option<(ComponentType, crate::components::PropSel)> {
+        let place = ComponentType::SpreadsheetPlace;
+        Some((place, place.resolve_prop("evaluated")?))
     }
 
     /// Whether `ty` is a spreadsheet's grid of places.

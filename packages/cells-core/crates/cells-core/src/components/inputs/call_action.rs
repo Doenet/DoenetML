@@ -17,7 +17,7 @@ component! {
     /// (`addChildren`, `deleteChildren`, `resample`) is not one the core
     /// has (ADR 0037).
     tags: ["callAction"],
-    flags: [worked],
+    flags: [copyable, worked],
     triggers { when: triggerWhen }
     props {
         // Read by the core when a tick settles (ADR 0042).
@@ -103,6 +103,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 &[("action", name.to_string()), ("reference", reference.clone())],
             );
         }
+    }
+    if let Some(target) = attrs.target {
+        ctx.called_by_an_action(target);
     }
     if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
         // An entry of a list of maths is the `<math>` there (LISTS-2.6,

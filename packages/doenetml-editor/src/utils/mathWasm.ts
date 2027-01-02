@@ -30,11 +30,14 @@
  * against the published package, so the one bundle it breaks is the one
  * nobody here runs.
  *
- * What a consumer has to do is therefore `npm install math-expressions` and
- * nothing else. Their bundler turns the glue's
+ * For a build, all a consumer has to do is therefore
+ * `npm install math-expressions`. Their bundler turns the glue's
  * `new URL("math_expressions_wasm_bg.wasm", import.meta.url)` into an emitted
  * asset — Vite and webpack 5 both do — and the fetch below is an ordinary
- * same-origin request for it.
+ * same-origin request for it. Vite's development server needs settings too: it
+ * copies the glue into its cache of dependencies without the `.wasm`, which is
+ * then a 404, unless `optimizeDeps` leaves `math-expressions` out
+ * (`packages/doenetml/README.npm.md` has the lines).
  */
 /**
  * What the peer turned out to be. Loaded with a dynamic `import()` rather than

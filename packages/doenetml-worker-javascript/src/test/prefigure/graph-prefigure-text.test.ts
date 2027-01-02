@@ -191,12 +191,13 @@ ${prefigureGraph(`
         expect(prefigureXML).toContain('anchor="(-3,3)"');
     });
 
-    it("places a text whose anchor does not evaluate at the origin", async () => {
+    it("does not draw a text whose anchor has a coordinate that is no number", async () => {
         const prefigureXML = await getPrefigureXML(
-            prefigureGraph('<text anchor="(a,2)">T</text>'),
+            prefigureGraph('<text anchor="(a,2)">T</text><text>shown</text>'),
         );
 
-        expect(prefigureXML).toContain('anchor="(0,2)"');
+        expect(prefigureXML).not.toContain(">T</label>");
+        expect(prefigureXML).toContain(">shown</label>");
     });
 
     it("keeps an author's text color, and its dark-mode variant", async () => {

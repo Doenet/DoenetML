@@ -1883,11 +1883,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0118 at "<graph renderer=\"prefigure\" grid=\"0.000001 1\"/>"'
             - 'after the load: unexpected info doenet-w0118 at "<graph renderer=\"prefigure\" grid=\"$a 1\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-w0118 at "<graph renderer=\"prefigure\" grid=\"1 $b\"/>"'
-    cells:
-        ref: "#5409"
-        reason: "no warning"
-        fails:
-            - 'no warning at "grid=\"0.000001 1\""'
 ```
 
 ## Size
@@ -5166,19 +5161,6 @@ doenetML: <graph name="g" renderer="prefigure" displayXAxis="positiveOnly" displ
 expect:
     renders:
         g: { kind: prefigure, xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: negativeOnly }
-expectedFailures:
-    js:
-        ref: "#5652"
-        reason: "the whole axis is drawn"
-        fails:
-            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
-            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
-    cells:
-        ref: "#5652"
-        reason: "the PreFigure conversion draws the whole axis"
-        fails:
-            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
-            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
 ```
 
 ```yaml case
@@ -5317,11 +5299,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "grid=\"0.001 1\""'
             - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"0.001 1\"/>"'
-    cells:
-        ref: "#5409"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "grid=\"0.001 1\""'
 ```
 
 ```yaml case
@@ -5335,16 +5312,10 @@ expect:
         - { level: info, marks: '<graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>' }
 expectedFailures:
     js:
-        ref: "#5649, #4079"
-        reason: "no grid, and no info"
+        ref: "#4079"
+        reason: "no info"
         fails:
-            - 'after the load: renders g: grid is "none", expected [2,2]'
             - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
-    cells:
-        ref: "#5649, #4079"
-        reason: "no grid, and a warning, not an info"
-        fails:
-            - 'after the load: renders g: grid is "none", expected [2,2]'
 ```
 
 ```yaml case
@@ -5353,18 +5324,6 @@ doenetML: <graph name="g" renderer="prefigure" grid="10^308 1" xMin="1.7e308" xM
 expect:
     renders:
         g: { kind: prefigure, grid: [null, 1] }
-expectedFailures:
-    js:
-        ref: "#5649"
-        reason: "no grid, and a warning that it is too fine"
-        fails:
-            - 'after the load: renders g: grid is "none", expected [null,1]'
-            - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"10^308 1\" xMin=\"1.7e308\" xMax=\"1.75e308\"/>"'
-    cells:
-        ref: "#5649"
-        reason: "no grid"
-        fails:
-            - 'after the load: renders g: grid is "none", expected [null,1]'
 ```
 
 ```yaml case
@@ -5556,19 +5515,6 @@ doenetML: <graph name="g" renderer="prefigure"><text>t</text><point>(0,0)</point
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: line }, { kind: point }, { kind: text }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "they are painted in the order written"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "text", expected "line"'
-            - 'after the load: renders g: draws[3].kind is "line", expected "text"'
-    cells:
-        ref: "#5680"
-        reason: "they are painted in the order written"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "text", expected "line"'
-            - 'after the load: renders g: draws[3].kind is "line", expected "text"'
 ```
 
 ```yaml case
@@ -5580,21 +5526,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: curve }, { kind: polygon }, { kind: circle }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "a function's curve is painted over the shapes"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "polygon", expected "curve"'
-            - 'after the load: renders g: draws[2].kind is "circle", expected "polygon"'
-            - 'after the load: renders g: draws[3].kind is "curve", expected "circle"'
-    cells:
-        ref: "#5680"
-        reason: "a function's curve is painted over the shapes"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "polygon", expected "curve"'
-            - 'after the load: renders g: draws[2].kind is "circle", expected "polygon"'
-            - 'after the load: renders g: draws[3].kind is "curve", expected "circle"'
 ```
 
 ```yaml case
@@ -5606,19 +5537,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: line }, { kind: point }, { kind: circle }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "layer isn't read"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
-            - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
-    cells:
-        ref: "#5680"
-        reason: "layer isn't read"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
-            - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
 ```
 
 ```yaml case
@@ -5630,23 +5548,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: point }, { kind: circle }, { kind: text }, { kind: text }, { kind: text }, { kind: text }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "they are painted in the order written"
-        fails:
-            - "after the load: renders g: draws[1].kind"
-            - "after the load: renders g: draws[2].kind"
-            - "after the load: renders g: draws[5].kind"
-            - "after the load: renders g: draws[6].kind"
-    cells:
-        ref: "#5680"
-        reason: "they are painted in the order written"
-        fails:
-            - "after the load: renders g: draws[1].kind"
-            - "after the load: renders g: draws[2].kind"
-            - "after the load: renders g: draws[5].kind"
-            - "after the load: renders g: draws[6].kind"
 ```
 
 ```yaml case
@@ -5655,19 +5556,6 @@ doenetML: <graph name="g" renderer="prefigure"><text layer="1">t</text><math>x</
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: text, text: '\(x\)' }, { kind: text, text: t }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "layer isn't read"
-        fails:
-            - 'after the load: renders g: draws[1].text'
-            - 'after the load: renders g: draws[2].text'
-    cells:
-        ref: "#5680"
-        reason: "layer isn't read"
-        fails:
-            - 'after the load: renders g: draws[1].text'
-            - 'after the load: renders g: draws[2].text'
 ```
 
 ```yaml case
@@ -5687,27 +5575,6 @@ expect:
                 - { kind: point, at: [2, 2] }
                 - { kind: text, text: t }
                 - { kind: text, text: '\(x\)' }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "they are painted in the order written, but a function's curve after the shapes"
-        fails:
-            - "after the load: renders g: draws[1].kind"
-            - "after the load: renders g: draws[2].kind"
-            - "after the load: renders g: draws[5].kind"
-            - "after the load: renders g: draws[5].text"
-            - "after the load: renders g: draws[6].kind"
-            - "after the load: renders g: draws[6].text"
-    cells:
-        ref: "#5680"
-        reason: "they are painted in the order written, but a function's curve after the shapes"
-        fails:
-            - "after the load: renders g: draws[1].kind"
-            - "after the load: renders g: draws[2].kind"
-            - "after the load: renders g: draws[5].kind"
-            - "after the load: renders g: draws[5].text"
-            - "after the load: renders g: draws[6].kind"
-            - "after the load: renders g: draws[6].text"
 ```
 
 ```yaml case
@@ -5979,19 +5846,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ label: "1", labelNear: middle, side: bottom }, { label: "2", labelNear: left, side: bottom }] }
-expectedFailures:
-    js:
-        ref: "#995"
-        reason: "every label is above its vector"
-        fails:
-            - 'after the load: renders g: draws[1].side is "top", expected "bottom"'
-            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
-    cells:
-        ref: "#995"
-        reason: "every label is above its vector"
-        fails:
-            - 'after the load: renders g: draws[1].side is "top", expected "bottom"'
-            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
 ```
 
 ```yaml case
@@ -6004,19 +5858,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ label: "1", labelNear: middle }, { label: "2", side: bottom }] }
-expectedFailures:
-    js:
-        ref: "#995"
-        reason: "one is out of the graph, and one runs past the edge"
-        fails:
-            - 'after the load: renders g: draws[1].labelNear is "outside", expected "middle"'
-            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
-    cells:
-        ref: "#995"
-        reason: "one is out of the graph, and one runs past the edge"
-        fails:
-            - 'after the load: renders g: draws[1].labelNear is "outside", expected "middle"'
-            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
 ```
 
 ### graph.prefigure-curves: PreFigure draws a curve, and the region between two, along its functions
@@ -6091,21 +5932,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ passesThrough: [[2, 4]] }, { marks: [[2, 3, 6]] }] }
-expectedFailures:
-    js:
-        ref: "#5703"
-        reason: "neither is drawn, with a warning at each"
-        fails:
-            - 'after the load: renders g: draws: 0 drawn (), expected 2'
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"lambda y\">lambda y</function></slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<function variable=\"lambda\">lambda^2</function>"'
-    cells:
-        ref: "#5703"
-        reason: "neither is drawn, with a warning at each"
-        fails:
-            - 'after the load: renders g: draws: 0 drawn (), expected 2'
-            - 'after the load: unexpected warning doenet-w0170 at "<function variable=\"lambda\">lambda^2</function>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"lambda y\">lambda y</function></slopeField>"'
 ```
 
 ```yaml case
@@ -6172,11 +5998,6 @@ expectedFailures:
         reason: "a warning at the curve with a piece out of its range"
         fails:
             - 'after the load: unexpected warning  at "<curve parMin=\"-1\" parMax=\"1\"><piecewiseFunction><function through=\"(2,2) (3,3) (4,2)\" domain=\"(2,4)\"/><function domain=\"(-1,1)\">x^2</function></piecewiseFunction></curve>": <curve>: function piecewise child 1 has no pieces overlapping the active domain/bounds; child skipped.'
-    cells:
-        ref: "#5668"
-        reason: "neither is drawn"
-        fails:
-            - 'after the load: renders g: draws: 0 drawn (), expected 2'
 ```
 
 ```yaml case
@@ -6186,19 +6007,6 @@ doenetML: <graph name="g" renderer="prefigure"><curve parMin="-10" parMax="10"><
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[-2, null], [0.5, 0.25], [2, null]] }] }
-expectedFailures:
-    js:
-        ref: "#5665"
-        reason: "it is drawn past the domain"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (-2, 4), expected none at x = -2'
-            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (2, 4), expected none at x = 2'
-    cells:
-        ref: "#5665"
-        reason: "it is drawn past the domain"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (-2, 4), expected none at x = -2'
-            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (2, 4), expected none at x = 2'
 ```
 
 ```yaml case
@@ -6214,9 +6022,8 @@ expect:
 expectedFailures:
     js:
         ref: "#5664"
-        reason: "a warning at each"
+        reason: "a warning at the second"
         fails:
-            - 'after the load: unexpected warning doenet-w0085 at "<curve parMin=\"-1\" parMax=\"1\"><piecewiseFunction><function domain=\"(2,3)\">x^2</function><function domain=\"(3,4)\">x^3</function></piecewiseFunction></curve>"'
             - 'after the load: unexpected warning doenet-w0085 at "<curve through=\"(0,0) (a,2) (2,1)\"/>"'
 ```
 
@@ -6267,21 +6074,6 @@ expect:
         g1: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0.25, 0.25, 0.5]] }, { kind: point }] }
         g2: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0, 0, 1]] }, { kind: point }] }
         g3: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[2, 4]] }, { kind: curve, passesThrough: [[0, -5]] }] }
-expectedFailures:
-    js:
-        ref: "#5673"
-        reason: "PreFigure stops at the region or the curve"
-        fails:
-            - 'after the load: renders g1: its drawing can''t be read: PreFigure draws nothing from a region on: no value at -1'
-            - 'after the load: renders g2: its drawing can''t be read: PreFigure draws nothing from a region on: no value at 1.000000000000001'
-            - 'after the load: renders g3: its drawing can''t be read: PreFigure draws nothing from a curve on: no value at -10'
-    cells:
-        ref: "#5673"
-        reason: "PreFigure stops at the region or the curve"
-        fails:
-            - 'after the load: renders g1: its drawing can''t be read: PreFigure draws nothing from a region on: no value at -1'
-            - 'after the load: renders g2: its drawing can''t be read: PreFigure draws nothing from a region on: no value at 1.000000000000001'
-            - 'after the load: renders g3: its drawing can''t be read: PreFigure draws nothing from a curve on: no value at -10'
 ```
 
 ```yaml case
@@ -6291,19 +6083,6 @@ doenetML: <graph name="g" renderer="prefigure"><function>x^(1/3)</function></gra
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[8, 2], [-8, -2]] }] }
-expectedFailures:
-    js:
-        ref: "#5674"
-        reason: "none of it is drawn, as it starts at a complex number"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 8, expected 2'
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
-    cells:
-        ref: "#5674"
-        reason: "none of it is drawn, as it starts at a complex number"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 8, expected 2'
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
 ```
 
 ```yaml case
@@ -6317,16 +6096,10 @@ expect:
         - { level: info, marks: '<graph name="g" renderer="prefigure" yMin="10" yMax="-10"><function>x^2</function></graph>' }
 expectedFailures:
     js:
-        ref: "#5649, #4079"
-        reason: "PreFigure draws no curve, and there is no info"
+        ref: "#4079"
+        reason: "no info"
         fails:
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
             - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
-    cells:
-        ref: "#5649, #4079"
-        reason: "PreFigure draws no curve, and there is a warning, not an info"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
 ```
 
 ```yaml case
@@ -6382,22 +6155,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "<label>f</label>" }
         - { level: warning, marks: "<label>h</label>" }
-expectedFailures:
-    js:
-        ref: "#5666"
-        reason: "the warnings are at the curve and the function"
-        fails:
-            - 'after the load: no warning at "<label>f</label>"'
-            - 'after the load: no warning at "<label>h</label>"'
-            - 'after the load: unexpected warning doenet-w0086 at "<curve><function>x^2</function><label>f</label></curve>"'
-            - 'after the load: unexpected warning doenet-w0086 at "<function>x<label>h</label></function>"'
-    cells:
-        ref: "#5666"
-        reason: "one warning, at the curve"
-        fails:
-            - 'after the load: no warning at "<label>f</label>"'
-            - 'after the load: no warning at "<label>h</label>"'
-            - 'after the load: unexpected warning doenet-w0086 at "<curve><function>x^2</function><label>f</label></curve>"'
 ```
 
 ### graph.prefigure-fields: PreFigure draws a field's marks and arrows where they are, along its function
@@ -6576,25 +6333,6 @@ expect:
         - { level: warning, marks: 'lineStyle="dotted"' }
         - { level: warning, marks: '<slopeField styleNumber="7">y</slopeField>' }
         - { level: warning, marks: '<slopeField styleNumber="8">x</slopeField>' }
-expectedFailures:
-    js:
-        ref: "#5699"
-        reason: "the warnings are at the whole field, and there is none for the opacity"
-        fails:
-            - 'after the load: no warning at "markLength=\"30\""'
-            - 'after the load: no warning at "lineStyle=\"dotted\""'
-            - 'after the load: no warning at "<slopeField styleNumber=\"7\">y</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0173 at "<slopeField markLength=\"30\">y</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0175 at "<vectorField lineStyle=\"dotted\">(y, -x)</vectorField>"'
-    cells:
-        ref: "#5699"
-        reason: "the warnings are at the whole field, and there is none for the opacity"
-        fails:
-            - 'after the load: no warning at "markLength=\"30\""'
-            - 'after the load: no warning at "lineStyle=\"dotted\""'
-            - 'after the load: no warning at "<slopeField styleNumber=\"7\">y</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0173 at "<slopeField markLength=\"30\">y</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0175 at "<vectorField lineStyle=\"dotted\">(y, -x)</vectorField>"'
 ```
 
 ```yaml case
@@ -6608,18 +6346,6 @@ expect:
             kind: prefigure
             draws: [{ kind: vectorField, marks: [[0, 1, [12, 0]], [-1, 0, [0, 48]], [0, 0, null]] }]
     diagnostics: [{ level: warning, marks: normalize }]
-expectedFailures:
-    js:
-        ref: "#5699"
-        reason: "the warning is at the whole field"
-        fails:
-            - 'after the load: no warning at "normalize"'
-            - 'after the load: unexpected warning doenet-w0174 at "<vectorField normalize>(y, -x)</vectorField>"'
-    cells:
-        ref: "#5699"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "normalize"'
 ```
 
 ```yaml case
@@ -6659,23 +6385,6 @@ doenetML: |
     </graph>
 expect:
     renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
-expectedFailures:
-    js:
-        ref: "#5700"
-        reason: "a warning at each"
-        fails:
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField>k x</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"t s\">x + t</function></slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<curve><function>k x</function></curve>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<function>k x</function>"'
-    cells:
-        ref: "#5700"
-        reason: "a warning at each"
-        fails:
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField>k x</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"t s\">x + t</function></slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<curve><function>k x</function></curve>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<function>k x</function>"'
 ```
 
 ```yaml case
@@ -6693,19 +6402,6 @@ expect:
                 - { kind: slopeField, marks: [[1, 4, 2], [1, -4, null]] }
                 - { kind: vectorField, marks: [[1, 1, [24, 0]], [1, -4, null], [1, 0, null]] }
                 - { kind: point }
-expectedFailures:
-    js:
-        ref: "#5673"
-        reason: "PreFigure stops at the field, and there is a warning at each"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [-10,-10]'
-            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>sqrt(y)</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0172 at "<vectorField normalize>(1, ln(y))</vectorField>"'
-    cells:
-        ref: "#5673"
-        reason: "PreFigure stops at the field"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [-10,-10]'
 ```
 
 ```yaml case
@@ -6724,18 +6420,6 @@ doenetML: <graph name="g" renderer="prefigure"><slopeField>ln(|x|)</slopeField><
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 0], [0, 4, upright]] }, { kind: point }] }
-expectedFailures:
-    js:
-        ref: "#5673"
-        reason: "PreFigure stops at the field, and there is a warning at it"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
-            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>ln(|x|)</slopeField>"'
-    cells:
-        ref: "#5673"
-        reason: "PreFigure stops at the field"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
 ```
 
 ```yaml case
@@ -6813,12 +6497,6 @@ expectedFailures:
         ref: "#5979"
         reason: "the entries of a list of booleans aren't drawn"
         fails:
-            - 'after the load: renders h: draws: 0 drawn'
-    cells:
-        ref: "#5979"
-        reason: "a boolean isn't drawn"
-        fails:
-            - 'after the load: renders g: draws: 0 drawn'
             - 'after the load: renders h: draws: 0 drawn'
 ```
 
@@ -6966,17 +6644,6 @@ doenetML: <graph name="g" renderer="prefigure"><text anchor="(a,2)">T</text><tex
 expect:
     renders:
         g: { kind: prefigure, draws: [{ text: shown }] }
-expectedFailures:
-    js:
-        ref: "#5644"
-        reason: "it is drawn, the coordinate read as 0"
-        fails:
-            - 'after the load: renders g: draws: 2 drawn (text, text), expected 1'
-    cells:
-        ref: "#5644"
-        reason: "it is drawn, the coordinate read as 0"
-        fails:
-            - 'after the load: renders g: draws: 2 drawn (text, text), expected 1'
 ```
 
 ```yaml case

@@ -2,8 +2,9 @@
 //! `<samplePrimeNumbers>` shares with it ([`plan_primes`]).
 
 use super::combinations::{self, ComboEntry};
-use super::select_random_numbers::{draw_count, picks, plan_draws_avoiding};
+use super::select_random_numbers::{Decides, draw_count, picks, plan_draws_avoiding};
 use crate::compile::api::*;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::limits::byte;
@@ -52,7 +53,7 @@ component! {
         exclude: Scalars,
         numToSelect: Literal(1.0),
         withReplacement: Flag(false),
-        sort: Text,
+        sort: TextOrRef,
         excludeCombinations: Entries,
     }
     static_count: count,
@@ -62,10 +63,37 @@ component! {
 
 /// The order `sort` asks for, as the current core reads it: absent,
 /// `unsorted` or `false` as drawn, `increasing` or `true` least first,
-/// `decreasing` greatest first.
-pub(super) fn order(sort: Option<String>) -> Result<Order> {
-    let Some(text) = sort else {
-        return Ok(Order::Unsorted);
+/// `decreasing` greatest first. One reference to a boolean or a text known
+/// at load is read as what it holds (CHOICES-2.6, ATTRIBUTES-1.4, #5710): a
+/// text of none of the words is a warning at it, read as not written.
+pub(super) fn order(ctx: &mut PlanCtx<'_, '_>, sort: Option<OrRef<String>>) -> Result<Order> {
+    const WORDS: &[&str] = &[
+        "unsorted",
+        "increasing",
+        "decreasing",
+        "true=increasing",
+        "false=unsorted",
+        "=increasing",
+    ];
+    let text = match sort {
+        None => return Ok(Order::Unsorted),
+        Some(OrRef::Literal(text)) => text,
+        Some(OrRef::Ref(p)) => {
+            let known = ctx.known_text(p);
+            match (ctx.ref_kind(p), known) {
+                (Some(ValueKind::Boolean), Some(text)) => text,
+                (Some(ValueKind::Text), Some(text)) if is_setting_word(&text, WORDS) => text,
+                (Some(ValueKind::Text | ValueKind::Boolean), None) => {
+                    return Err(Error::AttributeWrittenAsReference {
+                        attr: "sort".into(),
+                    });
+                }
+                _ => {
+                    crate::components::values::math::told_word(ctx, "sort", p, WORDS);
+                    return Ok(Order::Unsorted);
+                }
+            }
+        }
     };
     match text.trim().to_ascii_lowercase().as_str() {
         "" | "true" | "increasing" => Ok(Order::Increasing),
@@ -88,7 +116,7 @@ pub(super) fn plan_primes(
     ctx: &mut PlanCtx<'_, '_>,
     n: usize,
     (from, to, exclude): (Option<Source>, Option<Source>, Vec<Source>),
-    replace: bool,
+    replace: Decides,
     order: Order,
     combos: Vec<Vec<ComboEntry>>,
     on: DrawOn,
@@ -110,7 +138,7 @@ pub(super) fn plan_primes(
             .map(|&p| p as f64)
             .filter(|p| !ex.contains(p))
             .collect();
-        if combinations::none_left(lits, left.len() as f64, &left, replace, n) {
+        if combinations::none_left(lits, left.len() as f64, &left, replace.at_hardest(false), n) {
             return Err(combinations::refused(
                 "doenet-e0051",
                 "Excluded over 70% of combinations in selectPrimeNumbers",
@@ -127,11 +155,11 @@ pub(super) fn plan_primes(
     let combos = combinations::sources(&combos, number)?;
     plan_draws_avoiding(
         ctx,
-        Dist::Primes {
+        replace.dists(false, |replace| Dist::Primes {
             replace,
             order,
             avoid,
-        },
+        }),
         n,
         vec![from, to],
         exclude,
@@ -160,7 +188,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
     }
     let combos = combinations::parse(ctx, written, n)?;
-    let order = order(attrs.sort)?;
+    let order = order(ctx, attrs.sort)?;
     let range = (attrs.from, attrs.to, attrs.exclude);
     // The order is not the draw's: a copy sorting what its referent drew
     // shares the draw.
@@ -176,7 +204,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         children: false,
         resample: None,
     };
-    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
+    let replace = Decides::of(ctx, "withReplacement", &attrs.withReplacement)?;
     let mut wiring = plan_primes(ctx, n, range, replace, order, combos, on, live)?;
     super::select_random_numbers::written_over_if_fixed(ctx, &mut wiring);
     wiring.set_planned(Planned {});

@@ -103,8 +103,8 @@ impl ParseOpts {
                 None => text.as_ref(),
             };
             let wrapped = super::latex_input::wrap_words(text, !self.no_split, self.scientific);
-            return me::LatexToAst::new(opts)
-                .convert(&wrapped)
+            return super::engine::convert_latex(opts, &wrapped)
+                .map(|e| super::workarounds::signs_apart(e, text))
                 .map(|e| with_empty_sets_written(e, text))
                 .map_err(|e| e.to_string());
         }
@@ -119,7 +119,7 @@ impl ParseOpts {
         let text = &as_read(text);
         me::TextToAst::new(opts)
             .convert(&super::workarounds::regroup_powers(text))
-            .map(super::workarounds::leaf_sign_apart)
+            .map(|e| super::workarounds::signs_apart(e, text))
             .map(|e| with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
@@ -246,11 +246,18 @@ pub(crate) fn with_empty_sets_written(e: Expr, text: &str) -> Expr {
 
 fn empty_sets_written(e: &Expr) -> Expr {
     use me::expr::SeqKind;
-    let f = empty_sets_written;
     match e {
         Expr::Seq(SeqKind::Set, xs) if matches!(xs.as_slice(), [Expr::Blank]) => {
             Expr::Seq(SeqKind::Set, Vec::new())
         }
+        _ => with_parts(e, &empty_sets_written),
+    }
+}
+
+/// `e` with each of its parts (an operand, an entry, an exponent) what `f`
+/// makes of it; `e` itself where it has none.
+pub(super) fn with_parts(e: &Expr, f: &dyn Fn(&Expr) -> Expr) -> Expr {
+    match e {
         Expr::Num(_)
         | Expr::Sym(_)
         | Expr::Const(_)

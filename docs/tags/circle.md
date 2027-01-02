@@ -2982,11 +2982,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$A $B $D\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$A $B $D\""'
 ```
 
 ```yaml case
@@ -3359,11 +3354,6 @@ expectedFailures:
     js:
         ref: "#3949, #4168"
         reason: "no info at load where a reader could put the points in a line"
-        fails:
-            - 'no info at "through=\"$A $B $C\""'
-    cells:
-        ref: "#4168, #5180, #5887"
-        reason: "no info at load where a reader could cause it; whether one belongs, against the case of two points on one grid, is #5887"
         fails:
             - 'no info at "through=\"$A $B $C\""'
 ```

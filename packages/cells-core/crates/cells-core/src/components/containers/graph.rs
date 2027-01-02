@@ -1,9 +1,10 @@
 //! `<graph>`: the container shapes are drawn in, its visible ranges, and
 //! their scales (ADR 0084).
 
-use super::media::{MEDIUM, layout_following};
+use super::media::{MEDIUM, Shown, layout_following};
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::Renders;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::program::{Post, VecOp};
@@ -84,6 +85,10 @@ component! {
         // as the current core's portion, which the renderer reads.
         xAxisPortion: by_planner { rendered, private },
         yAxisPortion: by_planner { rendered, private },
+        // Where the values a reference's property makes in it (`$m.value`)
+        // are drawn, each at its place among its references (`RowAnchor`):
+        // state where it has one, moved by a drag (graph.anchor, #2934).
+        valueAnchors: by_planner { private, written_by_action, expr_of: valueAnchors },
         // Read by the view, no property (a reference to it is unknown, as
         // on the current core).
         grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered, private },
@@ -131,6 +136,8 @@ component! {
         xTickScaleFactor: Math,
         yTickScaleFactor: Math,
     }
+    // Where its values are drawn (`valueAnchors`), saved with the page.
+    params { VALUE_ANCHORS }
     planner: Plan(plan),
 }
 
@@ -172,6 +179,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // none it reads: an info at it, at load, the graph drawn as if it
     // weren't written meanwhile (graph.size, DIAGNOSTICS-2.9, #5180).
     use crate::diagnostics::Meanwhile;
+    // One that can't change and is no size is a warning (#5713).
+    if let Some(crate::components::OrRef::Ref(p)) = a.size
+        && ctx.ref_kind(p) == Some(ValueKind::Text)
+        && let Some(text) = ctx.attr_fixed_text("size")
+        && !MEDIUM.contains(&text.trim().to_ascii_lowercase().as_str())
+    {
+        let (message, args) = text_not_a_word("size", &text, MEDIUM);
+        ctx.warn_at_attribute("size", "doenet-w0279", &message, &args);
+    }
     ctx.info_if_reader_decides(
         "size",
         Meanwhile::Default("medium"),
@@ -208,24 +224,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let chosen = wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![pick, one, x]));
         a.aspectRatio = Some(Source::own(chosen));
     }
-    let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, true)?;
+    let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, Shown::Text)?;
     // A setting given, else shown: a value of its own where the document
     // reads a property of its name, which an input bound to it writes
     // (ATTRIBUTES-2.1, #4076).
-    let given = |source: &Option<Source>, id: Attr| {
-        source
-            .clone()
+    // Read as not written while a conditional it names shows nothing (#5716).
+    let given = |ctx: &mut PlanCtx<'_, '_>, source: &Option<Source>, id: Attr, default: Arg| {
+        ctx.or_default(source.clone(), default)
             .map(|s| Wire::scalar(s, GivenId::Attr(id, 0)))
     };
-    let flag = |source: &Option<Source>, id: Attr| {
-        given(source, id).unwrap_or_else(|| match ctx.names_part(id.name()) {
+    let flag = |ctx: &mut PlanCtx<'_, '_>, source: &Option<Source>, id: Attr| {
+        given(ctx, source, id, Arg::Const(1.0)).unwrap_or_else(|| match ctx.names_part(id.name()) {
             true => Wire::given_by(id, 1.0),
             false => Wire::constant(1.0),
         })
     };
     // A tick label given, else as the axis's ticks, until a change sets it.
-    let labels = |wiring: &mut ElemWiring, source: &Option<Source>, id: Attr, ticks: Port| {
-        given(source, id).unwrap_or_else(|| match ctx.names_part(id.name()) {
+    let labels = |ctx: &mut PlanCtx<'_, '_>,
+                  wiring: &mut ElemWiring,
+                  source: &Option<Source>,
+                  id: Attr,
+                  ticks: Port| {
+        given(ctx, source, id, Arg::Own(ticks)).unwrap_or_else(|| match ctx.names_part(id.name()) {
             true => {
                 let own = wiring.hidden_wire(Wire::given_by(id, NO_VALUE));
                 Wire::computed(OpSpec::NanTo, vec![own, ticks])
@@ -234,28 +254,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         })
     };
     let shows = Shows {
+        value_anchors: match ctx.shows_a_property_directly() {
+            true => Wire::given_math(GivenId::Param(param::VALUE_ANCHORS), None),
+            false => Wire::absent(),
+        },
         size: l.size,
         width: l.width,
         x_axis: Wire::absent(),
         y_axis: Wire::absent(),
         x_portion: Wire::absent(),
         y_portion: Wire::absent(),
-        x_ticks: flag(&a.displayXAxisTicks, attr::displayXAxisTicks),
-        y_ticks: flag(&a.displayYAxisTicks, attr::displayYAxisTicks),
+        x_ticks: flag(ctx, &a.displayXAxisTicks, attr::displayXAxisTicks),
+        y_ticks: flag(ctx, &a.displayYAxisTicks, attr::displayYAxisTicks),
         x_labels: labels(
+            ctx,
             &mut wiring,
             &a.displayXAxisTickLabels,
             attr::displayXAxisTickLabels,
             at.displayXAxisTicks,
         ),
         y_labels: labels(
+            ctx,
             &mut wiring,
             &a.displayYAxisTickLabels,
             attr::displayYAxisTickLabels,
             at.displayYAxisTicks,
         ),
-        navigation: flag(&a.showNavigation, attr::showNavigation),
-        border: flag(&a.showBorder, attr::showBorder),
+        navigation: flag(ctx, &a.showNavigation, attr::showNavigation),
+        border: flag(ctx, &a.showBorder, attr::showBorder),
         decorative: Wire::scalar(a.decorative, GivenId::Attr(attr::decorative, 0)),
         x_label: axis_label(ctx, "xLabel"),
         y_label: axis_label(ctx, "yLabel"),
@@ -401,6 +427,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
+            valueAnchors: shows.value_anchors.clone(),
             xGridSpacing: Wire::absent(),
             yGridSpacing: Wire::absent(),
         });
@@ -442,6 +469,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
+            valueAnchors: shows.value_anchors.clone(),
             xGridSpacing: Wire::absent(),
             yGridSpacing: Wire::absent(),
         });
@@ -567,6 +595,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // Planned with what holds it (`plan/fix.rs`).
         fixAxes: Wire::absent(),
         // Planned with its grid setting (`plan/display.rs`).
+        valueAnchors: shows.value_anchors.clone(),
         xGridSpacing: Wire::absent(),
         yGridSpacing: Wire::absent(),
     });
@@ -575,6 +604,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
 /// What a graph shows and how it is laid out (ADR 0100).
 struct Shows {
+    value_anchors: Wire,
     size: Wire,
     width: Wire,
     x_axis: Wire,
@@ -634,10 +664,13 @@ fn axis(
     use crate::components::WordFlag;
     let one = || Wire::constant(1.0);
     Ok(match value {
-        WordFlag::Flag(source) => (
-            Wire::scalar(source.clone(), GivenId::Attr(id, 0)),
-            Wire::own(own),
-        ),
+        WordFlag::Flag(source) => {
+            let source = ctx.or_default(Some(source.clone()), Arg::Const(1.0));
+            (
+                Wire::attr(id, source).expect("a flag given"),
+                Wire::own(own),
+            )
+        }
         WordFlag::Word(word) => {
             let held = wiring.hidden_wire(Wire::scalar(
                 Source::given(portion_of(word)),
@@ -804,9 +837,23 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
         ctx.written_attr_text(name)
             .map(|t| t.trim().to_ascii_lowercase())
     };
-    if written(ctx, "renderer").as_deref() != Some("prefigure")
-        || ctx.within(|ty| ty.tag() == "graph")
-    {
+    if written(ctx, "renderer").as_deref() != Some("prefigure") {
+        // Only PreFigure reads annotations (annotations.renderer).
+        for r in ctx.children_through(|_| false) {
+            if r.ty.tag() == "annotations" {
+                warn_unread(
+                    ctx,
+                    &r.inner,
+                    (
+                        "renderer",
+                        "only a graph with `renderer=\"prefigure\"` reads its annotations",
+                    ),
+                );
+            }
+        }
+        return;
+    }
+    if ctx.within(|ty| ty.tag() == "graph") {
         return;
     }
     if written(ctx, "xLabelPosition").as_deref() == Some("left") {
@@ -855,6 +902,37 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
             &[],
         );
     }
+    // A grid with more lines on an axis than PreFigure is asked to draw
+    // (`utils/src/prefigure/grid.ts`), by spacings and bounds written as
+    // numbers: one a reader's value gives is an info of its own (#5409).
+    const MOST_LINES: f64 = 1000.0;
+    let bound = |ctx: &PlanCtx<'_, '_>, name: &str, default: f64| match written(ctx, name) {
+        Some(t) => t.parse::<f64>().ok(),
+        None => ctx.written_attr_nodes(name).is_none().then_some(default),
+    };
+    let axis = |ctx: &PlanCtx<'_, '_>, [min, max]: [&str; 2]| {
+        Some([bound(ctx, min, -10.0)?, bound(ctx, max, 10.0)?])
+    };
+    if ctx.written_attr_nodes("identicalAxisScales").is_none()
+        && let Some(grid) = written(ctx, "grid")
+        && let [Ok(dx), Ok(dy)] = grid
+            .split_whitespace()
+            .map(str::parse::<f64>)
+            .collect::<Vec<_>>()[..]
+        && let Some(x) = axis(ctx, ["xmin", "xmax"])
+        && let Some(y) = axis(ctx, ["ymin", "ymax"])
+        && [(dx, x), (dy, y)].into_iter().any(|(spacing, [a, b])| {
+            let lines = (a.max(b) / spacing).floor() - (a.min(b) / spacing).ceil() + 1.0;
+            spacing > 0.0 && lines > MOST_LINES
+        })
+    {
+        ctx.warn_at_attribute(
+            "grid",
+            "doenet-w0118",
+            "`<graph>`: the grid spacing is too fine for the axis limits; the grid is omitted in the prefigure renderer.",
+            &[],
+        );
+    }
     // Every descendant is looked through, so the one at place `i` holds
     // those whose `within` is `i + 1`.
     let reached = ctx.children_through(|_| true);
@@ -882,22 +960,55 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
         if flag(ctx, &r.inner, "hide") {
             continue;
         }
-        match tag {
-            // A curve's label, written or its name, isn't drawn.
-            "curve"
-                if ctx
+        // A curve's label, a function's drawn as one among them, isn't
+        // drawn: a warning at the `<label>`, else at the attribute that
+        // makes its name one (#5666).
+        let curve = match tag {
+            "curve" => true,
+            "function" | "piecewiseFunction" | "derivative" => r
+                .within
+                .is_none_or(|w| !HOLDS_FUNCTIONS.contains(&reached[w - 1].ty.tag())),
+            _ => false,
+        };
+        if curve {
+            let omitted = |subject: &str| {
+                format!(
+                    "{subject}: labels are not supported on converted curve elements; label omitted."
+                )
+            };
+            if let Some(label) = held(i).rfind(|c| c.ty.tag() == "label") {
+                if !flag(ctx, &label.inner, "hide") {
+                    let subject = ctx.child_subject(&r.inner);
+                    ctx.warn_at_child_about(
+                        &label.inner,
+                        "doenet-w0086",
+                        &omitted(&subject),
+                        &[("subject", subject.clone())],
+                    );
+                }
+            } else {
+                let named = flag(ctx, &r.inner, "labelIsName")
+                    && ctx.child_written_attr_text(&r.inner, "name").is_some();
+                let written = ctx
                     .child_written_attr_text(&r.inner, "label")
-                    .is_some_and(|t| !t.trim().is_empty())
-                    || held(i).any(|c| c.ty.tag() == "label")
-                    || (flag(ctx, &r.inner, "labelIsName")
-                        && ctx.child_written_attr_text(&r.inner, "name").is_some()) =>
-            {
-                ctx.warn_at_child(&r.inner, "doenet-w0086", |subject| {
-                    format!(
-                        "{subject}: labels are not supported on converted curve elements; label omitted."
-                    )
-                }, &[]);
+                    .is_some_and(|t| !t.trim().is_empty());
+                if let Some(attr) = match (written, named) {
+                    (true, _) => Some("label"),
+                    (_, true) => Some("labelIsName"),
+                    _ => None,
+                } {
+                    let subject = ctx.child_subject(&r.inner);
+                    ctx.warn_at_child_attribute(
+                        &r.inner,
+                        attr,
+                        "doenet-w0086",
+                        &omitted(&subject),
+                        &[("subject", subject.clone())],
+                    );
+                }
             }
+        }
+        match tag {
             // A region drawn with its functions flipped, or between
             // functions given by points, isn't drawn.
             "regionBetweenCurves" if flag(ctx, &r.inner, "flipFunctions") => {
@@ -944,6 +1055,13 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
         let field = matches!(tag, "slopeField" | "vectorField");
         let functions = &functions[..functions.len().min(if field { 1 } else { 2 })];
         let several = field || (tag == "curve" && functions.len() == 2);
+        // One with no value is drawn by no graph (#5700).
+        if functions
+            .iter()
+            .any(|(text, attrs)| formula_has_no_value(text.as_deref(), attrs, several))
+        {
+            continue;
+        }
         for (text, attrs) in functions {
             let Some(feature) = formula_feature(text.as_deref(), attrs, several, field) else {
                 continue;
@@ -962,6 +1080,18 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
     }
     annotation_warnings(ctx, &reached, &flag);
 }
+
+/// What draws the functions in it itself, so that none is a curve of its
+/// own.
+const HOLDS_FUNCTIONS: &[&str] = &[
+    "curve",
+    "regionBetweenCurves",
+    "slopeField",
+    "vectorField",
+    "function",
+    "piecewiseFunction",
+    "derivative",
+];
 
 /// The attributes of a `<function>` [`formula_feature`] reads: its
 /// variables, then those that make it no formula.
@@ -988,35 +1118,45 @@ fn formula_feature(
     several: bool,
     field: bool,
 ) -> Option<String> {
-    if attrs[2..].iter().any(Option::is_some) {
-        return None;
-    }
-    let text = text?;
-    if text.trim().is_empty() {
-        return None;
-    }
+    let text = formula_text(text, attrs)?;
+    let allowed = formula_symbols(attrs, several);
+    super::prefigure_formula::unsupported_feature(text, allowed.as_deref(), field)
+}
+
+/// The formula of a `<function>` that is given by one written as text.
+fn formula_text<'a>(text: Option<&'a str>, attrs: &[Option<String>]) -> Option<&'a str> {
+    text.filter(|t| !t.trim().is_empty() && attrs[2..].iter().all(Option::is_none))
+}
+
+/// The symbols a function's formula may use: its variables, those written,
+/// else `x`; any, when `several` and none are written.
+fn formula_symbols(attrs: &[Option<String>], several: bool) -> Option<Vec<String>> {
     let written = attrs[0].as_ref().or(attrs[1].as_ref()).map(|v| {
         v.split(|c: char| c.is_whitespace() || c == ',')
             .filter(|s| !s.is_empty())
             .map(str::to_string)
             .collect::<Vec<_>>()
     });
-    let allowed = match written {
-        Some(vs) => Some(vs),
-        None if several => None,
-        None => Some(vec!["x".to_string()]),
-    };
-    super::prefigure_formula::unsupported_feature(text, allowed.as_deref(), field)
+    written.or_else(|| (!several).then(|| vec!["x".to_string()]))
 }
 
-/// PreFigure's warnings about the annotations it walks, those of the
+/// Whether a function's formula has no value for a symbol that is none of
+/// its variables ([`super::prefigure_formula::has_no_value`]).
+fn formula_has_no_value(text: Option<&str>, attrs: &[Option<String>], several: bool) -> bool {
+    formula_text(text, attrs)
+        .zip(formula_symbols(attrs, several))
+        .is_some_and(|(text, allowed)| super::prefigure_formula::has_no_value(text, &allowed))
+}
+
+/// What is reported of the annotations PreFigure walks, those of the
 /// graph's last `<annotations>`, with an info where it has others
-/// (`doenet-i0020`) (CORE-REQUESTS rows 187 and 238): an annotation
-/// whose `ref` names several components (`doenet-w0096`), one outside the
-/// graph (`doenet-w0097`) or one PreFigure doesn't draw (`doenet-w0098`),
-/// and one with no text (`doenet-w0099`), each at the annotation. A `ref`
-/// that names nothing is an error of its own; one PreFigure finds by the
-/// run (in a repeat) is the run's, so warns of nothing (ADR 0013).
+/// (`doenet-i0020`) (docs/tags/annotations.md, #5643). A `ref` that names
+/// several components, one outside the graph or one PreFigure doesn't draw is
+/// an error at it, and the annotation is read as one with none; one of what
+/// the DoenetML hides for good isn't read, and nor is any after the first that
+/// isn't inside it: a warning at it. A `ref` that names nothing is an error of
+/// its own; one PreFigure finds by the run (in a repeat) is the run's, so
+/// nothing is said of it (ADR 0013).
 fn annotation_warnings(
     ctx: &mut PlanCtx<'_, '_>,
     reached: &[Reached],
@@ -1028,15 +1168,9 @@ fn annotation_warnings(
     else {
         return;
     };
-    let under = |i: usize| {
-        let mut at = reached[i].within;
-        while let Some(w) = at {
-            if w - 1 == j {
-                return true;
-            }
-            at = reached[w - 1].within;
-        }
-        false
+    // What each sits in, outward, within the graph.
+    let around = |i: usize| {
+        std::iter::successors(reached[i].within, |&w| reached[w - 1].within).map(|w| w - 1)
     };
     if let Some(ignored) = reached[..j]
         .iter()
@@ -1050,63 +1184,161 @@ fn annotation_warnings(
         );
     }
     let graph = ctx.own_elem();
+    let mut first_read = false;
     for (i, r) in reached.iter().enumerate() {
-        if r.ty.tag() != "annotation" || !under(i) {
+        if r.ty.tag() != "annotation" || !around(i).any(|w| w == j) {
             continue;
         }
         let Some(record) = &r.record else { continue };
         let a = crate::components::containers::annotation::Attrs::of(record);
-        let refs = ctx.child_attr_references(&r.inner, "ref");
-        let warned = if refs > 1 {
-            Some((
-                "doenet-w0096",
-                "`<annotation>`: `ref` resolved to multiple targets; using the first target.",
-            ))
-        } else if let Some(LinkAttr::Component(p)) = &a.r#ref {
-            match ctx.target_elem(*p) {
-                // The graph itself is the figure.
-                Some(e) if e == graph => None,
-                Some(e) => match reached.iter().find(|x| x.inner.elem() == e) {
-                    None => Some((
-                        "doenet-w0097",
-                        "`<annotation>`: invalid `ref`; target is outside the containing graph. Annotation omitted.",
-                    )),
-                    Some(x)
-                        if PREFIGURE_UNDRAWN.contains(&x.ty.tag())
-                            || flag(ctx, &x.inner, "hide") =>
-                    {
-                        Some((
-                            "doenet-w0098",
-                            "`<annotation>`: invalid `ref`; target is not a supported graphical object in prefigure conversion. Annotation omitted.",
-                        ))
-                    }
-                    Some(_) => None,
-                },
-                None => continue,
-            }
-        } else {
-            None
-        };
-        if let Some((code, message)) = warned {
-            ctx.warn_at_child(&r.inner, code, |_| message.to_string(), &[]);
-            if code != "doenet-w0096" {
-                continue;
+        let mut unusable = None;
+        let mut hidden = false;
+        if ctx.child_attr_references(&r.inner, "ref") > 1 {
+            unusable = Some(("several", "it names more than one thing"));
+        } else if let Some(LinkAttr::Component(p)) = &a.r#ref
+            // The graph itself is the figure.
+            && let Some(e) = ctx.target_elem(*p).filter(|&e| e != graph)
+        {
+            match reached.iter().position(|x| x.inner.elem() == e) {
+                None => unusable = Some(("outside", "it names nothing in this graph")),
+                Some(x)
+                    if !prefigure_draws(reached[x].ty)
+                        || around(x).any(|w| !stands_as_its_children(reached[w].ty)) =>
+                {
+                    unusable = Some(("undrawn", "PreFigure draws no object for what it names"));
+                }
+                Some(x) => {
+                    hidden = std::iter::once(x)
+                        .chain(around(x))
+                        .any(|w| flag(ctx, &reached[w].inner, "hide"));
+                }
             }
         }
-        // Text written as no text, or not written.
-        let blank = match &a.text {
-            None => true,
-            Some(_) => ctx
-                .child_written_attr_text(&r.inner, "text")
-                .is_some_and(|t| t.trim().is_empty()),
-        };
-        if blank {
-            ctx.warn_at_child(
+        if let Some((reason, why)) = unusable {
+            ctx.error_at_child_attribute(
                 &r.inner,
-                "doenet-w0099",
-                |_| "`<annotation>`: missing or empty `text`; emitting empty text.".to_string(),
-                &[],
+                "ref",
+                "cells-annotation-ref",
+                &format!(
+                    "`ref` can't be used: {why}. The annotation is read as one with no `ref`."
+                ),
+                &[("reason", reason.to_string())],
             );
         }
+        // PreFigure's reader starts from the first alone.
+        let second = !hidden && r.within == Some(j + 1) && std::mem::replace(&mut first_read, true);
+        let unread = match (hidden, second) {
+            (true, _) => ("hidden", "what its `ref` names is hidden"),
+            (_, true) => (
+                "second",
+                "a reader starts from the first annotation and can't leave it",
+            ),
+            _ => continue,
+        };
+        warn_unread(ctx, &r.inner, unread);
     }
+}
+
+/// A warning at annotation (or `<annotations>`) `child`, which is never
+/// read: `unread` its reason, as the entry names it and as the message says
+/// it.
+fn warn_unread(ctx: &mut PlanCtx<'_, '_>, child: &Inner, (reason, why): (&str, &str)) {
+    ctx.warn_at_child(
+        child,
+        "cells-annotation-unread",
+        |subject| format!("this `{subject}` is never read: {why}"),
+        &[("reason", reason.to_string())],
+    );
+}
+
+/// The types PreFigure draws in a graph that show outside one too: a point,
+/// a line, an angle and a vector, and what is a text or math at an anchor
+/// (`utils/src/prefigure/cells/geometry.ts`).
+const PREFIGURE_DRAWS_TOO: &[&str] = &[
+    "abs",
+    "and",
+    "angle",
+    "argMax",
+    "argMin",
+    "boolean",
+    "ceil",
+    "clampNumber",
+    "convertSetToList",
+    "coords",
+    "count",
+    "electronConfiguration",
+    "endpoint",
+    "equilibriumPoint",
+    "evaluate",
+    "extractMath",
+    "extractMathOperator",
+    "floor",
+    "gcd",
+    "h",
+    "iff",
+    "implies",
+    "indexOf",
+    "intComma",
+    "integer",
+    "interval",
+    "isBetween",
+    "isBlank",
+    "isInteger",
+    "isNumber",
+    "label",
+    "latex",
+    "lcm",
+    "line",
+    "m",
+    "math",
+    "matrix",
+    "max",
+    "md",
+    "mdn",
+    "me",
+    "mean",
+    "median",
+    "men",
+    "min",
+    "mod",
+    "mrow",
+    "not",
+    "number",
+    "or",
+    "pluralize",
+    "point",
+    "product",
+    "rightHandSide",
+    "round",
+    "searchSorted",
+    "setSmallToZero",
+    "sign",
+    "standardDeviation",
+    "subsetOfReals",
+    "substitute",
+    "sum",
+    "text",
+    "topic",
+    "variance",
+    "vector",
+    "wrapNumberPeriodic",
+    "xor",
+];
+
+/// Whether PreFigure draws an object for a component of type `ty` in a graph.
+pub(crate) fn prefigure_draws(ty: ComponentType) -> bool {
+    let tag = ty.tag();
+    if matches!(ty.renders(), Renders::InGraph | Renders::InGraphAlone) {
+        !PREFIGURE_UNDRAWN.contains(&tag) && !matches!(tag, "annotations" | "annotation")
+    } else {
+        PREFIGURE_DRAWS_TOO.contains(&tag)
+    }
+}
+
+/// Whether what a component of type `ty` holds is drawn in its place: a
+/// `<group>` or a `<repeat>`, not a point, whose children are its own.
+pub(crate) fn stands_as_its_children(ty: ComponentType) -> bool {
+    !prefigure_draws(ty)
+        && !PREFIGURE_UNDRAWN.contains(&ty.tag())
+        && !matches!(ty.renders(), Renders::Never)
 }

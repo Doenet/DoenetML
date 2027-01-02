@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type * as JSG from "jsxgraph";
 import { BasicComponent } from "../types";
 import { GraphContext, GraphControlsContext, LAYER_OFFSETS } from "./graph";
-import { POSITIONS } from "./graph-value";
+import { positionOf, setPosition } from "./graph-value";
 import {
     finite,
     isPoints,
@@ -48,10 +48,14 @@ export function inGraphControl<Data>(
     Component: BasicComponent<Data>,
     {
         dragsByPress = false,
+        moveAction = "moveInput",
     }: {
-        /** A button: a press on it drags it, as DoenetViewer's JSXGraph
-         * button (`moveButton`), and is its click only if it hardly moved. */
+        /** What it is drawn as may be a button: a press on it drags it, as
+         * DoenetViewer's JSXGraph button, and is its click only if it
+         * hardly moved. */
         dragsByPress?: boolean;
+        /** The action a drag of it sends. */
+        moveAction?: string;
     } = {},
 ): BasicComponent<Data> {
     function InGraphControl(props: React.ComponentProps<BasicComponent<Data>>) {
@@ -68,6 +72,7 @@ export function inGraphControl<Data>(
                     node={props.node}
                     placement={placement}
                     dragsByPress={dragsByPress}
+                    moveAction={moveAction}
                 >
                     {control}
                 </AtAnchor>
@@ -89,6 +94,10 @@ export function inGraphControl<Data>(
 const FIELDS =
     "input, textarea, select, button, [contenteditable], .mq-editable-field";
 
+/** What a press drags, where `dragsByPress`: a button, or a toggle button,
+ * which is a label over its checkbox. */
+const BUTTONS = "button, .doenet-button";
+
 type AtAnchorMade = {
     objects: JSG.GeometryElement[];
     text: JSG.Text & {
@@ -104,30 +113,28 @@ function AtAnchor({
     node,
     placement,
     dragsByPress,
+    moveAction,
     children,
 }: {
     node: { name: string; data: { id: number } };
     placement: Placement & { numericalAnchor?: [number, number] };
     dragsByPress: boolean;
+    moveAction: string;
     children: React.ReactNode;
 }) {
     const board = React.useContext(GraphContext);
     const send = useCoreAction(node.name, node.data.id);
     const [host, setHost] = React.useState<AtAnchorMade["text"] | null>(null);
     // Read by the press handler, made once.
-    const draggable = React.useRef(placement.draggable);
-    draggable.current = placement.draggable;
+    const held = React.useRef(false);
+    held.current = staysPut(placement);
 
     useGraphObjects(board, placement, {
         source: node,
         ready: ({ numericalAnchor }) => isPoints([numericalAnchor]),
         create: (board, placement, resync) => {
-            const [anchorX, anchorY] =
-                POSITIONS[placement.positionFromAnchor ?? "center"] ??
-                POSITIONS.center;
             const text = board.create("text", [0, 0, ""], {
-                anchorX,
-                anchorY,
+                ...positionOf(placement.positionFromAnchor),
                 fixed: staysPut(placement),
                 parse: false,
                 display: "html",
@@ -145,7 +152,8 @@ function AtAnchor({
             // so the field has the press first.
             // A button's press, though, reaches the board, which drags it:
             // only once it has moved further than a click's slop is it
-            // moved, and then its click is not taken.
+            // moved, and then its click is not taken. One that stays put
+            // keeps its press: the board would pan under it.
             let pressedAt: [number, number] | null = null;
             let moved = false;
             text.rendNode.addEventListener("pointerdown", (e) => {
@@ -154,8 +162,8 @@ function AtAnchor({
                 }
                 if (
                     dragsByPress &&
-                    draggable.current !== false &&
-                    e.target.closest("button")
+                    !held.current &&
+                    e.target.closest(BUTTONS)
                 ) {
                     pressedAt = [e.clientX, e.clientY];
                     moved = false;
@@ -173,6 +181,13 @@ function AtAnchor({
                         moved = false;
                         e.preventDefault();
                         e.stopPropagation();
+                    } else if (dragsByPress && e.target instanceof Element) {
+                        // The board took the press, and with it the focus
+                        // a browser gives a button that is clicked.
+                        const button = e.target.closest<HTMLElement>(BUTTONS);
+                        (button?.querySelector("input") ?? button)?.focus({
+                            preventScroll: true,
+                        });
                     }
                 },
                 true,
@@ -190,7 +205,7 @@ function AtAnchor({
                 if (pressedAt && !moved) {
                     return;
                 }
-                send(dragsByPress ? "moveButton" : "moveInput", { x, y });
+                send(moveAction, { x, y });
             });
             setHost(text);
             return { objects: [text], text };
@@ -198,6 +213,7 @@ function AtAnchor({
         update: (made, placement) => {
             const [x, y] = placement.numericalAnchor!;
             setFixed(made.text, staysPut(placement));
+            setPosition(made.text, placement.positionFromAnchor);
             setVisible(made.text, finite(x, y));
             setTextCoords(made.text, x, y);
         },

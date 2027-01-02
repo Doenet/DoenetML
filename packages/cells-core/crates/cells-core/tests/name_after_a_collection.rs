@@ -98,3 +98,23 @@ fn an_items_own_name_after_a_collection_suggests_the_index_alone() {
         assert!(message.contains(&format!("`{suggested}`")), "{message}");
     }
 }
+
+/// A coordinate of an indexed entry of a sort or a shuffle of a repeat's
+/// points is read with no error (LISTS-2.3, #5140).
+#[test]
+fn a_coordinate_of_an_entry_of_a_sorted_repeat_has_no_error() {
+    let doc = load(
+        r#"<sort name="so"><repeat for="3 1" valueName="v"><point>($v,1)</point></repeat><point>(2,5)</point></sort>
+<shuffle name="sh"><repeat for="3 1" valueName="v"><point>($v,1)</point></repeat></shuffle>
+<p name="p">$so[2] $so[2].y $so[3].x $sh[1].y</p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(2, 5) 5 3 1"
+    );
+}

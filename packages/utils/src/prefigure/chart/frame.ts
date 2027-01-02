@@ -138,7 +138,7 @@ function widestTickLabelLength(
 ): number {
     const asDrawn = (value: number) =>
         Number.isFinite(value)
-            ? snapNumber(value).toLocaleString("en-US", {
+            ? snapNumber(value, step).toLocaleString("en-US", {
                   maximumFractionDigits: 20,
               }).length
             : 1;

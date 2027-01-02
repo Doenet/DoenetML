@@ -227,7 +227,8 @@ fn a_list_emptied_as_a_whole_loads_and_empties() {
 /// LISTS-1.7 (CORE-REQUESTS rows 12 and 147): a `<mathInput list>`'s value
 /// is a list, which a math, one value, reads as the blank, with a warning
 /// at the reference; so does a math attribute; an extend of it as a math
-/// is the blank too. A spec case would compare the blank's display handle
+/// is the blank too, and a coordinate is as not written (VALUES-1.4,
+/// #3311). A spec case would compare the blank's display handle
 /// across a pruned and an unpruned build, which number it differently.
 #[test]
 fn a_list_input_where_one_value_is_read_is_the_blank() {
@@ -244,7 +245,7 @@ fn a_list_input_where_one_value_is_read_is_the_blank() {
         .filter(|d| d.code == "doenet-w0203")
         .count();
     assert_eq!(warned, 3, "{:?}", doc.diagnostics());
-    assert_eq!(text(&doc, "t"), "＿, ＿ + 1, ＿, (＿, 3)");
+    assert_eq!(text(&doc, "t"), "＿, ＿ + 1, ＿, (0, 3)");
 }
 
 /// A sampler or a selection of numbers drawing one number, with no count
@@ -811,7 +812,7 @@ fn a_regular_polygons_vertices_are_points_of_a_list() {
 }
 
 /// A `<bestFitLine>`'s `data` is a list of its points (CORE-REQUESTS row
-/// 229), none with no data.
+/// 229), a blank with no data: the tag is in error.
 #[test]
 fn a_best_fit_lines_data_is_a_list_of_points() {
     let mut doc = load(
@@ -821,8 +822,15 @@ fn a_best_fit_lines_data_is_a_list_of_points() {
         <p name="p"><list name="k" extend="$l.data"/>|$k.numItems|$l.data[2]|$l.data|$none.data</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
-    let shown = |first: &str| format!("{first}, (3, 4)|2|(3, 4)|{first}, (3, 4)|");
+    // With none written it is an error at the tag (bestFitLine.no-data).
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes,
+        ["cells-missing-attribute"],
+        "{:?}",
+        doc.diagnostics()
+    );
+    let shown = |first: &str| format!("{first}, (3, 4)|2|(3, 4)|{first}, (3, 4)|\u{ff3f}");
     assert_eq!(common::text(&doc, "p"), shown("(1, 2)"));
     common::set(&mut doc, "A", "x", 0.0);
     common::set(&mut doc, "A", "y", 5.0);

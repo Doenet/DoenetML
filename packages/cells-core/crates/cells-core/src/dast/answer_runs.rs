@@ -107,7 +107,9 @@ impl Dast {
                     let held = |tag: &dyn Fn(&str) -> bool| within.iter().any(|t| tag(t));
                     match (held(&|t| t == "award"), held(&|t| t.ends_with("Input"))) {
                         (true, false) => Part::Award,
-                        (false, false) => Part::Content,
+                        // Content around an input (`<case><p><mathInput/>`)
+                        // is where a reader enters, compared with nothing.
+                        (false, false) if !self.holds_input(k) => Part::Content,
                         _ => return None,
                     }
                 }
@@ -118,6 +120,15 @@ impl Dast {
                     Part::Content
                 }
             },
+        })
+    }
+
+    /// Whether an input is written somewhere in `n`, not in an answer there.
+    fn holds_input(&self, n: NodeId) -> bool {
+        self.children(n).iter().any(|&k| {
+            self.kind(k) == NodeKind::Element
+                && self.str(k) != "answer"
+                && (self.str(k).ends_with("Input") || self.holds_input(k))
         })
     }
 

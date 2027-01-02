@@ -8,7 +8,7 @@
  * values are read from the page, not from state variables.
  */
 import { cesc } from "@doenet/utils";
-import { dragInGraph, knownFailure } from "./prototype";
+import { dragInGraph } from "./prototype";
 
 describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
     beforeEach(() => {
@@ -161,15 +161,11 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
         );
     });
 
-    knownFailure(
-        "#2934",
-        "a text has no anchor prop on the cells core (CORE-REQUESTS row 67)",
-        "text copied by plain macro, but not value, reflects style and anchor position",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        doenetML: `
+    it("text copied by plain macro, but not value, reflects style and anchor position", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
     <setup>
         <styleDefinition styleNumber="2" textColor="green" />
         <styleDefinition styleNumber="3" textColor="red" />
@@ -208,133 +204,86 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
     <p name="p2">$t1.value $t2.value</p>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#a").should("have.text", "a"); // to wait until loaded
+        cy.get("#a").should("have.text", "a"); // to wait until loaded
 
-            cy.window().then(async (win) => {
-                // a copy is drawn with its parent's id and its place in it
-                let t1cAnchor = "#" + cesc("p1:1");
-                let t2cAnchor = "#" + cesc("p1:2");
-                let t1dAnchor = "#" + cesc("p2:1");
-                let t2dAnchor = "#" + cesc("p2:2");
+        cy.window().then(async (win) => {
+            // a copy is drawn with its parent's id and its place in it
+            let t1cAnchor = "#" + cesc("p1:1");
+            let t2cAnchor = "#" + cesc("p1:2");
+            let t1dAnchor = "#" + cesc("p2:1");
+            let t2dAnchor = "#" + cesc("p2:2");
 
-                cy.get(t1cAnchor).should("have.text", "One");
-                cy.get(t1dAnchor).should("have.text", "One");
-                cy.get(t2cAnchor).should("have.text", "Two");
-                cy.get(t2dAnchor).should("have.text", "Two");
+            cy.get(t1cAnchor).should("have.text", "One");
+            cy.get(t1dAnchor).should("have.text", "One");
+            cy.get(t2cAnchor).should("have.text", "Two");
+            cy.get(t2dAnchor).should("have.text", "Two");
 
-                cy.get(t1cAnchor).should("have.css", "color", "rgb(0, 128, 0)");
-                cy.get(t1dAnchor).should("have.css", "color", "rgb(0, 0, 0)");
-                cy.get(t2cAnchor).should("have.css", "color", "rgb(255, 0, 0)");
-                cy.get(t2dAnchor).should("have.css", "color", "rgb(0, 0, 0)");
+            cy.get(t1cAnchor).should("have.css", "color", "rgb(0, 128, 0)");
+            cy.get(t1dAnchor).should("have.css", "color", "rgb(0, 0, 0)");
+            cy.get(t2cAnchor).should("have.css", "color", "rgb(255, 0, 0)");
+            cy.get(t2dAnchor).should("have.css", "color", "rgb(0, 0, 0)");
 
-                cy.get("#t1coords")
-                    .scrollIntoView()
-                    .should("have.text", "(0,0)");
-                cy.get("#t2coords")
-                    .scrollIntoView()
-                    .should("have.text", "(3,4)");
-                cy.get("#t1acoords")
-                    .scrollIntoView()
-                    .should("have.text", "(0,0)");
-                cy.get("#t2acoords")
-                    .scrollIntoView()
-                    .should("have.text", "(3,4)");
-                cy.get("#t1bcoords")
-                    .scrollIntoView()
-                    .should("have.text", "(0,0)");
-                cy.get("#t2bcoords")
-                    .scrollIntoView()
-                    .should("have.text", "(0,0)");
+            cy.get("#t1coords").scrollIntoView().should("have.text", "(0,0)");
+            cy.get("#t2coords").scrollIntoView().should("have.text", "(3,4)");
+            cy.get("#t1acoords").scrollIntoView().should("have.text", "(0,0)");
+            cy.get("#t2acoords").scrollIntoView().should("have.text", "(3,4)");
+            cy.get("#t1bcoords").scrollIntoView().should("have.text", "(0,0)");
+            cy.get("#t2bcoords").scrollIntoView().should("have.text", "(0,0)");
 
-                cy.log("move first texts");
-                dragInGraph("#g1", [0, 0], [-2, 3]);
-                dragInGraph("#g1", [3, 4], [4, -5]);
+            cy.log("move first texts");
+            dragInGraph("#g1", [0, 0], [-2, 3]);
+            dragInGraph("#g1", [3, 4], [4, -5]);
 
-                cy.get("#t2coords")
-                    .scrollIntoView()
-                    .should("contain.text", "(4,−5)");
+            cy.get("#t2coords")
+                .scrollIntoView()
+                .should("contain.text", "(4,−5)");
 
-                cy.get("#t1coords")
-                    .scrollIntoView()
-                    .should("have.text", "(−2,3)");
-                cy.get("#t2coords")
-                    .scrollIntoView()
-                    .should("have.text", "(4,−5)");
-                cy.get("#t1acoords")
-                    .scrollIntoView()
-                    .should("have.text", "(−2,3)");
-                cy.get("#t2acoords")
-                    .scrollIntoView()
-                    .should("have.text", "(4,−5)");
-                cy.get("#t1bcoords")
-                    .scrollIntoView()
-                    .should("have.text", "(0,0)");
-                cy.get("#t2bcoords")
-                    .scrollIntoView()
-                    .should("have.text", "(0,0)");
+            cy.get("#t1coords").scrollIntoView().should("have.text", "(−2,3)");
+            cy.get("#t2coords").scrollIntoView().should("have.text", "(4,−5)");
+            cy.get("#t1acoords").scrollIntoView().should("have.text", "(−2,3)");
+            cy.get("#t2acoords").scrollIntoView().should("have.text", "(4,−5)");
+            cy.get("#t1bcoords").scrollIntoView().should("have.text", "(0,0)");
+            cy.get("#t2bcoords").scrollIntoView().should("have.text", "(0,0)");
 
-                cy.log("move second texts");
-                dragInGraph("#g2", [-2, 3], [7, 1]);
-                dragInGraph("#g2", [4, -5], [-8, 2]);
+            cy.log("move second texts");
+            dragInGraph("#g2", [-2, 3], [7, 1]);
+            dragInGraph("#g2", [4, -5], [-8, 2]);
 
-                cy.get("#t2coords")
-                    .scrollIntoView()
-                    .should("contain.text", "(−8,2)");
+            cy.get("#t2coords")
+                .scrollIntoView()
+                .should("contain.text", "(−8,2)");
 
-                cy.get("#t1coords")
-                    .scrollIntoView()
-                    .should("have.text", "(7,1)");
-                cy.get("#t2coords")
-                    .scrollIntoView()
-                    .should("have.text", "(−8,2)");
-                cy.get("#t1acoords")
-                    .scrollIntoView()
-                    .should("have.text", "(7,1)");
-                cy.get("#t2acoords")
-                    .scrollIntoView()
-                    .should("have.text", "(−8,2)");
-                cy.get("#t1bcoords")
-                    .scrollIntoView()
-                    .should("have.text", "(0,0)");
-                cy.get("#t2bcoords")
-                    .scrollIntoView()
-                    .should("have.text", "(0,0)");
+            cy.get("#t1coords").scrollIntoView().should("have.text", "(7,1)");
+            cy.get("#t2coords").scrollIntoView().should("have.text", "(−8,2)");
+            cy.get("#t1acoords").scrollIntoView().should("have.text", "(7,1)");
+            cy.get("#t2acoords").scrollIntoView().should("have.text", "(−8,2)");
+            cy.get("#t1bcoords").scrollIntoView().should("have.text", "(0,0)");
+            cy.get("#t2bcoords").scrollIntoView().should("have.text", "(0,0)");
 
-                cy.log("move third texts");
-                // both start at (0,0): the one drawn last, t2b, is on top
-                dragInGraph("#g3", [0, 0], [-5, -4]);
-                dragInGraph("#g3", [0, 0], [-6, 3]);
+            cy.log("move third texts");
+            // both start at (0,0): the one drawn last, t2b, is on top
+            dragInGraph("#g3", [0, 0], [-5, -4]);
+            dragInGraph("#g3", [0, 0], [-6, 3]);
 
-                cy.get("#t2bcoords")
-                    .scrollIntoView()
-                    .should("contain.text", "(−5,−4)");
+            cy.get("#t2bcoords")
+                .scrollIntoView()
+                .should("contain.text", "(−5,−4)");
 
-                cy.get("#t1coords")
-                    .scrollIntoView()
-                    .should("have.text", "(7,1)");
-                cy.get("#t2coords")
-                    .scrollIntoView()
-                    .should("have.text", "(−8,2)");
-                cy.get("#t1acoords")
-                    .scrollIntoView()
-                    .should("have.text", "(7,1)");
-                cy.get("#t2acoords")
-                    .scrollIntoView()
-                    .should("have.text", "(−8,2)");
-                cy.get("#t1bcoords")
-                    .scrollIntoView()
-                    .should("have.text", "(−6,3)");
-                cy.get("#t2bcoords")
-                    .scrollIntoView()
-                    .should("have.text", "(−5,−4)");
-            });
-        },
-    );
+            cy.get("#t1coords").scrollIntoView().should("have.text", "(7,1)");
+            cy.get("#t2coords").scrollIntoView().should("have.text", "(−8,2)");
+            cy.get("#t1acoords").scrollIntoView().should("have.text", "(7,1)");
+            cy.get("#t2acoords").scrollIntoView().should("have.text", "(−8,2)");
+            cy.get("#t1bcoords").scrollIntoView().should("have.text", "(−6,3)");
+            cy.get("#t2bcoords")
+                .scrollIntoView()
+                .should("have.text", "(−5,−4)");
+        });
+    });
 
     it("a styled text, math or number in a graph is drawn in its style's colors (#4227)", () => {
         cy.window().then((win) => {

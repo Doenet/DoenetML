@@ -29,6 +29,9 @@ pub(crate) struct ByIndex {
     pub(crate) blank: bool,
     /// A copy's: the case the index names at load, held (COPIES-2.2).
     pub(crate) held: bool,
+    /// A blank shown while conditional `.1`, with no else, shows no case:
+    /// the reference to a name in its cases it stands for.
+    pub(crate) no_case: Option<(NodeId, ChoiceId)>,
 }
 
 /// A choice as compiled: one template per branch, its
@@ -56,7 +59,23 @@ pub(crate) struct ChoiceDef {
     /// select it is made from; None when no one wrote it.
     pub(crate) count_at: Option<AttrId>,
     pub(crate) with_replacement: bool,
+    /// Its `withReplacement`, where no literal, and the element its names
+    /// are read from; settled into `with_replacement` or `replacement_by`
+    /// once every name is made.
+    pub(crate) replacement_at: Option<(AttrId, (TemplateId, ElemId))>,
+    /// The select whose pick says whether it picks with replacement, by its
+    /// place, and what each of its options says (CHOICES-2.6);
+    /// `with_replacement` is then false, the stricter.
+    pub(crate) replacement_by: Option<((TemplateId, ElemId), Vec<bool>)>,
+    /// How likely each option is to be picked, against the others: 1 where
+    /// not written, and for one written with a reference, until the check
+    /// evaluates it; NaN for one the iteration or the variant decides,
+    /// which a build reads as the build before found it.
     pub(crate) weights: Vec<f64>,
+    /// Each option's `selectWeight` that is no literal, by the option's
+    /// position, and the element that writes it: a document constant the check evaluates into `weights`
+    /// (#5805), at the hidden ports after `numToSelect`'s.
+    pub(crate) weights_at: Vec<(usize, NodeId, AttrId)>,
     /// Load-time: each option's `selectForVariants`, lower case, the
     /// variant names it is picked for (ADR 0085); empty when no option
     /// writes one.
@@ -90,6 +109,14 @@ pub(crate) struct ChoiceDef {
     /// (`<p extend="$r[$n]">`, #3811): a reactive choice whose case
     /// follows the index.
     pub(crate) by_index: Option<ByIndex>,
+}
+
+impl ChoiceDef {
+    /// Whether it is a conditional with no else, which at times shows no
+    /// case.
+    pub(crate) fn may_show_none(&self) -> bool {
+        self.reactive && self.conditions.iter().all(Option::is_some)
+    }
 }
 
 /// What sealing finds of a choice: its branch interface and the interface

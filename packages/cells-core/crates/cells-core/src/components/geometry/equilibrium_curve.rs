@@ -42,7 +42,7 @@ component! {
         domainMax2: by_planner { rendered },
         domainMinClosed2: by_planner { rendered },
         domainMaxClosed2: by_planner { rendered },
-        evalExpr: by_planner,
+        evalExpr: by_planner { rendered },
         // The spline of an interpolated function it is the graph of, as the
         // function's own (`splineKnots`), what the PreFigure drawing reads
         // (CORE-REQUESTS row 191); then a parametric curve's second's.
@@ -64,10 +64,11 @@ component! {
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         numDiscretizationPoints: echo("1000"),
         periodic: by_planner { boolean },
-        extrapolateBackward: by_planner { boolean },
-        extrapolateForward: by_planner { boolean },
+        extrapolateBackward: by_planner { rendered, boolean },
+        extrapolateForward: by_planner { rendered, boolean },
         showCoordsWhenDragging: echo("true"),
-        switchable: echo("false"),
+        // Whether a click switches it, which the renderer reads (#5536).
+        switchable: by_planner { rendered, boolean },
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
         // Whether a reader may drag it (ADR 0070): true unless written
@@ -119,9 +120,7 @@ component! {
     }
     // As a curve's.
     alternate_names { vectorControlDirections: controlDirectionWords }
-    // Whether a click switches it: read by the renderer from the
-    // literal attribute.
-    presentation { switchable, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
+    presentation { lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     // As a curve's (ADR 0087).
     constrain_target { by_element: curve_target }
     attributes {
@@ -130,8 +129,8 @@ component! {
         parMax: Scalar,
         variable: Math,
         splineTension: Scalar,
-        splineForm: Text,
-        flipFunction: LiteralFlag,
+        splineForm: ChoiceOrRef(&super::curve::FORMS),
+        flipFunction: Flag(false),
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
         periodic: Flag(false),
@@ -140,6 +139,7 @@ component! {
         draggable: Flag(true),
         // Read back as written (its echo), as a curve's.
         numDiscretizationPoints: Text,
+        switchable: Flag(false),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042), as on a curve's.
@@ -166,6 +166,8 @@ const _: () = {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Attrs::of(ctx.record()).stable;
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
+    let switchable = Attrs::of(ctx.record()).switchable;
+    let switchable = Wire::scalar(switchable, GivenId::Attr(attr::switchable, 0));
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::EquilibriumCurve)?;
@@ -201,6 +203,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         &ends,
         [at.extrapolateBackward, at.extrapolateForward, at.periodic],
     );
+    wiring.set_prop(Props::PORTS.switchable, switchable);
     Ok(wiring)
 }
 

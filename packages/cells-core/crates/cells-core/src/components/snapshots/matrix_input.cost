@@ -1,22 +1,28 @@
-no attributes: one blank box: cells 22 · essential 5 · constant 11 · instrs 6 · components 4
-a prefill gives the size and the boxes: cells 25 · essential 6 · constant 12 · instrs 7 · components 6
-a size larger than the prefill fills with the default entry: cells 33 · essential 10 · constant 12 · instrs 11 · components 10
-typing into its boxes makes the matrix: cells 28 · essential 8 · constant 11 · instrs 9 · components 8
-its rows and columns follow what is typed: cells 37 · essential 8 · constant 14 · instrs 15 · components 10
-a resize keeps what was typed by row and column: cells 22 · essential 5 · constant 11 · instrs 6 · components 4
-a size that follows an input, which a resize writes: cells 33 · essential 10 · constant 14 · instrs 9 · components 3
-bound to a value, its boxes are the value's entries: cells 40 · essential 10 · constant 17 · instrs 13 · components 7
-bound to a matrix, typing writes its entry: cells 75 · essential 10 · constant 30 · instrs 35 · components 23
-bound to math text of a matrix, a resize writes it: cells 40 · essential 4 · constant 17 · instrs 19 · components 10
-bound to a tuple, typing writes its entry, and a resize only what holds one: cells 33 · essential 4 · constant 17 · instrs 12 · components 7
-bound, it remembers its largest grid: cells 40 · essential 10 · constant 17 · instrs 13 · components 7
-as an answer's input, its matrix is the response: cells 58 · essential 14 · constant 25 · instrs 18 · components 11
-its matrix is its value: cells 26 · essential 6 · constant 12 · instrs 8 · components 8
-an extend has its source's boxes and size: cells 27 · essential 6 · constant 12 · instrs 9 · components 9
-a copy has boxes and a size of its own: cells 38 · essential 12 · constant 12 · instrs 14 · components 9
-in a container extended or copied: cells 41 · essential 12 · constant 11 · instrs 18 · components 21
-an extend and a copy of one whose prefill is followed: cells 91 · essential 27 · constant 20 · instrs 44 · components 14
-a bound one in a container extended or copied: cells 66 · essential 13 · constant 25 · instrs 28 · components 20
-an extend with settings of its own: cells 31 · essential 6 · constant 13 · instrs 12 · components 10
-an extend with a size of its own is refused: cells 24 · essential 6 · constant 11 · instrs 7 · components 6
-a copyWithState is refused: cells 22 · essential 5 · constant 11 · instrs 6 · components 7
+no attributes: one blank box: cells 30 · essential 9 · constant 12 · instrs 9 · components 4
+a prefill gives the size and the boxes: cells 39 · essential 13 · constant 13 · instrs 13 · components 6
+a size larger than the prefill fills with the default entry: cells 71 · essential 29 · constant 13 · instrs 29 · components 10
+typing into its boxes makes the matrix: cells 54 · essential 21 · constant 12 · instrs 21 · components 8
+its rows and columns follow what is typed: cells 62 · essential 21 · constant 14 · instrs 27 · components 10
+a resize keeps what was typed by row and column: cells 30 · essential 9 · constant 12 · instrs 9 · components 4
+a size that follows an input, which a resize writes: cells 34 · essential 11 · constant 14 · instrs 9 · components 3
+bound to a value, its boxes are the value's entries: cells 53 · essential 17 · constant 17 · instrs 19 · components 7
+bound to a matrix, typing writes its entry: cells 125 · essential 36 · constant 30 · instrs 59 · components 23
+bound to math text of a matrix, a resize writes it: cells 66 · essential 17 · constant 18 · instrs 31 · components 10
+bound to a tuple, typing writes its entry, and a resize only what holds one: cells 46 · essential 11 · constant 17 · instrs 18 · components 7
+bound, it remembers its largest grid: cells 53 · essential 17 · constant 17 · instrs 19 · components 7
+as an answer's input, its matrix is the response: cells 71 · essential 21 · constant 25 · instrs 24 · components 11
+its matrix is its value: cells 40 · essential 13 · constant 13 · instrs 14 · components 8
+an extend has its source's boxes and size: cells 47 · essential 13 · constant 13 · instrs 21 · components 9
+a copy has boxes and a size of its own: cells 65 · essential 26 · constant 13 · instrs 26 · components 9
+in a container extended or copied: cells 80 · essential 26 · constant 12 · instrs 42 · components 21
+an extend and a copy of one whose prefill is followed: cells 123 · essential 41 · constant 20 · instrs 62 · components 14
+a bound one in a container extended or copied: cells 98 · essential 27 · constant 25 · instrs 46 · components 20
+an extend with settings of its own: cells 50 · essential 13 · constant 13 · instrs 24 · components 10
+text written in it is left out, with a warning: cells 86 · essential 32 · constant 18 · instrs 36 · components 14
+an extend takes no content: cells 31 · essential 9 · constant 13 · instrs 9 · components 7
+an extend in a copied section is its source's copy: cells 106 · essential 29 · constant 26 · instrs 51 · components 24
+an extend with a size of its own is refused: cells 38 · essential 13 · constant 12 · instrs 13 · components 6
+a copyWithState starts as its source is: cells 81 · essential 29 · constant 17 · instrs 35 · components 11
+a copyWithState may write a size and a default entry: cells 74 · essential 25 · constant 18 · instrs 31 · components 9
+a copyWithState with a prefill, or of one that follows its prefill, is refused: cells 79 · essential 26 · constant 27 · instrs 26 · components 12
+a copyWithState of a container holding one is refused: cells 30 · essential 9 · constant 12 · instrs 9 · components 6

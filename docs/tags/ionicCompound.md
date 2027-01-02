@@ -208,13 +208,6 @@ expectedFailures:
             - 'after the load: no info at "<ionicCompound name=\"a\">'
             - 'after step 1 (typeMath): no info at "<ionicCompound name=\"a\">'
             - 'after step 3 (typeMath): no info at "<ionicCompound name=\"a\">'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "charge=\"$c1\""'
-            - 'no info at "charge=\"$c2\""'
-            - 'no info at "<ionicCompound name=\"a\">'
 ```
 
 ```yaml case

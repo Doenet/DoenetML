@@ -207,6 +207,12 @@ pub(in crate::compile) struct Settled {
     /// type, read bare in a math: the name of the math made in each case,
     /// which the math reads through it (CHOICES-1.8, #5017).
     pub(in crate::compile) case_maths: HashMap<ChoiceId, NameId>,
+    /// By choice whose text what holds it reads (a `<p>`'s `text`, a
+    /// `<choice>`'s), the name of the text made in each case or option: its
+    /// content as it shows (CHOICES-1.3).
+    pub(in crate::compile) case_texts: HashMap<ChoiceId, NameId>,
+    /// Those texts.
+    pub(in crate::compile) case_text_elems: HashSet<(TemplateId, ElemId)>,
     /// The conditionals whose cases each hold words alone, a text made of
     /// each (CHOICES-1.8, #5628): a condition compares them with a number
     /// or a math as a math, by [`Self::case_maths`].
@@ -319,6 +325,10 @@ pub(in crate::compile) struct Settled {
     /// spreadsheet read as points that a `<list extend="$s.pointsInCells">`
     /// holds, an entry each, row by row (#5253).
     pub(in crate::compile) grid_point_lists: HashMap<(TemplateId, ElemId), Vec<RefId>>,
+    /// Of those of the row or column an index a value gives names, the
+    /// reference to how many places it has, which names nothing while the
+    /// index names none (#2970).
+    pub(in crate::compile) grid_line_lengths: HashMap<(TemplateId, ElemId), RefId>,
     /// By (template, answer), each `<collect isResponse>` in its whens
     /// (#3668): one response of what it collects, counted as a response
     /// per component it collects.
@@ -392,6 +402,13 @@ pub(in crate::compile) struct Settled {
     /// outlining made of an index that is an expression (`$l[round($s+3)]`,
     /// CORE-REQUESTS row 134): the index reads its value, rounded.
     pub(in crate::compile) index_exprs: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By (template, scope, reference), the hidden component of the list
+    /// entry whose property the reference reads (`$l[2].matrixSize`,
+    /// #4378), and the place of the indexed name in its path.
+    pub(in crate::compile) entry_rows: HashMap<(TemplateId, ElemId, NodeId), (ElemId, usize)>,
+    /// The maths written as a pair that an input or an update may make a
+    /// tuple of another number of entries (#3444).
+    pub(in crate::compile) rewritten_maths: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// By an unlinked container copy: the element written in the source
     /// whose DoenetML its content is read from, through the extends and
     /// copies its referent is made by. A name that DoenetML writes and
@@ -412,6 +429,10 @@ pub(in crate::compile) struct Settled {
     /// of a repeat, or of a list made from one: the copy of the repeat it
     /// holds, its one piece, so it shares nothing with the repeat (#5896).
     pub(in crate::compile) pasted_lists: HashMap<(TemplateId, ElemId), ElemId>,
+    /// Each copy written with a `type` other than its source's, with the
+    /// source: read from that one's DoenetML as its own type (COPIES-1.8,
+    /// #4754).
+    pub(in crate::compile) retyped_copies: HashMap<(TemplateId, ElemId), ElemId>,
     /// The reference each list of [`Self::extend_as_content`] that a plain
     /// extend or copy makes reads, whose own `hide` it takes where it
     /// writes none (INHERITANCE-2.4).
@@ -453,6 +474,15 @@ pub(in crate::compile) struct Settled {
     /// each declare, made case by case (`Outlining::find_extends_in_cases`,
     /// #5776): each a choice that stands for the component it shows.
     pub(in crate::compile) case_extends: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// The copies that write children, each holding what each case or option
+    /// it names holds beside them (#5918).
+    pub(in crate::compile) holds_contents: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Of the copies that hold what each case or option holds
+    /// ([`Self::holds_contents`]), the attributes the components there write
+    /// differently, or by a reference, each a reference to that attribute of
+    /// the one shown (#5918).
+    pub(in crate::compile) attrs_of_cases:
+        crate::fx::HashMap<(TemplateId, ElemId), Vec<(String, RefId)>>,
     /// The tags made of a container a conditional's cases or a select's
     /// options each hold (`<table extend="$s.t"/>`), each a group around
     /// the choice that stands for it, by that choice (#5918).
@@ -539,12 +569,14 @@ impl Record {
         let only_iterations = steps
             .iter()
             .all(|s| matches!(s, Step::Elem(_) | Step::Iter(_)));
-        let outer = |s: &Step| match s {
+        let outer = |s: &Step| {
+            match s {
             Step::Iter(ix) | Step::Item(_, ix) => ix
                 .terms
                 .iter()
-                .any(|t| matches!(t, IndexTerm::Iter(k) if *k > 0)),
+                .any(|t| matches!(t, IndexTerm::Iter(k) | IndexTerm::Holding(Holding { hops: k, .. }) if *k > 0)),
             _ => false,
+        }
         };
         if !only_iterations && (self.hops > 1 || self.steps.iter().any(outer)) {
             return None;
@@ -562,24 +594,33 @@ impl Record {
             }
         }
         let depth = indices.len() as u32;
-        let seen = |ix: &IndexPlan| IndexPlan {
-            terms: ix
-                .terms
-                .iter()
-                .flat_map(|t| match *t {
+        let seen = |ix: &IndexPlan| -> Option<IndexPlan> {
+            let mut terms = Vec::new();
+            for t in &ix.terms {
+                match *t {
                     IndexTerm::Iter(k) => match indices.get(k as usize) {
-                        Some(ix) => ix.terms.clone(),
-                        None => vec![IndexTerm::Iter(k - depth + hops_at_reader)],
+                        Some(ix) => terms.extend(ix.terms.iter().cloned()),
+                        None => terms.push(IndexTerm::Iter(k - depth + hops_at_reader)),
                     },
-                    ref other => vec![other.clone()],
-                })
-                .collect(),
+                    IndexTerm::Holding(h) => terms.push(match indices.get(h.hops as usize) {
+                        Some(ix) => h.at(ix)?,
+                        None => IndexTerm::Holding(Holding {
+                            hops: h.hops - depth + hops_at_reader,
+                            ..h
+                        }),
+                    }),
+                    ref other => terms.push(other.clone()),
+                }
+            }
+            Some(IndexPlan { terms })
         };
-        steps.extend(self.steps.iter().map(|s| match s {
-            Step::Iter(ix) => Step::Iter(seen(ix)),
-            Step::Item(c, ix) => Step::Item(*c, seen(ix)),
-            other => other.clone(),
-        }));
+        for s in &self.steps {
+            steps.push(match s {
+                Step::Iter(ix) => Step::Iter(seen(ix)?),
+                Step::Item(c, ix) => Step::Item(*c, seen(ix)?),
+                other => other.clone(),
+            });
+        }
         Some(hops)
     }
 }
@@ -609,4 +650,23 @@ pub(crate) enum AddedPart {
     /// (`log`, a reference to it) has that digit at the iteration's
     /// place, else none.
     Gate { digit: u32, base: u32, log: RefId },
+}
+
+impl Settled {
+    /// Add to `given`, in order, the settings that what holds a case or an
+    /// option reads from the component shown ([`Self::attrs_of_cases`]).
+    pub(in crate::compile) fn settings_of_cases(&self, given: &mut Vec<(NodeId, &'static str)>) {
+        if self.attrs_of_cases.is_empty() {
+            return;
+        }
+        #[allow(clippy::iter_over_hash_type, reason = "sorted after")]
+        for (&(t, e), attrs) in &self.attrs_of_cases {
+            let el = &self.templates[t.index()].elems[e.index()];
+            given.extend(attrs.iter().filter_map(|(name, _)| {
+                let name = crate::components::derived::setting_read(el.component_type, name)?;
+                Some((el.node, name))
+            }));
+        }
+        crate::order::InOrder::order(given.as_mut_slice());
+    }
 }

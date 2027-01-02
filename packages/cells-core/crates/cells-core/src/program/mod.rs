@@ -27,9 +27,9 @@ mod vector;
 pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, ChartDatum, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr,
-    InstrIdx, MemoIdx, NormalizeFor, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES,
-    Simplify, SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain,
-    sample_at, simplify_level, substitute_post,
+    InstrIdx, MatrixBy, MemoIdx, NormalizeFor, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post,
+    SAMPLES, Simplify, SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx,
+    in_domain, sample_at, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -49,7 +49,7 @@ pub use vector::{
 };
 pub(crate) use vector::{MAX_HYPERGEOMETRIC_DRAWS, forced_draw, into_domain};
 pub use vector::{
-    MAX_SEQUENCE, WHOLE_STEPS, sequence_last, sequence_parameters, sequence_values,
+    MAX_SEQUENCE, WHOLE_STEPS, run_values, sequence_last, sequence_parameters, sequence_values,
     sequence_values_to,
 };
 
@@ -312,6 +312,22 @@ fn exact_at(
     is_number_of(engine, held, v).then_some(held)
 }
 
+/// The coordinate cell `c` holds as math, for arithmetic with one that is a
+/// symbolic number (ADR 0139): the exact number beside it (`π`, #5322), else
+/// what `Engine::coordinate_expr` gives.
+fn coordinate_at(
+    exact: &crate::fx::FxMap<CellIdx, Exact>,
+    engine: &mut Engine,
+    cells: &[f64],
+    c: CellIdx,
+) -> Option<math_expressions::Expr> {
+    let v = match exact_at(exact, engine, cells, c) {
+        Some(held) => engine.symbolic_number(held.number()),
+        None => cells[c.index()],
+    };
+    engine.coordinate_expr(v)
+}
+
 /// Whether `v`, a number or a symbolic one, is the number of `held`.
 fn is_number_of(engine: &mut Engine, held: Exact, v: f64) -> bool {
     match symbolic_handle(v) {
@@ -499,16 +515,17 @@ impl Program {
                 && buf[..n].iter().any(|x| x.is_nan())
             {
                 let inputs = &self.operands[ins.op.operand_range()];
-                symbolic_pair(sym.engine, by, dim as usize, cells, inputs, &mut buf[..n]);
+                symbolic_pair(sym, by, dim as usize, cells, inputs, &mut buf[..n]);
             }
             if let Op::Vec(_, _, v, _) = ins.op
                 && let op @ (VecOp::Centroid { .. }
                 | VecOp::SegmentMeasures
-                | VecOp::CircleCenterPoint) = self.vecs[v.index()]
+                | VecOp::CircleCenterPoint
+                | VecOp::Magnitude) = self.vecs[v.index()]
                 && buf[..n].iter().any(|x| x.is_nan())
             {
                 let inputs = &self.operands[ins.op.operand_range()];
-                symbolic_measures(sym.engine, op, cells, inputs, &mut buf[..n]);
+                symbolic_measures(sym, op, cells, inputs, &mut buf[..n]);
             }
             if let Op::Vec(_, _, v, _) = ins.op
                 && let op @ (VecOp::PolarSlope | VecOp::PolarDirection { .. }) =
@@ -516,7 +533,7 @@ impl Program {
                 && buf[..n].iter().any(|x| x.is_nan())
             {
                 let inputs = &self.operands[ins.op.operand_range()];
-                symbolic_polar(sym.engine, op, cells, inputs, &mut buf[..n]);
+                symbolic_polar(sym, op, cells, inputs, &mut buf[..n]);
             }
             match changed {
                 Some(changed) => {
@@ -534,8 +551,7 @@ impl Program {
             if let Op::SubCoord(a, b) | Op::MulCoord(a, b) = ins.op
                 && new.is_nan()
             {
-                let ab = [cells[a.index()], cells[b.index()]];
-                new = symbolic_arithmetic(sym.engine, ins.op, ab, new);
+                new = symbolic_arithmetic(sym, ins.op, cells, [a, b], new);
             }
             match changed {
                 Some(changed) => {
@@ -616,13 +632,17 @@ impl Program {
             } else {
                 run_sym(sym.engine, kind, cells, inputs, outs);
             }
-            // Only a coordinate, or what a line has of its points, makes a
+            // Only a coordinate, or what a line has of its points or its
+            // equation, makes a
             // symbolic number; a NaN any other
             // instruction computes is the plain one, whatever bits the
             // arithmetic left in it (ADR 0139).
             if !matches!(
                 kind,
-                SymKind::Coordinate | SymKind::EntryNumber | SymKind::LineMath { .. }
+                SymKind::Coordinate
+                    | SymKind::EntryNumber
+                    | SymKind::LineCoeffs
+                    | SymKind::LineMath { .. }
             ) {
                 for o in outs.iter_mut() {
                     *o = scalar::unsymbolic(*o);
@@ -1004,7 +1024,7 @@ fn shaped(engine: &mut Engine, cells: &[f64], inputs: &[CellIdx]) -> Option<Hand
 #[cold]
 #[inline(never)]
 fn symbolic_pair(
-    engine: &mut Engine,
+    sym: &mut SymRun,
     by: PairBy,
     d: usize,
     cells: &[f64],
@@ -1016,14 +1036,15 @@ fn symbolic_pair(
         if symbolic_handle(p).is_none() && symbolic_handle(q).is_none() {
             continue;
         }
-        let (Some(p), Some(q)) = (engine.coordinate_expr(p), engine.coordinate_expr(q)) else {
+        let mut at = |k: usize| coordinate_at(&sym.state.exact, sym.engine, cells, inputs[k]);
+        let (Some(p), Some(q)) = (at(j), at(d + j)) else {
             continue;
         };
         let (a, b) = vector::pair_math(by, p, q);
         let v = VecOp::Pair { by, dim: d as u8 };
         for (k, e) in [(j, a), (d + j, b)] {
             if v.passes(k).is_none() && out[k].is_nan() {
-                out[k] = engine.coordinate_value(&e);
+                out[k] = sym.engine.coordinate_value(&e);
             }
         }
     }
@@ -1036,7 +1057,7 @@ fn symbolic_pair(
 #[cold]
 #[inline(never)]
 fn symbolic_measures(
-    engine: &mut Engine,
+    sym: &mut SymRun,
     op: VecOp,
     cells: &[f64],
     inputs: &[CellIdx],
@@ -1044,18 +1065,41 @@ fn symbolic_measures(
 ) {
     use crate::sym::engine::number;
     use math_expressions::Expr;
+    let v = |k: usize| cells[inputs[k].index()];
+    if op == VecOp::Magnitude {
+        let inp: [f64; 5] = std::array::from_fn(v);
+        let Some(xs) = vector::magnitude_of(&inp) else {
+            return;
+        };
+        if is_missing(out[0]) || !xs.iter().any(|&x| symbolic_handle(x).is_some()) {
+            return;
+        }
+        let squares = xs.iter().map(|&x| {
+            // The input it is, whose exact number it reads.
+            let at = inp.iter().position(|v| v.to_bits() == x.to_bits());
+            let x = match at {
+                Some(k) => coordinate_at(&sym.state.exact, sym.engine, cells, inputs[k])?,
+                None => sym.engine.coordinate_expr(x)?,
+            };
+            Some(Expr::Pow(Box::new(x), Box::new(number(2.0))))
+        });
+        if let Some(squares) = squares.collect::<Option<Vec<Expr>>>() {
+            let length = crate::sym::engine::apply("sqrt", Expr::Add(squares));
+            out[0] = sym.engine.coordinate_value(&length);
+        }
+        return;
+    }
     let n = match op {
         VecOp::Centroid { n } => n as usize,
         _ => 2,
     };
-    let v = |k: usize| cells[inputs[k].index()];
     if !(0..2 * n).any(|k| symbolic_handle(v(k)).is_some()) {
         return;
     }
     // Every coordinate as math, or nothing: a blank one is no number to
     // compute with.
     let Some(xs) = (0..2 * n)
-        .map(|k| engine.coordinate_expr(v(k)))
+        .map(|k| coordinate_at(&sym.state.exact, sym.engine, cells, inputs[k]))
         .collect::<Option<Vec<Expr>>>()
     else {
         return;
@@ -1068,7 +1112,7 @@ fn symbolic_measures(
                 if out[j].is_nan() {
                     let sum = Expr::Add((0..n).map(|i| xs[2 * i + j].clone()).collect());
                     let mean = Expr::Div(Box::new(sum), Box::new(number(n as f64)));
-                    out[j] = engine.coordinate_value(&mean);
+                    out[j] = sym.engine.coordinate_value(&mean);
                 }
             }
         }
@@ -1079,7 +1123,9 @@ fn symbolic_measures(
                     pow2(minus(&xs[2], &xs[0])),
                     pow2(minus(&xs[3], &xs[1])),
                 ]);
-                out[k] = engine.coordinate_value(&crate::sym::engine::apply("sqrt", sum));
+                out[k] = sym
+                    .engine
+                    .coordinate_value(&crate::sym::engine::apply("sqrt", sum));
             }
         }
     }
@@ -1131,13 +1177,7 @@ pub(crate) fn translate_as_math(
 /// direction gives no displacement for stays.
 #[cold]
 #[inline(never)]
-fn symbolic_polar(
-    engine: &mut Engine,
-    op: VecOp,
-    cells: &[f64],
-    inputs: &[CellIdx],
-    out: &mut [f64],
-) {
+fn symbolic_polar(sym: &mut SymRun, op: VecOp, cells: &[f64], inputs: &[CellIdx], out: &mut [f64]) {
     let mut from: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
     let first = [from[0], from[1]];
     if first.iter().all(|&x| symbolic_handle(x).is_none()) {
@@ -1150,11 +1190,13 @@ fn symbolic_polar(
     for k in 0..2 {
         if out[k].is_nan()
             && let (Some(x), Some(d)) = (
-                engine.coordinate_expr(first[k]),
-                engine.coordinate_expr(moved[k]),
+                coordinate_at(&sym.state.exact, sym.engine, cells, inputs[k]),
+                sym.engine.coordinate_expr(moved[k]),
             )
         {
-            out[k] = engine.coordinate_value(&math_expressions::Expr::Add(vec![x, d]));
+            out[k] = sym
+                .engine
+                .coordinate_value(&math_expressions::Expr::Add(vec![x, d]));
         }
     }
 }
@@ -1164,13 +1206,15 @@ fn symbolic_polar(
 /// computed, where neither is or one is no coordinate.
 #[cold]
 #[inline(never)]
-fn symbolic_arithmetic(engine: &mut Engine, op: Op, [a, b]: [f64; 2], nan: f64) -> f64 {
+fn symbolic_arithmetic(sym: &mut SymRun, op: Op, cells: &[f64], at: [CellIdx; 2], nan: f64) -> f64 {
     use crate::sym::engine::number;
     use math_expressions::{Expr, MathConst};
+    let [a, b] = at.map(|c| cells[c.index()]);
     if symbolic_handle(a).is_none() && symbolic_handle(b).is_none() {
         return nan;
     }
-    let (Some(x), Some(y)) = (engine.coordinate_expr(a), engine.coordinate_expr(b)) else {
+    let [x, y] = at.map(|c| coordinate_at(&sym.state.exact, sym.engine, cells, c));
+    let (Some(x), Some(y)) = (x, y) else {
         return nan;
     };
     let e = match op {
@@ -1187,7 +1231,7 @@ fn symbolic_arithmetic(engine: &mut Engine, op: Op, [a, b]: [f64; 2], nan: f64) 
         }
         _ => Expr::Add(vec![x, Expr::Neg(Box::new(y))]),
     };
-    engine.coordinate_value(&e)
+    sym.engine.coordinate_value(&e)
 }
 
 /// The entry a cell of value `x` gives a tuple or a list, `math` where the
@@ -1204,6 +1248,19 @@ fn entry_math(engine: &mut Engine, x: f64, math: bool) -> Handle {
     } else {
         engine.num(x)
     }
+}
+
+/// The math `kind`, of one output, makes of the constants `inputs`: what
+/// a load checks before anything is built. None for no math.
+pub(crate) fn math_of_constants(
+    engine: &mut Engine,
+    kind: SymKind,
+    inputs: &[f64],
+) -> Option<Handle> {
+    let at: Vec<CellIdx> = CellIdx::below(inputs.len()).collect();
+    let mut out = vec![MISSING; kind.n_out()];
+    run_sym(engine, kind, inputs, &at, &mut out);
+    handle(out[0])
 }
 
 fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx], out: &mut [f64]) {
@@ -1317,11 +1374,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::EntryInside { coordinate } => {
             out[0] = handle(v(0))
-                .filter(|&h| match coordinate {
-                    true => engine.has_coordinates(h),
-                    false => engine.has_entries(h),
+                .and_then(|h| match coordinate {
+                    true => engine.coordinate(h, v(1)),
+                    false if engine.has_entries(h) => engine.entry(h, v(1)),
+                    false => None,
                 })
-                .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
         SymKind::SequenceTermsLeft { n_exclude, count } => {
@@ -1392,7 +1449,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     .to_value()
             };
         }
-        SymKind::LineMath { of } => out[0] = engine.line_math([v(0), v(1), v(2), v(3)], of),
+        SymKind::LineMath { of, coeffs } => {
+            out[0] = if coeffs {
+                engine.line_math_of_coeffs([v(0), v(1), v(2)], of)
+            } else {
+                engine.line_math([v(0), v(1), v(2), v(3)], of)
+            }
+        }
         SymKind::SlopeIntercept => {
             let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
             let (vx, vy) = (
@@ -1424,6 +1487,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => v(1).is_finite(),
             };
             out[0] = if yes { 1.0 } else { 0.0 };
+        }
+        SymKind::IsTrue => {
+            out[0] = handle(v(0)).map_or(MISSING, |h| {
+                f64::from(matches!(engine.expr(h), math_expressions::Expr::Bool(true)))
+            })
         }
         SymKind::NumberAsMath { symbolic, .. } => {
             out[0] = if is_missing(v(0)) {
@@ -1514,7 +1582,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let hs: Vec<Handle> = list.into_iter().map(|x| engine.num(x)).collect();
             out[0] = engine.list(&hs).to_value();
         }
-        SymKind::ChartBound { kind, which } => {
+        SymKind::ChartBound { kind: how, .. } | SymKind::ChartSeriesSeen { kind: how, .. } => {
             let mut numbers = |x: f64| -> Vec<f64> {
                 match handle(x) {
                     Some(h) => match engine.entries(h) {
@@ -1537,8 +1605,19 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     x: (!is_missing(v(i + 1))).then(|| numbers(v(i + 1))),
                 })
                 .collect();
-            let bound = chart_scale::bounds(kind, &series, written, &bins)[usize::from(which)];
-            out[0] = if bound.is_nan() { MISSING } else { bound };
+            out[0] = match kind {
+                SymKind::ChartSeriesSeen { series: which, .. } => {
+                    let seen = chart_scale::series_seen(how, &series, written, &bins);
+                    let seen = seen.get(usize::from(which)).copied().unwrap_or(false);
+                    f64::from(u8::from(seen))
+                }
+                SymKind::ChartBound { which, .. } => {
+                    let bound =
+                        chart_scale::bounds(how, &series, written, &bins)[usize::from(which)];
+                    if bound.is_nan() { MISSING } else { bound }
+                }
+                _ => unreachable!(),
+            };
         }
         SymKind::ListCount => {
             out[0] = match handle(v(0)) {
@@ -1725,10 +1804,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 (true, None) => engine.num(v(1)).to_value(),
             };
         }
-        SymKind::IsBlank => {
+        SymKind::IsBlank { matrix } => {
             out[0] = match handle(v(0)) {
                 None => 1.0,
                 Some(h) if engine.is_wholly_blank(h) => 1.0,
+                Some(h) if matrix && engine.is_blank_matrix(h) => 1.0,
                 Some(_) => 0.0,
             }
         }
@@ -1849,6 +1929,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => v(0),
             };
         }
+        SymKind::MatrixFit {
+            by,
+            rows,
+            cols,
+            lines,
+            width,
+        } => {
+            use crate::sym::engine::MatrixFit;
+            let fit = MatrixFit::of(engine, by, (rows, cols), (lines, width), &v);
+            out[0] = engine.fitted_matrix(&fit, &v).to_value();
+        }
         SymKind::MatrixSizeList => {
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.columned_size(h));
             out[0] = engine.matrix_size_list(r, c).to_value();
@@ -1899,7 +1990,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = engine.store(list).to_value();
             out[1] = if matched { 1.0 } else { 0.0 };
         }
-        SymKind::SameFactoring { opts } => {
+        SymKind::SameFactoring { mut opts } => {
+            if opts.flags_from_args {
+                let on = |i: usize| v(i) != 0.0 && !v(i).is_nan();
+                opts.restrict_division = on(3);
+                opts.monomial_must_match = on(4);
+                opts.only_sign_differences = on(5);
+            }
             let var = handle(v(2))
                 .and_then(|h| engine.symbols(h))
                 .and_then(|names| names.into_iter().next())
@@ -1942,9 +2039,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
         | SymKind::PlaceText { .. }
+        | SymKind::TextsRanked { .. }
         | SymKind::TextItemsNamed { .. }
         | SymKind::SheetEvaluated
         | SymKind::SizeText { .. }
+        | SymKind::TableSetting(_)
         | SymKind::PanelLayout { .. }
         | SymKind::ParseLength
         | SymKind::TextOnBlank
@@ -1955,6 +2054,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
+        | SymKind::SubstitutePostOf { .. }
         | SymKind::NormalizeBy { .. }
         | SymKind::TextListAsMath
         | SymKind::ShownTextAsMath
@@ -2270,6 +2370,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     engine.list(&items).to_value()
                 }
                 [] if bracket != Bracketed::Entry => MISSING,
+                // One blank entry is a list of it: the blank alone is a list
+                // of none to what counts or joins its items.
+                [one] if bracket != Bracketed::Entry && engine.is_wholly_blank(one) => {
+                    engine.list(&[one]).to_value()
+                }
                 [one] if bracket != Bracketed::Entry => one.to_value(),
                 _ => {
                     let bracket = match bracket {
@@ -2359,7 +2464,9 @@ fn run_text(
     match kind {
         SymKind::Join { .. } | SymKind::JoinWith { .. } => {
             let (n, kinds, booleans, sep) = match kind {
-                SymKind::Join { n, kinds, booleans } => (n, kinds, booleans, ", "),
+                SymKind::Join {
+                    n, kinds, booleans, ..
+                } => (n, kinds, booleans, ", "),
                 SymKind::JoinWith { n, kinds, sep } => {
                     let booleans = matches!(sep, texts::Sep::Live { booleans: true });
                     (n, kinds, booleans, sep.as_str())
@@ -2745,6 +2852,23 @@ fn run_text(
                     .map_or(2.0, |p| p as f64 + 1.0);
             }
         }
+        SymKind::TableSetting(read) => {
+            out[0] = {
+                let t = texts.as_deref();
+                let text = |k: usize| {
+                    let x = v(k);
+                    (!is_missing(x) && !x.is_nan())
+                        .then(|| t.and_then(|t| t.get(x)))
+                        .flatten()
+                };
+                let made = read.text(text);
+                let number = read.number(text);
+                match (made, texts.as_deref_mut()) {
+                    (Some(made), Some(t)) => t.intern(&made),
+                    _ => number,
+                }
+            };
+        }
         SymKind::SizeText { percent } => {
             let missing = is_missing(v(0)) || v(0).is_nan();
             let normal = (!missing)
@@ -2798,7 +2922,7 @@ fn run_text(
                 None => f64::NAN,
             };
         }
-        SymKind::TextItemsNamed { n } => {
+        SymKind::TextItemsNamed { n, .. } => {
             let t = texts.as_deref();
             let text_of = |x: f64| {
                 if is_missing(x) {
@@ -2807,18 +2931,30 @@ fn run_text(
                     t.and_then(|t| t.get(x)).unwrap_or("")
                 }
             };
-            let items: Vec<String> = text_of(v(0))
-                .split(',')
-                .map(|item| item.trim().to_lowercase())
-                .filter(|item| !item.is_empty())
-                .collect();
-            out[0] = (0..n as usize)
-                .filter(|&i| {
-                    let text = text_of(v(1 + i)).trim().to_lowercase();
-                    !text.is_empty() && items.contains(&text)
-                })
+            let named: Vec<&str> = (0..n as usize).map(|i| text_of(v(1 + i))).collect();
+            out[0] = text_ops::items_named(text_of(v(0)), &named)
+                .into_iter()
                 .map(|i| 2f64.powi(i as i32))
                 .sum();
+        }
+        SymKind::TextsRanked { n, .. } => {
+            let n = n as usize;
+            let ranks: Vec<f64> = (0..n).map(v).collect();
+            let joined = {
+                let t = texts.as_deref();
+                let chosen: Vec<&str> = vector::chosen_places(&ranks)
+                    .into_iter()
+                    .map(|place| v(n + place - 1))
+                    .map(|x| t.filter(|_| !is_missing(x)).and_then(|t| t.get(x)))
+                    .map(|text| text.unwrap_or(""))
+                    .filter(|text| !text.is_empty())
+                    .collect();
+                chosen.join(", ")
+            };
+            out[0] = match texts.as_deref_mut() {
+                Some(t) => t.intern(&joined),
+                None => f64::NAN,
+            };
         }
         SymKind::TextOnBlank => {
             let t = texts.as_deref();
@@ -2896,6 +3032,10 @@ fn run_text(
                 Some(h) => post.apply(engine, h).to_value(),
                 None => v(0),
             };
+        }
+        SymKind::SubstitutePostOf { expand } => {
+            let text = texts.as_deref().and_then(|t| t.get(v(0)));
+            out[0] = crate::components::values::curve::post_code(text, expand, true);
         }
         SymKind::DirectionCode => {
             let text = if is_missing(v(0)) {
@@ -3787,12 +3927,13 @@ pub fn bezier_control_vectors(tension: f64, uniform: bool, pts: &[f64]) -> Vec<[
             let prev = (i > 0).then(|| at(i - 1));
             let next = (i + 1 < n).then(|| at(i + 1));
             let given = [[p[2], p[3]], [p[4], p[5]]];
-            // One side alone, from the neighbor on either side.
-            let one_sided = || spline_vector(tension, uniform, prev.or(next), at(i), None);
+            // One side alone, from the neighbor on that side, or at an end
+            // from the other.
+            let toward = |side| spline_vector(tension, uniform, side, at(i), None);
             match p[6] {
                 bezier_controls::BOTH => given,
-                bezier_controls::PREVIOUS => [given[0], one_sided()],
-                bezier_controls::NEXT => [one_sided(), given[1]],
+                bezier_controls::PREVIOUS => [given[0], toward(next.or(prev))],
+                bezier_controls::NEXT => [toward(prev.or(next)), given[1]],
                 _ => {
                     let v = spline_vector(tension, uniform, prev, at(i), next);
                     [v, [-v[0], -v[1]]]

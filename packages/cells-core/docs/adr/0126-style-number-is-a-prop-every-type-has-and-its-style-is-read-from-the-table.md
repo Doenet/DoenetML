@@ -45,8 +45,9 @@ reference to one is `doenet-e0106`.
    - the type's default, 1 or 0 by its declaration (`draws_in_style`).
 
    A label's default is its object's `styleNumber`. A list's
-   `styleNumber` fills in what an entry's source doesn't set (not yet:
-   a reference to an entry reads its source's). A 0 that a reference
+   `styleNumber` fills in what an entry's source doesn't set, for a row,
+   for a reference to an entry or an extend of one, and for what a collect
+   gathers, before the collect's own (#5782, #5783). A 0 that a reference
    gives on a type that draws in a style's colors gives way, as the
    document runs, to the rest of the walk (`ZeroTo`). A copy's clones
    are planned where the copy puts them, not where their originals sit.

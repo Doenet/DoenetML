@@ -16,8 +16,8 @@
  * the PR.
  *
  * The graph's point is moved by a pointer drag (`dragInGraph`), as the
- * prototype has no `callAction1`; a reload keeps the state in the local
- * store (`allowLocalState`), as in the original.
+ * prototype has no `callAction1`; a reload keeps the state in the page,
+ * as a host keeps it (`hostKeepsState`).
  *
  * The cells core doesn't give the document its automatic name
  * (`$_document1`), so "auto submit" names the document,
@@ -29,6 +29,7 @@
  * duplicate submits while pending").
  */
 
+import { toMathJaxString } from "../../../src/util/mathDisplay";
 import {
     dragInGraph,
     knownFailure,
@@ -768,7 +769,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "an unsubmitted choice answer's response ($correct) draws nothing where the original draws ＿, since row 100's fix (sent to L)",
+        "a response read from a point's coordinate is drawn as a number, `-5`, where `$P.y` and DoenetViewer draw math, `−5`",
         "auto submit",
         () => {
             const doenetML = `<document name="doc">
@@ -844,7 +845,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
             );
 
             cy.get("#x textarea").blur();
-            cy.get("#pSubX").should("contain.text", "y");
+            cy.get("#pSubX").should("contain.text", toMathJaxString("y"));
             cy.get("#pCreditX").should(
                 "have.text",
                 "Credit for this answer: 0",
@@ -857,7 +858,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
             cy.get("#x textarea").type("{end}{backspace}x{enter}", {
                 force: true,
             });
-            cy.get("#pSubX").should("contain.text", "x");
+            cy.get("#pSubX").should("contain.text", toMathJaxString("x"));
             cy.get("#pCreditX").should(
                 "have.text",
                 "Credit for this answer: 1",
@@ -936,11 +937,11 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
     </answer>
     </p>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         cy.get("#n textarea").type("1", { force: true });
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);
@@ -957,11 +958,11 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
     </answer>
     </p>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         cy.get("#ti_input").type("hello", { force: true });
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);
@@ -987,7 +988,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         hi
     </feedback>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         shows("#ans_button", "unvalidated");
@@ -995,7 +996,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
 
         cy.get("#ans_button").click();
         shows("#ans_button", "incorrect");
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);

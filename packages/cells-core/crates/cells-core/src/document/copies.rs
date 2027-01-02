@@ -52,16 +52,16 @@ impl Built {
 
     /// Whether component `c` is shown: every case around it is active.
     pub(super) fn shown(&self, c: CompIdx) -> bool {
-        let mut at = self.parent(c);
-        while let Some(p) = at {
-            if let Some(active) = self.component_type(p).gate_prop()
-                && self.cells[self.comp_cells(p)[active].index()] != 1.0
-            {
-                return false;
-            }
-            at = self.parent(p);
-        }
-        true
+        self.gates_around(c)
+            .all(|gate| self.cells[gate.index()] == 1.0)
+    }
+
+    /// The gate cell of each case around `c`, from the nearest.
+    pub(super) fn gates_around(&self, c: CompIdx) -> impl Iterator<Item = CellIdx> + '_ {
+        std::iter::successors(self.parent(c), |&p| self.parent(p)).filter_map(|p| {
+            let active = self.component_type(p).gate_prop()?;
+            Some(self.comp_cells(p)[active])
+        })
     }
 }
 

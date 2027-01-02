@@ -224,9 +224,10 @@ describe(
         });
 
         it("lets a later usable answer end the hold", () => {
-            // A state saved by the prototype, the way a host would keep it.
+            // A state saved by the prototype, the way a host would keep it; this
+            // one has nothing saved yet, and says so (#5943).
             allowLoadAndSave();
-            host([]);
+            host([{ state: null }]);
             loadPrototype(DOC);
             typeText("earlier work");
             flushState("capture");

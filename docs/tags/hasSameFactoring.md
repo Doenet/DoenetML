@@ -125,13 +125,14 @@ expect:
         - { level: error, marks: <hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring> }
 expectedFailures:
     cells:
-        ref: "#5235, #5981"
-        reason: "no diagnostic; one math, or three, has no diagnostic"
+        ref: "#5981"
+        reason: "one math, or three, is a warning, with no error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "<hasSameFactoring/>"'
             - 'after the load: no error at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
             - 'after the load: no error at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
+            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
+            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
     js:
         ref: "#5235, #5981"
         reason: "no diagnostic; one math, or three, has no diagnostic"
@@ -271,15 +272,6 @@ doenetML: <booleanInput name="b"/><p name="p"><hasSameFactoring restrictDivision
 expect: { showsOf: [{ name: p, shows: "true" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "false" }] } }
-expectedFailures:
-    cells:
-        ref: "#5710"
-        reason: "the attribute can't be written with a reference"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0090 at "restrictDivision=\"$b\""'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "restrictDivision=\"$b\""'
 ```
 
 ```yaml case

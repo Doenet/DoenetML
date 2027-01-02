@@ -6,8 +6,8 @@ use super::over_math::{self, Kind};
 use super::{MAX_REDUCED, PieceKind, operands_up_to, reduce};
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::{Error, Result};
-use crate::program::{Post, Reduction};
+use crate::error::Result;
+use crate::program::{OpSpec, Post, Reduction, VecOp};
 
 component! {
     /// The variance of its operands, or a measure of it, each tag with its own.
@@ -16,13 +16,13 @@ component! {
         /// operands, a sample's unless `population` holds; with none, no value.
         /// Over math it is the expression, the sum of the squares less the
         /// square of the sum over their number, over that number (less one for
-        /// a sample's), when `population` is written as a literal. A request
+        /// a sample's). A request
         /// cannot change it, as in the current core.
         "variance" => Reduction::Variance,
         /// `<standardDeviation>`: the square root of the variance.
         "standardDeviation" => Reduction::StandardDeviation,
     }
-    flags: [copyable],
+    flags: [copyable, joins_references],
     value: Math(expr),
     props {
         expr: by_planner { rendered, expr_of: expr },
@@ -105,40 +105,50 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
     // The blank with no items, which a reader may leave it (#4235).
     super::info_if_items_may_be_none(ctx, &pieces);
-    // Over math, a population written as a literal: the expression's
-    // shape depends on it.
-    let population = attrs.population.literal().map(|v| v != 0.0);
+    // Over math the expression's shape depends on `population`: of one a
+    // value gives, a sample's and a population's, the one it is now.
+    let whole = match attrs.population.literal() {
+        Some(v) => vec![v != 0.0],
+        None => vec![false, true],
+    };
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
-    let counted = pieces
-        .iter()
-        .any(|piece| matches!(*piece, ListEntry::Ref(p) if over_math::names_live_items(ctx, p)));
-    if counted && population.is_none() {
-        return Err(Error::Unsupported(format!(
-            "a <{}> of a collection whose `population` a value gives",
-            ty.tag()
-        )));
+    // Of the wires planned for each of `whole`, the one that applies.
+    let of_two = |wiring: &mut ElemWiring, mut wires: Vec<Wire>| -> Wire {
+        if wires.len() == 1 {
+            return wires.remove(0);
+        }
+        let one = wiring.hidden(Source::constant(1.0));
+        let pick = Source::computed(OpSpec::Add, vec![one, at.population]);
+        let mut ports = vec![wiring.hidden(pick)];
+        ports.extend(wires.into_iter().map(|w| wiring.hidden_wire(w)));
+        Source::vector(VecOp::Choose { n: 2 }, ports).into()
+    };
+    let mut joined = Vec::new();
+    for &population in &whole {
+        let after = over_math::After {
+            kind,
+            simplify,
+            expand: attrs.expand,
+            assumptions: attrs.assumptions.as_deref(),
+        };
+        let of = over_math::reduced_join(ctx, &mut wiring, &pieces, reduction, population, &after)?;
+        joined.extend(of);
     }
-    if let Some(population) = population
-        && let Some([expr, value, assumptions]) = over_math::reduced_join(
-            ctx,
-            &mut wiring,
-            &pieces,
-            reduction,
-            population,
-            &over_math::After {
-                kind,
-                simplify,
-                expand: attrs.expand,
-                assumptions: attrs.assumptions.as_deref(),
-            },
-        )?
-    {
+    if joined.len() == whole.len() {
+        let (mut exprs, mut values, mut assumed) = (Vec::new(), Vec::new(), Wire::absent());
+        for [expr, value, assumptions] in joined {
+            exprs.push(expr);
+            values.push(value);
+            assumed = assumptions;
+        }
+        let expr = of_two(&mut wiring, exprs);
+        let value = of_two(&mut wiring, values);
         wiring.set_planned(Planned {
             expr,
             population: Wire::scalar(attrs.population, GivenId::Attr(attr::population, 0)),
             value,
-            assumptions,
+            assumptions: assumed,
         });
         return Ok(wiring);
     }
@@ -148,8 +158,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
         [ListEntry::Ref(p)] => ctx.names_capped(p).is_some(),
         _ => false,
     };
-    let symbolic = match population {
-        Some(population) if !pieces.is_empty() && kind != Kind::Numeric => {
+    let symbolic = !pieces.is_empty() && kind != Kind::Numeric;
+    let mut assumptions = Wire::absent();
+    let mut exprs = Vec::new();
+    for &population in &whole {
+        let held = if symbolic {
             let args = over_math::operand_exprs(ctx, &pieces)?;
             let post = over_math::simplify_post(simplify, attrs.expand);
             Some(
@@ -167,43 +180,50 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
                     (id, over_math::numbers_post(ctx, kind, &args, post))
                 },
             )
-        }
-        _ => None,
-    };
-    let expr = match symbolic {
-        // Its shapes after, where its value may hold a tuple: not a
-        // number over numbers, nor a reduction of one value's entries,
-        // where they are refused over a reference that may hold one.
-        Some((id, post @ (Post::NumberOverNumbers { .. } | Post::Reduce { .. }))) => {
-            if !pieces.iter().all(|p| matches!(p, ListEntry::Text(..))) {
-                over_math::refuse_shapes(ctx);
+        } else {
+            None
+        };
+        let expr = match held {
+            // Its shapes after, where its value may hold a tuple: not a
+            // number over numbers, nor a reduction of one value's entries,
+            // where they are refused over a reference that may hold one.
+            Some((id, post @ (Post::NumberOverNumbers { .. } | Post::Reduce { .. }))) => {
+                if !pieces.iter().all(|p| matches!(p, ListEntry::Text(..))) {
+                    over_math::refuse_shapes(ctx);
+                }
+                kind.expr(Some(id), post)
             }
-            kind.expr(Some(id), post)
-        }
-        Some((id, post)) => {
-            let expr = kind.expr(Some(id), post);
-            over_math::done_after(
-                ctx,
-                &mut wiring,
-                expr,
-                None,
-                false,
-                (attrs.createVectors, attrs.createIntervals),
-            )
-        }
-        None => Wire::absent(),
+            Some((id, post)) => {
+                let expr = kind.expr(Some(id), post);
+                over_math::done_after(
+                    ctx,
+                    &mut wiring,
+                    expr,
+                    None,
+                    false,
+                    (attrs.createVectors, attrs.createIntervals),
+                )
+            }
+            None => Wire::absent(),
+        };
+        let (expr, assumed) = over_math::assuming(
+            ctx,
+            &mut wiring,
+            attrs.assumptions.as_deref(),
+            held.filter(|_| simplify == crate::program::Simplify::Full),
+            attrs.expand,
+            expr,
+        )?;
+        assumptions = assumed;
+        exprs.push(expr);
+    }
+    let expr = match symbolic {
+        true => of_two(&mut wiring, exprs),
+        false => exprs.remove(0),
     };
-    let (expr, assumptions) = over_math::assuming(
-        ctx,
-        &mut wiring,
-        attrs.assumptions.as_deref(),
-        symbolic.filter(|_| simplify == crate::program::Simplify::Full),
-        attrs.expand,
-        expr,
-    )?;
     let none_written = pieces.is_empty();
     // Its value is the reduction inside the live value alone.
-    let args = if capped && symbolic.is_some() {
+    let args = if capped && symbolic {
         None
     } else {
         Some(operands_up_to(

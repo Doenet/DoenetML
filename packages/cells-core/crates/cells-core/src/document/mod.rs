@@ -23,7 +23,7 @@ mod clock;
 mod copies;
 mod counters;
 mod display;
-pub(crate) use display::SETTINGS as DISPLAY_SETTINGS;
+pub(crate) use display::{ContainerSettings, SETTINGS as DISPLAY_SETTINGS, Settings};
 mod error_boxes;
 mod functions;
 mod interactive;
@@ -186,6 +186,8 @@ pub struct Loaded {
     /// The settings the source writes with a reference, for a renderer
     /// ([`Document::attr_through`]).
     pub(crate) given_settings: Arc<[(crate::dast::NodeId, &'static str)]>,
+    /// The display settings containers write (INHERITANCE-1.5, #3214).
+    pub(crate) container_settings: Arc<ContainerSettings>,
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
@@ -375,6 +377,7 @@ impl Loaded {
         Loaded {
             literal_attrs: Arc::default(),
             given_settings: compiled.plans.given_settings.clone(),
+            container_settings: compiled.plans.container_settings.clone(),
             list_answers: compiled.plans.list_answers.clone(),
             for_answers: compiled.plans.for_answers.clone(),
             keys: compiled.plans.keys.clone(),

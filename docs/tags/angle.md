@@ -143,22 +143,6 @@ expectedFailures:
             - 'no error at "degrees=\"13\""'
             - 'no error at "radians=\"4\""'
             - 'no error at "degrees=\"14\""'
-    cells:
-        ref: "#5635"
-        reason: "no error, and the measure is taken or ignored"
-        fails:
-            - 'p shows'
-            - 'q shows'
-            - 'r shows'
-            - 's shows'
-            - 'no error at "radians=\"1\""'
-            - 'no error at "degrees=\"11\""'
-            - 'no error at "radians=\"2\""'
-            - 'no error at "degrees=\"12\""'
-            - 'no error at "radians=\"3\""'
-            - 'no error at "degrees=\"13\""'
-            - 'no error at "radians=\"4\""'
-            - 'no error at "degrees=\"14\""'
 ```
 
 ```yaml case
@@ -183,15 +167,6 @@ expectedFailures:
             - 'no error at "radians=\"pi/3\""'
             - 'no error at "degrees=\"20\""'
             - 'no error at "degrees=\"30\""'
-    cells:
-        ref: "#5635"
-        reason: "no error, and the measure is taken or ignored"
-        fails:
-            - 'p shows'
-            - 'q shows'
-            - 'no error at "radians=\"pi/3\""'
-            - 'no error at "degrees=\"20\""'
-            - 'no error at "degrees=\"30\""'
 ```
 
 ```yaml case
@@ -206,12 +181,6 @@ expect:
     diagnostics: [{ level: error, marks: 'degrees="30"', quotes: ["$ans.submittedResponse", inDegrees, copy] }]
 expectedFailures:
     js:
-        ref: "#5635"
-        reason: "no error, and the measure is taken or ignored"
-        fails:
-            - 'p shows'
-            - 'no error at "degrees=\"30\""'
-    cells:
         ref: "#5635"
         reason: "no error, and the measure is taken or ignored"
         fails:
@@ -280,14 +249,6 @@ expectedFailures:
     js:
         ref: "#5635"
         reason: "no error, and the measure is ignored"
-        fails:
-            - 'p shows'
-            - 'no error at "degrees=\"11\""'
-            - 'no error at "radians=\"1\""'
-            - 'no error at "degrees=\"12\""'
-    cells:
-        ref: "#5635"
-        reason: "no error, and the measure is used"
         fails:
             - 'p shows'
             - 'no error at "degrees=\"11\""'
@@ -627,20 +588,6 @@ expectedFailures:
             - '$bp.degrees is'
             - '$bl.degrees is'
             - '$cp.degrees is'
-    cells:
-        ref: "#5684"
-        reason: "the source's measure or its lines stay"
-        fails:
-            - 'renders ap: arc'
-            - 'renders al: arc'
-            - 'renders bp: arc'
-            - 'renders bl: arc'
-            - 'renders cp: arc'
-            - '$ap.degrees is'
-            - '$al.degrees is'
-            - '$bp.degrees is'
-            - '$bl.degrees is'
-            - '$cp.degrees is'
 ```
 
 ```yaml case
@@ -674,12 +621,6 @@ expectedFailures:
         fails:
             - 'renders e: vertex'
             - 'renders e: arc'
-    cells:
-        ref: "#5684"
-        reason: "the source's line stays, and the points are ignored"
-        fails:
-            - 'renders e: vertex'
-            - 'renders e: arc'
 ```
 
 ```yaml case
@@ -698,13 +639,6 @@ expect:
     diagnostics: []
 expectedFailures:
     js:
-        ref: "#5684"
-        reason: "points on a copy of an angle made by lines are ignored"
-        fails:
-            - 'renders b2: vertex'
-            - 'renders b2: arc'
-            - 'p shows'
-    cells:
         ref: "#5684"
         reason: "points on a copy of an angle made by lines are ignored"
         fails:
@@ -978,13 +912,6 @@ expect:
     references:
         - { ref: $n.degrees, value: 90 }
         - { ref: $a.degrees, value: 270 }
-expectedFailures:
-    cells:
-        ref: "#5427"
-        reason: "drawn counterclockwise from the first side by the measure, which is the wrong side"
-        fails:
-            - "after the load: renders n: arc"
-            - "after the load: renders a: arc"
 ```
 
 ```yaml case
@@ -997,12 +924,6 @@ doenetML: |
 expect:
     renders: { a: { vertex: [0, 0], arc: [90, 0] } }
     references: [{ ref: $a.degrees, value: 270 }]
-expectedFailures:
-    cells:
-        ref: "#5427"
-        reason: "drawn counterclockwise from the first side by the measure, which is the wrong side"
-        fails:
-            - "after the load: renders a: arc"
 ```
 
 ```yaml case
@@ -1033,23 +954,6 @@ steps:
       name: A
       to: [0, -1]
       expect: { renders: { a: { arc: [270, 0] } }, references: [{ ref: $a.degrees, value: 90 }] }
-expectedFailures:
-    cells:
-        ref: "#5428"
-        reason: "a reference is an error at the attribute, and the angle isn't made"
-        fails:
-            - "after the load: renders a: it is not drawn"
-            - "after the load: $a.degrees is"
-            - "after the load: $a.chooseReflexAngle is"
-            - 'unexpected error doenet-e0090 at "chooseReflexAngle=\"$t\""'
-            - "after step 1 (click): $a.degrees is"
-            - "after step 1 (click): $a.chooseReflexAngle is"
-            - "after step 2 (drag): renders a: it is not drawn"
-            - "after step 2 (drag): $a.degrees is"
-            - "after step 3 (click): $a.degrees is"
-            - "after step 3 (click): $a.chooseReflexAngle is"
-            - "after step 4 (drag): renders a: it is not drawn"
-            - "after step 4 (drag): $a.degrees is"
 ```
 
 ```yaml case
@@ -1176,11 +1080,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'no info at "betweenLines=\"$l1 $l2\""'
-    cells:
-        ref: "#5472"
-        reason: "no diagnostic"
-        fails:
-            - 'no info at "betweenLines=\"$l1 $l2\""'
 ```
 
 ```yaml case
@@ -1216,13 +1115,6 @@ expectedFailures:
             - 'no warning at "betweenLines=\"$l $n\""'
             - 'no info at "betweenLines=\"$l $o\""'
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5472"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "betweenLines=\"$l $m\""'
-            - 'no warning at "betweenLines=\"$l $n\""'
-            - 'no info at "betweenLines=\"$l $o\""'
 ```
 
 ```yaml case
@@ -1244,11 +1136,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: renders a: arc"
-            - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
-    cells:
-        ref: "#5472"
-        reason: "no diagnostic"
-        fails:
             - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
 ```
 
@@ -1499,14 +1386,6 @@ expectedFailures:
             - "after the load: renders a: arc"
             - 'after the load: no warning at "betweenLines=\"$l1 $l2 $l3\""'
             - 'after the load: unexpected info doenet-i0017 at "<angle name=\"a\" betweenLines=\"$l1 $l2 $l3\"/>"'
-    cells:
-        ref: "#5433"
-        reason: "no angle, and an info at the whole tag"
-        fails:
-            - "after the load: renders a: vertex"
-            - "after the load: renders a: arc"
-            - 'after the load: no warning at "betweenLines=\"$l1 $l2 $l3\""'
-            - 'after the load: unexpected info doenet-i0017 at "<angle name=\"a\" betweenLines=\"$l1 $l2 $l3\"/>"'
 ```
 
 ```yaml case
@@ -1670,11 +1549,6 @@ expectedFailures:
         reason: "a warning at the pair"
         fails:
             - 'after the load: unexpected warning doenet-w0048 at "through=\"((1,2),1) (0,0) (1,5)\""'
-    cells:
-        ref: "#5435"
-        reason: "the measure is NaN, not a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1704,11 +1578,6 @@ expectedFailures:
         reason: "the info goes once the coordinate is a number"
         fails:
             - 'after step 1 (typeMath): no info at "through=\"($a,1) (0,0) (1,0)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"($a,1) (0,0) (1,0)\""'
 ```
 
 ### angle.degenerate: an angle with a side of no length is no angle, with a warning or an info
@@ -1747,16 +1616,6 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,1) (1,1) (2,2)\""'
             - 'after the load: no warning at "through=\"(1,1) (0,0) (0,0)\""'
             - 'after the load: no warning at "through=\"(1,-1) (0,0) (0,0)\""'
-    cells:
-        ref: "#5455"
-        reason: "a measure, two of them drawn, and no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders b: arc"
-            - "after the load: renders c: arc"
-            - 'after the load: no warning at "through=\"(1,1) (1,1) (2,2)\""'
-            - 'after the load: no warning at "through=\"(1,1) (0,0) (0,0)\""'
-            - 'after the load: no warning at "through=\"(1,-1) (0,0) (0,0)\""'
 ```
 
 ```yaml case
@@ -1782,12 +1641,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "through=\"$A (1,1) (2,1)\""'
-    cells:
-        ref: "#5455"
-        reason: "a measure while the points coincide, and no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "through=\"$A (1,1) (2,1)\""'
 ```
 
 ```yaml case
@@ -1808,12 +1661,6 @@ steps:
           renders: { a: { arc: null } }
 expectedFailures:
     js:
-        ref: "#5455"
-        reason: "a measure while the points coincide, and no diagnostic"
-        fails:
-            - 'no info at "through=\"$A (0,0) (0,1)\""'
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5455"
         reason: "a measure while the points coincide, and no diagnostic"
         fails:
@@ -2167,13 +2014,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$r\""'
-    cells:
-        ref: "#5429"
-        reason: "the angle is drawn with radius 1 when its radius is no positive number"
-        fails:
-            - "after the load: renders a: radius"
-            - "after step 2 (typeMath): renders a: radius"
-            - "after step 3 (typeMath): renders a: radius"
 ```
 
 ### angle.right-angle: a right angle is drawn with a square, unless `emphasizeRightAngle` is false

@@ -346,7 +346,7 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
     cells:
-        ref: "#5705, #3798"
+        ref: "#5705"
         reason: "items whose number a value gives are an error, and there is no info"
         fails:
             - 'after the load: shows'

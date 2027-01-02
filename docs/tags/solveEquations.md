@@ -137,11 +137,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'no warning at "<solveEquations name=\"u\"/>"'
-    cells:
-        ref: "#5558"
-        reason: "no warning"
-        fails:
-            - 'no warning at "<solveEquations name=\"u\"/>"'
 ```
 
 ## Open items

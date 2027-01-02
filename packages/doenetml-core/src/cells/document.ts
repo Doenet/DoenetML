@@ -53,6 +53,7 @@ import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,
+    SubmissionContext,
     Attempt,
     Update,
     ComponentIdx,
@@ -270,6 +271,9 @@ export class CellsDocument implements DoenetDocument {
     /** The JavaScript viewer's `force*` props, which the host's viewer
      * gives apart from the API's flags (`setForceFlags`). */
     _force: ForceFlags = {};
+    /** The host's `initializeCounters`, which its viewer gives apart from
+     * the API's attempt (`setInitializeCounters`, #3996). */
+    _initializeCounters: Record<string, number> | undefined;
     _attempt: Attempt = {};
     _locale: LocaleData | undefined;
     /** The reader's style overrides, as JSON (`setStyleOverrides`). */
@@ -483,6 +487,12 @@ export class CellsDocument implements DoenetDocument {
      * loaded document takes them with `setFlags`. */
     setForceFlags(force: ForceFlags) {
         this._force = { ...force };
+    }
+
+    /** Number the document's divisions from the numbers `counters` gives
+     * (`CellsLoadOptions.initializeCounters`), from the next load on. */
+    setInitializeCounters(counters: Record<string, number> | undefined) {
+        this._initializeCounters = counters;
     }
 
     /** Set flags, and the JavaScript viewer's `force*` props (`force`,
@@ -1211,7 +1221,8 @@ export class CellsDocument implements DoenetDocument {
             const value =
                 (name === "value" || name === "immediateValue") &&
                 property.type === "math" &&
-                typeof read === "string"
+                typeof read === "string" &&
+                !this._holdsText(bridge, c, name)
                     ? mathAsNumber(read)
                     : read;
             if (value !== undefined) values[name] = value;
@@ -1222,6 +1233,13 @@ export class CellsDocument implements DoenetDocument {
             );
         }
         return values;
+    }
+
+    /** Whether `c`'s `name` is a text though its type says math: that of a
+     * `<substitute type="text">`, whose `3` is the text. */
+    _holdsText(bridge: CellsBridge, c: number, name: string): boolean {
+        const [cell] = bridge.core.prop_cells(c, name) as Uint32Array;
+        return cell !== undefined && bridge.core.cell_holds(cell) === "text";
     }
 
     /** Whether the core computes every cell a property is read from: on a
@@ -1539,10 +1557,12 @@ export class CellsDocument implements DoenetDocument {
         const navigation = this._readOnly() && this._navigation(type, prop);
         if (
             !core.is_writable_prop(c, target) ||
-            (core.comp_disabled(c) && !navigation) ||
-            core.is_drag_refused(c, prop, item !== undefined, alone)
+            (core.comp_disabled(c) && !navigation)
         ) {
             return { reason: "notEditable" };
+        }
+        if (core.is_drag_refused(c, prop, item !== undefined, alone)) {
+            return { reason: this._dragRefusal(bridge, c) };
         }
         const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
         // An edit typed into an input is held until it is entered, whatever
@@ -1673,12 +1693,11 @@ export class CellsDocument implements DoenetDocument {
                 : over[index - 1] !== undefined
                   ? [over[index - 1]]
                   : [];
-        if (
-            moved.length === 0 ||
-            core.comp_disabled(c) ||
-            core.is_drag_refused(c, "vertices", index !== undefined, alone)
-        ) {
+        if (moved.length === 0 || core.comp_disabled(c)) {
             return { reason: "notEditable" };
+        }
+        if (core.is_drag_refused(c, "vertices", index !== undefined, alone)) {
+            return { reason: this._dragRefusal(bridge, c) };
         }
         const cells = moved.flat();
         if (cells.some((k) => core.is_held(k))) {
@@ -1717,7 +1736,7 @@ export class CellsDocument implements DoenetDocument {
             guard === "anchorX" &&
             core.is_drag_refused(c, "anchor", false, true)
         ) {
-            return "notEditable";
+            return this._dragRefusal(bridge, c);
         }
         const cells = Array.from(core.prop_cells(c, guard) as Uint32Array);
         if (cells.some((k) => core.is_held(k))) {
@@ -1728,6 +1747,14 @@ export class CellsDocument implements DoenetDocument {
                 : "fixLocation";
         }
         return undefined;
+    }
+
+    /** Why the core refuses a drag of component `c` (`is_drag_refused`): it
+     * is fixed where it sits, as a reference in a fixed graph is, whose
+     * cells its source, not fixed, still moves (#5802); else its drag flags
+     * forbid it. */
+    _dragRefusal(bridge: CellsBridge, c: number): RefusalReason {
+        return this._isFixed(bridge, c) ? "fixed" : "notEditable";
     }
 
     /** Whether component `c`'s `fixed` holds it, rather than its
@@ -1960,6 +1987,7 @@ export class CellsDocument implements DoenetDocument {
                     componentTypes,
                     numSubmissions,
                     numAttemptsLeft,
+                    context: event.context as unknown as SubmissionContext,
                 });
             }
         }
@@ -2029,6 +2057,7 @@ export class CellsDocument implements DoenetDocument {
                 ? { maxNumAttempts: this._attempt.maxNumAttempts }
                 : {}),
             autoSubmit: this._attempt.autoSubmit ?? false,
+            initializeCounters: this._initializeCounters,
             // A document that renders computes what its renderers and
             // graders read; one that does not is read by property, so it
             // computes every prop.

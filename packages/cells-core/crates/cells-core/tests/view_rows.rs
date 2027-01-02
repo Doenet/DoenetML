@@ -79,8 +79,13 @@ fn a_label_position_is_sent() {
         ("bestFitLine", ""),
         ("piecewiseFunction", "<function>x</function>"),
     ] {
+        // One with no points written is an error (bestFitLine.no-data).
+        let data = match tag {
+            "bestFitLine" => r#" data="(0,0) (1,1)""#,
+            _ => "",
+        };
         let source = format!(
-            r#"<graph><{tag} labelPosition="lowerLeft">{inner}<label>P</label></{tag}></graph>"#
+            r#"<graph><{tag}{data} labelPosition="lowerLeft">{inner}<label>P</label></{tag}></graph>"#
         );
         let sent: Vec<Value> = props(&source, None)
             .into_iter()

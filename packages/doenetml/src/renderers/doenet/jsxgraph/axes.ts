@@ -166,7 +166,11 @@ export function syncAxes(
         if (drawn[keyName] === key) continue;
         drawn[keyName] = key;
         if (drawn[axis]) {
+            // JSXGraph leaves the two hidden points it made the axis with.
+            const { point1, point2 } = drawn[axis]!;
             board.removeObject(drawn[axis]!);
+            board.removeObject(point1);
+            board.removeObject(point2);
             drawn[axis] = null;
         }
         if (key !== null) {
@@ -201,9 +205,8 @@ export function syncAxes(
         if (spacings) {
             drawn.grid = board.create("grid", [], {
                 majorStep: [...spacings],
+                // In JSXGraph's gray, as DoenetViewer's.
                 minorElements: 0,
-                strokeColor: "var(--canvasText)",
-                strokeOpacity: 0.2,
             }) as JSG.GeometryElement;
         }
     }

@@ -17,7 +17,7 @@ points sort by a prop they have, any spelling: cells 59 · essential 14 · const
 a drag of a shuffled point lands on the point it shows: cells 48 · essential 13 · constant 31 · instrs 4 · components 8
 a drag of a sorted point moves the point it shows, and the sort sorts again: cells 53 · essential 16 · constant 28 · instrs 8 · components 8
 booleans sort false before true, each entry a boolean: cells 32 · essential 5 · constant 18 · instrs 9 · components 10
-a point among other values is refused: cells 13 · essential 2 · constant 11 · instrs 0 · components 3
+a point among texts is refused: cells 14 · essential 2 · constant 12 · instrs 0 · components 4
 components sort by the prop sortByProp names: cells 53 · essential 16 · constant 20 · instrs 16 · components 7
 components given by reference, and a list of them, sort as written ones do: cells 84 · essential 28 · constant 24 · instrs 30 · components 16
 a sort of content by its text: cells 34 · essential 4 · constant 26 · instrs 4 · components 5

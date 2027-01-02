@@ -12,6 +12,7 @@
 
 use super::*;
 use crate::compile::FxMap;
+use crate::components::containers::spreadsheet::placement;
 use crate::error::Error;
 
 /// What define made of the graph: the cells, and each node's class.
@@ -101,6 +102,9 @@ struct Leads {
     /// flag holds, or computed from one (`sum($r)`), not a parameter (a
     /// sequence's `from`).
     value: bool,
+    /// It is a value a constant flag holds (an entry of a fixed list), or
+    /// one picked among such: a constant, whatever picks it.
+    fixed: bool,
 }
 
 /// A port no stage gave a value, a bug in the core: an error at its
@@ -135,6 +139,28 @@ fn never_defined(g: &TemplateGraph, c: CompiledRef<'_>, s: usize) -> Failure {
     Failure {
         error: Error::Internal(format!("{what} was given no value")),
         node: written,
+    }
+}
+
+/// The nearest element around element `at` whose type `is` one.
+fn holder(
+    c: CompiledRef<'_>,
+    at: (TemplateId, ElemId),
+    is: impl Fn(crate::components::ComponentType) -> bool,
+) -> Option<(TemplateId, ElemId)> {
+    let (mut t, mut e) = at;
+    loop {
+        let tpl = &c.plans.templates[t.index()];
+        let holds = |x: &ElemId| {
+            (tpl.row(*x).children.iter()).any(|k| matches!(k, Child::Elem(k) if *k == e))
+        };
+        (t, e) = match ElemId::below(tpl.elems.len()).find(holds) {
+            Some(x) => (t, x),
+            None => tpl.parent?,
+        };
+        if is(c.plans.templates[t.index()].row(e).component_type) {
+            return Some((t, e));
+        }
     }
 }
 
@@ -212,7 +238,14 @@ pub(crate) fn define(
     };
     d.orient(g);
     d.prefill_rule(g, c)?;
-    (d.essential, d.written_by) = d.writable(g);
+    (d.essential, d.written_by) = d.writable(g, |_, _, _| true);
+    // A copy's seeded value is a snapshot, state whether or not a
+    // student can write it: a rebuild carries it, never seeding it
+    // again (ADR 0056).
+    #[allow(clippy::iter_over_hash_type, reason = "each sets its own flag")]
+    for &n in &g.copied_seeds {
+        d.essential[n.index()] = true;
+    }
     d.live = d.live_nodes(g);
     Ok(d)
 }
@@ -299,8 +332,13 @@ impl Defined {
 
     /// Per node, whether it is a given value a student's action can write:
     /// one a request reaches from an input that no constant flag holds;
-    /// and each such node's first input to reach it.
-    fn writable(&self, g: &TemplateGraph) -> (Vec<bool>, FxMap<GraphNode, u32>) {
+    /// and each such node's first input to reach it. From the inputs `starts`
+    /// takes, of a component with so many public props, by position.
+    fn writable(
+        &self,
+        g: &TemplateGraph,
+        starts: impl Fn(&crate::compile::graph::GraphComp, usize, usize) -> bool,
+    ) -> (Vec<bool>, FxMap<GraphNode, u32>) {
         let mut writable = vec![false; g.nodes.len()];
         let mut stack = Vec::new();
         // The input each cell on the walk was first reached from.
@@ -308,7 +346,7 @@ impl Defined {
         for (ci, comp) in g.comps.iter().enumerate() {
             let np = comp.n_public as usize;
             for pi in 0..np {
-                if comp.component_type.is_input_prop(np, pi) {
+                if comp.component_type.is_input_prop(np, pi) && starts(comp, np, pi) {
                     let cell = self.cell_of(comp.base.offset(pi));
                     from.entry(cell).or_insert(ci as u32);
                     stack.push(cell);
@@ -338,14 +376,94 @@ impl Defined {
                 }
             },
         );
-        // A copy's seeded value is a snapshot, state whether or not a
-        // student can write it: a rebuild carries it, never seeding it
-        // again (ADR 0056).
+        (writable, written_by)
+    }
+
+    /// Per node, whether it is a given value something the reader sees can
+    /// write: as [`Self::essential`], but not from what a drag would move
+    /// of a component no graph draws, nor a copy's value because it is
+    /// carried (DIAGNOSTICS-2.7, #5341).
+    pub(super) fn reached(&self, g: &TemplateGraph, c: CompiledRef<'_>) -> Vec<bool> {
+        let called = &c.plans.called;
+        // A reader types in a place of a spreadsheet shown, which writes what
+        // the cell placed there reads: one always fixed or disabled takes
+        // nothing typed.
+        let always = |comp: &crate::compile::graph::GraphComp, k: usize| {
+            comp.component_type.hold_prop(k).is_some_and(|pi| {
+                let cell = self.cell_of(comp.base.offset(pi));
+                matches!(g.defs[self.def(cell).index()],
+                    Def::Const(v) if v.get().is_none_or(|v| v != 0.0))
+            })
+        };
+        let is_sheet = |ty| placement::Sheet::of(ty).is_some();
+        let shown: Vec<_> = (g.comps.iter())
+            .filter(|comp| comp.rendered && is_sheet(comp.component_type))
+            .filter(|comp| {
+                ![0, crate::components::DISABLED]
+                    .map(|k| always(comp, k))
+                    .contains(&true)
+            })
+            .map(|comp| comp.elem)
+            .collect();
+        self.writable(g, |comp, np, pi| {
+            let ty = comp.component_type;
+            (comp.rendered && (comp.in_graph || !ty.is_graphical()))
+                || ty.is_action_prop(np, pi)
+                || placement::is_place(ty)
+                    && comp
+                        .elem
+                        .is_some_and(|at| shown.contains(&holder(c, at, is_sheet)))
+                || called.contains(&crate::dast::NodeId::NONE)
+                || !called.is_empty()
+                    && comp.elem.is_some_and(|(t, e)| {
+                        called.contains(&c.plans.templates[t.index()].row(e).node)
+                    })
+        })
+        .0
+    }
+
+    /// What a reader can change, of what a load-time choice may read: as
+    /// [`Self::essential`] and [`Self::written_by`], but of what a drag would
+    /// move of a component no graph draws, its own props alone (`$P.x`), not
+    /// the values it is made from, which nothing else changes (CHOICES-2.1,
+    /// #5346). `constant` says of each node whether no action at all changes
+    /// it. None where nothing differs.
+    pub(super) fn changeable(
+        &self,
+        g: &TemplateGraph,
+        c: CompiledRef<'_>,
+        constant: &[bool],
+    ) -> Option<(Vec<bool>, FxMap<GraphNode, u32>)> {
+        let called = &c.plans.called;
+        let still = |comp: &crate::compile::graph::GraphComp| {
+            comp.component_type.is_graphical()
+                && !comp.in_graph
+                && !called.contains(&crate::dast::NodeId::NONE)
+                && !comp.elem.is_some_and(|(t, e)| {
+                    called.contains(&c.plans.templates[t.index()].row(e).node)
+                })
+        };
+        if !g.comps.iter().any(still) {
+            return None;
+        }
+        let (mut writable, written_by) = self.writable(g, |comp, np, pi| {
+            !still(comp) || comp.component_type.is_action_prop(np, pi)
+        });
         #[allow(clippy::iter_over_hash_type, reason = "each sets its own flag")]
         for &n in &g.copied_seeds {
             writable[n.index()] = true;
         }
-        (writable, written_by)
+        if writable == self.essential {
+            return None;
+        }
+        for comp in g.comps.iter().filter(|comp| still(comp)) {
+            let np = comp.n_public as usize;
+            for pi in (0..np).filter(|&pi| comp.component_type.is_input_prop(np, pi)) {
+                let n = comp.base.offset(pi);
+                writable[n.index()] |= !constant[n.index()];
+            }
+        }
+        Some((writable, written_by))
     }
 
     /// Per node, whether its cell is live: reached from a root (a prop
@@ -542,11 +660,14 @@ impl Defined {
                 let i = cell.index();
                 if expanded {
                     let mut any = Leads::default();
+                    let mut first_of = true;
                     for at in sources_of(cell).collect::<Vec<_>>() {
                         let one = self.orient_source(g, at, &leads, &author, &values);
                         any.written |= one.written;
                         any.changes |= one.changes;
                         any.value |= one.value;
+                        any.fixed = one.fixed && (first_of || any.fixed);
+                        first_of = false;
                     }
                     leads[i] = any;
                     state[i] = DONE;
@@ -649,13 +770,23 @@ impl Defined {
         };
         // Computed, it changes with every value it reads, whatever its
         // inverse writes: in `$a^2 + $c`, or `$s + $c` with `$s` a sum
-        // over a repeat (#5926), `$c` isn't the one changeable value.
+        // over a repeat (#5926), `$c` isn't the one changeable value. What
+        // picks among fixed values isn't one: `$l[$k]` with the entries
+        // fixed is a constant, whatever `$k` is.
         let reads_one = |of: &dyn Fn(GraphNode) -> bool| {
             !def.held_always && def.def.reads().iter().any(|&s| of(s))
         };
+        let is_fixed = |s: GraphNode| leads[self.cell_of(s).index()].fixed;
+        let fixed = match def.def {
+            Def::Alias(s) => is_fixed(*s),
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(v)) if v.picks()) => {
+                def.request_targets().all(is_fixed)
+            }
+            _ => def.held_always && values[node.index()],
+        };
         let value = match def.def {
             Def::Given(_) => written && values[node.index()],
-            _ => reads_one(&|s| leads[self.cell_of(s).index()].value),
+            _ => !fixed && reads_one(&|s| leads[self.cell_of(s).index()].value),
         };
         let changes = written
             || value
@@ -667,6 +798,7 @@ impl Defined {
             written,
             changes,
             value,
+            fixed,
         }
     }
 

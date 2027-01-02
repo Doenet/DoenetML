@@ -365,17 +365,16 @@ pub enum AttrKind {
     /// is none of them is none, as if the attribute were not written, with
     /// an error at the attribute (`cells-bad-keyword`). None when absent.
     Choice(&'static [&'static str]),
-    /// A literal length as the current core's `<componentSize>` reads it:
-    /// a number and a unit, `100`, `100px`, `1in`, `50%` ([`Length`]).
-    /// Text that is no length is none, with an error at the attribute
-    /// (`cells-bad-size`).
-    Length,
     /// A [`Choice`](AttrKind::Choice) as written, or one reference, read
     /// as the document runs (a graph's `size`, ATTRIBUTES-1.2,
     /// CORE-REQUESTS row 142): [`OrRef`].
     ChoiceOrRef(&'static [&'static str]),
-    /// A [`Length`](AttrKind::Length) as written, or one reference (a
-    /// graph's `width`): [`OrRef`].
+    /// A length as the current core's `<componentSize>` reads it, a number
+    /// and a unit, `100`, `100px`, `1in`, `50%` ([`Length`]), or one
+    /// reference (a graph's `width`): [`OrRef`]. Text that is no length is
+    /// none, with an error at the attribute (`cells-bad-size`); a reference
+    /// with text beside it (`width="$w%"`) is none, for the planner to read
+    /// (`media::layout_following`).
     LengthOrRef,
     /// A [`Flag`](AttrKind::Flag) that also takes words (`true` and
     /// `false` among them, the first two): a word written, in any case;
@@ -442,7 +441,7 @@ pub(crate) enum OrRef<T> {
 }
 
 /// A length written as the current core's `<componentSize>` reads it
-/// ([`AttrKind::Length`]).
+/// ([`AttrKind::LengthOrRef`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Length {
     /// Its size: in pixels when `absolute`, else a percentage.
@@ -453,28 +452,15 @@ pub struct Length {
 }
 
 impl Length {
-    /// The length `text` is, else none: a number, then a unit among `px`,
-    /// `%`, `em`, `in`, `pt`, `mm` and `cm` (an unknown one as pixels, as
-    /// the current core).
+    /// The length `text` is, as every size is read
+    /// ([`crate::program::text_ops::read_size`]), an `em` as 100%; none
+    /// for one that can't be, a negative one or one in no known unit
+    /// (#5092).
     pub fn parse(text: &str) -> Option<Length> {
-        let t = text.trim();
-        let end = t
-            .char_indices()
-            .find(|&(i, c)| !(c.is_ascii_digit() || c == '.' || (i == 0 && c == '-')))
-            .map_or(t.len(), |(i, _)| i);
-        let size: f64 = t[..end].parse().ok().filter(|v: &f64| v.is_finite())?;
-        let unit = t[end..].trim();
-        let factor = match unit {
-            "em" => 100.0,
-            "in" | "inch" | "inches" => 96.0,
-            "pt" => 1.333_333_333_333,
-            "mm" => 3.779_529_6,
-            "cm" => 37.795_296,
-            _ => 1.0,
-        };
+        let (size, unit) = crate::program::text_ops::read_size(text)?;
         Some(Length {
-            size: factor * size,
-            absolute: !(unit == "%" || unit == "em"),
+            size: if unit == "em" { 100.0 * size } else { size },
+            absolute: unit == "px",
         })
     }
 }
@@ -511,6 +497,18 @@ pub enum ChildrenKind {
     /// nothing reads them as a value. What a type that declares nothing
     /// has.
     Rendered,
+}
+
+/// Whether a function's graph is drawn flipped, `x = f(y)` (ADR 0092).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flipped {
+    /// It isn't: `y = f(x)`.
+    No,
+    /// It is.
+    Yes,
+    /// As the target's `flipFunction` says as the document runs, one given
+    /// by a reference (#3010).
+    AsSaid,
 }
 
 /// How a `<constrainTo>` naming a component of a type constrains its point.
@@ -552,7 +550,7 @@ pub enum ConstrainTarget {
         /// Whether the graph is drawn flipped, `x = f(y)` (a `<curve
         /// flipFunction>`'s, ADR 0092): the point's `y` is what was asked
         /// and its `x` the function there. Only a function's may be.
-        flipped: bool,
+        flipped: Flipped,
     },
     /// The point is held in a region between graphs over an interval (a
     /// `<regionBetweenCurves>`, a `<regionBetweenCurveXAxis>`), by its own
@@ -588,12 +586,13 @@ pub enum ConstrainTarget {
 }
 
 /// What a `<constrainTo>` naming an element of a type whose target is
-/// decided per element makes of it, from the element's record
+/// decided per element makes of it, from the reference naming it and its record
 /// ([`ConstrainTarget::ByElement`]): never itself `ByElement`.
 #[derive(Debug, Clone, Copy)]
 pub struct ByElementTarget(
     pub(crate)  fn(
         &mut crate::compile::api::PlanCtx<'_, '_>,
+        crate::compile::api::RefId,
         &crate::compile::api::Record,
     ) -> crate::error::Result<ConstrainTarget>,
 );
@@ -1279,9 +1278,9 @@ pub enum Numbering {
     /// divisions around it, and the count continues after it. The list
     /// items' sequence does not: it bounds that one.
     PassesDivisions,
-    /// A sectioning component that shows no number (a `<proof>`): it takes
-    /// a place among its parent's list items, none among the divisions,
-    /// and bounds both.
+    /// A sectioning component that shows no number (a `<proof>`) but as an
+    /// item of its parent's `asList` list: it takes a place among its
+    /// parent's list items, none among the divisions, and bounds both.
     Unnumbered,
     /// Both sequences pass through it (a `<page>`; ADR 0058): a division
     /// and a list item inside it are numbered among those around it, and
@@ -1792,6 +1791,10 @@ pub struct Flags {
     /// It is an interval or a list of them, which a function's `domain` may
     /// name (#4298).
     pub gives_domain: bool,
+    /// References written side by side among its operands are one, their
+    /// product, as in a list (LISTS-1.6); those not all numbers or maths
+    /// are each their own.
+    pub joins_references: bool,
     /// Text or a reference written in it is read as nothing, though its
     /// definition doesn't show it: a value is entered in it, or its items
     /// are its children. So an extend with either is refused (#4518).
@@ -1807,7 +1810,7 @@ pub struct Flags {
     /// Its content is another document's source, read as text and never
     /// checked as this document's (a `<codeEditor>`'s, ADR 0118).
     pub source_content: bool,
-    /// What it and its descendants are would tell the order the author
+    /// What its descendants are would tell the order the author
     /// wrote them in (a matching's items): the viewer gets opaque element
     /// html ids for them, not names or places (ADR 0120, step 5): a
     /// `<matching>` (the JavaScript core's `MatchingItem`, CORE-REQUESTS
@@ -1996,6 +1999,9 @@ pub enum AggOp {
         rows: u8,
         /// The position of the port holding how many columns.
         cols: u8,
+        /// Whether it is of what is being typed in each box, its
+        /// `immediateValue` (#5820), else of the boxes' expressions.
+        immediate: bool,
     },
     /// The weighted mean of the items' progress credit (ADR 0062): their
     /// credit, but a hand-graded answer's 1 once answered. What a
@@ -2044,6 +2050,58 @@ pub enum AggOp {
     /// entry per iteration, the product of what it holds, as math reads
     /// a group of several (ADR 0136).
     Products,
+    /// A coordinate, `y` or `x`, of the mean of the iterations' points
+    /// ([`VecOp::Centroid`](crate::program::VecOp::Centroid)), as a
+    /// polygon's center is of its vertices: a change to it moves them all.
+    /// Blank with no point.
+    PointsMean {
+        /// Whether it is the y-coordinate.
+        y: bool,
+    },
+    /// The length of the path through the iterations' points, or the area
+    /// it encloses
+    /// ([`VecOp::PolygonMeasures`](crate::program::VecOp::PolygonMeasures));
+    /// 0 with no point.
+    PointsMeasure {
+        /// Whether the path ends where it starts.
+        closed: bool,
+        /// Whether it is the area.
+        area: bool,
+    },
+    /// The shape its iterations' points move as
+    /// ([`VecOp::Shape`](crate::program::VecOp::Shape)), over the coordinates
+    /// each is given: a rigid polygon over a repeat's points (#4852). Its
+    /// value is the first vertex's x; the ports after it hold the point it
+    /// turns about, x and y, and how far it may shrink.
+    Rigid(crate::program::RigidOpts),
+    /// A coordinate of a vertex of the shape around it ([`Self::Rigid`]),
+    /// which that shape's instruction gives.
+    RigidVertex {
+        /// The position of the vertex's own port holding the coordinate it
+        /// is given.
+        given: u16,
+    },
+}
+
+impl AggOp {
+    /// The instruction over the coordinates of `n` points that an operator
+    /// over points reads its value from, which of its two outputs that is,
+    /// and the value with no point; None for any other operator.
+    pub(crate) fn over_points(self, n: usize) -> Option<(crate::program::VecOp, u8, f64)> {
+        use crate::program::VecOp;
+        let n = crate::limits::two_bytes(n);
+        match self {
+            AggOp::PointsMean { y } => Some((
+                VecOp::Centroid { n },
+                u8::from(y),
+                crate::components::define::NO_VALUE,
+            )),
+            AggOp::PointsMeasure { closed, area } => {
+                Some((VecOp::PolygonMeasures { n, closed }, u8::from(area), 0.0))
+            }
+            _ => None,
+        }
+    }
 }
 
 /// A prop wired from a collection: `op` over the ports of `over`.
@@ -2161,6 +2219,9 @@ pub struct PropDef {
     /// as: which props take a change at all is the type's (ATTRIBUTES,
     /// Tier 3; a math's `format`, #5337). Held as by a literal `fixed`.
     pub takes_no_change: bool,
+    /// Beside a located type's location, but no part of it (a cobweb's
+    /// `numPoints`): `fixLocation` leaves it to change (INHERITANCE-1.2).
+    pub no_location: bool,
     /// A grader reads this prop.
     pub score: bool,
     /// An action reads this prop.

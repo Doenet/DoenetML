@@ -18,6 +18,24 @@ spec! {
         expect { "s.subsetValue" = "(0, ∞)", "e.expr" = "(0, ∞)" }
     }
 
+    // A variable and a prefill given by references (#3010): the prefill is
+    // followed until the reader enters a subset.
+    case "a variable and a prefill from other values" {
+        doenet r#"<math name="v">t</math><mathInput name="mi" prefill="0"/>
+                  <setup><subsetOfReals name="r">(0,1)</subsetOfReals></setup>
+                  <mathInput name="b" bindValueTo="$r"/>
+                  <subsetOfRealsInput name="s" variable="$v" prefill="t > 0"/>
+                  <subsetOfRealsInput name="n" prefill="$r"/>
+                  <subsetOfRealsInput name="e" prefill="($mi, 5]"/>"#;
+        expect { "s.subsetValue" = "(0, ∞)", "n.subsetValue" = "(0, 1)", "e.subsetValue" = "(0, 5]" }
+        request { "b.expr" = "(1,3)", "mi.expr" = "2" }
+        expect { "n.subsetValue" = "(1, 3)", "e.subsetValue" = "(2, 5]" }
+        act("n", "movePoint", [0, 0])
+        expect { "n.subsetValue" = "(0, 3)", "r.expr" = "(1, 3)" }
+        request { "b.expr" = "(7,8)" }
+        expect { "n.subsetValue" = "(0, 3)", "r.expr" = "(7, 8)" }
+    }
+
     case "points added, toggled and deleted" {
         doenet r#"<subsetOfRealsInput name="s"/>"#;
         act("s", "addPoint", [2.2])
@@ -109,6 +127,12 @@ spec! {
         doenet r#"<subsetOfRealsInput name="s"/><subsetOfRealsInput name="u" prefill="(-1,3]"/>
                   <math name="a">$s</math><math name="b">$u</math>"#;
         expect { "a.expr" = "∅", "b.expr" = "(-1, 3]" }
+    }
+
+    case "a prefill written empty is read as not written, with a warning" {
+        doenet r#"<subsetOfRealsInput name="S" prefill=""/>"#;
+        diagnostics["doenet-e0072"]
+        expect { "S.subsetValue" = "∅" }
     }
 
     // A prefill that is no subset, and an end that is no number, are

@@ -117,7 +117,7 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node, htmlId }) => {
             fill: [angle],
             filled: true,
         }),
-        label: { of: (made) => made.angle, kind: "shape", color: LINE_COLOR },
+        label: { of: (made) => made.angle, kind: "angle", color: LINE_COLOR },
     });
     // Its anchor, as in production: the board draws the rest.
     return <span id={htmlId} />;

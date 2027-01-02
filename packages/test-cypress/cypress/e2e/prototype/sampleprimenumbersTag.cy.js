@@ -104,7 +104,7 @@ describe(
 
     `;
 
-            setRunnerFlag("allowLocalState");
+            setRunnerFlag("hostKeepsState");
 
             cy.window().then(async (win) => {
                 win.postMessage(

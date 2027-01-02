@@ -57,10 +57,8 @@ async function fresh(options: {
 }
 
 describe("a fresh worker", () => {
-    it("initializes with allowLocalState and nothing stored", async () => {
-        const { worker, element } = await fresh({
-            flags: { allowLocalState: true },
-        });
+    it("initializes with no saved state", async () => {
+        const { worker, element } = await fresh({ flags: {} });
         expect(element("boolean").data.props.value).toBe(false);
         expect(await worker.stateRestore()).toBe("none");
     });

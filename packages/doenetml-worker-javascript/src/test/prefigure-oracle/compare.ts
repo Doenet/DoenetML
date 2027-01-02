@@ -24,6 +24,7 @@ export const PREFIGURE_CODES = new Set([
     "doenet-w0173",
     "doenet-w0174",
     "doenet-w0175",
+    "doenet-w0280",
 ]);
 
 export interface OracleCase {

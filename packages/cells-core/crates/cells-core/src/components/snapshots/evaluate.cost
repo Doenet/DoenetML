@@ -15,7 +15,7 @@ formula is the function at the inputs, symbolic: cells 35 · essential 0 · cons
 createVectors and createIntervals change nothing: cells 21 · essential 0 · constant 21 · instrs 0 · components 6
 its input's text is read as a math's: cells 29 · essential 0 · constant 29 · instrs 0 · components 8
 a boolean or a list of booleans given to a function is a blank: cells 26 · essential 0 · constant 26 · instrs 0 · components 11
-a conditional given to a function is what it shows: cells 67 · essential 0 · constant 51 · instrs 16 · components 26
+a conditional given to a function is what it shows: cells 73 · essential 0 · constant 57 · instrs 16 · components 26
 a list of a live length beside another input is its items: cells 33 · essential 0 · constant 26 · instrs 7 · components 11
 a function or an interval given to a function is a blank, and a list of m's its maths: cells 32 · essential 0 · constant 32 · instrs 0 · components 16
 a wrong count of referenced arguments is a warning: cells 33 · essential 2 · constant 28 · instrs 3 · components 11

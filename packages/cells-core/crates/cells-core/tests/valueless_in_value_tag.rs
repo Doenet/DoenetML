@@ -1,5 +1,5 @@
 //! A `<text>` whose content is one reference to a component with no value
-//! (a `<group>`, a repeat, a `<conditionalContent>`, a `<line>`, a
+//! (a `<group>`, a repeat, a `<conditionalContent>`, a `<circle>`, a
 //! `<collect>`, a `<section>`, a `<graph>`) loaded with a panic in the
 //! seal's type check: the text's value aliased what has no value. A group
 //! of one, and a conditional whose cases each hold one, stand in as that
@@ -25,8 +25,7 @@ fn loads_with(sources: &[&str], codes: &[&str]) {
 fn a_text_of_a_valueless_component_loads_with_an_error() {
     loads_with(
         &[
-            r#"<group name="g">x</group><p><text>$g</text></p>"#,
-            r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
+            r#"<circle name="g"/><p><text>$g</text></p>"#,
             r#"<graph name="q"><line through="(0,0) (1,1)"/></graph><collect name="g" from="$q" componentType="line"/><p><text>$g</text></p>"#,
             r#"<section name="g"><text>x</text></section><p><text>$g</text></p>"#,
             r#"<graph name="g"/><p><text>$g</text></p>"#,
@@ -42,6 +41,18 @@ fn a_text_of_a_valueless_component_loads_with_an_error() {
     );
 }
 
+/// A line in a text is its equation (REFERENCES-2.2, #5187).
+#[test]
+fn a_text_of_a_line_is_its_equation() {
+    let doc =
+        load(r#"<line name="g" through="(0,0) (1,1)"/><p name="p"><text>$g</text></p>"#).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "0 = -x + y"
+    );
+}
+
 /// A group of one stands in as its component in a text beside other text
 /// and in a `<boolean>` too (ADR 0076 §5): it reads that component's
 /// value, with no error.
@@ -51,6 +62,11 @@ fn a_group_of_one_in_other_value_tags_is_its_value() {
         (
             r#"<group name="g"><text>x</text></group><p name="p"><text>a $g b</text></p>"#,
             "a x b",
+        ),
+        // So is one of written text (REFERENCES-1.3, #5646).
+        (
+            r#"<group name="g">x</group><p name="p"><text>$g</text></p>"#,
+            "x",
         ),
         // A conditional is what it shows, with no else too (CHOICES-1.8).
         (

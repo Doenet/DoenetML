@@ -295,15 +295,6 @@ steps:
     - { do: submit, name: ans, expect: { showsOf: [{ name: q, shows: "1 0" }] } }
     - { do: typeMath, name: c, value: '\min\left(x,3\right)', expect: {} }
     - { do: submit, name: ans2, expect: { showsOf: [{ name: q, shows: "1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5950"
-        reason: "both are blanks"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 4 (submit): q shows'
-            - 'after step 6 (submit): q shows'
 ```
 
 ### mathInput.invalid: an entry that can't be read is a blank, and the box keeps it
@@ -2092,12 +2083,6 @@ expect:
         d: { functionNames: { Pr: false, nPr: false, abc: true, sin: false } }
 expectedFailures:
     js:
-        ref: "#5945"
-        reason: "the seven are built-in names"
-        fails:
-            - 'after the load: renders a: functionNames'
-            - 'after the load: renders c: functionNames'
-    cells:
         ref: "#5945"
         reason: "the seven are built-in names"
         fails:

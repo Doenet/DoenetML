@@ -12,6 +12,14 @@
  * with no state (nothing saved) or a state for another source leaves the
  * request open for another answerer on the page, as `DocViewer` does.
  *
+ * The reports are held back from when the state is asked for (#5943): a
+ * host slow to answer would else have stored the clean document over the
+ * saved work by the time it reads it. A usable answer keeps the hold up
+ * until the restored document has loaded, and drops what the clean one
+ * reported; an answer with no state or an empty one ends it, and what it
+ * kept back is reported. So does no answer for `GET_STATE_HOLD_MS`, once
+ * the reader has done something (`hostAnswerOverdue`).
+ *
  * An error answer leaves it open too, and its message is a notice beside
  * the document (`StateLoadNotice`), as `DocViewer`'s (#1741), with the
  * reports held back from the host so the work it could not hand back
@@ -29,9 +37,13 @@
  */
 import React from "react";
 import { cidFromText } from "@doenet/utils";
-import type { DoenetInstance } from "./state/instance";
+import { startNewLoad, type DoenetInstance } from "./state/instance";
 import {
+    endAskingHold,
+    GET_STATE_HOLD_MS,
+    holdForSavedState,
     holdStateSaves,
+    hostAnswerOverdue,
     releaseStateSaveHold,
     replaceSavedState,
 } from "./host";
@@ -80,6 +92,17 @@ function fromHostPage(e: MessageEvent): boolean {
     }
 }
 
+/** Whether an answered state says that nothing is saved: none, or an empty
+ * object, which is no saved work. */
+function isNoSavedState(state: unknown): boolean {
+    return (
+        state == null ||
+        (typeof state === "object" &&
+            !Array.isArray(state) &&
+            Object.keys(state).length === 0)
+    );
+}
+
 function newMessageId() {
     return (
         globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
@@ -110,9 +133,23 @@ export function useSpliceSavedState(
     const close = React.useRef<() => void>(undefined);
     const key = JSON.stringify(request);
     React.useEffect(() => {
+        // A rebuild asks again, and its own answer puts a hold back up if it
+        // is the same. What the last one held belongs to the document that
+        // went away.
+        if (enabled && allowSaveState) {
+            holdForSavedState(instance, "asking");
+        } else {
+            releaseStateSaveHold(instance, "asking");
+            releaseStateSaveHold(instance, "untouched");
+            releaseStateSaveHold(instance, "host");
+        }
         if (!enabled) return;
         const messageId = newMessageId();
         let open = true;
+        const holdTimer = setTimeout(
+            () => hostAnswerOverdue(instance),
+            GET_STATE_HOLD_MS,
+        );
         // Asked once the `cid` is known, so every answer can be checked.
         const cidRef: { current?: string } = {};
         const stop = () => {
@@ -141,14 +178,20 @@ export function useSpliceSavedState(
                 state.cid === cidRef.current
             ) {
                 // One request, one answer: the first usable one. It ends an
-                // earlier answerer's notice, and the hold: nothing was lost.
+                // earlier answerer's notice. The clean document's load is
+                // over, and nothing is reported until the restored one's is.
                 stop();
-                releaseStateSaveHold(instance);
+                startNewLoad(instance);
+                if (allowSaveState) holdForSavedState(instance, "loading");
                 setNotice(undefined);
                 setRestored({ key, state });
                 return;
             }
-            if (!e.data.error) return;
+            if (!e.data.error) {
+                // Nothing is saved, so nothing can be lost.
+                if (isNoSavedState(state)) endAskingHold(instance);
+                return;
+            }
             const error = e.data.error;
             const code = error.code;
             const message =
@@ -200,12 +243,13 @@ export function useSpliceSavedState(
         });
         return () => {
             stop();
+            clearTimeout(holdTimer);
             if (close.current === stop) close.current = undefined;
-            // A rebuild asks again; its own answer puts a hold back up if
-            // it is the same. What was held belongs to the document going
-            // away.
-            releaseStateSaveHold(instance);
+            // The hold stays: a viewer that goes away while it is up ends
+            // its worker, whose last report would replace the saved work.
             setNotice(undefined);
+            // Asked again for the same document, the host may have newer.
+            setRestored(undefined);
         };
     }, [enabled, key, instance, allowSaveState]);
     const replace = React.useCallback(() => {

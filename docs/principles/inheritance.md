@@ -1896,13 +1896,6 @@ expect: { showsOf: [{ name: p, shows: false false }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: true true }] } }
     - { do: typeText, name: e, value: z, expect: { references: [{ ref: $e, value: a }] } }
-expectedFailures:
-    cells:
-        ref: "#5548"
-        reason: "the extend keeps its own disabled"
-        fails:
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 2 (typeText): $e'
 ```
 
 ### INHERITANCE-1.12: `hide`: the component isn't drawn, and nothing else about it changes
@@ -3389,12 +3382,6 @@ doenetML: |
     <div styleNumber="2"><p><group styleNumber="0"><point name="P"/> <text name="t">a</text></group></p><graph styleNumber="0"><point name="Q"/></graph><p styleNumber="0"><point name="R"/></p><p><group><point name="S"/></group></p></div>
     <p name="p">$P.styleNumber $t.styleNumber $Q.styleNumber $R.styleNumber $S.styleNumber</p>
 expect: { showsOf: [{ name: p, shows: "1 0 1 1 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5780"
-        reason: "it takes the style around the 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -6061,14 +6048,6 @@ expectedFailures:
         reason: "an entry drawn in the graph with fixLocation is sent as movable"
         fails:
             - 'after the load: renders h/point[2]: movable'
-    cells:
-        ref: "#5802"
-        reason: "both graphs let the points be dragged, and the drag moves the source"
-        fails:
-            - 'after the load: renders f/point[1]: movable'
-            - 'after the load: renders h/point[2]: movable'
-            - 'after step 1 (drag): renders A: coords'
-            - 'after step 2 (drag): renders B: coords'
 ```
 
 ```yaml case
@@ -6617,12 +6596,6 @@ expect:
         C: { label: A, style: { markerColor: "#D4042D", labelColor: "#BE5A0E" } }
         F: { label: B, style: { markerColor: "#644CD6", labelColor: "#644CD6" } }
         G: { label: D, style: { markerColor: "#D4042D", labelColor: "#D4042D" } }
-expectedFailures:
-    cells:
-        ref: "#5781"
-        reason: "an extend's label is in its object's style"
-        fails:
-            - "after the load: renders E: style.labelColor"
 ```
 
 ```yaml case
@@ -7280,12 +7253,6 @@ expectedFailures:
         reason: "displayDigits on a <section> is an invalid attribute"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"3\""'
-    cells:
-        ref: "#3214"
-        reason: "displayDigits on a <section> is refused, with an error: it doesn't pass down yet"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "displayDigits=\"3\""'
 ```
 
 ```yaml case
@@ -7300,12 +7267,6 @@ expectedFailures:
         fails:
             - "after the load: a shows"
             - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"2\""'
-    cells:
-        ref: "#3214"
-        reason: "displayDigits on a <section> is refused, with an error, and doesn't reach the number: 3.14"
-        fails:
-            - "after the load: a shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "displayDigits=\"2\""'
 ```
 
 ```yaml case
@@ -7897,12 +7858,6 @@ principle: [COPIES-1.1, label.value]
 name: a text copied from a label with math is its text, the math written as text
 doenetML: <textInput><label name="l">Area <m>x^2</m></label></textInput><p name="p"><text copy="$l"/></p>
 expect: { showsOf: [{ name: p, shows: "Area x²" }] }
-expectedFailures:
-    cells:
-        ref: "#5790"
-        reason: "the math is LaTeX with its delimiters"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -7910,12 +7865,6 @@ principle: label.value
 name: a label of text and math that holds a reference is its text in a text
 doenetML: <number name="n">3</number><textInput><label name="l">A <m>x^$n</m></label></textInput><p name="p"><text>$l</text></p>
 expect: { showsOf: [{ name: p, shows: "A x³" }] }
-expectedFailures:
-    cells:
-        ref: "#5790"
-        reason: "the text is empty"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

@@ -547,14 +547,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5153"
-        reason: "`!=` between a text and a number or a math is an error"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unsupported at "<boolean>$t != $n</boolean>"'
-            - 'unexpected error cells-unsupported at "<boolean>$mi != $t</boolean>"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule

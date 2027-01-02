@@ -54,6 +54,14 @@ fn a_valueless_entry_in_a_list_of_points_is_a_blank_with_an_error() {
             "＿, (1, 2)",
         ),
         (
+            r#"<setup><interval name="i">(7,8)</interval></setup><p name="p"><list type="point">$i (1,2)</list></p>"#,
+            "＿, (1, 2)",
+        ),
+        (
+            r#"<p name="p"><list type="vector"><interval>(7,8)</interval> (1,2)</list></p>"#,
+            "＿, (1, 2)",
+        ),
+        (
             r#"<p name="p"><list type="point"><atom symbol="H"/> (1,2)</list></p>"#,
             "＿, (1, 2)",
         ),

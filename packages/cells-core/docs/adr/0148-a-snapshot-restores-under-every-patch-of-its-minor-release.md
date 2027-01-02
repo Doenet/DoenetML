@@ -3,11 +3,12 @@
 Status: accepted 2026-12-30. Every decision is the maintainer's, made in
 the core-API discussion of 2026-12-29 and 2026-12-30. Migration steps 1
 and 3 are done; step 2's checks are `tests/release_contract.rs`, against
-`tests/release-baseline.json`, run with every test, and how release
-versions are set is open; see Migration. It supersedes ADR 0017's step 6 ("State
+`tests/release-baseline.json`, run with every test. Step 4, the core
+taking its version from the DoenetML release (decided 2026-12-31), is done;
+see Migration. It supersedes ADR 0017's step 6 ("State
 never crosses core releases") and corrects ADR 0017's statement that an
 answer's credit is derived. It leaves the rest of ADR 0017 as it is:
-what a *document edit* may change, starting values included, is not
+what a _document edit_ may change, starting values included, is not
 decided here. An edit may be allowed to disturb a student's work more
 than a patch, and is to be settled on its own. Snapshots are named in
 ADR 0120's amendment A18.
@@ -35,7 +36,7 @@ document. This ADR settles what a patch may change and what it must
 keep, so that difference is acceptable.
 
 What a snapshot is: a bag of state keys and values. `save_state`
-(`document/state.rs`) writes every essential cell a student *touched*,
+(`document/state.rs`) writes every essential cell a student _touched_,
 whether or not it equals its default, under its stable key (ADR 0017,
 steps 1 and 2): `[scopePath, element, prop, kind, value]`. It also
 writes the copies a student made (ADR 0056) and what a student changed
@@ -139,8 +140,33 @@ An attempt is pinned to its minor release, not its build. A patch
 reaches it at its next load. A new minor release still reaches a student
 only through a new attempt, as ADR 0017's step 6 said of every release.
 
+A snapshot that passes this check and still fails to restore, which breaks
+the contract, must not cost the student their work (decided by the
+maintainer, 2026-12-31). The document loads fresh, the worker reports
+nothing for that load, and the viewer says so and holds its saves until
+the student chooses to replace the saved work, as it does for a refused
+release. The snapshot then still restores once a patch fixes the failure.
+
+**The browser keeps no copy of its own** (decided by the maintainer,
+2026-12-31). The `allowLocalState` flag, which kept a document's state in
+IndexedDB too, is removed from every viewer. A load restored that copy
+before the host's, whichever was newer. So work saved on another device
+could be replaced by older work, and after a hold a reload saved over the
+work the hold was keeping, without the student choosing to. Saved state is
+now what the host gives back, by `initialState` or `SPLICE.getState`. A
+host that still passes the flag is not told; the flag does nothing. It can
+be added back if a need for it appears.
+
 A change that cannot meet steps 1 and 2 is not a patch. It goes in a
 minor release.
+
+**There is one version, DoenetML's** (decided by the maintainer,
+2026-12-31). The version a snapshot records and the check compares is that
+of the DoenetML release, the one its npm packages share, not a version of
+the core's or of the snapshot's own. One versioning system says what is
+backwards incompatible: a change that breaks DoenetML and a change that
+breaks stored state are each treated as breaking both, and either one makes
+a new minor release.
 
 ### 5. The contract is checked
 
@@ -160,6 +186,10 @@ Both run before a patch is released, against the patch it follows.
 
 ## Considered options
 
+- **A compatibility number of the snapshot's own**, raised only when old
+  snapshots cannot be restored, so an attempt could go on into a minor
+  release that changed nothing stored. Rejected: it is a second system
+  for what is backwards incompatible, beside the release's version.
 - **State never crosses releases** (ADR 0017's step 6). Simplest, and
   exact. Rejected: patches are silent and frequent, so it would keep bug
   fixes from every attempt in progress, and the platform would run every
@@ -188,10 +218,9 @@ Both run before a patch is released, against the patch it follows.
 - A patch has a contract a reviewer can check: no state key removed or
   renamed, no stored value made unreadable or stuck. A fix that cannot
   meet it waits for a minor release.
-- Releases need deliberate versions. Today the crate stays at `0.1.0` and
-  the build id is what distinguishes releases. The compatibility check
-  reads the version, so releases are cut with a version that says
-  whether they are patches.
+- The release's version says whether it is a patch, for DoenetML and for
+  stored state alike. A new minor release refuses every snapshot of the one
+  before, also when nothing stored changed.
 - ADR 0120's promise that "the same core release, the same load input and
   the same calls give the same results" holds per build. Replaying a
   recorded history under a later patch can differ, as any fix does. A
@@ -226,3 +255,8 @@ None.
    credit. `api.md`'s Snapshots section, and the `save_state` comment in
    `cells-wasm/src/lib.rs` (which still says "differs from its default"),
    are updated.
+4. **The version.** The release id's version (`build.rs`) is the DoenetML
+   release's, from its npm packages, in place of the crate's `0.1.0`; the
+   source revision stays after it. Done. The baseline is recorded once each
+   release is out (`docs/RELEASING.md`); until a new minor release is, there
+   is none for it to follow, and the check passes.

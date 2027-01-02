@@ -25,6 +25,18 @@ export function App() {
 }
 ```
 
+In a Vite app, the development server also needs these lines in
+`vite.config.js`, or no document starts there. `vite build` works without them.
+
+```js
+export default {
+    optimizeDeps: {
+        exclude: ["math-expressions"],
+        include: ["math-expressions > mathjs"],
+    },
+};
+```
+
 Documents run in a web worker, with a WebAssembly file beside it. The entries
 differ in where the two come from:
 

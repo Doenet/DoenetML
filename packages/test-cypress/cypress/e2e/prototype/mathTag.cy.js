@@ -34,7 +34,7 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
     <p><mathInput name="mi5" bindValueTo="$m5" /></p>
     `;
 
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
 
         cy.window().then(async (win) => {
             win.postMessage(
@@ -297,7 +297,7 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "a math's value copied into a graph ($m1.value) isn't drawn there, so its anchor reads as empty (CORE-REQUESTS row 68)",
+        "a drag moves a math's value drawn in a graph ($m1.value), but its anchor read through a collect of the graph stays (0,0)",
         "math copied by plain macro, but not value, reflects style and anchor position",
         () => {
             cy.window().then(async (win) => {

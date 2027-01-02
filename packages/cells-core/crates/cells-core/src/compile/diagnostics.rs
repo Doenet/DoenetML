@@ -330,23 +330,34 @@ pub(in crate::compile) fn credit_out_of_range(
     if (0.0..=1.0).contains(&x) || x.is_nan() {
         return;
     }
-    let tag = d.str(node).to_string();
+    let mut error = credit_not_in_range(node, d.str(node).to_string(), value, x);
+    error.kind = Kind::Error;
+    ar.report(error);
+}
+
+/// The warning at the `credit` of `at`, a `<tag>`, whose `value` is `x`,
+/// below 0 or above 1.
+pub(in crate::compile) fn credit_not_in_range(
+    at: NodeId,
+    tag: String,
+    value: String,
+    x: f64,
+) -> Diagnostic {
     let counts = if x > 1.0 { "1" } else { "0" };
-    let mut error = Diagnostic::warning(
+    let mut warning = Diagnostic::warning(
         CREDIT_OUT_OF_RANGE,
-        Some(node),
+        Some(at),
         format!(
             "The `credit` `{value}` is not from 0 to 1, so this `<{tag}>` gives credit {counts}. Write a number from 0 to 1."
         ),
     );
-    error.kind = Kind::Error;
-    error.attribute = Some("credit".to_string());
-    error.args = texts(vec![
+    warning.attribute = Some("credit".to_string());
+    warning.args = texts(vec![
         ("value", value),
         ("componentType", tag),
         ("credit", counts.to_string()),
     ]);
-    ar.report(error);
+    warning
 }
 
 /// The warning at the `credit` of `at`, a `<tag>`, whose `value` is no number.
@@ -846,6 +857,10 @@ impl Error {
             | Error::SelectVariantNotPossible(variant) => {
                 Vec::from([("variantName", variant.clone())])
             }
+            Error::PartOfAChoice { tag, parent } => Vec::from([
+                ("componentType", tag.clone()),
+                ("parentType", parent.to_string()),
+            ]),
             // The cells core suggests no other spelling of a name.
             Error::UnknownName(name) => Vec::from([
                 ("reference", format!("${name}")),
@@ -913,6 +928,11 @@ impl Error {
             Error::IndexPastEnd(written) => Vec::from([
                 ("reference", format!("${written}")),
                 ("holds", "unknown".to_string()),
+            ]),
+            Error::NoCoordinate { written, dims } => Vec::from([
+                ("reference", format!("${written}")),
+                ("holds", "some".to_string()),
+                ("count", dims.to_string()),
             ]),
             Error::NoEntry {
                 display,
@@ -1029,6 +1049,19 @@ impl Error {
                 ("copied", "no".to_string()),
                 ("reason", "other".to_string()),
             ]),
+            Error::PastedInputNotShown {
+                input,
+                tag,
+                copy_tag,
+                attribute,
+            } => Vec::from([
+                ("input", input.clone()),
+                ("tag", tag.clone()),
+                ("copied", "yes".to_string()),
+                ("copyTag", copy_tag.clone()),
+                ("copyAttribute", (*attribute).to_string()),
+                ("reason", pasted_reason(tag).to_string()),
+            ]),
             Error::UnsupportedTag(tag) => Vec::from([
                 ("componentType", tag.clone()),
                 ("hasSuggestion", "false".to_string()),
@@ -1060,12 +1093,25 @@ impl Error {
                 ("targetTag", target_tag.clone()),
                 ("type", ty.clone()),
             ]),
-            Error::ChoiceNotAnalysable { tag, attr, part } => Vec::from([
-                ("through", "other".to_string()),
-                ("attribute", attr.clone()),
-                ("componentType", tag.clone()),
-                ("part", part.clone()),
-            ]),
+            Error::ChoiceNotAnalysable {
+                tag,
+                attr,
+                part,
+                within,
+            } => {
+                let through = within.as_ref().map_or("other", |_| "component");
+                let mut args = Vec::from([
+                    ("through", through.to_string()),
+                    ("attribute", attr.clone()),
+                    ("componentType", tag.clone()),
+                    ("part", part.clone()),
+                ]);
+                if let Some((reference, tag)) = within.as_deref() {
+                    args.push(("reference", reference.clone()));
+                    args.push(("throughType", tag.clone()));
+                }
+                args
+            }
             // The referent as a reference names it (#4730).
             Error::ExtendModuleAttribute { referent, attr } => Vec::from([
                 ("source", shown_label(referent)),
@@ -1309,6 +1355,7 @@ impl Error {
             ExtendsSeveral { .. } => "doenet-e0064",
             // The principles' code (`type-change-input-from-value`).
             InputFromValue { .. } => "doenet-e0062",
+            PartOfAChoice { .. } => "doenet-e0061",
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",
@@ -1337,7 +1384,7 @@ impl Error {
             IndexIntoSeveral { .. } => "doenet-w0188",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
-            NoEntry { .. } | IndexPastEnd(_) => "cells-no-entry",
+            NoEntry { .. } | IndexPastEnd(_) | NoCoordinate { .. } => "cells-no-entry",
             AmbiguousIteration(..) => "cells-ambiguous-iteration",
             // collect-invalid-component-type
             BadCollectType(_) => "doenet-w0073",
@@ -1348,7 +1395,8 @@ impl Error {
             | UnsupportedFor { .. }
             | NoGridYet(_)
             | BranchListsDiffer { .. }
-            | MoreItems(_) => "cells-unsupported",
+            | MoreItems(_)
+            | NeverGiven(_) => "cells-unsupported",
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children
@@ -1368,7 +1416,7 @@ impl Error {
             MathCommas(_) => "doenet-e0098",
             ListOfLists | CaseOfSeveral | IterationOfSeveral | RepeatOfLists(_)
             | CollectOfLists(..) | SelectOfLists(_) => "cells-list-of-lists",
-            InputNotShown { .. } => "doenet-e0100",
+            InputNotShown { .. } | PastedInputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
             ActionNeverActs { .. } | ActionCannotAct { .. } => "cells-action-never-acts",
@@ -1508,6 +1556,15 @@ pub(crate) fn list_mix_args(
         ("suggestType", "other".to_string()),
         ("wrap", "other".to_string()),
     ]
+}
+
+/// Why a tag shows no input (`$reason` of `input-written-where-not-shown`).
+fn pasted_reason(tag: &str) -> &'static str {
+    match tag {
+        "label" | "title" | "shortDescription" => "names",
+        "ref" => "link",
+        _ => "notShown",
+    }
 }
 
 #[cfg(test)]

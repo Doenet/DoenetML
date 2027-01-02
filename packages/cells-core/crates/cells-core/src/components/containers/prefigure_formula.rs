@@ -68,14 +68,6 @@ const INVERSES: &[(&str, &str)] = &[
     ("coth", "arccoth"),
 ];
 
-/// Names Python rejects as identifiers.
-const KEYWORDS: &[&str] = &[
-    "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
-    "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import",
-    "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while",
-    "with", "yield",
-];
-
 /// What in `text`, a formula written as text, PreFigure can't evaluate,
 /// named as the JavaScript converter names it; None when it can, or when
 /// the text doesn't parse (an error of its own). `allowed`, when given,
@@ -94,6 +86,34 @@ pub(crate) fn unsupported_feature(
             t[1..].iter().try_for_each(|x| check(x, allowed)).err()
         }
         _ => check(&ast, allowed).err(),
+    }
+}
+
+/// Whether the formula `text` has no value for a symbol in it that is none
+/// of `allowed` and no constant (#5700): no graph draws it, so there is
+/// nothing PreFigure can't do to warn of. The name of an applied function
+/// is not such a symbol, nor is `i`, as `hasUnknownSymbol` has it in the
+/// JavaScript converter.
+pub(crate) fn has_no_value(text: &str, allowed: &[String]) -> bool {
+    crate::compile::ir::lower::engine_parse(text)
+        .is_ok_and(|e| unknown_symbol(&math_expressions::expr::serde::to_js(&e), allowed))
+}
+
+fn unknown_symbol(ast: &Value, allowed: &[String]) -> bool {
+    if let Some(name) = symbol_name(ast) {
+        return !matches!(name.as_str(), "pi" | "e" | "i") && !allowed.contains(&name);
+    }
+    let Value::Array(a) = ast else {
+        return false;
+    };
+    let any = |of: &[Value]| of.iter().any(|x| unknown_symbol(x, allowed));
+    match &a[..] {
+        // `sin^2(x)` and `log_b(x)` have an operand beside the name.
+        [head, f, args @ ..] if head == "apply" => {
+            any(args) || matches!(f, Value::Array(f) if f.len() > 2 && any(&f[2..]))
+        }
+        [_, operands @ ..] => any(operands),
+        [] => false,
     }
 }
 
@@ -145,7 +165,7 @@ fn check(ast: &Value, allowed: Option<&[String]>) -> Check {
         if name == "pi" || name == "e" {
             return Ok(());
         }
-        if KEYWORDS.contains(&name.as_str()) || allowed.is_some_and(|a| !a.contains(&name)) {
+        if allowed.is_some_and(|a| !a.contains(&name)) {
             return Err(name);
         }
         return Ok(());
@@ -230,7 +250,19 @@ fn apply(f: &Value, arg: &Value, allowed: Option<&[String]>) -> Check {
 
 #[cfg(test)]
 mod tests {
-    use super::unsupported_feature;
+    use super::{has_no_value, unsupported_feature};
+
+    #[test]
+    fn a_formula_with_another_symbol_has_no_value() {
+        let x = ["x".to_string()];
+        for text in ["k x", "sin(k)", "sin^k(x)", "sign(x) + k_1"] {
+            assert!(has_no_value(text, &x), "{text}");
+        }
+        for text in ["sign(x)", "pi x + e", "log_2(x)", "sin^2(x)"] {
+            assert!(!has_no_value(text, &x), "{text}");
+        }
+        assert!(!has_no_value("lambda^2", &["lambda".to_string()]));
+    }
 
     #[test]
     fn what_prefigure_cant_evaluate() {
