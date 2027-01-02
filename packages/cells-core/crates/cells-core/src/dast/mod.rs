@@ -40,6 +40,7 @@ mod mixed_cases;
 mod no_case;
 mod own_branch;
 mod parse_errors;
+mod point_lists;
 mod shown_points;
 
 pub use crate::limits::MAX_DAST_DEPTH;
@@ -1969,6 +1970,15 @@ impl Dast {
             self.write_children(p, held);
         }
         reference
+    }
+
+    /// Whether element `n` was written for what an attribute holds, by a name
+    /// no author can write ([`Self::write_before_in_setup`]).
+    pub(crate) fn is_written_for_attribute(&self, n: NodeId) -> bool {
+        n != NodeId::NONE
+            && self
+                .written_name(n)
+                .is_some_and(|name| name.starts_with("..="))
     }
 
     /// Writes `held` as the children of `n`.

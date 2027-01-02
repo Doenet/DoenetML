@@ -1494,6 +1494,13 @@ impl<'c> Stamp<'c> {
             }
             _ => None,
         };
+        // By an iteration's position, into a list whose length a value gives:
+        // each iteration its own, any of them.
+        let any = entries.first().is_some_and(|e| {
+            matches!(e.index.terms[..], [IndexTerm::Iter(_)])
+                && prop.is_some_and(|prop| prop.sel == PropSel::At(PropAt::List))
+                && self.live_len_of(&at).is_some()
+        });
         let (mut nodes, mut label) = self.targets_of(at, prop, label, t, None);
         let written_at = self.c.plans.refs[p.index()].node;
         if self.c.plans.past_written.contains(&written_at)
@@ -1508,7 +1515,10 @@ impl<'c> Stamp<'c> {
         };
         for (i, entry) in entries.iter().enumerate() {
             self.last_index = None;
-            (nodes, label) = self.entry_of(&nodes, entry, label, t);
+            (nodes, label) = match i == 0 && any {
+                true => self.entry_at_each(&nodes, entry, label, t),
+                false => self.entry_of(&nodes, entry, label, t),
+            };
             if i == 0
                 && let Some(live) = live
                 && let Some((index, n)) = self.last_index.take()
@@ -1762,6 +1772,40 @@ impl<'c> Stamp<'c> {
             Some(i) => (nodes[i * width..(i + 1) * width].to_vec(), label),
             None => (vec![None; width], label),
         }
+    }
+
+    /// The entry of `nodes` at each iteration's position, `entry.index`: a
+    /// choose among them by that position.
+    fn entry_at_each(
+        &mut self,
+        nodes: &[Option<GraphNode>],
+        entry: &EntryIndex,
+        label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        let width = usize::from(entry.width);
+        let &[IndexTerm::Iter(hops)] = &entry.index.terms[..] else {
+            return self.entry_of(nodes, entry, label, t);
+        };
+        if nodes.len() <= width || self.entry_watch.is_some() {
+            return self.entry_of(nodes, entry, label, t);
+        }
+        let mut of = t;
+        for _ in 0..hops {
+            of = self.g.parent[of.index()].expect("an index's hops stay in the document");
+        }
+        let position = Known::of(self.position(of) as f64);
+        let index = self.value(t, Def::Const(position));
+        self.g.scope_leaves.insert(index, ScopeLeaf::IterIndex(of));
+        let out = (0..width)
+            .map(|j| {
+                let column: Vec<GraphNode> = (nodes.iter().skip(j).step_by(width))
+                    .map(|&node| self.or_missing(node))
+                    .collect();
+                Some(self.choose_over(index, &[], &column, &label, j == 1, t))
+            })
+            .collect();
+        (out, Label::new())
     }
 
     /// Entry `entry.index` inside the value one node holds, as a build

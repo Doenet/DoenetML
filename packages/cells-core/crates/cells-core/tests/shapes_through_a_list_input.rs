@@ -84,13 +84,62 @@ fn an_entry_named_has_both_infos() {
     assert_eq!(infos(&doc), ["doenet-i0054"]);
 }
 
-/// Beside other points after them, or where a shape reads a fixed number of
-/// points, they are refused, not left out.
+/// Beside other points, and where a list of points holds them, each entry
+/// is a point all the same, in the order written (LISTS-2.1, #5262).
+#[test]
+fn points_beside_them_are_in_order() {
+    for (shape, name, points) in [
+        ("curve", "through", "throughPoints"),
+        ("polygon", "vertices", "vertices"),
+        ("polyline", "vertices", "vertices"),
+    ] {
+        for of in ["$i, (5,5)", "$k (5,5)", "$l"] {
+            let mut doc = load(&format!(
+                r#"<mathInput name="i" list prefill="(1,2),(3,4)"/>
+                <setup><list name="k" type="math">$i</list><list name="l" type="point">$i (5,5)</list></setup>
+                <graph><{shape} name="s" {name}="{of}"/></graph><p name="p">$s.{points}</p>"#
+            ))
+            .unwrap();
+            if of != "$l" {
+                assert_eq!(infos(&doc), ["cells-position-from-input"], "{shape} {of}");
+            }
+            assert_eq!(text(&doc, "p"), "(1, 2), (3, 4), (5, 5)", "{shape} {of}");
+            type_into(&mut doc, "i", "(0,1)");
+            assert_eq!(text(&doc, "p"), "(0, 1), (5, 5)", "{shape} {of}");
+        }
+    }
+}
+
+/// So are a function's extrema, a repeat's points and a collect's.
+#[test]
+fn points_a_value_counts_beside_others() {
+    let src = |of: &str| {
+        format!(
+            r#"<number name="n">2</number><function name="f">x^3-3x</function>
+            <repeatForSequence name="r" length="$n" valueName="v"><point>($v,2)</point></repeatForSequence>
+            <graph name="g"><point name="A">(1,1)</point><point>(2,3)</point></graph><collect name="c" componentType="point" from="$g"/>
+            <graph><curve name="s" through="{of}"/><polygon name="t" vertices="{of}"/></graph>
+            <p name="p">$s.throughPoints</p><p name="q">$t.vertices</p>"#
+        )
+    };
+    for (of, points) in [
+        ("$f.extrema (0,3)", "(-1, 2), (1, -2), (0, 3)"),
+        ("$f.maxima $f.minima", "(-1, 2), (1, -2)"),
+        ("$r (7,7) $r", "(1, 2), (2, 2), (7, 7), (1, 2), (2, 2)"),
+        ("$c", "(1, 1), (2, 3)"),
+    ] {
+        let doc = load(&src(of)).unwrap();
+        assert_eq!(text(&doc, "p"), points, "curve {of}");
+        assert_eq!(text(&doc, "q"), points, "polygon {of}");
+    }
+}
+
+/// Where a shape reads a fixed number of points, they are refused, not left
+/// out.
 #[test]
 fn they_are_never_left_out_silently() {
     for shape in [
         r#"<line through="$k (5,5)"/>"#,
-        r#"<polygon vertices="$k (5,5)"/>"#,
         r#"<rectangle vertices="$k"/>"#,
         r#"<angle through="$k"/>"#,
     ] {

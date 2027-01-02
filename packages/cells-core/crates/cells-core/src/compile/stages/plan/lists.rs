@@ -4664,6 +4664,24 @@ impl<'a> Planning<'a> {
                 {
                     out.push(GivenPoint::Ref(q));
                 }
+                // As many points as only the run knows, held as one math or
+                // gathered: a list of a live length in the next compile.
+                ListPiece::Reference(p) | ListPiece::Element(p)
+                    if self.rd.own_row(t, e).component_type == Role::PointValues.ty()
+                        && self.rd.own_row(t, e).node != NodeId::NONE
+                        && (self.rd.names_points_as_math(&self.ar, t, p) || {
+                            let reader = self.rd.own_row(t, e).node;
+                            matches!(
+                                self.rd.collect_points(&mut self.ar, t, p, reader),
+                                CollectPoints::Live
+                            )
+                        }) =>
+                {
+                    return Err(Error::NeedLiveLists {
+                        cap: vec![self.rd.own_row(t, e).node],
+                        otherwise: Box::new(crate::compile::read::live_points()),
+                    });
+                }
                 ListPiece::Reference(p) | ListPiece::Element(p) => match self.splice(t, e, p) {
                     // An entry past a list's end: a missing point (ADR 0046).
                     Splice::Nothing => out.push(GivenPoint::Ref(p)),

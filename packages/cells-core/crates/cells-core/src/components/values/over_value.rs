@@ -351,7 +351,8 @@ fn plan_over(
             ));
         }
         // One of them a list as long as a value makes it, a sequence of a
-        // live `length` (#5126): the list they join to.
+        // live `length` (#5126) or a list input's points: the list they
+        // join to.
         (_, pieces)
             if pieces.iter().any(|piece| {
                 matches!(piece, ListPiece::Reference(p) | ListPiece::Element(p)
@@ -504,8 +505,12 @@ fn plan_over(
     ))
 }
 
-/// Whether `p` names whole a `<sequence>` as long as a value makes it.
+/// Whether `p` names whole a list as long as a value makes it: a
+/// `<sequence>`, or one of points held as one math (a list input's).
 fn live_sequence(ctx: &PlanCtx<'_, '_>, p: RefId) -> bool {
+    if ctx.names_points_as_math(p) {
+        return true;
+    }
     ctx.ref_prop_name(p).is_none()
         && (ctx.ref_elem_type(p))
             .is_some_and(|ty| ty.tag() == "sequence" && ty.def().static_count.is_none())

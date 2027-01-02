@@ -1547,6 +1547,13 @@ impl ComponentType {
                 if x.lists_points() && !self.is_over_value())
     }
 
+    /// Whether the type is a list of points over a value, one math that
+    /// holds them.
+    pub(crate) fn is_over_a_value_of_points(self) -> bool {
+        self.is_over_value()
+            && matches!(self.type_decl(), TypeDecl::Presents(x) if x.lists_points())
+    }
+
     /// The attribute that gives the type's list its points, and the most
     /// the list keeps, when they are as many as an element was given
     /// ([`ListPoints::Given`]): a circle's `through`, at most three.

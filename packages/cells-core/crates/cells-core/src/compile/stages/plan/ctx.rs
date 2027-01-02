@@ -8692,26 +8692,7 @@ impl<'a> PlanCtx<'_, 'a> {
         } else {
             p
         };
-        let live = if let Some(repeated) = self.repeated_points(p, cap) {
-            Some(repeated)
-        } else if self.names_live_points(p) {
-            self.capped_items(p, cap)
-        } else if self.p.ar.refs[p.index()].prop.is_none() && self.names_points_as_math(p) {
-            let items = (self.p.rd).list_input_entries(&mut self.p.ar, self.t, p, cap);
-            Some((LiveCount::of(self.with_prop(p, "numItems")?), items))
-        } else {
-            // A collect's, where its source doesn't count them (#3847).
-            let reader = self.node();
-            match (self.p.rd).collect_points(&mut self.p.ar, self.t, p, reader) {
-                crate::compile::read::CollectPoints::Live => {
-                    let count = self.items_count(p);
-                    let items = (1..=cap).map(|k| self.item_ref(p, k)).collect();
-                    count.map(LiveCount::of).zip(items)
-                }
-                _ => None,
-            }
-        };
-        if let Some((count, items)) = live {
+        if let Some((count, items)) = self.live_points(p, cap) {
             let points = items.into_iter().map(GivenPoint::Ref).collect();
             return Ok(Some((Some(count), points)));
         }
@@ -8720,6 +8701,45 @@ impl<'a> PlanCtx<'_, 'a> {
             [GivenPoint::Ref(q)] if q == p => None,
             _ => Some((None, points)),
         })
+    }
+
+    /// The first `cap` of the points `p` names whole, where only the run
+    /// knows how many there are, and their count: a repeat's, a list's of a
+    /// live length, a list input's, a function's `extrema`, a collect's.
+    /// None for anything else.
+    pub(crate) fn live_points(&mut self, p: RefId, cap: usize) -> Option<(LiveCount, Vec<RefId>)> {
+        if let Some(repeated) = self.repeated_points(p, cap) {
+            return Some(repeated);
+        }
+        if self.names_live_points(p) {
+            return self.capped_items(p, cap);
+        }
+        if self.names_points_as_math(p) {
+            let r = &self.p.ar.refs[p.index()];
+            let Some(rp) = r.prop else {
+                let items = (self.p.rd).list_input_entries(&mut self.p.ar, self.t, p, cap);
+                return Some((LiveCount::of(self.ref_prop(p, "numItems")?), items));
+            };
+            let mut count = r.clone();
+            count.prop = Some(RefProp::named(
+                rp.of,
+                crate::components::derived::maths_count(&rp)?,
+            )?);
+            let count = self.p.ar.push_ref(count);
+            return Some((LiveCount::of(count), self.entries_in_handle(p, cap)));
+        }
+        // A collect's, where its source doesn't count them (#3847).
+        let reader = self.node();
+        match (self.p.rd).collect_points(&mut self.p.ar, self.t, p, reader) {
+            crate::compile::read::CollectPoints::Live => {
+                let count = self.items_count(p)?;
+                let items = (1..=cap)
+                    .map(|k| self.item_ref(p, k))
+                    .collect::<Option<_>>()?;
+                Some((LiveCount::of(count), items))
+            }
+            _ => None,
+        }
     }
 
     /// Whether `p` names whole one math that is a list of points

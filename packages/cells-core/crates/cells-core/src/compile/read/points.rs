@@ -192,11 +192,11 @@ impl<'a> SourceReader<'a> {
                     i += 1;
                     // The entries of a list input, or of a list holding one
                     // (#5779): as many as are read, where nothing follows.
+                    if live && i == toks.len() && self.names_points_as_math(ar, t, p) {
+                        out.push(GivenPoint::Ref(p));
+                        continue;
+                    }
                     if self.names_points_as_math(ar, t, p) && ar.refs[p.index()].prop.is_none() {
-                        if live && i == toks.len() {
-                            out.push(GivenPoint::Ref(p));
-                            continue;
-                        }
                         let n = first
                             .filter(|_| i == toks.len())
                             .ok_or_else(points_in_a_math)?;
@@ -1818,8 +1818,8 @@ impl<'a> SourceReader<'a> {
     /// How many points element `e` of template `t` holds, a shape's or a
     /// list of points', as many as the source counts: those written in it,
     /// each reference to a list of them its own, and an extend's its
-    /// referent's. None where the source doesn't count them (a repeat's, a
-    /// collect's among them). Every reference it reads is planned, else
+    /// referent's. None where the source doesn't count them (a repeat's
+    /// among them). Every reference it reads is planned, else
     /// the one that is not is the error.
     fn points_held(
         &self,
@@ -1917,8 +1917,11 @@ impl<'a> SourceReader<'a> {
         if is_list_of_maths(ty) {
             return self.points_held(ar, t, x, depth);
         }
-        // A repeat's, a collect's or a choice's are not counted here, nor a
-        // group's.
+        // A collect's, where its source counts them.
+        if let Body::Collect { .. } = el.body {
+            return Ok(self.settled.gathered.get(&(t, x)).copied());
+        }
+        // A repeat's or a choice's are not counted here, nor a group's.
         let one = matches!(el.body, Body::Plain) && ty.structure_kind().is_none();
         Ok(one.then_some(1))
     }
@@ -2033,7 +2036,8 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether reference `p` of template `t` names whole one math that is a
-    /// list of points: a function's `maxima`, or a list input.
+    /// list of points: a function's `maxima`, a list input, or a list of
+    /// points over a value.
     pub(in crate::compile) fn names_points_as_math(
         &self,
         ar: &Arenas,
@@ -2047,6 +2051,7 @@ impl<'a> SourceReader<'a> {
                     self.input_holds_a_list(ar, rt, x) == Some(true)
                         || self.list_of_a_list_input(ar, rt, x)
                         || self.list_of_pairs_written_whole(rt, x)
+                        || self.elem(rt, x).component_type.is_over_a_value_of_points()
                 }),
             }
     }

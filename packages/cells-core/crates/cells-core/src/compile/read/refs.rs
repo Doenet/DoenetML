@@ -4419,8 +4419,10 @@ impl<'a> SourceReader<'a> {
                     let of_values = crate::components::values::over_value::is_over_value_of_values(
                         el.component_type,
                     );
+                    // One written for an attribute is what the attribute holds.
                     if values_only
                         && !of_values
+                        && !d.is_written_for_attribute(el.node)
                         && self
                             .count_attrs(el.component_type)
                             .is_some_and(|c| !c.is_empty())

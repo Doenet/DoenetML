@@ -191,6 +191,15 @@ const STRUCTURE_VALUES: &[(&str, &str)] = &[
 /// a list type.
 const CONSTRUCTS: &[(&str, &str)] = &[
     (
+        "points beside a list of them a value counts",
+        r#"<numberInput name="n" value="2"/><mathInput name="i" list prefill="(1,2),(3,4)"/><function name="f">x^3-$n x</function>
+        <repeatForSequence name="r" length="$n" valueName="v"><point name="Q">($v,2)</point></repeatForSequence>
+        <setup><list name="l" type="point">$i (5,5) $f.extrema</list></setup>
+        <graph name="g"><point name="A">(1,1)</point><point name="B">($n,3)</point></graph><collect name="c" componentType="point" from="$g"/>
+        <graph><polygon vertices="$i (5,5)"/><polyline vertices="$l (8,8)"/><polygon vertices="$r (5,5) $r"/></graph>
+        <graph><curve through="$f.maxima $f.minima"/><curve through="$r (7,7)"/><curve through="$l"/><curve through="$c"/></graph>"#,
+    ),
+    (
         "held by a value where it is placed",
         r#"<numberInput name="n" value="2"/><booleanInput name="b"/>
         <graph name="g"><point name="A">($n,1)</point><repeatForSequence name="r" length="$n" indexName="i"><point name="Q">($i,2)</point></repeatForSequence></graph>
