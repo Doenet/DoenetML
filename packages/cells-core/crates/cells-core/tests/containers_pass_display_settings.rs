@@ -5,7 +5,7 @@
 mod common;
 
 use cells_core::testing::test_utils::load;
-use common::text;
+use common::{text, type_into};
 
 /// The text of `<div name="d">` around `source`, which has no diagnostic.
 fn shown(source: &str) -> String {
@@ -130,14 +130,115 @@ fn a_reference_takes_its_own_containers_not_its_sources() {
     );
 }
 
-/// One a value that can change gives is refused in words, never left out in
-/// silence.
+/// What is in a container follows a setting a value gives it, where it is
+/// read and in a text; a copy of the container too.
 #[test]
-fn one_a_value_gives_is_refused() {
-    let doc = load(
-        r#"<mathInput name="k" prefill="4"/><p name="p" displayDigits="$k"><number>3.14159</number></p>"#,
+fn what_a_value_gives_is_followed() {
+    for body in [
+        r#"<number>1.23456789</number>"#,
+        r#"<math>1.23456789</math>"#,
+        r#"<setup><number name="a">1.23456789</number></setup>$a"#,
+        r#"<number name="a">1.23456789</number><setup><text name="t">$a</text></setup>"#,
+        r#"<text><number>1.23456789</number></text>"#,
+        r#"<setup><math name="a">1.23456789</math></setup><text>$a</text>"#,
+        r#"<setup><number name="a">1.23456789</number></setup>$a.text"#,
+        r#"<setup><math name="a">1.23456789</math></setup>$a.latex"#,
+        r#"<list>1.23456789</list>"#,
+        r#"<text><list>1.23456789</list></text>"#,
+        r#"<repeat for="1.23456789" valueName="v">$v</repeat>"#,
+        r#"<repeat for="1.23456789" valueName="v"><text>$v</text></repeat>"#,
+        r#"<sum>1 0.23456789</sum>"#,
+    ] {
+        for container in ["div", "span", "group"] {
+            let source = format!(
+                r#"<mathInput name="k" prefill="5"/><{container} name="c" displayDigits="$k">{body}</{container}><{container} name="d" copy="$c"/>"#
+            );
+            let mut doc = load(&source).unwrap();
+            let refused: Vec<_> = (doc.diagnostics().iter())
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .map(|d| &d.message)
+                .collect();
+            assert!(refused.is_empty(), "{source}: {refused:?}");
+            for (typed, shown) in [("5", "1.2346"), ("2", "1.2"), ("", "1.23"), ("3", "1.23")] {
+                type_into(&mut doc, "k", typed);
+                for name in ["c", "d"] {
+                    assert_eq!(text(&doc, name), shown, "{source} {name} {typed}");
+                }
+            }
+        }
+    }
+}
+
+/// While a container's own is no value it is as if not written: what is
+/// around it says.
+#[test]
+fn a_blank_one_leaves_it_to_the_container_around_it() {
+    let mut doc = load(
+        r#"<mathInput name="k" prefill="2"/><div displayDigits="5"><div name="d" displayDigits="$k"><number name="n">1.23456789</number> <text>$n</text></div></div>"#,
     )
     .unwrap();
-    let refused = (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported-attribute");
-    assert!(refused, "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "d"), "1.2 1.2");
+    type_into(&mut doc, "k", "");
+    assert_eq!(text(&doc, "d"), "1.2346 1.2346");
+}
+
+/// Each other setting, and one that is true or false.
+#[test]
+fn each_setting_may_be_given() {
+    for (setting, v, other, a, b) in [
+        (r#"displayDecimals="$k""#, "1", "3", "1.2 0", "1.235 0"),
+        (
+            r#"displaySmallAsZero="$k""#,
+            "2",
+            "0",
+            "0 0",
+            "1.23 1 * 10^(-20)",
+        ),
+        (
+            r#"displayDigits="3" padZeros="$k=1""#,
+            "1",
+            "2",
+            "1.23 0.00",
+            "1.23 0",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="k" prefill="{v}"/><div name="d" {setting}><number>1.23456789</number> <number>0.00000000000000000001</number></div>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "d"), a, "{setting}");
+        type_into(&mut doc, "k", other);
+        assert_eq!(text(&doc, "d"), b, "{setting}");
+    }
+}
+
+/// The echo that holds it is no property: the current core has none.
+#[test]
+fn it_is_read_by_no_reference() {
+    let doc = load(r#"<math name="k">4</math><div name="d" displayDigits="$k">a</div><p name="p">$d.displayDigits</p>"#).unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0106"));
+}
+
+/// A graph's too, whose own echo of them a reference reads.
+#[test]
+fn a_graphs_are_those_of_what_is_in_it() {
+    for (body, name) in [
+        (r#"<point name="P">(1.23456789,2)</point>"#, "P"),
+        (r#"<text name="P"><number>1.23456789</number></text>"#, "P"),
+        (
+            r#"<point name="P">(1.23456789,2)<label name="L">$P</label></point>"#,
+            "L",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="k" prefill="5"/><graph displayDigits="$k">{body}</graph>"#
+        ))
+        .unwrap();
+        for (typed, shown) in [("5", "1.2346"), ("2", "1.2"), ("", "1.23")] {
+            type_into(&mut doc, "k", typed);
+            let got = text(&doc, name);
+            let got = got.trim_start_matches('(').split(',').next().unwrap();
+            assert_eq!(got.trim_end_matches(')'), shown, "{body} {typed}");
+        }
+    }
 }

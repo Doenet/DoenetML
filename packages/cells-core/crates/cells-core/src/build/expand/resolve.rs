@@ -1407,10 +1407,15 @@ impl<'c> Builder<'c> {
             {
                 let ty = self.components.component_type[c.index()];
                 let read = inputs.clone();
-                for (k, v, other) in
+                for (k, setting, other) in
                     crate::components::derived::filled_by_container(op, ty, &around)
                 {
-                    let mut fill = self.const_slot(v);
+                    let mut fill = self.const_slot(around.fixed[setting]);
+                    for x in around.live(setting) {
+                        if let Some(held) = self.container_echo(x, setting, plan, scope)? {
+                            fill = self.op_slot(OpSpec::NanTo, &[held, fill], scope);
+                        }
+                    }
                     if let Some(other) = other {
                         let [zero, one] = [0.0, 1.0].map(|v| self.const_slot(v));
                         let given = self.op_slot(OpSpec::Mul, &[read[other], zero], scope);
@@ -1494,12 +1499,28 @@ impl<'c> Builder<'c> {
     }
 
     /// The display settings the containers around `c` write.
-    fn settings_around(&self, c: CompIdx) -> Option<crate::document::Settings> {
+    fn settings_around(&self, c: CompIdx) -> Option<crate::document::Around<CompIdx>> {
         let up =
             |c: CompIdx| Some(self.components.parent[c.index()]).filter(|p| *p != CompIdx::NONE);
         let around = std::iter::successors(up(c), |&k| up(k));
         (self.compiled.plans.container_settings)
-            .of(around.map(|k| self.components.dast_node[k.index()]))
+            .of(around.map(|k| (k, self.components.dast_node[k.index()])))
+    }
+
+    /// The echo of container `x`, its own or its referent's, that holds
+    /// display setting `k`.
+    fn container_echo(
+        &mut self,
+        x: CompIdx,
+        k: usize,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<Option<SlotId>> {
+        let ty = self.components.component_type[x.index()];
+        match crate::components::derived::setting_echo(ty, k) {
+            Some(op) => self.echo_slot(Resolved::Comp(x), op, plan, scope, 0),
+            None => Ok(None),
+        }
     }
 
     /// The piece `plan`'s one index takes of the text `slot` holds, derived

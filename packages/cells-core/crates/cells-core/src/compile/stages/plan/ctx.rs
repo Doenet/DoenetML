@@ -5225,7 +5225,10 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn shown_by(
         &mut self,
         p: RefId,
-    ) -> (Option<super::ShownBy>, Option<crate::document::Settings>) {
+    ) -> (
+        Option<super::ShownBy>,
+        Option<crate::document::Around<RefId>>,
+    ) {
         let by = self.p.shown_by(self.t, p);
         (by, self.p.settings_around_named(self.t, p))
     }

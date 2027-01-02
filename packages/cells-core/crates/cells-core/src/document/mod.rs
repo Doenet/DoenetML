@@ -25,7 +25,7 @@ mod clock;
 mod copies;
 mod counters;
 mod display;
-pub(crate) use display::{ContainerSettings, SETTINGS as DISPLAY_SETTINGS, Settings};
+pub(crate) use display::{Around, ContainerSettings, SETTINGS as DISPLAY_SETTINGS, Settings};
 mod error_boxes;
 mod functions;
 mod interactive;

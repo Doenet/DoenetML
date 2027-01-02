@@ -3908,13 +3908,13 @@ impl<'a> Planning<'a> {
         &mut self,
         t: TemplateId,
         p: RefId,
-    ) -> Option<crate::document::Settings> {
+    ) -> Option<crate::document::Around<RefId>> {
         let mut owner = self.ar.refs[p.index()].clone();
         owner.prop = None;
         owner.entries.clear();
         let owner = self.ar.push_ref(owner);
         let (rt, x) = self.rd.read_target(&self.ar, t, owner)?;
-        self.settings_around(rt, x)
+        self.settings_around(t, rt, x)
     }
 
     /// The display settings the component `p` names, of type `ty`, holds.

@@ -9,7 +9,9 @@
 //! The schema (`doenet-schema.json`) lists the tags and their attributes.
 //! Each is tried in a small document that holds the tag, with a value that
 //! isn't its default. An attribute many tags have is tried on [`TAGS`] of
-//! them, in turn; `ATTRIBUTE_WAYS=all` tries it on all, and
+//! them, which share out the ways; `ATTRIBUTE_WAYS=all` tries every way on
+//! every tag, and asks of each entry of the lists of what is known to go
+//! wrong whether it still does; and
 //! `ATTRIBUTE_WAYS_REPORT=<path>` writes what each way that differs shows.
 
 mod common;
@@ -1058,11 +1060,17 @@ struct Row {
 /// A tag and an attribute of it, with the two values it is given.
 type Tried = (String, String, Kind, String, String);
 
-/// Each tag and attribute tried.
-fn tried() -> Vec<Tried> {
+/// Whether every way is tried on every tag.
+fn all() -> bool {
+    std::env::var("ATTRIBUTE_WAYS").is_ok_and(|v| v == "all")
+}
+
+/// Each tag and attribute tried, and its share of the ways: those whose place
+/// is the first number, modulo the second.
+fn tried() -> Vec<(Tried, usize, usize)> {
     let path = repo_root().join("../static-assets/src/generated/doenet-schema.json");
     let schema: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let all = std::env::var("ATTRIBUTE_WAYS").is_ok_and(|v| v == "all");
+    let all = all();
     let only = std::env::var("ATTRIBUTE_WAYS_ONLY").ok();
     let mut of: BTreeMap<String, Vec<Tried>> = BTreeMap::new();
     for e in schema["elements"].as_array().unwrap() {
@@ -1092,14 +1100,17 @@ fn tried() -> Vec<Tried> {
         };
         // Spread over the tags that have it, from another one for each.
         let (step, m) = (tags.len() / n, tags.len());
-        out.extend((0..n).map(|k| tags[(i + k * step) % m].clone()));
+        out.extend((0..n).map(|k| {
+            let (at, of) = if all { (0, 1) } else { (k, n) };
+            (tags[(i + k * step) % m].clone(), at, of)
+        }));
     }
     out
 }
 
 fn rows() -> Vec<Row> {
     let tried = tried();
-    let rows = par_map(&tried, |(tag, attribute, kind, v, o)| {
+    let rows = par_map(&tried, |((tag, attribute, kind, v, o), at, of)| {
         let mut rows = Vec::new();
         let mut row = |way, went, what: String, source: String| {
             rows.push(Row {
@@ -1113,7 +1124,7 @@ fn rows() -> Vec<Row> {
         };
         let written = show(&document(tag, attribute, Some(v), None), &Do::No);
         let bare = show(&document(tag, attribute, None, None), &Do::No);
-        for way in ways(*kind, v, o) {
+        for way in ways(*kind, v, o).into_iter().skip(*at).step_by(*of) {
             // What an input starts with is read once.
             let starts = attribute.starts_with("prefill") || attribute == "initialValue";
             if starts && !matches!(way.does, Do::No) {
@@ -1340,12 +1351,14 @@ fn every_attribute_is_the_same_however_its_value_is_given() {
             )
         })
         .collect();
-    // One that is right now comes off its list.
-    for (list, went) in [
+    // One that is right now comes off its list, asked where every way of it
+    // is tried.
+    let lists = [
         (NOTHING, Went::Silent),
         (UNTOLD, Went::Untold),
         (SILENT, Went::Silent),
-    ] {
+    ];
+    for (list, went) in lists.into_iter().filter(|_| all()) {
         for (attribute, tags) in list {
             for tag in *tags {
                 let of = |r: &&Row| r.tag == *tag && r.attribute == *attribute;

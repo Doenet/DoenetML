@@ -1324,15 +1324,6 @@ fn rarely_seen_messages_send_their_values() {
                 ("reason", "child"),
             ],
         ),
-        (
-            r#"<mathInput name="k" prefill="2"/><section displayDigits="$k"><p>q</p></section>"#,
-            "cells-unsupported-attribute",
-            &[
-                ("attribute", "displayDigits"),
-                ("componentType", "section"),
-                ("reason", "other"),
-            ],
-        ),
         // One the tag doesn't have (#3080), suggesting it in its case.
         (
             r#"<p shortDescription="a">q</p>"#,

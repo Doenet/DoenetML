@@ -1381,10 +1381,17 @@ impl<'c> Stamp<'c> {
             {
                 let ty = self.component_type(c);
                 let read = inputs.clone();
-                for (k, v, other) in
+                for (k, setting, other) in
                     crate::components::derived::filled_by_container(op, ty, &around)
                 {
-                    let mut fill = self.constant(v);
+                    let mut fill = self.constant(around.fixed[setting]);
+                    for x in around.live(setting) {
+                        let ty = self.component_type(x);
+                        if let Some(op) = crate::components::derived::setting_echo(ty, setting) {
+                            let held = self.echo_node(At::Comp(x), t, op, 0);
+                            fill = self.op(t, OpSpec::NanTo, vec![held, fill]);
+                        }
+                    }
                     if let Some(other) = other {
                         let [zero, one] = [0.0, 1.0].map(|v| self.constant(v));
                         let given = self.op(t, OpSpec::Mul, vec![read[other], zero]);
@@ -1549,7 +1556,7 @@ impl<'c> Stamp<'c> {
     }
 
     /// The display settings the containers around `c` write.
-    fn settings_around(&self, c: Comp) -> Option<crate::document::Settings> {
+    fn settings_around(&self, c: Comp) -> Option<crate::document::Around<Comp>> {
         let mut at = match c {
             Comp::Elem(t, e) => self.enclosing(t, e),
             Comp::Made(m) => match self.made_owner(m) {
@@ -1560,7 +1567,8 @@ impl<'c> Stamp<'c> {
         let around = std::iter::from_fn(|| {
             let (t, e) = at?;
             at = self.enclosing(t, e);
-            Some(self.c.plans.templates[t.index()].row(e).node)
+            let node = self.c.plans.templates[t.index()].row(e).node;
+            Some((Comp::Elem(t, e), node))
         });
         self.c.plans.container_settings.of(around)
     }

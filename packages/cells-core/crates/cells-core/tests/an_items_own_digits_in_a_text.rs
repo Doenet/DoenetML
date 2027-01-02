@@ -54,22 +54,17 @@ fn an_item_of_a_counting_repeat_shows_by_digits_a_value_gives() {
 }
 
 #[test]
-fn a_containers_digits_may_be_a_number_the_document_writes() {
+fn a_containers_digits_may_be_a_number_by_reference() {
     let source = |k: &str| {
         format!(
             r#"{k}<p name="d" displayDigits="$k"><number>1.2345</number> <text><number>1.2345</number></text></p>"#
         )
     };
-    let refused = |source: &str| {
-        (load(source).unwrap().diagnostics().iter())
-            .any(|d| d.code == "cells-unsupported-attribute")
-    };
-    let fixed = source(r#"<number name="k">2</number>"#);
-    assert_eq!(shown(&fixed), "1.2 1.2");
-    assert!(!refused(&fixed));
-    // One something changes is refused.
-    assert!(refused(&source(
-        r#"<number name="k">2</number><updateValue target="$k" newValue="3"/>"#
-    )));
-    assert!(refused(&source(r#"<mathInput name="k" prefill="2"/>"#)));
+    for k in [
+        r#"<number name="k">2</number>"#,
+        r#"<number name="k">2</number><updateValue target="$k" newValue="3"/>"#,
+        r#"<mathInput name="k" prefill="2"/>"#,
+    ] {
+        assert_eq!(shown(&source(k)), "1.2 1.2", "{k}");
+    }
 }

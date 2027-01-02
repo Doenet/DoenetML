@@ -1069,21 +1069,15 @@ fn as_displayed(
         None => not_given,
     });
     let mut args = vec![math.unwrap_or(not_given), value];
-    for (k, v) in (around.map_or([NO_VALUE; 6], |a| a.0).into_iter()).enumerate() {
-        if v.is_nan() {
-            args.push(own[k]);
-            continue;
-        }
-        // What its containers write, where it says nothing itself; digits
-        // and decimals are one: neither where the other is given (#3214).
-        let mut fill = wiring.hidden(Source::constant(v));
-        if let Some(&other) = [own[1], own[0]].get(k) {
-            let given = wiring.hidden(Source::computed_k(OpSpec::Mul, other, 0.0));
-            let free = wiring.hidden(Source::computed_k(OpSpec::NanTo, given, 1.0));
-            let some = wiring.hidden(Source::computed_k(OpSpec::Mul, free, v));
-            fill = wiring.hidden(Source::computed(OpSpec::Div, vec![some, free]));
-        }
-        args.push(wiring.hidden(Source::computed(OpSpec::NanTo, vec![own[k], fill])));
+    for (k, &held) in own.iter().enumerate() {
+        // What its containers write, where it says nothing itself (#3214).
+        args.push(match around.as_ref().filter(|around| around.says(k)) {
+            Some(around) => {
+                let other = [own[1], own[0]].get(k).copied();
+                around.fills(k, held, other, &mut |source| wiring.hidden(source))
+            }
+            None => held,
+        });
     }
     let text = SymKind::MathText {
         latex: false,
