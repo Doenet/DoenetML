@@ -331,10 +331,15 @@ impl<'a> Planning<'a> {
             let mut ctx = PlanCtx::new(self, t, e, record, Vec::new(), None);
             ctx.info_at_attribute(None, "doenet-i0061", &message, &args);
         }
+        // Of a component whose content holds a reference, which stays live
+        // in the copy (COPIES-1.6): as an extend, but for a coordinate
+        // written with none, the copy's own.
+        let live = self.live_in_a_copy(t, e, p);
         // A math of any number of entries as a point or a vector: one with
         // the reference as its content (#2989).
         let plan = &self.ar.refs[p.index()];
-        if component_type.def().children.kind == ChildrenKind::Math
+        if matches!(live, None | Some([true, true]))
+            && component_type.def().children.kind == ChildrenKind::Math
             && matches!(
                 component_type.text_kind(),
                 Some(crate::components::TextKind::Coords(..))
@@ -360,7 +365,7 @@ impl<'a> Planning<'a> {
                     && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math))
         {
             self.plan_extend_prop_as_children(t, e, p)?;
-            if self.rd.own_row(t, e).copy.unlinked() {
+            if self.rd.own_row(t, e).copy.unlinked() && live.is_none() {
                 self.seed_what_reads(t, e, p);
             }
             return Ok(());
@@ -439,9 +444,28 @@ impl<'a> Planning<'a> {
             }
             return Ok(());
         }
+        if let Some(live @ ([true, false] | [false, true])) = live {
+            let [x, y] = live_coords(p, live);
+            match component_type.def().extend_value {
+                Some(ExtendValue::Point(wire)) => {
+                    self.tables[t.index()].plans[e.index()].props = wire(x, y);
+                    return Ok(());
+                }
+                Some(ExtendValue::Attr(name))
+                    if let Some(i) =
+                        (component_type.def().attributes.iter()).position(|d| d.name == name) =>
+                {
+                    let point = record::PointAttr::Point(GivenPoint::Tuple([x, y]));
+                    let record =
+                        (self.parsed.record(t, e)?).given_attr(i, record::AttrValue::Point(point));
+                    return self.plan_record(t, e, component_type, record, None);
+                }
+                _ => {}
+            }
+        }
         // A copy of a prop holds the value the prop has when the copy is
         // made (COPIES-1.5, ADR 0056): a seed of its value.
-        if self.rd.own_row(t, e).copy.unlinked() {
+        if self.rd.own_row(t, e).copy.unlinked() && live.is_none() {
             // A math of a number (`<math copy="$P.x"/>`) holds it as a
             // numeric math does: in its value (COPIES-1.5).
             let as_number = matches!(
@@ -1072,6 +1096,92 @@ impl<'a> Planning<'a> {
             && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
             && self.names_a_component(p)
             && self.reads_a_reference(t, p).unwrap_or(true)
+    }
+
+    /// Which coordinates of `e`, a copy of `p`, a component of another type,
+    /// are written with a reference, both for a value that is one: they read
+    /// what the reference names, as the source does. None where none is, or
+    /// the copy writes its value itself, or holds what the source was made
+    /// from (COPIES-1.5), or the reader's state (COPIES-1.2).
+    pub(super) fn live_in_a_copy(&self, t: TemplateId, e: ElemId, p: RefId) -> Option<[bool; 2]> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        if row.copy != crate::dast::CopyKind::Copy
+            || row.node == NodeId::NONE
+            || !matches!(
+                row.component_type.def().extend_value,
+                Some(
+                    ExtendValue::Scalar(_)
+                        | ExtendValue::Point(_)
+                        | ExtendValue::Expr(_)
+                        | ExtendValue::Attr("displacement")
+                )
+            )
+            || !self.ar.refs[p.index()].entries.is_empty()
+            || self.ar.refs[p.index()].names_nothing()
+            || self.reads_a_reference(t, p) != Some(true)
+            || !(d.children(row.node).iter()).all(|&n| self.rd.is_not_content(n))
+            || ([
+                "coords",
+                "xs",
+                "x",
+                "y",
+                "z",
+                "head",
+                "tail",
+                "displacement",
+            ]
+            .iter())
+            .any(|name| d.attr_peek(row.node, name).is_some())
+        {
+            return None;
+        }
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let of = self.rd.own_row(rt, x);
+        if of.node == NodeId::NONE
+            || of.extend.is_some()
+            || !matches!(
+                d.str(of.node),
+                "math" | "number" | "integer" | "text" | "boolean" | "point" | "vector"
+            )
+        {
+            return None;
+        }
+        let refers = |n: &NodeId| match d.kind(*n) {
+            NodeKind::Macro => true,
+            NodeKind::Element => NodeId::below(d.len()).any(|m| d.is_macro(m) && d.holds(*n, m)),
+            _ => false,
+        };
+        let written = |name| d.attr_peek(of.node, name).map(|a| d.attr_children(a));
+        let live = match [written("x"), written("y")] {
+            [None, None] => {
+                let whole = (["coords", "displacement"].into_iter()).find_map(written);
+                let held = whole.unwrap_or_else(|| d.children(of.node));
+                // `(a, b)`: each side of its comma.
+                let (mut depth, mut commas) = (0, 0);
+                let mut live = [false; 2];
+                for k in held {
+                    if refers(k) {
+                        live[commas.min(1)] = true;
+                    } else if d.kind(*k) == NodeKind::Text {
+                        for c in d.str(*k).chars() {
+                            match c {
+                                '(' | '[' | '{' => depth += 1,
+                                ')' | ']' | '}' => depth -= 1,
+                                ',' if depth == 1 => commas += 1,
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+                match commas {
+                    1 => live,
+                    _ => [live[0] || live[1]; 2],
+                }
+            }
+            xy => xy.map(|kids| kids.is_some_and(|kids| kids.iter().any(refers))),
+        };
+        (live != [false; 2]).then_some(live)
     }
 
     /// Whether the DoenetML of the component `p` names holds a reference, in
@@ -3439,8 +3549,19 @@ impl<'a> Planning<'a> {
                 if self.made_from_a_value(t, p)
                     && let Some((i, value)) = whole_value(ty, &record, p)
                 {
+                    let live = self.live_in_a_copy(t, e, p);
+                    let value = match (live, value) {
+                        (
+                            Some(live @ ([true, false] | [false, true])),
+                            record::AttrValue::Point(_),
+                        ) => {
+                            let point = GivenPoint::Tuple(live_coords(p, live));
+                            record::AttrValue::Point(record::PointAttr::Point(point))
+                        }
+                        (_, value) => value,
+                    };
                     record = record.given_attr(i, value);
-                    holds = copy.unlinked().then_some(p);
+                    holds = (copy.unlinked() && live.is_none()).then_some(p);
                 }
                 (record, Some(r), inherited)
             }
@@ -4810,6 +4931,18 @@ fn boxes_of(rd: &super::Rows<'_>, t: TemplateId, e: ElemId) -> Vec<ElemId> {
     let mut held = rd.elem_children(t, e);
     held.retain(|&x| rd.own_row(t, x).component_type.seeded_with_owner());
     held
+}
+
+/// The coordinates of what `p` names, as a copy of it has them: one that is
+/// `live` read still, the other held as it is when the copy is made.
+fn live_coords(p: RefId, live: [bool; 2]) -> [Source; 2] {
+    [0, 1].map(|j| {
+        let at = Arg::Ref(p, Sel::Coord(j));
+        match live[usize::from(j)] {
+            true => Source::Flow(Flow::Alias(at)),
+            false => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(at))),
+        }
+    })
 }
 
 #[cfg(test)]

@@ -393,10 +393,12 @@ fn a_point_a_vector_or_a_circle_of_a_triple_has_its_coordinates() {
     assert_eq!(common::text(&doc, "q"), "(5, 6)|(5, 6)|(5, 6)");
 }
 
-/// A copy of a math as a point or a vector holds the coordinates it had, two
-/// or three, and is moved on its own (COPIES-1.5, #2989).
+/// A copy of a math as a point or a vector has its coordinates, two or three,
+/// and is moved on its own (#2989), where the math's content holds no
+/// reference; one that holds one follows it, and writes to it, as written
+/// content does (COPIES-1.1, COPIES-1.6, #4957).
 #[test]
-fn a_copy_of_a_math_as_a_point_or_a_vector_holds_its_coordinates() {
+fn a_copy_of_a_math_as_a_point_or_a_vector_has_its_coordinates() {
     let ml = r#"<math name="m">(1,2,3)</math><math name="t">(1,2)</math>
         <mathInput name="i" prefill="(1,2,3)"><label>i</label></mathInput><math name="k">$i</math>
         <graph decorative><point name="A" copy="$m"/><point name="B" copy="$t"/><point name="C" copy="$k"/>
@@ -408,12 +410,13 @@ fn a_copy_of_a_math_as_a_point_or_a_vector_holds_its_coordinates() {
     let made = "(1, 2, 3)|(1, 2)|(1, 2, 3)|(1, 2, 3)|(1, 2)|(9, 2)|(1, 2, 3)|(1, 2, 7)";
     assert_eq!(common::text(&doc, "p"), made);
     common::type_into(&mut doc, "i", "(5,6)");
-    assert_eq!(common::text(&doc, "p"), made);
+    let typed = "(1, 2, 3)|(1, 2)|(5, 6)|(1, 2, 3)|(1, 2)|(9, 2)|(1, 2, 3)|(1, 2, 7)";
+    assert_eq!(common::text(&doc, "p"), typed);
     common::move_point(&mut doc, "C", 8.0, 9.0);
     common::move_points(&mut doc, "D", &[("headX", "headY")], &[(4.0, 4.0)]);
-    let moved = "(1, 2, 3)|(1, 2)|(8, 9, 3)|(4, 4, 3)|(1, 2)|(9, 2)|(1, 2, 3)|(1, 2, 7)";
+    let moved = "(1, 2, 3)|(1, 2)|(8, 9)|(4, 4, 3)|(1, 2)|(9, 2)|(1, 2, 3)|(1, 2, 7)";
     assert_eq!(common::text(&doc, "p"), moved);
-    assert_eq!(common::text(&doc, "q"), "(1, 2, 3)|(1, 2)|(5, 6)");
+    assert_eq!(common::text(&doc, "q"), "(1, 2, 3)|(1, 2)|(8, 9)");
     let saved = doc.save_state();
     let mut doc = load(ml).unwrap();
     doc.restore_state(&saved).unwrap();

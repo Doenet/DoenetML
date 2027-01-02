@@ -1270,7 +1270,9 @@ impl Planning<'_> {
                 .and_then(|k| plan.props.get(k))
                 .is_some_and(|s| matches!(s, Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(_)))))
         });
-        if !held {
+        // One that follows what its source names follows its settings too.
+        let live = !held && self.live_in_a_copy(t, e, p).is_some();
+        if !held && !live {
             return Ok(None);
         }
         // A list's entry that is a component written in it: that
@@ -1315,9 +1317,11 @@ impl Planning<'_> {
         // reads, which would show more digits than it does (#2978).
         let spelled = format!("{}.{name}", self.ar.ref_display(self.rd.dast, p));
         self.ar.ref_mut(q).display = RefDisplay::Spelled(spelled.into());
-        Ok(Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
-            Arg::Ref(q, Sel::Whole),
-        )))))
+        let setting = Arg::Ref(q, Sel::Whole);
+        Ok(Some(match live {
+            true => Source::Flow(Flow::Alias(setting)),
+            false => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(setting))),
+        }))
     }
 
     /// Setting `name`, the `at`-th, the entry of a list reference `p` names
