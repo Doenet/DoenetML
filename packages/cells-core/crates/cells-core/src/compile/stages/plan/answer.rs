@@ -1007,6 +1007,18 @@ impl<'a> Planning<'a> {
                     Source::alias(live)
                 }
             }
+            // Beside an input whose value is a set or a diagram, which only
+            // a `<when>` compares: not with an input added beside it.
+            (true, None, [])
+                if let Some(ty) = (self.rd.elem_children(t, e).into_iter())
+                    .map(|k| self.rd.owned_row(t, e, k).component_type)
+                    .find(|ty| ty.is_shown_input() && !ty.is_input()) =>
+            {
+                let tag = ty.tag();
+                return Err(Error::Unsupported(format!(
+                    "content compared with a <{tag}>: compare the input's value in a <when>"
+                )));
+            }
             (true, None, []) => {
                 made_input = true;
                 // The input takes a list where what it is compared with is
@@ -5006,6 +5018,7 @@ impl<'a> Planning<'a> {
                         named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));
                     // A conditional's cases of one each: the shown one.
                     let q = self.rd.through_cases_of_ones(&mut self.ar, t, p);
+                    let q = self.rd.as_recorded(&mut self.ar, t, q);
                     let value = named.is_none()
                         && (self.rd.considered_key(&self.ar, t, q))
                             .or_else(|| self.rd.entries_key(&self.ar, t, q))

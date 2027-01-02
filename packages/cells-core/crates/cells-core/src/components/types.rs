@@ -905,13 +905,24 @@ impl ComponentType {
     }
 
     /// Whether an input of this type is a response of a value it records at
-    /// a submission, not of a response kind (a `<parsons>`'s solution order,
-    /// `valueToRecordOnSubmit`, #5244).
+    /// a submission, not of a response kind ([`Self::recorded_prop`]).
     pub(crate) fn records_on_submit(self) -> bool {
-        self.response().is_none()
-            && self
-                .resolve_prop(self.canonical_prop("valueToRecordOnSubmit"))
-                .is_some()
+        self.recorded_prop().is_some()
+    }
+
+    /// The prop an input of this type records at a submission, where it is
+    /// of no response kind: a `<parsons>`'s solution order
+    /// (`valueToRecordOnSubmit`, #5244), or the value of an input whose
+    /// value is a set or a diagram (ANSWERS-1.2).
+    pub(crate) fn recorded_prop(self) -> Option<&'static str> {
+        if self.response().is_some() {
+            return None;
+        }
+        if self.is_shown_input() && !self.is_input() {
+            return self.def().default_prop;
+        }
+        let named = self.canonical_prop("valueToRecordOnSubmit");
+        self.resolve_prop(named).is_some().then_some(named)
     }
 
     /// Whether the type has no value of its own and shows its equation (a

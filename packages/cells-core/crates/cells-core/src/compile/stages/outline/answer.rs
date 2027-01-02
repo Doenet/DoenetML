@@ -564,7 +564,7 @@ impl Outlining<'_> {
         let p = self.ar.push_ref(RefPlan::made(
             0,
             vec![Step::Elem(x)],
-            RefProp::named(ty, ty.canonical_prop("valueToRecordOnSubmit")),
+            (ty.recorded_prop()).and_then(|prop| RefProp::named(ty, prop)),
             RefDisplay::Spelled(format!("(the <{tag}> it records)").into()),
         ));
         let key = (self.rd().considered_key(&self.ar, t, p))
@@ -1398,7 +1398,9 @@ impl Outlining<'_> {
             // A `<conditionalContent>` named, its cases one element each
             // of one type: the shown one's value (#3680).
             let p = if considering(&scope) {
-                Reader::new(self.dast, &self.settled).through_cases_of_ones(&mut self.ar, t, p)
+                let rd = Reader::new(self.dast, &self.settled);
+                let p = rd.through_cases_of_ones(&mut self.ar, t, p);
+                rd.as_recorded(&mut self.ar, t, p)
             } else {
                 p
             };

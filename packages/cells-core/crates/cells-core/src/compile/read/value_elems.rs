@@ -928,6 +928,7 @@ impl SourceReader<'_> {
         el.node != NodeId::NONE
             && !el.cloned
             && ty.response().is_none()
+            && !ty.records_on_submit()
             && !ty.plays(Role::Award)
             && !ty.plays(Role::ConsiderAsResponses)
             && !self.is_presentation_child(el.node)
