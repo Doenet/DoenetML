@@ -1180,7 +1180,15 @@ impl<'a> Planning<'a> {
         if let Some(a) = d.attr(el, "for")
             && (d.attr_is_blank(a) || d.attr_children(a).iter().all(|&n| d.is_bare_true(n)))
         {
-            return Err(Error::EmptyAttribute { attr: "for".into() });
+            // The error is at the repeat written. One made from it where a
+            // conditional's name is read (`$cc.r`) has no tag, and is a
+            // reader of it (DIAGNOSTICS-2.4, #5079).
+            let row = self.rd.referent_row(t, e);
+            return Err(if row.node == NodeId::NONE && row.extend.is_some() {
+                Error::BoxedReferent("repeat".into())
+            } else {
+                Error::EmptyAttribute { attr: "for".into() }
+            });
         }
         let m = self.attr_macro(el, "repeat", "for")?;
         if let Some(set) = self.rd.record_set(sub) {

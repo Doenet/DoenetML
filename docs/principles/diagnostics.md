@@ -3726,12 +3726,6 @@ expectedFailures:
         fails:
             - 'no error at "for=\"\""'
             - 'unexpected error doenet-e0072 at "<repeat name=\"r\" for=\"\" valueName=\"v\">$v</repeat>"'
-    cells:
-        ref: "#5079"
-        reason: "a reference to a repeat in error is an error of its own, at what holds the reference"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0072 at "<p name=\"p\">$cc.r</p>"'
 ```
 
 ```yaml case
