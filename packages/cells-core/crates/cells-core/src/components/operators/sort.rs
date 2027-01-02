@@ -1132,7 +1132,21 @@ pub(crate) fn wire_order(
                                 .map(|c| wiring.hidden(c))
                         }
                         (Some(p), _) => [0, 1].map(|j| wiring.hidden(Source::coord(p, j))),
-                        (None, Some((_, xy))) => xy.clone().map(|c| wiring.hidden(c)),
+                        (None, Some((_, xy))) => {
+                            // What is written in it is its state, saved by
+                            // the place of its text among the children.
+                            let ListEntry::Text(k, _) = o.entry else {
+                                unreachable!("a pair is written as text")
+                            };
+                            let mut ids = [2 * k, 2 * k + 1].map(GivenId::Children).into_iter();
+                            xy.clone().map(|c| {
+                                let id = ids.next().expect("two coordinates");
+                                wiring.hidden_wire(match c {
+                                    Source::Leaf(Leaf::Given(..)) => Wire::given_as(id, c),
+                                    c => c.into(),
+                                })
+                            })
+                        }
                         (None, None) => unreachable!("a point operand is a reference or a pair"),
                     };
                     let key = match by_prop {

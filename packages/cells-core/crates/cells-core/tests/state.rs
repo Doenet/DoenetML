@@ -1419,3 +1419,94 @@ fn a_lines_direction_a_drag_wrote_is_kept_through_a_reload() {
         assert_eq!(v(&doc, "l", "x2"), 5.0, "{by}");
     }
 }
+
+/// A response submitted blank comes back as the blank it showed (`＿`), not
+/// as nothing (SAVING-2.1, VALUES-2.5). A save made before the two were
+/// told apart holds `null`, and is restored as it was.
+#[test]
+fn a_blank_submitted_comes_back_as_the_blank() {
+    let src = r#"<answer name="a"><mathInput name="mi" prefill="x"/><award><math>y</math></award></answer>"#;
+    let shown = |doc: &Document| doc.math_text(doc.cell("a", "submitted").unwrap());
+    let mut doc = load(src).unwrap();
+    type_into(&mut doc, "mi", "");
+    doc.submit(doc.resolve_path("a").unwrap());
+    assert_eq!(shown(&doc), "＿");
+    let saved = doc.save_state();
+    let mut reloaded = load(src).unwrap();
+    reloaded.restore_state(&saved).unwrap();
+    assert_eq!(shown(&reloaded), "＿");
+    assert_eq!(reloaded.save_state(), saved);
+
+    let mut earlier: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    for entry in earlier["state"].as_array_mut().unwrap() {
+        if entry[4].get("blank").is_some() {
+            entry[4] = serde_json::Value::Null;
+        }
+    }
+    assert_ne!(earlier.to_string(), saved);
+    let mut reloaded = load(src).unwrap();
+    reloaded.restore_state(&earlier.to_string()).unwrap();
+    assert_eq!(shown(&reloaded), "");
+    assert_eq!(v(&reloaded, "a", "numSubmissions"), 1.0);
+}
+
+/// A point written as text beside one in a sort or a shuffle, dragged, is
+/// where the reader left it after a reload, and so is its place in the order
+/// (SAVING-2.1, LISTS-1.2).
+#[test]
+fn a_point_written_as_text_in_a_sort_stays_where_it_was_dragged() {
+    for list in ["sort", "shuffle"] {
+        let src =
+            format!(r#"<graph><{list} name="s">(3,4) <point>(5,2)</point> (7,1)</{list}></graph>"#);
+        let cells = |doc: &Document, prop: &str| {
+            let s = doc.resolve_path("s").unwrap();
+            doc.prop_cells(s, prop).unwrap()
+        };
+        let all = |doc: &Document| -> Vec<f64> {
+            ["values", "componentOrder"]
+                .iter()
+                .flat_map(|prop| cells(doc, prop))
+                .map(|c| doc.cells[c.index()])
+                .collect()
+        };
+        let mut doc = load(&src).unwrap();
+        let start = all(&doc);
+        for (k, value) in [(0, 6.0), (1, -3.5), (5, 8.0)] {
+            let cell = cells(&doc, "values")[k];
+            assert!(doc.request(&[Request { cell, value }]).dropped.is_empty());
+        }
+        assert_ne!(all(&doc), start, "{list}");
+        let mut reloaded = load(&src).unwrap();
+        reloaded.restore_state(&doc.save_state()).unwrap();
+        assert_eq!(all(&reloaded), all(&doc), "{list}");
+    }
+}
+
+/// What a reader types in a text input holding a conditional of texts, in
+/// the case shown or while it shows none, is there after a reload
+/// (SAVING-2.1).
+#[test]
+fn a_text_typed_over_a_conditional_is_kept_through_a_reload() {
+    for conditional in [
+        r#"<conditionalContent condition="$b">$w</conditionalContent>"#,
+        r#"<conditionalContent><case condition="$b">hi</case><else>bye</else></conditionalContent>"#,
+    ] {
+        let src = format!(
+            r#"<text name="w">hey</text><booleanInput name="b"/>
+            <textInput name="t">{conditional}</textInput>"#
+        );
+        let text = |doc: &Document| doc.text_value(doc.cell("t", "value").unwrap());
+        let mut doc = load(&src).unwrap();
+        assert_eq!(unsaved_essentials(&doc), Vec::<String>::new());
+        for (b, typed) in [(0.0, "foo"), (1.0, "bar")] {
+            set(&mut doc, "b", "value", b);
+            type_text(&mut doc, "t", typed);
+            assert_eq!(text(&doc), typed, "{conditional}");
+            let mut reloaded = load(&src).unwrap();
+            reloaded.restore_state(&doc.save_state()).unwrap();
+            assert_eq!(text(&reloaded), typed, "{conditional}");
+            set(&mut reloaded, "b", "value", 0.0);
+            assert_eq!(text(&reloaded), "foo", "{conditional}");
+        }
+    }
+}

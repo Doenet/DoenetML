@@ -253,11 +253,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     if let Some(written) = written {
         let text_of = crate::components::values::text::text_of;
+        let n = wiring.n_ports();
         let Some(joined) = ctx.content_joined(&written, &mut wiring, text_of)? else {
             return Err(Error::Unsupported(
                 "<textInput> with content that shows in no text".into(),
             ));
         };
+        wiring.hold_texts_after(n);
         wiring.replace(at.value, joined);
     }
     // Following its prefill (ADR 0012, amended): the prefill until a value
