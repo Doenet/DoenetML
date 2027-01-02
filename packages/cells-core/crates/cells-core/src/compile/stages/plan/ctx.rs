@@ -6546,10 +6546,13 @@ impl<'a> PlanCtx<'_, 'a> {
             return Vec::new();
         };
         let mut t = self.p.rd.template_up(self.t, r.hops);
+        let (at, last) = self.written_at(t, last);
+        t = at;
         let mut row = self.p.rd.referent_row(t, last);
+        let empty = |n: NodeId| n == NodeId::NONE || d.children(n).is_empty();
         // An extend's content is its source's, its own where it has some.
         for _ in 0..64 {
-            let Some(x) = row.extend.filter(|_| d.children(row.node).is_empty()) else {
+            let Some(x) = row.extend.filter(|_| empty(row.node)) else {
                 break;
             };
             let of = &self.p.ar.refs[x.index()];
@@ -6650,17 +6653,8 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Where element `e` of template `t` is written: a clone an unlinked
     /// copy holds, as what it was cloned from is (#4438).
-    fn written_at(&self, mut t: TemplateId, mut e: ElemId) -> (TemplateId, ElemId) {
-        while let row = self.p.rd.referent_row(t, e)
-            && row.node == NodeId::NONE
-            && row.cloned
-            && row.copy.unlinked()
-            && let Some((of, _)) = self.p.clones.origin(t, e)
-            && of != (t, e)
-        {
-            (t, e) = of;
-        }
-        (t, e)
+    fn written_at(&self, t: TemplateId, e: ElemId) -> (TemplateId, ElemId) {
+        self.p.written_at(t, e)
     }
 
     /// The plain text element `p` names writes as its content

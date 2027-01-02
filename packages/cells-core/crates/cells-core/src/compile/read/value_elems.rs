@@ -650,6 +650,42 @@ impl SourceReader<'_> {
         })
     }
 
+    /// The plan of reference `n`, read as a value: of a group of one, what
+    /// that holds, or what the one reference in it names (LISTS-2.4), so
+    /// that the value's kind is known.
+    pub(in crate::compile) fn plan_read_ref(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+    ) -> Result<RefId> {
+        let named = self.plan_ref(ar, t, scope, n)?;
+        let p = self.through_groups_of_one(ar, t, named)?;
+        if p == named {
+            return Ok(p);
+        }
+        // Said of the group, which is what is written here.
+        let of = &ar.refs[named.index()];
+        let mut plan = ar.refs[p.index()].clone();
+        (plan.node, plan.display) = (of.node, of.display.clone());
+        // A select the group shows again, a setup beside what it picks:
+        // its one pick, as a reference to it names.
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Some(&Step::Elem(x)) = plan.steps.last()
+            && let Some((rt, _)) = self.static_target(ar, t, p)
+            && let Body::Choice(cid) = self.outlined(rt).elems[x.index()].body
+            && let def = self.choice(cid)
+            && !def.reactive
+            && def.num_to_select == Some(1)
+        {
+            let one = IndexPlan::constant(1);
+            plan.steps.push(Step::Item(Collection::Picks, one));
+        }
+        Ok(ar.push_ref(plan))
+    }
+
     /// The plan of node `n` read as a value: a `$ref`'s, or an element's
     /// in a value position (ADR 0113); an element outlining did not build
     /// is refused, naming `context`.
@@ -662,7 +698,7 @@ impl SourceReader<'_> {
         context: &str,
     ) -> Result<RefId> {
         if self.dast.kind(n) != NodeKind::Element {
-            let p = self.plan_ref(ar, t, scope, n)?;
+            let p = self.plan_read_ref(ar, t, scope, n)?;
             self.name_chosen(ar, t, p);
             return Ok(p);
         }

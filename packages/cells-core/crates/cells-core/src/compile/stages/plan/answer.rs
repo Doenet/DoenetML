@@ -5889,15 +5889,18 @@ impl<'a> Planning<'a> {
                         }
                         // Options of text alone, each a math with a comma
                         // outside brackets (`<option>1, 2</option>`).
+                        let (t, x) = self.written_at(t, x);
                         let sel = self.rd.referent_row(t, x).node;
+                        if sel == NodeId::NONE {
+                            return false;
+                        }
                         let options: Vec<NodeId> = d
                             .children(sel)
                             .iter()
                             .copied()
                             .filter(|&o| d.kind(o) == crate::dast::NodeKind::Element)
                             .collect();
-                        return sel != NodeId::NONE
-                            && !options.is_empty()
+                        return !options.is_empty()
                             && options.iter().all(|&o| {
                                 d.str(o) == "option"
                                     && d.children(o)

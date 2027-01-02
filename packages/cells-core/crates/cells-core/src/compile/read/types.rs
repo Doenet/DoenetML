@@ -247,7 +247,8 @@ impl SourceReader<'_> {
         {
             (stand_in.steps).push(Step::Iface(cid, one.into_iter().collect()));
         } else {
-            return None;
+            // A group of one reference stands for what that names.
+            return (self.through_groups_of_a_ref(ar, t, p).ok()).filter(|&q| q != p);
         }
         Some(ar.push_ref(stand_in))
     }

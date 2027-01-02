@@ -814,7 +814,7 @@ impl<'a> SourceReader<'a> {
         }
         match (macros, texts) {
             (1, 0) => {
-                let p = self.plan_ref(ar, t, scope, macro_node)?;
+                let p = self.plan_read_ref(ar, t, scope, macro_node)?;
                 if let (None, Some(rp)) = (&ar.refs[p.index()].prop, ref_prop) {
                     let named = self.prop_named(ar, t, p, rp)?;
                     ar.ref_mut(p).prop = named;
@@ -1109,7 +1109,7 @@ impl<'a> SourceReader<'a> {
                     Source::given(word.parse::<f64>().expect("a number"))
                 }
                 (_, [Token::Cell(_)]) if d.kind(item.macros[0]) == NodeKind::Macro => {
-                    let p = self.plan_ref(ar, t, scope, item.macros[0])?;
+                    let p = self.plan_read_ref(ar, t, scope, item.macros[0])?;
                     // A label is no number (REFERENCES-2.2, #4976).
                     if let Some(mix) = self.label_as_number(ar, t, p) {
                         out.push(mix);
@@ -1389,7 +1389,7 @@ impl<'a> SourceReader<'a> {
             .all(|&n| d.kind(n) != NodeKind::Text || d.str(n).trim().is_empty());
         if macros.len() == 1 && text_blank {
             // `<point>$q</point>`: alias the referent's coordinates.
-            let mut p = self.plan_ref(ar, t, scope, macros[0])?;
+            let mut p = self.plan_read_ref(ar, t, scope, macros[0])?;
             // A text: the math it writes, read as `<math>$t</math>` reads
             // it (LISTS-2.8: a text read as `<point>` reads it).
             if ar.refs[p.index()].prop.is_none()

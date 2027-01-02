@@ -2661,10 +2661,15 @@ impl SourceReader<'_> {
             let Some(&Step::Elem(mut x)) = plan.steps.last() else {
                 break;
             };
-            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
-                break;
-            }
-            let rt = self.template_up(t, hops);
+            // By names alone, or after an iteration or a pick (`$r[2].g`).
+            let by_names = plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+            let rt = match by_names {
+                true => self.template_up(t, hops),
+                false => match self.ref_target(ar, t, p) {
+                    Ok((_, Some((rt, at)))) if at == x => rt,
+                    _ => break,
+                },
+            };
             // A group of one stands for it.
             while let Some(k) = self.one_held(rt, x) {
                 x = k;
@@ -2678,6 +2683,13 @@ impl SourceReader<'_> {
             };
             let node = self.outlined(rt).ref_children[id.index()].node;
             p = match self.plan_ref(ar, rt, x, node) {
+                Ok(q) if !by_names => {
+                    let from = &ar.refs[p.index()];
+                    match read_from_the_end(from, &ar.refs[q.index()]) {
+                        Some(plan) => ar.push_ref(plan),
+                        None => break,
+                    }
+                }
                 Ok(q) if hops == 0 => q,
                 Ok(q) => {
                     let mut plan = ar.refs[q.index()].clone();
@@ -3590,4 +3602,39 @@ impl SourceReader<'_> {
         plan.prop = Some(math);
         Some(ar.push_ref(plan))
     }
+}
+
+/// Plan `q`, of a reference written in what plan `from` ends at, as read
+/// from where `from` is: up from there through the iterations and picks
+/// `from` enters, then on from `from`'s own template. None where either
+/// goes another way, or `q` says an iteration's position.
+fn read_from_the_end(from: &RefPlan, q: &RefPlan) -> Option<RefPlan> {
+    let enters = |s: &Step| matches!(s, Step::Iter(_) | Step::Item(Collection::Picks, _));
+    let known = |s: &Step| match s {
+        Step::Elem(_) => true,
+        Step::Iter(ix) | Step::Item(Collection::Picks, ix) => {
+            ix.terms.iter().all(|t| matches!(t, IndexTerm::Const(_)))
+        }
+        _ => false,
+    };
+    let whole =
+        (q.entries.iter().flat_map(|e| &e.index.terms)).all(|t| matches!(t, IndexTerm::Const(_)));
+    if !whole
+        || !q.steps.iter().all(known)
+        || !(from.steps.iter()).all(|s| enters(s) || matches!(s, Step::Elem(_)))
+    {
+        return None;
+    }
+    let mut plan = q.clone();
+    let entered: Vec<usize> = (0..from.steps.len())
+        .filter(|&i| enters(&from.steps[i]))
+        .collect();
+    let up = q.hops as usize;
+    plan.hops = from.hops + up.saturating_sub(entered.len()) as u32;
+    if up < entered.len() {
+        let last = entered[entered.len() - 1 - up];
+        plan.steps = from.steps[..=last].to_vec();
+        plan.steps.extend(q.steps.iter().cloned());
+    }
+    Some(plan)
 }

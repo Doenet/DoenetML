@@ -50,6 +50,21 @@ fn given_value(ty: ComponentType, value: usize) -> usize {
 }
 
 impl<'a> Planning<'a> {
+    /// Where element `e` of template `t` is written: a clone an unlinked
+    /// copy holds, as what it was cloned from is (#4438).
+    pub(super) fn written_at(&self, mut t: TemplateId, mut e: ElemId) -> (TemplateId, ElemId) {
+        while let row = self.rd.referent_row(t, e)
+            && row.node == NodeId::NONE
+            && row.cloned
+            && row.copy.unlinked()
+            && let Some((of, _)) = self.clones.origin(t, e)
+            && of != (t, e)
+        {
+            (t, e) = of;
+        }
+        (t, e)
+    }
+
     /// Whether reference `p` names an answer's boolean response record
     /// (`$a.submittedResponse`, `$a.currentResponses.bi`), the answer's own
     /// or its input's, missing before the first submission (ANSWERS-1.2). Only a boolean one: any other
