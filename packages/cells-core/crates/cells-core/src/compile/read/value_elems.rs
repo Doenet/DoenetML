@@ -588,6 +588,15 @@ impl SourceReader<'_> {
             .map(ElemId::from_index)
     }
 
+    /// The component outlining built for element `n` of template `t`, where
+    /// it is no input.
+    fn component_written_at(&self, t: TemplateId, n: NodeId) -> Option<ElemId> {
+        let elems = &self.outlined(t).elems;
+        let x = (elems.iter())
+            .position(|el| el.node == n && !el.cloned && !el.component_type.is_shown_input())?;
+        Some(ElemId::from_index(x))
+    }
+
     /// The element of template `t` written at `n`, where it is one value a
     /// response keeps (answer.consider-as-responses): no list, structure or
     /// input.
@@ -1155,31 +1164,45 @@ impl SourceReader<'_> {
         w: ElemId,
         w_el: NodeId,
     ) -> Vec<(NodeId, ElemId)> {
-        let d = self.dast;
         let mut out = Vec::new();
-        let mut stack = vec![(w_el, w)];
-        while let Some((el, scope)) = stack.pop() {
-            for &n in d.children(el) {
-                match d.kind(n) {
-                    NodeKind::Macro => out.push((n, scope)),
-                    // What an evaluation's arguments read is read by the
-                    // condition (`$$f($mi) = 9`).
-                    NodeKind::Element if d.str(n) == "evaluate" => {
-                        let scope = self.value_elem(t, n).unwrap_or(scope);
-                        self.argument_macros(n, scope, &mut out);
-                    }
-                    NodeKind::Element => {
-                        if let Some(x) = self.value_elem(t, n)
-                            && self.outlined(t).elems[x.index()].is_value()
-                        {
-                            stack.push((n, x));
-                        }
-                    }
-                    _ => {}
+        self.add_value_macros(t, (w_el, w), true, &mut out);
+        out
+    }
+
+    /// The references in `el`, a `<when>` (`own`) or a value element in
+    /// one, read in the scope of `scope`, in document order.
+    fn add_value_macros(
+        &self,
+        t: TemplateId,
+        (el, scope): (NodeId, ElemId),
+        own: bool,
+        out: &mut Vec<(NodeId, ElemId)>,
+    ) {
+        let d = self.dast;
+        for &n in d.children(el) {
+            match d.kind(n) {
+                NodeKind::Macro => out.push((n, scope)),
+                // What an evaluation's arguments read is read by the
+                // condition (`$$f($mi) = 9`).
+                NodeKind::Element if d.str(n) == "evaluate" => {
+                    let scope = self.value_elem(t, n).unwrap_or(scope);
+                    self.argument_macros(n, scope, out);
                 }
+                NodeKind::Element => {
+                    // A component in a value element (a `<boolean>` in an
+                    // `<and>`, a `<number>` in a `<max>`) is read by it, a
+                    // value itself or not.
+                    let inner = || match own {
+                        true => None,
+                        false => self.component_written_at(t, n),
+                    };
+                    if let Some(x) = self.value_elem(t, n).or_else(inner) {
+                        self.add_value_macros(t, (n, x), false, out);
+                    }
+                }
+                _ => {}
             }
         }
-        out
     }
 }
 

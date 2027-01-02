@@ -51,7 +51,7 @@ component! {
         unnamed [currentState, submittedState]
         written [matchState, submittedState]
         // One entry per premise (#4908).
-        live [premiseOrder: numPremises],
+        live [premiseOrder: numPremises, currentResponses: numPremises, submittedResponses: numSubmittedResponses],
     props {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
