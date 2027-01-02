@@ -1301,8 +1301,9 @@ impl Outlining<'_> {
         }
     }
 
-    /// The names of the plain groups that hold one choice and nothing else,
-    /// each with that choice: a group of one stands for it (LISTS-2.4); and
+    /// The names of the groups, modules and selects of one option that hold
+    /// one choice and nothing else, each with that choice, for which they stand
+    /// (LISTS-2.4); and
     /// of the lists of components made from what a choice's cases name.
     fn groups_of_a_choice(&self) -> crate::fx::HashSet<(ChoiceId, NameId)> {
         let mut out = crate::fx::HashSet::default();
@@ -1316,11 +1317,7 @@ impl Outlining<'_> {
                 {
                     out.insert((cid, id));
                 }
-                if !el.component_type.plays(Role::Group) {
-                    continue;
-                }
-                let x = self.rd().stood_for(t, ElemId::from_index(i));
-                if let Body::Choice(cid) = self.outlined(t).elems[x.index()].body
+                if let Some(cid) = self.rd().choice_stood_for(t, ElemId::from_index(i))
                     && let Some(id) = self.settled.names.id_of(self.dast, el.name)
                 {
                     out.insert((cid, id));

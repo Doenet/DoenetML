@@ -8620,9 +8620,7 @@ impl<'a> SourceReader<'a> {
         self.read_referent(ar, boxes, t, p)
     }
 
-    /// The one element wrapper `e` of template `t` stands for, when `name`
-    /// is no prop of the wrapper (ACTIONS-1.6, LISTS-2.4).
-    /// What a plain `<group>` `e` of template `t` holding only a `$ref`
+    /// What a plain `<group>` or `<module>` `e` of template `t` holding only a `$ref`
     /// child names, when that is an element of the same template reached
     /// by element steps alone and the path so far (`steps`) is too: the
     /// path's steps become the reference's, and the element is returned
@@ -8635,7 +8633,7 @@ impl<'a> SourceReader<'a> {
         steps: &mut Vec<Step>,
     ) -> Result<Option<At>> {
         let el = &self.outlined(t).elems[e.index()];
-        if !el.component_type.plays(Role::Group)
+        if !(el.component_type.plays(Role::Group) || el.component_type.plays(Role::Module))
             || !matches!(el.body, Body::Plain)
             || !steps.iter().all(|s| matches!(s, Step::Elem(_)))
         {
@@ -11856,6 +11854,30 @@ impl<'a> SourceReader<'a> {
             x = y;
         }
         x
+    }
+
+    /// The choice that element `e` of template `t` stands for, as it holds that
+    /// and nothing else, through any number of groups, modules and selects
+    /// of one option (LISTS-2.4, CHOICES-1.8). None for a choice itself.
+    pub(in crate::compile) fn choice_stood_for(
+        &self,
+        mut t: TemplateId,
+        mut e: ElemId,
+    ) -> Option<ChoiceId> {
+        for depth in 0..8 {
+            let inside = (self.group_one_elem(t, e))
+                .or_else(|| self.module_one_elem(t, e))
+                .map(|x| (t, x))
+                .or_else(|| self.sole_option(t, e));
+            let Some(held) = inside else {
+                return match self.outlined(t).elems[e.index()].body {
+                    Body::Choice(cid) if depth > 0 => Some(cid),
+                    _ => None,
+                };
+            };
+            (t, e) = held;
+        }
+        None
     }
 
     /// The item type every branch's element named `id` of choice `cid` is a
