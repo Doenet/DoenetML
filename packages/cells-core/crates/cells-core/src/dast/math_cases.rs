@@ -800,8 +800,8 @@ impl Copier<'_> {
     /// `kids`, what option or case `of` holds, as the one value written of
     /// them reads them, and a setup of them as written, in a `<_parts>`: what
     /// is shown, and what a collect gathers, whatever reads the value. Each
-    /// component there is referred to in the value. No setup where no text is
-    /// beside a component, unless it is read `as_text` too: the setup then
+    /// component there is referred to in the value. No setup where it
+    /// holds no text, unless it is read `as_text` too: the setup then
     /// holds that text, named [`AS_TEXT`].
     fn parts_beside(
         &mut self,
@@ -810,7 +810,8 @@ impl Copier<'_> {
         as_text: bool,
     ) -> (Vec<NodeId>, Option<NodeId>) {
         let d = self.d;
-        if !as_text && !d.is_mixed(of) {
+        let words = |&k: &NodeId| d.kind(k) == NodeKind::Text && !d.shows_nothing(k);
+        if !as_text && !kids.iter().any(words) {
             return (kids.to_vec(), None);
         }
         let mut parts = Vec::with_capacity(kids.len());
