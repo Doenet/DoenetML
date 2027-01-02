@@ -27,8 +27,7 @@ of the polygon and its extends. What differs is how the polygon is written, whic
 keeps. The cases of regularPolygon.drag and regularPolygon.change run those steps; the case named first in
 a row is the test's own way of writing it.
 
-The tests drag any vertex by its index, though the JavaScript renderer draws a handle at the first alone
-(#3804): the cases drag the first by its handle and others by points extending them.
+The tests drag any vertex by its index, though only the first has a handle: the cases drag the first by its handle and others by points extending them.
 
 ## [`regularPolygon.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/regularPolygon.test.ts)
 

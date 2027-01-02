@@ -15,8 +15,8 @@ A result reads as the principle cases do: `shows` is what the document shows, a 
 draws, `[graph: regularPolygon]`; `renders` is what a regular polygon in a graph is drawn as (its
 `vertices`, whether it is filled, its label, its style, and whether a reader can drag it whole); a
 reference check is a reference's exact `value`, written at the end of the document without changing
-it. Which of its vertices are drawn with a handle is open (#3804): the cases drag its first vertex by
-its handle, and another through a point that extends it, and check no `verticesMovable`.
+it. Only its first vertex is drawn with a handle, as a rigid polygon's is (polygon.rigid): the cases drag that vertex by
+its handle, and another through a point that extends it.
 
 ## Its vertices
 
@@ -964,6 +964,15 @@ steps:
     - { do: setBoolean, name: v, value: false, expect: { references: [{ ref: $a.verticesDraggable, value: false }] } }
     - { do: drag, name: a, part: 1, to: [0, 0], expect: { renders: { a: { vertices: [[1, 1], [3, 1], [3, 3], [1, 3]] } } } }
     - { do: drag, name: a, to: [[2, 0], [4, 0], [4, 2], [2, 2]], expect: { renders: { a: { vertices: [[2, 0], [4, 0], [4, 2], [2, 2]] } } } }
+```
+
+```yaml case
+name: only its first vertex has a handle
+doenetML: <graph><regularPolygon name="r" numVertices="4"/><regularPolygon name="s" numVertices="4" verticesDraggable="false"/></graph>
+expect:
+    renders:
+        r: { verticesMovable: [true, false, false, false] }
+        s: { verticesMovable: [false, false, false, false] }
 ```
 
 ```yaml case

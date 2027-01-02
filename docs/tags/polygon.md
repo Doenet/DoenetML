@@ -1060,8 +1060,9 @@ refuses the whole drag; `allowRotation="false"` keeps it from turning, so a poly
 `allowDilation` do nothing, with a warning at each (DIAGNOSTICS-2.1). `rotateAround="vertex"` turns it about the vertex
 `rotationVertex` names instead of its center, and `rotateAround="point"` about the point `rotationCenter` names. A scale stops where the dragged vertex is `minShrink`
 from the center, and vertices written from constrained points make the drag end at the nearest
-allowed move they all accept, or, when there is none, leave it where it was (INTERACTION-1.4). Which vertices of such a polygon are drawn with a
-handle is open (#3804), so the cases drag a handle only at its first vertex and check no `verticesMovable`. A
+allowed move they all accept, or, when there is none, leave it where it was (INTERACTION-1.4). Only the first vertex of such a
+polygon is drawn with a handle, and the others can't be dragged by one: on a touch screen, a reader who means to move a small shape
+would catch a vertex instead. (Another way to handle such shapes may come later: #3804.) A
 point extending a vertex (`<point extend="$pg.vertices[2]"/>`) is that vertex (REFERENCES-1.4), whichever it is, and has a
 handle of its own: dragging it moves the polygon as a drag of the vertex would. With neither turning nor scaling allowed,
 a dragged vertex translates the polygon, unless `allowTranslation="false"` keeps it where it is. A point a vertex is written
@@ -1090,6 +1091,19 @@ steps:
       expect:
           renders:
               pg: { vertices: [[3, 3], [1, 3], [2, 0]] }
+```
+
+```yaml case
+name: only the first vertex of a rigid polygon, or of one that keeps its similarity, has a handle
+doenetML: |
+    <graph><polygon name="a" rigid vertices="(0,0) (2,0) (1,3)"/><polygon name="b" preserveSimilarity vertices="(0,0) (2,0) (1,3)"/><triangle name="t" rigid/><polygon name="c" vertices="(0,0) (2,0) (1,3)"/><polygon name="d" rigid verticesDraggable="false" vertices="(0,0) (2,0) (1,3)"/></graph>
+expect:
+    renders:
+        a: { verticesMovable: [true, false, false] }
+        b: { verticesMovable: [true, false, false] }
+        t: { verticesMovable: [true, false, false] }
+        c: { verticesMovable: [true, true, true] }
+        d: { verticesMovable: [false, false, false] }
 ```
 
 ```yaml case

@@ -5635,7 +5635,20 @@ reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). Th
   Items of tags that differ but are all built on one common tag are of the nearest such tag: a
   `<rectangle>` beside a `<triangle>` is a list of polygons, so `numVertices` is read from an
   entry and `width` is an error at load. Objects whose tags have no common tag an author can
-  write, such as a `<point>` and a `<line>`, are two types, an error at the list;
+  write, such as a `<point>` and a `<line>`, are two types, an error at the list.
+
+  The tags an object tag has built on it are these, whatever a core's own classes are, and no other
+  object is built on another (a `<circle>` or a `<parabola>` is not a `<curve>`, nor a `<polygon>` a
+  `<polyline>`, nor an `<interval>` or a `<matrix>` a `<math>`):
+
+  | Tag          | Tags built on it                                                                  |
+  | ------------ | --------------------------------------------------------------------------------- |
+  | `<point>`    | `<endpoint>`, `<equilibriumPoint>`                                                |
+  | `<line>`     | `<bestFitLine>`, `<equilibriumLine>`                                              |
+  | `<curve>`    | `<equilibriumCurve>`                                                              |
+  | `<polygon>`  | `<triangle>`, `<rectangle>`, `<regularPolygon>`                                   |
+  | `<function>` | `<piecewiseFunction>`, `<derivative>`, `<clampFunction>`, `<wrapFunctionPeriodic>` |
+
 - **content** (`<p>`, `<div>`, sections, `<feedback>`, `<graph>`, `<image>`, `<table>`, `<m>`,
   `<label>`, `<displayDoenetML>`, and a wrapper of several) is one type.
 
@@ -5719,8 +5732,8 @@ written as a formula is a wrong number), #5730 (the cells core: a `<group>` or a
 one reference is an item of another type in a list with no `type`), #5762 (the JavaScript core: two lists beside a written `type` are a blank),
 #5763 (a single number written as text beside a point, a vector or a boolean in a `<sort>`), #5764, #5765 and
 #5769 (the cells core: objects or content of two types with no error, and a shuffle of polygons that is one), #5768
-(an empty `sortByProp` with no warning). Open: which tags are built on
-which (#3867).
+(an empty `sortByProp` with no warning). Open: whether a `<cardSort>`, a `<matching>` and a `<pretzel>` are
+objects or content (#3867).
 
 **Cases.**
 
@@ -10627,8 +10640,7 @@ as one blank),
 #4719 (both cores read an entry's property from the tag written, not the list's type: a rectangle's
 `width` in a list of polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of
 objects), #5595 (the cells core refuses `matrix` and some other objects as a type, and takes some
-inputs), #5862 (the JavaScript core: `draggable` of an entry written as text is false). Open: which
-tags are built on which (#3867).
+inputs), #5862 (the JavaScript core: `draggable` of an entry written as text is false).
 
 **Cases.**
 

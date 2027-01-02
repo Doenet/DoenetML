@@ -37,7 +37,7 @@ as `[graph: ` the kinds it draws `]`, and an input its value in brackets. A coll
 ### collect.component-type: a collect gathers every component of its `componentType` inside `from`, in document order
 
 **Statement.** `<collect from="$x" componentType="t"/>` gathers every component of the tag `t`, or
-of a tag built on it, inside `x` at any depth, in document order: a collect of polygons gathers each
+of a tag built on it (LISTS-2.5), inside `x` at any depth, in document order: a collect of polygons gathers each
 `<triangle>`, `<rectangle>`, `<regularPolygon>` and other tag built on `<polygon>`, as a polygon, so
 an entry's properties are a polygon's (LISTS-2.8). It finds what the tags inside `x` make as well as
 what is written there: an extend, the iterations of a repeat, and the entries of another collect.
@@ -80,6 +80,46 @@ doenetML: |
     <graph><collect from="$g" componentType="polygon"/></graph>
 expect:
     shows: "[graph: triangle, polygon, point] [graph: triangle, polygon]"
+```
+
+```yaml case
+principle: LISTS-2.5
+name: the objects built on each object tag are collected with it, and no others
+doenetML: |
+    <div name="d"><graph name="g"><point/><endpoint/><equilibriumPoint/><line/><bestFitLine data="$pts"/><equilibriumLine/><curve>x^2</curve><equilibriumCurve>x^3</equilibriumCurve><circle/><parabola/></graph><graph><polyline vertices="(1,2) (3,4)"/><polygon vertices="(1,2) (3,4) (5,0)"/><triangle/><rectangle/><regularPolygon/></graph>
+    <function>x</function><piecewiseFunction><function domain="[0,1]">x</function></piecewiseFunction><derivative>x^2</derivative><clampFunction>x</clampFunction><wrapFunctionPeriodic>x</wrapFunctionPeriodic></div>
+    <setup><list name="pts" type="point">(1,1) (2,2) (3,3)</list><collect name="a" from="$g" componentType="point"/><collect name="b" from="$d" componentType="line"/><collect name="c" from="$d" componentType="curve"/><collect name="e" from="$d" componentType="polygon"/><collect name="f" from="$d" componentType="polyline"/></setup>
+    <p name="p">$a.numItems $b.numItems $c.numItems $e.numItems $f.numItems</p>
+expect: { showsOf: [{ name: p, shows: "3 3 2 4 1" }] }
+expectedFailures:
+    js:
+        ref: "#5999"
+        reason: "a circle and a parabola are gathered as curves, and polygons as polylines"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a shape's vertices and the points written in an attribute aren't collected
+doenetML: |
+    <graph name="g"><bestFitLine data="(1,1) (2,2) (3,3)"/><polygon vertices="(1,2) (3,4) (5,0)"/><regularPolygon/><point>(7,8)</point></graph>
+    <setup><collect name="c" from="$g" componentType="point"/></setup><p name="p">$c.numItems</p>
+expect: { showsOf: [{ name: p, shows: "1" }] }
+expectedFailures:
+    cells:
+        ref: "#5999"
+        reason: "a regular polygon's vertices are gathered"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: the functions built on function are collected with it
+doenetML: |
+    <div name="d"><function>x</function><piecewiseFunction/><derivative>x^2</derivative><clampFunction>x</clampFunction><wrapFunctionPeriodic>x</wrapFunctionPeriodic></div>
+    <setup><collect name="a" from="$d" componentType="function"/></setup><p name="p">$a.numItems</p>
+expect: { showsOf: [{ name: p, shows: "5" }] }
 ```
 
 ```yaml case
