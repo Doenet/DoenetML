@@ -48,9 +48,7 @@ expression is, at full precision, so `<number>1+1</number>` is 2, `<number>2 3</
 `<number>log(0.5/0.3)</number>` is ln(5/3) to every digit. A unit is its value there, written in the
 number or in a math it reads: a percent its share (`50%` is 0.5), a degree its radians (`180 deg` is
 π) and a dollar its amount (`$5` is 5). A `<math>` or a `<number>` written inside
-it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` is 8. A `<group>` in
-it is read as its content (REFERENCES-1.3). An expression
-with no number, such as `x+1` or a relation `x>y`, is `NaN` (VALUES-2.8), and so is a `<number>`
+it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` is 8. A `<group>` written in it is read as its content, and a reference to a group of several is an error (REFERENCES-1.3). A value that grows without bound is `∞` or `-∞`: `1/0` is `∞`, and the logarithm of 0 `-∞`, in any base above 1 (math.simplify has the signs of a division). An expression with no number, such as `x+1` or a relation `x>y`, is `NaN` (VALUES-2.8), and so is a `<number>`
 with no content, or only spaces (REFERENCES-1.1: `<number/>` is `NaN`). A missing operand, as in
 `<number>8/</number>`, or an empty pair of brackets, as in `<number>2+()+5</number>` or
 `<number>()</number>`, is a blank in the expression, as in a math (math.display-blanks), so the
@@ -67,6 +65,28 @@ blank gives an info at the number instead: `<number><math name="m">2+()</math></
 number reads gives no diagnostic: the reader's entry decided it. A `<number>` written inside a
 `<math>` is one operand of it, its value (VALUES-1.5): `<math>x+<number>3</number></math>` is
 `x + 3`. An extend of a number is the same number (REFERENCES-1.2).
+
+```yaml case
+name: the logarithm of 0 is minus infinity, as 1/0 is infinity, in a number and in a numerical function
+principle: evaluate.value
+doenetML: |
+    <setup><function name="f" symbolic="false">ln(x)</function><function name="g" symbolic="false">log10(x)+1</function><number name="z">0</number></setup>
+    <p name="p"><number>ln(0)</number> <number>log(0)</number> <number>log10(0)</number> <number>-ln(0)</number> <number>ln($z)</number> <number>1/0</number> <number>-1/0</number></p>
+    <p name="q">$$f(0) $$g(0) $$f($z) <number>$$f(0)</number> <evaluate function="$f" input="0"/></p>
+expect: { showsOf: [{ name: p, shows: "-∞ -∞ -∞ ∞ -∞ ∞ -∞" }, { name: q, shows: '-\infty -\infty -\infty -∞ -\infty' }] }
+expectedFailures:
+    cells:
+        ref: "#6044"
+        reason: "NaN in a number, and in a function of log10"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+    js:
+        ref: "#6044"
+        reason: "NaN in a number"
+        fails:
+            - 'after the load: p shows'
+```
 
 ```yaml case
 name: a number is its content evaluated

@@ -1338,6 +1338,39 @@ runner), from what each core gives its renderers: the document as flat DAST (`ge
 and a principle that speaks of one part (DIAGNOSTICS-2.4's "the `<p>` shows `＿`") has its other
 parts filled in from the principles that cover them.
 
+### Comparing the cores on many documents
+
+`compareCoresRun.mjs` looks for bugs rather than checking a rule: it runs documents on both cores,
+can act in each as a reader would, and prints only what differs. Build the cells core first
+(`node scripts/build-wasm.mjs` in `packages/cells-core`). Then, from the repository's root:
+
+```bash
+node packages/doenetml-worker-javascript/src/test/principles/compareCoresRun.mjs --reload docs/tags/line.md my-documents/
+```
+
+It takes files and folders: a document (`.doenet`, `.doenetml`, `.xml`, `.txt`), a spec file (`.md`),
+whose cases it runs without what they expect, or a `.json` list of documents,
+`[{ "name": "a", "doenetML": "…", "steps": [{ "do": "click", "name": "b" }], "variants": [1, 2] }]`,
+with steps as cases write them.
+
+- It compares what is shown, each object drawn in a graph, each answer's credit, the diagnostics (by
+  level and the text marked), and whether a core throws or stops answering.
+- `--act N`: after the document's own steps, act in everything drawn that a reader can use, N times over
+  (2 by default, 0 for none): type, choose, slide, click, drag, open, turn the page, submit. In every second round
+  it types the values the document grades against. `--steps N` is the most such steps (40), and
+  `--seed N` changes what is typed and where things are dragged.
+- `--reload`: save and reload after the load and each step, and compare each core with itself.
+- `--variants N`: run the first N variants.
+- `--part 2/3`: run the second third of the documents. Each run takes up to 4 GB: run at most two at once.
+- `--timeout S`: a core that says nothing for S seconds (60) is stopped, and the run goes on after it.
+- `--out file.json`: also write every difference of each document. `--groups N` is how many groups to print (60).
+
+Differences that look alike are one group, with the number of documents and the line from the smallest. A
+difference isn't a bug of the cells core until the spec says which core is right. In a document that
+draws at random the cores draw differently: its numbers and credit aren't compared, and the rest of its
+text comes last, as `(random document)`. It doesn't act in a `<matching>`, a `<cardSort>` or a
+`<parsons>`, and nothing it runs is drawn in a browser.
+
 ## How to use these documents
 
 - **For a rewrite.** Port the Tier 1 and Tier 2 principles first. Use the test lists under

@@ -33,9 +33,9 @@ shows them with nothing between them instead, on screen and in a `<text>`'s valu
 they are, and in a `<math>` it has no effect: in brackets a list is its items written there, shown
 with commas either way (LISTS-2.9), and outside brackets it is a type mismatch (LISTS-1.7).
 
-A `<group>` and a `<module>` are never lists. Their value is their content, so in a `<math>` the
-items of a `<group>` multiply. `displayWithCommas` on a group puts commas between its items when
-shown, and changes nothing else. A `<conditionalContent>` has no `displayWithCommas`.
+A `<group>` and a `<module>` are never lists. A group written in a `<math>` is its content, so its items
+multiply there; a reference to a group of several is a type mismatch in a math (REFERENCES-1.3).
+`displayWithCommas` on a group puts commas between its items when shown, and changes nothing else. A `<conditionalContent>` has no `displayWithCommas`.
 
 An `<m>`, `<me>` or `<md>` shows LaTeX and computes nothing, so a list there is shown as if its
 items were written there, with commas (spaces under `displayWithCommas="false"`), and is never
@@ -82,7 +82,7 @@ expect: { shows: "(2, 3)" }
 ```
 
 ```yaml case
-name: "a group in a math is its content: its items multiply"
+name: "a group written in a math is its content: its items multiply"
 doenetML: <math simplify>(<group><math>2</math><math>3</math></group>)</math>
 expect: { shows: "6" }
 ```
@@ -4072,23 +4072,31 @@ expectedFailures:
 
 ```yaml case
 principle: [DIAGNOSTICS-2.7, PLACEMENT-1.1, INHERITANCE-2.4]
-name: a hidden child of a group shown with commas isn't drawn, by reference too; an index after the group is an error, and in a math it is its content
+name: a hidden child of a group shown with commas isn't drawn, by reference too; an index after the group is an error, and so is a math of it
 doenetML: <p><group name="l" asList><number hide>1</number><number>2</number></group></p><p>$l</p><p>$l[1] $l[2]</p><p><math>$l</math></p>
 expect:
-    shows: "2 2 ⟦⟧ ⟦⟧ 1 2"
+    shows: "2 2 ⟦⟧ ⟦⟧ ＿ ⟦⟧"
     diagnostics:
         - { level: warning, marks: asList }
         - { level: error, marks: "$l[1]", code: doenet-w0188 }
         - { level: error, marks: "$l[2]", code: doenet-w0188 }
+        - { level: error, marks: $l }
 expectedFailures:
-    js:
-        ref: "#2674, #2747, #2845"
-        reason: "an index into the group is a warning with no box, asList makes it a list in a math, and asList is read with no warning"
+    cells:
+        ref: "#6042"
+        reason: "the group is read as its content in the math, with no error"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'after the load: no error at "$l"'
+    js:
+        ref: "#2674, #2747, #2845, #6042"
+        reason: "an index into the group is a warning with no box, asList is read with no warning, and the group is read in a math"
+        fails:
+            - 'after the load: shows'
             - 'after the load: no warning at "asList"'
             - 'after the load: no error at "$l[1]"'
             - 'after the load: no error at "$l[2]"'
+            - 'after the load: no error at "$l"'
             - 'after the load: unexpected warning doenet-w0188 at "$l[1]"'
             - 'after the load: unexpected warning doenet-w0188 at "$l[2]"'
 ```

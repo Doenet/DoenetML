@@ -42,9 +42,10 @@ expression as written: nothing is combined, reordered or evaluated unless `simpl
 asks for it (math.simplify, math.expand), so `<math>1+1</math>` is `1 + 1`, and `<math>2 3 4</math>`
 the product `2 · 3 · 4`. A `<math>` or a reference written in the content is one operand, as if
 in parentheses: `<math>3<math>x+1</math>+5</math>` is `3 (x + 1) + 5` (VALUES-1.1, VALUES-1.5). A
-`<group>` is read as its content, as if the group weren't there, whether written there, by a
-reference or by an extend: with `<math>x</math>` and `<math>y</math>` in `g`, `<math>2$g^2</math>`
-is `2 x y^2` (REFERENCES-1.3, PLACEMENT-1.1). `displayWithCommas` on it changes nothing there. A math with no content, or only spaces, is a blank, `＿`
+`<group>` written there is read as its content, as if the group weren't there (PLACEMENT-1.1):
+`<math>2<group>x y</group>^2</math>` is `2 x y^2`. `displayWithCommas` on it changes nothing there. A
+reference to a group of several, or an extend of it, has no one value: an error, with a blank there,
+that says to name a component (REFERENCES-1.3). A math with no content, or only spaces, is a blank, `＿`
 (VALUES-1.2).
 
 ```yaml case
@@ -65,13 +66,53 @@ expect:
 ```
 
 ```yaml case
-name: a group of several in a math is read as its content, by a reference and written there
-principle: [REFERENCES-1.3, PLACEMENT-1.1]
+name: a group written in a math is read as its content, with displayWithCommas too
+principle: PLACEMENT-1.1
 doenetML: |
-    <setup><group name="g"><math>x</math><math>y</math></group><group name="w"><math>a</math> b <math>c</math></group><group name="s"><math>x+1</math><math>y</math></group></setup>
-    <p><math>$g</math>|<math>2$g</math>|<math>$g^2</math>|<math>($g, 1)</math>|<math>sin($g)</math>|<math>$w</math>|<math>2$s^2</math></p>
-    <p><math><group><math>x</math><math>y</math></group></math>|<math>2<group><math>x</math><math>y</math></group>^2</math></p>
-expect: { shows: 'x y|2 x y|x y^{2}|(x y, 1)|\sin(x y)|a b c|2 (x + 1) y^{2} x y|2 x y^{2}' }
+    <p><math><group><math>x</math><math>y</math></group></math>|<math>2<group><math>x</math><math>y</math></group>^2</math>|<math>(<group displayWithCommas><math>x</math><math>y</math></group>, 1)</math>|<math>3<group><math>a</math> + b</group></math></p>
+expect: { shows: 'x y|2 x y^{2}|(x y, 1)|3 a + b' }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
+```
+
+```yaml case
+name: a group of several in a math is an error by a reference and by an extend, with a blank there, and a group of one is what it holds
+principle: REFERENCES-1.3
+doenetML: |
+    <setup><group name="g"><math name="a">x</math><math>y</math></group><group name="one"><math>x+1</math></group><math name="r">z</math><group name="h">$r + $r</group></setup>
+    <p><math>$g</math>|<math>2$g^2</math>|<math>($g, 1)</math>|<math>$h</math></p><p><math>2<group extend="$g"/></math>|<math>2<group extend="$g" displayWithCommas/></math></p><p><math>2$one^2</math>|<math>2$g.a^2</math></p>
+expect:
+    shows: '＿ ⟦⟧|2 ＿^{2} ⟦⟧|(＿, 1) ⟦⟧|＿ ⟦⟧ 2 ＿ ⟦⟧|2 ＿ ⟦⟧ 2 (x + 1)^{2}|2 x^{2}'
+    diagnostics:
+        - { level: error, marks: $g }
+        - { level: error, marks: $g }
+        - { level: error, marks: $g }
+        - { level: error, marks: $h }
+        - { level: error, marks: '<group extend="$g"/>' }
+        - { level: error, marks: '<group extend="$g" displayWithCommas/>' }
+expectedFailures:
+    cells:
+        ref: "#6042"
+        reason: "the group is read as its content, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$g"'
+            - 'after the load: no error at "<group extend=\"$g\"/>"'
+            - 'after the load: no error at "<group extend=\"$g\" displayWithCommas/>"'
+    js:
+        ref: "#6042"
+        reason: "the group is read as its content, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$g"'
+            - 'after the load: no error at "$h"'
+            - 'after the load: no error at "<group extend=\"$g\"/>"'
+            - 'after the load: no error at "<group extend=\"$g\" displayWithCommas/>"'
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
 ```
 
 ```yaml case
@@ -109,50 +150,6 @@ expect:
     references:
         - { ref: $f.text, value: "-3/4" }
         - { ref: $g.text, value: "-3/4" }
-```
-
-```yaml case
-name: a group in a math is read as its content by an extend written there, with displayWithCommas too
-principle: [REFERENCES-1.3, PLACEMENT-1.1]
-doenetML: |
-    <setup><group name="g"><math>x</math><math>y</math></group></setup>
-    <p><math><group extend="$g"/></math>|<math>2<group extend="$g"/></math>|<math>(<group extend="$g"/>, 1)</math>|<math>f(<group extend="$g"/>)</math></p>
-    <p><math><group extend="$g" displayWithCommas/></math>|<math>2<group extend="$g" displayWithCommas/></math>|<math>(<group extend="$g" displayWithCommas/>)</math></p>
-expect: { shows: "x y|2 x y|(x y, 1)|f(x y) x y|2 x y|x y" }
-expectedFailures:
-    js:
-        ref: "#2845"
-        reason: "displayWithCommas is not a name yet: e0004"
-        fails:
-            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-```
-
-```yaml case
-name: asList on a group in a math, the old name of displayWithCommas, doesn't make it a list
-principle: [PLACEMENT-1.1, LISTS-1.1]
-doenetML: <setup><group name="g"><math>x</math><math>y</math></group></setup><p name="p"><math><group extend="$g" asList/></math>|<math>2<group extend="$g" asList/></math>|<math>(<group extend="$g" asList/>, 1)</math></p>
-expect:
-    shows: "x y|2 x y|(x y, 1)"
-    diagnostics:
-        - { level: warning, marks: asList }
-        - { level: warning, marks: asList }
-        - { level: warning, marks: asList }
-expectedFailures:
-    js:
-        ref: "#2747, #2845"
-        reason: "asList makes the group a list, and is read with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "asList"'
-```
-
-```yaml case
-name: a group of several with an input in a math follows what is typed
-principle: REFERENCES-1.3
-doenetML: <group name="g"><math>x</math> <mathInput name="i" prefill="y"/></group><p name="p"><math>$g</math>|<math>2$g^2</math></p>
-expect: { showsOf: [{ name: p, shows: "x y|2 x y^{2}" }] }
-steps:
-    - { do: typeMath, name: i, value: "z", expect: { showsOf: [{ name: p, shows: "x z|2 x z^{2}" }] } }
 ```
 
 ```yaml case

@@ -148,17 +148,18 @@ steps:
 **Rule.** An answer's responses are the inputs written in it, wherever something inside the answer
 shows them (a `<repeat>`, a case), and the inputs written elsewhere with `forAnswer` naming it.
 They are recorded when the reader submits. `$a.submittedResponses` (and `$a.currentResponses`,
-which works alike for what is entered now) holds them, each reached by the path that reaches its
-input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput name="mi">`,
+which works alike for what is entered now) is a `<group displayWithCommas>` of them, each reached by the path that reaches its input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput name="mi">`,
 `$a.submittedResponses.r[2].ri` for an input in a repeat `r`. A response with several values (a
 `<choiceInput selectMultiple>`) is one response holding a list.
 - **An answer with one response:** `$a.submittedResponse` is that response, and so are
   `$a.submittedResponses` and a bare `$a`.
 - **With several responses:** `$a.submittedResponse` is an error at load that suggests naming the
-  input. An index right after the record (`$a.submittedResponses[2]`) is an error at load: name
-  the input instead.
-- **Before the first submission,** every response is a blank, `＿`, in every form: `$a`,
-  `$a.submittedResponse`, and each field, a response holding a list among them. A boolean response
+  input. `$a.submittedResponses`, and a bare `$a`, are the group of them: where content is shown, each
+  response in the order of the inputs, with commas between them (LISTS-1.1). As for any group of several, an
+  index after it (`$a.submittedResponses[2]`) is an error at load (LISTS-2.4), and so is using it where one
+  value is read, as in a `<math>` (REFERENCES-1.3): name the input instead. In a `<list>` it is one
+  item (LISTS-2.5); `<collect componentType="math" from="$a.submittedResponses"/>` is the list of its maths.
+- **Before the first submission,** every response is a blank, `＿`, in every form: `$a`, `$a.submittedResponse`, and each response of the group, one holding a list among them, so a bare `$a` with two responses shows `＿, ＿`. A boolean response
   is one too: a boolean value is never blank (VALUES-1.3), but a response not yet submitted is
   missing, so it is `＿`, and a `<boolean>` made from it is `false`. Once submitted, a
   list response holding nothing shows nothing (VALUES-1.2). A response whose input has no name, beside another
@@ -180,10 +181,11 @@ input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput na
 | `<answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hello</when></award></answer><p>$a.submittedResponses.mi $a.submittedResponses.ti</p>` | shows `＿ ＿`. Type `x` in `mi` and `hello` in `ti`, submit `a`: `x hello` |
 | `<answer name="a"><repeatForSequence name="r" from="1" to="2"><mathInput name="ri"/></repeatForSequence><award><when>$r[1].ri = x and $r[2].ri = y</when></award></answer><p>$a.submittedResponses.r[2].ri $a.creditAchieved</p>` | shows `＿ 0`. Type `x` and `y` in the two inputs, submit `a`: `y 1` |
 | `<answer name="a"><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = x and $m2 = y</when></award></answer><p>$a.submittedResponse</p>` | an error at `$a.submittedResponse` (today `e0102`), an error box in its place |
+| the same answer, with `<p>$a</p>` | shows `＿, ＿`. Type `x` and `y`, submit `a`: `x, y` |
+| the same answer, with `<math>$a</math>` | an error at `$a`, with a blank there |
 | the same answer, with `<p>$a.submittedResponses[1]</p>` | an error at `$a.submittedResponses[1]` (today `w0188` at error level), an error box in its place |
 
-**Exceptions.** What a bare `$a`, or the whole record, gives for an answer with several responses (in what order, and whether a `<list>` can be made from it),
-and what the record is: open, #3192. An answer with no inputs: ANSWERS-2.1. Each response's type:
+**Exceptions.** An answer with no inputs: ANSWERS-2.1, and its responses, a group too, are in the order the awards read them. Each response's type:
 TYPES-2.2.
 
 **Related.** ANSWERS-2.1, TYPES-2.2, NAMES-1.2, REFERENCES-1.3, LISTS-2.4, VALUES-1.2, VALUES-1.3.
@@ -197,7 +199,7 @@ input's name is no error when the response is its entry), #3886 (the JavaScript 
 the reference of an `extend` is marked at the tag), #5234 (both cores: a warning, or nothing, where
 the diagnostic is an error at the attribute), #5182 (the cells core: a bare `$a` of a choice answer
 isn't its response), #5663 and #5670 (the JavaScript core: a list in a `<considerAsResponses>` is a
-response for each entry, and a sequence there makes `submittedResponse` an error). Open: #3192.
+response for each entry, and a sequence there makes `submittedResponse` an error). Both cores: a bare `$a` of several responses, and its responses used whole, aren't a group (#3192).
 `numResponses`, a boolean response before a submission, and an input as one response: decided on
 #3250.
 
@@ -442,6 +444,69 @@ expect:
     shows: "[answer] ⟦w0188⟧"
     diagnostics:
         - { level: error, marks: "$a.submittedResponses[1]", code: doenet-w0188 }
+```
+
+```yaml case
+name: several responses are one item of a list, a group by an extend, and gathered by a collect, and in a math they are an error
+principle: [LISTS-2.5, REFERENCES-1.3]
+doenetML: |
+    <answer name="a"><mathInput name="m" prefill="x"/><textInput name="t" prefill="hi"/><mathInput name="n" prefill="y"/><award><when>$m = x</when></award></answer>
+    <p name="p"><list name="l">$a.currentResponses <math>z</math></list>|$l.numItems|<group name="g" extend="$a.currentResponses"/>|$g.n|<collect componentType="math" from="$a.currentResponses"/></p><p name="q"><math>2$a.currentResponses</math></p>
+expect:
+    showsOf: [{ name: p, shows: "x, hi, y, z|2|x, hi, y|y|x, y" }, { name: q, shows: "2 ＿ ⟦⟧" }]
+    diagnostics: [{ level: error, marks: $a.currentResponses }]
+expectedFailures:
+    cells:
+        ref: "#3192"
+        reason: "the responses are items of the list, and no group can be made or collected from them"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0101 at "<group name=\"g\" extend=\"$a.currentResponses\"/>"'
+            - 'after the load: unexpected error doenet-e0106 at "$g.n"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"math\" from=\"$a.currentResponses\"/>"'
+    js:
+        ref: "#3192"
+        reason: "the responses are items of the list, and no group can be made or collected from them"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$a.currentResponses"'
+            - 'after the load: unexpected warning doenet-w0072 at "<collect componentType=\"math\" from=\"$a.currentResponses\"/>"'
+```
+
+```yaml case
+name: several responses, by a bare reference or as submittedResponses or currentResponses, show as a group with commas, a blank for each before a submission, and come back at a reload
+doenetML: |
+    <answer name="a"><mathInput name="m"/><textInput name="t"/><award><when>$m = x</when></award></answer>
+    <p name="p">$a|$a.submittedResponses|$a.currentResponses</p>
+expect: { showsOf: [{ name: p, shows: "＿, ＿|＿, ＿|＿, " }] }
+steps:
+    - { do: typeMath, name: m, value: x, expect: { showsOf: [{ name: p, shows: "＿, ＿|＿, ＿|x, " }] } }
+    - { do: typeText, name: t, value: hi, expect: { showsOf: [{ name: p, shows: "＿, ＿|＿, ＿|x, hi" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x, hi|x, hi|x, hi" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "x, hi|x, hi|x, hi" }] } }
+expectedFailures:
+    cells:
+        ref: "#3192"
+        reason: "a bare `$a` is an error, and the responses show nothing before a submission"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0102 at "$a"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$a"'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 2 (typeText): unexpected error doenet-e0102 at "$a"'
+            - 'after step 3 (submit): p shows'
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$a"'
+            - 'after step 4 (reload): p shows'
+            - 'after step 4 (reload): unexpected error doenet-e0102 at "$a"'
+    js:
+        ref: "#3192"
+        reason: "a bare `$a` is a blank, and the responses show nothing before a submission"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeText): p shows'
 ```
 
 ```yaml case
