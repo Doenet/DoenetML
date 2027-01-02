@@ -63,7 +63,8 @@ fn with_no_vertex_it_measures_nothing_and_has_no_center() {
     };
     assert_eq!(
         shown(&format!(r#"{ONE}<polygon name="s" vertices="$r"/>"#)),
-        shown(r#"<polygon name="s" vertices=""/>"#),
+        // A list empty for now: `vertices=""` is an error (polygon.vertices).
+        shown(r#"<list name="e" type="point"/><polygon name="s" vertices="$e"/>"#),
     );
 }
 
