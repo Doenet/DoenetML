@@ -4975,10 +4975,8 @@ impl<'a> PlanCtx<'_, 'a> {
                     return None;
                 }
                 if given.component_type.response().is_some() {
-                    return d
-                        .attr_peek(given.node, "list")
-                        .is_none()
-                        .then_some((1, true));
+                    let list = rd.is_list_input(&self.p.ar, rd.template_up(rt, hops), x);
+                    return (!list).then_some((1, true));
                 }
                 let (text, _) = self.written_content_of(given)?;
                 crate::components::values::curve::is_variable_name(text.trim())
@@ -8579,7 +8577,7 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             match d.kind(n) {
                 NodeKind::Element => {
-                    if d.str(n) == "mathInput" && d.attr_peek(n, "list").is_some() {
+                    if d.str(n) == "mathInput" && d.says_list(n) == Some(true) {
                         return true;
                     }
                     inside.extend_from_slice(d.children(n));

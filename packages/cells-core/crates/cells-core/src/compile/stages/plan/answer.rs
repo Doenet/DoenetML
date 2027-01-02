@@ -986,7 +986,7 @@ impl<'a> Planning<'a> {
                     ));
                 };
                 let live = Arg::Elem(*mi, Port::table(expr));
-                own_list = self.is_list_input(t, *mi);
+                own_list = self.rd.is_list_input(&self.ar, t, *mi);
                 if own_list {
                     empty_list_if_missing(live)
                 } else {
@@ -1234,7 +1234,7 @@ impl<'a> Planning<'a> {
                 self.rd.owned_row(t, e, *mi).component_type.response()
         {
             let live = Arg::Elem(*mi, Port::table(expr));
-            own_list = self.is_list_input(t, *mi);
+            own_list = self.rd.is_list_input(&self.ar, t, *mi);
             response = if own_list {
                 empty_list_if_missing(live)
             } else {
@@ -5800,12 +5800,6 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// Whether element `x` of template `t` is a `<mathInput list>`, or an
-    /// extend of one.
-    fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
-        self.rd.input_holds_a_list(&self.ar, t, x) == Some(true)
-    }
-
     /// Whether reference `p` of template `t` names a `<mathInput list>`
     /// whole, through a case's interface the one in the case the name
     /// finds.
@@ -5821,7 +5815,7 @@ impl<'a> Planning<'a> {
             Some(Step::Iface(cid, id)) => self.rd.iface_path_target(*cid, id),
             _ => Some(last),
         };
-        at.is_some_and(|(rt, x)| self.is_list_input(rt, x))
+        at.is_some_and(|(rt, x)| self.rd.is_list_input(&self.ar, rt, x))
     }
 
     /// Plans answer `e`'s implicit input, which outlining made.

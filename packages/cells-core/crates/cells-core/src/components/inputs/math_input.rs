@@ -306,10 +306,7 @@ fn list_binding(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) ->
     // Another list input: its value, a list, written whole (#4324). Read
     // off what is written, as a type read is recorded.
     let over_list = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
-        ctx.ref_written_tag(p) == Some("mathInput")
-            && ctx
-                .ref_written_text(p, "list")
-                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+        ctx.names_list_input(p)
             || ctx
                 .reference_type(p)
                 .ok()

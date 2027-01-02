@@ -79,7 +79,7 @@ impl Dast {
         }
         let of = self.one_named(m, named)?;
         match self.str(of) {
-            "mathInput" => self.attr_peek(of, "list").map(|_| Counted::Math),
+            "mathInput" => (self.says_list(of) == Some(true)).then_some(Counted::Math),
             "repeat" | "repeatForSequence" => ["for", "from", "to", "length", "step"]
                 .iter()
                 .filter_map(|name| self.attr_peek(of, name))

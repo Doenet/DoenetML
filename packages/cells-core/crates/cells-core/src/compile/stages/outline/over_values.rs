@@ -409,7 +409,7 @@ impl Outlining<'_> {
                     );
                 // A sampler or a selection that draws one is one value.
                 let one = ty.list_entry().is_none() || ty.lists_items();
-                if !collection && one && !self.names_list_input(rt, x)
+                if !collection && one && !self.rd().is_list_input(&self.ar, rt, x)
                     || self.rd().draws_one(&self.ar, t, p)
                     || self.rd().draws_one_within(&self.ar, p, (rt, x))
                 {
@@ -945,7 +945,7 @@ impl Outlining<'_> {
             if let Some(a) = d.attr_peek(el.node, "target") {
                 return acts.then(|| rd.single_macro(a))?;
             }
-            d.attr_peek(el.node, "list")?;
+            d.says_list(el.node).filter(|&list| list)?;
             // A list input bound by its content, one reference
             // (`<mathInput list>$l</mathInput>`), writes it, before its
             // `bindValueTo` (INTERACTION-1.1, INTERACTION-1.7, #3610).
@@ -1153,7 +1153,7 @@ impl Outlining<'_> {
         let hops = self.ar.refs[p.index()].hops;
         self.names_whole(p).is_some_and(|x| {
             let t = self.rd().template_up(t, hops);
-            self.names_list_input(t, x) || self.sequence_of_numbers(t, x)
+            self.rd().is_list_input(&self.ar, t, x) || self.sequence_of_numbers(t, x)
         })
     }
 
@@ -1473,7 +1473,7 @@ impl Outlining<'_> {
         }
         let rt = self.rd().template_up(t, plan.hops);
         let holds = match (self.names_whole(p), self.rd().static_target(&self.ar, t, p)) {
-            (Some(x), _) if self.names_list_input(rt, x) => {
+            (Some(x), _) if self.rd().is_list_input(&self.ar, rt, x) => {
                 return self.hold_copy(t, e, p, over);
             }
             (Some(x), _) => self.holds_own_text(rt, x, 0),
@@ -1540,12 +1540,6 @@ impl Outlining<'_> {
             return Some(ty);
         }
         self.holds_own_text(t, self.only_element(t, x)?, depth + 1)
-    }
-
-    /// Whether element `x` of template `t` is a `<mathInput list>`, or an
-    /// extend of one.
-    fn names_list_input(&self, t: TemplateId, x: ElemId) -> bool {
-        self.rd().input_holds_a_list(&self.ar, t, x) == Some(true)
     }
 
     /// Make `e` a list of type `over` holding what `p` names loads with.
@@ -2592,13 +2586,7 @@ impl Outlining<'_> {
         // list over its value reads it as one; a `<mathInput list>`'s value
         // is a list, whose items it reads (LISTS-1.7).
         let node = self.outlined(rt).elems[x.index()].node;
-        let list_input = node != NodeId::NONE
-            && self.dast.attr_peek(node, "list").is_some_and(|a| {
-                !self
-                    .rd()
-                    .attr_text(a)
-                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-            });
+        let list_input = node != NodeId::NONE && self.dast.says_list(node) == Some(true);
         match whole.prop {
             None => list_input && ty.handle_sel().is_some(),
             Some(rp) if Some(rp.sel) == ty.handle_sel() => rp.of == ty && list_input,

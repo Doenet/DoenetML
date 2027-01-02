@@ -770,7 +770,7 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
                 "no tuple"
             }
             "point" | "vector" | "angle"
-                if source == "mathInput" && dast.attr_peek(*e, "list").is_none() =>
+                if source == "mathInput" && dast.says_list(*e) != Some(true) =>
             {
                 match tag {
                     "angle" => "no angle",
@@ -1626,7 +1626,7 @@ fn names_a_typed_entry(dast: &Dast, names: &Names, m: NodeId) -> bool {
             return false;
         };
         if ComponentType::from_tag(dast.str(e)).is_some_and(ComponentType::is_input) {
-            return dast.attr_peek(e, "list").is_some();
+            return dast.says_list(e) == Some(true);
         }
         let mut content = (dast.children(e).iter().copied())
             .filter(|&n| dast.kind(n) != NodeKind::Text || !dast.str(n).trim().is_empty());

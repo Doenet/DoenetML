@@ -762,14 +762,17 @@ impl Document {
         .find_map(|c| self.attr_text(c, name))
     }
 
+    /// Whether input `input`, or else what it extends, is written to hold a
+    /// list (`<mathInput list>`).
+    pub(crate) fn says_list(&self, input: CompIdx) -> bool {
+        (self.input_attr(input, "list")).is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+    }
+
     /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
     /// list>` or an extend of one, or the input an answer whose content is a list made
     /// (ANSWERS-1.8).
     pub fn takes_list(&self, input: CompIdx) -> bool {
-        if self
-            .input_attr(input, "list")
-            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
-        {
+        if self.says_list(input) {
             return true;
         }
         // A copy's input is its referent's again (ADR 0056): the answer

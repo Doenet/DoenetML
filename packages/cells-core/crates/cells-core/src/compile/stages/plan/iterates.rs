@@ -1607,7 +1607,7 @@ impl<'a> Planning<'a> {
             .or_else(|| self.lists_declared(fp)?.first().copied())
             .or_else(|| {
                 (self.rd.target_in_iteration(&self.ar, t, fp)).filter(|&(rt, re)| {
-                    self.rd.input_holds_a_list(&self.ar, rt, re) == Some(true)
+                    self.rd.is_list_input(&self.ar, rt, re)
                         || self.rd.referent_row(rt, re).component_type.is_sequence()
                 })
             })?;

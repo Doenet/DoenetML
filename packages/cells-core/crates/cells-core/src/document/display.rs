@@ -682,11 +682,7 @@ impl Document {
     /// items of; None for any other component.
     pub(crate) fn input_items(&self, c: CompIdx) -> Option<CellIdx> {
         let ty = self.component_type(c);
-        if ty.tag() != "mathInput"
-            || self
-                .input_attr(c, "list")
-                .is_none_or(|v| v.trim().eq_ignore_ascii_case("false"))
-        {
+        if ty.tag() != "mathInput" || !self.says_list(c) {
             return None;
         }
         self.comp_cells(c).get(ty.prop_index("numItems")?).copied()

@@ -322,7 +322,7 @@ impl<'a> SourceReader<'a> {
                     && !el.component_type.plays(Role::WrittenTexts)
                     && !el.component_type.plays(Role::WrittenBooleans)
             }
-            _ => self.input_holds_a_list(ar, t, x) == Some(true),
+            _ => self.is_list_input(ar, t, x),
         }
     }
 
@@ -768,7 +768,7 @@ impl<'a> SourceReader<'a> {
         plan.entries.is_empty()
             && (plan.prop).is_none_or(|rp| rp.of == ty && Some(rp.sel) == ty.default_sel())
             && (crate::compile::stages::plan::one_value_kind(ty).is_some()
-                || ty.handle_sel().is_some() && self.input_holds_a_list(ar, rt, re) != Some(true))
+                || ty.handle_sel().is_some() && !self.is_list_input(ar, rt, re))
     }
 
     /// The entries a value counts that reference `p` of template `t` names
@@ -3123,7 +3123,7 @@ impl<'a> SourceReader<'a> {
     /// Whether item `k` (from 1) of list `x` of template `t` is a reference
     /// to what a reader types ([`Self::shape_typed`]), after items each
     /// written as one (`$m 2`).
-    fn item_shape_typed(&self, t: TemplateId, x: ElemId, k: i64) -> bool {
+    fn item_shape_typed(&self, ar: &Arenas, t: TemplateId, x: ElemId, k: i64) -> bool {
         let (row, d) = (self.elem(t, x), self.dast);
         if row.node == NodeId::NONE || row.extend.is_some() || d.kind(row.node) != NodeKind::Element
         {
@@ -3149,10 +3149,11 @@ impl<'a> SourceReader<'a> {
                         return false;
                     };
                     if before == 0 {
-                        return self.shape_typed(st, s, 0);
+                        return self.shape_typed(ar, st, s, 0);
                     }
                     let tag = self.elem(st, s).component_type.tag();
-                    if !matches!(tag, "math" | "number" | "integer") && !self.shape_typed(st, s, 0)
+                    if !matches!(tag, "math" | "number" | "integer")
+                        && !self.shape_typed(ar, st, s, 0)
                     {
                         return false;
                     }
@@ -3573,7 +3574,7 @@ impl<'a> SourceReader<'a> {
                     // Or a list's that holds one (#5779).
                     (None, [Step::Elem(x), rest @ ..], no_entry)
                         if match rest {
-                            [] => !no_entry && self.is_list_input(rt, *x),
+                            [] => !no_entry && self.is_list_input(ar, rt, *x),
                             [Step::Iter(at)] => {
                                 at.constant_value().is_some()
                                     && self.list_of_a_list_input(ar, rt, *x)
@@ -3598,9 +3599,9 @@ impl<'a> SourceReader<'a> {
                             .as_ref()
                             .is_some_and(|p| matches!(&*p.name(), "x" | "y" | "z"))
                             && match self.elem(rt, *x).component_type.tag() {
-                                "mathInput" => !self.is_list_input(rt, *x),
+                                "mathInput" => !self.is_list_input(ar, rt, *x),
                                 "point" | "vector" => {
-                                    self.shape_typed(rt, *x, 0) && !self.in_binding(m)
+                                    self.shape_typed(ar, rt, *x, 0) && !self.in_binding(m)
                                 }
                                 _ => false,
                             }
@@ -3644,7 +3645,7 @@ impl<'a> SourceReader<'a> {
                                 e.index.constant_value().is_none_or(|k| {
                                     self.most_entered(rt, *x)
                                         .is_none_or(|most| k <= most as i64)
-                                        && !self.always_entered(rt, plan, k)
+                                        && !self.always_entered(ar, rt, plan, k)
                                 })
                             }) =>
                     {
@@ -3694,7 +3695,7 @@ impl<'a> SourceReader<'a> {
                             && plan.entries[0]
                                 .index
                                 .constant_value()
-                                .is_some_and(|k| self.item_shape_typed(rt, *x, k)) =>
+                                .is_some_and(|k| self.item_shape_typed(ar, rt, *x, k)) =>
                     {
                         format!(
                             "'${}' names nothing while what a reader enters has nothing there: it shows a blank then",
@@ -3705,7 +3706,7 @@ impl<'a> SourceReader<'a> {
                     (None, [Step::Elem(x)], false)
                         if self.dast.macro_has_index(m)
                             && !self.copies_whole(m)
-                            && self.shape_typed(rt, *x, 0)
+                            && self.shape_typed(ar, rt, *x, 0)
                             && (self.elem(rt, *x).component_type.tag() != "matrixInput"
                                 || plan
                                     .entries
@@ -3913,7 +3914,7 @@ impl<'a> SourceReader<'a> {
         for n in NodeId::below(d.len()) {
             if d.kind(n) != NodeKind::Element
                 || !matches!(d.str(n), "mathInput" | "textInput")
-                || d.attr_peek(n, "list").is_none()
+                || d.says_list(n) != Some(true)
             {
                 continue;
             }
@@ -4681,7 +4682,7 @@ impl<'a> SourceReader<'a> {
     /// `<list isResponse>` of references, each to an input of one value
     /// (DIAGNOSTICS-2.9). It is a blank before a submission, as the
     /// response is (ANSWERS-1.2).
-    fn always_entered(&self, t: TemplateId, plan: &RefPlan, k: i64) -> bool {
+    fn always_entered(&self, ar: &Arenas, t: TemplateId, plan: &RefPlan, k: i64) -> bool {
         let d = self.dast;
         let answer = plan.steps.iter().find_map(|s| match s {
             Step::Elem(x) if self.elem(t, *x).component_type.tag() == "answer" => {
@@ -4721,7 +4722,7 @@ impl<'a> SourceReader<'a> {
                     matches!(
                         self.elem(up, e).component_type.tag(),
                         "mathInput" | "numberInput" | "textInput" | "booleanInput"
-                    ) && !self.is_list_input(up, e)
+                    ) && !self.is_list_input(ar, up, e)
                 })
         };
         let mut entries = 0;
@@ -4889,16 +4890,6 @@ impl<'a> SourceReader<'a> {
         false
     }
 
-    /// Whether element `x` of template `t` is an input of a list a reader
-    /// enters (`<mathInput list>`).
-    pub(in crate::compile) fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
-        let el = self.elem(t, x);
-        el.component_type.is_input()
-            && el.node != NodeId::NONE
-            && self.dast.kind(el.node) == NodeKind::Element
-            && self.dast.attr_peek(el.node, "list").is_some()
-    }
-
     /// The first reference written in an index of macro `m` (in template
     /// `t`, scope `scope`), at any depth of the tags written there, that
     /// names what reads an input, as written without its `$`.
@@ -5004,10 +4995,10 @@ impl<'a> SourceReader<'a> {
     /// reader types: a math input's (not a list's) or a matrix input's,
     /// or a math whose content is one reference to one, `depth` maths
     /// read through.
-    fn shape_typed(&self, t: TemplateId, x: ElemId, depth: u32) -> bool {
+    fn shape_typed(&self, ar: &Arenas, t: TemplateId, x: ElemId, depth: u32) -> bool {
         let el = self.elem(t, x);
         match el.component_type.tag() {
-            "mathInput" => !self.is_list_input(t, x),
+            "mathInput" => !self.is_list_input(ar, t, x),
             // Unless its size is fixed.
             "matrixInput" => {
                 self.dast.kind(el.node) != NodeKind::Element
@@ -5051,7 +5042,7 @@ impl<'a> SourceReader<'a> {
                         .ok()
                         .flatten()
                         .is_some_and(|(hops, e)| {
-                            self.shape_typed(self.template_up(t, hops), e, depth + 1)
+                            self.shape_typed(ar, self.template_up(t, hops), e, depth + 1)
                         })
             }
             "math" if depth < 8 => {
@@ -5077,7 +5068,7 @@ impl<'a> SourceReader<'a> {
                     .ok()
                     .flatten()
                     .is_some_and(|(hops, e)| {
-                        self.shape_typed(self.template_up(t, hops), e, depth + 1)
+                        self.shape_typed(ar, self.template_up(t, hops), e, depth + 1)
                     })
             }
             _ => false,

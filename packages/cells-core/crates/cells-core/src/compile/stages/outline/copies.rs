@@ -5153,7 +5153,7 @@ impl Outlining<'_> {
         };
         // A copy's response is made from its source's.
         for _ in 0..16 {
-            if rd.input_holds_a_list(&self.ar, rt, re) == Some(true) {
+            if rd.is_list_input(&self.ar, rt, re) {
                 return true;
             }
             let input = (self.settled.answer_responses.iter())
@@ -5162,7 +5162,7 @@ impl Outlining<'_> {
                 .find(|&&(_, r)| r == re);
             if let Some(&((hops, x), _)) = input {
                 let of = rd.template_up(rt, hops);
-                return rd.input_holds_a_list(&self.ar, of, x) == Some(true);
+                return rd.is_list_input(&self.ar, of, x);
             }
             let considered = (self.settled.value_responses.iter())
                 .filter(|((at, _), _)| *at == rt)

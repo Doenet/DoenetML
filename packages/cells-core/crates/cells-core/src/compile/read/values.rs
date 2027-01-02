@@ -314,17 +314,14 @@ impl<'a> SourceReader<'a> {
         let Some((cur_t, e)) = self.static_target(ar, t, p) else {
             return false;
         };
-        self.input_holds_a_list(ar, cur_t, e) == Some(true)
+        self.is_list_input(ar, cur_t, e)
     }
 
-    /// Whether the input written at `node` says it holds a list (`list`),
-    /// where it says either way.
-    fn written_list(&self, node: NodeId) -> Option<bool> {
-        self.dast.attr_peek(node, "list").map(|a| {
-            !self
-                .attr_text(a)
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-        })
+    /// Whether element `e` of template `t` is an input whose value is a list
+    /// (`<mathInput list>`), or an extend of one
+    /// ([`Self::input_holds_a_list`]).
+    pub(in crate::compile) fn is_list_input(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+        self.input_holds_a_list(ar, t, e) == Some(true)
     }
 
     /// Whether element `e` of template `t` is an input that could hold a
@@ -356,7 +353,7 @@ impl<'a> SourceReader<'a> {
                 return None;
             }
             if el.node != NodeId::NONE
-                && let Some(list) = self.written_list(el.node)
+                && let Some(list) = self.dast.says_list(el.node)
             {
                 return Some(list);
             }
@@ -638,7 +635,7 @@ impl<'a> SourceReader<'a> {
         let (tag, name) = (d.str(node), d.attr_name(a));
         let items = self.several_written(d.attr_children(a))?;
         let fix = ComponentType::from_tag(tag)?.attr_one_value(name)?;
-        if d.attr_peek(node, "list").is_some() {
+        if d.says_list(node) == Some(true) {
             return None;
         }
         let message = crate::components::one_value::comma_message(tag, Some(name), fix, &items);

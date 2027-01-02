@@ -681,6 +681,16 @@ impl Dast {
         Some(a)
     }
 
+    /// Whether element `n` says it holds a list (`<mathInput list>`), by its
+    /// own `list`: None where it has none, and off only where it is written
+    /// `false`. What an input that extends another holds is the compile's
+    /// question (`input_holds_a_list`).
+    pub(crate) fn says_list(&self, n: NodeId) -> Option<bool> {
+        let value = self.attr_children(self.attr_peek(n, "list")?);
+        let off = |k: NodeId| self.str(k).trim().eq_ignore_ascii_case("false");
+        Some(!matches!(value, &[k] if self.kind(k) == NodeKind::Text && off(k)))
+    }
+
     /// `attr` that records no read: for what looks at the source without
     /// giving the attribute a meaning. A renamed attribute is found by
     /// its old name too, the new one first ([`RENAMED_ATTRS`]). `extend` finds the attribute an

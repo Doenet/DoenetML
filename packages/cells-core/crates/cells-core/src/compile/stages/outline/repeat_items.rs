@@ -322,7 +322,7 @@ impl Outlining<'_> {
             });
             let Some((rt, re)) = found else {
                 let list = (rd.target_in_iteration(&self.ar, t, p))
-                    .is_some_and(|(rt, re)| rd.input_holds_a_list(&self.ar, rt, re) == Some(true));
+                    .is_some_and(|(rt, re)| rd.is_list_input(&self.ar, rt, re));
                 // One value an iteration holds (`$r[1].m`): one item.
                 if rd.names_one_value(&self.ar, t, p)
                     && let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m])

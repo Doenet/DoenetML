@@ -158,7 +158,7 @@ impl SourceReader<'_> {
                         && self
                             .source_named(t, self.elem(t, e).name_scope, n)
                             .is_some_and(|(of, _)| {
-                                d.str(of) == "mathInput" && d.attr_peek(of, "list").is_none()
+                                d.str(of) == "mathInput" && d.says_list(of) != Some(true)
                             })
             }
             _ => false,

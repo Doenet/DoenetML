@@ -534,10 +534,11 @@ impl Planning<'_> {
         let Ok(Some((hops, e))) = self.rd.lookup_in_doc(t, scope, name, d.source_doc(n), n) else {
             return None;
         };
-        let row = self.rd.referent_row(self.rd.template_up(t, hops), e);
-        if d.attr_peek(row.node, "list").is_some() {
+        let rt = self.rd.template_up(t, hops);
+        if self.rd.is_list_input(&self.ar, rt, e) {
             return None;
         }
+        let row = self.rd.referent_row(rt, e);
         match row.component_type {
             C::MathInput => Some(true),
             C::NumberInput | C::BooleanInput | C::Number | C::Integer | C::Boolean => Some(false),

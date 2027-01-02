@@ -726,7 +726,7 @@ impl<'a> SourceReader<'a> {
             return false;
         }
         // A list input's value is its items.
-        let listed = self.input_holds_a_list(ar, mt, me) == Some(true);
+        let listed = self.is_list_input(ar, mt, me);
         // Its tuple's written entries, a reference or a tag inside one of
         // them no more than part of it, unless a list is among them.
         let text: String = (d.children(node).iter().copied())
@@ -2066,7 +2066,7 @@ impl<'a> SourceReader<'a> {
         {
             return false;
         }
-        self.names_a_list(ar, t, p) || self.input_holds_a_list(ar, rt, x) == Some(true)
+        self.names_a_list(ar, t, p) || self.is_list_input(ar, rt, x)
     }
 
     /// Whether reference `p` of template `t` names whole the vertices of a
@@ -2101,7 +2101,7 @@ impl<'a> SourceReader<'a> {
             && match ar.refs[p.index()].prop {
                 Some(rp) => rp.is_points_as_math() && self.static_target(ar, t, p).is_some(),
                 None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
-                    self.input_holds_a_list(ar, rt, x) == Some(true)
+                    self.is_list_input(ar, rt, x)
                         || self.list_of_a_list_input(ar, rt, x)
                         || self.list_of_pairs_written_whole(rt, x)
                         || self.elem(rt, x).component_type.is_over_a_value_of_points()
@@ -2192,9 +2192,7 @@ impl<'a> SourceReader<'a> {
         self.lookup(t, x, name)
             .ok()
             .flatten()
-            .is_some_and(|(hops, r)| {
-                self.input_holds_a_list(ar, self.template_up(t, hops), r) == Some(true)
-            })
+            .is_some_and(|(hops, r)| self.is_list_input(ar, self.template_up(t, hops), r))
     }
 
     /// Whether reference `p` of template `t` names whole a list of maths

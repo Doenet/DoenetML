@@ -2956,10 +2956,10 @@ impl SourceReader<'_> {
             return false;
         }
         self.static_target(ar, t, p)
-            .is_some_and(|(rt, x)| self.may_be_empty_list(rt, x, 0))
+            .is_some_and(|(rt, x)| self.may_be_empty_list(ar, rt, x, 0))
     }
 
-    fn may_be_empty_list(&self, rt: TemplateId, x: ElemId, depth: u32) -> bool {
+    fn may_be_empty_list(&self, ar: &Arenas, rt: TemplateId, x: ElemId, depth: u32) -> bool {
         let el = &self.outlined(rt).elems[x.index()];
         if el.node == NodeId::NONE || el.extend.is_some() || depth > 32 {
             return false;
@@ -2979,18 +2979,20 @@ impl SourceReader<'_> {
             Some((self.template_up(rt, hops), e))
         };
         // A list input a reader may leave empty (LISTS-2.9, DIAGNOSTICS-2.9).
-        if self.is_list_input(rt, x) {
+        if self.is_list_input(ar, rt, x) {
             return true;
         }
         match self.dast.str(el.node) {
-            "repeat" => named("for").is_some_and(|(t, e)| self.may_be_empty_list(t, e, depth + 1)),
+            "repeat" => {
+                named("for").is_some_and(|(t, e)| self.may_be_empty_list(ar, t, e, depth + 1))
+            }
             "collect" => named("from").is_some_and(|(t, e)| {
                 let kids = self.elem_children(t, e);
                 self.dast.str(self.outlined(t).elems[e.index()].node) == "group"
                     && !kids.is_empty()
                     && kids
                         .iter()
-                        .all(|&k| self.may_be_empty_list(t, k, depth + 1))
+                        .all(|&k| self.may_be_empty_list(ar, t, k, depth + 1))
             }),
             _ if el.component_type.live_len().is_some()
                 && el.component_type.def().structural.is_none() =>
@@ -3022,7 +3024,7 @@ impl SourceReader<'_> {
                 std::iter::once(one_named(&children))
                     .chain(d.attrs(el.node).map(|a| one_named(d.attr_children(a))))
                     .flatten()
-                    .any(|(t, e)| self.may_be_empty_list(t, e, depth + 1))
+                    .any(|(t, e)| self.may_be_empty_list(ar, t, e, depth + 1))
             }
             _ => self
                 .count_attrs(el.component_type)

@@ -1560,7 +1560,7 @@ impl Reader<'_> {
     fn one_value_commas(&self, node: NodeId, component_type: ComponentType) -> Result<()> {
         let d = self.dast;
         if let Some(fix) = component_type.content_one_value()
-            && d.attr_peek(node, "list").is_none()
+            && d.says_list(node) != Some(true)
             && let Some(items) = self.several_written(d.children(node))
         {
             let message =

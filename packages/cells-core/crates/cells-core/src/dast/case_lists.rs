@@ -643,7 +643,7 @@ impl Dast {
         let named = self.named_elements();
         let written = self.elements().any(|n| {
             self.is_in(n, &["updateValue"])
-                || self.is_in(n, &["mathInput"]) && self.attr_peek(n, "list").is_some()
+                || self.is_in(n, &["mathInput"]) && self.says_list(n) == Some(true)
         });
         for n in self.elements() {
             // In a math, only what is in brackets is its items (LISTS-2.9).
@@ -937,7 +937,7 @@ impl Dast {
         }
         let y = self.one_named(x, named)?;
         match self.str(y) {
-            "mathInput" if self.attr_peek(y, "list").is_none() => Some("math"),
+            "mathInput" if self.says_list(y) != Some(true) => Some("math"),
             "textInput" => Some("text"),
             "booleanInput" => Some("boolean"),
             tag => VALUES[..4].iter().copied().find(|v| *v == tag),
@@ -965,7 +965,7 @@ impl Dast {
                 !of.is_empty()
                     && of.iter().all(|&y| {
                         self.is_in(y, LISTS)
-                            || self.is_in(y, &["mathInput"]) && self.attr_peek(y, "list").is_some()
+                            || self.is_in(y, &["mathInput"]) && self.says_list(y) == Some(true)
                     })
             })
     }

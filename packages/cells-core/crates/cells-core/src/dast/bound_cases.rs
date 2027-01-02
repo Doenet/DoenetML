@@ -17,13 +17,7 @@ impl Dast {
         }
         let named = self.named_elements();
         (self.elements())
-            .filter(|&n| {
-                self.is_tag(n, "mathInput")
-                    && self.attr_peek(n, "list").is_some_and(|a| {
-                        self.literal(self.attr_children(a))
-                            .is_none_or(|t| !t.trim().eq_ignore_ascii_case("false"))
-                    })
-            })
+            .filter(|&n| self.is_tag(n, "mathInput") && self.says_list(n) == Some(true))
             .filter_map(|n| {
                 let m = self.binding_of(n)?;
                 let x = self.held_by_groups(self.one_named(m, &named)?, &named);
