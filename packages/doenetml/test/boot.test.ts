@@ -440,10 +440,12 @@ describe("the worker's wasm on a slow connection (#6009)", () => {
 
     /** A load whose worker waits for the page's wasm, as one just started. */
     function slowLoad(overrides: Record<string, unknown> = {}) {
-        const worker = fakeWorker({
-            setWasmModule: vi.fn(async () => true),
+        const setWasmModule = vi.fn(async () => true);
+        const worker = {
+            ...fakeWorker(),
+            setWasmModule,
             ...overrides,
-        });
+        };
         const made = storeWith(worker);
         made.store.instance.workerWantsWasm = true;
         const core = () => coreSelector(made.store.getState());
