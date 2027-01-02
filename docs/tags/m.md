@@ -21,8 +21,7 @@ viewer draws an embedded input is its renderer's, which no case reads.
 **Statement.** An `<m>` draws the LaTeX written in it as written: its commands (`\times`,
 `\cdot`, `\frac`, `\%`, `\approx`, `\mathrm`, `\left(` `\right)`, `\text{}`, `\{ \}`), and
 its commas, which in an `<m>` are LaTeX, not lists (`<intComma>` included). `$m.latex` is the LaTeX
-it draws, and `$m.text` its text, for LaTeX that reads as a math. What `$m.text` is for LaTeX that
-doesn't read as a math is open. `$m.latex` can be set, by an action or an input bound to it, where the `<m>`
+it draws, and `$m.text` its text, for LaTeX that reads as a math. For LaTeX that doesn't, `$m.text` is the LaTeX. `$m.latex` can be set, by an action or an input bound to it, where the `<m>`
 holds only LaTeX written in it, or nothing; where it holds a reference or an input beside LaTeX, it can't.
 Whether that of an `<m>` holding one reference alone, or of an `<me>`, can be set isn't stated.
 
@@ -36,6 +35,12 @@ expect: { shows: "3 4 5 \\div 2, \\frac{1}{2} \\approx 0.5, 50\\% \\mathrm{kg}, 
 name: latex is the LaTeX drawn, and text its text
 doenetML: <m name="a">\frac{1}{2} \cdot 50\%</m><m name="b">x^2+y</m><p>{$a.latex} {$b.latex} {$b.text}</p>
 expect: { shows: "\\frac{1}{2} 50\\% x^2+y {\\frac{1}{2} \\cdot 50\\%} {x^2+y} {x² + y}" }
+```
+
+```yaml case
+name: the text of LaTeX that doesn't read as a math is the LaTeX
+doenetML: <m name="a">a \approx b</m> <m name="b">\frac{a</m>|$a.text|$b.text
+expect: { shows: 'a \approx b \frac{a|a \approx b|\frac{a' }
 ```
 
 ```yaml case

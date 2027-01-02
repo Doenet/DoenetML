@@ -6201,8 +6201,8 @@ PreFigure has a length of its own for a slope field's marks, from how far apart 
 field's marks as solid lines that nothing shows through. So a slope field's `markLength`, a dashed or
 dotted `lineStyle` and a style definition's `lineOpacity` do nothing here, with a warning: at the attribute when
 the field has it (DIAGNOSTICS-2.1), or at the field when a style definition does. Where a unit across isn't as long as a unit
-up, `normalize` doesn't make a field's arrows as long as each other, but as long in the graph's units, with a
-warning at `normalize`.
+up, `normalize` doesn't make a field's arrows as long as each other, but as long in the graph's units, with an
+info at `normalize`: nothing in the document is wrong, and there is nothing to change in it.
 
 A field whose function isn't a formula, as one through points or a piecewise one, isn't drawn, with a
 warning at it, though a curve of such a function is (graph.prefigure-curves). Nor is a field, as a curve isn't,
@@ -6370,14 +6370,27 @@ expect:
 ```yaml case
 # Pinning: how long: the 24 pixels of markLength are an arrow's whose units across and up are as long as the
 # two scales' geometric mean, so here one across is half as long and one up twice as long.
-name: with normalize, arrows on axes of different scales are as long in the graph's units, with a warning at normalize
+name: with normalize, arrows on axes of different scales are as long in the graph's units, with an info at normalize
 doenetML: <graph name="g" renderer="prefigure" xMin="-20" xMax="20" yMin="-5" yMax="5"><vectorField normalize>(y, -x)</vectorField></graph>
 expect:
     renders:
         g:
             kind: prefigure
             draws: [{ kind: vectorField, marks: [[0, 1, [12, 0]], [-1, 0, [0, 48]], [0, 0, null]] }]
-    diagnostics: [{ level: warning, marks: normalize }]
+    diagnostics: [{ level: info, marks: normalize }]
+expectedFailures:
+    cells:
+        ref: "#5999"
+        reason: "a warning, not an info"
+        fails:
+            - 'after the load: no info at "normalize"'
+            - 'after the load: unexpected warning doenet-w0174 at "normalize"'
+    js:
+        ref: "#5999"
+        reason: "a warning, not an info"
+        fails:
+            - 'after the load: no info at "normalize"'
+            - 'after the load: unexpected warning doenet-w0174 at "normalize"'
 ```
 
 ```yaml case

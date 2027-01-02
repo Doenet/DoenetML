@@ -711,9 +711,9 @@ An `expect` has any of:
       its own `kind`, drawn by the polygon's renderer): `vertices`, `filled`, and
       `verticesMovable`, one entry per vertex, whether a reader can drag that vertex alone (it is
       drawn with a handle): none when `verticesDraggable="false"`, `fixLocation` or `fixed` holds
-      it. Which vertices of a regular polygon offer a handle is an open question
-      (#3804): each core sends the first alone (`vertexIndicesDraggable`), and no case checks
-      it. No `labelPosition`.
+      it. Only the first vertex of a regular polygon offers one, and of a polygon with
+      `rigid` or `preserveSimilarity` (polygon.rigid): each core sends it alone
+      (`vertexIndicesDraggable`). No `labelPosition`.
     - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
       fill and no `labelPosition`.
     - An `<angle>`'s, `kind: angle`, which has no `movable`, as a reader never drags one: `vertex`;
