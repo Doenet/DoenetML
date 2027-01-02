@@ -1,8 +1,9 @@
 //! Awards copied from a repeat, and the settings, selections, actions and
 //! choices beside answers that were refused or misread.
 
+use cells_core::BoxPlace;
 use cells_core::DiagnosticKind::{self, Error, Info, Warning};
-use cells_core::testing::test_utils::load;
+use cells_core::testing::test_utils::{load, load_with_seed};
 
 /// The text of `z` in `src`, and its errors, warnings and infos, by code.
 fn shown(src: &str) -> (String, Vec<(DiagnosticKind, String)>) {
@@ -134,4 +135,22 @@ fn a_branch_that_copies_the_one_it_is_in_boxes_its_choice_alone() {
         said.contains(&(Error, "doenet-e0104".to_string())),
         "{said:?}"
     );
+}
+
+/// The box of an error deep in an option a select didn't pick is where that
+/// option was written, before what a later one shows (CHOICES-2.8).
+#[test]
+fn a_box_in_a_nested_option_not_picked_goes_before_the_pick() {
+    let src = r#"<p name="p"><select name="s"><option>1<select><option><foo/></option></select></option><option>5</option></select></p>"#;
+    let mut passed_over = 0;
+    for seed in 0..16 {
+        let doc = load_with_seed(src, seed).unwrap();
+        if doc.rendered_text(doc.resolve_path("p").unwrap()) != "5" {
+            continue;
+        }
+        passed_over += 1;
+        let places: Vec<BoxPlace> = doc.error_boxes().iter().map(|b| b.place).collect();
+        assert_eq!(places, [BoxPlace::Before], "seed {seed}");
+    }
+    assert!(passed_over > 0);
 }

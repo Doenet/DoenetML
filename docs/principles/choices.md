@@ -5212,6 +5212,11 @@ expectedFailures:
             - 'after step 2 (load): unexpected error doenet-e0005 at "<else copy=\"$e\"/>"'
             - 'after step 3 (load): no error at "$k"'
             - 'after step 3 (load): unexpected error doenet-e0005 at "<option copy=\"$k\"/>"'
+    cells:
+        ref: "#3894"
+        reason: "the error in the option not picked shows its box where the option was written, as DIAGNOSTICS-2.5 says: the last step's `shows` leaves it out"
+        fails:
+            - 'after step 3 (load): shows'
 ```
 
 ```yaml case

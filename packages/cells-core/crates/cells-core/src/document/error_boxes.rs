@@ -41,7 +41,7 @@ pub(crate) enum Cause {
     MadeChild,
     /// Something in this `<option>` of a `<select>`: its box where the
     /// option was written when the select didn't pick it (CHOICES-2.8).
-    InOption(NodeId),
+    InOption,
     /// Anything else.
     Other,
 }
@@ -290,11 +290,11 @@ impl Document {
                 // In an option a select didn't pick, written before every
                 // option it picked: before the select, where the option
                 // was written (CHOICES-2.8). Nodes number in source order.
-                let place = match *cause {
-                    Cause::InOption(option)
-                        if k > 0
-                            && chain.get(k - 1) == Some(&option)
-                            && place == BoxPlace::After
+                let place = match (cause, k.checked_sub(1).and_then(|k| chain.get(k))) {
+                    // The option of this select, whichever one further in
+                    // the error is written in.
+                    (Cause::InOption, Some(&option))
+                        if place == BoxPlace::After
                             && self.component_type(c).tag() == "select"
                             && self.component_children(c).all(|p| {
                                 let node = self.components.dast_node[p.index()];
@@ -568,12 +568,12 @@ pub(crate) fn error_chains(
                 })
             {
                 Cause::MadeChild
-            } else if let Some(w) = chain.windows(2).find(|w| {
+            } else if chain.windows(2).any(|w| {
                 dast.kind(w[0]) == NodeKind::Element
                     && dast.str(w[0]) == "option"
                     && dast.str(w[1]) == "select"
             }) {
-                Cause::InOption(w[0])
+                Cause::InOption
             } else {
                 Cause::Other
             };
