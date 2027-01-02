@@ -93,6 +93,26 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a value with a blank in it is skipped as a blank is, and items all written as blanks give a blank, with a warning
+principle: [LISTS-2.5, DIAGNOSTICS-2.1]
+doenetML: <p><argMax><math>2+()</math> <number>5</number> <number>1</number></argMax>|<argMax><math/></argMax></p>
+expect: { shows: "2|＿", diagnostics: [{ level: warning, marks: <argMax><math/></argMax> }] }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "items all written as blanks give 0, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<argMax><math/></argMax>"'
+    js:
+        ref: "#5981"
+        reason: "a value with a blank is the largest, and items all written as blanks give 1, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<argMax><math/></argMax>"'
+```
+
+```yaml case
 name: when every item is a blank it is a blank, with an info at load
 principle: DIAGNOSTICS-2.9
 doenetML: <mathInput name="a" prefill="3"/><p name="p"><argMax>$a</argMax></p>
@@ -129,11 +149,3 @@ expectedFailures:
             - 'after the load: no warning at "<argMax/>"'
             - 'after the load: unexpected info doenet-i0049 at "<argMax/>"'
 ```
-
-## Open items
-
-These are questions of the `<argMin>` too, and no case checks them.
-
-- **A value that holds a blank,** such as `2+＿`. The JavaScript core takes it as the largest item, and the cells core skips
-  it, as LISTS-2.5 says of a blank.
-- **Items that are all written as blanks,** as in `<argMax><math/></argMax>`: whether that is a warning, as no items is.

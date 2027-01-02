@@ -6023,18 +6023,40 @@ name: a summaryStatistics reads a text among its numbers as a number, and leaves
 doenetML: <setup><summaryStatistics name="n">72 91 65 <text>88</text></summaryStatistics><summaryStatistics name="a">72 91 65 <text>absent</text></summaryStatistics></setup><p>$n.count $n.sum | $a.count $a.sum</p>
 expect:
     shows: "4 316 | 3 228"
-    diagnostics: []
+    diagnostics: [{ level: warning, marks: <text>absent</text> }]
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<text>absent</text>"'
+    js:
+        ref: "#5981"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<text>absent</text>"'
 ```
 
 ```yaml case
 # Pinning: no statement decides what an item with no numerical value becomes; both cores keep `abc`
 # in the expression of a sum, a mean, a min, a max and a cumulativeSum, as the math `a b c`. A
-# summaryStatistics leaves it out (summaryStatistics.missing), and that nothing is said of it is pinned too.
+# summaryStatistics leaves it out, with a warning at it (summaryStatistics.missing).
 name: a text that reads as no number is kept in a sum's expression, and a summaryStatistics leaves it out
 doenetML: <setup><summaryStatistics name="s"><number>1</number> <text>abc</text></summaryStatistics></setup><p><sum><number>1</number> <text>abc</text></sum> | <mean><number>1</number> <text>abc</text></mean> | <min><number>7</number> <text>abc</text></min> | <max><number>1</number> <text>abc</text></max> | <cumulativeSum><number>1</number> <text>abc</text></cumulativeSum> | $s.count $s.sum $s.mean</p>
 expect:
     shows: "1 + a b c | \\frac{1 + a b c}{2} | \\operatorname{min}( 7, a b c ) | \\operatorname{max}( 1, a b c ) | 1, 1 + a b c | 1 1 1"
-    diagnostics: []
+    diagnostics: [{ level: warning, marks: <text>abc</text> }]
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<text>abc</text>"'
+    js:
+        ref: "#5981"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<text>abc</text>"'
 ```
 
 ```yaml case
@@ -7972,17 +7994,20 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   that holds several, by the same table, or is written with no items, is the error, with
   `matchPartial` too, as an ordering earns no part of its credit: the comparison is `false`. A count
   that can change and may be one is an info.
-- **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`), takes
-  its items as its arguments. An entry, a property of one value, a math, a tuple and a wrapper of
-  one are each one argument. A `<group>` of several is not a value: given to a function it is a type
-  mismatch, an error, and a blank; collect its maths into a list first. An atom, an ion, a function
-  and an interval aren't arguments either, though a `<math>` may hold an atom or an ion
-  (REFERENCES-2.2): given to a function, alone or in a list, each is a type mismatch too, and so is
-  a container, such as a `<p>`. A component with no value, such as a circle, is an error too, with a
-  blank (VALUES-1.4). Too many or too few arguments is a warning (an error at the attribute where
-  they are written in an `<evaluate>`'s `input`, evaluate.value), or an info, at load, when a value
-  that can change decides the count. An input that holds one value is one argument whatever is typed in it, so
-  `$$f($t)` of a function of two variables is a warning. A list input given as all of the arguments
+- **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`),
+  takes its items as its arguments. An entry, a property of one value, a math, a tuple and a
+  wrapper of one are each one argument. A `<group>` of several is not a value: given to a function
+  it is a type mismatch, an error, and a blank; collect its maths into a list first. An atom, an
+  ion, a function and an interval aren't arguments either, though a `<math>` may hold an atom or
+  an ion (REFERENCES-2.2): given to a function, alone or in a list, each is a type mismatch too,
+  and so is a container, such as a `<p>`. A component with no value, such as a circle, is an error
+  too, with a blank (VALUES-1.4). Too many or too few arguments can never work, so it is an error
+  at the reference, or at the attribute in an `<evaluate>`'s `input` (evaluate.value), and a
+  blank. A written list, or a property of a fixed number of values, counts as what it holds. It is
+  an info, at load, when a value that can change decides the count, and a warning when only a
+  fixed value read by a reference decides how many the function takes, as with `variables="$v"`
+  (DIAGNOSTICS-2.1). An input that holds one value is one argument whatever is typed in it, so
+  `$$f($t)` of a function of two variables is an error. A list input given as all of the arguments
   may be empty, too few, so there is an info at the reference (DIAGNOSTICS-2.9).
 - **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. In a
   plain `<mathInput>`, an entry with a comma outside brackets is a blank, and the box keeps what was
@@ -8026,7 +8051,8 @@ interval as a value, with no warning), #3312 (the JavaScript core: no commas bet
 list of labels, groups or `<m>`s), #2857 (the JavaScript core: the error box of an input's `list`
 written with a reference takes the input's place), #2851 (the JavaScript core: `$$f()` of a function
 of one input is given a blank, and a circle's center given as one argument is an info where the
-center comes from an input), #5353 (the cells core: too few arguments in a point's coordinate or a
+center comes from an input), #5981 (both cores: a wrong number of arguments is a
+warning), #5353 (the cells core: too few arguments in a point's coordinate or a
 function's formula refuses the point or the function), #5354 (the cells core: no warning where the
 function's `variables` is a reference), #5382 (both cores: a point whose `coords` is a list is a
 blank), #5383 (the cells core refuses
@@ -8441,12 +8467,27 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a function given too many arguments is a blank, with a warning
+name: a function given too many arguments is a blank, with an error
 doenetML: <setup><function name="f">x^2</function></setup><p>$$f(1,2) $$f(3)</p>
 expect:
-    shows: ＿ 9
+    shows: "＿ ⟦⟧ 9"
     diagnostics:
-        - { level: warning, marks: "$$f(1,2)", code: doenet-w0249 }
+        - { level: error, marks: "$$f(1,2)" }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$$f(1,2)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(1,2)"'
+    js:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$$f(1,2)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(1,2)"'
 ```
 
 ```yaml case
@@ -8744,11 +8785,34 @@ doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="g">x^2</function><list name="l">2 5</list><list name="nl" type="number">2 5</list><list name="one">3</list><convertSetToList name="m">{2, 5}</convertSetToList></setup>
     <p>$$f($l) | $$f($nl) | $$f( $l ) | $$f($one, 1) | $$f($l[1], 3) | $$f($m) | <evaluate function="$f" input="$l"/> | $$g($l) | <evaluate function="$g" input="$l"/> | $$g($one)</p>
 expect:
-    shows: "7 | 7 | 7 | 4 | 5 | ＿ | 7 | ＿ | ＿ | 9"
+    shows: "7 | 7 | 7 | 4 | 5 | ＿ ⟦⟧ | 7 | ＿ ⟦⟧ | ＿ ⟦⟧ | 9"
     diagnostics:
-        - { level: warning, marks: "$$f($m)", code: doenet-w0249 }
-        - { level: warning, marks: "$$g($l)", code: doenet-w0249 }
-        - { level: warning, marks: '<evaluate function="$g" input="$l"/>', code: doenet-w0249 }
+        - { level: error, marks: "$$f($m)" }
+        - { level: error, marks: "$$g($l)" }
+        - { level: error, marks: 'input="$l"' }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$$f($m)"'
+            - 'after the load: no error at "$$g($l)"'
+            - 'after the load: no error at "input=\"$l\""'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($m)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$g($l)"'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$g\" input=\"$l\"/>"'
+    js:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$$f($m)"'
+            - 'after the load: no error at "$$g($l)"'
+            - 'after the load: no error at "input=\"$l\""'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($m)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$g($l)"'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$g\" input=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -8758,10 +8822,29 @@ doenetML: |
     <p>$$f($P.xs) | $$f( $Q.xs ) | <evaluate function="$f" input="$P.xs"/> | $$h($P.xs, 1) | $$h(1, $P.xs) | $$f($P.x, 1) | $$f($P.xs[2], 1) | $$f($P.x) | $$g($P.xs)</p>
     <setup><point name="Q">(1,3)</point></setup>
 expect:
-    shows: "7 | 4 | 7 | 15 | 20 | 3 | 6 | ＿ | ＿"
+    shows: "7 | 4 | 7 | 15 | 20 | 3 | 6 | ＿ ⟦⟧ | ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: "$$f($P.x)", code: doenet-w0249 }
-        - { level: warning, marks: "$$g($P.xs)", code: doenet-w0249 }
+        - { level: error, marks: "$$f($P.x)" }
+        - { level: error, marks: "$$g($P.xs)" }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$$f($P.x)"'
+            - 'after the load: no error at "$$g($P.xs)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P.x)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$g($P.xs)"'
+    js:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$$f($P.x)"'
+            - 'after the load: no error at "$$g($P.xs)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P.x)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$g($P.xs)"'
 ```
 
 ```yaml case
@@ -8813,6 +8896,20 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<boolean><list type=\"number\"/></boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean><list/></boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
+```
+
+```yaml case
+name: an empty list in an attribute that takes one value is an error, and the attribute is read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: <list name="nl" type="number"/><p name="p"><round numDecimals="$nl">1.6</round></p>
+expect: { showsOf: [{ name: p, shows: "2⟦⟧" }], diagnostics: [{ level: error, marks: $nl }] }
+expectedFailures:
+    js:
+        ref: "#5981"
+        reason: "no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$nl"'
 ```
 
 ```yaml case
@@ -8928,15 +9025,24 @@ doenetML: |
     <list name="ml"><m>x</m><m>y</m></list>
     <p>$$f($pl) | $$f($P) | $$f($vl) | $$f($ml)</p>
 expect:
-    shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) x, y ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
+    shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) x, y ( 4, 6 ) | ＿ ⟦⟧ | ( 4, 6 ) | x + y"
     diagnostics:
-        - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
+        - { level: error, marks: "$$f($P)" }
 expectedFailures:
-    js:
-        ref: "#3312"
-        reason: "no comma between the <m>s"
+    cells:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'after the load: no error at "$$f($P)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P)"'
+    js:
+        ref: "#3312, #5981"
+        reason: "no comma between the <m>s; a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$$f($P)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P)"'
 ```
 
 ```yaml case
@@ -9338,35 +9444,67 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a point, a vector, a math holding a tuple, a point's coords and a circle's center are each one argument, too few for a function of two, a warning wherever they are dragged
+name: a point, a vector, a math holding a tuple, a point's coords and a circle's center are each one argument, too few for a function of two, an error wherever they are dragged
 principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.2]
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><math name="m">(2,3)</math></setup><mathInput name="mc" prefill="(1,2)"/>
     <graph><point name="P">(2,3)</point><vector name="v">(1,2)</vector><circle name="c" center="(1,2)"/><circle name="d" center="$mc"/></graph>
     <p name="p">$$f($P)|$$f($v)|$$f($m)|$$f($P.coords)|$$f($c.center)|$$f($d.center)|$$f($P.x)</p>
 expect:
-    showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿|＿|＿" }]
+    showsOf: [{ name: p, shows: "＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧" }]
     diagnostics:
         - { level: info, marks: 'center="$mc"' }
-        - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
-        - { level: warning, marks: "$$f($v)", code: doenet-w0249 }
-        - { level: warning, marks: "$$f($m)", code: doenet-w0249 }
-        - { level: warning, marks: "$$f($P.coords)", code: doenet-w0249 }
-        - { level: warning, marks: "$$f($c.center)", code: doenet-w0249 }
-        - { level: warning, marks: "$$f($d.center)", code: doenet-w0249 }
-        - { level: warning, marks: "$$f($P.x)", code: doenet-w0249 }
+        - { level: error, marks: "$$f($P)" }
+        - { level: error, marks: "$$f($v)" }
+        - { level: error, marks: "$$f($m)" }
+        - { level: error, marks: "$$f($P.coords)" }
+        - { level: error, marks: "$$f($c.center)" }
+        - { level: error, marks: "$$f($d.center)" }
+        - { level: error, marks: "$$f($P.x)" }
 expectedFailures:
-    js:
-        ref: "#2851, #3949"
-        reason: "an info where the circle's center comes from an input, though it always has two coordinates; no info at load where a reader could cause it"
+    cells:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
         fails:
-            - 'no info at "center=\"$mc\""'
-            - 'no warning at "$$f($d.center)"'
-            - 'unexpected info doenet-w0249 at "$$f($d.center)"'
+            - 'after the load: p shows'
+            - 'after the load: no error at "$$f($P)"'
+            - 'after the load: no error at "$$f($v)"'
+            - 'after the load: no error at "$$f($m)"'
+            - 'after the load: no error at "$$f($P.coords)"'
+            - 'after the load: no error at "$$f($c.center)"'
+            - 'after the load: no error at "$$f($d.center)"'
+            - 'after the load: no error at "$$f($P.x)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($v)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($m)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P.coords)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($c.center)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($d.center)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P.x)"'
+    js:
+        ref: "#2851, #3949, #5981"
+        reason: "an info where the circle's center comes from an input, though it always has two coordinates; no info at load where a reader could cause it; a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "center=\"$mc\""'
+            - 'after the load: no error at "$$f($P)"'
+            - 'after the load: no error at "$$f($v)"'
+            - 'after the load: no error at "$$f($m)"'
+            - 'after the load: no error at "$$f($P.coords)"'
+            - 'after the load: no error at "$$f($c.center)"'
+            - 'after the load: no error at "$$f($d.center)"'
+            - 'after the load: no error at "$$f($P.x)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($v)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($m)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P.coords)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($c.center)"'
+            - 'after the load: unexpected info doenet-w0249 at "$$f($d.center)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($P.x)"'
 ```
 
 ```yaml case
-name: an evaluation with too few arguments in a point's coordinate or in another function's formula is a blank there, with a warning at it
+name: an evaluation with too few arguments in a point's coordinate or in another function's formula is a blank there, with an error at it
 principle: DIAGNOSTICS-2.5
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="g" variables="x y">$$f((x, y))</function></setup>
@@ -9375,8 +9513,25 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "(＿, 2)" }]
     diagnostics:
-        - { level: warning, marks: "$$f((x, y))", code: doenet-w0249 }
-        - { level: warning, marks: "$$f(1)", code: doenet-w0249 }
+        - { level: error, marks: "$$f((x, y))" }
+        - { level: error, marks: "$$f(1)" }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: no error at "$$f((x, y))"'
+            - 'after the load: no error at "$$f(1)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f((x, y))"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(1)"'
+    js:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: no error at "$$f((x, y))"'
+            - 'after the load: no error at "$$f(1)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(1)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f((x, y))"'
 ```
 
 ```yaml case
@@ -9543,65 +9698,73 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.5
-name: a list of the wrong length given to a function in a point's coordinate is a blank there, with a warning
+name: a list of the wrong length given to a function in a point's coordinate is a blank there, with an error
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><list name="l">1 2 3</list></setup>
     <graph><point name="Q">($$f($l), 2)</point></graph><p name="p">$Q</p>
 expect:
     showsOf: [{ name: p, shows: "(＿, 2)" }]
-    diagnostics: [{ level: warning, marks: "$$f($l)", code: doenet-w0249 }]
+    diagnostics: [{ level: error, marks: "$$f($l)" }]
 expectedFailures:
-    js:
-        ref: "#5353"
-        reason: "an info in place of the warning"
-        fails:
-            - 'no warning at "$$f($l)"'
-            - 'unexpected info doenet-w0249 at "$$f($l)"'
     cells:
-        ref: "#5353"
-        reason: "evaluated at the first two entries, with no warning"
+        ref: "#5353, #5981"
+        reason: "evaluated at the first two entries, with no warning; a wrong number of arguments is a warning, with no error box"
         fails:
             - 'after the load: p shows'
-            - 'no warning at "$$f($l)"'
+            - 'after the load: no error at "$$f($l)"'
+    js:
+        ref: "#5353, #5981"
+        reason: "an info in place of the warning; a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: no error at "$$f($l)"'
+            - 'after the load: unexpected info doenet-w0249 at "$$f($l)"'
 ```
 
 ```yaml case
-name: a list of the wrong length given to a function in a number makes it a blank, with a warning
+name: a list of the wrong length given to a function in a number makes it a blank, with an error
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><list name="l">1 2 3</list></setup>
     <p name="p"><number>$$f($l)</number></p>
 expect:
-    showsOf: [{ name: p, shows: "＿" }]
-    diagnostics: [{ level: warning, marks: "$$f($l)", code: doenet-w0249 }]
+    showsOf: [{ name: p, shows: "＿⟦⟧" }]
+    diagnostics: [{ level: error, marks: "$$f($l)" }]
 expectedFailures:
-    js:
-        ref: "#3210"
-        reason: "NaN, not a blank"
-        fails:
-            - 'after the load: p shows'
     cells:
-        ref: "#5353"
-        reason: "evaluated at the first two entries, with no warning"
+        ref: "#5353, #5981"
+        reason: "evaluated at the first two entries, with no warning; a wrong number of arguments is a warning, with no error box"
         fails:
             - 'after the load: p shows'
-            - 'no warning at "$$f($l)"'
+            - 'after the load: no error at "$$f($l)"'
+    js:
+        ref: "#3210, #5981"
+        reason: "NaN, not a blank; a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$$f($l)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($l)"'
 ```
 
 ```yaml case
-name: a list of the wrong length given to a function in another function's formula is a blank there, with a warning
+name: a list of the wrong length given to a function in another function's formula is a blank there, with an error
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><list name="l">1 2 3</list><function name="g">$$f(x,$l)</function></setup>
     <p name="p">$$g(1)</p>
 expect:
     showsOf: [{ name: p, shows: "＿" }]
-    diagnostics: [{ level: warning, marks: "$$f(x,$l)", code: doenet-w0249 }]
+    diagnostics: [{ level: error, marks: "$$f(x,$l)" }]
 expectedFailures:
     cells:
-        ref: "#5353"
-        reason: "the list is added in the formula, with no warning"
+        ref: "#5353, #5981"
+        reason: "the list is added in the formula, with no warning; a wrong number of arguments is a warning, with no error box"
         fails:
             - 'after the load: p shows'
-            - 'no warning at "$$f(x,$l)"'
+            - 'after the load: no error at "$$f(x,$l)"'
+    js:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: no error at "$$f(x,$l)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(x,$l)"'
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load

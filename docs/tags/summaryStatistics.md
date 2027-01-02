@@ -92,7 +92,7 @@ doenetML: <mathInput name="n" prefill="3"/><mathInput name="m" prefill="5"/><sum
 expect:
     showsOf: [{ name: p, shows: "5 3.4 6" }]
     renders: { s: { kind: summaryStatistics, statistics: [[mean, "3.4"], [count, "5"]] } }
-    diagnostics: [{ level: info, marks: 'length="$n"' }]
+    diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: $m }]
 steps:
     - do: typeMath
       name: n
@@ -102,13 +102,23 @@ steps:
           renders: { s: { statistics: [[mean, "4"], [count, "3"]] } }
     - { do: typeMath, name: m, value: "9", expect: { showsOf: [{ name: p, shows: "3 5.33 9" }] } }
 expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "no info at load at an item a reader can leave blank"
+        fails:
+            - 'after the load: no info at "$m"'
+            - 'after step 1 (typeMath): no info at "$m"'
+            - 'after step 2 (typeMath): no info at "$m"'
     js:
-        ref: "#3949"
-        reason: "no info at load where a reader could cause it"
+        ref: "#3949, #5981"
+        reason: "no info at load where a reader could cause it; no info at load at an item a reader can leave blank"
         fails:
             - 'after the load: no info at "length=\"$n\""'
+            - 'after the load: no info at "$m"'
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): no info at "$m"'
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
+            - 'after step 2 (typeMath): no info at "$m"'
 ```
 
 ```yaml case
@@ -127,28 +137,63 @@ expect:
 
 ### summaryStatistics.missing: an item that isn't a number is left out, and a summary of none is blank
 
-**Statement.** An item with no numerical value, an infinite one and a blank are left out, as
-in a box plot (chart.boxes): `count` is how many are left. With no numbers left, `count` is `0` and the mean, the minimum and the like have no value: a
-blank where one is read (VALUES-2.3), and an empty cell in the table. No items at all is a warning at the summaryStatistics when the DoenetML shows it has none, and an info,
-at load, when a value that can change could leave it none (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9), as for a `<mean>` (mean.value).
+**Statement.** An item with no numerical value, an infinite one and a blank are left out, as in a
+box plot (chart.boxes): `count` is how many are left. There is a warning at each, or one at the
+summaryStatistics for plain text (DIAGNOSTICS-2.1), and from a value that can change an info at the
+value, at load (DIAGNOSTICS-2.9). With no numbers left, `count` and `sum` are `0`, as a `<sum>` of
+nothing is, and the mean, the minimum and the like have no value: a blank where one is read
+(VALUES-2.3), and an empty cell in the table. No items at all is a warning at the summaryStatistics
+when the DoenetML shows it has none, and an info, at load, when a value that can change could leave
+it none (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9), as for a `<mean>` (mean.value).
 
 ```yaml case
-# Pinning: that nothing is said of them: both cores have no diagnostic. A chart has a warning at such a value
-# (chart.boxes).
-name: items that aren't finite numbers are left out
+name: items that aren't finite numbers are left out, with a warning at each, or one at the tag for text
 doenetML: <summaryStatistics name="s" statisticsToDisplay="count sum">2 x 1/0 <math/> 4 1/2 <text>absent</text></summaryStatistics><p>$s.count|$s.sum|$s.maximum</p>
 expect:
     shows: "3|6.5|4"
     renders: { s: { kind: summaryStatistics, statistics: [[count, "3"], [sum, "6.5"]] } }
+    diagnostics:
+        - { level: warning, marks: '<summaryStatistics name="s" statisticsToDisplay="count sum">2 x 1/0 <math/> 4 1/2 <text>absent</text></summaryStatistics>' }
+        - { level: warning, marks: <math/> }
+        - { level: warning, marks: <text>absent</text> }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count sum\">2 x 1/0 <math/> 4 1/2 <text>absent</text></summaryStatistics>"'
+            - 'after the load: no warning at "<math/>"'
+            - 'after the load: no warning at "<text>absent</text>"'
+    js:
+        ref: "#5981"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count sum\">2 x 1/0 <math/> 4 1/2 <text>absent</text></summaryStatistics>"'
+            - 'after the load: no warning at "<math/>"'
+            - 'after the load: no warning at "<text>absent</text>"'
 ```
 
 ```yaml case
-name: with no numbers, the count is 0 and the mean, the maximum and the like are blanks, their cells empty
+name: with no numbers, the count and the sum are 0 and the mean, the maximum and the like are blanks, their cells empty
 principle: VALUES-2.3
-doenetML: <summaryStatistics name="s" statisticsToDisplay="count mean maximum">x</summaryStatistics><p>$s.count|$s.mean|$s.median|$s.stdev|$s.range</p>
+doenetML: <summaryStatistics name="s" statisticsToDisplay="count mean maximum">x</summaryStatistics><p>$s.count|$s.mean|$s.median|$s.stdev|$s.range|$s.sum</p>
 expect:
-    shows: "0|＿|＿|＿|＿"
+    shows: "0|＿|＿|＿|＿|0"
     renders: { s: { kind: summaryStatistics, statistics: [[mean, ""], [count, "0"], [maximum, ""]] } }
+    diagnostics: [{ level: warning, marks: '<summaryStatistics name="s" statisticsToDisplay="count mean maximum">x</summaryStatistics>' }]
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "no warning, and the sum is a blank"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean maximum\">x</summaryStatistics>"'
+    js:
+        ref: "#5981"
+        reason: "no warning, and the sum is a blank"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean maximum\">x</summaryStatistics>"'
 ```
 
 ```yaml case

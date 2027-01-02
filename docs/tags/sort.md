@@ -191,14 +191,15 @@ expect: { showsOf: [{ name: p, shows: "7, 13, 20" }] }
 
 ### sort.objects: points and vectors sort by one coordinate, `sortByComponent`, or by what `sortByProp` names
 
-**Statement.** Points sort by one coordinate, the first unless `sortByComponent="k"` names the
-k-th; points whose coordinate is equal keep the order they were written in (`sort.ascending`).
-Vectors sort the same way by a coordinate of their displacements, or, with `sortVectorsBy="tail"`,
-of their tails. `sortByProp` sorts any items by the property it names, compared as values. Items
-that don't have the property keep the order they were written in, as ties do, with a warning at
-the attribute, or an error when the DoenetML proves no item can have it (DIAGNOSTICS-2.7), as when
-the items are maths and the property is no math's. What is sorted is the item itself: it shows as
-it would unsorted (LISTS-2.2).
+**Statement.** Points sort by one coordinate, the first unless `sortByComponent="k"` names the k-th;
+points whose coordinate is equal keep the order they were written in (`sort.ascending`). A
+`sortByComponent` past the coordinates every item has, as `3` for points in the plane, is an error
+at it, and the items keep the order they were written in. Vectors sort the same way by a coordinate
+of their displacements, or, with `sortVectorsBy="tail"`, of their tails. `sortByProp` sorts any
+items by the property it names, compared as values. Items that don't have the property keep the
+order they were written in, as ties do, with a warning at the attribute, or an error when the
+DoenetML proves no item can have it (DIAGNOSTICS-2.7), as when the items are maths and the property
+is no math's. What is sorted is the item itself: it shows as it would unsorted (LISTS-2.2).
 
 ```yaml case
 name: points sort by their first coordinate, and equal ones keep the order written
@@ -210,6 +211,23 @@ expect: { shows: "( 1, 4 ), ( 1, 2 ), ( 3, 0 )" }
 name: sortByComponent compares one coordinate
 doenetML: <p><sort sortByComponent="2"><point>(1,3)</point><point>(2,1)</point></sort></p>
 expect: { shows: "( 2, 1 ), ( 1, 3 )" }
+```
+
+```yaml case
+name: a sortByComponent no item has is an error, and the order written is kept, for a sort and a sortIndices
+principle: DIAGNOSTICS-2.8
+doenetML: <p><sort sortByComponent="3"><point>(5,1)</point><point>(2,3)</point></sort>|<sortIndices sortByComponent="4"><point>(5,1)</point><point>(2,3)</point></sortIndices></p>
+expect:
+    shows: "(5,1), (2,3) ⟦⟧|1, 2⟦⟧"
+    diagnostics: [{ level: error, marks: 'sortByComponent="3"' }, { level: error, marks: 'sortByComponent="4"' }]
+expectedFailures:
+    js:
+        ref: "#5981"
+        reason: "no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "sortByComponent=\"3\""'
+            - 'after the load: no error at "sortByComponent=\"4\""'
 ```
 
 ```yaml case

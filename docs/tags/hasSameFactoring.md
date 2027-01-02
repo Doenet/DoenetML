@@ -19,7 +19,8 @@ a number taken out of them: `(2x-2)(x+1)/2` is factored as `(x-1)(x+1)` is, and 
 A factor that has other variables but not `variable` counts as one of the first degree, so `y(x+1)` is two factors.
 One factor over a number isn't a product, though a number times one is: `(x+1)/2` isn't factored as `1/2(x+1)` is.
 
-With other than two maths it is `false`, with a warning at it (DIAGNOSTICS-2.1).
+With one math, or more than two, it is `false` and can never be anything else, an error at it. With none it is
+`false`, with a warning, as for any tag without the content it needs (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: equal maths are factored alike when both are products of the same number of factors, in any order, with numbers and signs moved between them
@@ -113,23 +114,33 @@ steps:
 ```
 
 ```yaml case
-name: with other than two maths it is false, with a warning at it
+name: with one math, or three, it is false, with an error at it, and with none a warning
 principle: DIAGNOSTICS-2.1
 doenetML: <p><hasSameFactoring/>|<hasSameFactoring><math>x</math></hasSameFactoring>|<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring></p>
 expect:
-    shows: "false|false|false"
+    shows: "false|false⟦⟧|false⟦⟧"
     diagnostics:
         - { level: warning, marks: <hasSameFactoring/> }
-        - { level: warning, marks: <hasSameFactoring><math>x</math></hasSameFactoring> }
-        - { level: warning, marks: <hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring> }
+        - { level: error, marks: <hasSameFactoring><math>x</math></hasSameFactoring> }
+        - { level: error, marks: <hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring> }
 expectedFailures:
-    js:
-        ref: "#5235"
-        reason: "no diagnostic"
+    cells:
+        ref: "#5981"
+        reason: "one math, or three, is a warning, with no error box"
         fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
+            - 'after the load: no error at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
+            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
+            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
+    js:
+        ref: "#5235, #5981"
+        reason: "no diagnostic; one math, or three, has no diagnostic"
+        fails:
+            - 'after the load: shows'
             - 'after the load: no warning at "<hasSameFactoring/>"'
-            - 'after the load: no warning at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
-            - 'after the load: no warning at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
+            - 'after the load: no error at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
+            - 'after the load: no error at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
 ```
 
 ### hasSameFactoring.strictness: three attributes ask for more alike
