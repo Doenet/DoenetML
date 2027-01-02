@@ -10,7 +10,7 @@ description = "A DoenetML core organized around a flat list of f64 cells"
 # through wasm, pinned by revision. Note: it enables serde_json's
 # `arbitrary_precision`, which feature unification spreads to any binary that
 # links this crate (DAST loading in those binaries only).
-math-expressions = { git = "https://github.com/Doenet/math-expressions.git", rev = "e946c6e8963efa598f6e7bdfa511262c3a97e2d1" }
+math-expressions = { git = "https://github.com/Doenet/math-expressions.git", rev = "1d29c955e4f4c723202bbe6f951183285688ae58" }
 libm = "0.2"
 num-complex = "0.4"
 serde.workspace = true

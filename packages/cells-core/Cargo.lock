@@ -162,7 +162,7 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 [[package]]
 name = "math-expressions"
 version = "0.1.0"
-source = "git+https://github.com/Doenet/math-expressions.git?rev=e946c6e8963efa598f6e7bdfa511262c3a97e2d1#e946c6e8963efa598f6e7bdfa511262c3a97e2d1"
+source = "git+https://github.com/Doenet/math-expressions.git?rev=1d29c955e4f4c723202bbe6f951183285688ae58#1d29c955e4f4c723202bbe6f951183285688ae58"
 dependencies = [
  "libm",
  "num-bigint",
