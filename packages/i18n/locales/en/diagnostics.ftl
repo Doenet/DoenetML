@@ -4182,6 +4182,7 @@ attribute-does-nothing =
         [set] The `{ $attribute }` attribute is ignored, because a set's elements have no positions.
         [ordered] The `{ $attribute }` attribute is ignored: without `matchPartial`, nothing compared here is unordered.
         [alreadyChosen] The `{ $attribute }` attribute is ignored, because another choice already starts chosen.
+        [firstShown] Of several choices with `{ $attribute }`, only the first one shown starts chosen, which the shuffle decides.
         [overspecified] The `{ $attribute }` attribute is ignored, because the `from`, `to` and `step` written already say which values the sequence has.
         [coordinates] The `{ $attribute }` attribute is ignored, because { $attributes } give every coordinate it lists.
         [sized] The `{ $attribute }` attribute is ignored, because the points written already place and size the polygon.
@@ -4434,12 +4435,14 @@ replaced-by-a-later-one =
 
 # $attribute is read from an input, which can hold anything. $default is the
 # value used when $hasDefault is `true`; `blank` when the result is a blank;
-# `unwritten` when it is read as not written; otherwise a style gives it.
+# `unwritten` when it is read as not written; `nothingLeftOut` of a list of
+# values to leave out (`exclude`); otherwise a style gives it.
 attribute-default-while-unusable =
     { $hasDefault ->
         [true] `{ $attribute }` is read from what a reader enters. While that is no value it takes, `{ $default }` is used.
         [blank] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the result is a blank, `＿`.
         [unwritten] `{ $attribute }` is read from what a reader enters. While that is no value it takes, it is read as not written.
+        [nothingLeftOut] `{ $attribute }` is read from what a reader enters. What they enter that is none of the values leaves nothing out.
         [kept] `{ $attribute }` is read from what a reader enters. While that is blank, nothing is replaced.
         [blankEach] `{ $attribute }` is read from what a reader enters. While that is blank, each match is replaced with a blank, `＿`.
         [deleted] `{ $attribute }` is read from what a reader enters. While that is blank, each match is deleted.

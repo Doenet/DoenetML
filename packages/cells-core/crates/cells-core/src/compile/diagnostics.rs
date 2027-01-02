@@ -208,6 +208,8 @@ pub(crate) enum Meanwhile<'a> {
     Blank,
     /// It is read as not written.
     Unwritten,
+    /// What of it is no value leaves nothing out (an `exclude`, #5973).
+    NothingLeftOut,
     /// What a `<substitute>` makes while it is blank: `"kept"`, nothing
     /// replaced; `"blankEach"`, each match a blank; `"deleted"`, each
     /// match deleted; `"betweenLetters"`, the replacement between letters.
@@ -221,6 +223,7 @@ pub(crate) fn meanwhile_args(attr: &str, meanwhile: Meanwhile<'_>) -> Vec<(&'sta
         Meanwhile::Default(v) => ("true", v),
         Meanwhile::Blank => ("blank", ""),
         Meanwhile::Unwritten => ("unwritten", ""),
+        Meanwhile::NothingLeftOut => ("nothingLeftOut", ""),
         Meanwhile::Substitute(what) => (what, ""),
     };
     vec![

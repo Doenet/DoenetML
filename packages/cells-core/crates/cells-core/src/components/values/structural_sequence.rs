@@ -212,6 +212,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
         _ => None,
     };
+    let fixed = (!letters && given.iter().flatten().all(|s| known(s).is_some())).then(|| {
+        let [from, to, step, length] = given.each_ref().map(|s| s.as_ref().and_then(known));
+        crate::program::sequence_parameters(from, to, step, length)
+    });
+    exclude_info(ctx, &exclude, |v| {
+        fixed.flatten().is_some_and(|(from, step, n)| {
+            let k = (v - from) / step;
+            (k - k.round()).abs() < 1e-9 && k.round() >= 0.0 && k.round() < n
+        })
+    });
     let known_count = (given.iter().flatten().all(|s| known(s).is_some()) && exclude.is_empty())
         .then(|| {
             let [from, to, step, length] = given.each_ref().map(|s| s.as_ref().and_then(known));
@@ -413,6 +423,36 @@ pub(crate) fn may_empty(ctx: &mut PlanCtx<'_, '_>, name: &str, tag: &str) {
     );
 }
 
+/// The info at an `exclude` read from what a reader enters, which leaves
+/// nothing out while that is none of the values (sequence.exclude,
+/// DIAGNOSTICS-2.9, #5973): at the load and kept. None where every value the
+/// reader can give `valid` takes, a slider's. `entries` are what it lists.
+pub(crate) fn exclude_info(
+    ctx: &mut PlanCtx<'_, '_>,
+    entries: &[Source],
+    valid: impl Fn(f64) -> bool + Copy,
+) {
+    if ctx.written_attr_nodes("exclude").is_none() {
+        return;
+    }
+    let mut through = false;
+    let may = entries.iter().any(|s| {
+        through |= matches!(s, Source::Flow(_)) && ctx.input_read_by(s).is_none();
+        ctx.input_may_leave_invalid(s, valid).is_some()
+    });
+    if may || through && ctx.attr_reads_an_input("exclude") {
+        ctx.info_at_attribute(
+            Some("exclude"),
+            "cells-setting-default",
+            "`exclude` is read from what a reader enters. What they enter that is none of the values leaves nothing out.",
+            &crate::compile::diagnostics::meanwhile_args(
+                "exclude",
+                crate::compile::diagnostics::Meanwhile::NothingLeftOut,
+            ),
+        );
+    }
+}
+
 fn letters_case(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Option<bool> {
     let Some(source) = attrs.from.as_ref().or(attrs.to.as_ref()) else {
         return Some(true);
@@ -511,6 +551,7 @@ fn plan_maths(ctx: &mut PlanCtx<'_, '_>, mut attrs: Attrs) -> Result<ElemWiring>
                 }),
         })
         .collect();
+    exclude_info(ctx, &exclude, |_| false);
     if exclude.len() > MAX_EXCLUDE {
         return Err(Error::Unsupported(format!(
             "<sequence type=\"math\"> whose count follows a value, excluding more than {MAX_EXCLUDE} values"

@@ -645,23 +645,36 @@ pub(crate) fn check_extend_settings(ctx: &mut PlanCtx<'_, '_>) -> Result<()> {
 /// attribute ignored (choiceInput.preselect, DIAGNOSTICS-2.8): with
 /// `bindValueTo`, its `preselectChoice` and every `preSelect`, as the
 /// binding decides; else a `preselectChoice` a `preSelect` wins over, and
-/// in an input that chooses one in written order, each `preSelect` after
-/// the first, in a shuffled one too: which one the variant's order leaves
-/// chosen differs, and a diagnostic is the same in every variant
-/// (DIAGNOSTICS-1.1). A `preselectChoice` the DoenetML fixes at a place naming no
-/// choice does nothing, a warning too.
-fn preselect_warnings(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, choices: &[Inner], multiple: bool) {
-    let pre: Vec<usize> = attrs
-        .choices
-        .iter()
-        .enumerate()
-        .filter(|(_, m)| super::choice::Attrs::of(&m.record).preSelect)
-        .map(|(j, _)| j)
+/// in an input that chooses one, each `preSelect` after the first shown.
+/// Where a shuffle (of the places `at_random`) decides which that is, each
+/// of them: it differs by variant, and a diagnostic is the same in every
+/// variant (DIAGNOSTICS-1.1, #5973). `places` holds the choice at each other
+/// place. A `preselectChoice` the DoenetML fixes at a place naming no choice
+/// does nothing, a warning too.
+fn preselect_warnings(
+    ctx: &mut PlanCtx<'_, '_>,
+    attrs: &Attrs,
+    choices: &[Inner],
+    multiple: bool,
+    (places, at_random): (&[usize], std::ops::Range<usize>),
+) {
+    let pre_selects = |j: usize| {
+        (attrs.choices.get(j)).is_some_and(|m| super::choice::Attrs::of(&m.record).preSelect)
+    };
+    let pre: Vec<usize> = (places.iter().map(|&k| k - 1))
+        .filter(|&j| pre_selects(j))
         .collect();
+    // A shuffle moves a choice only among its own places, so the places
+    // before them are shown first.
+    let drawn: Vec<usize> = (at_random.map(|k| places[k] - 1))
+        .filter(|&j| pre_selects(j))
+        .collect();
+    let by_shuffle = drawn.len() > 1 && drawn.contains(&pre[0]);
     let written = attrs.preselectChoice.is_some();
     let ignored_pre: &[usize] = match () {
         _ if attrs.bindValueTo.is_some() => &pre,
         _ if multiple || pre.is_empty() => &[],
+        _ if by_shuffle => &pre,
         _ => &pre[1..],
     };
     for &j in ignored_pre {
@@ -673,6 +686,8 @@ fn preselect_warnings(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, choices: &[Inner
                 "preSelect ignored: another choice starts chosen, or the choice input is bound",
                 &if attrs.bindValueTo.is_some() {
                     crate::diagnostics::ignored_beside("preSelect", "bindValueTo")
+                } else if by_shuffle && drawn.contains(&j) {
+                    crate::diagnostics::ignored("preSelect", "firstShown")
                 } else {
                     crate::diagnostics::ignored("preSelect", "alreadyChosen")
                 },
@@ -839,13 +854,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let conditionals = ctx.choice_conditionals()?;
     let permuted = shuffled > 1 || !runs.is_empty() || !conditionals.is_empty();
+    // Each place's choice, but for the places a shuffle orders at load.
+    let mut places: Vec<usize> = (1..=n).collect();
+    let at_random = match runs.iter().find(|r| r.shuffle) {
+        Some(r) => r.start..r.end,
+        None => 0..shuffled,
+    };
     if !runs.is_empty() {
         if runs.iter().filter(|r| r.shuffle).count() > 1 {
             return Err(Error::Unsupported(
                 "more than one <shuffle> among the choices".into(),
             ));
         }
-        let mut places: Vec<usize> = (1..=n).collect();
         for r in runs.iter().filter(|r| !r.shuffle) {
             let Some(texts) = r.texts.iter().cloned().collect::<Option<Vec<String>>>() else {
                 return Err(Error::Unsupported(
@@ -1397,7 +1417,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .iter()
         .position(|m| super::choice::Attrs::of(&m.record).preSelect)
         .filter(|_| !permuted);
-    preselect_warnings(ctx, &attrs, &choices, multiple);
+    preselect_warnings(ctx, &attrs, &choices, multiple, (&places, at_random));
     // In a shuffled or sorted input, the first `preSelect` choice shown
     // (choiceInput.preselect): at each place, the place where the choice
     // shown there is written so, else past every place; the least, past

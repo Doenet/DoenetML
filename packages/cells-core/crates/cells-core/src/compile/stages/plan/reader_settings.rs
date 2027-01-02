@@ -43,12 +43,6 @@ const SETTINGS: &[Setting] = &[
         meanwhile: Meanwhile::Default("0"),
     },
     Setting {
-        tags: &["repeatForSequence"],
-        attr: "exclude",
-        takes: |t| !t.trim().is_empty(),
-        meanwhile: Meanwhile::Unwritten,
-    },
-    Setting {
         tags: &["atom", "ion"],
         attr: "symbol",
         takes: |t| !crate::sym::chemistry::number_of_symbol(t).is_nan(),
