@@ -7,7 +7,7 @@
 //! one into a list that reads other values (NAMES-1.7). Any other reference
 //! stays as it is written.
 
-use std::collections::HashSet;
+use crate::fx::{HashMap, HashSet};
 
 use super::{AttrId, Dast, NodeId, NodeKind, same_attr};
 use crate::compile::api::ValueKind;
@@ -258,8 +258,8 @@ impl Dast {
 
     /// The element each reference is written in, its content or an
     /// attribute.
-    fn holders(&self) -> std::collections::HashMap<NodeId, NodeId> {
-        let mut holders = std::collections::HashMap::new();
+    fn holders(&self) -> HashMap<NodeId, NodeId> {
+        let mut holders = HashMap::default();
         for n in NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element) {
             let written = (self.attrs(n)).flat_map(|a| self.attr_children(a));
             for &k in self.children(n).iter().chain(written) {
@@ -355,7 +355,7 @@ impl Dast {
     /// that takes an entry or a drag or that writes to a target, and what
     /// those name, whatever it is in them.
     fn elements_changed(&self) -> HashSet<NodeId> {
-        let mut named: std::collections::HashMap<&str, Vec<NodeId>> = Default::default();
+        let mut named: HashMap<&str, Vec<NodeId>> = Default::default();
         let mut stack = Vec::new();
         for n in NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element) {
             if let Some(name) = self.attr_peek(n, "name") {

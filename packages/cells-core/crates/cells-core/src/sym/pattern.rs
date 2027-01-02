@@ -12,12 +12,12 @@
 // Copied as the engine has it (request 4), its nesting kept.
 #![allow(clippy::collapsible_if)]
 
+use crate::fx::{HashMap, HashSet};
 use math_expressions as me;
 use me::Expr;
 use me::expr::serde::{to_js, try_from_js};
 use serde_json::{Map, Value};
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
 
 const BLANK: &str = "\u{ff3f}";
 
@@ -66,7 +66,7 @@ pub(crate) fn matches(
         implicit_identities: if opts.implicit_identities {
             placeholders.iter().cloned().collect()
         } else {
-            HashSet::new()
+            HashSet::default()
         },
     };
     let found = match_template_with_options(&tree, &pattern, &options)?;
