@@ -147,6 +147,11 @@ pub(crate) fn operands_up_to(
             max
         )));
     }
+    for piece in &pieces {
+        if let (ListEntry::Ref(p), false) = (piece, matches!(kind, PieceKind::Boolean)) {
+            ctx.refuse_label_item(*p)?;
+        }
+    }
     pieces
         .into_iter()
         .map(|piece| {

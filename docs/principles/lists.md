@@ -5840,13 +5840,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "<sum>$k 1</sum>"'
             - 'after the load: unexpected warning doenet-w0203 at "$k"'
-    cells:
-        ref: "#4976"
-        reason: "the error is at the label, not the sum, which shows the label as a blank"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<sum>$k 1</sum>"'
-            - 'after the load: unexpected error doenet-w0203 at "$k"'
 ```
 
 ```yaml case

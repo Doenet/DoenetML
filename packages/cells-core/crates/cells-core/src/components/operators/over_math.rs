@@ -461,6 +461,9 @@ pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result
     // A boolean is no math: a blank in its place, as in a list of maths
     // (LISTS-2.5, #4234). The numbers' operands warn of it.
     let blank = ListEntry::Text(0, String::new());
+    if let ListEntry::Ref(p) = *entry {
+        ctx.refuse_label_item(p)?;
+    }
     let read = match ctx.entry_kind(entry) {
         Some(ValueKind::Boolean) => &blank,
         // Nor is a label (#4976).

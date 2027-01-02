@@ -1014,6 +1014,9 @@ pub(crate) fn fit_entry(
     kind: EntryKind,
     p: RefId,
 ) -> crate::error::Result<Option<Source>> {
+    if matches!(kind, EntryKind::Number | EntryKind::Math) {
+        ctx.refuse_label_item(p)?;
+    }
     if matches!(kind, EntryKind::Number | EntryKind::Math) && ctx.blank_label(p) {
         return Ok(Some(Source::constant(crate::program::MISSING)));
     }

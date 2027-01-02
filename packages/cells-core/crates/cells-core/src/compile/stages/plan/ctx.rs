@@ -10467,6 +10467,30 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].names_nothing()
     }
 
+    /// The error of the element, whose items are numbers or maths, where
+    /// item `p` names a label or a `<title>`: a mix, as in a list of numbers
+    /// (LISTS-2.8, #4976).
+    pub(crate) fn refuse_label_item(&self, p: RefId) -> Result<()> {
+        let Some(ty) = (self.p.rd).names_what_shows_its_text(&self.p.ar, self.t, p) else {
+            return Ok(());
+        };
+        let node = self.node();
+        let tag = match node == NodeId::NONE {
+            true => self.component_type().tag(),
+            false => self.p.rd.dast.str(node),
+        };
+        Err(Error::ListKindsMix {
+            tag: tag.into(),
+            kinds: format!("number, {}", ty.tag()),
+            args: Box::new(crate::diagnostics::list_mix_args(
+                tag,
+                false,
+                "number",
+                ty.tag(),
+            )),
+        })
+    }
+
     /// Whether reference `p`, read where a number or math is, names a label
     /// or a `<title>`, whose text is a text's where a text is read and
     /// nowhere else (REFERENCES-2.2, #4976): a type mix at it, and it names
