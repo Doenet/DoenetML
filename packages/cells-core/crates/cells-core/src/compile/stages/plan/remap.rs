@@ -658,8 +658,10 @@ impl Planning<'_> {
             let ty = self.rd.own_row(t, e).component_type;
             let mut plan = std::mem::take(&mut self.tables[t.index()].plans[e.index()]);
             let texts = self.text_ports(ty, &plan);
-            // What an adder adds after the copy was made starts as written.
-            let added = self.rd.is_added(t);
+            // What an adder adds after the copy was made starts as written,
+            // as does an iteration the source has none of: one past its
+            // count, of a repeat that counts by what was copied with it.
+            let added = self.rd.is_added(t) || self.rd.counts_apart(t);
             let mut written = Vec::new();
             let ports = plan.props.len();
             for (k, source) in plan.props.iter_mut().enumerate() {

@@ -10,7 +10,7 @@ use common::*;
 
 fn doc(body: &str) -> String {
     format!(
-        r#"<group name="g"><p name="pg"><repeat name="r" for="1 2" valueName="i">{body}</repeat></p></group><booleanInput name="show"/><conditionalContent condition="$show"><group name="cg" copyWithState="$g"/></conditionalContent>"#
+        r#"<group name="g"><p name="pg"><repeat name="r" for="1, 2" valueName="i">{body}</repeat></p></group><booleanInput name="show"/><conditionalContent condition="$show"><group name="cg" copyWithState="$g"/></conditionalContent>"#
     )
 }
 
@@ -48,4 +48,26 @@ fn what_each_iteration_draws_is_kept() {
     );
     set(&mut d, "show", "value", 1.0);
     assert_eq!(text(&d, "pg"), text(&d, "cg"));
+}
+
+/// A `<repeatForSequence>` copied with the input it counts by counts by the
+/// copy's own (#4645): it took the source's count. An iteration the source
+/// has none of starts as written.
+#[test]
+fn counts_by_what_was_copied_with_it() {
+    let src = r#"<group name="g"><mathInput name="n" prefill="2"/>
+        <p name="p"><repeatForSequence name="r" to="$n" valueName="v"><mathInput name="m" prefill="$v"/></repeatForSequence></p>
+        </group><group name="c" copyWithState="$g"/>"#;
+    let texts = |d: &_| ["g.p", "c.p"].map(|p| text(d, p));
+    let mut d = load(src).unwrap();
+    assert_eq!(texts(&d), ["1, 2", "1, 2"]);
+    type_into(&mut d, "c.n", "4");
+    assert_eq!(texts(&d), ["1, 2", "1, 2, 3, 4"]);
+    type_into(&mut d, "c.r[4].m", "8");
+    type_into(&mut d, "g.n", "1");
+    assert_eq!(texts(&d), ["1", "1, 2, 3, 8"]);
+    let saved = d.save_state();
+    let mut d = load(src).unwrap();
+    d.restore_state(&saved).unwrap();
+    assert_eq!(texts(&d), ["1", "1, 2, 3, 8"]);
 }

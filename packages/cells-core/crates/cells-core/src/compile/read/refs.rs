@@ -9010,6 +9010,19 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether template `t` is an iteration, or is in one, of a repeat made
+    /// again in a container copied.
+    pub(in crate::compile) fn counts_apart(&self, mut t: TemplateId) -> bool {
+        while let Some((up, e)) = self.outlined(t).parent {
+            let row = &self.outlined(up).elems[e.index()];
+            if row.node == NodeId::NONE && matches!(row.body, Body::Repeat { .. }) {
+                return true;
+            }
+            t = up;
+        }
+        false
+    }
+
     /// The reference adder `e` of template `t` has to the count of the
     /// children it adds, where a path of names reaches it, and its digit,
     /// when its target is known (ADR 0138): its source's for a copy or an

@@ -1210,7 +1210,7 @@ impl Reader<'_> {
         el.node == NodeId::NONE
             && el.source() != NodeId::NONE
             && !el.cloned
-            && el.copy == CopyKind::Copy
+            && el.copy.unlinked()
             && el.extend.is_some()
             && matches!(el.body, Body::Repeat { .. })
             && el.planned_as.def().machinery.is_none()
