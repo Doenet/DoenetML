@@ -1245,11 +1245,12 @@ impl Planning<'_> {
         // In a list, what the list writes comes before what the source
         // does (LISTS-1.5, INHERITANCE-1.8), so the setting is not the
         // extend's own: the view finds the source's where neither writes
-        // one.
+        // one. A repeat writes none.
         let (mut at, mut ae) = (t, e);
         while let Some((up, ue, row)) = self.rd.enclosing_row(at, ae) {
             let ty = row.component_type;
-            if !of_item && (ty.lists_items() || ty.lists_entries()) {
+            if !of_item && (ty.lists_items() || ty.lists_entries()) && ty.prop_index(name).is_some()
+            {
                 return Ok(None);
             }
             (at, ae) = (up, ue);

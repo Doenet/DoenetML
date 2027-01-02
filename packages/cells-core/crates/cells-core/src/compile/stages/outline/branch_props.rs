@@ -1509,6 +1509,15 @@ impl Outlining<'_> {
                 return (Given::Unread, false);
             }
         };
+        // What an answer recorded of an object, a submitted point or line, is
+        // the math it is shown as, not the object.
+        let recorded = (self.ar.refs[p.index()].prop)
+            .is_some_and(|rp| rp.of.plays(Role::Response) && &*rp.name() == "submitted");
+        let one = matches!(ty.default_sel(), Some(PropSel::At(_)));
+        let ty = match recorded && !one {
+            true => Role::MathValue.ty(),
+            false => ty,
+        };
         // A group of one there stands for its component.
         let group = matches!(self.rd().ref_target(&self.ar, b, p),
             Ok((_, Some((gt, g)))) if self.outlined(gt).elems[g.index()].component_type.plays(Role::Group));
