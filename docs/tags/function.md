@@ -995,13 +995,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$$f(1,2)" }
 expectedFailures:
-    cells:
-        ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$$f(1,2)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(1,2)"'
     js:
         ref: "#5981"
         reason: "a wrong number of arguments is a warning, with no error box"

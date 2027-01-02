@@ -41,14 +41,15 @@ fn a_fit_needs_data() {
     );
 }
 
-/// The statistics of no numbers are blanks, but the count (#5706).
+/// The statistics of no numbers are blanks, but the count and the sum
+/// (#5706, #5981).
 #[test]
 fn the_statistics_of_no_numbers_are_blanks() {
     let doc = load(
         r#"<summaryStatistics name="s">x</summaryStatistics><p name="p">$s.count|$s.mean|$s.stdev|$s.range|$s.sum</p>"#,
     )
     .unwrap();
-    assert_eq!(p(&doc), "0|＿|＿|＿|＿");
+    assert_eq!(p(&doc), "0|＿|＿|＿|0");
 }
 
 /// A prefill in LaTeX may be an inequality, and one that is no set is an

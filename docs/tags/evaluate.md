@@ -188,13 +188,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5981"
-        reason: "a wrong number of arguments is a warning, with no error box"
+        reason: "a call in an <m> has no error box"
         fails:
             - 'after the load: p shows'
-            - 'after the load: no error at "$$f(pi, pi/2)"'
-            - 'after the load: no error at "$$f(pi, pi/2, 3, 3)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(pi, pi/2)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(pi, pi/2, 3, 3)"'
     js:
         ref: "#5234, #5981"
         reason: "a warning at the tag, with no error box; a wrong number of arguments is a warning, with no error box"
