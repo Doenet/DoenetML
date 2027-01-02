@@ -3018,6 +3018,13 @@ impl ComponentType {
         ComponentType::RepeatFor
     }
 
+    /// Whether a parent draws what one holds though it holds it apart from its
+    /// children, its values (a chart's), or draws those itself (a
+    /// `<piecewiseFunction>`).
+    pub(crate) fn drawn_apart(self) -> bool {
+        matches!(self, ComponentType::Label | ComponentType::AxisLabel)
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))

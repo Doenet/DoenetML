@@ -140,6 +140,16 @@ pub(crate) mod line {
                 "the coordinates of a point in a matrix, as many as a value gives".into(),
             ));
         }
+        // So is a repeat or a list left whole, its items not counted.
+        for entry in &entries {
+            if let ListEntry::Ref(p) = entry
+                && ctx.items_count(*p).is_some()
+            {
+                return Err(Error::Unsupported(
+                    "a row or a column of a <matrix>, of a length a value gives".into(),
+                ));
+            }
+        }
         let (mut wiring, n) = super::super::plan_list(ctx, attrs.children, f64::INFINITY)?;
         let text = super::super::joined_entries(&mut wiring, n, false);
         wiring.set_planned(Planned {

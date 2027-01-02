@@ -203,6 +203,12 @@ fn what_is_written_in_a_slider_is_its_values() {
         ("$n<number>1</number>", "1", "1, 3"),
         ("<math>5</math><math>2</math>", "2", "2, 5"),
         ("<label>$n</label>", "0", ""),
+        // Each that a repeat of a known count gives (PLACEMENT-1.1).
+        (
+            r#"<repeatForSequence from="2" to="4" valueName="v"><number>$v</number></repeatForSequence>"#,
+            "2",
+            "2, 3, 4",
+        ),
     ] {
         let shown = if items.is_empty() { "" } else { "$s.items" };
         let mut doc = load(&format!(
@@ -230,7 +236,7 @@ fn what_is_written_in_a_slider_is_its_values() {
     };
     for held in [
         r#"<list type="number">3 5</list>"#,
-        r#"<repeatForSequence from="2" to="4" valueName="v"><number>$v</number></repeatForSequence>"#,
+        r#"<repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence>"#,
         "<text>a</text>$n",
     ] {
         assert_eq!(codes(held), ["cells-unsupported"], "{held}");

@@ -2430,6 +2430,15 @@ impl<'a> Planning<'a> {
             }
             return Ok(());
         }
+        // A part it leaves out as it is in a wrapper: refused, unless it
+        // shows all the rest.
+        let node = self.rd.own_row(t, e).node;
+        let left_out = (node != NodeId::NONE)
+            .then(|| self.rd.dast.left_out(node))
+            .flatten();
+        if let Some((error, true)) = &left_out {
+            self.ar.error_at(node, error);
+        }
         match self.elem_shape(t, e)? {
             // A clone a module's attribute gives the content of: a copy of
             // its original with that content (ADR 0117).
@@ -2573,6 +2582,7 @@ impl<'a> Planning<'a> {
             {
                 Err(error)
             }
+            ElemShape::ByType(_) if let Some((error, false)) = left_out => Err(error),
             ElemShape::ByType(extend) => match Self::planner(component_type) {
                 Planner::Props => {
                     self.plan_attrs(t, e, extend)?;

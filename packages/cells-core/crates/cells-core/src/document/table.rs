@@ -324,7 +324,32 @@ impl ComponentTable {
         let (mut rendered, mut in_sticky) = (vec![false; n], vec![false; n]);
         let mut as_value = vec![false; n];
         let mut stack = vec![(root, false, false, false)];
-        while let Some((c, in_graph, notation, sticky)) = stack.pop() {
+        // The components in a graph, for the labels their parents hold apart.
+        let mut in_graphs = vec![false; n];
+        let mut apart = false;
+        loop {
+            let Some((c, in_graph, notation, sticky)) = stack.pop() else {
+                if std::mem::replace(&mut apart, true) {
+                    break;
+                }
+                for c in CompIdx::below(n) {
+                    let parent = self.parent[c.index()];
+                    if !self.component_type[c.index()].drawn_apart()
+                        || rendered[c.index()]
+                        || parent == CompIdx::NONE
+                    {
+                        continue;
+                    }
+                    let ty = self.component_type[parent.index()];
+                    // (A chart's series is read by the view, and placed below.)
+                    if (rendered[parent.index()] || ty.def().flags.read_by_view)
+                        && ty.structure_kind().is_none()
+                    {
+                        stack.push((c, in_graphs[parent.index()], false, false));
+                    }
+                }
+                continue;
+            };
             let ty = self.component_type[c.index()];
             match ty.renders() {
                 // One the view reads for its parent: placed, its parts not,
@@ -342,6 +367,7 @@ impl ComponentTable {
                 _ => {}
             }
             rendered[c.index()] = true;
+            in_graphs[c.index()] = in_graph && !notation;
             as_value[c.index()] = (!in_graph || notation) && ty.def().flags.value_in_text;
             in_sticky[c.index()] = sticky;
             // Its children are parts it draws.

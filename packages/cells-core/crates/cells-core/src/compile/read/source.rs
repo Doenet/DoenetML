@@ -480,11 +480,11 @@ impl SourceReader<'_> {
                 {
                     1
                 }
-                // One case is always shown, and each holds as many (#5554).
-                (Body::Choice(cid), "conditionalContent")
+                // One case or option is always shown, and each holds as many
+                // (#5554).
+                (Body::Choice(cid), "conditionalContent" | "select")
                     if let choice = self.choice(*cid)
-                        && choice.reactive
-                        && !choice.may_show_none()
+                        && choice.always_one()
                         && !choice.by_iteration
                         && choice.by_index.is_none()
                         && choice.follows.is_none() =>

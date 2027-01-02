@@ -264,3 +264,19 @@ fn a_select_among_choices_gives_its_picks() {
         }
     }
 }
+
+/// Groups that name each other are told of, in a parent too.
+#[test]
+fn groups_that_name_each_other_load() {
+    for held in [
+        "<answer><award>$g</award></answer>",
+        "<answer>$g</answer>",
+        r#"<choiceInput><group copy="$g"/></choiceInput>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<group name="g">$h</group><group name="h">$g</group>{held}"#
+        ))
+        .unwrap();
+        assert!(!doc.diagnostics().is_empty(), "{held}");
+    }
+}

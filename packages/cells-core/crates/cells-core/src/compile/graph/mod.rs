@@ -1392,7 +1392,34 @@ impl<'c> Stamp<'c> {
         let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
         let mut stack = vec![(root, false, false, false)];
-        while let Some((c, in_graph, notation, sticky)) = stack.pop() {
+        let mut apart = false;
+        loop {
+            let Some((c, in_graph, notation, sticky)) = stack.pop() else {
+                if std::mem::replace(&mut apart, true) {
+                    break;
+                }
+                // Then the labels of those drawn that hold them apart.
+                for &c in &self.order {
+                    let Comp::Elem(t, e) = c else { continue };
+                    let ty = self.component_type(c);
+                    // (A chart's series is read by the view, and placed below.)
+                    if !placed.contains_key(&c) && !ty.def().flags.read_by_view
+                        || ty.structure_kind().is_some()
+                    {
+                        continue;
+                    }
+                    let tpl = &self.c.plans.templates[t.index()];
+                    for k in &tpl.row(e).children {
+                        if let Child::Elem(x) = *k
+                            && tpl.row(x).component_type.drawn_apart()
+                            && !placed.contains_key(&Comp::Elem(t, x))
+                        {
+                            stack.push((Comp::Elem(t, x), in_graphs.contains(&c), false, false));
+                        }
+                    }
+                }
+                continue;
+            };
             let ty = self.component_type(c);
             match ty.renders() {
                 // One the view reads for its parent: placed, its parts not.

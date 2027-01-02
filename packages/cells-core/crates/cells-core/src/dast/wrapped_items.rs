@@ -10,6 +10,7 @@
 use super::choice_repeats::{Copier, Iteration, Unrolled};
 use super::{AttrId, Dast, NodeId, NodeKind};
 use crate::components::ComponentType;
+use crate::error::Error;
 
 /// What only ever is a part of the element it is in.
 const PARTS: [&str; 35] = [
@@ -60,6 +61,9 @@ const TEXTS: [&str; 6] = [
     "yLabel",
 ];
 
+/// The inputs whose short description reads no pick.
+const READ_NO_PICK: [&str; 3] = ["orbitalDiagramInput", "subsetOfRealsInput", "fractionInput"];
+
 /// The values one of which an element may look for.
 const VALUES: [&str; 4] = ["math", "text", "number", "boolean"];
 
@@ -91,10 +95,24 @@ fn looks_for(tag: &str) -> &'static [&'static str] {
             "point",
         ],
         "select" => &["option"],
+        "curve" => &["function"],
+        "slider" => &VALUES,
         "matrix" => &["row"],
-        "row" => &["math", "number"],
+        "row" | "column" => &["math", "number"],
         _ => &[],
     }
+}
+
+/// The most references followed into one another.
+const WITHIN: usize = 8;
+
+/// What the references of a document name.
+#[derive(Default)]
+struct Named<'a> {
+    /// The parts, groups and cells with a name, once one is asked for.
+    all: Option<Vec<(&'a str, NodeId)>>,
+    /// The groups being read, each named in the one before it.
+    within: Vec<NodeId>,
 }
 
 /// One child of an element whose wrapped parts are written in place.
@@ -115,7 +133,7 @@ pub(super) enum Part {
 impl Dast {
     /// Each element that holds wrapped parts, with the children it then has.
     pub(super) fn wrapped_items(&self) -> Vec<(NodeId, Vec<Part>)> {
-        let mut named = None;
+        let mut named = Named::default();
         let mut out = Vec::new();
         for n in self.elements() {
             if is_wrapper(self.str(n)) && self.str(n) != "select" {
@@ -127,13 +145,13 @@ impl Dast {
                 let from = kids.len();
                 let more = looks_for(self.str(n));
                 if self.parts_of(k, n, more, false, &mut named, &mut kids)
-                    && self.stand_alone(&kids[from..])
+                    && (self.str(n) == "slider" || self.stand_alone(&kids[from..]))
                 {
                     found = true;
                     continue;
                 }
                 kids.truncate(from);
-                kids.push(match self.turned_out(k, n) {
+                kids.push(match self.turned_out(k, n, &mut named) {
                     Some(tag) => {
                         found = true;
                         Part::Around(k, tag)
@@ -170,25 +188,29 @@ impl Dast {
         n: NodeId,
         more: &[&str],
         again: bool,
-        named: &mut Option<Vec<(&'a str, NodeId)>>,
+        named: &mut Named<'a>,
         out: &mut Vec<Part>,
     ) -> bool {
         if self.kind(k) == NodeKind::Macro {
-            if self.reads_references(n) {
-                return false;
-            }
             return self.named_by(k, n, named).is_some_and(|of| {
+                // The one part a reference to it isn't read as.
+                if self.str(of) == "rightHandSide" {
+                    out.push(Part::Again(of));
+                    return self.is_written_again(of);
+                }
                 if TEXTS.contains(&self.str(of)) {
                     let linked = self.str(of) != "title";
                     out.push(match linked {
                         true => Part::Linked(k, of),
                         false => Part::Again(of),
                     });
-                    return self.takes(n, self.str(of)) && (linked || self.is_written_again(of));
+                    return self.takes(n, self.str(of))
+                        && !self.reads_references(n)
+                        && (linked || self.is_written_again(of));
                 }
                 matches!(self.str(of), "group" | "module")
                     && self.attrs(of).all(|a| self.is_attr(a, "name"))
-                    && self.all_parts(of, n, more, true, named, out)
+                    && self.named_parts(of, n, more, named, out)
             });
         }
         if self.kind(k) != NodeKind::Element {
@@ -207,10 +229,12 @@ impl Dast {
                 return plain(k)
                     && plain(of)
                     && self.children(k).iter().all(|&c| self.is_layout(c))
-                    && self.all_parts(of, n, more, true, named, out);
+                    && self.named_parts(of, n, more, named, out);
             }
             // As its parent has it, where planning does not copy it there.
-            let here = PARTS.contains(&tag) && !self.is_copied_when_planned(tag);
+            // An extend of a direction shares what a button changes of it.
+            let shared = self.is_attr(a, "extend") && tag.ends_with("ontrolVectors");
+            let here = PARTS.contains(&tag) && !self.is_copied_when_planned(tag) && !shared;
             let cell = tag == "cell" && self.is_attr(a, "copy") && !self.is_table_row(n);
             if (here || cell)
                 && self.is_written_again(of)
@@ -228,11 +252,14 @@ impl Dast {
             "conditionalContent" | "select" => self
                 .settled_branch(k)
                 .is_some_and(|k| self.all_parts(k, n, more, again, named, out)),
-            "repeat" | "repeatForSequence" if !again && self.str(n) != "answer" => {
+            "repeat" | "repeatForSequence" if !again => {
                 // An award compares with a list of what a repeat of values
-                // gives.
-                let more = if self.str(n) == "award" { &[] } else { more };
-                let items: Vec<&str> = PARTS.iter().chain(more).copied().collect();
+                // gives; an answer's awards in one are written out after.
+                let items: Vec<&str> = match self.str(n) {
+                    "answer" => TEXTS.to_vec(),
+                    "award" => PARTS.to_vec(),
+                    _ => PARTS.iter().chain(more).copied().collect(),
+                };
                 match self.unrolled(k, &items) {
                     Some(r) if !r.is_empty() => {
                         out.push(Part::Repeat(r));
@@ -245,6 +272,25 @@ impl Dast {
         }
     }
 
+    /// [`Self::all_parts`] of `of`, which a reference names: none of one that
+    /// names itself, however far down.
+    fn named_parts<'a>(
+        &'a self,
+        of: NodeId,
+        n: NodeId,
+        more: &[&str],
+        named: &mut Named<'a>,
+        out: &mut Vec<Part>,
+    ) -> bool {
+        if named.within.contains(&of) || named.within.len() == WITHIN {
+            return false;
+        }
+        named.within.push(of);
+        let all = self.all_parts(of, n, more, true, named, out);
+        named.within.pop();
+        all
+    }
+
     /// Adds the children of wrapper `k`, all of them parts, to `out`.
     fn all_parts<'a>(
         &'a self,
@@ -252,7 +298,7 @@ impl Dast {
         n: NodeId,
         more: &[&str],
         again: bool,
-        named: &mut Option<Vec<(&'a str, NodeId)>>,
+        named: &mut Named<'a>,
         out: &mut Vec<Part>,
     ) -> bool {
         self.children(k).iter().all(|&c| {
@@ -275,17 +321,44 @@ impl Dast {
     /// The part that wrapper `k` in `n` holds in each of its branches, and
     /// nothing else, where which is shown may change or is drawn: a label a
     /// case holds is a label that holds the case's text.
-    fn turned_out(&self, k: NodeId, n: NodeId) -> Option<&'static str> {
+    fn turned_out<'a>(
+        &'a self,
+        k: NodeId,
+        n: NodeId,
+        named: &mut Named<'a>,
+    ) -> Option<&'static str> {
+        // `<label>$cc</label>` for `$cc`, a conditional of labels.
+        if self.kind(k) == NodeKind::Macro {
+            let of = self.named_by(k, n, named)?;
+            let mut labels = Vec::new();
+            let choice = matches!(self.str(of), "conditionalContent" | "select");
+            if !choice || self.reads_references(n) || !self.holds_labels(of, &mut labels) {
+                return None;
+            }
+            let tag = TEXTS.iter().find(|&&t| t == self.str(labels[0]))?;
+            let same = labels.iter().all(|&l| self.str(l) == *tag);
+            return (*tag != "title" && same && self.takes(n, tag)).then_some(*tag);
+        }
         let wrapper = self.kind(k) == NodeKind::Element
-            && matches!(self.str(k), "conditionalContent" | "select")
-            && self.attrs(k).all(|a| self.is_unread_name(a));
+            && match self.str(k) {
+                "conditionalContent" | "select" => self.attrs(k).all(|a| self.is_unread_name(a)),
+                // One a number changes: its label, as often as it is made.
+                "repeat" | "repeatForSequence" => self
+                    .attrs(k)
+                    .all(|a| !self.is_attr(a, "name") || self.is_unread_name(a)),
+                _ => false,
+            };
         let mut labels = Vec::new();
         if !wrapper || !self.holds_labels(k, &mut labels) {
             return None;
         }
         let tag = TEXTS.iter().find(|&&t| t == self.str(labels[0]))?;
-        // A title is found in a case, and a short description in an option.
-        let found = *tag == "title" || *tag == "shortDescription" && self.str(k) == "select";
+        // A title is found in a case, and a short description in an option,
+        // but in an input that reads none of a pick ([`Self::left_out`]).
+        let found = *tag == "title"
+            || *tag == "shortDescription"
+                && self.str(k) == "select"
+                && !READ_NO_PICK.contains(&self.str(n));
         let same = labels.iter().all(|&l| self.str(l) == *tag);
         (!found && same && self.takes(n, tag)).then_some(*tag)
     }
@@ -339,6 +412,8 @@ impl Dast {
                 | "legend"
                 | "answer"
                 | "triggerSet"
+                | "angle"
+                | "orbitalDiagramInput"
         ) {
             return true;
         }
@@ -355,6 +430,59 @@ impl Dast {
             self.str(n),
             "point" | "curve" | "vector" | "function" | "label" | "line" | "angle"
         )
+    }
+
+    /// What element `n` leaves out of what is written in it, a part in a
+    /// wrapper that stays one as what it holds may change; and whether it
+    /// shows all but that.
+    pub(crate) fn left_out(&self, n: NodeId) -> Option<(Error, bool)> {
+        let tag = self.str(n);
+        // The parts, and the wrappers each is not found in.
+        let (parts, wrappers): (&[&str], &[&str]) = match tag {
+            "curve" => (
+                &["bezierControls", "function"],
+                &["conditionalContent", "repeat", "repeatForSequence"],
+            ),
+            "derivative" | "extractMath" | "extractMathOperator" => {
+                (&["function", "math"], &["repeat", "repeatForSequence"])
+            }
+            "odeSystem" => (
+                &["rightHandSide"],
+                &[
+                    "conditionalContent",
+                    "select",
+                    "repeat",
+                    "repeatForSequence",
+                ],
+            ),
+            _ if READ_NO_PICK.contains(&tag) => (&["shortDescription"], &["select"]),
+            _ => return None,
+        };
+        // A text is one around its wrapper ([`Self::turned_out`]).
+        let texts = TEXTS.contains(&parts[0]);
+        (self.children(n).iter()).find_map(|&k| {
+            let (out, part, wrapper) = if texts {
+                let wrapper = (self.children(k).iter())
+                    .find(|&&c| wrappers.iter().any(|w| self.is_tag(c, w)))?;
+                (
+                    parts.iter().any(|p| self.is_tag(k, p)),
+                    self.str(k),
+                    *wrapper,
+                )
+            } else {
+                let mut held = Vec::new();
+                self.shown_in(k, &mut held);
+                let part = held.into_iter().find(|h| parts.contains(h))?;
+                (wrappers.iter().any(|w| self.is_tag(k, w)), part, k)
+            };
+            out.then(|| {
+                let what = match texts {
+                    true => format!("a <{}> in the <{part}> of a <{tag}>", self.str(wrapper)),
+                    false => format!("a <{part}> in a <{}> in a <{tag}>", self.str(wrapper)),
+                };
+                (Error::Unsupported(what), texts)
+            })
+        })
     }
 
     fn is_attr(&self, a: AttrId, name: &str) -> bool {
@@ -394,12 +522,7 @@ impl Dast {
 
     /// The one element reference `m`, a name alone, names, when it does not
     /// hold `n` and is not made again in an iteration.
-    fn named_by<'a>(
-        &'a self,
-        m: NodeId,
-        n: NodeId,
-        named: &mut Option<Vec<(&'a str, NodeId)>>,
-    ) -> Option<NodeId> {
+    fn named_by<'a>(&'a self, m: NodeId, n: NodeId, named: &mut Named<'a>) -> Option<NodeId> {
         let &[name] = (self.kind(m) == NodeKind::Macro).then(|| self.macro_path(m))? else {
             return None;
         };
@@ -408,11 +531,14 @@ impl Dast {
         }
         let name = self.strings.get(name).trim();
         // Few documents name a part or a group: every other name is passed by.
-        let named = named.get_or_insert_with(|| {
+        let named = named.all.get_or_insert_with(|| {
             let mut named = self.named_elements();
             named.retain(|&(_, n)| {
                 let tag = self.str(n);
-                matches!(tag, "group" | "module" | "cell" | "row") || PARTS.contains(&tag)
+                matches!(
+                    tag,
+                    "group" | "module" | "cell" | "row" | "conditionalContent" | "select"
+                ) || PARTS.contains(&tag)
             });
             named
         });
