@@ -123,7 +123,7 @@ fn passes_over_the_messages() {
 }
 
 const TAGS: usize = 810;
-const SETTLED: usize = 79;
+const SETTLED: usize = 72;
 const ARENAS: usize = 52;
 const REWRITES: usize = 14;
 const MESSAGES: usize = 21;

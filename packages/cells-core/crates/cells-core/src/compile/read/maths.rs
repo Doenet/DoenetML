@@ -2379,7 +2379,8 @@ impl SourceReader<'_> {
         // Of a math or a text in each case: the math made in each, which
         // reads the text as a math (#5017).
         if matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re)
-            && let Some(&id) = self.settled.case_maths.get(&cid)
+            && let Some(id) =
+                (self.settled.made_in_branches).id(cid, |of| matches!(of, MadeFor::Math))
         {
             let ty = ComponentType::from_tag("math")?;
             let mut q = plan.clone();

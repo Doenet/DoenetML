@@ -503,21 +503,27 @@ impl RefPlan {
         matches!(self.display, RefDisplay::Spelled(_))
     }
 
-    /// Whether the plan names nothing (an unknown name or prop, ADR
-    /// 0046): an `extend` of it extends nothing (ADR 0073).
-    /// The plan of reference `node` where it names nothing.
-    pub(in crate::compile) fn nothing(node: NodeId) -> Self {
+    /// The plan of reference `node` by `steps`, from `hops` templates up, to
+    /// `prop`, with no entry.
+    pub(crate) fn written(
+        hops: u32,
+        steps: Vec<Step>,
+        prop: Option<RefProp>,
+        node: NodeId,
+    ) -> Self {
         RefPlan {
-            then: None,
-            hops: 0,
-            steps: vec![Step::Nothing],
-            prop: None,
-            entries: Vec::new(),
-            display: RefDisplay::Written,
             node,
+            ..RefPlan::made(hops, steps, prop, RefDisplay::Written)
         }
     }
 
+    /// The plan of reference `node` where it names nothing.
+    pub(in crate::compile) fn nothing(node: NodeId) -> Self {
+        RefPlan::written(0, vec![Step::Nothing], None, node)
+    }
+
+    /// Whether the plan names nothing (an unknown name or prop, ADR
+    /// 0046): an `extend` of it extends nothing (ADR 0073).
     pub(crate) fn names_nothing(&self) -> bool {
         matches!(self.steps[..], [Step::Nothing])
     }

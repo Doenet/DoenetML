@@ -4443,7 +4443,7 @@ impl Outlining<'_> {
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
             && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
-            && let one = self.settled.case_ones.get(&cid).copied()
+            && let one = self.settled.made_in_branches.one(cid)
             && (one.is_some()
                 || self.rd().one_component_cases(cid)
                 || self.one_component_each_case(cid))
@@ -5281,7 +5281,7 @@ impl Outlining<'_> {
         })?;
         // The component made in each case for what is made from it: made
         // again in those written again.
-        if (self.settled.case_ones.get(&cid)).is_some_and(|one| *path == [*one]) {
+        if (self.settled.made_in_branches.one(cid)).is_some_and(|one| *path == [one]) {
             self.make_case_one(held, m, true);
         }
         self.hold_inner_cases(held, of, cid, &path, 0);

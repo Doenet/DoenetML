@@ -811,7 +811,7 @@ impl<'s> Walk<'s, '_> {
         // here, decided at load, and a blank while that branch
         // shows (LISTS-2.4, #4514). After an index into the
         // picks it is an error (CHOICES-1.5).
-        if let Some(lacking) = rd.branch_prop(cid, name).and_then(|p| p.lacked.as_deref())
+        if let Some(lacking) = rd.branch_prop(cid, name).and_then(|(_, lacked)| lacked)
             && matches!(&step, Step::Iface(_, path)
                 if rd.names().text(path[0]).starts_with('.'))
         {
@@ -4035,9 +4035,8 @@ impl<'s> Walk<'s, '_> {
         let mut steps = steps;
         if prop.is_none()
             && entries.is_empty()
-            && !rd.settled.case_lists.is_empty()
             && let Some(Step::Iface(cid, path)) = steps.last_mut()
-            && let Some(&id) = rd.settled.case_lists.get(&(*cid, path.clone()))
+            && let Some(id) = rd.settled.made_in_branches.list(*cid, path)
             && rd
                 .dast
                 .case_lists()
@@ -4049,7 +4048,6 @@ impl<'s> Walk<'s, '_> {
         // numbers of values (#4581).
         if prop.is_none()
             && entries.is_empty()
-            && !rd.settled.case_lists.is_empty()
             && let Some(&Step::Elem(mut x)) = steps.last()
             && whole
         {

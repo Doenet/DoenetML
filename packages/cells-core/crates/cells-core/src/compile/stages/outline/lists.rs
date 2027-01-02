@@ -42,10 +42,11 @@ impl Outlining<'_> {
             }
         }
         // The lists made of what a name names in each branch, joined alike.
-        let made = (self.settled.ordered_lists.iter()).map(|((cid, _), made)| (cid, made.list));
-        let made = made.chain((self.settled.case_lists.iter()).map(|((cid, _), &id)| (cid, id)));
-        #[allow(clippy::iter_over_hash_type, reason = "each is of its own lists")]
-        for (cid, id) in made {
+        for (cid, made) in self.settled.made_in_branches.iter() {
+            if !matches!(made.of, MadeFor::Ordered { .. } | MadeFor::List(_)) {
+                continue;
+            }
+            let id = made.id;
             let branches = &self.settled.choices[cid.index()].branches;
             out.extend(self.list_joins(branches, &|b| names.entry(b, ROOT_SCOPE, id)));
         }
@@ -2503,15 +2504,9 @@ impl Outlining<'_> {
                     _ => Role::MathValue.ty(),
                 })
             });
-            let p = self.ar.push_ref(RefPlan {
-                then: None,
-                hops: 0,
-                steps: vec![Step::Nothing],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Written,
-                node: mark,
-            });
+            let p = self
+                .ar
+                .push_ref(RefPlan::written(0, vec![Step::Nothing], None, mark));
             let blank = self.add_synthetic(b, value.unwrap_or(Role::MathValue.ty()), StrId::NONE);
             self.outlined_mut(b).elems[blank.index()].extend = Some(p);
             self.work.to_plan.push((b, blank));

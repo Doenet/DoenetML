@@ -2261,15 +2261,7 @@ impl<'a> SourceReader<'a> {
     /// The plan of reference `m` that names nothing, its error given: the
     /// missing value, and a box in its place in content.
     pub(in crate::compile) fn nothing(&self, ar: &mut Arenas, m: NodeId) -> RefId {
-        ar.push_ref(RefPlan {
-            then: None,
-            hops: 0,
-            steps: vec![Step::Nothing],
-            prop: None,
-            entries: Vec::new(),
-            display: RefDisplay::Written,
-            node: m,
-        })
+        ar.push_ref(RefPlan::written(0, vec![Step::Nothing], None, m))
     }
 
     /// Reference `m` of attribute `decl`, which links its element to what it
@@ -8408,15 +8400,7 @@ impl<'a> SourceReader<'a> {
         if self.choice(cid).reactive {
             return None;
         }
-        let p = ar.push_ref(RefPlan {
-            then: None,
-            hops,
-            steps: vec![Step::Elem(e0)],
-            prop: None,
-            entries: Vec::new(),
-            display: RefDisplay::Written,
-            node: m,
-        });
+        let p = ar.push_ref(RefPlan::written(hops, vec![Step::Elem(e0)], None, m));
         Some((p, cid))
     }
 
@@ -9935,21 +9919,26 @@ impl<'a> SourceReader<'a> {
 
     /// The name of the text made in each case or option of choice `cid`.
     pub(in crate::compile) fn case_text_name(&self, cid: ChoiceId) -> Option<NameId> {
-        self.settled.case_texts.get(&cid).copied()
+        (self.settled.made_in_branches).id(cid, |of| matches!(of, MadeFor::Text))
     }
 
     /// What outlining made for property `name` after choice `cid`, where
     /// its branches each give it in their own way (#4514).
-    fn branch_prop(&self, cid: ChoiceId, name: &str) -> Option<&'a BranchProp> {
-        if self.settled.branch_props.is_empty() {
-            return None;
-        }
-        self.settled.branch_props.get(&(cid, name.trim().into()))
+    /// The name it carries, and the tag of the first branch's component that
+    /// lacks it.
+    fn branch_prop(&self, cid: ChoiceId, name: &str) -> Option<(NameId, Option<&'a str>)> {
+        let settled: &'a Settled = self.settled;
+        (settled.made_in_branches.of(cid).iter()).find_map(|made| match &made.of {
+            MadeFor::Prop { name: n, lacked } if **n == *name.trim() => {
+                Some((made.id, lacked.as_deref()))
+            }
+            _ => None,
+        })
     }
 
     /// `at`, the step to a name of a choice in reference `m`, or, where
     /// some branches name a list by it and others a sort or a group of one
-    /// of these, the step to the lists made of them ([`Settled::ordered_lists`]).
+    /// of these, the step to the lists made of them ([`MadeFor::Ordered`]).
     /// A group is still shown whole as it is, with its own `hide`; what
     /// follows its name (`further`) and what reads its items read the list.
     fn ordered_step(
@@ -9958,25 +9947,26 @@ impl<'a> SourceReader<'a> {
         m: NodeId,
         further: bool,
     ) -> (Step, TemplateId, ElemId) {
-        if self.settled.ordered_lists.is_empty() {
-            return at;
-        }
         let Step::Iface(cid, path) = &at.0 else {
             return at;
         };
         let [id] = path[..] else { return at };
-        let Some(made) = self.settled.ordered_lists.get(&(*cid, id)) else {
+        let made = (self.settled.made_in_branches.of(*cid).iter()).find_map(|made| match made.of {
+            MadeFor::Ordered { name, of_sorts, .. } if name == id => Some((made.id, of_sorts)),
+            _ => None,
+        });
+        let Some((list, of_sorts)) = made else {
             return at;
         };
         let lists = self.dast.case_lists();
         let copied = || lists.is_some_and(|lists| lists.copied.contains(&m));
         let operand = || lists.is_some_and(|lists| lists.operands.contains(&m));
-        if !further && ((!made.of_sorts && !operand()) || copied()) {
+        if !further && ((!of_sorts && !operand()) || copied()) {
             return at;
         }
         let first = self.choice(*cid).branches.first();
-        match first.and_then(|&b| Some((b, self.names().entry(b, ROOT_SCOPE, made.list)?))) {
-            Some((b, x)) => (Step::Iface(*cid, Box::new([made.list])), b, x),
+        match first.and_then(|&b| Some((b, self.names().entry(b, ROOT_SCOPE, list)?))) {
+            Some((b, x)) => (Step::Iface(*cid, Box::new([list])), b, x),
             None => at,
         }
     }
@@ -10044,8 +10034,7 @@ impl<'a> SourceReader<'a> {
         let Body::Choice(cid) = self.outlined(at).elems[x.index()].body else {
             return None;
         };
-        let id = self.settled.case_lists.get(&(cid, Box::from([])))?;
-        Some((cid, *id))
+        Some((cid, self.settled.made_in_branches.list(cid, &[])?))
     }
 
     /// The choice whose cases' whole contents `plan` reads, by the list made
@@ -10056,7 +10045,7 @@ impl<'a> SourceReader<'a> {
                 if plan.prop.is_none()
                     && plan.entries.is_empty()
                     && !path.is_empty()
-                    && self.settled.case_lists.get(&(*cid, Box::from([]))) == path.first() =>
+                    && self.settled.made_in_branches.list(*cid, &[]) == path.first().copied() =>
             {
                 Some(*cid)
             }
@@ -10098,11 +10087,11 @@ impl<'a> SourceReader<'a> {
         let Some((tpl, elem)) = found else {
             // A property of what each branch holds, read there by an
             // element made for it (#4514).
-            if let Some(p) = self.branch_prop(cid, name)
+            if let Some((id, _)) = self.branch_prop(cid, name)
                 && let Some(&b) = def.branches.first()
-                && let Some(x) = self.names().entry(b, ROOT_SCOPE, p.id)
+                && let Some(x) = self.names().entry(b, ROOT_SCOPE, id)
             {
-                return Ok((Step::Iface(cid, Box::new([p.id])), b, x));
+                return Ok((Step::Iface(cid, Box::new([id])), b, x));
             }
             return Err(Error::UnknownName(display.to_string()));
         };
@@ -10749,7 +10738,7 @@ impl<'a> SourceReader<'a> {
     /// Whether interface path `path` names, in branch `b`, a component
     /// inside a choice there that holds more than it, so the choice is no
     /// stand-in for it: an element made for the path reads it
-    /// ([`Settled::inner_names`]).
+    /// ([`MadeFor::Path`]).
     pub(in crate::compile) fn through_inner_choice(&self, b: TemplateId, path: &[NameId]) -> bool {
         let mut scope = ROOT_SCOPE;
         for (k, &id) in path.iter().enumerate() {
@@ -10899,7 +10888,7 @@ impl<'a> SourceReader<'a> {
 
     /// The element made for the shortest interface path of choice `cid`
     /// that the names `parts` begin with, through a choice in its branches
-    /// ([`Settled::inner_names`]): its name, and how many names it reads.
+    /// ([`MadeFor::Path`]): its name, and how many names it reads.
     /// None where an index is written after one of them.
     fn inner_name(
         &self,
@@ -10907,7 +10896,8 @@ impl<'a> SourceReader<'a> {
         names: &[StrId],
         parts: &[crate::dast::PathPart],
     ) -> Option<(NameId, usize)> {
-        if self.settled.inner_names.is_empty() {
+        let made = &self.settled.made_in_branches;
+        if made.of(cid).is_empty() {
             return None;
         }
         let d = self.dast;
@@ -10917,7 +10907,7 @@ impl<'a> SourceReader<'a> {
                 return None;
             }
             path.push(self.names().id_of(d, name)?);
-            if let Some(&id) = self.settled.inner_names.get(&(cid, path.as_slice().into())) {
+            if let Some(id) = made.path(cid, &path) {
                 return Some((id, path.len()));
             }
         }
@@ -12510,8 +12500,16 @@ impl<'a> SourceReader<'a> {
         let [id] = path[..] else {
             return None;
         };
-        let item = self.settled.branch_items.get(cid)?;
-        item.iter().find(|item| item.id == id && item.of_groups)?;
+        (self.settled.made_in_branches.of(*cid).iter()).find(|m| {
+            m.id == id
+                && matches!(
+                    m.of,
+                    MadeFor::Item {
+                        of_groups: true,
+                        ..
+                    }
+                )
+        })?;
         let xs: Option<Vec<ElemId>> = self
             .choice(*cid)
             .branches
@@ -12542,8 +12540,8 @@ impl<'a> SourceReader<'a> {
     /// Whether interface path `path` of choice `cid` is one made for an
     /// index into what its branches declare ([`Self::branch_item`]).
     pub(in crate::compile) fn is_branch_item(&self, cid: ChoiceId, path: &[NameId]) -> bool {
-        let items = self.settled.branch_items.get(&cid);
-        matches!(path[..], [id] if items.is_some_and(|items| items.iter().any(|x| x.id == id)))
+        matches!(path[..], [id] if (self.settled.made_in_branches.of(cid).iter())
+            .any(|m| m.id == id && matches!(m.of, MadeFor::Item { .. })))
     }
 
     /// The name of the elements made in the cases of `cid` for `index`,
@@ -12563,25 +12561,29 @@ impl<'a> SourceReader<'a> {
         // A cell is the same one where the path only names elements beside
         // the conditional.
         let beside = before.iter().all(|s| matches!(s, Step::Elem(_)));
-        self.settled
-            .branch_items
-            .get(&cid)?
-            .iter()
-            .find(|item| {
-                (*item.path == *path
+        self.settled.made_in_branches.id(cid, |of| {
+            let MadeFor::Item {
+                path: of_path,
+                index: at,
+                rest: after,
+                ..
+            } = of
+            else {
+                return false;
+            };
+            (**of_path == *path
                     // Read from the conditional itself, held in a case of
                     // another (`$cc.r[2]`, #5142): its item for the name
                     // each case's one element carries.
                     || path.is_empty()
                         && self.choice(cid).branches.iter().all(|&b| {
-                            matches!(self.iface_hit(b, &item.path), NameHit::One(x)
+                            matches!(self.iface_hit(b, of_path), NameHit::One(x)
                                 if self.one_elem(b) == Some(x))
                         }))
-                    && *item.rest == *rest
-                    && (item.index == *index && index.constant_value().is_some()
-                        || beside && same_index(ar, index, hops, &item.index, 1))
-            })
-            .map(|item| item.id)
+                && **after == *rest
+                && (*at == *index && index.constant_value().is_some()
+                    || beside && same_index(ar, index, hops, at, 1))
+        })
     }
 
     /// How many items `c`, an item of a list of components in template `t`,

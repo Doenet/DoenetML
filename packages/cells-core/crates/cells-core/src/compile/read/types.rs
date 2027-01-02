@@ -248,7 +248,7 @@ impl SourceReader<'_> {
         if let Some(one) = self.stands_in_element(rt, re) {
             *stand_in.steps.last_mut().expect("a last step") = Step::Elem(one);
         } else if let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body
-            && let one = self.settled.case_ones.get(&cid).copied()
+            && let one = self.settled.made_in_branches.one(cid)
             && match one {
                 Some(_) => with_no_else || self.choice(cid).conditions.ends_with(&[None]),
                 None if with_no_else => self.one_component_each_case(cid),
