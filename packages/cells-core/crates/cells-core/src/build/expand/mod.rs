@@ -2577,7 +2577,9 @@ impl<'c> Builder<'c> {
             // A missing point isn't drawn, nor a number in its place: a
             // group of nothing (DIAGNOSTICS-2.5, #5833).
             (Resolved::Missing, None) if self.is_missing_in_graph(idx, plan) => {
-                self.components.component_type[idx.index()] = Role::Group.ty();
+                let ty = Role::Group.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
             }
             (Resolved::Missing, _) => {
                 let ty = Role::Value.ty();

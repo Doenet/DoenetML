@@ -149,3 +149,24 @@ fn a_drag_of_a_copy_of_a_lists_entry_changes_only_the_copy() {
         "8 (8, 1) (8, 1)"
     );
 }
+
+/// A point or a vector in error is not drawn in a graph that shows it: the
+/// error is the one thing said (DIAGNOSTICS-2.5, #5833). It stopped the load.
+#[test]
+fn one_in_error_shown_in_a_graph_is_one_error() {
+    for (tag, graph) in [
+        ("point", "<graph decorative>$P</graph>"),
+        ("vector", "<graph decorative>$P</graph>"),
+        ("point", r#"<graph decorative fixed="$b">$P</graph>"#),
+    ] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><{tag} name="P">1, 2</{tag}>{graph}"#
+        ))
+        .unwrap();
+        let codes: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(codes, ["doenet-e0098"], "{tag} {graph}");
+    }
+}
