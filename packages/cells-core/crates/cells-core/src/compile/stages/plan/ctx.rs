@@ -2537,7 +2537,7 @@ impl<'a> PlanCtx<'_, 'a> {
                         Some(_) => self.hide_known(self.t, k),
                         None => Some(false),
                     };
-                    if hide == Some(true) {
+                    if hide == Some(true) || self.is_block_of_choices(k) {
                         continue;
                     }
                     let Some(source) = self.elem_latex(k, wiring) else {
@@ -2566,6 +2566,15 @@ impl<'a> PlanCtx<'_, 'a> {
             after_value = true;
         }
         Ok(Some(parts))
+    }
+
+    /// Whether element `k` is a choice input written as no drop-down list,
+    /// which math notation has no room for (m.inputs).
+    fn is_block_of_choices(&self, k: ElemId) -> bool {
+        let row = self.p.rd.own_row(self.t, k);
+        row.component_type.tag() == "choiceInput"
+            && row.extend.is_none()
+            && !matches!(self.written_flag(k, "inline"), None | Some(Some(true)))
     }
 
     /// The LaTeX of what reference `p` names, in math notation: its
@@ -5784,6 +5793,13 @@ impl<'a> PlanCtx<'_, 'a> {
         for name in crate::components::COMPARE_ATTRS {
             self.p.rd.dast.attr(node, name);
         }
+    }
+
+    /// The values written with commas on a side of a comparison of maths in
+    /// `nodes`, which are no list (boolean.lists).
+    pub(crate) fn commas_on_a_side(&mut self, nodes: &[NodeId]) -> Option<String> {
+        let scope = self.scope_for(nodes);
+        self.p.commas_on_a_side(self.t, scope, nodes)
     }
 
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {

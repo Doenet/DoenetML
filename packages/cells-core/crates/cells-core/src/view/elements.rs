@@ -379,10 +379,14 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
                     props([
                         ("open", r.bool(c, "open").into()),
                         ("canBeClosed", true.into()),
-                        ("sectionName", r.word("solution", "Solution").into()),
+                        (
+                            "sectionName",
+                            disclosed_as(r, c, "section-name.solution", "Solution").into(),
+                        ),
                         ("hide", false.into()),
                     ])
                 }),
+                exclude_child: Some(not_title),
                 ..Contract::PLAIN
             },
         ),
@@ -665,6 +669,15 @@ fn shown_title(r: &mut Reader<'_>, c: CompIdx) -> Option<u32> {
         at = r.doc.parent(at)?;
     }
     r.id_of(title)
+}
+
+/// What a solution is headed by: its title, unless that is hidden, else the
+/// word for it.
+pub(super) fn disclosed_as(r: &mut Reader<'_>, c: CompIdx, word: &str, english: &str) -> String {
+    if title_child(r, c).is_some() && shown_title(r, c).is_none() {
+        return r.word(word, english);
+    }
+    r.text(c, "title")
 }
 
 /// A section's full number ("2.1"), as the core composes it (ADR 0054).

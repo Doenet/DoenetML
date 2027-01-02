@@ -1329,14 +1329,6 @@ expect:
         - { level: error, marks: "<boolean>$l = 1, 2</boolean>", quotes: [<list>] }
         - { level: error, marks: "<boolean>1, 2 = 1, 2</boolean>", quotes: [<list>] }
 expectedFailures:
-    cells:
-        ref: "#5995"
-        reason: "compared as a list, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<boolean>1, 2 = $l</boolean>"'
-            - 'after the load: no error at "<boolean>$l = 1, 2</boolean>"'
-            - 'after the load: no error at "<boolean>1, 2 = 1, 2</boolean>"'
     js:
         ref: "#5995"
         reason: "false, with no error"

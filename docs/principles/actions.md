@@ -369,15 +369,6 @@ steps:
     - { do: click, name: P, expect: { references: [{ ref: $n, value: 0 }], diagnostics: *e } }
     - { do: click, name: Q, expect: { references: [{ ref: $n, value: 1 }], diagnostics: *e } }
 expectedFailures:
-    cells:
-        ref: "#5995"
-        reason: "no error, and a click on the point fires the action"
-        fails:
-            - 'after the load: no error at "$P.x"'
-            - 'after step 1 (click): $n is'
-            - 'after step 1 (click): no error at "$P.x"'
-            - 'after step 2 (click): $n is'
-            - 'after step 2 (click): no error at "$P.x"'
     js:
         ref: "#5995"
         reason: "no error"

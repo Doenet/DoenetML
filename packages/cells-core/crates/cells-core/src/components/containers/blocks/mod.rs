@@ -57,17 +57,6 @@ mod page_spec;
 mod postpone_render_container_spec;
 
 containers! {
-
-    /// `<solution>`: a block the reader reveals; `open` is its own state
-    /// (0 or 1). The sections inside it are numbered among themselves. An
-    /// answer in it is no part of the score around it (#5236).
-    solution: ["solution"] with [navigation, solution] {
-        scored: Skip,
-        props {
-            open: attr(0.0) { interactive, rendered },
-        }
-    };
-
     /// `_postponeRenderContainer`: what the parser wraps a solution's
     /// content in (a proof's or an aside's with `postponeRendering`), so
     /// the current core makes it only once opened. Here it is built
@@ -159,16 +148,68 @@ pub(crate) mod footnote {
     }
 }
 
-// markup-text group
-containers! {
-    /// `<givenAnswer>`: a `<solution>` the reader reveals under the name
-    /// "Answer" (the current core's `GivenAnswer` extends `Solution`);
-    /// `open` is its own state (0 or 1).
-    given_answer: ["givenAnswer"] with [navigation, solution] {
+/// `<solution>` and `<givenAnswer>`: a block the reader reveals.
+pub(crate) mod solution {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// A block the reader reveals; `open` is its own state (0 or 1). The
+        /// sections inside it are numbered among themselves. An answer in it
+        /// is no part of the score around it (#5236).
+        tags: ["solution"],
+        flags: [container, navigation, solution],
+        scored: Skip,
         props {
-            open: attr(0.0) { interactive, rendered },
+            open: by_planner { interactive, rendered },
+            // What it is headed by: its `<title>`'s text, else the host's
+            // word for a solution (solution.title).
+            title: by_planner { text, rendered },
         }
-    };
+        attributes { open: Value }
+        planner: Plan(plan),
+    }
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let title = super::super::heading_title(ctx, "section-name.solution", "Solution");
+        let attrs = Attrs::of(ctx.record());
+        let open =
+            Wire::attr(attr::open, attrs.open).unwrap_or_else(|| Wire::given_by(attr::open, 0.0));
+        wiring.set_planned(Planned { open, title });
+        Ok(wiring)
+    }
+}
+
+/// `<givenAnswer>`: a `<solution>` the reader reveals under the name
+/// "Answer" (the current core's `GivenAnswer` extends `Solution`).
+pub(crate) mod given_answer {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// A `<solution>` named "Answer"; `open` is its own state (0 or 1).
+        tags: ["givenAnswer"],
+        flags: [container, navigation, solution],
+        props {
+            open: by_planner { interactive, rendered },
+            // What it is headed by: its `<title>`'s text, else the host's
+            // word for an answer (givenAnswer.title).
+            title: by_planner { text, rendered },
+        }
+        attributes { open: Value }
+        planner: Plan(plan),
+    }
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let title = super::super::heading_title(ctx, "section-name.given-answer", "Answer");
+        let attrs = Attrs::of(ctx.record());
+        let open =
+            Wire::attr(attr::open, attrs.open).unwrap_or_else(|| Wire::given_by(attr::open, 0.0));
+        wiring.set_planned(Planned { open, title });
+        Ok(wiring)
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]

@@ -555,11 +555,9 @@ impl ComponentType {
             | Pre
             | BlockQuote
             | Ol
-            | Solution
             // markup-text group
             | Delete
             | Insert
-            | GivenAnswer
             | Description
             | Annotations
             | CellBlock
@@ -787,7 +785,7 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
-            Hint => &[("title", Is(Text))],
+            Hint | Solution | GivenAnswer => &[("title", Is(Text))],
             // Its layout as resolved, in percent of the row (#3001).
             SideBySide | SbsGroup => &[
                 ("widths", ListOf(Number)),

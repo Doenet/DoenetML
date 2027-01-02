@@ -1954,6 +1954,22 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                 }
                 NodeKind::Element => {
                     let t = d.str(c);
+                    // A choice input that is no drop-down list has no room
+                    // in an expression (m.inputs, #5995).
+                    if in_math && t == "choiceInput" && block_choices(d, c) {
+                        found.push(Diagnostic {
+                            args: crate::diagnostics::texts(vec![
+                                ("component", t.to_string()),
+                                ("reason", "not-inline".to_string()),
+                            ]),
+                            ..Diagnostic::warning(
+                                "doenet-w0125",
+                                Some(c),
+                                "This `<choiceInput>` is not shown because it is inside math and is not `inline`. Add `inline` so it becomes a drop-down list, which fits inside an expression.".to_string(),
+                            )
+                        });
+                        continue;
+                    }
                     let is_stray = match tag {
                         "hr" => t != "setup" && ComponentType::from_tag(t).is_some(),
                         "sbsGroup" => {
@@ -4382,6 +4398,16 @@ fn never_shown(d: &Dast) -> crate::fx::HashSet<NodeId> {
         }
     }
     out
+}
+
+/// Whether choice input `n` is written as no drop-down list: with no
+/// `inline`, or `inline="false"`. One that extends or copies another may be
+/// as that one is.
+fn block_choices(d: &Dast, n: NodeId) -> bool {
+    d.copy_kind(n).is_none()
+        && d.attr_peek(n, "extend").is_none()
+        && d.attr_peek(n, "inline")
+            .is_none_or(|a| attr_text(d, a).trim().eq_ignore_ascii_case("false"))
 }
 
 /// The inputs an equation names: each written in an `<m>`, an `<me>`, an

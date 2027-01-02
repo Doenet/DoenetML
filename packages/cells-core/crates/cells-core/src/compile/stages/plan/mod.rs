@@ -3263,7 +3263,10 @@ impl<'a> Planning<'a> {
                 let p = self.rd.plan_link(&mut self.ar, t, name_scope, decl, m)?;
                 // Past an end the DoenetML fixes, it names nothing to act on
                 // or wait for: an error at it (DIAGNOSTICS-2.7, #4696).
-                self.error_past_fixed_end(t, p);
+                let past = self.error_past_fixed_end(t, p);
+                if !past && self.error_at_no_object(decl, p) {
+                    continue;
+                }
                 if decl.kind == crate::components::AttrKind::After(crate::components::Event::Act) {
                     self.check_waits_on_an_act(t, node, decl.name, p);
                 }
@@ -3275,6 +3278,45 @@ impl<'a> Planning<'a> {
         }
         self.tables[t.index()].plans[e.index()].links = links;
         Ok(())
+    }
+
+    /// An error at `p` where `decl` (`triggerWhenObjectsClicked`) waits for a
+    /// click on an object and `p` names a value an object has (`$P.x`),
+    /// which is no object to click (#5995). Whether it is one.
+    fn error_at_no_object(&mut self, decl: &crate::components::AttrDecl, p: RefId) -> bool {
+        use crate::components::{AttrKind, Event};
+        let plan = &self.ar.refs[p.index()];
+        let value = (plan.prop.as_ref())
+            .and_then(|prop| prop.of.prop_type(&prop.of.sel_name(prop.sel)))
+            .and_then(crate::components::PropType::value_kind)
+            .is_some_and(|kind| {
+                use ValueKind::{Boolean, Math, Number, Text};
+                matches!(kind, Boolean | Math | Number | Text)
+            });
+        if !matches!(decl.kind, AttrKind::After(Event::Click | Event::Focus))
+            || !value
+            || !plan.entries.is_empty()
+            || plan.names_nothing()
+        {
+            return false;
+        }
+        let (at, attr) = (plan.node, decl.name);
+        let written = format!("${}", self.rd.dast.macro_written(at));
+        crate::compile::diagnostics::error_at_attr_with(
+            &mut self.ar,
+            at,
+            attr,
+            "cells-bad-attribute-value",
+            &format!(
+                "`{attr}` can't be `{written}`, which is a value and no object in a graph or a page."
+            ),
+            vec![
+                ("attribute", attr.to_string()),
+                ("value", written.clone()),
+                ("wanted", "other".to_string()),
+            ],
+        );
+        true
     }
 
     /// An error at attribute `attr` of `node` (`triggerWith`) where `p`

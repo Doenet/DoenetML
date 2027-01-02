@@ -311,7 +311,6 @@ pub(crate) mod error {
 pub(crate) mod hint {
     use super::*;
     use crate::compile::api::*;
-    use crate::components::ComponentType;
 
     component! {
         /// `<hint>`: a container the reader opens; `open` is its own state
@@ -338,30 +337,38 @@ pub(crate) mod hint {
 
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let text = |ctx: &mut PlanCtx<'_, '_>, s: &str| -> Wire {
-            Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))).into()
-        };
-        let title = if !ctx.reads_prop("title") {
-            Wire::absent()
-        } else {
-            match ctx.kept_child_text(ComponentType::Title) {
-                Some(Some(child)) => text(ctx, &child),
-                Some(None) => match ctx.kept_child(ComponentType::Title) {
-                    Some(title) => Wire::from(title.port(super::title::VALUE)),
-                    None => Wire::absent(),
-                },
-                None => {
-                    let word = ctx.host_word("hint-title").unwrap_or_else(|| "Hint".into());
-                    text(ctx, &word)
-                }
-            }
-        };
+        let title = heading_title(ctx, "hint-title", "Hint");
         let attrs = Attrs::of(ctx.record());
         let open =
             Wire::attr(attr::open, attrs.open).unwrap_or_else(|| Wire::given_by(attr::open, 0.0));
         wiring.set_planned(Planned { open, title });
         Ok(wiring)
     }
+}
+
+/// The title a hint or a solution is headed by, where it is read: its
+/// `<title>`'s text, else the host's word `id`, `english` by default.
+pub(crate) fn heading_title(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    id: &str,
+    english: &str,
+) -> crate::compile::api::Wire {
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
+    if !ctx.reads_prop("title") {
+        return Wire::absent();
+    }
+    let words = match ctx.kept_child_text(ComponentType::Title) {
+        Some(Some(child)) => child,
+        Some(None) => {
+            return match ctx.kept_child(ComponentType::Title) {
+                Some(title) => Wire::from(title.port(title::VALUE)),
+                None => Wire::absent(),
+            };
+        }
+        None => ctx.host_word(id).unwrap_or_else(|| english.into()),
+    };
+    Source::Leaf(Leaf::GivenText(Some(ctx.intern(&words)))).into()
 }
 
 /// `revealHint`: opens a `<hint>`.

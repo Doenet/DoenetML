@@ -64,8 +64,6 @@ const SECTION_NAMES: Record<string, (t: Translator) => string> = {
 const BRIDGE_NAMES: Record<string, (t: Translator) => string> = {
     feedback: (t) => t("feedback-heading", undefined, "Feedback"),
     proof: (t) => t("section-name.proof", undefined, "Proof"),
-    solution: (t) => t("section-name.solution", undefined, "Solution"),
-    givenAnswer: (t) => t("section-name.given-answer", undefined, "Answer"),
 };
 
 /** The core's own words that are not a division's name, by message id: an
@@ -89,6 +87,11 @@ const CORE_WORDS: Record<string, (t: Translator) => string> = {
     "paginator-next": (t) => t("paginator-next", undefined, "Next"),
     "paginator-page": (t) => t("paginator-page", undefined, "Page"),
     "hint-title": (t) => t("hint-title", undefined, "Hint"),
+    // What a solution is headed by where it has no title (solution.title).
+    "section-name.solution": (t) =>
+        t("section-name.solution", undefined, "Solution"),
+    "section-name.given-answer": (t) =>
+        t("section-name.given-answer", undefined, "Answer"),
     "piecewise-condition-if": (t) =>
         t("piecewise-condition-if", undefined, "if"),
     "piecewise-condition-or": (t) =>

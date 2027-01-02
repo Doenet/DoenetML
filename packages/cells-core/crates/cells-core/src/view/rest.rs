@@ -1437,7 +1437,16 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                     props([
                         ("open", r.bool(c, "open").into()),
                         ("canBeClosed", true.into()),
-                        ("sectionName", r.word("givenAnswer", "Answer").into()),
+                        (
+                            "sectionName",
+                            super::elements::disclosed_as(
+                                r,
+                                c,
+                                "section-name.given-answer",
+                                "Answer",
+                            )
+                            .into(),
+                        ),
                         ("hide", false.into()),
                     ])
                 }),
@@ -1450,8 +1459,12 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                     while let Some(g) = up.filter(|&g| is_tag(doc, g, "_postponeRenderContainer")) {
                         up = doc.parent(g);
                     }
-                    (is_tag(doc, k, "label") || is_tag(doc, k, "shortDescription"))
-                        && up.is_some_and(|g| in_pretzel(doc, g))
+                    let in_pretzel = up.is_some_and(|g| in_pretzel(doc, g));
+                    if is_tag(doc, k, "title") {
+                        // Its heading, where it has one.
+                        return !in_pretzel;
+                    }
+                    in_pretzel && (is_tag(doc, k, "label") || is_tag(doc, k, "shortDescription"))
                 }),
                 ..Contract::PLAIN
             },

@@ -534,6 +534,63 @@ impl<'a> Planning<'a> {
         (spelled, refs)
     }
 
+    /// The values written with commas between them, in no brackets, on a side
+    /// of a comparison of maths in `nodes` (`1, 2 = $l`): they are no list
+    /// (boolean.lists). None where a side is a text or texts, whose commas
+    /// are characters of it.
+    pub(super) fn commas_on_a_side(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Option<String> {
+        let (spelled, refs) = self.spelled(nodes);
+        if !spelled.contains(',') {
+            return None;
+        }
+        let mut clauses = vec![Clause::parse(&spelled)];
+        while let Some(clause) = clauses.pop() {
+            let leaf = match clause {
+                Clause::Or(parts) | Clause::And(parts) => {
+                    clauses.extend(parts.into_iter().rev());
+                    continue;
+                }
+                Clause::Not(part) => {
+                    clauses.push(*part);
+                    continue;
+                }
+                Clause::Leaf(leaf) => leaf,
+            };
+            let Some((lhs, rhs, _)) = split_equality(&leaf) else {
+                continue;
+            };
+            let several = [&lhs, &rhs]
+                .into_iter()
+                .find(|side| crate::components::one_value::comma_outside_brackets(side));
+            let Some(several) = several else {
+                continue;
+            };
+            if placeholders(&leaf).any(|k| {
+                self.reads_text(t, scope, refs[k])
+                    || self.chosen_texts(t, scope, refs[k]).is_some()
+                    || self.names_text_list(t, scope, refs[k])
+            }) {
+                continue;
+            }
+            let mut written = several.trim().to_string();
+            for k in placeholders(several) {
+                let d = self.rd.dast;
+                let name = match d.kind(refs[k]) {
+                    NodeKind::Macro => format!("${}", d.macro_written(refs[k])),
+                    _ => format!("<{}>", d.str(refs[k])),
+                };
+                written = written.replace(&format!("\u{0}{k}\u{0}"), &name);
+            }
+            return Some(written);
+        }
+        None
+    }
+
     /// Whether reference `m` names an answer whole, which is its response.
     fn names_an_answer(&self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
         let d = self.rd.dast;

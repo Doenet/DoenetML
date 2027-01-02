@@ -1810,10 +1810,13 @@ fn graph_controls(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let mut payloads = Vec::new();
     if mode != "none" {
         let mut found = Vec::new();
-        controllable_under(r.doc, c, &mut found);
+        controllable_under(r, c, false, &mut found);
         let mut counts = [0usize; CONTROL_KINDS.len()];
-        for (k, kind) in found {
+        for (k, kind, hidden) in found {
             counts[kind] += 1;
+            if hidden {
+                continue;
+            }
             if let Some(payload) = control_payload(r, k, kind, counts[kind]) {
                 payloads.push(payload);
             }
@@ -1823,19 +1826,26 @@ fn graph_controls(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 }
 
 /// The components under `c` a graph's controls may move, each with its
-/// kind ([`CONTROL_KINDS`]), in document order: not what is under one of
-/// them (a regular polygon's vertices, which the current core does not
+/// kind ([`CONTROL_KINDS`]) and whether it, or what it is in, is hidden
+/// (graph.controls), in document order: not what is under one of them (a regular polygon's vertices, which the current core does not
 /// make as components).
-fn controllable_under(doc: &Document, c: CompIdx, out: &mut Vec<(CompIdx, usize)>) {
+fn controllable_under(
+    r: &mut Reader<'_>,
+    c: CompIdx,
+    hidden: bool,
+    out: &mut Vec<(CompIdx, usize, bool)>,
+) {
+    let doc = r.doc;
     for child in doc.children(c) {
         if let Child::Component(k) = child {
+            let hidden = hidden || hidden_by_hide(r, k);
             let tag = doc.component_type(k).tag();
             match CONTROL_KINDS
                 .iter()
                 .position(|(_, tags, ..)| tags.contains(&tag))
             {
-                Some(kind) => out.push((k, kind)),
-                None => controllable_under(doc, k, out),
+                Some(kind) => out.push((k, kind, hidden)),
+                None => controllable_under(r, k, hidden, out),
             }
         }
     }

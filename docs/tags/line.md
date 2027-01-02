@@ -1983,15 +1983,6 @@ steps:
     - { do: drag, name: k2, to: [3, 0], expect: { references: [{ ref: "$s.endpoints[2]", value: "(5,0)" }] } }
     - { do: drag, name: o2, to: [7, 0], expect: { references: [{ ref: $E, value: "(5,0)" }] } }
 expect: { references: [{ ref: $v.head, value: "(4,5)" }] }
-expectedFailures:
-    cells:
-        ref: "#5995"
-        reason: "the length becomes 1"
-        fails:
-            - 'after step 1 (drag): $v.head is'
-            - 'after step 2 (drag): $w.head is'
-            - 'after step 3 (drag): $s.endpoints[2] is'
-            - 'after step 4 (drag): $E is'
 ```
 
 ```yaml case

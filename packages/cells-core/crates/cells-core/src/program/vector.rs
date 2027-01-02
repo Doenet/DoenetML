@@ -16,7 +16,7 @@
 //! |                          | radius)                               | center                                                               |                   |
 //! | `CircleTwoPointsRadius`  | (P1, P2, r) → center                  | center: translate both points                                        | P1, P2, never r   |
 //! | `PolarSlope`             | (P1, m, d) → P1 + d·(cos θ, sin θ)    | P2: write m = dy/dx and the signed distance d                        | m, d              |
-//! | `PolarDirection`         | (P1, u, d) → P1 + d·unit(u) (or ⊥)    | P2: write u = unit(P2 − P1) (rotated back if ⊥) and d = \|P2 − P1\| | u, d              |
+//! | `PolarDirection`         | (P1, u, d) → P1 + d·unit(u) (or ⊥)    | P2: write u = \|u\|·unit(P2 − P1) (rotated back if ⊥) and d = \|P2 − P1\| | u, d              |
 //! | `LinePointsFromCoeffs`   | (a, b, c) → two points on ax+by+c=0   | points: translation keeps a, b and rescales c; otherwise all three   | a, b, c           |
 //! | `ProjectCircle`          | (P, C, r) → nearest point on circle   | projection: the requested point is projected and written to P        | P                 |
 //! | `ProjectLine`            | (P, A, B) → nearest point on line AB  | projection: the requested point is projected and written to P        | P                 |
@@ -3752,8 +3752,15 @@ impl VecOp {
                 if d > 0.0 {
                     let (ux, uy) = unit(dx, dy);
                     let (ux, uy) = if perpendicular { (-uy, ux) } else { (ux, uy) };
-                    out.write(inputs[2], ux);
-                    out.write(inputs[3], uy);
+                    // What gives the direction turns, as long as it was.
+                    let long = fmath::hypot(inp[2], inp[3]);
+                    let long = if long > 0.0 && long.is_finite() {
+                        long
+                    } else {
+                        1.0
+                    };
+                    out.write(inputs[2], long * ux);
+                    out.write(inputs[3], long * uy);
                 }
                 out.write(inputs[4], d);
                 true

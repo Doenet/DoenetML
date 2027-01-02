@@ -5011,12 +5011,6 @@ expect: { renders: { g: { controls: [vector displacement] } } }
 steps:
     - { do: setBoolean, name: b, value: false, expect: { renders: { g: { controls: [point both, vector displacement] } } } }
 expectedFailures:
-    cells:
-        ref: "#5995"
-        reason: "a hidden object has a control"
-        fails:
-            - 'after the load: renders g: controls'
-            - 'after step 1 (setBoolean): renders g: controls'
     js:
         ref: "#5995"
         reason: "a hidden object has a control"
