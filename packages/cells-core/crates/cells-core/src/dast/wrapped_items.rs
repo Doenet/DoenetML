@@ -9,99 +9,10 @@
 
 use super::choice_repeats::{Copier, Iteration, Unrolled};
 use super::{AttrId, Dast, NodeId, NodeKind};
-use crate::components::ComponentType;
+use crate::components::parts::{PARTS, READ_NO_PICK, TEXTS, VALUES, Wrapper};
+use crate::components::parts::{has_part, is_copied_when_planned, looks_for};
+use crate::components::parts::{not_found, reads_references};
 use crate::error::Error;
-
-/// What only ever is a part of the element it is in.
-const PARTS: [&str; 35] = [
-    "label",
-    "title",
-    "shortDescription",
-    "description",
-    "xLabel",
-    "yLabel",
-    "caption",
-    "when",
-    "award",
-    "choice",
-    "block",
-    "anyOrder",
-    "card",
-    "pile",
-    "match",
-    "premise",
-    "response",
-    "considerAsResponses",
-    "series",
-    "rightHandSide",
-    "bezierControls",
-    "controlVectors",
-    "ion",
-    "atom",
-    "page",
-    "constrainTo",
-    "constrainToGrid",
-    "constrainToInterior",
-    "constrainToGraph",
-    "constrainToAngles",
-    "attractTo",
-    "attractToGrid",
-    "attractToAngles",
-    "column",
-    "feedbackDefinition",
-];
-
-/// Parts that are text alone: a bare reference to one is one.
-const TEXTS: [&str; 6] = [
-    "label",
-    "title",
-    "shortDescription",
-    "description",
-    "xLabel",
-    "yLabel",
-];
-
-/// The inputs whose short description reads no pick.
-const READ_NO_PICK: [&str; 3] = ["orbitalDiagramInput", "subsetOfRealsInput", "fractionInput"];
-
-/// The values one of which an element may look for.
-const VALUES: [&str; 4] = ["math", "text", "number", "boolean"];
-
-/// What else an element of `tag` looks for among its children. What reads
-/// its content as it is written there (a `<text>`, a `<list>`, a `<math>`)
-/// looks for nothing.
-fn looks_for(tag: &str) -> &'static [&'static str] {
-    match tag {
-        "triggerSet" => &["updateValue", "callAction"],
-        "answer" | "award" | "mathInput" | "textInput" => &VALUES,
-        "function"
-        | "derivative"
-        | "extractMathOperator"
-        | "substitute"
-        | "solveEquations"
-        | "subsetOfReals"
-        | "slopeField"
-        | "vectorField" => &["math", "number", "function"],
-        "piecewiseFunction" | "regionBetweenCurves" => &["function"],
-        "intersection" | "constrainTo" | "attractTo" => &[
-            "line",
-            "ray",
-            "lineSegment",
-            "circle",
-            "polygon",
-            "polyline",
-            "curve",
-            "function",
-            "point",
-        ],
-        "select" => &["option"],
-        "curve" => &["function"],
-        "slider" => &VALUES,
-        "matrix" => &["row"],
-        "row" | "column" => &["math", "number"],
-        _ => &[],
-    }
-}
 
 /// The most references followed into one another.
 const WITHIN: usize = 8;
@@ -136,7 +47,7 @@ impl Dast {
         let mut named = Named::default();
         let mut out = Vec::new();
         for n in self.elements() {
-            if is_wrapper(self.str(n)) && self.str(n) != "select" {
+            if self.wrapper(n).is_some_and(|w| w != Wrapper::Select) {
                 continue;
             }
             let mut kids = Vec::new();
@@ -211,7 +122,7 @@ impl Dast {
                         false => Part::Again(of),
                     });
                     return self.takes(n, self.str(of))
-                        && !self.reads_references(n)
+                        && !reads_references(self.str(n))
                         && (linked || self.is_written_again(of));
                 }
                 // A value by reference is the one it names, which a reader may
@@ -220,7 +131,7 @@ impl Dast {
                     true => &["row"],
                     false => &[],
                 };
-                matches!(self.str(of), "group" | "module")
+                matches!(self.wrapper(of), Some(Wrapper::Group | Wrapper::Module))
                     && self.attrs(of).all(|a| self.is_attr(a, "name"))
                     && self.named_parts(of, n, more, named, out)
             });
@@ -246,7 +157,7 @@ impl Dast {
             // As its parent has it, where planning does not copy it there.
             // An extend of a direction shares what a button changes of it.
             let shared = self.is_attr(a, "extend") && tag.ends_with("ontrolVectors");
-            let here = PARTS.contains(&tag) && !self.is_copied_when_planned(tag) && !shared;
+            let here = PARTS.contains(&tag) && !is_copied_when_planned(tag) && !shared;
             let cell = tag == "cell" && self.is_attr(a, "copy") && !self.is_table_row(n);
             if (here || cell)
                 && self.is_written_again(of)
@@ -351,7 +262,7 @@ impl Dast {
             }
         }
         (held
-            && self.str(of) == "conditionalContent"
+            && self.wrapper(of) == Some(Wrapper::Conditional)
             && self.attrs(of).all(|a| self.is_attr(a, "name"))
             && self.is_written_again(of))
         .then_some(of)
@@ -370,8 +281,8 @@ impl Dast {
         if self.kind(k) == NodeKind::Macro {
             let of = self.named_by(k, n, named)?;
             let mut labels = Vec::new();
-            if self.str(of) != "select"
-                || self.reads_references(n)
+            if self.wrapper(of) != Some(Wrapper::Select)
+                || reads_references(self.str(n))
                 || !self.holds_labels(of, &mut labels)
             {
                 return None;
@@ -381,10 +292,12 @@ impl Dast {
             return (*tag != "title" && same && self.takes(n, tag)).then_some(*tag);
         }
         let wrapper = self.kind(k) == NodeKind::Element
-            && match self.str(k) {
-                "conditionalContent" | "select" => self.attrs(k).all(|a| self.is_unread_name(a)),
+            && match self.wrapper(k) {
+                Some(Wrapper::Conditional | Wrapper::Select) => {
+                    self.attrs(k).all(|a| self.is_unread_name(a))
+                }
                 // One a number changes: its label, as often as it is made.
-                "repeat" | "repeatForSequence" => self
+                Some(Wrapper::Repeat) => self
                     .attrs(k)
                     .all(|a| !self.is_attr(a, "name") || self.is_unread_name(a)),
                 _ => false,
@@ -398,7 +311,7 @@ impl Dast {
         // but in an input that reads none of a pick ([`Self::left_out`]).
         let found = *tag == "title"
             || *tag == "shortDescription"
-                && self.str(k) == "select"
+                && self.wrapper(k) == Some(Wrapper::Select)
                 && !READ_NO_PICK.contains(&self.str(n));
         let same = labels.iter().all(|&l| self.str(l) == *tag);
         (!found && same && self.takes(n, tag)).then_some(*tag)
@@ -408,9 +321,9 @@ impl Dast {
     /// attribute, or is empty; they are added to `out`.
     fn holds_labels(&self, k: NodeId, out: &mut Vec<NodeId>) -> bool {
         let mut held = (self.children(k).iter().copied()).filter(|&c| !self.is_layout(c));
-        if matches!(self.str(k), "conditionalContent" | "select") {
+        if self.wrapper(k).is_some_and(Wrapper::chooses) {
             return held
-                .all(|c| matches!(self.str(c), "case" | "option") && self.holds_labels(c, out))
+                .all(|c| self.wrapper(c) == Some(Wrapper::Branch) && self.holds_labels(c, out))
                 && !out.is_empty();
         }
         let Some(c) = held.next() else {
@@ -427,55 +340,16 @@ impl Dast {
             }
     }
 
-    /// Whether `n` may have a part `tag`: what lists or computes reads one
-    /// as content, a blank.
-    fn takes(&self, n: NodeId, tag: &str) -> bool {
-        if matches!(tag, "atom" | "ion") {
-            // Elsewhere one is a value: a group of several is one item of a
-            // sort (LISTS-2.5).
-            return matches!(self.str(n), "ion" | "ionicCompound");
-        }
-        if !TEXTS.contains(&tag) {
-            return true;
-        }
-        // One written in `n` itself is found before one in a wrapper.
-        if tag == "title" && self.children(n).iter().any(|&k| self.is_tag(k, tag)) {
-            return false;
-        }
-        if matches!(
-            self.str(n),
-            "graph"
-                | "matching"
-                | "cardSort"
-                | "parsons"
-                | "hint"
-                | "solution"
-                | "li"
-                | "ol"
-                | "ul"
-                | "series"
-                | "chart"
-                | "legend"
-                | "answer"
-                | "triggerSet"
-                | "angle"
-                | "orbitalDiagramInput"
-        ) {
-            return true;
-        }
-        let Some(ty) = ComponentType::from_tag(self.str(n)) else {
-            return false;
-        };
-        let has = |p: &str| ty.prop_index(p).is_some();
-        (ty.is_graphical() || TEXTS.iter().any(|t| has(t))) && (ty.is_input() || !has("value"))
+    /// The wrapper `n` is, if it is one.
+    fn wrapper(&self, n: NodeId) -> Option<Wrapper> {
+        Wrapper::of(self.str(n))
     }
 
-    /// Whether `n` reads what a reference in it names as its content.
-    fn reads_references(&self, n: NodeId) -> bool {
-        matches!(
-            self.str(n),
-            "point" | "curve" | "vector" | "function" | "label" | "line" | "angle"
-        )
+    /// Whether `n` may have a part `tag`.
+    fn takes(&self, n: NodeId, tag: &str) -> bool {
+        // One written in `n` itself is found before one in a wrapper.
+        has_part(self.str(n), tag)
+            && (tag != "title" || !self.children(n).iter().any(|&k| self.is_tag(k, tag)))
     }
 
     /// What element `n` leaves out of what is written in it, a part in a
@@ -483,33 +357,13 @@ impl Dast {
     /// shows all but that.
     pub(crate) fn left_out(&self, n: NodeId) -> Option<(Error, bool)> {
         let tag = self.str(n);
-        // The parts, and the wrappers each is not found in.
-        let (parts, wrappers): (&[&str], &[&str]) = match tag {
-            "curve" => (
-                &["bezierControls", "function"],
-                &["conditionalContent", "repeat", "repeatForSequence"],
-            ),
-            "derivative" | "extractMath" | "extractMathOperator" => {
-                (&["function", "math"], &["repeat", "repeatForSequence"])
-            }
-            "odeSystem" => (
-                &["rightHandSide"],
-                &[
-                    "conditionalContent",
-                    "select",
-                    "repeat",
-                    "repeatForSequence",
-                ],
-            ),
-            _ if READ_NO_PICK.contains(&tag) => (&["shortDescription"], &["select"]),
-            _ => return None,
-        };
+        let (parts, wrappers) = not_found(tag)?;
+        let hides = |k: NodeId| self.wrapper(k).is_some_and(|w| wrappers.contains(&w));
         // A text is one around its wrapper ([`Self::turned_out`]).
         let texts = TEXTS.contains(&parts[0]);
         (self.children(n).iter()).find_map(|&k| {
             let (out, part, wrapper) = if texts {
-                let wrapper = (self.children(k).iter())
-                    .find(|&&c| wrappers.iter().any(|w| self.is_tag(c, w)))?;
+                let wrapper = self.children(k).iter().find(|&&c| hides(c))?;
                 (
                     parts.iter().any(|p| self.is_tag(k, p)),
                     self.str(k),
@@ -519,7 +373,7 @@ impl Dast {
                 let mut held = Vec::new();
                 self.shown_in(k, &mut held);
                 let part = held.into_iter().find(|h| parts.contains(h))?;
-                (wrappers.iter().any(|w| self.is_tag(k, w)), part, k)
+                (hides(k), part, k)
             };
             out.then(|| {
                 let what = match texts {
@@ -533,22 +387,6 @@ impl Dast {
 
     fn is_attr(&self, a: AttrId, name: &str) -> bool {
         self.attr_name(a).eq_ignore_ascii_case(name)
-    }
-
-    /// Whether planning takes a copy of a `tag` where it is.
-    fn is_copied_when_planned(&self, tag: &str) -> bool {
-        !matches!(
-            tag,
-            "title"
-                | "when"
-                | "response"
-                | "ion"
-                | "atom"
-                | "controlVectors"
-                | "bezierControls"
-                | "column"
-        ) && !tag.starts_with("constrainTo")
-            && !tag.starts_with("attractTo")
     }
 
     /// Whether `n` is a row of a `<tabular>`, which copies its cells.
@@ -601,8 +439,7 @@ impl Dast {
             ["valueName", "indexName"]
                 .iter()
                 .any(|a| self.word(r, a) == Some(name))
-                || is_wrapper(self.str(r))
-                    && !matches!(self.str(r), "group")
+                || self.wrapper(r).is_some_and(|w| w != Wrapper::Group)
                     && self.holds(r, of)
                     && r != of
         });
@@ -622,10 +459,12 @@ impl Dast {
                     || self.is_attr(a, "name") && self.is_unread_name(a)
             })
         };
-        if self.str(k) == "select" {
+        if self.wrapper(k) == Some(Wrapper::Select) {
             let [option] = held[..] else { return None };
-            return (unnamed(k, "") && self.str(option) == "option" && unnamed(option, ""))
-                .then_some(option);
+            return (unnamed(k, "")
+                && self.wrapper(option) == Some(Wrapper::Branch)
+                && unnamed(option, ""))
+            .then_some(option);
         }
         let holds = |n: NodeId| match self.word(n, "condition")? {
             x if x.eq_ignore_ascii_case("true") => Some(true),
@@ -637,7 +476,7 @@ impl Dast {
         }
         // The parser writes an `<else>` as a case of no condition.
         for c in held {
-            if self.str(c) != "case" || !unnamed(c, "condition") {
+            if self.wrapper(c) != Some(Wrapper::Branch) || !unnamed(c, "condition") {
                 return None;
             }
             if self.attr_peek(c, "condition").is_none() || holds(c)? {
@@ -646,22 +485,6 @@ impl Dast {
         }
         None
     }
-}
-
-/// Whether a `tag` stands for what it gives, in its place.
-fn is_wrapper(tag: &str) -> bool {
-    matches!(
-        tag,
-        "group"
-            | "module"
-            | "repeat"
-            | "repeatForSequence"
-            | "conditionalContent"
-            | "case"
-            | "else"
-            | "select"
-            | "option"
-    )
 }
 
 impl Copier<'_> {

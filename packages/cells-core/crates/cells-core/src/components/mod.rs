@@ -20,6 +20,7 @@ pub(crate) mod geometry;
 pub(crate) mod inputs;
 pub mod one_value;
 pub(crate) mod operators;
+pub(crate) mod parts;
 pub mod prop;
 mod shape;
 pub(crate) mod structure;
