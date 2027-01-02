@@ -713,11 +713,13 @@ describe(
                         );
                         cy.get(cesc(`#etm${i}`)).should("have.text", "＿");
                         cy.get(cesc(`#rm${i}`)).should("have.text", `???`);
-                        cy.get(cesc(`#rm${i}`)).click();
-                        cy.url().should("match", RegExp(`#$`));
-                        // cy.window().then(async (win) => {
-                        //   expect(win.scrollY).eq(0);
-                        // });
+                        // What isn't there leads nowhere: its ref is
+                        // text, not a link (ref.link, #5973).
+                        cy.get(cesc(`#rm${i}`)).should("not.have.attr", "href");
+                        cy.url().then((before) => {
+                            cy.get(cesc(`#rm${i}`)).click();
+                            cy.url().should("eq", before);
+                        });
                     });
                 }
 
@@ -817,11 +819,13 @@ describe(
                         );
                         cy.get(cesc(`#etn${i}`)).should("have.text", "＿");
                         cy.get(cesc(`#rn${i}`)).should("have.text", `???`);
-                        cy.get(cesc(`#rn${i}`)).click();
-                        cy.url().should("match", RegExp(`#$`));
-                        // cy.window().then(async (win) => {
-                        //   expect(win.scrollY).eq(0);
-                        // });
+                        // What isn't there leads nowhere: its ref is
+                        // text, not a link (ref.link, #5973).
+                        cy.get(cesc(`#rn${i}`)).should("not.have.attr", "href");
+                        cy.url().then((before) => {
+                            cy.get(cesc(`#rn${i}`)).click();
+                            cy.url().should("eq", before);
+                        });
                     });
                 }
 
