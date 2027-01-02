@@ -4936,12 +4936,7 @@ impl<'a> SourceReader<'a> {
     /// Whether reference `m` is what a `copy` attribute copies: a copy keeps
     /// the value it took once its source has none (SAVING-2.1).
     fn copies_whole(&self, m: NodeId) -> bool {
-        let d = self.dast;
-        NodeId::below(d.len()).any(|n| {
-            d.kind(n) == NodeKind::Element
-                && d.attr_peek(n, "copy")
-                    .is_some_and(|a| d.attr_children(a).contains(&m))
-        })
+        self.dast.in_copy_attribute(m)
     }
 
     /// Whether node `m` is inside a `<when>`, where a blank is an operand.

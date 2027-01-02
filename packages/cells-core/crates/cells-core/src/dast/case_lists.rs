@@ -155,7 +155,7 @@ impl Iterator for Elements<'_> {
         while self.1 < self.0.len() {
             let n = NodeId::from_index(self.1);
             self.1 += 1;
-            if self.0.kind(n) == NodeKind::Element {
+            if self.0.kind_inline(n) == NodeKind::Element {
                 return Some(n);
             }
         }
