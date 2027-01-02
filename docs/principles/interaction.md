@@ -1907,28 +1907,36 @@ doenetML: |
 expect: { shows: "[1]1, 2[3, 4, 5]1, 2 1, 2 1, 2[1, 2] 6, 7[6, 7] 1, 21, 2[1, 2] 1, 2|1, 2|3, 4, 5|6, 7|1, 2", diagnostics: [{ level: info, marks: '$m2' }] }
 steps:
     - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "[1]5, 6, 7[3, 4, 5]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 6, 7[6, 7] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|3, 4, 5|6, 7|1, 2" } }
-    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]5, 6, 7[3, 4, 5]1, 2 3, 4, 5 3, 4, 5[3, 4, 5] [] 1, 21, 2[1, 2] 3, 4, 5|5, 6, 7|3, 4, 5||1, 2" } }
-    - { do: typeMath, name: iw, value: "8", expect: { shows: "[2]5, 6, 7[8]1, 2 8 8[8] [] 1, 21, 2[1, 2] 8|5, 6, 7|8||1, 2" } }
-    - { do: typeMath, name: n, value: "3", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8||1, 2" } }
-    - { do: typeMath, name: iw, value: "9, 9, 9", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8||1, 2" } }
-    - { do: typeMath, name: n, value: "4", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8||1, 2" } }
-    - { do: typeMath, name: iw, value: "1", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8||1, 2" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]5, 6, 7[3, 4, 5]1, 2 3, 4, 5 3, 4, 5[3, 4, 5] [] 1, 21, 2[1, 2] 3, 4, 5|5, 6, 7|3, 4, 5|＿|1, 2" } }
+    - { do: typeMath, name: iw, value: "8", expect: { shows: "[2]5, 6, 7[8]1, 2 8 8[8] [] 1, 21, 2[1, 2] 8|5, 6, 7|8|＿|1, 2" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8|＿|1, 2" } }
+    - { do: typeMath, name: iw, value: "9, 9, 9", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8|＿|1, 2" } }
+    - { do: typeMath, name: n, value: "4", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8|＿|1, 2" } }
+    - { do: typeMath, name: iw, value: "1", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8|＿|1, 2" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 6, 7[6, 7] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|8|6, 7|1, 2" } }
     - { do: typeMath, name: iww, value: "1, 2, 3", expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 1, 2, 3[1, 2, 3] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|8|1, 2, 3|1, 2" } }
     - { do: typeMath, name: isel, value: "4", expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 1, 2, 3[1, 2, 3] 44[4] 5, 6, 7|5, 6, 7|8|1, 2, 3|4" } }
     - { do: reload, expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 1, 2, 3[1, 2, 3] 44[4] 5, 6, 7|5, 6, 7|8|1, 2, 3|4" } }
     - { do: typeMath, name: iw, value: "2", expect: { shows: "[1]2[8]1, 2 2 2[2] 1, 2, 3[1, 2, 3] 44[4] 2|2|8|1, 2, 3|4" } }
-    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]2[8]1, 2 8 8[8] [] 44[4] 8|2|8||4" } }
-    - { do: typeMath, name: iw, value: "6, 6", expect: { shows: "[2]2[6, 6]1, 2 6, 6 6, 6[6, 6] [] 44[4] 6, 6|2|6, 6||4" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]2[8]1, 2 8 8[8] [] 44[4] 8|2|8|＿|4" } }
+    - { do: typeMath, name: iw, value: "6, 6", expect: { shows: "[2]2[6, 6]1, 2 6, 6 6, 6[6, 6] [] 44[4] 6, 6|2|6, 6|＿|4" } }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#3949, #5200"
+        reason: "no info: a reader could leave something missing, and nothing says so at load; a list named in a case that has been shown and is hidden again shows nothing, not a blank"
         fails:
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 13 (typeMath): shows"
+            - "after step 14 (typeMath): shows"
             - 'no info at "$m2"'
     cells:
         ref: "#4273, #5180"
-        reason: "an input bound to a list of a conditional, named or written there, doesn't write to the list its case shows; $m2 in a case not shown is two blanks; and a list in a conditional in a list takes no other count; no info at load where a reader could cause it"
+        reason: "an input bound to a list of a conditional, named or written there, doesn't write to the list its case shows; a list in a conditional in a list takes no other count; no info at load where a reader could cause it"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"

@@ -32,6 +32,25 @@ ignored: they run only with the set. A `<triggerSet>` may hold a `<triggerSet>`,
 in their place among the outer set's, with no diagnostic.
 
 ```yaml case
+name: each action of a set that a callAction runs sees what the one before it changed, in a copied module
+principle: ACTIONS-2.1
+doenetML: |
+    <setup><module name="m"><moduleAttributes><number name="by">1</number></moduleAttributes><setup><number name="i">0</number><number name="f">0</number></setup><triggerSet name="A"><updateValue target="$i" newValue="$i+$by"/><updateValue target="$f" newValue="$i"/></triggerSet><callAction name="c" actionName="triggerActions" target="$A"/><p name="p">$i $f</p></module></setup>
+    <module name="x" copy="$m" by="2"/>
+expect: { showsOf: [{ name: x.p, shows: "0 0" }] }
+steps:
+    - { do: click, name: x.c, expect: { showsOf: [{ name: x.p, shows: "2 2" }] } }
+    - { do: click, name: x.c, expect: { showsOf: [{ name: x.p, shows: "4 4" }] } }
+expectedFailures:
+    cells:
+        ref: "#6022"
+        reason: "an action reads the values from before the call"
+        fails:
+            - 'after step 1 (click): x.p shows'
+            - 'after step 2 (click): x.p shows'
+```
+
+```yaml case
 name: each action of a set that a callAction runs sees what the one before it changed, also through a set in between
 principle: ACTIONS-2.1
 doenetML: |
