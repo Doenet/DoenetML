@@ -386,8 +386,9 @@ impl Reader<'_> {
         if matches!(tag, "pluralize" | "intComma" | "text" | "textInput") {
             return self.text(c, "value");
         }
-        // A boolean goes in as its value, `true` or `false` (#4030).
-        if tag == "boolean" && prop_cell(doc, c, "value").is_some() {
+        // A boolean goes in as its value, `true` or `false`, and so does a
+        // boolean input (#4030).
+        if matches!(tag, "boolean" | "booleanInput") && prop_cell(doc, c, "value").is_some() {
             if self.missing(c, "value") {
                 return BLANK.into();
             }
@@ -433,29 +434,7 @@ impl Reader<'_> {
             return text;
         }
         if separator == " " {
-            let mut out = String::new();
-            let mut after_value = false;
-            for child in doc.children(c) {
-                match child {
-                    Child::Text(t) => {
-                        out.push_str(t);
-                        after_value = false;
-                    }
-                    Child::Component(k) => {
-                        let latex = self.child_latex(k);
-                        let latex = latex.trim();
-                        if latex.is_empty() {
-                            continue;
-                        }
-                        if after_value {
-                            out.push(' ');
-                        }
-                        out.push_str(latex);
-                        after_value = true;
-                    }
-                }
-            }
-            return out.trim().to_string();
+            return self.pieces_latex(doc.children(c));
         }
         // A capped list's rows past its live length are none of its items
         // (ADR 0041 decision 2, ADR 0129): `<m>$l</m>`, `<m>$ci</m>`.
@@ -465,16 +444,45 @@ impl Reader<'_> {
             .and_then(|pi| doc.comp_cells(c).get(pi).copied())
             .map_or(usize::MAX, |cell| self.cell(cell).max(0.0) as usize);
         let children = super::tree::components_in_order(self, c, doc.children(c).collect());
-        let pieces: Vec<String> = children
-            .into_iter()
-            .take(live)
-            .map(|child| match child {
-                Child::Text(t) => t.trim().to_string(),
-                Child::Component(k) => self.child_latex(k).trim().to_string(),
-            })
+        // An iteration or a pick is one item, whatever it holds
+        // (LISTS-1.1), as in text.
+        let by_scope = is(doc.component_type(c), super::kinds::PER_SCOPE);
+        let chunk = (by_scope.then(|| super::tree::iteration_chunks(doc, &children)))
+            .flatten()
+            .unwrap_or(1);
+        let pieces: Vec<String> = (children.chunks(chunk).take(live))
+            .map(|item| self.pieces_latex(item.iter().copied()))
             .filter(|p| !p.is_empty())
             .collect();
         pieces.join(separator)
+    }
+
+    /// The LaTeX of `children` in a row: a text as written, a space between
+    /// two values side by side.
+    fn pieces_latex<'c>(&mut self, children: impl IntoIterator<Item = Child<'c>>) -> String {
+        let mut out = String::new();
+        let mut after_value = false;
+        for child in children {
+            match child {
+                Child::Text(t) => {
+                    out.push_str(t);
+                    after_value = false;
+                }
+                Child::Component(k) => {
+                    let latex = self.child_latex(k);
+                    let latex = latex.trim();
+                    if latex.is_empty() {
+                        continue;
+                    }
+                    if after_value {
+                        out.push(' ');
+                    }
+                    out.push_str(latex);
+                    after_value = true;
+                }
+            }
+        }
+        out.trim().to_string()
     }
 
     /// An `<m>`'s LaTeX with a slot, `\doenetInputSlot{id}`, where each
@@ -527,6 +535,10 @@ impl Reader<'_> {
     /// reference to an input (`$mi`) shows its value, blank or not.
     fn child_latex(&mut self, k: CompIdx) -> String {
         let doc = self.doc;
+        // A case not chosen shows nothing (CHOICES-1.3).
+        if is_tag(doc, k, "case") && self.num(k, "active") != 1.0 {
+            return String::new();
+        }
         // A choice input written there is its selected choices, as the
         // current core writes one (`embeddedChildContent`), or a blank
         // when none is (CORE-REQUESTS row 162): not its choices.

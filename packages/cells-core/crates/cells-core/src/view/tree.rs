@@ -1053,7 +1053,7 @@ impl View {
 /// The length of each iteration's run of children, when every
 /// iteration's children (text and components) are one run of the same
 /// length, in order: the core's `iteration_chunks`. None otherwise.
-fn iteration_chunks(doc: &Document, children: &[Child<'_>]) -> Option<usize> {
+pub(super) fn iteration_chunks(doc: &Document, children: &[Child<'_>]) -> Option<usize> {
     let scope_of = |ch: &Child<'_>| match ch {
         Child::Component(c) => Some(doc.components.scope[c.index()]),
         Child::Text(_) => None,

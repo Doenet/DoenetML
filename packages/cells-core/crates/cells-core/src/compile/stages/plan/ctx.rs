@@ -2573,9 +2573,19 @@ impl<'a> PlanCtx<'_, 'a> {
                 .p
                 .ar
                 .push_ref(RefPlan::made(0, vec![Step::Elem(k)], None, spelled()));
-            self.joined_ref(wiring, p)
+            let source = self.joined_ref(wiring, p);
+            // A boolean input holds true or false, never nothing (#4030).
+            if self.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Boolean) {
+                return Some(source);
+            }
+            source
         } else {
-            return None;
+            // A conditional: the LaTeX of the case shown.
+            let p = self
+                .p
+                .ar
+                .push_ref(RefPlan::made(0, vec![Step::Elem(k)], None, spelled()));
+            return self.conditional_shown(p, wiring, &|ctx, wiring, p| ctx.ref_latex(wiring, p));
         };
         if ty.is_input() {
             let latex = wiring.hidden(source);
