@@ -84,3 +84,40 @@ fn one_in_a_case_of_another_is_read_whole() {
         }
     }
 }
+
+/// What reads the whole as a value changes neither what the page shows of it
+/// nor what a collect gathers from it.
+#[test]
+fn a_reader_of_it_changes_nothing_else() {
+    for d in both("3+<number>4</number>") {
+        let collects = r#"<collect componentType="number" from="$s"/>|<collect componentType="math" from="$s"/>"#;
+        let d = d
+            .replace("setup>", "section>")
+            .replacen("<section>", r#"<section name="s">"#, 1);
+        for (read, value) in [
+            ("", ""),
+            ("<math>$d</math>", "3 + 4"),
+            ("<number>$d</number>", "7"),
+        ] {
+            let doc = load(&format!(r#"{d}<p name="p">{collects}|$d|{read}</p>"#)).unwrap();
+            assert_eq!(text(&doc, "p"), format!("4|4|3+4|{value}"), "{d} {read}");
+            assert_eq!(text(&doc, "s").trim(), "3+4", "{d} {read}");
+        }
+    }
+    for d in both("<number>3</number> > 2") {
+        let doc = load(&format!(r#"{d}<p name="p">$d|<boolean>$d</boolean></p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), "3 > 2|true", "{d}");
+    }
+}
+
+/// The `<math>` in the repeat is gathered too: its value is a number
+/// (VALUES-1.8).
+#[test]
+fn each_pick_is_gathered_and_follows_its_own() {
+    let doc = load(
+        r#"<section name="s"><select name="c" numToSelect="2" withReplacement><option>3+<number>4</number></option></select></section><repeat name="r" for="1 2" valueName="v"><p><select name="e"><option>3+<number>$v</number></option></select>: <math>$e</math></p></repeat><p name="p"><sum>$c</sum>|<collect componentType="number" from="$s"/>|<collect componentType="number" from="$r"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "14|4, 4|1, 3 + 1, 2, 3 + 2");
+    assert_eq!(text(&doc, "r[2]"), "3+2: 3 + 2");
+}

@@ -64,6 +64,10 @@ pub(super) enum MathCases {
     /// A `<when>`: what each of these, an option of its select, holds is a
     /// component of this tag.
     Options(Vec<NodeId>, &'static str),
+    /// An option or a case shown by itself, and read elsewhere: what each of
+    /// these holds stays as written, beside the component of this tag that
+    /// is read, or, of none, a `<math>` read as this one.
+    Kept(Vec<NodeId>, Option<&'static str>),
 }
 
 /// The attributes that say how a math's text is read.
@@ -693,6 +697,21 @@ impl Copier<'_> {
                     self.b.set_children(body, &[math]);
                 }
             }
+            MathCases::Kept(bodies, tag) => {
+                for &body in bodies {
+                    let (kids, parts) = self.parts_beside(self.d.children(body), body);
+                    let value = match tag {
+                        None => self.math_reading_as(n, &kids, body),
+                        Some(tag) => {
+                            let tag = self.b.intern(tag);
+                            let made = self.b.element(tag, Vec::new(), &kids);
+                            self.wrote(made, body)
+                        }
+                    };
+                    let kids: Vec<NodeId> = parts.into_iter().chain([value]).collect();
+                    self.b.set_children(body, &kids);
+                }
+            }
             MathCases::Texts(bodies) => self.each_in(bodies, "text"),
             MathCases::Options(bodies, tag) => self.each_in(bodies, tag),
         }
@@ -708,6 +727,48 @@ impl Copier<'_> {
             kept.push(self.wrote(made, body));
             self.b.set_children(body, &kept);
         }
+    }
+
+    /// `kids`, what option or case `of` holds, as the one value written of
+    /// them reads them, and a setup of them as written, in a `<_parts>`: what
+    /// is shown, and what a collect gathers, whatever reads the value. Each
+    /// component there is referred to in the value. No setup where no text is
+    /// beside a component.
+    fn parts_beside(&mut self, kids: &[NodeId], of: NodeId) -> (Vec<NodeId>, Option<NodeId>) {
+        let d = self.d;
+        if !d.is_mixed(of) {
+            return (kids.to_vec(), None);
+        }
+        let mut parts = Vec::with_capacity(kids.len());
+        let mut read = Vec::with_capacity(kids.len());
+        for &k in kids {
+            if d.kind(k) != NodeKind::Element {
+                parts.push(self.node(k, &Iteration::NONE, true));
+                read.push(k);
+                continue;
+            }
+            let (name, part) = match d.written_name(k) {
+                Some(name) => (self.b.intern(name), k),
+                None => {
+                    let name = self.b.intern(&format!("_part{}", k.get()));
+                    let value = self.b.leaf(NodeKind::Text, name);
+                    let value = self.wrote(value, k);
+                    let key = self.b.intern("name");
+                    let attrs = self.attrs_and(k, (key, vec![value]));
+                    let named = self.b.element(d.str_id(k), attrs, d.children(k));
+                    (name, self.wrote(named, k))
+                }
+            };
+            parts.push(part);
+            let reference = self.b.macro_(vec![(name, Vec::new())]);
+            read.push(self.wrote(reference, k));
+        }
+        let tag = self.b.intern("_parts");
+        let parts = self.b.element(tag, Vec::new(), &parts);
+        let parts = self.wrote(parts, of);
+        let tag = self.b.intern("setup");
+        let setup = self.b.element(tag, Vec::new(), &[parts]);
+        (read, Some(self.wrote(setup, of)))
     }
 
     /// A `<math>` of `kids`, read as math `n` reads its text, written for

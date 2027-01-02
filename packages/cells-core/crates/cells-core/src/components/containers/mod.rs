@@ -389,6 +389,14 @@ containers! {
         renders: Never,
         scored: Skip,
     };
+
+    /// What an option or a case holds, where the normalizer writes the whole
+    /// as one value beside it (`dast/mixed_cases.rs`), for a collect, which
+    /// gathers these in place of that value.
+    parts: ["_parts"] {
+        renders: Never,
+        scored: Skip,
+    };
 }
 
 /// `<group>`. The `<asList>` it replaced is retired (LISTS-1.1): see
@@ -426,6 +434,9 @@ mod group_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "loose_option.spec.rs"]
 mod loose_option_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "parts.spec.rs"]
+mod parts_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "setup.spec.rs"]
 mod setup_spec;

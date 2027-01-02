@@ -3809,7 +3809,18 @@ impl<'c> Builder<'c> {
         let first = out.len();
         let live = self.live_length_key(c);
         let paragraphs = self.writes_paragraphs(c, wanted.ty);
+        let mut in_place = false;
         for e in self.child_comps(c) {
+            // The value written of a setup's `<_parts>` comes right after it.
+            let ty = |c: CompIdx| self.components.component_type[c.index()];
+            let parts = (ty(e).is_defined_not_shown())
+                .then(|| self.child_comps(e).into_iter().next())
+                .flatten()
+                .filter(|&p| ty(p).gathered_as_parts());
+            if std::mem::replace(&mut in_place, parts.is_some()) {
+                continue;
+            }
+            let e = parts.unwrap_or(e);
             // What `$v` shows of a repeat's item is gathered, not the item,
             // which is never drawn (ADR 0144).
             if crate::aggregate::AggregateTree::is_iteration_item(self, e) {

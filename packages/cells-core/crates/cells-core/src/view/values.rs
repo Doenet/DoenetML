@@ -535,8 +535,11 @@ impl Reader<'_> {
     /// reference to an input (`$mi`) shows its value, blank or not.
     fn child_latex(&mut self, k: CompIdx) -> String {
         let doc = self.doc;
-        // A case not chosen shows nothing (CHOICES-1.3).
-        if is_tag(doc, k, "case") && self.num(k, "active") != 1.0 {
+        // A case not chosen shows nothing (CHOICES-1.3), nor does a
+        // `<setup>`.
+        if is_tag(doc, k, "case") && self.num(k, "active") != 1.0
+            || is(doc.component_type(k), super::kinds::OMITTED)
+        {
             return String::new();
         }
         // A choice input written there is its selected choices, as the

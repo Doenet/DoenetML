@@ -352,6 +352,7 @@ const OMITTED_TAGS: &[&str] = &[
     "when",
     "response",
     "setup",
+    "_parts",
     "label",
     "shortDescription",
     // The prototype's graph draws no axis labels.

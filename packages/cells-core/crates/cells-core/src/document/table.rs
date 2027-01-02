@@ -477,18 +477,36 @@ impl Built {
         (p != CompIdx::NONE).then_some(p)
     }
 
-    /// The children of component `c`, in order.
+    /// The children of component `c`, in order, as they are shown: what an
+    /// option or a case holds as written, not the value the normalizer
+    /// writes of it beside (`dast/mixed_cases.rs`).
     pub fn children(&self, c: CompIdx) -> impl Iterator<Item = Child<'_>> + '_ {
-        let (s, n) = (
-            self.components.child_start[c.index()] as usize,
-            self.components.child_count[c.index()] as usize,
-        );
-        self.components.child_list[s..s + n]
-            .iter()
+        let list = self.child_entries(c);
+        let parts = |k: usize| self.parts_held(list.get(k)?.as_comp()?);
+        (0..list.len())
+            .filter(move |&k| k == 0 || parts(k - 1).is_none())
+            .flat_map(move |k| parts(k).unwrap_or(&list[k..=k]))
             .map(move |&e| match e.as_comp() {
                 Some(k) => Child::Component(k),
                 None => Child::Text(self.strings.get(e.as_text().unwrap())),
             })
+    }
+
+    fn child_entries(&self, c: CompIdx) -> &[ChildEntry] {
+        let (s, n) = (
+            self.components.child_start[c.index()] as usize,
+            self.components.child_count[c.index()] as usize,
+        );
+        &self.components.child_list[s..s + n]
+    }
+
+    /// What the `<_parts>` in setup `k` holds; None for any other component.
+    fn parts_held(&self, k: CompIdx) -> Option<&[ChildEntry]> {
+        if !self.component_type(k).is_defined_not_shown() {
+            return None;
+        }
+        let parts = self.child_entries(k).first()?.as_comp()?;
+        (self.component_type(parts).gathered_as_parts()).then(|| self.child_entries(parts))
     }
 
     /// Cells of the single-cell props of `c`: its type table's, in

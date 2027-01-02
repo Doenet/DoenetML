@@ -86,6 +86,7 @@ impl Dast {
                 break;
             }
         }
+        let parents = self.parents();
         (found.into_iter())
             .filter_map(|(_, bodies, read)| {
                 let (as_, reader) = read?;
@@ -97,19 +98,23 @@ impl Dast {
                     .all(|&k| self.kind(k) != NodeKind::Element || tags.contains(&self.str(k)));
                 values.then_some(())?;
                 // Values beside a comma are a list of them, and words no math.
-                let as_ = match as_ {
-                    ReadAs::Math if bodies.iter().any(|&b| self.holds_words(b)) => ReadAs::Text,
-                    ReadAs::Math if bodies.iter().any(|&b| self.holds_several(b)) => {
-                        return Some((reader, MathCases::Options(bodies, "list")));
-                    }
-                    as_ => as_,
-                };
-                let cases = match as_ {
-                    ReadAs::Condition => MathCases::Options(bodies, "boolean"),
-                    ReadAs::Text => MathCases::Options(bodies, "text"),
+                let tag = match as_ {
+                    ReadAs::Condition => Some("boolean"),
+                    ReadAs::Text => Some("text"),
+                    ReadAs::Math if bodies.iter().any(|&b| self.holds_words(b)) => Some("text"),
+                    ReadAs::Math if bodies.iter().any(|&b| self.holds_several(b)) => Some("list"),
                     // Read as that math reads its text.
-                    ReadAs::Math if self.str(reader) == "math" => MathCases::Wrapped(bodies),
-                    ReadAs::Math => MathCases::Options(bodies, "math"),
+                    ReadAs::Math if self.str(reader) == "math" => None,
+                    ReadAs::Math => Some("math"),
+                };
+                // One in a value is that value's, and shows nothing itself.
+                let up = |&n: &NodeId| Some(parents[n.index()]).filter(|&p| p != NodeId::NONE);
+                let in_a_value = std::iter::successors(bodies.first().copied(), up)
+                    .any(|n| (self.reads_as_value(n, None, self.children(n))).is_some());
+                let cases = match (in_a_value, tag) {
+                    (false, tag) => MathCases::Kept(bodies, tag),
+                    (true, None) => MathCases::Wrapped(bodies),
+                    (true, Some(tag)) => MathCases::Options(bodies, tag),
                 };
                 Some((reader, cases))
             })
@@ -126,7 +131,7 @@ impl Dast {
     }
 
     /// Whether `n` holds text beside a component or a reference.
-    fn is_mixed(&self, n: NodeId) -> bool {
+    pub(super) fn is_mixed(&self, n: NodeId) -> bool {
         let kids = self.children(n);
         kids.iter().any(|&k| self.kind(k) != NodeKind::Text)
             && (kids.iter()).any(|&k| self.kind(k) == NodeKind::Text && !self.shows_nothing(k))

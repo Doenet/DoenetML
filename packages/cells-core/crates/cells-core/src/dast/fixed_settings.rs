@@ -281,7 +281,7 @@ impl Dast {
     }
 
     /// Each element's parent.
-    fn parents(&self) -> Vec<NodeId> {
+    pub(super) fn parents(&self) -> Vec<NodeId> {
         let mut parents = vec![NodeId::NONE; self.len()];
         for n in NodeId::below(self.len()) {
             for &k in self.children(n) {

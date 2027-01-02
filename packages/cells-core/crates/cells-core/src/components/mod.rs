@@ -352,6 +352,7 @@ component_types! {
     Error => containers::error::DEFINITION,
     Hint => containers::hint::DEFINITION,
     Setup => containers::setup::DEFINITION,
+    Parts => containers::parts::DEFINITION,
     LooseOption => containers::loose_option::DEFINITION,
     StickyGroup => containers::sticky_group::DEFINITION,
     Function => values::curve::TAGS["function"],
@@ -2746,6 +2747,13 @@ impl ComponentType {
     /// which are the shape's own (#3847).
     pub fn collected_through(self) -> bool {
         !self.is_defined_not_shown() && self.def().machinery != Some(Machinery::OverIterations)
+    }
+
+    /// Whether a `<collect>` gathers from it, in a setup, in place of the
+    /// value right after that setup, which is written of what it holds (a
+    /// `<_parts>`).
+    pub fn gathered_as_parts(self) -> bool {
+        self == ComponentType::Parts
     }
 
     /// Whether what it holds is defined there and shown only elsewhere (a

@@ -69,6 +69,15 @@ fn of_a_repeat_or_a_select_an_item_each() {
 }
 
 #[test]
+fn nothing_of_a_setup() {
+    let doc = load(
+        r#"<group name="g"><setup><number>8</number></setup><math>x</math></group><p><m>$g</m></p>"#,
+    )
+    .unwrap();
+    assert_eq!(drawn(&doc, "m"), ["x"]);
+}
+
+#[test]
 fn of_an_input_what_it_holds() {
     let doc = load(
         r#"<p name="p"><m>y = <booleanInput><label>c</label></booleanInput></m>|<m><booleanInput prefill="true"><label>c</label></booleanInput></m>|<m><mathInput prefill="x"><label>c</label></mathInput> + 1</m></p>"#,

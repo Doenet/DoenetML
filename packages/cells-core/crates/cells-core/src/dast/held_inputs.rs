@@ -319,7 +319,11 @@ impl Copier<'_> {
     }
 
     /// The attributes of element `n`, and one more, or another for it.
-    fn attrs_and(&self, n: NodeId, more: (StrId, Vec<NodeId>)) -> Vec<(StrId, Vec<NodeId>)> {
+    pub(super) fn attrs_and(
+        &self,
+        n: NodeId,
+        more: (StrId, Vec<NodeId>),
+    ) -> Vec<(StrId, Vec<NodeId>)> {
         let of = self.b.dast.strings.get(more.0);
         (self.d.attrs(n))
             .filter(|&a| !self.d.attr_name(a).eq_ignore_ascii_case(of))

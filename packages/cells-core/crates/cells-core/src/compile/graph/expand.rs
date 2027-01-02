@@ -1598,7 +1598,17 @@ impl<'c> Stamp<'c> {
         if matches!(held, Held::Iterations(_) | Held::Picks | Held::Unknown) {
             all.any_order = true;
         }
+        let mut in_place = false;
         for k in self.children(c) {
+            // The value written of a setup's `<_parts>` comes right after it.
+            let parts = (self.component_type(k).is_defined_not_shown())
+                .then(|| self.children(k).into_iter().next())
+                .flatten()
+                .filter(|&p| self.component_type(p).gathered_as_parts());
+            if std::mem::replace(&mut in_place, parts.is_some()) {
+                continue;
+            }
+            let k = parts.unwrap_or(k);
             // What `$v` shows of a repeat's item is gathered, not the item,
             // which is never drawn (ADR 0144).
             if crate::aggregate::AggregateTree::is_iteration_item(self, k) {

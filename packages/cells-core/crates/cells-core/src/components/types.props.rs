@@ -516,6 +516,7 @@ impl ComponentType {
             P
             | Error
             | Setup
+            | Parts
             | LooseOption
             | StyleDefinition
             | FeedbackDefinition
