@@ -9630,6 +9630,14 @@ steps:
     # the premises and the responses are each shuffled
     - { do: load, doenetML: '<matching><label>M</label><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match><match><premise>c</premise><response>3</response></match></matching>', expect: { numVariants: 36 } }
     - { do: load, doenetML: '<cardSort><label>M</label><pile><card>a</card><card>b</card></pile><card>c</card></cardSort>', expect: { numVariants: 6 } }
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "a givenAnswer in a pretzel is deprecated, with a warning (pretzel.arrangement)"
+        fails:
+            - 'after step 1 (load): unexpected warning cells-pretzel-given-answer at "<givenAnswer>1</givenAnswer>"'
+            - 'after step 1 (load): unexpected warning cells-pretzel-given-answer at "<givenAnswer>2</givenAnswer>"'
+            - 'after step 1 (load): unexpected warning cells-pretzel-given-answer at "<givenAnswer>3</givenAnswer>"'
 ```
 
 ```yaml case

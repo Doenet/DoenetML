@@ -89,6 +89,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(unpaired_legend_labels(dast, &shown, &names));
     list.extend(ignored_attributes(dast, &shown));
     list.extend(postponed_rendering(dast, &shown));
+    list.extend(given_answers_of_pretzels(dast, &shown));
     list.extend(stray_children(dast, &shown));
     list.extend(content_after_a_run(dast, &shown));
     list.extend(strays_in_awards(dast, &shown));
@@ -1558,6 +1559,33 @@ fn postponed_rendering(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diag
         }
     }
     found
+}
+
+/// A `<givenAnswer>` written in a pretzel's problem, read as the
+/// `<answer>` that belongs there, a deprecation warning at it
+/// (pretzel.arrangement, #5984). The parser makes each such `<answer>` a
+/// `<givenAnswer>`, so the source says which was written.
+fn given_answers_of_pretzels(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let named = |n: NodeId, tag: &str| d.kind(n) == NodeKind::Element && d.str(n) == tag;
+    (NodeId::below(d.len()))
+        .filter(|&n| named(n, "_pretzelArranger"))
+        .flat_map(|n| d.children(n))
+        .filter(|&&n| named(n, "problem"))
+        .flat_map(|&n| d.children(n))
+        .filter(|&&n| named(n, "givenAnswer") && !shown.contains(&n))
+        .filter(|&&n| {
+            d.written(n).is_some_and(|source| {
+                (source.get(..12)).is_some_and(|s| s.eq_ignore_ascii_case("<givenAnswer"))
+            })
+        })
+        .map(|&n| {
+            Diagnostic::warning(
+                "cells-pretzel-given-answer",
+                Some(n),
+                "`<givenAnswer>` in a `<problem>` of a `<pretzel>` is deprecated; use `<answer>` instead.".to_string(),
+            )
+        })
+        .collect()
 }
 
 /// The warnings at an `<image>`'s `licenseVersion`, `licenseName` and

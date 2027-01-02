@@ -4859,3 +4859,6 @@ list-draws-only-items =
 # points sorted. $value is the number as written; $component the tag.
 sort-by-no-coordinate =
     `sortByComponent="{ $value }"` names no coordinate of a point, so the `<{ $component }>` keeps its items in the order written: write 1 or 2.
+
+pretzel-given-answer-deprecated =
+    `<givenAnswer>` in a `<problem>` of a `<pretzel>` is deprecated; use `<answer>` instead.

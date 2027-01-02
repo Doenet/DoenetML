@@ -642,6 +642,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-not-a-list-item": "list-draws-only-items",
     "cells-outside-cut-points": "bin-counts-items-outside",
     "cells-statistics-item-left-out": "statistics-item-left-out",
+    "cells-pretzel-given-answer": "pretzel-given-answer-deprecated",
 } as const satisfies Record<`cells-${string}`, MessageKey>;
 
 /** Every code with a message: the registry's and the cells core's own. */

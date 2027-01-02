@@ -74,3 +74,22 @@ fn the_host_s_source_leaves_a_saved_state_s_document_as_it_was() {
     with.restore_state(&without.save_state()).unwrap();
     assert_eq!(shown(&with, "p"), "2");
 }
+
+// A pretzel's `<answer>`s come from the parser as `<givenAnswer>`s: the
+// host's source says which the author wrote, and that one is deprecated
+// (pretzel.arrangement, #5984).
+#[test]
+fn a_given_answer_written_in_a_pretzel_s_problem_is_deprecated() {
+    let src = r#"<pretzel><problem><statement>P</statement><answer>A</answer></problem><problem><statement>Q</statement><answer>B</answer></problem></pretzel>"#;
+    let count = |written: &'static str| {
+        let options = LoadOptions {
+            written: Some(HostSource(Arc::new(move |_| Some(written.into())))),
+            ..LoadOptions::default()
+        };
+        let (doc, _) = Document::load(dast_json(src).as_bytes(), options).unwrap();
+        let code = "cells-pretzel-given-answer";
+        doc.diagnostics().iter().filter(|d| d.code == code).count()
+    };
+    assert_eq!(count("<givenAnswer>A</givenAnswer>"), 2);
+    assert_eq!(count("<answer>A</answer>"), 0);
+}
