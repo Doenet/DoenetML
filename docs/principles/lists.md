@@ -1688,6 +1688,36 @@ is an error), #5779 (the cells core: a list of a math input's list gives a shape
 **Cases.**
 
 ```yaml case
+name: a list from a sequence or from iterates holds every entry, however many a later change makes, and after a reload
+doenetML: |
+    <setup><number name="n">60</number><function name="f">x+1</function>
+      <list name="L" type="number"><sequence from="1" to="$n"/></list>
+      <functionIterates name="it" function="$f" initialValue="0" numIterates="$n"/><list name="M" type="number">$it.iterates</list></setup>
+    <updateValue name="up" target="$n" newValue="360"><label>More</label></updateValue><updateValue name="down" target="$n" newValue="12"><label>Fewer</label></updateValue>
+    <p name="p">$n|<count>$L</count>|<sum>$L</sum>|<count>$M</count>|<max>$M</max></p>
+expect: { showsOf: [{ name: p, shows: "60|60|1830|60|60" }] }
+steps:
+    - { do: click, name: up, expect: { showsOf: [{ name: p, shows: "360|360|64980|360|360" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "360|360|64980|360|360" }] } }
+    - { do: click, name: down, expect: { showsOf: [{ name: p, shows: "12|12|78|12|12" }] } }
+expectedFailures:
+    cells:
+        ref: "#5983"
+        reason: "a change that takes a list past 254 entries is refused, silently"
+        fails:
+            - 'after step 1 (click): p shows'
+            - 'after step 2 (reload): p shows'
+```
+
+```yaml case
+name: a list written to hold hundreds of entries from a sequence holds them from the load
+doenetML: |
+    <setup><list name="L" type="number"><sequence from="1" to="360"/></list></setup>
+    <p name="p"><count>$L</count>|$L[360]</p>
+expect: { showsOf: [{ name: p, shows: "360|360" }] }
+```
+
+```yaml case
 name: a repeat of values is indexed and counted as its items
 doenetML: <repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number></repeat><p>$r[2] $r.numItems</p>
 expect: { shows: "1, 4, 9 4 3" }
@@ -7051,12 +7081,13 @@ expect:
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
 
-**Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices`
-or `exclude`, a `<select>`'s options, a repeat's `for`, a grid, variant names) is split the same way.
+**Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices` or
+`exclude`, a `<select>`'s options, a repeat's `for`, a grid, variant names) is split the same way.
 So is what is written in an operator on several items, and in every other tag that computes over
-several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`, `<sortIndices>`, …):
-`<sum>$a $b</sum>` adds two operands, `<sum>$a$b 7</sum>` the product `$a$b` and 7, and
-`<sum>$a $b, 2</sum>`, with its comma, the product and 2. The rule:
+several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`, `<sortIndices>`,
+…): `<sum>$a $b</sum>` adds two operands, `<sum>$a$b 7</sum>` the product `$a$b` and 7, and
+`<sum>$a $b, 2</sum>`, with its comma, the product and 2. The two maths of a `<hasSameFactoring>` are split
+so too. The rule:
 
 - **the separator:** if the text has a comma outside brackets, commas separate the entries and the
   spaces around each are trimmed. Otherwise spaces separate them, a run of spaces counting as one.

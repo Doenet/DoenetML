@@ -10,11 +10,13 @@ error (REFERENCES-1.9).
 
 ### hasSameFactoring.value: the two maths are equal, and have as many factors
 
-**Statement.** A hasSameFactoring holds two maths, and is `true` when they are equal and both are products of as
+**Statement.** A hasSameFactoring holds two maths, text in it split into them as a `<list>`'s is (LISTS-1.6), and is `true` when they are equal and both are products of as
 many factors of the first degree and as many of the second in `variable`, which is `x` unless written; or when they
 are equal and neither is a product. A power is as many factors as its exponent, so `(x+1)^2` is two, and a power of a
 product is that product as many times. The order of the factors doesn't matter, nor which of them have a minus sign or
 a number taken out of them: `(2x-2)(x+1)/2` is factored as `(x-1)(x+1)` is, and `x^2-1` isn't. It follows its maths as they change.
+
+`pi`, `e` and `i` are numbers, as `sqrt(2)` is: `pi(x-1)(x+1)` is factored as `(x-1)(pi x+pi)` is.
 
 A factor that has other variables but not `variable` counts as one of the first degree, so `y(x+1)` is two factors.
 One factor over a number isn't a product, though a number times one is: `(x+1)/2` isn't factored as `1/2(x+1)` is.
@@ -36,6 +38,49 @@ doenetML: |
     <p><hasSameFactoring><math>x^2-1</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>(2x^2-2)/2</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>sqrt(x^2-1)^2</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>(x^2-1)x/x</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
     <p><hasSameFactoring><math>(1-x)(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>(2x-2)(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>(x-1)(x+1)(cos(x)^2+sin(x)^2)</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
 expect: { shows: "false|false|false|false false|false|false" }
+```
+
+```yaml case
+name: pi, e and i are numbers, moved between factors as any other, but where the number must match
+doenetML: |
+    <p><hasSameFactoring><math>pi(x-1)(x+1)</math> <math>(x-1)(pi x+pi)</math></hasSameFactoring>|<hasSameFactoring><math>e(x-1)(x+1)</math> <math>(x-1)(e x+e)</math></hasSameFactoring>|<hasSameFactoring><math>i(x-1)(x+1)</math> <math>(x-1)(i x+i)</math></hasSameFactoring>|<hasSameFactoring><math>sqrt(2)(x-1)(x+1)</math> <math>(x-1)(sqrt(2)x+sqrt(2))</math></hasSameFactoring></p>
+    <p><hasSameFactoring monomialFactorMustMatch><math>pi(x-1)(x+1)</math> <math>(x-1)(pi x+pi)</math></hasSameFactoring>|<hasSameFactoring><math>y(x-1)(x+1)</math> <math>(x-1)(y x+y)</math></hasSameFactoring></p>
+expect: { shows: "true|true|true|true false|false" }
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "each is counted as a variable"
+        fails:
+            - 'after the load: shows'
+    js:
+        ref: "#5984"
+        reason: "each is counted as a variable"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: two maths written as text are split as a list's are, by a space or a comma
+principle: LISTS-1.6
+doenetML: <p><hasSameFactoring>(x-1)(x+1) (x+1)(x-1)</hasSameFactoring>|<hasSameFactoring>(x-1)(x+1), (x+1)(x-1)</hasSameFactoring>|<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring></p>
+expect: { shows: "true|true|false" }
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "text in it isn't split, with a warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring>(x-1)(x+1) (x+1)(x-1)</hasSameFactoring>"'
+            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring>(x-1)(x+1), (x+1)(x-1)</hasSameFactoring>"'
+            - 'after the load: unexpected warning cells-content-needed at "<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring>"'
+    js:
+        ref: "#5984"
+        reason: "text in it is refused, with a warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected warning doenet-w0107 at "<hasSameFactoring>(x-1)(x+1) (x+1)(x-1)</hasSameFactoring>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<hasSameFactoring>(x-1)(x+1), (x+1)(x-1)</hasSameFactoring>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring>"'
 ```
 
 ```yaml case
@@ -316,8 +361,3 @@ steps:
 - **A factor that is a product with a minus sign, a product over a number, or a power of a power.** Both cores count it as
   one factor, so `x(-(x-1)(x+1))` isn't factored as `-x(x-1)(x+1)` is, `(x-1)(x+1)/2*2` as `(x-1)(x+1)`, nor
   `x((x+1)^2)^2` as `x(x+1)^4`. By the statement each would be. No case checks it.
-- **`pi`, `e` or `i` as a factor.** Both cores count it as a variable, so `pi(x-1)(x+1)` isn't factored as `(x-1)(pi x+pi)`
-  is. No case checks it yet.
-- **Text written in it.** `<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring>` is `false` on both cores, with a
-  warning on the JavaScript core. An operator splits text as a `<list>` does (LISTS-1.6), and a `<matchesPattern>` reads it
-  as a math; no rule says which this tag does.

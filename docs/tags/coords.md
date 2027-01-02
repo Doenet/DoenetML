@@ -13,8 +13,8 @@ reference, and a blank there (DIAGNOSTICS-2.7, VALUES-1.2).
 
 **Statement.** A coords holds the expression written in it, shows it as a math does, and, when that is a tuple, has its coordinates as `x`, `y`,
 `z` and `[1]`, `[2]`, …, and how many there are as `numDimensions`. Simplified, coordinates add and multiply as
-a vector's: `(1,2)+(3,4)` is `(4,6)`. An expression that isn't coordinates, such as `x`, is held as it is, with no error,
-and an empty one is a blank. It has no coordinates, so `$c.x` or `$c[1]` of it is an error, as is one past the last coordinate
+a vector's: `(1,2)+(3,4)` is `(4,6)`. An expression that isn't coordinates, such as `x`, or `(1,2)+(3,4)` not simplified, is held as it is, with no error,
+and an empty one is a blank. It has no coordinates, as such a `<math>` has none, so `$c.x` or `$c[1]` of it is an error, as is one past the last coordinate
 (NAMES-1.3), and values separated by commas outside brackets, `2,3`, are an error at the coords (LISTS-1.7).
 
 ```yaml case
@@ -127,6 +127,35 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a sum that isn't simplified has no coordinates, in a coords as in a math, and has them simplified
+principle: NAMES-1.3
+doenetML: |
+    <setup><coords name="c">(1,2)+(3,4)</coords><math name="m">(1,2)+(3,4)</math><coords name="d" simplify>(1,2)+(3,4)</coords></setup>
+    <p>$c.x|$c[2]|$m.x|$d.x $d[2]</p>
+expect:
+    shows: "⟦⟧|⟦⟧|⟦⟧|4 6"
+    diagnostics: [{ level: error, marks: $c.x }, { level: error, marks: "$c[2]" }, { level: error, marks: $m.x }]
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "a blank, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$c.x"'
+            - 'after the load: no error at "$c[2]"'
+            - 'after the load: no error at "$m.x"'
+    js:
+        ref: "#5984"
+        reason: "the whole sum for x, and no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$c.x"'
+            - 'after the load: no error at "$c[2]"'
+            - 'after the load: no error at "$m.x"'
+            - 'after the load: unexpected warning doenet-w0100 at "$c[2]"'
+```
+
+```yaml case
 name: a comma outside brackets is an error at the coords
 principle: LISTS-1.7
 doenetML: <p><coords>2,3</coords></p>
@@ -210,7 +239,5 @@ steps:
 
 ## Open items
 
-- **`$c.x` of a sum that isn't simplified.** The cores differ, and no case checks it: of `(1,2)+(3,4)` it is the whole sum on
-  the JavaScript core and a blank on the cells core.
 - **A `<math>` that extends a coords, with a `simplify` of its own.** The JavaScript core reads the content again, so with
   `simplify="none"` it is `(1,2)+(3,4)`; the cells core takes the value, `(4,6)`.
