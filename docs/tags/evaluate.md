@@ -10,8 +10,7 @@ function is (its formula, its variables, its domain) is the [`<function>`](funct
 a list, a tuple or a group is given to a function is LISTS-1.7; a blank among the inputs is
 VALUES-2.3.
 
-Not stated yet: what a numerical evaluation gives at a pole or at an infinity (`1/x` at 0, `sin(x)`
-at `Infinity`), and `symbolic`
+Not stated yet: what a numerical evaluation gives at an infinity (`sin(x)` at `Infinity`), and `symbolic`
 written as a reference (the cells core refuses it, `doenet-e0090`; the JavaScript core switches how
 its evaluations are computed as the reference changes).
 
@@ -26,8 +25,7 @@ input each, and a tuple is one input (LISTS-1.7). An evaluation given more or fe
 function has variables is a blank (LISTS-1.7): that is an error at `input`, written there or given
 by a reference, and at the reference for `$$f(…)`. It is an error also where what is in an argument
 can change, since that changes no count; where a value that can change decides how many inputs there
-are, as for a list input, it is an info at load (LISTS-1.7). Outside the function's domain it is a
-blank, and at a symbol it is the formula (function.domain). An input, a variable or a formula
+are, as for a list input, it is an info at load (LISTS-1.7). Outside the function's domain it is a blank, and at a symbol it is the formula (function.domain). Where its value grows without bound, a numerical evaluation is `∞` or `-∞`, as a number is (number.content): `1/x` at 0 is `∞`, and `ln(x)` at 0 `-∞`. An input, a variable or a formula
 written as a reference is computed again when it changes (VALUES-1.1), and a reload shows what was
 shown before (SAVING-2.1); an input that is a blank is held as a part of a symbolic evaluation
 (VALUES-2.3). An extend of an evaluate, and a reference to it, are the same value (REFERENCES-1.2).
@@ -227,7 +225,7 @@ expect: { showsOf: [{ name: p, shows: "＿ ＿ 0 \\sin(10 y)|＿ 0 0 \\sin(10 y)
 ```
 
 ```yaml case
-# Pinning: no principle decides what a formula gives at a pole or at infinity. Both cores agree.
+# Pinning: no principle decides what a formula gives at infinity. Both cores agree.
 name: at a pole the value is ∞ or -∞, by the sign of the factors as written, and at ∞ 1/x is 0, x^3 is ∞ and a sine is NaN
 doenetML: |
     <setup><function name="a" symbolic="false">1/x</function><function name="b" symbolic="false">1/(-x)</function><function name="c" symbolic="false">1/(x(x-1))</function><function name="d" symbolic="false">x^3</function><function name="s" symbolic="false">sin(x)</function><function name="e">1/x</function></setup>

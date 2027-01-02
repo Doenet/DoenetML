@@ -1735,7 +1735,7 @@ expect:
 
 **Statement.** A function's properties (PROPERTIES-1.1) include `formula` (function.formula),
 `variables`, its variables, one per input, `variable`, the first, `domain`, and `numInputs` and
-`numOutputs`. What reading `domain` gives isn't stated yet (#4757, how a subset of R^n is represented). `lineWidth` is not a property: `$f.lineWidth` names nothing, an error
+`numOutputs`. For a function of one variable, `$f.domain` is its domain, an interval: the whole line, `(-∞, ∞)`, where none is written. What it gives for a function of several variables isn't stated yet (#4757, how a subset of R^n is represented). `lineWidth` is not a property: `$f.lineWidth` names nothing, an error
 (PROPERTIES-2.1, DIAGNOSTICS-2.7).
 
 ```yaml case
@@ -1752,6 +1752,14 @@ expect:
     references:
         - { ref: "$f.variables[2]", value: t }
         - { ref: $g.variable, value: x }
+```
+
+```yaml case
+name: the domain of a function of one variable is an interval, the whole line where none is written
+doenetML: |
+    <setup><function name="f" domain="[0,2)">x^2</function><function name="g">x</function><number name="n">3</number><function name="h" domain="(0,$n)">x</function><function name="k" symbolic="false" domain="[1,infinity)">x</function></setup>
+    <p name="p">$f.domain|$g.domain|$h.domain|$k.domain|<interval extend="$f.domain"/></p>
+expect: { showsOf: [{ name: p, shows: '[ 0, 2 )|( -\infty, \infty )|( 0, 3 )|[ 1, \infty )|[ 0, 2 )' }] }
 ```
 
 ```yaml case

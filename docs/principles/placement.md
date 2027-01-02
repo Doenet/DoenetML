@@ -709,20 +709,43 @@ expect: { shows: ac }
 ### PLACEMENT-1.5: a `<solution>`'s content is not sent to the reader until revealed
 
 **Rule.** Until a reader opens a `<solution>` (or the host shows it), what it holds is not sent to
-the reader's page at all: it is not drawn, and it can't be found in the page.
+the reader's page at all: it is not drawn, and it can't be found in the page. That keeps it from the
+reader, not from the author: a reference from outside to something in a solution is its value or shows it, from
+the load, whether the solution is open or not. An author who writes one means to show it.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<solution><p>secret</p></solution><p>after</p>` | shows `after` |
+| `<solution><p>so <math name="m">x+1</math></p></solution><p>$m</p>` | shows `x + 1` |
 
 **Exceptions.** How a host lets a reader open a solution (`solutionDisplayMode`) is the host's.
 
 **Related.** SAVING-1.1.
 
-**Status.** Holds.
+**Status.** Known violations: #3384 (the JavaScript core: a reference into a solution not yet opened is missing until it is opened).
 
 **Cases.**
+
+```yaml case
+name: a reference from outside into a closed solution is what it names, from the load, and the solution stays closed
+doenetML: |
+    <solution name="sol"><p name="in">so <math name="m">x+1</math> and <mathInput name="i" prefill="2"/></p></solution>
+    <p name="p">$m|<math simplify>$m+1</math>|<boolean>$m = x+1</boolean>|$sol.m|$i</p>
+expect:
+    shows: "x + 1|x + 2|true|x + 1|2"
+    renders: { sol: { open: false } }
+steps:
+    - { do: open, name: sol, expect: { showsOf: [{ name: p, shows: "x + 1|x + 2|true|x + 1|2" }] } }
+    - { do: close, name: sol, expect: { shows: "x + 1|x + 2|true|x + 1|2" } }
+    - { do: reload, expect: { shows: "x + 1|x + 2|true|x + 1|2" } }
+expectedFailures:
+    js:
+        ref: "#3384"
+        reason: "the reference is a blank until the solution is opened"
+        fails:
+            - 'after the load: shows'
+```
 
 ```yaml case
 name: a solution's content is not sent until revealed

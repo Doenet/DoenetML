@@ -1434,11 +1434,15 @@ never its index (SAVING-2.5), and tests look components up again by name after e
 that checks indices stay the same across a reload (`group_copy_variants.test.ts`, "a group copy's
 components keep their indices through a reload") checks today's core, not a principle.
 
-**A reload into an edited document.** The core's keys are made so that saved state could survive an
-edit elsewhere in the document, but the viewer restores saved state only when the document is the
-one it was saved with, so today every edit discards saved state. Carrying state across edits that
-are safe for every student (cells-core ADR 0017) is a product decision not yet made (#4528); until then,
-tests that state survives an edit check the core, not a principle. What counts as safe is decided: an
+**A reload into an edited document.** A reader keeps their work in a document its author
+edits, where the edit is *safe*: everything they entered, moved, opened and submitted comes back, submissions are graded
+again against the new answers, an input they never touched shows the author's new start, and what is new
+starts fresh (decided on #4528; cells-core ADR 0017). Where the edit isn't safe, the author
+chooses, when publishing, whether readers in progress start over or stay on the old version; a
+host does either. `compareVersions` says which an edit is, and names what makes it unsafe. Nothing
+carries work over yet: the viewer restores saved state only into the document it was saved with.
+
+An
 edit is unsafe when it could give saved work to another component, or change what it means or how it
 comes about. So these are unsafe (decided on #4057):
 - a change in the number of unnamed answers together with a change to one that was there before, since
@@ -1449,4 +1453,5 @@ comes about. So these are unsafe (decided on #4057):
 - a change to a `<selectFromSequence>` that could take away or change what was picked: a narrower
   `from` or `to`, or another `numToSelect`. A wider range is safe, as what was picked stays;
 - a change to an `<updateValue>`'s `newValue` or `target`, whether the target is one value, a list
-  or a point, or to what makes an action act (`triggerWhenObjectsClicked` and the other triggers).
+  or a point, or to what makes an action act (`triggerWhenObjectsClicked` and the other triggers);
+- an input removed, or made `disabled`.

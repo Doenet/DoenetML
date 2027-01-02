@@ -22,8 +22,7 @@ Its address, written after `#` here and in a web address, is the component's nam
 name, a colon and its number, counted from 1 (`#pl:2` is `$pl[2]`), and a name inside an iteration of a
 repeat follows it after a period (`#r:2.item` is `$r[2].item`). That is its address also where it is
 all its iteration holds, so that adding to the repeat breaks no link; the iteration's own address,
-`#r:2`, leads there too. A name inside a container such as a section is its address alone: `#q` for
-`$s.q`. A name in a case follows the name of what chooses it: `#cc.b` for `$cc.b`.
+`#r:2`, leads there too. A name inside a container such as a section is its address alone: `#q` for `$s.q`, unless several components have that name, as in a copied section: then the names before it that tell them apart are in its address (`#h.a` for `$h.a`, `#r:2.a` in a repeat). A name in a case follows the name of what chooses it: `#cc.b` for `$cc.b`.
 
 A `<ref>` to a component that isn't shown now, one hidden or in a case not shown, leads nowhere: it is
 drawn as its text, not as a link, and is a link again once what it names is shown.
@@ -197,6 +196,23 @@ expectedFailures:
             - 'after the load: renders r: link'
             - 'after the load: renders s: link'
             - 'after the load: renders t: link'
+```
+
+```yaml case
+name: a ref in a copied section or in a repeat names its own copy's component, and its url says which
+doenetML: |
+    <section name="g"><p name="a">x</p><p><ref name="s" to="$a">go</ref></p></section><section name="h" copy="$g"/>
+    <repeat name="r" for="1 2" valueName="v"><p name="b">$v</p><p><ref name="u" to="$b">up</ref></p></repeat>
+    <p name="p">$h.s.url|$r[1].u.url|$r[2].u.url</p>
+expect:
+    showsOf: [{ name: p, shows: "#h.a|#r:1.b|#r:2.b" }]
+    renders: { h.s: { link: "#h.a" }, "r[2].u": { link: "#r:2.b" } }
+expectedFailures:
+    cells:
+        ref: "#6043"
+        reason: "the address is the name alone in every copy"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ```yaml case
