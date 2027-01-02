@@ -787,3 +787,26 @@ The crate's structure is described by its module tree and its rustdoc
    holds earlier stages' tables read-only, and owns its own table.
 6. New explanations for people go in a `_guide` chapter under
    `docs/guide/`, linked from here. This file is the map, not the manual.
+
+### One place for each question
+
+Fixes made one case at a time once left the compile with many answers to
+one question. Each of these is asked in one place; a new case is a change
+there, not a function beside it.
+
+| Question | Asked of |
+|---|---|
+| What a group, an iteration, an option or a case holds, and whether that is one component (LISTS-2.4) | `compile/read/holds.rs`, and `compile/held.rs` before outlining is done |
+| Which element a reference names | `static_target`, `ref_target` (`compile/read/refs.rs`) |
+| Whether an input holds a list (LISTS-1.7) | `is_list_input` (`compile/read/values.rs`); of its own `list` alone, `Dast::says_list` |
+| How many entries a reference gives | `static_entries` (`compile/stages/plan/lists.rs`); from the source, `list_written` and `sequence_written` (`compile/read/`) |
+| What messages a document has | `compile_listing` (`compile/mod.rs`), for a load and for the editor (ADR 0013) |
+
+Two more rules keep it so:
+
+- The third fix of one question replaces the earlier ones, and does not add
+  a case.
+- `tests/counts_that_only_go_down.rs` counts the lines that compare a tag
+  with a string, the tables of the compile, and the passes over the source
+  and over the messages. Its limits only go down; raising one is the
+  maintainer's decision.
