@@ -32,6 +32,11 @@ So, in a result:
   section with `sectionWideCheckWork`, by the section's), and a disabled one.
   For those, `credit` is `stored.creditAchieved`, the browser's claim, and is
   not checked against the inputs.
+- `error`, when an answer has one, says that its `credit` could not be
+  computed: it is also `stored.creditAchieved`, unchecked, and
+  `document.credit` may be without this answer. It can happen where what the
+  document shows hangs on the attempts left. The other answers are graded as
+  ever.
 - `stored.creditAchieved` and `stored.numSubmissions` are what the state
   itself says. They are restored exactly as stored, so they are the browser's
   claim, shown beside `credit` for comparison and nothing more.
@@ -86,6 +91,7 @@ import { gradeState } from "@doenet/doenetml-headless";
 
 const result = await gradeState(doenetML, variantIndex, savedState);
 // result.answers: [{ stableKey, credit, stored: { creditAchieved, numSubmissions }, inputs, ... }]
+//   and `error`, on an answer whose credit could not be computed
 // result.document: { credit, stored: { creditAchieved } }
 // result.diagnostics, result.variantIndex, result.numVariants, result.savedState
 ```
