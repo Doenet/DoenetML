@@ -141,7 +141,7 @@ fn a_branch_that_copies_the_one_it_is_in_boxes_its_choice_alone() {
 /// option was written, before what a later one shows (CHOICES-2.8).
 #[test]
 fn a_box_in_a_nested_option_not_picked_goes_before_the_pick() {
-    let src = r#"<p name="p"><select name="s"><option>1<select><option><foo/></option></select></option><option>5</option></select></p>"#;
+    let src = r#"<p name="p"><select name="s"><option>1<select><option><foo/></option></select></option><option><math>5</math></option></select></p>"#;
     let mut passed_over = 0;
     for seed in 0..16 {
         let doc = load_with_seed(src, seed).unwrap();
