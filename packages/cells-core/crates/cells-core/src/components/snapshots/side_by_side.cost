@@ -9,6 +9,6 @@ no reference names a layout attribute: cells 19 · essential 0 · constant 19 ·
 its layout reads back, its own or its group's: cells 31 · essential 0 · constant 31 · instrs 0 · components 17
 a setup in it is no panel: cells 29 · essential 8 · constant 21 · instrs 0 · components 6
 the layout read counts the panels in a group, a module, a repeat and a copy: cells 74 · essential 0 · constant 74 · instrs 0 · components 39
-one made from another follows the reference its source or the group it is in writes: cells 306 · essential 5 · constant 109 · instrs 120 · components 49
+one made from another follows the reference its source or the group it is in writes: cells 304 · essential 5 · constant 107 · instrs 120 · components 49
 a change to its layout is refused: cells 43 · essential 11 · constant 26 · instrs 6 · components 8
 a width, widths, margins or alignment that can't be read is an error, read as not written: cells 58 · essential 0 · constant 58 · instrs 0 · components 21

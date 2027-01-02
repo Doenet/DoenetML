@@ -745,6 +745,17 @@ pub(crate) const MAX_LIVE_ITEMS: usize = 32;
 /// finds so many: as many as of one whose count is written.
 pub(crate) const MAX_READ_ITEMS: usize = crate::limits::MAX_WIDE_VEC_IN - 1;
 
+/// The most items of such a collection an element of type `ty` reads where
+/// the load finds so many: what an operator reads, or, of a value list,
+/// whose items are each an entry, what one holds (#5983).
+pub(crate) fn most_read(ty: ComponentType) -> usize {
+    if ty.list_max_attr().is_some() {
+        crate::limits::MAX_LISTED_ITEMS
+    } else {
+        MAX_READ_ITEMS
+    }
+}
+
 /// `entries` with each reference to a collection read whole whose count
 /// is a cell (a repeat, a structural sequence, a collect), each item one
 /// value, replaced, in
@@ -824,14 +835,14 @@ pub(crate) fn live_count(
     n: usize,
     counts: &[LiveCount],
 ) -> Port {
-    let read = cap;
+    let (read, most) = (cap, most_read(wiring.component_type()));
     let cap = wiring.hidden(Source::constant(cap as f64));
     let nan = wiring.hidden(Source::constant(NO_VALUE));
     let one = wiring.hidden(Source::constant(1.0));
     let mut total = wiring.hidden(Source::constant(n as f64));
     for &q in counts {
         let q = q.port(wiring);
-        wiring.caps(q, read, MAX_READ_ITEMS);
+        wiring.caps(q, read, most);
         let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, q]));
         let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
         let q = wiring.hidden(Source::computed(
@@ -1121,7 +1132,21 @@ pub(crate) fn wire_order(
                                 .map(|c| wiring.hidden(c))
                         }
                         (Some(p), _) => [0, 1].map(|j| wiring.hidden(Source::coord(p, j))),
-                        (None, Some((_, xy))) => xy.clone().map(|c| wiring.hidden(c)),
+                        (None, Some((_, xy))) => {
+                            // What is written in it is its state, saved by
+                            // the place of its text among the children.
+                            let ListEntry::Text(k, _) = o.entry else {
+                                unreachable!("a pair is written as text")
+                            };
+                            let mut ids = [2 * k, 2 * k + 1].map(GivenId::Children).into_iter();
+                            xy.clone().map(|c| {
+                                let id = ids.next().expect("two coordinates");
+                                wiring.hidden_wire(match c {
+                                    Source::Leaf(Leaf::Given(..)) => Wire::given_as(id, c),
+                                    c => c.into(),
+                                })
+                            })
+                        }
                         (None, None) => unreachable!("a point operand is a reference or a pair"),
                     };
                     let key = match by_prop {

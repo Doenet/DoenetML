@@ -252,4 +252,41 @@ describe("matching and cardSort on hand-written flat DAST", () => {
             ),
         ).toEqual(["1"]);
     });
+
+    it("a touch that drags from the handle is not ended by the handle's losing the pointer to the card", async () => {
+        const { sent } = await draw({
+            matches: [
+                ["even", "two"],
+                ["odd", "three"],
+            ],
+        });
+        const handle = $(".matching-handle");
+        const target = $('li[data-response-slot="2"]');
+        target.getBoundingClientRect = () =>
+            ({ left: 0, right: 100, top: 200, bottom: 240 }) as DOMRect;
+        const fire = (type: string, x: number, y: number) =>
+            act(async () => {
+                const event = new MouseEvent(type, {
+                    bubbles: true,
+                    clientX: x,
+                    clientY: y,
+                });
+                Object.assign(event, {
+                    pointerId: 7,
+                    pointerType: "touch",
+                    isPrimary: true,
+                });
+                handle.dispatchEvent(event);
+            });
+        await fire("pointerdown", 10, 10);
+        await fire("pointermove", 10, 40);
+        // What a browser tells of, as the card captures the pointer.
+        await fire("lostpointercapture", 10, 40);
+        await fire("pointermove", 20, 220);
+        await fire("pointerup", 20, 220);
+        expect(sent.at(-1)).toMatchObject({
+            actionName: "setMatch",
+            args: { responseSlot: 2, matched: true },
+        });
+    });
 });

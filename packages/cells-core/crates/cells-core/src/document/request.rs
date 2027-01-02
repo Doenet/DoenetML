@@ -755,7 +755,11 @@ impl Document {
     /// `<feedback>`'s, which is a `<conditionalContent>`, say. None for a
     /// component made from no element (a copy).
     pub fn written_tag(&self, comp: crate::document::CompIdx) -> Option<&str> {
-        let node = *self.components.dast_node.get(comp.index())?;
+        self.tag_at(*self.components.dast_node.get(comp.index())?)
+    }
+
+    /// The tag `node` was written with, the empty text for no element.
+    fn tag_at(&self, node: crate::dast::NodeId) -> Option<&str> {
         if node == crate::dast::NodeId::NONE {
             return None;
         }
@@ -763,14 +767,39 @@ impl Document {
         Some(self.strings.get(id))
     }
 
+    /// Whether `comp` is a `<feedback>`, drawn as a box of its own, or a copy
+    /// of one by a reference, to it or to what holds it.
+    pub(crate) fn is_feedback(&self, comp: crate::document::CompIdx) -> bool {
+        self.source_tag(comp) == Some("feedback")
+    }
+
+    /// The tag `comp` was written with, or for a copy its source: a graph's
+    /// `<yLabel>` in a copy of the graph (#6003), a `<feedback>` a reference
+    /// names.
+    pub(crate) fn source_tag(&self, comp: crate::document::CompIdx) -> Option<&str> {
+        let mut at = Some(comp);
+        while let Some(c) = at {
+            let made_from = || self.tag_at(*self.components.ref_node.get(&c)?);
+            let written = |tag: &&str| !tag.is_empty();
+            if let Some(tag) =
+                (self.written_tag(c).filter(written)).or_else(|| made_from().filter(written))
+            {
+                return Some(tag);
+            }
+            at = self.components.referent(c);
+        }
+        None
+    }
+
     /// The text of a literal attribute of the element a component was made
     /// from: presentation the core does not keep as state (a style number,
     /// decimals to display, a width). None for a copy, which has no
-    /// element, and for an attribute holding a reference.
+    /// element (but for one of an extend, whose it is), and for an attribute
+    /// holding a reference.
     pub fn attr_text(&self, comp: crate::document::CompIdx, name: &str) -> Option<String> {
-        let node = *self.components.dast_node.get(comp.index())?;
+        let mut node = *self.components.dast_node.get(comp.index())?;
         if node == crate::dast::NodeId::NONE {
-            return None;
+            node = *self.components.ref_node.get(&comp)?;
         }
         let attrs = &self.loaded.literal_attrs;
         // A renamed attribute's new spelling first, then its old.

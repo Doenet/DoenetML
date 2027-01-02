@@ -222,7 +222,7 @@ impl Outlining<'_> {
                     if let Some(ep) = el.extend.filter(|_| el.cloned && !el.copy.unlinked())
                         && !settled.contains(&(t, e))
                         && !self.tables[t.index()].is_box(e)
-                        && let Some((rt, c)) = self.rd().static_target(&self.ar, t, ep)
+                        && let Some((rt, c)) = self.rd().made_from(&self.ar, t, ep)
                         && settled.contains(&(rt, c))
                     {
                         let over = self.outlined(rt).elems[c.index()].component_type;
@@ -913,6 +913,7 @@ impl Outlining<'_> {
     fn settle_written_lists(&mut self) -> HashSet<(TemplateId, ElemId)> {
         let mut made = HashSet::default();
         for (t, x) in self.lists_written_whole() {
+            let (t, x) = self.source_to_settle(t, x);
             if made.contains(&(t, x)) {
                 continue;
             }
@@ -931,6 +932,26 @@ impl Outlining<'_> {
             made.insert((t, x));
         }
         made
+    }
+
+    /// The list to make one over a value for a write to list `x` of template
+    /// `t`: `x`, or for what a copied or extended container holds, and a copy
+    /// of a copy, the nearest list it comes from that can be, by which `x` is
+    /// settled after it (COPIES-1.1).
+    fn source_to_settle(&self, t: TemplateId, x: ElemId) -> (TemplateId, ElemId) {
+        let mut at = (t, x);
+        for _ in 0..16 {
+            if self.whole_pieces(at.0, at.1).is_some() {
+                return at;
+            }
+            let el = &self.outlined(at.0).elems[at.1.index()];
+            let from = (el.extend)
+                .filter(|_| el.cloned || el.copy.unlinked())
+                .and_then(|p| self.rd().made_from(&self.ar, at.0, p));
+            let Some(from) = from else { break };
+            at = from;
+        }
+        (t, x)
     }
 
     /// The lists a write to a whole list lands on
@@ -1380,7 +1401,7 @@ impl Outlining<'_> {
                 for e in ElemId::below(self.outlined(t).elems.len()) {
                     let el = &self.outlined(t).elems[e.index()];
                     if let Some(ep) = el.extend.filter(|_| el.cloned && el.copy.unlinked())
-                        && let Some((rt, c)) = self.rd().static_target(&self.ar, t, ep)
+                        && let Some((rt, c)) = self.rd().made_from(&self.ar, t, ep)
                         && settled.contains(&(rt, c))
                         && !settled.contains(&(t, e))
                     {
@@ -1949,14 +1970,20 @@ impl Outlining<'_> {
                 break;
             }
         }
-        // By its names, `numItems`, and at most one index, a number.
+        // By its names, `numItems`, and at most one index, a number, after
+        // the names it is in by (`$r[1].w`), an index of which, a number
+        // too, is an iteration and not an entry.
         let plain = |m: NodeId, indexed: bool| {
-            let mut indices = 0;
+            let (mut indices, mut reached) = (0, false);
             let written = d.macro_parts(m).zip(d.macro_path(m)).all(|(part, &name)| {
                 let name = text(name);
-                (names.contains(&name) || matches!(name.as_str(), "numitems" | "numcomponents"))
+                let inside = reached;
+                reached |= names.contains(&name);
+                (!inside
+                    || names.contains(&name)
+                    || matches!(name.as_str(), "numitems" | "numcomponents"))
                     && d.part_indices(part).all(|index| {
-                        indices += 1;
+                        indices += usize::from(reached);
                         matches!(index, [k] if d.kind(*k) == NodeKind::Text
                             && d.str(*k).trim().parse::<u32>().is_ok())
                     })
@@ -2256,6 +2283,10 @@ impl Outlining<'_> {
                     left = true;
                 }
             }
+            // A reference site, in no element's children, is built after the
+            // document and is no element: it stays the reference.
+            left |= (self.outlined(t).sites.iter())
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id));
             if left {
                 self.work.macros.push((t, id));
             }
@@ -2345,8 +2376,8 @@ impl Outlining<'_> {
     }
 
     /// What `$ref` child `id` of template `t` names when that is a joined
-    /// list, or one with a `hide`, whole, or a vertex's coordinates, with
-    /// the list's type.
+    /// list, or one with a `hide`, whole, a vertex's coordinates or a
+    /// derivative's variables of differentiation, with the list's type.
     fn joined_list_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(RefId, ComponentType)> {
         let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
         if self.boxes.prior.contains(&m) {
@@ -2368,6 +2399,15 @@ impl Outlining<'_> {
                         Reader::new(self.dast, &self.settled).is_in_space(&mut self.ar, t, p);
                     let ty = whole_type(Role::MathValues.ty())?;
                     return (!space).then_some((p, ty));
+                }
+                // A derivative's variables of differentiation (#5184).
+                let plan = &self.ar.refs[p.index()];
+                if plan.entries.is_empty()
+                    && plan.prop.is_some_and(|rp| {
+                        rp.sel.derived().is_some() && &*rp.name() == "derivVariables"
+                    })
+                {
+                    return Some((p, whole_type(Role::MathValues.ty())?));
                 }
                 let x = self.names_whole(p)?;
                 let up = self.rd().template_up(t, self.ar.refs[p.index()].hops);
@@ -2463,7 +2503,7 @@ impl Outlining<'_> {
             let el = &self.outlined(t).elems[e.index()];
             if matches!(
                 el.component_type.tag(),
-                "document" | "p" | "div" | "li" | "section"
+                "document" | "p" | "span" | "div" | "li" | "section"
             ) {
                 return true;
             }
@@ -2594,7 +2634,10 @@ impl Outlining<'_> {
             // A math's `list`, its entries as a list, and its `matrixSize`
             // (#2996, #2987): a list over one reads its items.
             Some(rp) if rp.sel.derived().is_some() => {
-                matches!(&*rp.of.sel_name(rp.sel), "list" | "matrixSize")
+                matches!(
+                    &*rp.of.sel_name(rp.sel),
+                    "list" | "matrixSize" | "derivVariables"
+                )
             }
             Some(rp) => match rp.sel {
                 // A declared prop that holds an expression, also of a type

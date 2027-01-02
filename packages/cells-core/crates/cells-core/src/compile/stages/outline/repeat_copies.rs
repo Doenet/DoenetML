@@ -277,7 +277,7 @@ impl Outlining<'_> {
 
     /// The names a reference with no index ends in (`cc` of `$cc`,
     /// `$g.cc`).
-    fn names_referenced(&self) -> HashSet<StrId> {
+    pub(super) fn names_referenced(&self) -> HashSet<StrId> {
         let d = self.dast;
         NodeId::below(d.len())
             .filter(|&n| d.kind(n) == NodeKind::Macro && !d.macro_has_index(n))
@@ -990,6 +990,7 @@ impl Outlining<'_> {
             self.outlined_mut(sub).children = kids;
         }
         self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
+        self.add_additions_again((t, e), (rt, re));
         self.link_rebuilt_iterations(t, e, p, sub, rt, re);
         Ok(())
     }

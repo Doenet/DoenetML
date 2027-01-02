@@ -200,8 +200,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 };
                 Some(wiring.hidden(Source::computed(OpSpec::Sym(list), args)))
             }
-            // A repeat of points (#5464).
-            GivenPoint::Ref(r) if ctx.items_count(*r).is_some() => {
+            // A repeat of points (#5464), or a list input's.
+            GivenPoint::Ref(r) if ctx.items_count(*r).is_some() || ctx.names_points_as_math(*r) => {
                 let id =
                     crate::components::operators::over_math::entry_expr(ctx, &ListEntry::Ref(*r))?;
                 Some(wiring.hidden(Source::sym_expr(id, Post::None)))

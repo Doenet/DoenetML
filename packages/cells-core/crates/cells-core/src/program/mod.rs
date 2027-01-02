@@ -96,15 +96,15 @@ pub struct SymState {
     /// How many symbolic steps called the engine (an input had changed).
     #[cfg(feature = "testing")]
     pub runs: u64,
-    /// Scratch columns for `SampleTape`.
-    tape_stack: Vec<f64>,
+    /// Scratch for `SampleTape`.
+    scratch: math_expressions::eval_numeric::formula::Scratch,
 }
 
 impl SymState {
     /// Every value the state holds, which may be an engine handle: a root
     /// of reclaiming them (ADR 0142).
     pub(crate) fn values(&self) -> impl Iterator<Item = f64> + '_ {
-        self.memo.iter().chain(&self.tape_stack).copied()
+        self.memo.iter().copied()
     }
 
     /// The state of `program`'s symbolic instructions before any has run.
@@ -162,7 +162,7 @@ pub struct Program {
     /// How many memo entries its symbolic instructions take ([`SymState`]).
     pub memo_len: usize,
     /// Compiled curves that `SampleTape` instructions run.
-    pub tapes: Vec<crate::sym::tape::Tape>,
+    pub tapes: Vec<crate::sym::formula::Curve>,
     /// The words `StyleText` instructions pick among (ADR 0126).
     pub(crate) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// The cells a `fixed` holds, each with its flag cells: a request on
@@ -616,8 +616,8 @@ impl Program {
                 *m = cells[c.index()];
             }
             if let SymKind::SampleTape { tape } = kind {
-                let stack = &mut state.tape_stack;
-                run_tape(&self.tapes[tape.index()], cells, inputs, outs, stack);
+                let scratch = &mut state.scratch;
+                run_tape(&self.tapes[tape.index()], cells, inputs, outs, scratch);
             } else if let SymKind::StyleText { list } = kind {
                 let v = |k: usize| inputs.get(k).map_or(f64::NAN, |c| cells[c.index()]);
                 let filled = v(1);
@@ -834,6 +834,12 @@ impl Program {
             Op::RDiv(a, b) => Some(('/', b, Some(a))),
             Op::Negate(a) | Op::NegSlope(a) => Some(('n', a, None)),
             Op::Copy(a) | Op::Shown(a) | Op::NumberOrMath(a, _) => Some(('=', a, None)),
+            // The one a choice shows is as it is.
+            Op::Vec(n, _, v, start) if self.vecs[v.index()].picks() => {
+                let inputs = self.operands_at(start, n as usize);
+                (self.vecs[v.index()].picked(cells[inputs[0].index()]))
+                    .map(|k| ('=', inputs[k], None))
+            }
             _ => None,
         };
         let out = ins.out;
@@ -932,11 +938,11 @@ impl Program {
 
 /// A compiled curve: inputs are `xmin`, `xmax`, then the parameters.
 fn run_tape(
-    tape: &crate::sym::tape::Tape,
+    tape: &crate::sym::formula::Curve,
     cells: &[f64],
     inputs: &[CellIdx],
     out: &mut [f64],
-    stack: &mut Vec<f64>,
+    scratch: &mut math_expressions::eval_numeric::formula::Scratch,
 ) {
     let (lo, hi) = (cells[inputs[0].index()], cells[inputs[1].index()]);
     if !lo.is_finite() || !hi.is_finite() {
@@ -947,8 +953,9 @@ fn run_tape(
     for (i, x) in xs.iter_mut().enumerate() {
         *x = sample_at(lo, hi, i);
     }
-    let params: Vec<f64> = inputs[2..].iter().map(|&c| cells[c.index()]).collect();
-    tape.eval_many(&params, &xs, out, stack);
+    // The variable's place first, then the parameters.
+    let at: Vec<f64> = inputs[1..].iter().map(|&c| cells[c.index()]).collect();
+    tape.eval_many(&at, &xs, out, scratch);
 }
 
 /// The most terms a math sequence whose `exclude` reads a value makes

@@ -191,7 +191,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(text) => {
             let id = ctx.intern(&text);
             let held = wiring.hidden_wire(value);
-            let fallback = wiring.hidden(Source::constant(id.to_value()));
+            let fallback = wiring.hidden(Source::constant_text(id));
             Wire::computed(OpSpec::Sym(SymKind::TextOnBlank), vec![held, fallback])
         }
         None => value,
@@ -287,6 +287,58 @@ fn plan_value(ctx: &mut PlanCtx<'_, '_>) -> Result<(ElemWiring, Wire)> {
     Ok((wiring, value))
 }
 
+/// What `nodes`, given to an attribute that takes one size or number as
+/// text, compute where they write arithmetic over numbers (`$n+1`, `2$n`,
+/// ATTRIBUTES-1.3), as text. None for anything else, such as a number and
+/// its unit (`$w%`).
+pub(crate) fn number_computed(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+) -> Result<Option<Source>> {
+    use crate::compile::ir::expr::Token;
+    // A reference alone is what it names, whose text the size is.
+    if nodes.len() < 2 {
+        return Ok(None);
+    }
+    let Ok((toks, _)) = ctx.math_tokens(nodes) else {
+        return Ok(None);
+    };
+    // A `%` is the unit of a size.
+    let computes = toks.len() > 1
+        && toks.iter().all(|tok| match tok {
+            Token::Op(op) => matches!(op, '+' | '-' | '*' | '/' | '^'),
+            Token::Num(_) | Token::LParen | Token::RParen => true,
+            Token::Cell(p) => matches!(ctx.ref_kind(*p), Some(ValueKind::Number | ValueKind::Math)),
+            _ => false,
+        });
+    if !computes {
+        return Ok(None);
+    }
+    let number = ctx.scalar_of(nodes)?;
+    let number = wiring.hidden(number);
+    let op = OpSpec::Sym(SymKind::Join {
+        n: 1,
+        kinds: 0,
+        booleans: false,
+        writes: false,
+    });
+    Ok(Some(Source::computed(op, vec![number])))
+}
+
+/// The size `written` with a reference gives, as text: what it computes
+/// ([`number_computed`]), else the text it is.
+pub(crate) fn size_written(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    written: &ValueChildren,
+) -> Result<Wire> {
+    match number_computed(ctx, wiring, &written.nodes)? {
+        Some(number) => Ok(number.into()),
+        None => text_of_children(ctx, wiring, written, None),
+    }
+}
+
 /// The text `children` are, through hidden ports of `wiring`: literal
 /// text (or nothing) its string id, given state as `given` names it, else
 /// a constant; a lone reference another text's value
@@ -328,6 +380,10 @@ pub(crate) fn text_of_children(
         ChildValue::Reference(p) if let Some(source) = collect_text(ctx, wiring, p) => {
             source.into()
         }
+        // A select of several: its picks (LISTS-1.1).
+        ChildValue::Reference(p) if let Some(source) = ctx.picks_shown(p, wiring, text_of) => {
+            source.into()
+        }
         ChildValue::Reference(p)
             if ctx
                 .reference_type(p)
@@ -344,11 +400,16 @@ pub(crate) fn text_of_children(
                         ty.is_some_and(|ty| ty.default_prop().is_none())
                     };
                     if valueless(ctx, q) {
-                        text_of(ctx, wiring, q).into()
+                        text_of(ctx, wiring, p).into()
                     } else {
                         of_reference(ctx, wiring, q)
                     }
                 }
+                // A group of several: its content (PLACEMENT-1.1).
+                None if ctx.group_of_several(p) => ctx
+                    .content_joined(children, wiring, text_of)?
+                    .ok_or_else(mixed)?
+                    .into(),
                 // A group of one that stands in as none: a conditional or a
                 // pick, or one component beside a setup (LISTS-2.4, #5350).
                 None if ctx.through_groups_of_one(p) != p => text_of(ctx, wiring, p).into(),
@@ -357,11 +418,6 @@ pub(crate) fn text_of_children(
                     let text = one_space_each(&text).unwrap_or(text);
                     literal(ctx.intern(&text))
                 }
-                // A group of several: its content (PLACEMENT-1.1).
-                None if ctx.group_of_several(p) => ctx
-                    .content_joined(children, wiring, text_of)?
-                    .ok_or_else(mixed)?
-                    .into(),
                 // A conditional: the text of the case shown.
                 None if let Some(shown) = ctx.conditional_shown(p, wiring, &text_of) => {
                     shown.into()
@@ -742,7 +798,7 @@ fn live_joined(
     let cap = wiring.hidden(Source::constant(items.len() as f64));
     let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, count]));
     let one = wiring.hidden(Source::constant(1.0));
-    let blank = wiring.hidden(Source::constant(empty.to_value()));
+    let blank = wiring.hidden(Source::constant_text(empty));
     // Entry k shows while k is within the live length, the blank past it,
     // which the join leaves out.
     let n = items.len();
@@ -881,7 +937,7 @@ fn hiding_by(
             let hidden = wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
             let one = wiring.hidden(Source::constant(1.0));
             let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
-            let blank = wiring.hidden(Source::constant(empty.to_value()));
+            let blank = wiring.hidden(Source::constant_text(empty));
             Some(wiring.hidden(Source::vector(
                 VecOp::Choose { n: 2 },
                 vec![pick, text, blank],
@@ -1013,21 +1069,15 @@ fn as_displayed(
         None => not_given,
     });
     let mut args = vec![math.unwrap_or(not_given), value];
-    for (k, v) in (around.map_or([NO_VALUE; 6], |a| a.0).into_iter()).enumerate() {
-        if v.is_nan() {
-            args.push(own[k]);
-            continue;
-        }
-        // What its containers write, where it says nothing itself; digits
-        // and decimals are one: neither where the other is given (#3214).
-        let mut fill = wiring.hidden(Source::constant(v));
-        if let Some(&other) = [own[1], own[0]].get(k) {
-            let given = wiring.hidden(Source::computed_k(OpSpec::Mul, other, 0.0));
-            let free = wiring.hidden(Source::computed_k(OpSpec::NanTo, given, 1.0));
-            let some = wiring.hidden(Source::computed_k(OpSpec::Mul, free, v));
-            fill = wiring.hidden(Source::computed(OpSpec::Div, vec![some, free]));
-        }
-        args.push(wiring.hidden(Source::computed(OpSpec::NanTo, vec![own[k], fill])));
+    for (k, &held) in own.iter().enumerate() {
+        // What its containers write, where it says nothing itself (#3214).
+        args.push(match around.as_ref().filter(|around| around.says(k)) {
+            Some(around) => {
+                let other = [own[1], own[0]].get(k).copied();
+                around.fills(k, held, other, &mut |source| wiring.hidden(source))
+            }
+            None => held,
+        });
     }
     let text = SymKind::MathText {
         latex: false,

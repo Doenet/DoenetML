@@ -260,7 +260,11 @@ impl<'a> Planning<'a> {
         let row = self.rd.own_row(t, e);
         let (op, _) = crate::components::derived::echoes_of(row.component_type)
             .find(|(_, d)| d.name == "positionFromAnchor")?;
-        self.planned.echoes.get(&(row.node, op)).copied()
+        match row.node {
+            NodeId::NONE => self.planned.clone_echoes.get(&(t, e, op)),
+            node => self.planned.echoes.get(&(node, op)),
+        }
+        .copied()
     }
 
     /// Adds to `spares`, what `fixLocation` spares of element `e`, the
@@ -375,6 +379,25 @@ impl<'a> Planning<'a> {
             // An attribute that is the element's own and does not hold it
             // is not looked up, so the unread check refuses it (ADR 0021).
             if !holds {
+                continue;
+            }
+            // One the original of a clone writes is as it is planned there
+            // (INHERITANCE-1.7).
+            if again
+                && let Some((ot, oe)) = self.holding_of
+                && let node = self.rd.own_row(ot, oe).attr_node(self.rd.dast, row.name)
+                && node != NodeId::NONE
+                && self.rd.dast.attr(node, row.name).is_some()
+                && let Some(pi) = (component_type.prop_index(row.name)).filter(|&pi| pi < n_props)
+            {
+                let planned = &self.tables[t.index()].plans[e.index()].props[pi];
+                let flag = match planned {
+                    f if is_constant(f, 0.0) => continue,
+                    f if is_constant(f, 1.0) => HoldFlag::Always,
+                    _ => HoldFlag::Own(Port::table(pi)),
+                };
+                let spares = self.all_but_bounds(t, e);
+                by.push(HoldBy { flag, spares });
                 continue;
             }
             let flag = match self.rd.nearest_attr(t, e, row.name, row.inherited) {
@@ -615,8 +638,13 @@ impl<'a> Planning<'a> {
             // only by its graph gives a copy that drags.
             // A copy of a prop is a new value, with no flag from its holder:
             // only where it sits fixes it (#4994).
-            Some(p) if unlinked && self.names_a_prop(p) => None,
-            Some(p) if unlinked => match self.written_flag(t, p, name)? {
+            Some(p) if unlinked && self.names_a_prop(p) && !(cloned && self.holds_an_extend()) => {
+                None
+            }
+            Some(p) if unlinked && !self.names_a_prop(p) => match self.written_flag(t, p, name)? {
+                // One whose original is an extend is fixed by where its
+                // source sits too (INHERITANCE-1.6).
+                Some(None) if cloned => self.extended_source_flag(t, e, referent, name)?,
                 Some(written) => written,
                 // What a tag generates is a value written in the copy's
                 // place (COPIES-1.5), which nothing generated: its own flag
@@ -634,7 +662,9 @@ impl<'a> Planning<'a> {
         // starts at the source's.
         let of_referent = match (of_referent, referent) {
             (Some(Source::Flow(Flow::Alias(arg))), Some(p))
-                if copy.unlinked() && !self.copied_source_writes(t, p, name) =>
+                if copy.unlinked()
+                    && !(cloned && self.holds_an_extend())
+                    && !self.copied_source_writes(t, p, name) =>
             {
                 Some(match copy {
                     CopyKind::CopyWithState => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg))),
@@ -914,7 +944,13 @@ impl<'a> Planning<'a> {
         }
         let row = self.rd.referent_row(rt, re);
         if row.node == NodeId::NONE {
-            return Ok(None);
+            // What a clone's original writes is the clone's, where it is a
+            // value and not one read where the original stands.
+            let Some(q) = row.extend.filter(|_| row.cloned && depth < 16) else {
+                return Ok(None);
+            };
+            let written = self.written_flag_at(rt, q, name, depth + 1)?;
+            return Ok(written.filter(|f| !matches!(f, Some(Source::Flow(_)))));
         }
         if let Some(q) = row.extend {
             // An extend that writes none takes what its source writes
@@ -1719,6 +1755,21 @@ impl<'a> Planning<'a> {
         false
     }
 
+    /// Whether the clone whose flags are planned has an extend, as written,
+    /// for its original.
+    fn holds_an_extend(&self) -> bool {
+        let Some((ot, oe)) = self.holding_of else {
+            return false;
+        };
+        let original = self.rd.own_row(ot, oe);
+        let written = self.rd.dast.attr_peek(original.node, "extend");
+        original.extend.is_some()
+            && !original.cloned
+            && written.is_some_and(|a| {
+                CopyKind::of_attr(self.rd.dast.attr_name(a)) == Some(CopyKind::Extend)
+            })
+    }
+
     /// The flag `name` of the source of clone `e` of a copied container
     /// whose original is an extend (`<math extend="$mf"/>` in a section a
     /// copy writes again): the clone is a reference too, so it is fixed
@@ -1731,16 +1782,7 @@ impl<'a> Planning<'a> {
         referent: Option<RefId>,
         name: &'static str,
     ) -> Result<Option<Source>> {
-        let Some((ot, oe)) = self.holding_of else {
-            return Ok(None);
-        };
-        let original = self.rd.own_row(ot, oe);
-        let written = self.rd.dast.attr_peek(original.node, "extend");
-        let extends = original.extend.is_some()
-            && !original.cloned
-            && written.is_some_and(|a| {
-                CopyKind::of_attr(self.rd.dast.attr_name(a)) == Some(CopyKind::Extend)
-            });
+        let extends = self.holds_an_extend();
         let Some(p) = referent.filter(|_| extends) else {
             return Ok(None);
         };
@@ -1880,6 +1922,18 @@ impl<'a> Planning<'a> {
             return true;
         };
         let row = self.rd.referent_row(rt, re);
+        // A clone writes what its original does (COPIES-1.1).
+        if row.node == NodeId::NONE
+            && row.cloned
+            && depth < 16
+            && let Some(q) = row.extend.filter(|&q| self.copies_whole(q))
+        {
+            return self.referent_writes_at(rt, q, name, depth + 1);
+        }
+        // Nor does what its owner made, a pretzel's box, write any.
+        if row.node == NodeId::NONE && depth > 0 && row.planned_as.def().flags.owned {
+            return false;
+        }
         if row.node == NodeId::NONE || self.rd.dast.attr(row.node, name).is_some() {
             return true;
         }
@@ -1964,6 +2018,17 @@ impl<'a> Planning<'a> {
                 hops: 0,
                 case: None,
             });
+        }
+        // One inside a copied container whose original writes no `disabled`
+        // gives none, as its original does: what its container gives it is
+        // not its own (INHERITANCE-2.4).
+        if row.cloned
+            && k == DISABLED
+            && !row.planned_as.def().flags.owned
+            && let Some(q) = row.extend
+            && !self.referent_writes_at(t, q, name, 1)
+        {
+            return Some(0.0);
         }
         // A component inside a copied one takes what the copy sets: read at
         // its port where the copy's source gives that, and `disabled`.
@@ -2100,12 +2165,25 @@ impl<'a> Planning<'a> {
             text: self.rd.attr_text(a).unwrap_or_default(),
         })?;
         let p = self.rd.plan_ref(&mut self.ar, at, name_scope, m)?;
+        self.read_from_below(p, hops);
+        Ok(Source::reference(p))
+    }
+
+    /// Reference `p`, just planned where a container is, read from an
+    /// element `hops` templates in. Its index is still checked where it was
+    /// planned (`literal_indices`).
+    pub(super) fn read_from_below(&mut self, p: RefId, hops: u32) {
+        if hops == 0 {
+            return;
+        }
+        let checked = (self.ar.literal_indices.iter()).position(|&(_, q)| q == p);
+        if let Some(k) = checked {
+            let there = self.ar.refs[p.index()].clone();
+            self.ar.literal_indices[k].1 = self.ar.push_ref(there);
+        }
         // Through `ref_mut`: `p` may be the plan a cached walk names, which
         // a later plan of the same reference copies as walked.
-        if hops != 0 {
-            self.ar.ref_mut(p).hops += hops;
-        }
-        Ok(Source::reference(p))
+        self.ar.ref_mut(p).hops += hops;
     }
 }
 

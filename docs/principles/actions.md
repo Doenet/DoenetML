@@ -375,13 +375,6 @@ steps:
     - { do: click, name: e, expect: { references: [{ ref: $n, value: 0 }] } }
     - { do: click, name: h.t, expect: { references: [{ ref: $n, value: 0 }] } }
     - { do: click, name: t, expect: { references: [{ ref: $n, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5999"
-        reason: "a click on the point in the extend of its graph fires the action"
-        fails:
-            - 'after step 2 (click): $n is [1], expected 0'
-            - 'after step 3 (click): $n is [2], expected 1'
 ```
 
 ```yaml case
@@ -415,15 +408,6 @@ steps:
     - { do: click, name: P, expect: { references: [{ ref: $n, value: 0 }], diagnostics: *e } }
     - { do: click, name: Q, expect: { references: [{ ref: $n, value: 1 }], diagnostics: *e } }
 expectedFailures:
-    cells:
-        ref: "#5995"
-        reason: "no error, and a click on the point fires the action"
-        fails:
-            - 'after the load: no error at "$P.x"'
-            - 'after step 1 (click): $n is'
-            - 'after step 1 (click): no error at "$P.x"'
-            - 'after step 2 (click): $n is'
-            - 'after step 2 (click): no error at "$P.x"'
     js:
         ref: "#5995"
         reason: "no error"
@@ -4583,11 +4567,6 @@ steps:
     - { do: click, name: s.b, expect: { showsOf: [{ name: p, shows: "1 10 100" }] } }
     - { do: click, name: e.b, expect: { showsOf: [{ name: p, shows: "2 20 100" }] } }
 expectedFailures:
-    cells:
-        ref: "#6027"
-        reason: "a click in the extend also runs the action outside, chained to the original's button"
-        fails:
-            - 'after step 2 (click): p shows'
     js:
         ref: "#6027"
         reason: "an action chained inside runs twice, and never in the extend"

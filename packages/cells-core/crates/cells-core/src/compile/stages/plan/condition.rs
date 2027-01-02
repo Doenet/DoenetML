@@ -346,6 +346,28 @@ struct ChosenTexts {
 /// Planning, conditions: comparisons and boolean operators over math, as hidden
 /// ports of the element. Never reads another element's plan (ADR 0029).
 impl<'a> Planning<'a> {
+    /// Where `nodes` is the condition of the first iteration written of a
+    /// repeat of choices or awards whose count changes (#3694), that count is
+    /// one of a collection as many as the iterations written are read of.
+    pub(super) fn caps_live_items(
+        &mut self,
+        (t, e, scope): (TemplateId, ElemId, ElemId),
+        nodes: &[NodeId],
+        wiring: &mut ElemWiring,
+    ) -> Result<()> {
+        if let &[count, place] = nodes
+            && let Some(most) = self.rd.dast.live_choice_macro(count)
+            && self.rd.dast.str(place).trim() == ">= 1"
+        {
+            let value = (self.rd).value_children(&mut self.ar, t, scope, vec![count])?;
+            let text = super::attrs::TextRead::default();
+            let count = self.plan_value_children(t, e, scope, &value, text)?;
+            let count = wiring.hidden(count);
+            wiring.caps(count, most, most);
+        }
+        Ok(())
+    }
+
     /// A condition as hidden ports of element `e`; returns the port holding
     /// 1 or 0. Comparisons (`< <= > >= = !=`), `and`/`&&`, `or`/`||`,
     /// `not`/`!`, parentheses, `true`, `false`, and math operands; a bare
@@ -512,6 +534,63 @@ impl<'a> Planning<'a> {
         (spelled, refs)
     }
 
+    /// The values written with commas between them, in no brackets, on a side
+    /// of a comparison of maths in `nodes` (`1, 2 = $l`): they are no list
+    /// (boolean.lists). None where a side is a text or texts, whose commas
+    /// are characters of it.
+    pub(super) fn commas_on_a_side(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Option<String> {
+        let (spelled, refs) = self.spelled(nodes);
+        if !spelled.contains(',') {
+            return None;
+        }
+        let mut clauses = vec![Clause::parse(&spelled)];
+        while let Some(clause) = clauses.pop() {
+            let leaf = match clause {
+                Clause::Or(parts) | Clause::And(parts) => {
+                    clauses.extend(parts.into_iter().rev());
+                    continue;
+                }
+                Clause::Not(part) => {
+                    clauses.push(*part);
+                    continue;
+                }
+                Clause::Leaf(leaf) => leaf,
+            };
+            let Some((lhs, rhs, _)) = split_equality(&leaf) else {
+                continue;
+            };
+            let several = [&lhs, &rhs]
+                .into_iter()
+                .find(|side| crate::components::one_value::comma_outside_brackets(side));
+            let Some(several) = several else {
+                continue;
+            };
+            if placeholders(&leaf).any(|k| {
+                self.reads_text(t, scope, refs[k])
+                    || self.chosen_texts(t, scope, refs[k]).is_some()
+                    || self.names_text_list(t, scope, refs[k])
+            }) {
+                continue;
+            }
+            let mut written = several.trim().to_string();
+            for k in placeholders(several) {
+                let d = self.rd.dast;
+                let name = match d.kind(refs[k]) {
+                    NodeKind::Macro => format!("${}", d.macro_written(refs[k])),
+                    _ => format!("<{}>", d.str(refs[k])),
+                };
+                written = written.replace(&format!("\u{0}{k}\u{0}"), &name);
+            }
+            return Some(written);
+        }
+        None
+    }
+
     /// Whether reference `m` names an answer whole, which is its response.
     fn names_an_answer(&self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
         let d = self.rd.dast;
@@ -536,7 +615,7 @@ impl<'a> Planning<'a> {
                     .rd
                     .plan_value_ref(&mut self.ar, t, scope, n, "a condition"))
                 .is_ok_and(|p| self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text))
-            || self.rd.dast.names_by_what_holds_it(n)
+            || (self.rd.dast.names_by_what_holds_it(n) || self.names_in_an_iteration(n))
                 && (self.text_ref(t, scope, n)).is_ok_and(|p| {
                     // A conditional's, by what its cases hold.
                     let ty = self.rd.ref_type(&self.ar, t, p);
@@ -544,6 +623,12 @@ impl<'a> Planning<'a> {
                         || matches!(ty, crate::compile::Typed::Is(ty)
                                 if ty.value_kind() == Some(ValueKind::Text))
                 })
+    }
+
+    /// Whether `n` names something in an iteration (`$r[2].x`).
+    fn names_in_an_iteration(&self, n: NodeId) -> bool {
+        let d = self.rd.dast;
+        d.kind(n) == NodeKind::Macro && d.macro_has_index(n) && !d.macro_ends_in_index(n)
     }
 
     /// The reference of node `n`, which reads a text, or that of the one
@@ -640,7 +725,9 @@ impl<'a> Planning<'a> {
             .rd
             .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
             .ok()
-            .and_then(|p| self.rd.static_target(&self.ar, t, p))
+            // Not a property of one (`$l.numItems`).
+            .filter(|p| self.ar.refs[p.index()].prop.is_none())
+            .and_then(|p| self.rd.read_target(&self.ar, t, p))
             .is_some_and(|(rt, x)| {
                 self.rd.own_row(rt, x).component_type.list_entry()
                     == Some(crate::components::EntryKind::Text)
@@ -675,11 +762,13 @@ impl<'a> Planning<'a> {
             else {
                 return Ok(None);
             };
-            let Some((rt, x)) = self.rd.static_target(&self.ar, t, p) else {
+            let Some((rt, x)) = self.rd.read_target(&self.ar, t, p) else {
                 return Ok(None);
             };
             let row = self.rd.own_row(rt, x);
-            if row.component_type.list_entry() != Some(crate::components::EntryKind::Text) {
+            if self.ar.refs[p.index()].prop.is_some()
+                || row.component_type.list_entry() != Some(crate::components::EntryKind::Text)
+            {
                 return Ok(None);
             }
             if !compare.ordered {
@@ -780,7 +869,7 @@ impl<'a> Planning<'a> {
                         .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
                         .ok()
                         .and_then(|p| {
-                            let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+                            let (rt, x) = self.rd.read_target(&self.ar, t, p)?;
                             let ty = self.rd.own_row(rt, x).component_type;
                             ty.list_entry()
                                 .map(|e| (p, e == crate::components::EntryKind::Text))
@@ -870,7 +959,7 @@ impl<'a> Planning<'a> {
                             vec![pick, none, ports[0]],
                         ));
                         if !compare.ordered
-                            && let Some(at) = self.rd.static_target(&self.ar, t, p)
+                            && let Some(at) = self.rd.read_target(&self.ar, t, p)
                         {
                             match self.list_unordered(p, at) {
                                 Ok(on) => unordered |= on,
@@ -883,7 +972,7 @@ impl<'a> Planning<'a> {
                 Side::List(p, _) => {
                     let (rt, x) = self
                         .rd
-                        .static_target(&self.ar, t, *p)
+                        .read_target(&self.ar, t, *p)
                         .expect("a list read above");
                     if !compare.ordered {
                         match self.list_unordered(*p, (rt, x)) {
@@ -906,7 +995,7 @@ impl<'a> Planning<'a> {
                 }
                 Side::Lit(text) => {
                     let id = self.ar.intern_literal(self.rd.dast, text.trim());
-                    vec![wiring.hidden(Source::constant(id.to_value()))]
+                    vec![wiring.hidden(Source::constant_text(id))]
                 }
             });
         }
@@ -1052,7 +1141,7 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || plan.then.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let (rt, x) = self.rd.read_target(&self.ar, t, p)?;
         let ty = self.rd.own_row(rt, x).component_type;
         if ty.list_entry() != Some(crate::components::EntryKind::Text)
             || self.static_entries(t, p).is_some()
@@ -1416,7 +1505,7 @@ impl<'a> Planning<'a> {
                 }
                 None => {
                     let id = cp.ar.intern_literal(cp.rd.dast, s);
-                    Ok(wiring.hidden(Source::constant(id.to_value())))
+                    Ok(wiring.hidden(Source::constant_text(id)))
                 }
             }
         };
@@ -2156,7 +2245,7 @@ impl<'a> Planning<'a> {
         let mut by_value = Vec::new();
         for tok in toks {
             let Token::Cell(p) = tok else { continue };
-            let (written, ty) = match self.rd.static_target(&self.ar, t, *p) {
+            let (written, ty) = match self.rd.read_target(&self.ar, t, *p) {
                 // A property of it is a new value, compared in order
                 // (PROPERTIES-1.1, #4451).
                 Some((tt, e)) if self.spells_a_prop(tt, e, *p) => continue,
@@ -2758,7 +2847,7 @@ impl<'t> CondParser<'t> {
                     (cp.rd.iface_member(b, path)).is_some_and(|x| is_of_booleans(cp.rd, b, x))
                 })
             }
-            _ => (cp.rd.static_target(&cp.ar, self.t, list))
+            _ => (cp.rd.read_target(&cp.ar, self.t, list))
                 .is_some_and(|(rt, x)| is_of_booleans(cp.rd, rt, x)),
         };
         if !of_booleans {

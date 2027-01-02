@@ -230,6 +230,7 @@ impl<'a> Remap<'a> {
         (to, y): (TemplateId, ElemId),
         steps: &mut [Step],
     ) {
+        self.names_in_rows((from, x), (to, y), steps);
         let (Some(original), Some(clone)) = (self.rd.choice_at(from, x), self.rd.choice_at(to, y))
         else {
             return;
@@ -256,6 +257,64 @@ impl<'a> Remap<'a> {
                     }
                 }
                 _ => {}
+            }
+        }
+    }
+
+    /// A name read of a choice in an iteration (`$r[1].P`, where a case
+    /// holds `P`) of the repeat at `x` is read of the one in its clone's at
+    /// `y`, whose body was outlined apart, from the same DoenetML.
+    fn names_in_rows(
+        &self,
+        (from, x): (TemplateId, ElemId),
+        (to, y): (TemplateId, ElemId),
+        steps: &mut [Step],
+    ) {
+        let Some(i) = (steps.iter()).position(|s| matches!(s, Step::Elem(z) if *z == y)) else {
+            return;
+        };
+        let body = |t: TemplateId, e: ElemId| match self.rd.outlined_elem(t, e).ok()?.body {
+            Body::Repeat { template } => Some(template),
+            _ => None,
+        };
+        // The templates the steps so far enter, each with its clone.
+        let mut pairs: Vec<(TemplateId, TemplateId)> = Vec::new();
+        let mut at = Some((from, x, to, y));
+        for step in &mut steps[i + 1..] {
+            match step {
+                Step::Iter(_) => {
+                    let Some((a, b)) =
+                        (at.take()).and_then(|(f, x, t, y)| Some((body(f, x)?, body(t, y)?)))
+                    else {
+                        return;
+                    };
+                    if a == b {
+                        return;
+                    }
+                    pairs.push((a, b));
+                }
+                Step::Elem(e) => {
+                    let Some(&(a, b)) = pairs.last() else { return };
+                    // An iteration in error holds nothing in the copy.
+                    if e.index() >= self.rd.n_elems(b) {
+                        steps.fill(Step::Nothing);
+                        return;
+                    }
+                    at = Some((a, *e, b, *e));
+                }
+                Step::Iface(cid, _) => {
+                    let original = self.rd.choice(*cid);
+                    let (t, e) = original.at;
+                    let Some(clone) = (pairs.iter().find(|p| p.0 == t))
+                        .and_then(|&(_, b)| self.rd.choice_at(b, e))
+                    else {
+                        return;
+                    };
+                    *cid = clone;
+                    let theirs = self.rd.choice(clone).branches.iter().copied();
+                    pairs.extend(original.branches.iter().copied().zip(theirs));
+                }
+                _ => return,
             }
         }
     }
@@ -419,7 +478,9 @@ impl<'a> Remap<'a> {
                     *p = self.reference(ar, *p);
                     *q = self.reference(ar, *q);
                 }
-                Leaf::Scope(ScopeConst::SeedOf(a)) => self.arg(ar, a),
+                Leaf::Scope(ScopeConst::SeedOf(a) | ScopeConst::SeedOr(a, _)) => {
+                    self.arg(ar, a);
+                }
                 _ => {}
             },
             Source::Flow(flow) => match flow {
@@ -597,14 +658,32 @@ impl Planning<'_> {
             let ty = self.rd.own_row(t, e).component_type;
             let mut plan = std::mem::take(&mut self.tables[t.index()].plans[e.index()]);
             let texts = self.text_ports(ty, &plan);
+            // What an adder adds after the copy was made starts as written,
+            // as does an iteration the source has none of: one past its
+            // count, of a repeat that counts by what was copied with it.
+            let added = self.rd.is_added(t) || self.rd.counts_apart(t);
+            let mut written = Vec::new();
+            let ports = plan.props.len();
             for (k, source) in plan.props.iter_mut().enumerate() {
                 let arg = Arg::Ref(p, Sel::Port(k as u16));
                 if super::attrs::is_seeded_leaf(source) || texts.contains(&k) {
-                    *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+                    let own = Port::table(ports + written.len());
+                    let seed = match added {
+                        true => ScopeConst::SeedOr(arg, own),
+                        false => ScopeConst::SeedOf(arg),
+                    };
+                    let start = std::mem::replace(source, Source::Leaf(Leaf::Scope(seed)));
+                    if added {
+                        written.push(match start {
+                            Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
+                            start => start,
+                        });
+                    }
                 } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
                     *source = Source::alias(arg);
                 }
             }
+            plan.props.extend(written);
             self.tables[t.index()].plans[e.index()] = plan;
         }
     }
@@ -628,7 +707,10 @@ impl Planning<'_> {
                 None => self.made_again_source(t, to)?,
             },
         };
-        while ft == t {
+        // Two that extend each other lead back to where it began.
+        let mut met = Vec::new();
+        while ft == t && !met.contains(&from) {
+            met.push(from);
             let row = self.rd.own_row(t, from);
             match self.clones.of.get(&(t, from)) {
                 Some(&((nt, next), _)) if nt == t && row.cloned && !row.copy.unlinked() => {
@@ -731,6 +813,11 @@ impl Planning<'_> {
         if let Some(&Source::Flow(Flow::MathValue(id))) = plan.props.get(value) {
             let math = !self.ar.arena.is_numeric(id)
                 || crate::compile::stages::seal::types::written_math(&self.ar, self.rd.dast, id);
+            // Before the settings a value gives (`expand="$e"`) are applied,
+            // which the one started from it applies as they are for it.
+            let before = (plan.props.iter())
+                .position(|s| matches!(s, Source::Flow(Flow::MathHandle(h, _)) if *h == id));
+            let expr = before.unwrap_or(expr);
             return match self.ar.arena.no_cells(id) {
                 true => vec![if math { expr } else { value }],
                 false => Vec::new(),
@@ -829,6 +916,9 @@ impl Planning<'_> {
             self.planned.paths.len(),
             self.ar.warnings.len(),
         );
+        // Its echoes' ports are the clone's, as what is planned here is.
+        let echoes = std::mem::take(&mut self.planned.echoes);
+        let overrides = std::mem::take(&mut self.planned.style_overrides);
         let outer = self.placing.replace(Placing {
             original: (wt, w),
             clone: (t, ne),
@@ -852,13 +942,15 @@ impl Planning<'_> {
         // answer's clone planned.
         for &x in &under[1..] {
             let row = self.rd.own_row(wt, x);
-            if r.is_ok()
-                && row.node != NodeId::NONE
-                && row.planned_as.def().flags.owned
-                && self.tables[wt.index()].plans[x.index()].props.is_empty()
-                && remap
-                    .elem(&mut self.ar, x)
-                    .is_none_or(|y| self.tables[t.index()].plans[y.index()].props.is_empty())
+            if r.is_err() || row.node == NodeId::NONE || !row.planned_as.def().flags.owned {
+                continue;
+            }
+            if !self.tables[wt.index()].plans[x.index()].props.is_empty() {
+                // One its owner planned: the settings it writes, read back.
+                r = self.plan_display(wt, x);
+            } else if remap
+                .elem(&mut self.ar, x)
+                .is_none_or(|y| self.tables[t.index()].plans[y.index()].props.is_empty())
             {
                 r = self.plan_elem_body(wt, x);
             }
@@ -879,6 +971,8 @@ impl Planning<'_> {
                 None => self.planned.given.remove(&(wt, x)),
             })
             .collect();
+        let echoes = std::mem::replace(&mut self.planned.echoes, echoes);
+        let mut overrides = std::mem::replace(&mut self.planned.style_overrides, overrides);
         let shares = self.planned.shares.split_off(n_shares);
         let reads = self.planned.reads.split_off(n_reads);
         let paths = self.planned.paths.split_off(n_paths);
@@ -946,6 +1040,24 @@ impl Planning<'_> {
                 if let Err(error) = self.plan_style_number(t, to) {
                     self.box_in_place(t, to, error);
                 }
+            }
+        }
+        #[allow(clippy::iter_over_hash_type, reason = "each is kept by its own key")]
+        for (&(node, op), &port) in &echoes {
+            for &x in under
+                .iter()
+                .filter(|&&x| self.rd.own_row(wt, x).node == node)
+            {
+                if let Some(&to) = clone_of.get(&x) {
+                    self.planned.clone_echoes.insert((t, to, op), port);
+                }
+            }
+        }
+        for &x in &under {
+            if let Some(&to) = clone_of.get(&x)
+                && let Some(own) = overrides.remove(&self.rd.own_row(wt, x).node)
+            {
+                self.planned.clone_overrides.insert((t, to), own);
             }
         }
         for &x in &under {

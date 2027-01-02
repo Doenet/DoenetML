@@ -11,6 +11,12 @@
     user-select: none;
 }
 
+/* A board that isn't panned (`scrollPageFromEmptyBoard` in graph.tsx):
+   important, over the style JSXGraph gives the element itself. */
+.doenet-document .jxgbox.scrolls-page {
+    touch-action: pan-x pan-y pinch-zoom !important;
+}
+
 /* Kept from the graph's old toolbar: other renderers' buttons
    (`ref`, `_button`, `paginator`, `parsons`) are drawn with it. */
 .doenet-document {

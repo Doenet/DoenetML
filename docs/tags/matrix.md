@@ -40,12 +40,6 @@ expect:
     showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & 2 \\end{bmatrix}|\\begin{bmatrix} 7 & 8 \\end{bmatrix}" }]
     diagnostics: [{ level: warning, marks: "<column>3 4</column>" }, { level: warning, marks: "<column>5 6</column>" }]
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "the column is ignored, silently"
-        fails:
-            - 'after the load: no warning at "<column>3 4</column>"'
-            - 'after the load: no warning at "<column>5 6</column>"'
     js:
         ref: "#6018"
         reason: "the column is ignored, silently"
@@ -86,12 +80,6 @@ doenetML: |
     <setup><number name="n">2</number></setup>
     <p><matrix><row><sequence length="$n"/></row></matrix>|<matrix><row><sequence length="$n"/> 5</row></matrix></p>
 expect: { shows: '\begin{bmatrix} 1 & 2 \end{bmatrix}|\begin{bmatrix} 1 & 2 & 5 \end{bmatrix}' }
-expectedFailures:
-    cells:
-        ref: "#5988"
-        reason: "the sequence's entries are one, NaN"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

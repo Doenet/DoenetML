@@ -7,6 +7,7 @@ import {
     KeyboardTray,
 } from "./keyboard-tray";
 import { KeyCommand } from "./keys";
+import { createInputInView, InputInView, InputPlace } from "./input-in-view";
 import { MathJaxContext } from "@doenet/utils/mathjax";
 import { hasCoarsePrimaryPointer, mathjaxConfig } from "@doenet/utils";
 import type { Direction, Translator } from "@doenet/i18n";
@@ -78,6 +79,8 @@ type VirtualKeyboardState = {
     lastActiveRegistrationId: number | null;
     nextRegistrationId: number;
     handleFocusChange?: () => void;
+    /** Keeps the input being typed in above the open tray. */
+    inputInView?: InputInView;
 };
 
 const globalThis = Function("return this")() || {};
@@ -98,6 +101,13 @@ const virtualKeyboardState: VirtualKeyboardState =
         nextRegistrationId: 0,
     };
 globalThis.virtualKeyboardState = virtualKeyboardState;
+
+// Shared with the tray, as a page can carry several copies of this module. A
+// copy that made the state before this was part of it left it out.
+const inputInView = (virtualKeyboardState.inputInView ??= createInputInView({
+    isOpen: () => virtualKeyboardState.open,
+    getSpacer: () => virtualKeyboardState.keyboardDomNode,
+}));
 
 function getRegistrationById(id: number | null) {
     if (id === null) {
@@ -214,6 +224,7 @@ function setTrayOpen(open: boolean, { byUser }: { byUser: boolean }) {
     for (const listener of virtualKeyboardState.openListeners) {
         listener();
     }
+    inputInView.openChanged();
 }
 
 /**
@@ -229,10 +240,14 @@ function setTrayOpen(open: boolean, { byUser }: { byUser: boolean }) {
  * reader's manual control, as it always has: it occupies a fixed strip along
  * the bottom of the window, and springing that open at every math input would
  * be an imposition on a reader who has a keyboard in front of them.
+ *
+ * `getPlace` says where the focused input is, which an open tray is not to
+ * cover; a viewer reports again when another of its math inputs has focus.
  */
 export function reportMathInputFocus(
     source: object,
     mathInputFocused: boolean,
+    getPlace?: () => InputPlace | null,
 ) {
     if (!hasCoarsePrimaryPointer()) {
         return;
@@ -245,6 +260,7 @@ export function reportMathInputFocus(
         if (!virtualKeyboardState.userClosedTray) {
             setTrayOpen(true, { byUser: false });
         }
+        inputInView.focused(getPlace ?? null);
         return;
     }
 
@@ -276,6 +292,7 @@ export function reportMathInputFocus(
     // tray is occupying. Closing is not the reader's own choice, so it does
     // not count against reopening at the next math input.
     setTrayOpen(false, { byUser: false });
+    inputInView.focused(null);
 }
 
 function rerenderTray() {
@@ -559,6 +576,8 @@ export function UniqueKeyboardTray({
                 // built on the page inherit the disposition of a tray its
                 // reader never saw.
                 virtualKeyboardState.open = false;
+                inputInView.openChanged();
+                inputInView.focused(null);
                 virtualKeyboardState.userClosedTray = false;
                 virtualKeyboardState.focusedMathInputSources.clear();
             } else {

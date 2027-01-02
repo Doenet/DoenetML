@@ -122,6 +122,16 @@ pub(crate) fn content(
         }
         (None, ChildValue::Reference(p)) => referenced(ctx, p, &children.nodes, wiring)?,
         // A condition: comparisons and connectives.
+        (None, _) if let Some(items) = ctx.commas_on_a_side(&children.nodes) => {
+            return Err(Error::MathCommas(
+                crate::components::one_value::comma_message(
+                    "boolean",
+                    None,
+                    crate::components::one_value::CommaFix::List,
+                    &items,
+                ),
+            ));
+        }
         (None, _) => match ctx.condition(&children.nodes, wiring) {
             // Content that doesn't parse (`x = `) is false, with a warning,
             // as math that doesn't parse is a blank (boolean.content).

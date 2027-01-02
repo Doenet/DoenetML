@@ -6,7 +6,7 @@
 //! which the award's `_shownWhen` says: a condition planning reads.
 
 use super::choice_repeats::{Copier, Iteration, Unrolled};
-use super::{Dast, NodeId, NodeKind};
+use super::{Dast, NodeId, NodeKind, StrId};
 
 /// The attribute that says when an award written for one held in a case
 /// or an option is there.
@@ -22,8 +22,11 @@ pub(super) enum Child {
     /// and what is left without them, by what holds it.
     Beside(NodeId, Vec<(Option<Vec<NodeId>>, Vec<NodeId>)>, Beside),
     /// The awards of each option.
-    Select(NodeId, Vec<(NodeId, Vec<NodeId>)>),
+    Select(NodeId, Vec<Held>),
 }
+
+/// An option of a select, and the awards or the choices it holds.
+pub(super) type Held = (NodeId, Vec<NodeId>);
 
 /// An element, and the children it keeps.
 type Kept = (NodeId, Vec<NodeId>);
@@ -74,7 +77,8 @@ impl Dast {
                     },
                     // Its picks are written beside the awards, which a group
                     // of awards has no place for.
-                    "select" if answer => self.options_of_awards(k).map(|o| Child::Select(k, o)),
+                    "select" if answer => (self.options_of(k, "award"))
+                        .and_then(|(count, o)| (count == 1).then_some(Child::Select(k, o))),
                     _ => None,
                 };
                 found |= held.is_some();
@@ -202,16 +206,20 @@ impl Dast {
         Some(())
     }
 
-    /// The options of select `n`, each with its awards, when it takes one,
-    /// no name that is read names it, and it holds nothing else.
-    fn options_of_awards(&self, n: NodeId) -> Option<Vec<(NodeId, Vec<NodeId>)>> {
+    /// How many options select `n` takes, and its options, each with its
+    /// `<tag>`s, when no name that is read names it, and it holds nothing
+    /// else.
+    pub(super) fn options_of(&self, n: NodeId, tag: &str) -> Option<(usize, Vec<Held>)> {
+        let mut count = 1;
         for a in self.attrs(n) {
             if self.is_unread_name(a) {
                 continue;
             }
             let written = self.literal(self.attr_children(a))?;
-            if !self.attr_name(a).eq_ignore_ascii_case("numToSelect") || written.trim() != "1" {
-                return None;
+            match self.attr_name(a).to_ascii_lowercase().as_str() {
+                "numtoselect" => count = written.trim().parse().ok().filter(|&c| c > 0)?,
+                "withreplacement" => {}
+                _ => return None,
             }
         }
         let mut options = Vec::new();
@@ -226,11 +234,16 @@ impl Dast {
             if !self.is_tag(o, "option") || !self.attrs(o).all(plain) {
                 return None;
             }
-            let mut awards = Vec::new();
-            self.only_held(o, "award", &mut awards)?;
-            options.push((o, awards));
+            let mut items = Vec::new();
+            self.only_held(o, tag, &mut items)?;
+            options.push((o, items));
         }
-        (options.iter().any(|(_, awards)| !awards.is_empty())).then_some(options)
+        (options.iter().any(|(_, items)| !items.is_empty())).then_some((count, options))
+    }
+
+    /// Whether select `n` of [`Self::options_of`] takes more than one.
+    pub(super) fn takes_several(&self, n: NodeId) -> bool {
+        self.word(n, "numToSelect").is_some_and(|c| c != "1")
     }
 
     /// Whether child `k` of an answer is a composite with an award in it,
@@ -322,7 +335,7 @@ impl Copier<'_> {
 
     /// `<setup><number name="…">` of the place of the option select `of`
     /// picks: the select, with each option its place.
-    fn pick(&mut self, of: NodeId, name: &str, options: &[(NodeId, Vec<NodeId>)]) -> NodeId {
+    pub(super) fn pick(&mut self, of: NodeId, name: &str, options: &[Held]) -> NodeId {
         let number = self.b.intern("number");
         let options: Vec<NodeId> = (options.iter().enumerate())
             .map(|(i, &(o, _))| {
@@ -332,10 +345,16 @@ impl Copier<'_> {
                 self.shell(o, &[place])
             })
             .collect();
-        let select = self.shell(of, &options);
-        let (named, name) = (self.b.intern("name"), self.text(name, of));
-        let picked = self.b.element(number, vec![(named, vec![name])], &[select]);
-        let picked = self.wrote(picked, of);
+        let named = self.b.intern("name");
+        let name = self.text(name, of);
+        // A select of several is the list of them.
+        let picked = if self.d.takes_several(of) {
+            self.shell_with(of, &options, Some((named, vec![name])))
+        } else {
+            let select = self.shell(of, &options);
+            let picked = (self.b).element(number, vec![(named, vec![name])], &[select]);
+            self.wrote(picked, of)
+        };
         let setup = self.b.intern("setup");
         let setup = self.b.element(setup, Vec::new(), &[picked]);
         self.wrote(setup, of)
@@ -343,14 +362,28 @@ impl Copier<'_> {
 
     /// Element `n` again, with its attributes and children `kids`.
     fn shell(&mut self, n: NodeId, kids: &[NodeId]) -> NodeId {
+        self.shell_with(n, kids, None)
+    }
+
+    /// [`Self::shell`], with `name` for its own.
+    fn shell_with(
+        &mut self,
+        n: NodeId,
+        kids: &[NodeId],
+        name: Option<(StrId, Vec<NodeId>)>,
+    ) -> NodeId {
         let d = self.d;
         let attrs = (d.attrs(n))
+            .filter(|&a| name.is_none() || !d.attr_name(a).eq_ignore_ascii_case("name"))
+            .collect::<Vec<_>>()
+            .into_iter()
             .map(|a| {
                 let written = (d.attr_children(a).iter())
                     .map(|&k| self.node(k, &Iteration::NONE, true))
                     .collect();
                 (d.attr_name_id(a), written)
             })
+            .chain(name)
             .collect();
         let written = self.b.element(d.str_id(n), attrs, kids);
         self.wrote(written, n)

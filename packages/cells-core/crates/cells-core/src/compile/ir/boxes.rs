@@ -272,6 +272,17 @@ fn written_around(templates: &[Outlined], t: TemplateId, e: ElemId) -> Option<No
     }
 }
 
+/// The node to box for element `e` of template `t`, which has none of its
+/// own: of the nearest element written around it, else of the first written
+/// in it. A failure at neither loses the whole document.
+fn written_near(templates: &[Outlined], t: TemplateId, e: ElemId) -> Option<NodeId> {
+    written_around(templates, t, e).or_else(|| {
+        (subtree(templates, t, e).into_iter())
+            .map(|(t, e)| templates[t.index()].elems[e.index()].node)
+            .find(|&n| n != NodeId::NONE)
+    })
+}
+
 /// Boxing: an element that fails made an `_error` element where it fails, and
 /// what is under it with it. Writes only the boxes table (ADR 0031), and reads
 /// outlining's rows, which it is handed; run by outlining, planning and
@@ -317,7 +328,7 @@ impl Boxes<'_> {
         if node != NodeId::NONE {
             self.record(node, &error);
         } else if !cloned && !told {
-            self.fail(error, written_around(templates, t, e));
+            self.fail(error, written_near(templates, t, e));
         }
         for (dt, de) in doomed {
             self.make_box(templates, tables, dt, de, (dt, de) != (t, e));
@@ -371,7 +382,7 @@ impl Boxes<'_> {
             self.here.insert(node);
         } else if !cloned {
             let error = Error::Unsupported(diagnostic.message);
-            self.fail(error, written_around(templates, t, e));
+            self.fail(error, written_near(templates, t, e));
         }
         for (dt, de) in subtree(templates, t, e) {
             self.make_box(templates, tables, dt, de, (dt, de) != (t, e));

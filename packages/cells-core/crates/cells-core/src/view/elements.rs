@@ -157,9 +157,9 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
         (
             "conditionalContent",
             Contract {
-                name_of: Some(|doc, c, _| is_feedback(doc, c).then_some("feedback")),
+                name_of: Some(|doc, c, _| doc.is_feedback(c).then_some("feedback")),
                 props: Some(|r, c| {
-                    if is_feedback(r.doc, c) {
+                    if r.doc.is_feedback(c) {
                         props([("heading", r.word("feedback", "Feedback").into())])
                     } else {
                         Props::default()
@@ -379,10 +379,14 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
                     props([
                         ("open", r.bool(c, "open").into()),
                         ("canBeClosed", true.into()),
-                        ("sectionName", r.word("solution", "Solution").into()),
+                        (
+                            "sectionName",
+                            disclosed_as(r, c, "section-name.solution", "Solution").into(),
+                        ),
                         ("hide", false.into()),
                     ])
                 }),
+                exclude_child: Some(not_title),
                 ..Contract::PLAIN
             },
         ),
@@ -641,12 +645,6 @@ const SECTION_KINDS: &[(&str, &str)] = &[
     ("exercises", "Exercises"),
 ];
 
-/// Whether `c` was written as a `<feedback>`: a conditional content
-/// drawn as a box of its own.
-pub(crate) fn is_feedback(doc: &Document, c: CompIdx) -> bool {
-    doc.written_tag(c) == Some("feedback")
-}
-
 /// The `<title>` child it uses: of several, the last one written
 /// (REFERENCES-1.7), so one added inside an extend replaces the referent's.
 fn title_child(r: &mut Reader<'_>, c: CompIdx) -> Option<CompIdx> {
@@ -665,6 +663,15 @@ fn shown_title(r: &mut Reader<'_>, c: CompIdx) -> Option<u32> {
         at = r.doc.parent(at)?;
     }
     r.id_of(title)
+}
+
+/// What a solution is headed by: its title, unless that is hidden, else the
+/// word for it.
+pub(super) fn disclosed_as(r: &mut Reader<'_>, c: CompIdx, word: &str, english: &str) -> String {
+    if title_child(r, c).is_some() && shown_title(r, c).is_none() {
+        return r.word(word, english);
+    }
+    r.text(c, "title")
 }
 
 /// A section's full number ("2.1"), as the core composes it (ADR 0054).
@@ -1420,8 +1427,10 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
     let num = |r: &mut Reader<'_>, name| Value::from(r.num(c, name));
     let entries = [
         (
+            // None where the document submits by itself (`autoSubmit`), as
+            // an answer's own isn't shown there (`showCheckWork`).
             "createSubmitAllButton",
-            Value::from(r.bool(c, "createSubmitAllButton")),
+            Value::from(r.bool(c, "createSubmitAllButton") && !r.doc.auto_submit()),
         ),
         ("suppressAnswerSubmitButtons", Value::from(true)),
         ("justSubmitted", Value::from(r.bool(c, "justSubmitted"))),
@@ -1439,6 +1448,9 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
         }),
         ("numSubmissions", num(r, "numSubmissions")),
         ("numAttemptsLeft", num(r, "numAttemptsLeft")),
+        // A reader can't press it where the answers are disabled: in a
+        // container written so, and in a read-only document.
+        ("disabled", (r.kept_prop(c, "disabled") == Some(1.0)).into()),
         (
             "submitLabel",
             r.doc

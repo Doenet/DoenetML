@@ -25,13 +25,14 @@ mod clock;
 mod copies;
 mod counters;
 mod display;
-pub(crate) use display::{ContainerSettings, SETTINGS as DISPLAY_SETTINGS, Settings};
+pub(crate) use display::{Around, ContainerSettings, SETTINGS as DISPLAY_SETTINGS, Settings};
 mod error_boxes;
 mod functions;
 mod interactive;
 mod just_submitted;
 mod list_items;
 mod load;
+mod older_log;
 mod outputs;
 mod paths;
 mod recompile;
@@ -116,6 +117,10 @@ pub struct Document {
     /// How deep in `tick_and_follow` the document is: its engine reclaims
     /// handles only once the outermost ends (ADR 0142).
     tick_depth: u32,
+    /// How many presses in turn are open, one within another
+    /// (`press_in_turn`), and how many were made since the outermost began.
+    presses_open: u32,
+    presses_made: u32,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -165,6 +170,9 @@ pub struct Built {
     /// The components something other than a student presses (ADR 0042),
     /// in document order: a type with `triggers` not inside another.
     pub(crate) pressed: Vec<CompIdx>,
+    /// What waits on an event in an extend of a container, as a table's
+    /// `links` ([`Document::links_now`]), made when first asked for.
+    chained: std::sync::OnceLock<Vec<(CompIdx, u16, CompIdx)>>,
     /// What each answer's credit depends on, which clears its
     /// `justSubmitted` (ADR 0097), made on first use.
     watches: std::sync::OnceLock<Vec<just_submitted::Watch>>,
@@ -241,6 +249,11 @@ pub struct Loaded {
     /// The elements that are copies cut from their referents (`copy`,
     /// `copyWithState`), in node order.
     pub(crate) unlinked: Arc<[NodeId]>,
+    /// Every element made from a referent, an extend or a copy, with each
+    /// reference written right inside it (`$t` in `<graph extend="$g">$t
+    /// </graph>`), in node order; the element alone is there too, with
+    /// [`NodeId::NONE`].
+    pub(crate) made_from: Arc<[(NodeId, NodeId)]>,
     /// The sliders with a `bindValueTo` that names a component, and that
     /// component ([`Dast::bound_sliders`](crate::dast::Dast)).
     pub(crate) bound_sliders: Arc<[(NodeId, NodeId)]>,
@@ -306,6 +319,7 @@ impl Built {
             disabled_by: Vec::new(),
             live,
             pressed: Vec::new(),
+            chained: std::sync::OnceLock::new(),
             watches: std::sync::OnceLock::new(),
             kept_anchors: std::sync::OnceLock::new(),
             input_answers: std::sync::OnceLock::new(),
@@ -423,6 +437,20 @@ impl Loaded {
                         && (compiled.dast.copy_kind(n)).is_some_and(|kind| kind.unlinked())
                 })
                 .collect(),
+            made_from: (NodeId::below(compiled.dast.len()))
+                .filter(|&n| {
+                    compiled.dast.kind(n) == crate::dast::NodeKind::Element
+                        && compiled.dast.copy_kind(n).is_some()
+                })
+                .flat_map(|n| {
+                    (compiled.dast.children(n).iter().copied())
+                        .filter(|&k| compiled.dast.kind(k) == crate::dast::NodeKind::Macro)
+                        .chain([NodeId::NONE])
+                        .map(move |k| (n, k))
+                })
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect(),
             bound_sliders: compiled.dast.bound_sliders(),
             written: Arc::new(
                 NodeId::below(compiled.dast.len())
@@ -489,6 +517,8 @@ impl Document {
             submitters: Default::default(),
             visibility: Default::default(),
             tick_depth: 0,
+            presses_open: 0,
+            presses_made: 0,
         }
     }
 
@@ -651,7 +681,7 @@ impl Document {
     /// prefill as written, which its value, that LaTeX read as an entry,
     /// is not (mathInput.remove-strings, #2996). None for any other.
     pub fn prefill_shown_latex(&self, input: CompIdx) -> Option<String> {
-        let text = self.attr_text(input, "prefill")?;
+        let text = self.input_attr(input, "prefill")?;
         let remove: Vec<String> = self
             .box_attr(input, "removeStrings")?
             .split_whitespace()
@@ -751,8 +781,9 @@ impl Document {
         .find_map(|c| self.input_attr(c, name))
     }
 
-    /// Attribute `name` of input `input` as written, else as the nearest
-    /// input it extends writes it: an extend is the same input, and reads
+    /// Attribute `name` of component `input` as written, else as the nearest
+    /// of its type it extends or was copied with its container from writes
+    /// it: an extend is the same input, and reads
     /// what is typed into it as its source does (REFERENCES-1.9, #4680).
     pub(crate) fn input_attr(&self, input: CompIdx, name: &str) -> Option<String> {
         let ty = self.component_type(input);

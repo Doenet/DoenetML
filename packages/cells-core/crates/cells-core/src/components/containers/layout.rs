@@ -638,15 +638,15 @@ pub(crate) fn places_its_cells(component_type: ComponentType) -> bool {
     component_type == ComponentType::Spreadsheet
 }
 
-/// Whether `attr` says where a `component_type`, a row, a column or a cell,
-/// lands in a spreadsheet: its grid is laid out as written (ADR 0134), so a
+/// Whether `attr` says where a `component_type`, a row, a column, a cell or
+/// a block of them, lands in a spreadsheet: its grid is laid out as written (ADR 0134), so a
 /// reference in one is refused where it would do nothing. Every other
 /// layout attribute follows a reference, held in a private prop
 /// (ATTRIBUTES-1.2, #4032, [`read_prop`](super::table_layout::read_prop)),
 /// and in a tabular a `<column>`'s `colNum` does too.
 pub(crate) fn places_in_a_sheet(component_type: ComponentType, attr: &str) -> bool {
     use ComponentType as C;
-    matches!(component_type, C::Row | C::Col | C::Cell)
+    matches!(component_type, C::Row | C::Col | C::Cell | C::CellBlock)
         && ["rowNum", "colNum"]
             .iter()
             .any(|place| place.eq_ignore_ascii_case(attr))

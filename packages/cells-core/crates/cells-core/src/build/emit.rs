@@ -523,11 +523,7 @@ impl Emit<'_> {
                     && let Some(piece) = self.whole_line_piece(start)
                     && let Some(h) = self.constant_shape(piece, &slot_to_cell, &mut constant_shape)
                     && let Some(var) = self.const_symbol(self.x.op_inputs[start.index() + 7])
-                    && let Some(tape) = self
-                        .x
-                        .engine
-                        .export(h)
-                        .and_then(|t| crate::sym::tape::Tape::compile(&t, &var))
+                    && let Some(tape) = self.x.engine.curve(h, &var)
                 {
                     let (lo, hi) = (bound[0], bound[1]);
                     bound.clear();
@@ -543,11 +539,7 @@ impl Emit<'_> {
                     && kind == SymKind::Sample
                     && let Some(input) = input
                     && let Some(h) = self.constant_shape(input, &slot_to_cell, &mut constant_shape)
-                    && let Some(tape) = self
-                        .x
-                        .engine
-                        .export(h)
-                        .and_then(|t| crate::sym::tape::Tape::compile(&t, "x"))
+                    && let Some(tape) = self.x.engine.curve(h, "x")
                 {
                     let (lo, hi) = (bound[1], bound[2]);
                     bound.clear();
@@ -579,6 +571,26 @@ impl Emit<'_> {
         // The exact numbers coordinates are written as (ADR 0141), of those
         // no reader has changed.
         let mut exact = crate::fx::FxMap::default();
+        // A cell a copy with state starts from one so written has its text
+        // too, while it holds that number.
+        let seeded: crate::fx::FxMap<CellIdx, CellIdx> = (self.x.seeds.iter())
+            .filter(|_| !self.x.exact_texts.is_empty())
+            .map(|&(s, from)| (slot_to_cell[s.index()], slot_to_cell[from.index()]))
+            .collect();
+        let mut starts: crate::fx::FxMap<CellIdx, Vec<CellIdx>> = Default::default();
+        for &(s, _) in &self.x.seeds {
+            let cell = slot_to_cell[s.index()];
+            let mut from = cell;
+            for _ in 0..32 {
+                match seeded.get(&from) {
+                    Some(&further) => from = further,
+                    None => break,
+                }
+            }
+            if from != cell {
+                starts.entry(from).or_default().push(cell);
+            }
+        }
         for &(slot, text) in &self.x.exact_texts {
             let cell = slot_to_cell[slot.index()];
             let BuiltSource::Given(v) = self.x.sources[slot.index()] else {
@@ -587,7 +599,13 @@ impl Emit<'_> {
             let changed = (cell.index().checked_sub(n_const))
                 .and_then(|k| essential_slots.get(k))
                 .is_some_and(|at| touched.contains(at));
-            if Some(cell) == dead_cell || changed || cells[cell.index()].to_bits() != v.to_bits() {
+            let holds = |c: CellIdx| cells[c.index()].to_bits() == v.to_bits();
+            let own = Some(cell) != dead_cell && !changed && holds(cell);
+            let at: Vec<_> = (starts.remove(&cell).into_iter().flatten())
+                .filter(|&c| holds(c))
+                .chain(own.then_some(cell))
+                .collect();
+            if at.is_empty() {
                 continue;
             }
             let dast = &self.x.compiled.dast.strings;
@@ -596,7 +614,7 @@ impl Emit<'_> {
                 Some(k) => &self.x.compiled.plans.extra_strings[k],
             };
             if let Some(h) = self.x.engine.exact_of_text(text) {
-                exact.insert(cell, crate::program::Exact::new(h));
+                exact.extend(at.into_iter().map(|c| (c, crate::program::Exact::new(h))));
             }
         }
         let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())
@@ -743,24 +761,19 @@ impl Emit<'_> {
         self.x.components.prop_cells = prop_cells;
         // The echoes planned in ports of no table, which the view reads
         // by component (ADR 0124).
-        let echoes = &self.x.compiled.plans.echoes;
-        if !echoes.is_empty() {
-            let nodes: crate::fx::HashSet<NodeId> = echoes.keys().map(|&(n, _)| n).collect();
+        let plans = self.x.compiled.plans;
+        if !plans.echoes.is_empty() || !plans.clone_echoes.is_empty() {
             let slots = self.x.slots();
             let mut echo_cells = crate::fx::HashMap::default();
             for c in CompIdx::below(n_comps) {
-                let node = self.x.components.dast_node[c.index()];
-                if !nodes.contains(&node) {
-                    continue;
-                }
                 let ty = self.x.components.component_type[c.index()];
                 // One boxed after it was planned has none of its ports.
                 if ty.plays(crate::components::Role::Refused) {
                     continue;
                 }
                 for (op, _) in crate::components::derived::echoes_of(ty) {
-                    if let Some(&port) = echoes.get(&(node, op)) {
-                        let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                    if let Some(port) = slots.echo_port(c, op) {
+                        let cell = slot_to_cell[slots.slot(c, port).index()];
                         echo_cells.insert((c, op), cell);
                     }
                 }
@@ -798,15 +811,15 @@ impl Emit<'_> {
             });
         // The style overrides written as a reference, which the document
         // reads by component (#3010).
-        let overrides = &self.x.compiled.plans.style_overrides;
-        if !overrides.is_empty() {
+        let plans = self.x.compiled.plans;
+        if !plans.style_overrides.is_empty() || !plans.clone_overrides.is_empty() {
             let slots = self.x.slots();
             let mut style_cells = crate::fx::HashMap::default();
             let mut scope_cells = std::collections::BTreeMap::new();
             for c in CompIdx::below(n_comps) {
                 let node = self.x.components.dast_node[c.index()];
-                for &(k, port) in overrides.get(&node).into_iter().flatten() {
-                    let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                for (k, s) in slots.overrides(c) {
+                    let cell = slot_to_cell[s.index()];
                     if crate::style::is_scope_setting(k) {
                         // One of several copies: they share the values.
                         scope_cells.entry((node, k)).or_insert(cell);

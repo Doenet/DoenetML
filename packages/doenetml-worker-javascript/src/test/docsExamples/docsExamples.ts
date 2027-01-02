@@ -23,6 +23,7 @@ import {
     docsExpectationProblems,
     type DocsExpectation,
 } from "../principles/specCases";
+import { CORE_FAULT } from "../principles/referenceChecks";
 import { loadSeed, roundTrip, runCase } from "../principles/runCase";
 import { type NamedFailure } from "../principles/namedFailures";
 import {
@@ -361,14 +362,23 @@ function messageOf(e: unknown) {
 }
 
 /** Throws if the errors `errors` the document reported are not as the
- * example is marked: some, if marked `expect-error`, and none if not. The
+ * example is marked: some, if marked `expect-error`, and none if not; or if
+ * one is the core's own fault (`CORE_FAULT`), however it is marked. The
  * group of a failure is the first error's (`errorGroup`). */
-function checkErrors(
+export function checkErrors(
     example: DocsExample,
     errors: DiagnosticRecord[],
     { atLoad = false } = {},
 ) {
     const name = exampleName(example);
+    const fault = errors.find((e) => e.code === CORE_FAULT);
+    if (fault) {
+        throw new DocsExampleFailure(
+            errorGroup(fault),
+            firstLine(`${fault.code}: ${fault.message ?? ""}`),
+            `The docs example at ${name} makes the core fail at line ${fault.position?.start?.line ?? "?"} of the example, which no marker expects: ${fault.message}`,
+        );
+    }
     if (example.meta.includes(EXPECT_ERROR_MARKER)) {
         // An error may come only once the properties are read.
         if (atLoad) return;

@@ -238,7 +238,7 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
             return evaluate_to_constant(&me::substitute(&plain, &dollar));
         }
     }
-    if let Some(snapped) = snapped(e, &HashMap::new(), false) {
+    if let Some(snapped) = snapped(e, false) {
         return evaluate_to_constant(&snapped);
     }
     if names_capital_e(e) {
@@ -383,18 +383,17 @@ fn is_one_argument(e: &Expr) -> bool {
 /// `e` with what a full simplify works out and the engine leaves
 /// ([`snapped`], [`super::matrices::multiplied`]); None where it has none.
 fn to_simplify(e: &Expr) -> Option<Expr> {
-    let snapped = snapped(e, &HashMap::new(), true);
+    let snapped = snapped(e, true);
     super::matrices::multiplied(snapped.as_ref().unwrap_or(e)).or(snapped)
 }
 
 /// `e` with what the engine leaves of a value worked out ([`snapped`]).
 pub(super) fn worked_out(e: &Expr) -> Option<Expr> {
-    snapped(e, &HashMap::new(), false)
+    snapped(e, false)
 }
 
-/// `e` with what the engine leaves, or works out otherwise, worked out, the
-/// symbols of `at` at their values (math.functions); None where there is
-/// nothing such:
+/// `e` with what the engine leaves, or works out otherwise, worked out
+/// (math.functions); None where there is nothing such:
 ///
 /// - each `floor` and `ceil` of a value within roundoff of a whole number
 ///   as that number (`floor(0.29*100)` is 29), as
@@ -403,13 +402,10 @@ pub(super) fn worked_out(e: &Expr) -> Option<Expr> {
 /// - each `count` with a tuple among its arguments, one each (#4837);
 /// - where `exact`, as for a full simplify, each function of exact numbers
 ///   whose value is exact ([`Snapped::of_exact`], #4835).
-fn snapped(e: &Expr, at: &HashMap<String, f64>, exact: bool) -> Option<Expr> {
-    fn of(f: &Expr, xs: &[Expr], at: &HashMap<String, f64>, exact: bool) -> Option<Expr> {
+fn snapped(e: &Expr, exact: bool) -> Option<Expr> {
+    fn of(f: &Expr, xs: &[Expr], exact: bool) -> Option<Expr> {
         let f = Snapped::named(f)?;
-        let value = |x: &Expr| match names_capital_e(x) && !at.contains_key("E") {
-            true => f64::NAN,
-            false => real(me::evaluate_fast_f64(x, at)),
-        };
+        let value = |x: &Expr| super::formula::value(x, None);
         match (f, xs) {
             (Snapped::Count, xs) if xs.iter().any(is_one_argument) => {
                 return Some(number(xs.len() as f64));
@@ -436,14 +432,14 @@ fn snapped(e: &Expr, at: &HashMap<String, f64>, exact: bool) -> Option<Expr> {
         }
         f.of_exact(xs, &xs.iter().map(value).collect::<Vec<_>>())
     }
-    fn snap(e: &mut Expr, at: &HashMap<String, f64>, exact: bool) -> bool {
+    fn snap(e: &mut Expr, exact: bool) -> bool {
         // Every one is walked, the inner ones first.
-        let go = |x: &mut Expr| snap(x, at, exact);
+        let go = |x: &mut Expr| snap(x, exact);
         let all = |xs: &mut Vec<Expr>| xs.iter_mut().fold(false, |any, x| go(x) | any);
         match e {
             Expr::Apply(f, xs) => {
                 let any = all(xs);
-                match of(f, xs, at, exact) {
+                match of(f, xs, exact) {
                     Some(worked) => {
                         *e = worked;
                         true
@@ -464,7 +460,7 @@ fn snapped(e: &Expr, at: &HashMap<String, f64>, exact: bool) -> Option<Expr> {
         return None;
     }
     let mut out = e.clone();
-    snap(&mut out, at, exact).then_some(out)
+    snap(&mut out, exact).then_some(out)
 }
 
 /// Makes each product and quotient in `e` that a factor 0 makes 0 that 0,
@@ -3377,7 +3373,7 @@ impl Engine {
             }
             return self.num(y);
         }
-        let b: HashMap<String, f64> = names.iter().cloned().zip(values.iter().copied()).collect();
+        let of: Vec<&str> = names.iter().map(String::as_str).collect();
         let e = self.exprs[h.index()].clone();
         let h = match super::applied::resolved(self, &e, names, values) {
             Some(e) => self.push(e),
@@ -3390,10 +3386,9 @@ impl Engine {
                 // Computed from a blank, a blank (VALUES-2.3).
                 Expr::Blank
             } else {
-                number(real(me::evaluate_fast_f64(
-                    snapped(e, &b, false).as_ref().unwrap_or(e),
-                    &b,
-                )))
+                let value = super::formula::compile(e, &of)
+                    .map(|f| f.eval(values, &mut Default::default()).val);
+                number(value.unwrap_or(f64::NAN))
             }
         };
         let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
@@ -4104,7 +4099,7 @@ impl Engine {
         let Some(e) = e.filter(|e| !super::applied::has(e) && !has_blank(e)) else {
             return f64::NAN;
         };
-        super::extrema::real_at(&e, &mut HashMap::new(), var, x)
+        super::formula::value(&e, Some((var, x)))
     }
 
     /// The value `v` of a function as math: the blank where it has none
@@ -4158,29 +4153,7 @@ impl Engine {
                 None => f64::NAN,
             };
         }
-        let e = &self.exprs[h.index()];
-        // A number cannot hold a blank: one computed from it is missing
-        // (VALUES-2.3, ADR 0046).
-        if has_blank(e) {
-            return crate::program::MISSING;
-        }
-        match var {
-            // The engine cancels `x/x` before it reads `x`.
-            Some(at) if has_zero_over_zero(e, at) => f64::NAN,
-            Some((name, x)) => {
-                let mut b = HashMap::with_capacity(1);
-                b.insert(name.to_string(), x);
-                if names_capital_e(e) && name != "E" {
-                    return f64::NAN;
-                }
-                let snapped = snapped(e, &b, false);
-                let e = snapped.as_ref().unwrap_or(e);
-                let mut v = [real(me::evaluate_fast_f64(e, &b))];
-                self.real_where_nan(h, name, &[x], &mut v);
-                or_f64(v[0], &self.exprs[h.index()], var)
-            }
-            None => or_f64(real(evaluate_to_constant(e)), e, None),
-        }
+        super::formula::value(&self.exprs[h.index()], var)
     }
 
     /// Evaluate at many values of one variable (a curve's samples).
@@ -4203,32 +4176,16 @@ impl Engine {
             }
             return;
         }
-        let ys = me::evaluate_many(&self.exprs[h.index()], var, xs);
-        out.copy_from_slice(&ys[..out.len()]);
-        self.real_where_nan(h, var, xs, out);
+        match super::formula::compile(&self.exprs[h.index()], &[var]) {
+            Ok(f) => f.eval_many(&[f64::NAN], 0, xs, out, &mut Default::default()),
+            Err(_) => out.fill(f64::NAN),
+        }
     }
 
-    /// Where `out` is NaN, `h` at `xs` in real arithmetic, as the current
-    /// core evaluates a function numerically: `1/x` at 0 is ∞ and `1/(-x)`
-    /// -∞, where the engine's complex arithmetic has no value (ADR 0095).
-    /// Only an expression the sampling tape compiles.
-    fn real_where_nan(&self, h: Handle, var: &str, xs: &[f64], out: &mut [f64]) {
-        if !out.iter().any(|v| v.is_nan()) {
-            return;
-        }
-        let Some(tape) = to_tree::<crate::index::CellIdx>(&self.exprs[h.index()])
-            .and_then(|tree| super::tape::Tape::compile(&tree, var))
-            .filter(|tape| tape.params.is_empty())
-        else {
-            return;
-        };
-        let mut ys = vec![f64::NAN; xs.len()];
-        tape.eval_many(&[], xs, &mut ys, &mut Vec::new());
-        for (o, y) in out.iter_mut().zip(ys) {
-            if o.is_nan() && y.is_infinite() {
-                *o = y;
-            }
-        }
+    /// `h` as a curve in `var`, compiled; none where its value is not that
+    /// of one formula of the cells it reads ([`super::formula::Curve`]).
+    pub(crate) fn curve(&self, h: Handle, var: &str) -> Option<super::formula::Curve> {
+        super::formula::Curve::compile(&self.exprs[h.index()], var)
     }
 
     /// Mathematical equality, by numeric sampling, over the lattice of
@@ -4899,7 +4856,7 @@ pub(crate) fn reserved_leaf_reason(word: &str) -> String {
 }
 
 /// The cell leaves of an expression, in first-seen order.
-fn cell_leaves(e: &Expr) -> Vec<(u32, bool)> {
+pub(super) fn cell_leaves(e: &Expr) -> Vec<(u32, bool)> {
     let mut out = Vec::new();
     for v in me::variables(e) {
         if let Some(leaf) = leaf_of(&v)
@@ -5141,25 +5098,6 @@ pub(crate) fn number(v: f64) -> Expr {
     } else {
         Expr::Num(Number::from_f64(v))
     }
-}
-
-/// The engine's value `v` of `e`, or, where it has none, `e` as `f64`
-/// arithmetic (`workarounds::evaluate_f64`): the engine has no value at an
-/// infinity or a pole.
-fn or_f64(v: f64, e: &Expr, var: Option<(&str, f64)>) -> f64 {
-    if v.is_nan() {
-        super::workarounds::evaluate_f64(e, var)
-    } else {
-        v
-    }
-}
-
-/// Whether a quotient in `e` is `0/0` at the value `at` gives its variable,
-/// which has no value (VALUES-2.3, #5288).
-fn has_zero_over_zero(e: &Expr, at: (&str, f64)) -> bool {
-    let zero = |e: &Expr| super::workarounds::evaluate_f64(e, Some(at)) == 0.0;
-    matches!(e, Expr::Div(a, b) if zero(b) && zero(a))
-        || e.children().into_iter().any(|e| has_zero_over_zero(e, at))
 }
 
 fn real(c: Option<num_complex::Complex64>) -> f64 {

@@ -38,6 +38,11 @@ pub(crate) const MAX_PLACED_VERTICES: usize = 100;
 /// outputs counted in a byte.
 pub const MAX_RIGID_VERTICES: usize = (MAX_WIDE_VEC_IN - 3) / 2;
 
+/// The most items a value list (a `<list>`) has of a collection whose count
+/// only the run knows (#5983): no operator reads them all, and each is a
+/// port or a few of the element's [`MAX_PORTS`].
+pub(crate) const MAX_LISTED_ITEMS: usize = 1000;
+
 /// The most entries of a tuple.
 pub const MAX_TUPLE: usize = 8;
 
@@ -143,6 +148,12 @@ pub(crate) const MAX_TEXT_TABLE: usize = 256 << 20;
 /// condition's rise or by what they wait on, which may press others.
 pub(crate) const MAX_FOLLOW_UPS: u32 = 64;
 
+/// The most presses one press of a `<triggerSet>` or of a call of one makes,
+/// those of the sets in it and of what is chained to them included: one that
+/// calls itself twice would double them at each of its `MAX_FOLLOW_UPS`
+/// levels.
+pub(crate) const MAX_PRESSES: u32 = 4096;
+
 /// The most levels of exponent `sym::workarounds::regroup_powers`
 /// rewrites, a signed exponent or a chain of powers each a level, before it
 /// leaves the rest to the engine: it recurses once a level. math-expressions
@@ -186,6 +197,7 @@ const _: () = {
     assert!(MAX_VEC_IN <= MAX_WIDE_VEC_IN && MAX_WIDE_VEC_IN <= byte);
     assert!(2 * MAX_RIGID_VERTICES + 3 <= byte, "a polygon's shape");
     assert!(3 * MAX_VERTICES <= MAX_PORTS, "a polygon's ports");
+    assert!(4 * MAX_LISTED_ITEMS <= MAX_PORTS, "a list's ports");
     // `Choose` reads one cell more than it chooses among.
     assert!(MAX_CHOICES < MAX_VEC_IN, "an answer's choices");
     assert!(MAX_CASES < MAX_VEC_IN, "a conditionalContent's cases");

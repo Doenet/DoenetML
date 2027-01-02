@@ -130,6 +130,11 @@ component! {
     planner: Plan(plan),
 }
 
+/// Whether the piece `given` names is as not written at times (VALUES-1.7).
+fn at_times(ctx: &PlanCtx<'_, '_>, given: Option<RefId>) -> bool {
+    given.is_some_and(|p| ctx.gives_nothing_at_times(p))
+}
+
 /// Whether it shows in angle brackets: its `displayWithAngleBrackets`,
 /// which may be bound, else that of the vector whose prop it extends
 /// (`extend="$v.displacement"`), else not (#3428).
@@ -522,7 +527,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             point(ctx, p, a)
         };
     let tail = piece("tail", attrs.tail, attr::tail)?;
-    let head = piece("head", attrs.head, attr::head)?;
+    let mut head = piece("head", attrs.head, attr::head)?;
+    // A displacement or a head a conditional gives, while it shows nothing:
+    // the vector's without it, (1, 0) from its tail (VALUES-1.7).
+    let (mut displacement, unit) = (displacement, [1.0, 0.0]);
+    match (&mut displacement, &mut head) {
+        (Some(o), None) if has_displacement && at_times(ctx, whole[0]) => {
+            for (o, v) in o.iter_mut().zip(unit) {
+                let given = Arg::Own(wiring.hidden_wire(o.clone()));
+                *o = Source::op(OpSpec::NanTo, vec![given, Arg::Const(v)]).into();
+            }
+        }
+        (None, Some(e)) if at_times(ctx, whole[2]) => {
+            for ((e, v), tail) in (e.iter_mut().zip(unit)).zip([at.tailX, at.tailY]) {
+                let given = Arg::Own(wiring.hidden_wire(e.clone()));
+                let end = Source::op(OpSpec::Add, vec![Arg::Own(tail), Arg::Const(v)]);
+                let end = Arg::Own(wiring.hidden(end));
+                *e = Source::op(OpSpec::NanTo, vec![given, end]).into();
+            }
+        }
+        _ => {}
+    }
     let len = |p: &Option<Vec<Wire>>| p.as_ref().map(Vec::len);
     // One of another dimension than what it goes with leaves the vector no
     // value: each coordinate is blank while the counts differ, with an info

@@ -265,7 +265,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5184"
-        reason: "a derivative's derivVariables, read whole, are one math, not a list"
+        reason: "derivVariables is a list in the document, but a reference asked about apart from it (showReference) reads it as one math"
         fails:
             - "after the load: $d3.derivVariables is"
 ```

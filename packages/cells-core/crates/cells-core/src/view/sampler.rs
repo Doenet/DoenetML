@@ -30,7 +30,7 @@ pub(crate) struct Sampler<'a> {
     /// expressions, and a view changes nothing of the document. Made only
     /// where it is evaluated.
     own: Option<Engine>,
-    stack: Vec<f64>,
+    scratch: math_expressions::eval_numeric::formula::Scratch,
 }
 
 impl<'a> Sampler<'a> {
@@ -71,7 +71,7 @@ impl<'a> Sampler<'a> {
             maths,
             ode,
             own: None,
-            stack: Vec::new(),
+            scratch: Default::default(),
         })
     }
 
@@ -87,10 +87,10 @@ impl<'a> Sampler<'a> {
         let mut out = vec![f64::NAN; places.len()];
         if let Of::Tape(tape) = self.of {
             self.doc.program.tapes[tape.index()].eval_many(
-                &self.vals[2..],
+                &self.vals[1..],
                 places,
                 &mut out,
-                &mut self.stack,
+                &mut self.scratch,
             );
             return out;
         }

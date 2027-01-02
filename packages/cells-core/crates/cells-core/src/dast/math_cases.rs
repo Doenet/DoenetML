@@ -184,7 +184,7 @@ impl Dast {
             && bodies.iter().all(|&b| elements(b).all(value))
     }
 
-    pub(super) fn is_conditional(&self, n: NodeId) -> bool {
+    pub(crate) fn is_conditional(&self, n: NodeId) -> bool {
         self.kind(n) == NodeKind::Element && self.str(n) == "conditionalContent"
     }
 
@@ -740,7 +740,7 @@ impl Copier<'_> {
         }
         let as_text = self.b.intern(AS_TEXT);
         for &m in &kept.texts {
-            self.b.lengthen_path(m, &[as_text]);
+            self.b.lengthen_path(m, as_text);
         }
         // While no case is shown, its text is empty, as what it shows is.
         let of = kept.choice;

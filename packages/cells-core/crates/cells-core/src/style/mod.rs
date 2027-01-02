@@ -108,7 +108,7 @@ pub(crate) struct StyleTables {
 }
 
 impl StyleTables {
-    /// The scope element `node` makes, when it is one.
+    /// The scope element `node` makes, when it is one that defines a style.
     pub(crate) fn scope(&self, node: NodeId) -> Option<&Scope> {
         self.scopes.get(&node).map(|s| &**s)
     }
@@ -183,7 +183,7 @@ pub(crate) fn settle(dast: &Dast, live: &LiveSettings, diags: &mut Sink) -> Styl
     let mut tables = StyleTables::default();
     let root = Arc::new(Scope::root());
     let names = names(dast);
-    let scope = scope_of(dast, live, &names, Dast::ROOT, &root, &mut tables, diags);
+    let (scope, _) = scope_of(dast, live, &names, Dast::ROOT, &root, &mut tables, diags);
     tables.scopes.insert(Dast::ROOT, scope.clone());
     visit(dast, live, &names, Dast::ROOT, &scope, &mut tables, diags);
     headings::settle(dast, &mut tables.headings, diags);
@@ -211,8 +211,12 @@ fn visit(
         }
         match element_type(d, c) {
             Some(t) if t.def().flags.style_scope => {
-                let scope = scope_of(d, live, names, c, inherited, tables, diags);
-                tables.scopes.insert(c, scope.clone());
+                let (scope, may) = scope_of(d, live, names, c, inherited, tables, diags);
+                // One that never defines a style has the table around it,
+                // where a copy of it sits too.
+                if may || !Arc::ptr_eq(&scope, inherited) {
+                    tables.scopes.insert(c, scope.clone());
+                }
                 visit(d, live, names, c, &scope, tables, diags);
             }
             _ => visit(d, live, names, c, inherited, tables, diags),
@@ -381,7 +385,8 @@ fn given_by_copy(d: &Dast, def: NodeId, name: &str, copies: &[NodeId]) -> Option
 
 /// The table of scope element `n`: its own `<styleDefinition>`s and
 /// `<stylePalette>`s (as its children, or a `<setup>`'s), in document
-/// order, over its parent scope's.
+/// order, over its parent scope's; and whether it may come to have one a
+/// repeat or a case puts there.
 fn scope_of(
     d: &Dast,
     live: &LiveSettings,
@@ -390,7 +395,8 @@ fn scope_of(
     parent: &Arc<Scope>,
     tables: &mut StyleTables,
     diags: &mut Sink,
-) -> Arc<Scope> {
+) -> (Arc<Scope>, bool) {
+    let mut may = false;
     let mut definitions = Vec::new();
     let mut palettes = Vec::new();
     let mut take = |c: NodeId, placed: bool, copies: &[NodeId]| {
@@ -403,6 +409,7 @@ fn scope_of(
         // One a repeat, a case or an option puts here is the scope's while
         // it is there, which the running document says.
         if placed {
+            may = true;
             tables.placed.insert(c);
             if !live.contains_key(&(c, PLACED)) {
                 match flags.style_palette {
@@ -480,7 +487,7 @@ fn scope_of(
         walk(d, names, k, 0, false, &mut Vec::new(), &mut take);
     }
     if definitions.is_empty() && palettes.is_empty() {
-        return parent.clone();
+        return (parent.clone(), may);
     }
     // The last palette wins; each before it is reported.
     let mut local = None;
@@ -541,7 +548,7 @@ fn scope_of(
             }
         }
     }
-    Arc::new(Scope { styles, palette })
+    (Arc::new(Scope { styles, palette }), may)
 }
 
 /// The place in [`palettes::PALETTES`] of the palette `<stylePalette>` `p`

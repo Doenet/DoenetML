@@ -161,6 +161,9 @@ pub(crate) fn text_written(
     wiring: &mut ElemWiring,
     nodes: &[crate::dast::NodeId],
 ) -> crate::error::Result<Source> {
+    if let Some(number) = crate::components::values::text::number_computed(ctx, wiring, nodes)? {
+        return Ok(number);
+    }
     let children = ValueChildren {
         references: 1,
         nodes: nodes.into(),

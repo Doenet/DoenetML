@@ -299,18 +299,46 @@ export class CellsTable {
         return false;
     }
 
+    /** The children of `c`, in order, as they are shown, which is how the
+     * core's view walks them (`Document::children`) and so numbers the
+     * elements (`CellsBridge._assignIds`): what an option or a case holds
+     * as written, not the value the normalizer writes of it beside. */
     children(c: number): Child[] {
         const { childStart, childCount, childList } = this.cols;
+        const start = childStart[c];
         const out: Child[] = [];
-        for (let i = 0; i < childCount[c]; i++) {
-            const e = childList[childStart[c] + i];
+        const add = (e: number) =>
             out.push(
                 e & TEXT_BIT
                     ? { text: this.string(e & ~TEXT_BIT) }
                     : { component: e },
             );
+        for (let i = 0; i < childCount[c]; i++) {
+            const e = childList[start + i];
+            const parts = this._partsHeld(e);
+            if (parts === null) {
+                add(e);
+                continue;
+            }
+            for (let j = 0; j < childCount[parts]; j++) {
+                add(childList[childStart[parts] + j]);
+            }
+            // The value written of them comes right after.
+            i++;
         }
         return out;
+    }
+
+    /** The `<_parts>` in child entry `e`, a setup: what an option or a case
+     * holds as written. Null for any other entry. */
+    _partsHeld(e: number): number | null {
+        if (e & TEXT_BIT || this.componentType(e) !== "setup") return null;
+        const { childStart, childCount, childList } = this.cols;
+        if (childCount[e] === 0) return null;
+        const first = childList[childStart[e]];
+        return !(first & TEXT_BIT) && this.componentType(first) === "_parts"
+            ? first
+            : null;
     }
 
     /** A presentational attribute of `c`: its own, else its referent's,

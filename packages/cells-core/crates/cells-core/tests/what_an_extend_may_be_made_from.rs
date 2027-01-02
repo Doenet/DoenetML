@@ -153,7 +153,7 @@ fn a_list_from_several_components_is_one_item() {
     assert_eq!(text(&doc, "p"), "1a|1|2a|2a");
     assert_eq!(text(&doc, "q"), "1t|1|1t|1");
     type_into(&mut doc, "i", "5");
-    assert_eq!(text(&doc, "q"), "5t|1|1t|5");
+    assert_eq!(text(&doc, "q"), "5t|1|5t|5");
 }
 
 /// A repeat made from a property of what a pick holds is the error of a

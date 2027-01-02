@@ -4,6 +4,7 @@
 use super::typed_sequence::{SeqKind, TypedParams, letter_run_of_any, letters_to_number};
 use crate::compile::api::*;
 use crate::components::define::*;
+use crate::components::operators::sort::{live_operands_of, none_past_cap};
 use crate::components::{ComponentDef, ComponentType, ItemDecl, prop};
 use crate::error::{Error, Result};
 use crate::program::{OpSpec, SymKind, VecOp};
@@ -90,6 +91,40 @@ pub(crate) fn excluded_number(text: &str) -> Result<f64> {
         })
 }
 
+/// The count of a list of values to leave out, and how many have room.
+type LiveExcludes = (LiveCount, usize);
+
+/// `exclude` with each collection or list input as its items, and the count
+/// of the one whose count a value gives, with how many of its items the
+/// slots have room for ([`ElemWiring::caps`]).
+fn live_excludes(
+    ctx: &mut PlanCtx<'_, '_>,
+    exclude: Vec<ListEntry>,
+) -> Result<(Vec<ListEntry>, Option<LiveExcludes>)> {
+    let (mut exclude, live, trailing, at) = live_operands_of(ctx, exclude, true);
+    let Some(&count) = live.first() else {
+        return Ok((exclude, None));
+    };
+    let fixed = at[0];
+    if !trailing || fixed >= MAX_EXCLUDE {
+        return Err(Error::Unsupported(
+            "a list whose length a value gives before other values of a sequence's `exclude`: write it last"
+                .into(),
+        ));
+    }
+    exclude.truncate(MAX_EXCLUDE);
+    Ok((exclude, Some((count, MAX_EXCLUDE - fixed))))
+}
+
+/// The excluded `values`, reading `count`, that of a list among them, if
+/// any: what the load checks is one read.
+fn kept_by_count(wiring: &mut ElemWiring, count: Option<Port>, values: Vec<Wire>) -> Vec<Wire> {
+    match count {
+        Some(count) => none_past_cap(wiring, count, values),
+        None => values,
+    }
+}
+
 /// Its exclude slots, in order.
 fn excludes() -> [Port; MAX_EXCLUDE] {
     let at = Props::PORTS;
@@ -112,6 +147,20 @@ fn excludes() -> [Port; MAX_EXCLUDE] {
 /// missing value, and its count (`VecOp::SequenceCount`).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
+    // One a conditional gives is its default while that shows nothing,
+    // where the others don't give it (VALUES-1.7, #5822).
+    let one = Arg::Const(1.0);
+    attrs.step = ctx.or_default(attrs.step, one);
+    match (&attrs.from, &attrs.to, &attrs.length) {
+        (None, Some(_), None) if attrs.step.is_none() => {
+            attrs.to = ctx.or_default(attrs.to, Arg::Const(10.0));
+        }
+        (_, None, Some(_)) => attrs.length = ctx.or_default(attrs.length, Arg::Const(10.0)),
+        _ => {}
+    }
+    if attrs.to.is_none() || attrs.length.is_none() {
+        attrs.from = ctx.or_default(attrs.from, one);
+    }
     let kind = SeqKind::of(attrs.r#type.as_deref());
     if kind == SeqKind::Math {
         return plan_maths(ctx, attrs);
@@ -186,8 +235,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // Each reference to a static sequence among the excludes is its
     // entries (ADR 0041, decision 9).
-    let entries = ctx.list_entries(attrs.exclude, f64::INFINITY)?;
-    let exclude = entries
+    // So is one to a collection or a list input its items.
+    let exclude = ctx.list_entries(attrs.exclude, f64::INFINITY)?;
+    let (exclude, live) = live_excludes(ctx, exclude)?;
+    let counted_by = live.map(|(count, room)| {
+        let count = count.port(&mut wiring);
+        wiring.caps(count, room, room);
+        count
+    });
+    let exclude = exclude
         .into_iter()
         .map(|entry| {
             Ok(match entry {
@@ -278,7 +334,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let length = Wire::own(counted[2]);
     // Each read as a number: a math cell's expression evaluated (a math
     // list's entry), a number as it is.
-    let mut exclude = exclude.into_iter().map(|source| {
+    let exclude = exclude.into_iter().map(|source| {
         let reference = matches!(source, Source::Flow(Flow::Alias(_)));
         let held = wiring.hidden(source);
         if letters && reference {
@@ -286,6 +342,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         Wire::from(Source::value_of(held, held))
     });
+    let exclude = exclude.collect();
+    let mut exclude = kept_by_count(&mut wiring, counted_by, exclude).into_iter();
     let [
         exclude1,
         exclude2,
@@ -541,8 +599,9 @@ fn plan_maths(ctx: &mut PlanCtx<'_, '_>, mut attrs: Attrs) -> Result<ElemWiring>
     }
     // Its excludes as math, each term equal to one left out (#3799): math
     // text written, or a value read.
-    let exclude: Vec<Source> = ctx
-        .list_entries(std::mem::take(&mut attrs.exclude), f64::INFINITY)?
+    let exclude = ctx.list_entries(std::mem::take(&mut attrs.exclude), f64::INFINITY)?;
+    let (exclude, live) = live_excludes(ctx, exclude)?;
+    let exclude: Vec<Source> = exclude
         .into_iter()
         .map(|entry| match entry {
             ListEntry::Text(_, text) => match ctx.entry_math(&ListEntry::Text(0, text)) {
@@ -577,6 +636,11 @@ fn plan_maths(ctx: &mut PlanCtx<'_, '_>, mut attrs: Attrs) -> Result<ElemWiring>
         )));
     }
     let mut wiring = ElemWiring::of(ctx.component_type());
+    let counted_by = live.map(|(count, room)| {
+        let count = count.port(&mut wiring);
+        wiring.caps(count, room, room);
+        count
+    });
     let math =
         |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &'static str| -> Result<Wire> {
             if let Some(nodes) = ctx.written_attr_nodes(name) {
@@ -616,7 +680,8 @@ fn plan_maths(ctx: &mut PlanCtx<'_, '_>, mut attrs: Attrs) -> Result<ElemWiring>
             args,
         )
     };
-    let mut exclude = exclude.into_iter().map(Wire::from);
+    let exclude = exclude.into_iter().map(Wire::from).collect();
+    let mut exclude = kept_by_count(&mut wiring, counted_by, exclude).into_iter();
     let [
         exclude1,
         exclude2,

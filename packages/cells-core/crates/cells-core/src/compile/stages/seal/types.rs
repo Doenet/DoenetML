@@ -194,8 +194,12 @@ impl Seal<'_> {
                         }
                         let now = match &self.view(t).plan(e).props[pi] {
                             Source::Leaf(Leaf::Const(_)) => true,
-                            Source::Flow(Flow::Alias(Arg::Ref(..) | Arg::Elem(..)))
-                            | Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(_))) => {
+                            Source::Flow(Flow::Alias(
+                                Arg::Ref(..) | Arg::Elem(..) | Arg::Own(_),
+                            ))
+                            | Source::Leaf(Leaf::Scope(
+                                ScopeConst::SeedOf(_) | ScopeConst::SeedOr(..),
+                            )) => {
                                 let r = &reads[t.index()][slot];
                                 // One that lands on no typed port (an item of
                                 // an empty list, a whole pick) reads none.
@@ -220,26 +224,14 @@ impl Seal<'_> {
                     }
                 }
             }
-            // A port that only aliases, through a loop of references with
-            // no value anywhere on it (`<text name="t">$t</text>`), holds
-            // no value of a type: the cycle is refused after sealing
-            // (`doenet-e0005`). The ports whose every read is such a port,
-            // as a greatest fixpoint over the aliases.
+            // A port that takes its type round a loop of references with
+            // no value anywhere on it (`<text name="t">$t</text>`,
+            // `<latex name="l">$l</latex>`), holds no value of a type: the
+            // cycle is refused after sealing (`doenet-e0005`). The ports
+            // that read such a loop for their type, as a greatest fixpoint.
             let mut seedless: Vec<Vec<bool>> = owner
                 .iter()
-                .enumerate()
-                .map(|(t, by_slot)| {
-                    by_slot
-                        .iter()
-                        .map(|&(e, pi)| {
-                            e != ElemId::NONE
-                                && matches!(
-                                    self.view(TemplateId::new(t as u32)).plan(e).props[pi],
-                                    Source::Flow(Flow::Alias(Arg::Ref(..)))
-                                )
-                        })
-                        .collect()
-                })
+                .map(|by_slot| by_slot.iter().map(|&(e, _)| e != ElemId::NONE).collect())
                 .collect();
             let mut changed = true;
             while changed {
@@ -250,9 +242,7 @@ impl Seal<'_> {
                             continue;
                         }
                         let r = &reads[t.index()][slot];
-                        if r.is_empty()
-                            || r.iter().any(|&(rt, rs)| !seedless[rt.index()][rs.index()])
-                        {
+                        if r.iter().all(|&(rt, rs)| !seedless[rt.index()][rs.index()]) {
                             seedless[t.index()][slot] = false;
                             changed = true;
                         }
@@ -491,15 +481,20 @@ impl<'s, 'a> Types<'s, 'a> {
     /// pass has no other way to refuse a document (ADR 0105 §4).
     fn fail(&self, t: TemplateId, e: ElemId, check: LegacyCheck) -> Failure {
         let error = check.into_error();
-        let node = if e == ElemId::NONE {
-            NodeId::NONE
-        } else {
-            self.row(t, e).node
-        };
-        Failure {
-            error,
-            node: (node != NodeId::NONE).then_some(node),
+        // One made for what is written around it (a response of an answer)
+        // fails there: a failure at no element is the whole document's.
+        let mut at = e;
+        while at != ElemId::NONE {
+            let row = self.row(t, at);
+            if row.node != NodeId::NONE {
+                return Failure {
+                    error,
+                    node: Some(row.node),
+                };
+            }
+            at = row.name_scope;
         }
+        Failure { error, node: None }
     }
 
     /// What `src`, port `pi` of element `e` of template `t`, holds; with
@@ -527,7 +522,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     PortType::Text
                 }
                 Leaf::Given(_, _) | Leaf::Const(_) => PortType::Num,
-                Leaf::GivenText(_) => PortType::Text,
+                Leaf::GivenText(_) | Leaf::ConstText(_) => PortType::Text,
                 Leaf::GivenMath(_) => PortType::Math,
                 Leaf::Scope(ScopeConst::IterIndex | ScopeConst::Draw) => PortType::Num,
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
@@ -538,7 +533,9 @@ impl<'s, 'a> Types<'s, 'a> {
                     PortType::Math
                 }
                 // Of the type of the port it seeds from (ADR 0056).
-                Leaf::Scope(ScopeConst::SeedOf(arg)) => self.arg_type(t, e, pi, *arg, check)?,
+                Leaf::Scope(ScopeConst::SeedOf(arg) | ScopeConst::SeedOr(arg, _)) => {
+                    self.arg_type(t, e, pi, *arg, check)?
+                }
             },
             Source::Flow(flow) => match flow {
                 // Credit, a number, a count; an operator's value, numeric
@@ -581,12 +578,13 @@ impl<'s, 'a> Types<'s, 'a> {
                         number
                     }
                 }
-                // What `by` says: the math when it is math.
-                Flow::HeldBy(by, _, _) => {
+                // What it stands for, a number as math among them: the math
+                // when `by` is math.
+                Flow::HeldBy(by, _, numeric) => {
                     if self.port(t, e, by.index()) == PortType::Math {
                         PortType::Math
                     } else {
-                        PortType::Num
+                        self.port(t, e, numeric.index())
                     }
                 }
                 // Lowered to operators, or NaN: a number either way.
@@ -1334,6 +1332,25 @@ impl<'s, 'a> Types<'s, 'a> {
             mixed: false,
         };
         let cands: Vec<(TemplateId, ElemId)> = match at {
+            // A conditional read as a value is each component its cases
+            // show, as the template graph has it (CHOICES-1.8).
+            Walk::Elems(cands)
+                if plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && (cands.iter()).any(|&(ct, ce)| {
+                        self.row(ct, ce).component_type.default_sel().is_none()
+                    }) =>
+            {
+                cands
+                    .into_iter()
+                    .flat_map(
+                        |(ct, ce)| match self.row(ct, ce).component_type.default_sel() {
+                            None => self.seal.shown_members(ct, ce),
+                            Some(_) => vec![(ct, ce)],
+                        },
+                    )
+                    .collect()
+            }
             Walk::Elems(cands) => cands,
             Walk::Scope(templates) => {
                 let singles = self.single_components(&templates);
@@ -1498,6 +1515,7 @@ impl<'s, 'a> Types<'s, 'a> {
                 PropSel::Parts { .. } => {
                     Some(ty.parts_used(sel, Some(&self.seal.view(ct).plan(ce).props)))
                 }
+                PropSel::TableList => Some(2 * ty.table_point_positions().len()),
                 _ => sel_len(sel, width, shape, n_points),
             };
             let Some(len) = sel_len(sel, shape.width(), shape, n_points) else {
@@ -1611,7 +1629,11 @@ impl<'s, 'a> Types<'s, 'a> {
                         }
                     }
                 }
-                PropSel::TableList => {}
+                PropSel::TableList => {
+                    for (k, &i) in ty.table_point_positions().iter().flatten().enumerate() {
+                        cells.types[k] = cells.types[k].join(self.port(ct, ce, i as usize));
+                    }
+                }
             }
         }
         Ok(cells)
@@ -1671,23 +1693,29 @@ impl<'s, 'a> Types<'s, 'a> {
             let children = self.seal.view(bt).children.clone();
             out.extend(self.single_component_of(bt, &children));
         }
-        // A group of one beside a component of its type stands for the one
-        // it holds (CHOICES-1.5, #3668), as the template graph has it.
+        // A group of one stands for the one it holds (CHOICES-1.5, #3668),
+        // beside a component of its type or where every option holds such
+        // a group (#5513), as the template graph has it.
         let one_type = |s: &Self, out: &[(TemplateId, ElemId)]| {
             let mut types = out.iter().map(|&(t, e)| s.row(t, e).component_type);
             let first = types.next();
             types.all(|ty| Some(ty) == first)
         };
-        if !one_type(self, &out) {
-            for m in &mut out {
-                while self.row(m.0, m.1).component_type.stands_for_its_one() {
-                    let children = self.row(m.0, m.1).children.clone();
-                    let Some(held) = self.single_component_of(m.0, &children) else {
-                        break;
-                    };
-                    *m = held;
-                }
+        if !(out.iter()).any(|&(t, e)| self.row(t, e).component_type.stands_for_its_one()) {
+            return out;
+        }
+        let mut held = out.clone();
+        for m in &mut held {
+            while self.row(m.0, m.1).component_type.stands_for_its_one() {
+                let children = self.row(m.0, m.1).children.clone();
+                let Some(one) = self.single_component_of(m.0, &children) else {
+                    break;
+                };
+                *m = one;
             }
+        }
+        if !one_type(self, &out) || one_type(self, &held) {
+            return held;
         }
         out
     }
@@ -2085,6 +2113,9 @@ impl<'s, 'a> Types<'s, 'a> {
                     if row.component_type == component_type {
                         out.push((t, k));
                         *varies |= in_repeat;
+                        continue;
+                    }
+                    if row.component_type.owns_its_vertices() {
                         continue;
                     }
                     if row.component_type.gathered_by(component_type) {
@@ -2497,7 +2528,12 @@ impl Cells {
 /// (a named sequence's, its own: ADR 0091); one cell none.
 fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> {
     match sel {
-        PropSel::At(PropAt::Position(_) | PropAt::Coord(..)) | PropSel::TableList => None,
+        PropSel::At(PropAt::Position(_) | PropAt::Coord(..)) => None,
+        // A table's points whole (a segment's `endpoints`).
+        PropSel::TableList => Some(LeafShape::List {
+            width: 2,
+            bracket: Bracketed::None,
+        }),
         PropSel::At(PropAt::Item(_)) => {
             (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
         }
@@ -2545,7 +2581,7 @@ fn sel_len(sel: PropSel, width: usize, shape: ListShape, n_points: Option<usize>
         PropSel::At(PropAt::Sequence(s)) => shape.sequence_width(s) * n_points?,
         PropSel::Parts { len, .. } => len as usize,
         PropSel::Derived { .. } => 1,
-        // Not slots: the build refuses it by name.
+        // Its type's table says (`ref_cells`).
         PropSel::TableList => 0,
     })
 }

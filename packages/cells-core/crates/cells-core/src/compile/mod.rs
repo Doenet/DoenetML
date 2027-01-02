@@ -195,15 +195,16 @@ pub(crate) struct LiveNeeds {
     /// more than
     /// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS).
     pub(crate) items: crate::fx::HashMap<NodeId, u32>,
-    /// The elements the build could not make at their counts, each with why
-    /// ([`Error::TooLarge`]): errors, and the rest of the document built.
-    pub(crate) too_large: Vec<(NodeId, String)>,
+    /// The elements the build could not make, each with why, its count
+    /// ([`Error::TooLarge`]) or what the compile missed
+    /// ([`Error::Unchecked`]): errors, and the rest of the document built.
+    pub(crate) unbuilt: Vec<(NodeId, Error)>,
 }
 
 impl LiveNeeds {
-    /// Whether `node` is an error for its count.
-    pub(crate) fn is_too_large(&self, node: NodeId) -> bool {
-        self.too_large.iter().any(|(n, _)| *n == node)
+    /// Whether `node` is an error the build found.
+    pub(crate) fn is_unbuilt(&self, node: NodeId) -> bool {
+        self.unbuilt.iter().any(|(n, _)| *n == node)
     }
 }
 
@@ -411,7 +412,7 @@ fn write_as_compiled(dast: &mut Dast) {
     dast.write_grouped_labels();
     dast.write_choice_repeats();
     dast.write_answer_values();
-    dast.write_matrix_input_children();
+    dast.write_into_setups();
     dast.write_fraction_input_extends();
     dast.write_curve_functions();
     dast.write_point_lists();
@@ -914,7 +915,7 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             };
             if dast.str(of) != "conditionalContent"
                 || dast.copy_kind(of).is_some()
-                || !crate::components::attr_is_setting(dast.str(n), attr)
+                || !crate::components::attr_is_left_by_nothing(dast.str(n), attr)
                 || !may_show_none(of)
                 || list.iter().any(|d| {
                     d.node == Some(m)
@@ -1386,7 +1387,8 @@ impl<'a> GatheredWay<'a> {
 }
 
 /// A misplaced child with an error of its own (a reference that names
-/// nothing, in an `<hr>`) has that alone (DIAGNOSTICS-2.4).
+/// nothing, in an `<hr>`) has that alone (DIAGNOSTICS-2.4), and one both the
+/// lint and outlining find is told of once (#5991).
 fn misplaced_beside_no_error(list: &mut Vec<Diagnostic>) {
     const MISPLACED: &str = "doenet-w0107";
     if !list.iter().any(|d| d.code == MISPLACED) {
@@ -1397,6 +1399,8 @@ fn misplaced_beside_no_error(list: &mut Vec<Diagnostic>) {
         .map(|d| d.node)
         .collect();
     list.retain(|d| d.code != MISPLACED || d.kind == Kind::Error || !failed.contains(&d.node));
+    let mut told = crate::fx::HashSet::default();
+    list.retain(|d| d.code != MISPLACED || told.insert((d.node, d.message.clone())));
 }
 
 /// An error or a warning at a reference names it as written, so an author
@@ -1650,8 +1654,11 @@ pub(crate) fn signature_renamed(
     rename: &dyn Fn(&str) -> String,
 ) -> Result<crate::compile::compare::signature::Signature> {
     dast.check_references()?;
+    // As a load reads it: the document that is saved and graded.
+    let mut dast = dast.clone();
+    write_as_compiled(&mut dast);
     let (_, signature) = plan_and_check(
-        dast,
+        &dast,
         &mut Vec::new(),
         true,
         HostSettings::default(),
@@ -1947,12 +1954,9 @@ fn plan_and_check_counting(
     // The lists that get a live length: those of different lengths a name
     // in every branch of a choice stands for (ADR 0143).
     let mut live_lists: HashSet<NodeId> = HashSet::default();
-    for (node, why) in &host.live_needs.too_large {
+    for (node, why) in &host.live_needs.unbuilt {
         if boxed.insert(*node) {
-            errors.push(Diagnostic::error(
-                Some(*node),
-                &Error::TooLarge(why.clone()),
-            ));
+            errors.push(Diagnostic::error(Some(*node), why));
         }
     }
     // Box what each of `failures` names, or fail with the first that
@@ -2022,6 +2026,24 @@ fn plan_and_check_counting(
                 && naming_nothing.insert(n)
             {
                 continue;
+            }
+            // A reference in error again, boxed already or what holds it, is
+            // where no box stands for it (an expression, a case's
+            // condition): it names nothing from now on, its error given
+            // (DIAGNOSTICS-2.7).
+            if let Some(n) = f.node
+                && boxed.contains(&n)
+            {
+                let mark = match &f.error {
+                    Error::NameMissingInBranch { mark, .. }
+                    | Error::NameTypeChangesWithBranch { mark, .. }
+                    | Error::IndexIntoBranches { mark, .. }
+                    | Error::AtNode { mark, .. } => *mark,
+                    _ => n,
+                };
+                if dast.kind(mark) == NodeKind::Macro && naming_nothing.insert(mark) {
+                    continue;
+                }
             }
             let node = f.node.filter(|n| boxed.insert(*n));
             // A cycle is marked at each reference written on it and
@@ -2389,6 +2411,9 @@ impl Compiler {
                 }
             }
         }
+        let live = |t: TemplateId, e: ElemId| !tables[t.index()].is_box(e);
+        planned.clone_overrides.retain(|&(t, e), _| live(t, e));
+        planned.clone_echoes.retain(|&(t, e, _), _| live(t, e));
         boxes.enter(Stage::Seal);
         let (sealed, choice_seals, keys, leaf_shapes) =
             stages::seal::seal(dast, &settled, &ar, &tables, &planned.given)?;
@@ -2450,9 +2475,11 @@ impl Compiler {
             uncounted: uncounted.nodes,
             live_needs,
             echoes: std::mem::take(&mut planned.echoes),
+            clone_echoes: std::mem::take(&mut planned.clone_echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             value_defaults: std::mem::take(&mut planned.value_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
+            clone_overrides: std::mem::take(&mut planned.clone_overrides),
             given_settings: given_settings.into(),
             container_settings: Arc::new(std::mem::take(&mut planned.container_settings)),
             templates: (templates.into_iter().zip(tables).zip(sealed))

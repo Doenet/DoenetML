@@ -369,13 +369,6 @@ name: a choice input that isn't inline isn't drawn in an m, with a warning at it
 principle: DIAGNOSTICS-2.1
 doenetML: <m>x = <choiceInput preselectChoice="1"><choice>a</choice><choice>b</choice></choiceInput> + y</m>
 expect: { shows: "x = + y", diagnostics: [{ level: warning, marks: '<choiceInput preselectChoice="1"><choice>a</choice><choice>b</choice></choiceInput>', quotes: [inline] }] }
-expectedFailures:
-    cells:
-        ref: "#5995"
-        reason: "the choice is in the LaTeX, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<choiceInput preselectChoice=\"1\"><choice>a</choice><choice>b</choice></choiceInput>"'
 ```
 
 ## As a value

@@ -2257,13 +2257,6 @@ doenetML: |
     <setup><derivative name="d" symbolic="false">x^2/3</derivative><clampFunction name="c" symbolic="false"><function>x/3</function></clampFunction><wrapFunctionPeriodic name="w" symbolic="false"><function>x/3</function></wrapFunctionPeriodic></setup>
     <p name="p">$$d(1)|$$c(1)|$$w(1)</p>
 expect: { showsOf: [{ name: p, shows: "0.667|0.333|0.333" }] }
-expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "symbolic is refused on a clamped and a wrapped function"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "symbolic=\"false\""'
 ```
 
 ```yaml case
@@ -2302,11 +2295,6 @@ expect:
         - { level: error, marks: 'maxima="(0,1)"' }
         - { level: error, marks: 'extrema="(0,1)"' }
 expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "nothing is said of it on a derivative"
-        fails:
-            - 'after the load: no error at "through=\"(0,0) (1,2)\""'
     js:
         ref: "#6002"
         reason: "nothing is said of it, but on a piecewise function"

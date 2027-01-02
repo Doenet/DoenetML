@@ -191,6 +191,29 @@ export const Graph: BasicComponent<GraphData> = (props) => (
     />
 );
 
+/**
+ * A finger that starts on an empty place of a board that isn't panned scrolls
+ * the page, as it would beside the board: on a phone a graph is as wide as
+ * the page, and two in a row would hold it. One that starts on an object
+ * JSXGraph drags, which it takes from a distance, drags only that object.
+ * Returns what ends it.
+ */
+function scrollPageFromEmptyBoard(board: JSG.Board, element: HTMLElement) {
+    // JSXGraph sets the element's own style at each touch (graph.css).
+    element.classList.add("scrolls-page");
+    // After JSXGraph's `pointerdown`, which has chosen what to drag.
+    const keepDrag = (event: TouchEvent) => {
+        if (board.mode !== board.BOARD_MODE_NONE && event.cancelable) {
+            event.preventDefault();
+        }
+    };
+    element.addEventListener("touchstart", keepDrag, { passive: false });
+    return () => {
+        element.classList.remove("scrolls-page");
+        element.removeEventListener("touchstart", keepDrag);
+    };
+}
+
 const GraphWithBoard: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // The board is the element named as the graph, as `DoenetViewer`'s is,
     // so JSXGraph names its parts after it (`<id>_navigationbar`).
@@ -428,6 +451,9 @@ const GraphWithBoard: BasicComponent<GraphData> = ({ node, htmlId }) => {
         const attr = (board as any).attr;
         if (attr?.pan) attr.pan.enabled = !fixAxes;
         if (attr?.zoom) attr.zoom.wheel = !fixAxes;
+        if (fixAxes && boardRef.current) {
+            return scrollPageFromEmptyBoard(board, boardRef.current);
+        }
     }, [board, fixAxes]);
 
     const elementChildrenIds = React.useMemo(

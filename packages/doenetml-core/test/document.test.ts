@@ -1837,6 +1837,26 @@ describe("verbs and credit", () => {
         doc.dispose();
     });
 
+    it("gives an answer in a case its path while the case shows", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<booleanInput name="b"/><conditionalContent name="c"><case condition="$b"><answer name="a">4</answer></case><else><answer name="e">5</answer></else></conditionalContent>`,
+        });
+        const paths = () => doc.getAnswers().map((x) => x.path);
+        const b = doc.resolvePath("b");
+        if (b.status !== "resolved") throw Error("no b");
+        const set = (value: boolean) =>
+            doc.request([
+                { component: b.component.component, property: "value", value },
+            ]);
+        expect(paths()).toEqual([undefined, "c.e"]);
+        expect(set(true).ok).toBe(true);
+        expect(paths()).toEqual(["c.a", undefined]);
+        set(false);
+        expect(paths()).toEqual([undefined, "c.e"]);
+        doc.dispose();
+    });
+
     it("gives each answer its path and position, and refuses a name several components bear", () => {
         const doc = core.createDocument();
         doc.load({

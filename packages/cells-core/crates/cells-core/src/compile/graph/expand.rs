@@ -1455,6 +1455,7 @@ impl<'c> Stamp<'c> {
             copies,
             places,
             follows,
+            counts,
         };
         self.collected.insert((t, e), gathered);
     }
@@ -1518,6 +1519,15 @@ impl<'c> Stamp<'c> {
         let ty = self.component_type(k);
         if ty.coords_positions().is_some() {
             return None;
+        }
+        // A copy that waits for the collects (`<math extend="$c[1]"/>`) has
+        // no ports to read yet: placed now, what it names gathered first.
+        if let Comp::Elem(t, e) = k
+            && self.g.n_ports[t.index()][e.index()] == 0
+        {
+            let done = std::mem::replace(&mut self.collects_done, true);
+            self.place_list_copy(t, e, &mut Vec::new());
+            self.collects_done = done;
         }
         let (held, none) = (self.value_node(k), self.missing());
         let inputs = match self.value_type(held) {
@@ -1941,7 +1951,13 @@ impl<'c> Stamp<'c> {
                 let key = (target, flags.iter().map(|f| f.0).collect());
                 let def = match copies.get(&key) {
                     // The cell another element held alike copies it to.
-                    Some(&first) => Def::Alias(first),
+                    // The indexes it reads it through stay its own.
+                    Some(&first) => {
+                        if let Some(&k) = self.g.read_needs.get(&(s, target)) {
+                            self.g.read_needs.insert((s, first), k);
+                        }
+                        Def::Alias(first)
+                    }
                     None => {
                         copies.insert(key, s);
                         copy(target)

@@ -167,7 +167,7 @@ fn chart_drawing(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         let last = labels
             .iter()
             .rev()
-            .find(|&&k| r.doc.written_tag(k) == Some(tag));
+            .find(|&&k| r.doc.source_tag(k) == Some(tag));
         if let Some(&k) = last
             && !super::read::hidden_by_hide(r, k)
         {
@@ -947,7 +947,7 @@ fn shown_now(r: &mut Reader<'_>, c: CompIdx) -> bool {
 /// that names nothing or what isn't shown, which it leads to again once it
 /// is (ref.link, #5973).
 fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let to = r.doc.attr_text(c, "to");
+    let to = r.doc.input_attr(c, "to");
     // A link to another activity, `doenet:<id>` and what follows it (a
     // query or a fragment), as the current core sends it: the host turns
     // it into an address (its `doenetViewerUrl`), so no `url` is sent.
@@ -1437,7 +1437,16 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                     props([
                         ("open", r.bool(c, "open").into()),
                         ("canBeClosed", true.into()),
-                        ("sectionName", r.word("givenAnswer", "Answer").into()),
+                        (
+                            "sectionName",
+                            super::elements::disclosed_as(
+                                r,
+                                c,
+                                "section-name.given-answer",
+                                "Answer",
+                            )
+                            .into(),
+                        ),
                         ("hide", false.into()),
                     ])
                 }),
@@ -1450,8 +1459,12 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                     while let Some(g) = up.filter(|&g| is_tag(doc, g, "_postponeRenderContainer")) {
                         up = doc.parent(g);
                     }
-                    (is_tag(doc, k, "label") || is_tag(doc, k, "shortDescription"))
-                        && up.is_some_and(|g| in_pretzel(doc, g))
+                    let in_pretzel = up.is_some_and(|g| in_pretzel(doc, g));
+                    if is_tag(doc, k, "title") {
+                        // Its heading, where it has one.
+                        return !in_pretzel;
+                    }
+                    in_pretzel && (is_tag(doc, k, "label") || is_tag(doc, k, "shortDescription"))
                 }),
                 ..Contract::PLAIN
             },

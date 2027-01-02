@@ -1907,7 +1907,17 @@ pub(crate) fn plan_curve(
             },
         ));
     }
-    let coords = coordinates(ctx, &mut wiring, &attrs, &variable)?;
+    let mut coords = coordinates(ctx, &mut wiring, &attrs, &variable)?;
+    if coords.is_empty() {
+        // Nothing drawn: the graph of a function with no value anywhere.
+        super::error_if_never_drawn(ctx, "through");
+        let blank = FunctionParts {
+            variable: variable.clone().into(),
+            domain: whole_line(),
+            plain: false,
+        };
+        coords.push((Source::constant(crate::program::MISSING), blank, None));
+    }
     if flip != Flipped::No && coords.len() != 1 {
         return Err(Error::Unsupported(
             "'flipFunction' on a <curve> that is not one function's graph".into(),

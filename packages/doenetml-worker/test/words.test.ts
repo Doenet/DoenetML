@@ -195,8 +195,7 @@ describe("the words of the document's language", () => {
         const { root } = await load(source, localeData("es"));
         const solution = root.elements.find((e: any) => e?.name === "solution");
         const es = cellsWords(dast(source), localeData("es")).bridge;
-        expect(solution?.data.props?.sectionName).toBe(es.solution);
-        expect(es.solution).not.toBe("Solution");
+        expect(solution?.data.props?.sectionName).toBe("Solución");
         expect(labels(root)).toContain(es.proof);
     });
 

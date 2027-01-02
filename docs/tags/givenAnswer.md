@@ -84,16 +84,6 @@ expect:
 steps:
     - { do: open, name: s, expect: { shows: "x Why|Answer", renders: { s: { heading: Why, open: true } } } }
 expectedFailures:
-    cells:
-        ref: "#5995"
-        reason: "a title is drawn in the content, and there is none when it isn't written"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: renders s: heading'
-            - 'after the load: unexpected error doenet-e0106 at "$k.title"'
-            - 'after step 1 (open): shows'
-            - 'after step 1 (open): renders s: heading'
-            - 'after step 1 (open): unexpected error doenet-e0106 at "$k.title"'
     js:
         ref: "#5995"
         reason: "a title is drawn in the content"

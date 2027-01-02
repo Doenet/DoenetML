@@ -727,7 +727,7 @@ impl SourceReader<'_> {
             });
             let p = match words.or_else(|| self.stand_in_plan(ar, t, p)) {
                 Some(q)
-                    if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
+                    if !self.read_target(ar, t, q).is_some_and(|(qt, qe)| {
                         self.elem(qt, qe).component_type.plays(Role::When)
                     }) =>
                 {
@@ -950,9 +950,8 @@ impl SourceReader<'_> {
     }
 
     /// The group reference `p`, planned from `t`, names, when it is a
-    /// group of several, one element with text beside it included, written
-    /// with text and elements alone, whose content is read where it is read
-    /// (PLACEMENT-1.1).
+    /// group of several, one component or reference with text beside it
+    /// included, whose content is read where it is read (PLACEMENT-1.1).
     pub(in crate::compile) fn group_of_several(
         &self,
         ar: &Arenas,
@@ -963,7 +962,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (gt, ge) = self.static_target(ar, t, p)?;
+        let (gt, ge) = self.read_target(ar, t, p)?;
         let el = &self.outlined(gt).elems[ge.index()];
         // An extend of one holds its clones, read as the original's are.
         if !el.component_type.plays(Role::Group) {
@@ -974,9 +973,11 @@ impl SourceReader<'_> {
             match c {
                 // A setup is no component of it (LISTS-2.4).
                 c if self.uncounted(gt, c) => aside = true,
-                Child::Elem(_) => elems += 1,
+                // In a copy of one, a name may be known only where the
+                // original is (`$v` of a repeat).
+                Child::Macro(_) if el.extend.is_some() && !el.cloned => return None,
+                Child::Elem(_) | Child::Macro(_) => elems += 1,
                 Child::Text(s) => text |= !self.dast.strings.get(*s).trim().is_empty(),
-                Child::Macro(_) => return None,
             }
         }
         (elems >= 2 || (elems == 1 || aside) && text).then_some((gt, ge))
@@ -995,7 +996,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (gt, ge) = self.static_target(ar, t, p)?;
+        let (gt, ge) = self.read_target(ar, t, p)?;
         let el = &self.outlined(gt).elems[ge.index()];
         if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
             return None;
@@ -1045,11 +1046,10 @@ impl SourceReader<'_> {
     }
 
     /// What reference `p`, planned from `t`, names, when it is a group of
-    /// several written with text and elements alone, as math tokens: its
-    /// text tokenized, each element a cell read through the group, and the
-    /// plans of those cells in order (PLACEMENT-1.1). None for anything
-    /// else: a group of one stands in as its component, and one holding a
-    /// reference is not read so yet.
+    /// several, as math tokens: its text tokenized, each element and each
+    /// reference to one value a cell read through the group, and the plans
+    /// of those cells in order (PLACEMENT-1.1). None for anything else: a
+    /// group of one stands in as its component.
     fn group_content_tokens(
         &self,
         ar: &mut Arenas,
@@ -1059,7 +1059,6 @@ impl SourceReader<'_> {
         let (gt, ge) = self
             .group_of_several(ar, t, p)
             .or_else(|| self.group_of_text(ar, t, p))?;
-        let plan = ar.refs[p.index()].clone();
         let el = self.outlined(gt).elems[ge.index()].clone();
         let mut toks = Vec::new();
         let mut read = Vec::new();
@@ -1068,14 +1067,25 @@ impl SourceReader<'_> {
                 Child::Text(s) => {
                     crate::compile::ir::expr::tokenize(self.dast.strings.get(s), &mut toks).ok()?;
                 }
-                Child::Elem(x) => {
-                    let row = &self.outlined(gt).elems[x.index()];
-                    if row.component_type.plays(Role::Group) || !matches!(row.body, Body::Plain) {
-                        return None;
+                Child::Elem(_) | Child::Macro(_) => {
+                    if let Child::Elem(x) = *c {
+                        let row = &self.outlined(gt).elems[x.index()];
+                        if row.component_type.plays(Role::Group) || !matches!(row.body, Body::Plain)
+                        {
+                            return None;
+                        }
                     }
-                    let mut through = plan.clone();
-                    through.steps.push(Step::Elem(x));
-                    let mut q = ar.push_ref(through);
+                    let mut q = self.part_of_group(ar, p, (gt, ge), c)?;
+                    // A reference to one value, as what is written is.
+                    if matches!(c, Child::Macro(_)) {
+                        q = self.through_groups_of_one(ar, t, q).ok()?;
+                        let kind = self.ref_value_kind(ar, t, q)?;
+                        if matches!(kind, ValueKind::List | ValueKind::Point)
+                            || self.names_a_list_value(ar, t, q)
+                        {
+                            return None;
+                        }
+                    }
                     // A boolean in it is no number (VALUES-1.4, #2854).
                     if !ar.booleans_in_math
                         && self.ref_value_kind(ar, t, q) == Some(ValueKind::Boolean)
@@ -1089,7 +1099,6 @@ impl SourceReader<'_> {
                     read.push(q);
                     toks.push(Token::Cell(q));
                 }
-                Child::Macro(_) => return None,
             }
         }
         Some((toks, read))
@@ -1169,7 +1178,7 @@ impl SourceReader<'_> {
         let path = self.plan_ref(ar, t, scope, m)?;
         let named = format!("${}", d.macro_display(m));
         let not_plain = |what: &str| refuse(format!("of {named}, {what}"));
-        let (ft, fe) = match self.static_target(ar, t, path) {
+        let (ft, fe) = match self.read_target(ar, t, path) {
             Some(target) if ar.refs[path.index()].prop.is_none() => target,
             _ => return Err(not_plain("which names no <function> by name")),
         };
@@ -1747,7 +1756,7 @@ impl SourceReader<'_> {
             return true;
         }
         // One that doesn't say takes what it extends or copies (#4336).
-        let mut at = self.static_target(ar, t, p);
+        let mut at = self.read_target(ar, t, p);
         for _ in 0..8 {
             let Some((ct, e)) = at else { break };
             let el = &self.outlined(ct).elems[e.index()];
@@ -1761,7 +1770,7 @@ impl SourceReader<'_> {
             }
             at = (el.extend)
                 .filter(|q| ar.refs[q.index()].prop.is_none())
-                .and_then(|q| self.static_target(ar, ct, q));
+                .and_then(|q| self.read_target(ar, ct, q));
         }
         reader_latex
     }
@@ -2118,7 +2127,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<RefId> {
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         if !matches!(self.outlined(rt).elems[re.index()].body, Body::Choice(c) if self.choice(c).reactive)
         {
             return None;
@@ -2151,7 +2160,7 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         plan.prop.is_none()
             && plan.entries.is_empty()
-            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            && self.read_target(ar, t, p).is_some_and(|(rt, re)| {
                 matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re)
                     && matches!(self.outlined(rt).elems[re.index()].body,
                         Body::Choice(c) if self.choice(c).reactive)
@@ -2182,7 +2191,12 @@ impl SourceReader<'_> {
 
     /// Whether `p`, planned from `t`, names a conditional with no else, or
     /// something in one by its name.
-    fn shows_nothing_at_times(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+    pub(in crate::compile) fn shows_nothing_at_times(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
         let no_else = |cid: ChoiceId| {
             let def = self.choice(cid);
             def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
@@ -2191,7 +2205,7 @@ impl SourceReader<'_> {
         plan.steps
             .iter()
             .any(|s| matches!(s, Step::Iface(cid, _) if no_else(*cid)))
-            || self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            || self.read_target(ar, t, p).is_some_and(|(rt, re)| {
                 match self.outlined(rt).elems[re.index()].body {
                     Body::Choice(cid) => no_else(cid),
                     _ => false,
@@ -2220,7 +2234,7 @@ impl SourceReader<'_> {
         if self.settled.word_cases.is_empty() || !self.names_reactive_choice(ar, t, p) {
             return None;
         }
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         match self.outlined(rt).elems[re.index()].body {
             Body::Choice(cid) => self.settled.word_cases.contains(&cid).then_some(cid),
             _ => None,
@@ -2254,7 +2268,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
             return None;
         }
@@ -2357,7 +2371,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, re) = self.static_target(ar, t, p)?;
+        let (rt, re) = self.read_target(ar, t, p)?;
         let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body else {
             return None;
         };
@@ -2365,7 +2379,8 @@ impl SourceReader<'_> {
         // Of a math or a text in each case: the math made in each, which
         // reads the text as a math (#5017).
         if matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re)
-            && let Some(&id) = self.settled.case_maths.get(&cid)
+            && let Some(id) =
+                (self.settled.made_in_branches).id(cid, |of| matches!(of, MadeFor::Math))
         {
             let ty = ComponentType::from_tag("math")?;
             let mut q = plan.clone();
@@ -2460,7 +2475,7 @@ impl SourceReader<'_> {
         scope: ElemId,
         m: NodeId,
     ) -> Option<RefId> {
-        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_has_index(m) {
+        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_ends_in_index(m) {
             return None;
         }
         let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
@@ -2472,7 +2487,7 @@ impl SourceReader<'_> {
     fn names_a_repeat(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let plan = &ar.refs[p.index()];
         plan.entries.is_empty()
-            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            && self.read_target(ar, t, p).is_some_and(|(rt, re)| {
                 let el = &self.outlined(rt).elems[re.index()];
                 let ty = el.component_type;
                 // One value built as a repeat, a matrix input's matrix over
@@ -2513,15 +2528,15 @@ impl SourceReader<'_> {
         scope: ElemId,
         m: NodeId,
     ) -> Option<Vec<RefId>> {
-        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_has_index(m) {
+        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_ends_in_index(m) {
             return None;
         }
         let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
         self.picks_of(ar, t, p, cid)
     }
 
-    /// The picks of the select that reference `p` of template `t` names, one
-    /// written where `p` is planned ([`Self::select_picks`]).
+    /// The picks of the select that reference `p` of template `t` names
+    /// whole ([`Self::select_picks`]).
     pub(in crate::compile) fn picks_written(
         &self,
         ar: &mut Arenas,
@@ -2529,13 +2544,14 @@ impl SourceReader<'_> {
         p: RefId,
     ) -> Option<Vec<RefId>> {
         let plan = &ar.refs[p.index()];
-        let &[Step::Elem(x)] = &plan.steps[..] else {
-            return None;
-        };
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let Body::Choice(cid) = self.elem(self.template_up(t, plan.hops), x).body else {
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let (rt, _) = self.read_target(ar, t, p).filter(|&(_, e)| e == x)?;
+        let Body::Choice(cid) = self.elem(rt, x).body else {
             return None;
         };
         if self.choice(cid).reactive || self.options_hold_text(cid) {
@@ -2586,7 +2602,7 @@ impl SourceReader<'_> {
             let &Step::Elem(x) = plan.steps.last()? else {
                 return None;
             };
-            let at = (self.template_up(t, plan.hops), x);
+            let at = self.read_target(ar, t, p).filter(|at| at.1 == x)?;
             let r = *self.settled.pick_repeats.get(&at)?;
             let mut q = plan.clone();
             *q.steps.last_mut()? = Step::Elem(r);
@@ -2658,6 +2674,24 @@ impl SourceReader<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() {
                 break;
             }
+            // An iteration whole, by an index written, is the one component
+            // it holds.
+            if let Some(Step::Iter(_)) = plan.steps.last() {
+                if !plan
+                    .steps
+                    .iter()
+                    .all(crate::compile::read::refs::written_step)
+                {
+                    break;
+                }
+                let Some((_, x)) = self.target_in_iterations(ar, t, p) else {
+                    break;
+                };
+                let mut plan = ar.refs[p.index()].clone();
+                plan.steps.push(Step::Elem(x));
+                p = ar.push_ref(plan);
+                continue;
+            }
             let Some(&Step::Elem(mut x)) = plan.steps.last() else {
                 break;
             };
@@ -2681,26 +2715,60 @@ impl SourceReader<'_> {
             let Some(id) = self.lone_ref(rt, &el.children) else {
                 break;
             };
-            let node = self.outlined(rt).ref_children[id.index()].node;
-            p = match self.plan_ref(ar, rt, x, node) {
-                Ok(q) if !by_names => {
-                    let from = &ar.refs[p.index()];
-                    match read_from_the_end(from, &ar.refs[q.index()]) {
-                        Some(plan) => ar.push_ref(plan),
-                        None => break,
-                    }
-                }
-                Ok(q) if hops == 0 => q,
-                Ok(q) => {
-                    let mut plan = ar.refs[q.index()].clone();
-                    plan.hops += hops;
-                    ar.push_ref(plan)
-                }
+            p = match self.ref_in_group(ar, p, (rt, x), id) {
+                Ok(Some(q)) => q,
                 Err(error @ Error::NoResponse(_)) => return Err(error),
-                Err(_) => break,
+                Ok(None) | Err(_) => break,
             };
         }
         Ok(p)
+    }
+
+    /// Reference `id` written in group `x` of template `rt`, which `p`
+    /// names, as read from where `p` is. None where it can't be read from
+    /// there.
+    fn ref_in_group(
+        &self,
+        ar: &mut Arenas,
+        p: RefId,
+        (rt, x): (TemplateId, ElemId),
+        id: RefChildId,
+    ) -> Result<Option<RefId>> {
+        let node = self.outlined(rt).ref_children[id.index()].node;
+        let q = self.plan_ref(ar, rt, x, node)?;
+        let from = &ar.refs[p.index()];
+        let hops = from.hops;
+        if !from.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            let plan = read_from_the_end(from, &ar.refs[q.index()]);
+            return Ok(plan.map(|plan| ar.push_ref(plan)));
+        }
+        if hops == 0 {
+            return Ok(Some(q));
+        }
+        let mut plan = ar.refs[q.index()].clone();
+        plan.hops += hops;
+        Ok(Some(ar.push_ref(plan)))
+    }
+
+    /// Child `c` of the group of several that `p` names
+    /// ([`Self::group_of_several`]), a component or a reference, as read
+    /// from where `p` is.
+    pub(in crate::compile) fn part_of_group(
+        &self,
+        ar: &mut Arenas,
+        p: RefId,
+        at: (TemplateId, ElemId),
+        c: &Child,
+    ) -> Option<RefId> {
+        match *c {
+            Child::Elem(x) => {
+                let mut through = ar.refs[p.index()].clone();
+                through.steps.push(Step::Elem(x));
+                Some(ar.push_ref(through))
+            }
+            Child::Macro(id) => self.ref_in_group(ar, p, at, id).ok()?,
+            Child::Text(_) => None,
+        }
     }
 
     /// Reference `p` of template `t`, or, where it ends at the pick of a
@@ -2866,7 +2934,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        let Some((rt, re)) = self.static_target(ar, t, p) else {
+        let Some((rt, re)) = self.read_target(ar, t, p) else {
             return false;
         };
         let el = &self.outlined(rt).elems[re.index()];
@@ -2935,7 +3003,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.static_target(ar, t, p)?;
+        let (rt, x) = self.read_target(ar, t, p)?;
         let ty = self.outlined(rt).elems[x.index()].component_type;
         let sel @ PropSel::At(PropAt::List) = ty.default_sel()? else {
             return None;
@@ -2966,7 +3034,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        self.static_target(ar, t, p)
+        self.read_target(ar, t, p)
             .is_some_and(|(rt, x)| self.is_empty_list(rt, x, 0))
     }
 
@@ -2981,7 +3049,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        self.static_target(ar, t, p)
+        self.read_target(ar, t, p)
             .is_some_and(|(rt, x)| self.may_be_empty_list(ar, rt, x, 0))
     }
 
@@ -3592,7 +3660,7 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.static_target(ar, t, p)?;
+        let (rt, x) = self.read_target(ar, t, p)?;
         let ty = self.elem(rt, x).component_type;
         if ty.def().encloses.is_none() || ty.def().default_prop == Some("math") {
             return None;

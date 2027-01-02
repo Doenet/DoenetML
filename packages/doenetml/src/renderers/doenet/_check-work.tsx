@@ -18,6 +18,7 @@ import { useContentT, type Translator } from "../../i18n";
 import { DrawnDisabledContext } from "../../viewer/waiting-for-saved-work";
 import "@doenet/doenetml-editor/styles/renderers/utils/checkWork.css";
 import { useCoreAction } from "./_core-action";
+import { useHeldFocus } from "./_held-focus";
 
 /** What the cells bridge sends of a container's section-wide check work
  * (ADR 0097), when it has any. */
@@ -27,6 +28,9 @@ export type CheckWorkProps = {
     creditAchieved?: number;
     numSubmissions?: number;
     numAttemptsLeft?: number | null;
+    /** Whether a press would be refused: it is disabled, or around it, or
+     * the document is read-only. */
+    disabled?: boolean;
     submitLabel?: string;
     submitLabelNoCorrectness?: string;
     /** False when the host hides correctness; the bridge then sends no
@@ -203,10 +207,11 @@ export function CheckWorkButton({
     // is the document's word (`submitLabel`), and what it says afterwards
     // answers to the same language, as in `DoenetViewer` (`useContentT`).
     const t = useContentT();
-    // A section's and the document's are given no `disabled`.
     const drawnDisabled = React.useContext(DrawnDisabledContext);
     const buttonDisabled =
         Boolean(disabled) || drawnDisabled || noAttemptsLeft(numAttemptsLeft);
+    const { held, nativelyDisabled, onFocus, onBlur } =
+        useHeldFocus(buttonDisabled);
 
     let kind: string;
     let icon: React.ReactNode;
@@ -301,11 +306,13 @@ export function CheckWorkButton({
             <button
                 className={`check-work check-work-${kind}`}
                 id={id}
-                tabIndex={buttonDisabled ? -1 : 0}
-                disabled={buttonDisabled}
-                aria-disabled={pending ? true : undefined}
+                tabIndex={nativelyDisabled ? -1 : 0}
+                disabled={nativelyDisabled}
+                aria-disabled={pending || held ? true : undefined}
+                onFocus={onFocus}
+                onBlur={onBlur}
                 onClick={
-                    coreChecksChanged || state === "unvalidated"
+                    !held && (coreChecksChanged || state === "unvalidated")
                         ? onSubmit
                         : undefined
                 }
@@ -375,6 +382,7 @@ export function SubmitAllButton({
         justSubmitted,
         creditAchieved,
         numAttemptsLeft,
+        disabled,
         submitLabel,
         submitLabelNoCorrectness,
         showCorrectness = true,
@@ -403,6 +411,7 @@ export function SubmitAllButton({
                 defaultSubmitLabel(tContent, showCorrectness)
             }
             showText={true}
+            disabled={disabled}
             numAttemptsLeft={numAttemptsLeft}
             pending={pending}
             onSubmit={submitWithPending}

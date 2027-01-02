@@ -39,7 +39,7 @@ component! {
         "problems",
         "exercises",
     ],
-    flags: [container, style_scope, navigation],
+    flags: [container, style_scope, navigation, gathered_whole],
     list_item: Section,
     scored: Aggregates(weight, aggregateScores),
     numbered: Titled(includeParentNumber, label, title_word, listItem, asList, is_block),
@@ -345,6 +345,9 @@ impl SectionTag {
 /// The position of `creditAchieved`: the weighted credit of the answers and sections
 /// inside it, when it aggregates scores.
 pub const CREDIT: usize = Props::AT.creditAchieved;
+/// The prop that holds a numbered section's full number ("2.1").
+pub(crate) const FULL_NUMBER: &str = "sectionNumber";
+
 /// The position of `number`: its 1-based count among its sibling sections.
 pub const NUMBER: usize = Props::AT.number;
 
@@ -416,10 +419,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         check.literal,
         at.sectionWideCheckWork,
     );
-    let include = attrs
-        .includeParentNumber
-        .clone()
-        .unwrap_or_else(|| Source::constant(f64::from(section_tag.includes_parent_number)));
+    let included = f64::from(section_tag.includes_parent_number);
+    let include = ctx
+        .or_default(attrs.includeParentNumber.clone(), Arg::Const(included))
+        .unwrap_or_else(|| Source::constant(included));
     let as_list = flag("asList", attrs.asList, section_tag.as_list)?;
     if as_list != 0.0 {
         ctx.warn_beside_list_items()?;
@@ -552,7 +555,7 @@ pub(crate) fn refuse_as_list(as_list: Option<Option<bool>>, tag: &str) -> Result
 }
 
 /// A text-valued join of `n` inputs with `sep` between them (ADR 0058).
-pub(super) fn join_with(n: usize, sep: Sep) -> OpSpec {
+pub(crate) fn join_with(n: usize, sep: Sep) -> OpSpec {
     OpSpec::Sym(SymKind::JoinWith {
         n: crate::limits::byte(n),
         kinds: 0,

@@ -17,7 +17,8 @@
 //! text), and a value is restored only into a cell of its kind. `null` is
 //! no value: in a number or a text the blank, what an emptied input
 //! leaves, and in a math NaN. A number or a text that is NaN, computed
-//! with no result, is `{"nan": true}`.
+//! with no result, is `{"nan": true}`, and a math that is the blank, an
+//! empty response submitted, `{"blank": true}`.
 //!
 //! What a student changed in an iteration or a branch the document no longer
 //! holds is saved as it was when it was dropped, after the entries of the
@@ -127,6 +128,25 @@ impl Document {
         saved.to_string()
     }
 
+    /// PROBE
+    pub fn zz_unnamed(&self) -> Vec<String> {
+        let st = &self.structure;
+        (0..st.essential_keys.len())
+            .filter_map(|i| {
+                let (key, prop) = st.essential_keys[i];
+                self.loaded.keys.prop_key(key, prop).is_none().then(|| {
+                    format!(
+                        "{} {} {prop} of {} = {:?}",
+                        self.loaded.keys.key_type(key).tag(),
+                        self.loaded.keys.key_text(key),
+                        self.loaded.keys.public_ports(key),
+                        st.essential_defaults[i]
+                    )
+                })
+            })
+            .collect()
+    }
+
     /// Every essential cell by what it is saved under: its scope, element
     /// key and position.
     fn cells_by_key(&self) -> CellsByKey {
@@ -192,11 +212,10 @@ impl Document {
             // What was computed with no value is told from the blank, which
             // shows another way; an older save's `null` was either.
             ty if v.is_nan() => {
-                let blank = crate::program::is_missing(v) || ty == ValueType::Math;
-                let value = if blank {
-                    Value::Null
-                } else {
-                    json!({ "nan": true })
+                let value = match (ty, crate::program::is_missing(v)) {
+                    (ValueType::Math, true) => json!({ "blank": true }),
+                    (ValueType::Math, false) | (_, true) => Value::Null,
+                    (_, false) => json!({ "nan": true }),
                 };
                 (kind_of(ty), value)
             }
@@ -325,6 +344,8 @@ impl Document {
                 core: crate::RELEASE.to_string(),
             });
         }
+        let older = super::older_log::with_logs(&self.loaded.keys, saved);
+        let saved = older.as_ref().unwrap_or(saved);
         // The samplers' seed the state was saved with: drawn again from it
         // before anything else is restored.
         if let Some(seed) = saved
@@ -412,6 +433,7 @@ impl Document {
             }
             let value = match ty {
                 ValueType::Text | ValueType::Number if raw.is_null() => crate::program::MISSING,
+                ValueType::Math if raw.get("blank").is_some() => crate::program::MISSING,
                 _ if raw.is_null() || raw.get("nan").is_some() => f64::NAN,
                 // A symbolic number, from the math it stands for.
                 // A number with its exact form beside it (ADR 0141).

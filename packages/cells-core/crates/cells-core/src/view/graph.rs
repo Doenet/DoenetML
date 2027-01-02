@@ -1123,15 +1123,26 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let vertices = plane_vertices(r, c);
     let doc = r.doc;
     let seq = |name: &str| doc.prop_cells(c, name).unwrap_or_default();
-    let through = seq("throughPoints");
-    let previous = pairs(r, &seq("previousControlPoints"));
-    let next = pairs(r, &seq("nextControlPoints"));
+    // Those it has now, of as many as it has room for, where a value counts
+    // them: a handle is made for each sent, and the last is the curve's end.
+    let count = (doc.component_type(c).def().list.as_ref())
+        .and_then(|list| prop_cell(doc, c, list.live?))
+        .map(|n| r.cell(n));
+    let first = |mut cells: Vec<CellIdx>, each: usize| {
+        if let Some(n) = count.filter(|n| !n.is_nan()) {
+            cells.truncate(each * n as usize);
+        }
+        cells
+    };
+    let through = first(seq("throughPoints"), 2);
+    let previous = pairs(r, &first(seq("previousControlPoints"), 2));
+    let next = pairs(r, &first(seq("nextControlPoints"), 2));
     let controls: Vec<Value> = previous
         .into_iter()
         .enumerate()
         .map(|(k, p)| json!([p, next.get(k).cloned().unwrap_or(Value::Null)]))
         .collect();
-    let directions: Vec<Value> = seq("vectorControlDirections")
+    let directions: Vec<Value> = first(seq("vectorControlDirections"), 1)
         .into_iter()
         .map(|cell| {
             // By the code the core holds it as (ADR 0091).
@@ -1155,7 +1166,7 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Whether each point's controls are never drawn (`hide` on its
     // `<controlVectors>`), and whether the curve goes on past each end, which
     // draws that end's outer control (#3346).
-    let hidden: Vec<bool> = seq("hiddenControls")
+    let hidden: Vec<bool> = first(seq("hiddenControls"), 1)
         .into_iter()
         .map(|cell| r.cell(cell) == 1.0)
         .collect();
@@ -1810,10 +1821,13 @@ fn graph_controls(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let mut payloads = Vec::new();
     if mode != "none" {
         let mut found = Vec::new();
-        controllable_under(r.doc, c, &mut found);
+        controllable_under(r, c, false, &mut found);
         let mut counts = [0usize; CONTROL_KINDS.len()];
-        for (k, kind) in found {
+        for (k, kind, hidden) in found {
             counts[kind] += 1;
+            if hidden {
+                continue;
+            }
             if let Some(payload) = control_payload(r, k, kind, counts[kind]) {
                 payloads.push(payload);
             }
@@ -1823,19 +1837,26 @@ fn graph_controls(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 }
 
 /// The components under `c` a graph's controls may move, each with its
-/// kind ([`CONTROL_KINDS`]), in document order: not what is under one of
-/// them (a regular polygon's vertices, which the current core does not
+/// kind ([`CONTROL_KINDS`]) and whether it, or what it is in, is hidden
+/// (graph.controls), in document order: not what is under one of them (a regular polygon's vertices, which the current core does not
 /// make as components).
-fn controllable_under(doc: &Document, c: CompIdx, out: &mut Vec<(CompIdx, usize)>) {
+fn controllable_under(
+    r: &mut Reader<'_>,
+    c: CompIdx,
+    hidden: bool,
+    out: &mut Vec<(CompIdx, usize, bool)>,
+) {
+    let doc = r.doc;
     for child in doc.children(c) {
         if let Child::Component(k) = child {
+            let hidden = hidden || hidden_by_hide(r, k);
             let tag = doc.component_type(k).tag();
             match CONTROL_KINDS
                 .iter()
                 .position(|(_, tags, ..)| tags.contains(&tag))
             {
-                Some(kind) => out.push((k, kind)),
-                None => controllable_under(doc, k, out),
+                Some(kind) => out.push((k, kind, hidden)),
+                None => controllable_under(r, k, hidden, out),
             }
         }
     }
@@ -2017,7 +2038,7 @@ fn control_payload(r: &mut Reader<'_>, k: CompIdx, kind: usize, number: usize) -
 /// `<yLabel>` child's text, math in it as `\(…\)`, whether it holds
 /// math, and where each sits (`xLabelPosition`, `yLabelPosition`,
 /// `yLabelAlignment`). The two tags are one type, told apart by the tag
-/// each is written with.
+/// each, or what it is a copy of, is written with.
 fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     for (tag, axis) in [("xLabel", "x"), ("yLabel", "y")] {
@@ -2027,7 +2048,7 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
                 Child::Component(k) => Some(k),
                 Child::Text(_) => None,
             })
-            .filter(|&k| doc.written_tag(k) == Some(tag))
+            .filter(|&k| doc.source_tag(k) == Some(tag))
             .last()
         else {
             // With no label child, the graph's own `xLabel` (`yLabel`),

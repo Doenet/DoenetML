@@ -276,9 +276,24 @@ impl Dast {
         }
     }
 
+    /// Whether answer `n`, or an award in it, holds a choice of `<text>`s and
+    /// nothing else: what it compares with is a text whichever is shown
+    /// (ANSWERS-1.3).
+    pub(crate) fn cases_are_texts(&self, n: NodeId) -> bool {
+        if (self.children(n).iter()).any(|&k| self.is_tag(k, "award") && self.cases_are_texts(k)) {
+            return true;
+        }
+        let mut held = (self.children(n).iter().copied()).filter(|&k| !self.is_space(k));
+        held.next().is_some_and(|k| self.cases_are(k, "text")) && held.next().is_none()
+    }
+
     /// Whether `k` is a `<conditionalContent>` or a `<select>` that shows
     /// `<when>`s alone.
     fn cases_are_conditions(&self, k: NodeId) -> bool {
+        self.cases_are(k, "when")
+    }
+
+    fn cases_are(&self, k: NodeId, tag: &str) -> bool {
         let mut within = Vec::new();
         if self.kind(k) != NodeKind::Element
             || !matches!(self.str(k), "conditionalContent" | "select")
@@ -286,7 +301,7 @@ impl Dast {
             return false;
         }
         self.shown_in(k, &mut within);
-        !within.is_empty() && within.iter().all(|&t| t == "when")
+        !within.is_empty() && within.iter().all(|&t| t == tag)
     }
 
     /// Whether an input is written somewhere in `n`, not in an answer there.

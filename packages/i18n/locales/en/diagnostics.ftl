@@ -1358,9 +1358,11 @@ content-unused-attributes-give-value = { $reason ->
 # matrix uses one `<math>` child, the last one written. $reason is `several`
 # when more than one `<math>` is written, so the earlier ones are ignored, and
 # `rows` when a `<math>` is written beside `<row>` or `<column>` children,
-# which give the matrix its entries instead. Tag names stay in English.
+# which give the matrix its entries instead. It is `columns` for a `<column>`
+# written beside `<row>` children. Tag names stay in English.
 matrix-math-child-ignored = { $reason ->
         [rows] A `<math>` written beside the `<row>` or `<column>` children of a `<matrix>` is ignored: the rows or columns give the matrix its entries.
+        [columns] A `<column>` written beside the `<row>` children of a `<matrix>` is ignored: the rows give the matrix its entries.
        *[several] A `<matrix>` uses one `<math>` child, the last one written, so the others are ignored. To make one expression from several, write it in one `<math>`.
     }
 
@@ -3957,6 +3959,14 @@ select-from-sequence-coprime-ignored-for-one =
 circle-through-points-in-a-line =
     No circle goes through three points that lie on one line.
 
+# A warning at `variables`. $inputs is `numInputs`, a count, fewer than the
+# variables named. `<function>`, `variables` and `numInputs` stay in English.
+function-variables-past-inputs =
+    { $inputs ->
+        [one] This `<function>` has 1 input, the first of its `variables`, and the others are constants in it.
+       *[other] This `<function>` has { $inputs } inputs, the first { $inputs } of its `variables`, and the others are constants in it.
+    } Write a larger `numInputs`, or leave the others out of `variables`.
+
 function-formula-ignored =
     The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.
 
@@ -4507,13 +4517,14 @@ is-response-outside-award =
 feedback-codes-undefined =
     No feedback is defined for { $codes }. Write a `<feedbackDefinition>` for each code that is not built in.
 
-# $reason is `noCount` or `noFunction` when that attribute isn't written, and
+# $reason is `noCount`, `noFunction` or `noInitialValue` when that attribute isn't written, and
 # `initialValue` when the initial value's $found entries aren't as many as the
 # function's $expected inputs.
 function-iterates-none =
     { $reason ->
         [noCount] This `<functionIterates>` makes no iterates: it needs `numIterates`, how many to make.
         [noFunction] This `<functionIterates>` makes no iterates: it needs `function`, the function to iterate.
+        [noInitialValue] This `<functionIterates>` makes no iterates: it needs `initialValue`, the value its function is first applied to.
         [readerSizes] The function or the initial value is read from what a reader enters. While the function's inputs, its outputs and the initial value's entries don't agree in number, the iterates are blank.
        *[initialValue] The iterates are blank: the function takes { $expected ->
             [one] { $expected } input
@@ -4544,7 +4555,8 @@ answer-inside-math =
 # the list $target takes $expected; `entryDimension`, entry $entry of the
 # list $target, which comes from elsewhere, has $expected coordinates and the
 # new value's entry $entry has $found; `noSuchChoice`, $value
-# is the text of no choice; `refused`, the target has `$attribute="false"`;
+# is the text of no choice; `noSuchWord`, $value is none of the words $words
+# that the target takes; `refused`, the target has `$attribute="false"`;
 # `newValueBlank`, the newValue is a blank and the target a number;
 # `entryNumber`, entry $entry of the newValue is a blank or is no number and
 # the target $target a list of numbers;
@@ -4576,6 +4588,7 @@ action-can-never-act =
            *[other] { $found } coordinates
         }, and its target has { $expected }, which can't change.
         [noSuchChoice] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is the text of none of its target's choices. Write the text of one of them.
+        [noSuchWord] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is not { $words }, which are all its target takes. Write one of them.
         [maxNumber] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
             [one] { $found } entry
            *[other] { $found } entries

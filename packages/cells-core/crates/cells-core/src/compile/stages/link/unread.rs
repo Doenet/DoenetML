@@ -30,6 +30,11 @@ impl Linking<'_, '_> {
                 .filter(|d| d.code == "doenet-e0100")
                 .filter_map(|d| d.node),
         );
+        // What a button that adds nothing would add is not made either.
+        let adders = (self.ar.warnings.iter())
+            .filter(|d| d.code == "cells-action-unsupported")
+            .filter_map(|d| d.node);
+        skipped.extend(adders.flat_map(|n| self.rd.dast.children(n).iter().copied()));
         let mut unread = unread_attributes(self.rd.dast, &skipped, &mut found);
         unread.extend(self.digits_on_no_numbers(&skipped));
         if unread.is_empty() {
@@ -317,7 +322,7 @@ fn unread_attributes(
                         && dast
                             .attr_children(a)
                             .iter()
-                            .any(|&c| dast.kind(c) == NodeKind::Macro)
+                            .any(|&c| matches!(dast.kind(c), NodeKind::Macro | NodeKind::Element))
                 })
             });
             // An attribute outlining reads as written, before references
@@ -328,7 +333,7 @@ fn unread_attributes(
                     && dast
                         .attr_children(a)
                         .iter()
-                        .any(|&c| dast.kind(c) == NodeKind::Macro)
+                        .any(|&c| matches!(dast.kind(c), NodeKind::Macro | NodeKind::Element))
             });
             if let Some(a) = early {
                 out.push((

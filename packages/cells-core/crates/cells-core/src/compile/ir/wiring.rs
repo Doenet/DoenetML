@@ -588,6 +588,11 @@ impl ElemWiring {
         self.component_type.prop_index("hide").map(Port::table)
     }
 
+    /// The type of the element wired.
+    pub(crate) fn component_type(&self) -> ComponentType {
+        self.component_type
+    }
+
     /// Port `count` holds the count of a collection whose first `read`
     /// items alone are read, of `most` it could be compiled to read.
     pub(crate) fn caps(&mut self, count: Port, read: usize, most: usize) {
@@ -690,6 +695,20 @@ impl ElemWiring {
         // Past the most an element holds, the element is refused once
         // planned (`limits::MAX_PORTS`): no port past it is read.
         Port::saturating(self.props.len() - 1)
+    }
+    /// How many ports are planned so far, the public ones among them.
+    pub(crate) fn n_ports(&self) -> usize {
+        self.props.len()
+    }
+    /// The texts of the element's content held in the hidden ports past the
+    /// first `n`, the text of each case of a conditional, are its state: an
+    /// entry lands in the one shown, and is saved by its place among them.
+    pub(crate) fn hold_texts_after(&mut self, n: usize) {
+        let texts = (n..self.props.len())
+            .filter(|&i| matches!(self.props[i], Some(Source::Leaf(Leaf::GivenText(_)))));
+        for (k, i) in (0..).zip(texts) {
+            (self.given).insert(GivenId::Children(k), Port::saturating(i));
+        }
     }
     /// The weight `source`, an answer's or a container's written one,
     /// scores by: 1, as with none written, while a reference in it gives

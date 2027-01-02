@@ -1681,13 +1681,6 @@ steps:
     - { do: click, name: up, expect: { showsOf: [{ name: p, shows: "360|360|64980|360|360" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "360|360|64980|360|360" }] } }
     - { do: click, name: down, expect: { showsOf: [{ name: p, shows: "12|12|78|12|12" }] } }
-expectedFailures:
-    cells:
-        ref: "#5983"
-        reason: "a change that takes a list past 254 entries is refused, silently"
-        fails:
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (reload): p shows'
 ```
 
 ```yaml case
@@ -2738,6 +2731,12 @@ expect:
         - { level: error, marks: $cs.forceNumeric, code: doenet-w0200 }
         - { level: error, marks: $si.sortVectorsBy, code: doenet-w0200 }
 expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "`$fi.numIterates` is how many iterates there are (functionIterates.function), no error"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "$fi.numIterates"'
     js:
         ref: "#2674"
         reason: "a warning, with no box"
@@ -6836,12 +6835,6 @@ doenetML: |
     <p name="p">$cs.numItems $mt.numItems $pz.numItems</p>
 expect: { showsOf: [{ name: p, shows: 1 1 1 }] }
 expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "a card sort's and a matching's are refused"
-        fails:
-            - 'after the load: unexpected error doenet-e0099 at "type=\"cardSort\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"matching\""'
     js:
         ref: "#6002"
         reason: "each is refused, as content"
@@ -12616,12 +12609,6 @@ doenetML: |
     <p name="p">$l[1].anchor</p>
 expect: { showsOf: [{ name: p, shows: "(0, 0)" }], renders: { a: { anchor: [0, 0] } } }
 expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "the anchor of an entry is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].anchor"'
     js:
         ref: "#6002"
         reason: "the entry's anchor is the math's"

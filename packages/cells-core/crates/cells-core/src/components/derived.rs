@@ -107,6 +107,117 @@ const fn shape_row(
     }
 }
 
+/// The containers whose display settings are those of what is in them
+/// ([`passes_settings`]), but one that shows by them itself.
+const PASSES_SETTINGS: &[ComponentType] = &[
+    ComponentType::Choice,
+    ComponentType::P,
+    ComponentType::ShortDescription,
+    ComponentType::Hint,
+    ComponentType::Setup,
+    ComponentType::Parts,
+    ComponentType::LooseOption,
+    ComponentType::StickyGroup,
+    ComponentType::ConditionalContent,
+    ComponentType::Case,
+    ComponentType::Select,
+    ComponentType::Group,
+    ComponentType::Section,
+    ComponentType::Title,
+    ComponentType::Ref,
+    ComponentType::List,
+    ComponentType::ListItem,
+    ComponentType::InlineMath,
+    ComponentType::DisplayMath,
+    ComponentType::MathRow,
+    ComponentType::Aside,
+    ComponentType::SideBySide,
+    ComponentType::Stack,
+    ComponentType::Tabular,
+    ComponentType::Spreadsheet,
+    ComponentType::SpreadsheetGrid,
+    ComponentType::SpreadsheetRow,
+    ComponentType::Row,
+    ComponentType::Cell,
+    ComponentType::Legend,
+    ComponentType::TriggerSet,
+    ComponentType::RepeatFor,
+    ComponentType::Em,
+    ComponentType::Alert,
+    ComponentType::Term,
+    ComponentType::Q,
+    ComponentType::Sq,
+    ComponentType::C,
+    ComponentType::Attr,
+    ComponentType::Span,
+    ComponentType::Tag,
+    ComponentType::Tagc,
+    ComponentType::Tage,
+    ComponentType::Div,
+    ComponentType::Pre,
+    ComponentType::BlockQuote,
+    ComponentType::Ol,
+    ComponentType::Proof,
+    ComponentType::Solution,
+    ComponentType::Introduction,
+    ComponentType::Conclusion,
+    ComponentType::Statement,
+    ComponentType::Figure,
+    ComponentType::Caption,
+    ComponentType::Footnote,
+    ComponentType::PostponeRenderContainer,
+    ComponentType::Table,
+    ComponentType::SbsGroup,
+    ComponentType::Latex,
+    ComponentType::Pretext,
+    ComponentType::Article,
+    ComponentType::Book,
+    ComponentType::AxisLabel,
+    ComponentType::AddedChildren,
+    ComponentType::MatrixInputRow,
+    ComponentType::BoundMatrixInputRow,
+    ComponentType::Page,
+    ComponentType::Cascade,
+    ComponentType::CascadeMessage,
+    ComponentType::OverValueTextList,
+    ComponentType::OverValueBooleanList,
+    ComponentType::PointListEntry,
+    ComponentType::Label,
+    ComponentType::PolylineOverIterations,
+    ComponentType::PolygonOverIterations,
+    ComponentType::StyleDefinitions,
+    ComponentType::Col,
+    ComponentType::RepeatForTypedSequence,
+    ComponentType::NumberedEquation,
+    ComponentType::NumberedDisplayMath,
+    ComponentType::Delete,
+    ComponentType::Insert,
+    ComponentType::GivenAnswer,
+    ComponentType::Description,
+    ComponentType::Annotations,
+    ComponentType::Annotation,
+    ComponentType::CellBlock,
+    ComponentType::Lorem,
+    ComponentType::Parsons,
+    ComponentType::Block,
+    ComponentType::AnyOrder,
+    ComponentType::Matching,
+    ComponentType::Premise,
+    ComponentType::MatchResponse,
+    ComponentType::Match,
+    ComponentType::CardSort,
+    ComponentType::Card,
+    ComponentType::Pile,
+    ComponentType::Pretzel,
+    ComponentType::PretzelArranger,
+    ComponentType::PretzelProblem,
+    ComponentType::Split,
+    ComponentType::TextPieces,
+    ComponentType::Iterates,
+    ComponentType::Paginator,
+    ComponentType::ModuleAttributes,
+];
+
 /// A number held as a math, then the number (a number-valued operator's
 /// `asMath` and `value`).
 const NUMBER_SHAPE_ARGS: &[&str] = &["asMath", "value"];
@@ -1840,6 +1951,14 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(GRAPHICAL_NUMBER_SHOWN, "displaySmallAsZero", "1e-14"),
     echo(GRAPHICAL_NUMBER_SHOWN, "padZeros", "false"),
     echo(GRAPHICAL_NUMBER_SHOWN, "avoidScientificNotation", "false"),
+    // What a value gives a container, which the current core has no property
+    // for: what is in it shows by it (INHERITANCE-1.5).
+    drawn(echo(PASSES_SETTINGS, "displayDigits", "3")),
+    drawn(echo(PASSES_SETTINGS, "displayDecimals", "2")),
+    drawn(echo(PASSES_SETTINGS, "displaySmallAsZero", "1e-14")),
+    drawn(echo(PASSES_SETTINGS, "padZeros", "false")),
+    drawn(echo(PASSES_SETTINGS, "avoidScientificNotation", "false")),
+    drawn(echo(PASSES_SETTINGS, "displayBlanks", "true")),
     // Whether a reader may drag it, as written (true by default): what a
     // graph's view reads of a type drawn at its anchor (`anchored`).
     echo(ANCHORED, "draggable", "true"),
@@ -2046,7 +2165,11 @@ pub(crate) fn given_settings(dast: &crate::dast::Dast) -> Vec<(crate::dast::Node
     let mut given = Vec::new();
     let mut writes = false;
     let elements = || NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element);
-    let by_reference = |a: &crate::dast::AttrId| dast.attr_children(*a).iter().any(is_macro);
+    // A function called (`$$f(2)`) is an element there.
+    let by_reference = |a: &crate::dast::AttrId| {
+        (dast.attr_children(*a).iter())
+            .any(|&c| matches!(dast.kind(c), NodeKind::Macro | NodeKind::Element))
+    };
     for n in elements() {
         // Most elements write no reference, and give nothing.
         let holds_one = dast.children(n).iter().any(is_macro);
@@ -2133,23 +2256,38 @@ pub(crate) fn passes_settings(ty: ComponentType) -> bool {
 }
 
 /// How the settings a container writes fill in what derived row `op` reads of
-/// a component of type `ty` in it: by input, `(input, value, other)`, the
-/// `value` where the input is not given, nor input `other`, the one of digits
-/// and decimals this one is not.
+/// a component of type `ty` in it: by input, `(input, setting, other)`,
+/// that `setting` where the input is not given, nor input `other`, the one of
+/// digits and decimals this one is not.
 pub(crate) fn filled_by_container(
     op: u8,
     ty: ComponentType,
-    around: &crate::document::Settings,
-) -> Vec<(usize, f64, Option<usize>)> {
+    around: &crate::document::Around<impl Copy>,
+) -> Vec<(usize, usize, Option<usize>)> {
     let args = DERIVED[op as usize].args;
     let place = |name: &str| args.iter().position(|a| *a == name);
     let coupled = [place("displayDecimals"), place("displayDigits")];
-    (crate::document::DISPLAY_SETTINGS.iter().zip(around.0))
+    (crate::document::DISPLAY_SETTINGS.iter())
         .enumerate()
         // A `<round>`'s digits are its own (INHERITANCE-1.8).
-        .filter(|&(k, (_, v))| !v.is_nan() && !(k < 2 && ty.def().flags.shows_rounded_digits))
-        .filter_map(|(k, (name, v))| Some((place(name)?, v, coupled.get(k).copied().flatten())))
+        .filter(|&(k, _)| around.says(k) && !(k < 2 && ty.def().flags.shows_rounded_digits))
+        .filter_map(|(k, name)| Some((place(name)?, k, coupled.get(k).copied().flatten())))
         .collect()
+}
+
+/// What reads echo `op`.
+pub(crate) fn echo_sel(op: u8) -> PropSel {
+    PropSel::Derived {
+        idx: [0; MAX_PARTS],
+        len: 0,
+        op,
+    }
+}
+
+/// The echo of `ty` that holds display setting `k`, which a value gives a
+/// container.
+pub(crate) fn setting_echo(ty: ComponentType, k: usize) -> Option<u8> {
+    (echoes_of(ty).find(|(_, d)| d.name == crate::document::DISPLAY_SETTINGS[k])).map(|(op, _)| op)
 }
 
 /// The rows that are echoes of `ty`, with their places.
@@ -2324,8 +2462,12 @@ pub(crate) fn matrix_line(op: u8) -> Option<bool> {
 
 /// The prop that counts the maths prop `rp` holds as one value, a list of
 /// them: an eigenDecomposition's eigenvectors, a matrix's rows or columns, a
-/// function's extrema, their locations and their values.
+/// function's extrema, their locations and their values, a derivative's
+/// variables of differentiation (#5184).
 pub(crate) fn maths_count(rp: &crate::compile::api::RefProp) -> Option<&'static str> {
+    if rp.of == ComponentType::Derivative && rp.name() == "derivVariables" {
+        return Some("numDerivatives");
+    }
     if EXTREMA_FUNCTIONS.contains(&rp.of) {
         return match &*rp.name() {
             "minima" | "minimumLocations" | "minimumValues" => Some("numMinima"),
@@ -2447,6 +2589,18 @@ mod anchored_tests {
                 assert_eq!(got, want, "{name} of {t:?}");
             }
         }
+    }
+
+    /// [`PASSES_SETTINGS`] is what it says.
+    #[test]
+    fn a_container_holds_the_settings_a_value_gives_it() {
+        let of = |t: &ComponentType| {
+            passes_settings(*t)
+                && t.prop_index("displayDigits").is_none()
+                && !GRAPHICAL_NUMBER_SHOWN.contains(t)
+        };
+        let containers: Vec<_> = ComponentType::ALL.iter().copied().filter(of).collect();
+        assert_eq!(PASSES_SETTINGS, containers);
     }
 
     /// [`ANCHORED`] is each type a graph draws at its anchor that has no

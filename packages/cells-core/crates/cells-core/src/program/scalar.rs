@@ -268,7 +268,10 @@ pub(crate) fn modulo(a: f64, b: f64) -> f64 {
     }
     let q = a / b;
     let r = a - b * snap_to_integer(q, f64::floor);
-    if r != 0.0 && r.is_sign_negative() != b.is_sign_negative() {
+    if r.is_nan() {
+        // An infinity leaves no remainder, not 0.
+        r
+    } else if r != 0.0 && r.is_sign_negative() != b.is_sign_negative() {
         0.0
     } else {
         r
@@ -279,7 +282,7 @@ pub(crate) fn modulo(a: f64, b: f64) -> f64 {
 /// (`evaluate_to_constant`): an indeterminate form (`0^0`, `∞^0`, `1^∞`)
 /// is NaN where `f64::powf` gives 1 (ADR 0083), and a negative base to a
 /// power `p/q` with `q` odd and small is the real root (`(-8)^(1/3)` is
-/// -2, `(-27)^(-2/3)` is 1/9), as the sampled tape's power is. What has no
+/// -2, `(-27)^(-2/3)` is 1/9). What has no
 /// value has none to any power, and 1 to the power of it has none
 /// (VALUES-2.3, #5840), where `f64::powf` gives 1.
 pub(crate) fn math_pow(a: f64, b: f64) -> f64 {

@@ -41,18 +41,15 @@ fn it_is_read_so_after_an_iteration() {
     }
 }
 
-/// Each loads: the first two were a build's error, the others a panic.
+/// Each loads: both were a build's error.
 #[test]
 fn what_is_read_by_no_such_reader_is_said() {
     let two = r#"<select name="x" numToSelect="2" withReplacement><option><number>5</number></option></select>"#;
     for doc in [
-        format!(
-            r#"<setup><group name="g">{two}</group></setup><p name="p"><math>$g</math></p>"#
-        ),
+        format!(r#"<setup><group name="g">{two}</group></setup><p name="p"><math>$g</math></p>"#),
         format!(
             r#"<setup><repeat name="r" for="1 2">{two}</repeat></setup><p name="p"><math>$r[2]</math></p>"#
         ),
-        r#"<setup><group name="g"><list name="x" type="math">p q 7</list></group><group name="h" copy="$g"/></setup><updateValue target="$h" newValue="7"/>"#.to_string(),
     ] {
         assert!(!load(&doc).unwrap().diagnostics().is_empty(), "{doc}");
     }
@@ -79,4 +76,14 @@ fn a_group_of_a_pick_beside_a_setup_is_the_pick() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "1 + 4|4|4|4");
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}
+
+#[test]
+fn an_operator_reads_it() {
+    let setup = r#"<math name="x">a+1</math><group name="g">$x</group><repeat name="r" for="1 2"><group name="g">$x</group></repeat>"#;
+    let doc = load(&format!(
+        r#"<setup>{setup}</setup><p name="p"><sum>$g</sum>|<sum>$r[2].g</sum>|<sum><group>$x</group></sum></p>"#
+    ))
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a + 1|a + 1|a + 1");
 }

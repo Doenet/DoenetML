@@ -142,7 +142,8 @@ pub(crate) fn canonical_leaves(text: &str) -> String {
     out
 }
 
-/// A DAST subtree as text: tags, attributes and text, without positions.
+/// A DAST subtree as text: tags, attributes and text, without positions or
+/// names, which show nothing.
 pub(crate) fn dast_text(d: &crate::dast::Dast, n: NodeId) -> String {
     use crate::dast::NodeKind;
     let mut out = String::new();
@@ -155,7 +156,7 @@ pub(crate) fn dast_text(d: &crate::dast::Dast, n: NodeId) -> String {
             NodeKind::Element => {
                 out.push('<');
                 out.push_str(d.str(n));
-                for a in d.attrs(n) {
+                for a in d.attrs(n).filter(|&a| d.attr_name(a) != "name") {
                     out.push(' ');
                     out.push_str(d.attr_name(a));
                     out.push_str("=\"");

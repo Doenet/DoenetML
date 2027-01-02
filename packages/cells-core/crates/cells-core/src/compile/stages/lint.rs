@@ -1954,6 +1954,22 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                 }
                 NodeKind::Element => {
                     let t = d.str(c);
+                    // A choice input that is no drop-down list has no room
+                    // in an expression (m.inputs, #5995).
+                    if in_math && t == "choiceInput" && block_choices(d, c) {
+                        found.push(Diagnostic {
+                            args: crate::diagnostics::texts(vec![
+                                ("component", t.to_string()),
+                                ("reason", "not-inline".to_string()),
+                            ]),
+                            ..Diagnostic::warning(
+                                "doenet-w0125",
+                                Some(c),
+                                "This `<choiceInput>` is not shown because it is inside math and is not `inline`. Add `inline` so it becomes a drop-down list, which fits inside an expression.".to_string(),
+                            )
+                        });
+                        continue;
+                    }
                     let is_stray = match tag {
                         "hr" => t != "setup" && ComponentType::from_tag(t).is_some(),
                         "sbsGroup" => {
@@ -4264,12 +4280,44 @@ fn described_by_answer(d: &Dast, names: &Names) -> crate::fx::HashSet<NodeId> {
 /// one a reference names: gathered once for a document, when first asked,
 /// so a lookup scans no elements.
 #[derive(Default)]
-pub(crate) struct Names(std::cell::OnceCell<Vec<NodeId>>);
+pub(crate) struct Names {
+    named: std::cell::OnceCell<Vec<NodeId>>,
+    parents: std::cell::OnceCell<Vec<NodeId>>,
+}
 
 impl Names {
     /// The one element named `name`; None where none or several are.
     pub(crate) fn only(&self, d: &Dast, name: &str) -> Option<NodeId> {
-        let named = self.0.get_or_init(|| {
+        match self.all(d, name) {
+            &[n] => Some(n),
+            _ => None,
+        }
+    }
+
+    /// The element a `$name` written at `from` names (REFERENCES-1.5): of
+    /// those of the name, the one in the nearest element around `from` that
+    /// holds any. None where none is, or that one holds several.
+    fn seen_from(&self, d: &Dast, name: &str, from: NodeId) -> Option<NodeId> {
+        let all = self.all(d, name);
+        if all.len() < 2 {
+            return all.first().copied();
+        }
+        let parents = self.parents.get_or_init(|| parents(d));
+        let up = |n: NodeId| {
+            std::iter::successors(Some(n), |&n| {
+                Some(parents[n.index()]).filter(|&p| p != NodeId::NONE)
+            })
+        };
+        up(from).find_map(|around| {
+            let mut held = all.iter().filter(|&&n| up(n).any(|p| p == around));
+            let first = held.next()?;
+            Some(held.next().is_none().then_some(*first))
+        })?
+    }
+
+    /// The elements named `name`.
+    fn all(&self, d: &Dast, name: &str) -> &[NodeId] {
+        let named = self.named.get_or_init(|| {
             let mut all: Vec<NodeId> = NodeId::below(d.len())
                 .filter(|&n| written_name(d, n).is_some())
                 .collect();
@@ -4277,13 +4325,8 @@ impl Names {
             all
         });
         let from = named.partition_point(|&n| written_name(d, n) < Some(name));
-        let is = |k: usize| {
-            named
-                .get(k)
-                .copied()
-                .filter(|&n| written_name(d, n) == Some(name))
-        };
-        is(from).filter(|_| is(from + 1).is_none())
+        let to = named.partition_point(|&n| written_name(d, n) <= Some(name));
+        &named[from..to]
     }
 }
 
@@ -4346,7 +4389,11 @@ fn written_or_made_from<T>(
         if d.macro_has_index(m) {
             return None;
         }
-        at = names.only(d, d.strings.get(*d.macro_path(m).last()?))?;
+        // A name reached through others is the document's one of it.
+        at = match d.macro_path(m) {
+            &[name] => names.seen_from(d, d.strings.get(name), at),
+            path => names.only(d, d.strings.get(*path.last()?)),
+        }?;
     }
     None
 }
@@ -4382,6 +4429,16 @@ fn never_shown(d: &Dast) -> crate::fx::HashSet<NodeId> {
         }
     }
     out
+}
+
+/// Whether choice input `n` is written as no drop-down list: with no
+/// `inline`, or `inline="false"`. One that extends or copies another may be
+/// as that one is.
+fn block_choices(d: &Dast, n: NodeId) -> bool {
+    d.copy_kind(n).is_none()
+        && d.attr_peek(n, "extend").is_none()
+        && d.attr_peek(n, "inline")
+            .is_none_or(|a| attr_text(d, a).trim().eq_ignore_ascii_case("false"))
 }
 
 /// The inputs an equation names: each written in an `<m>`, an `<me>`, an
@@ -4462,7 +4519,7 @@ fn names_a(d: &Dast, names: &Names, n: NodeId, tag: &str) -> bool {
     d.kind(n) == NodeKind::Macro
         && !d.macro_has_index(n)
         && matches!(d.macro_path(n), &[name] if names
-            .only(d, d.strings.get(name))
+            .seen_from(d, d.strings.get(name), n)
             .is_some_and(|k| d.str(k) == tag))
 }
 
@@ -4473,7 +4530,7 @@ fn describes_nothing(d: &Dast, names: &Names, n: NodeId) -> bool {
         NodeKind::Macro => d
             .macro_path(n)
             .last()
-            .and_then(|&name| names.only(d, d.strings.get(name))),
+            .and_then(|&name| names.seen_from(d, d.strings.get(name), n)),
         _ => Some(n),
     };
     let written = written
@@ -4586,7 +4643,7 @@ fn blank_at_load(d: &Dast, names: &Names, m: NodeId) -> bool {
     if d.macro_has_index(m) {
         return false;
     }
-    let Some(k) = names.only(d, d.strings.get(name)) else {
+    let Some(k) = names.seen_from(d, d.strings.get(name), m) else {
         return false;
     };
     matches!(d.str(k), "textInput" | "mathInput")

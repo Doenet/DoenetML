@@ -33,6 +33,7 @@ import { toMathJaxString } from "../../../src/util/mathDisplay";
 import {
     dragInGraph,
     knownFailure,
+    leaveLocked,
     loadPrototype,
     openInlineChoiceMenu,
     setRunnerFlag,
@@ -275,6 +276,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
             }
 
             cy.log("Two attempts used: the input and its button are disabled");
+            leaveLocked();
             for (const name of ["two", "twoFull"]) {
                 cy.get(field(name)).should("be.disabled");
                 cy.get(`#${name} button.check-work`).should("be.disabled");
@@ -310,6 +312,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
             }
 
             cy.log("Correct: disabled, but the plain answer is not");
+            leaveLocked();
             for (const name of ["once", "onceFull"]) {
                 cy.get(field(name)).should("be.disabled");
                 cy.get(`#${name} button.check-work`).should("be.disabled");
@@ -341,6 +344,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         shows("#ans_button", "unvalidated");
         cy.get("#ans_button").click();
         shows("#ans_button", "correct");
+        leaveLocked();
         cy.get("#ans_button").should("be.disabled");
     });
 

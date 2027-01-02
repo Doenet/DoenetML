@@ -512,7 +512,7 @@ impl Document {
         // shown now has its box at its place.
         let mut up = self.parent(c);
         while let Some(p) = up {
-            if self.written_tag(p) == Some("feedback") {
+            if self.is_feedback(p) {
                 c = p;
                 let choice = self
                     .prop_cells(p, "choice")

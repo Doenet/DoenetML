@@ -91,6 +91,8 @@ pub(crate) enum Leaf {
     GivenMath(Option<Box<Tree<RefId>>>),
     /// A constant: never state, whatever can reach it.
     Const(f64),
+    /// A constant text: never state, as [`Leaf::Const`].
+    ConstText(StrId),
     /// A value that depends on the scope the template is stamped in.
     Scope(ScopeConst),
 }
@@ -150,6 +152,10 @@ pub(crate) enum ScopeConst {
     /// a copy with state's state, where an extend would alias the port
     /// (ADR 0056). A seed, not a binding.
     SeedOf(Arg),
+    /// [`Self::SeedOf`] the argument, or the value of the own port where
+    /// that names nothing: what is added to a copy with state after it was
+    /// made has no counterpart in its source.
+    SeedOr(Arg, Port),
 }
 
 /// A dataflow expression over ports: an alias, an operator, a lowered math
@@ -327,6 +333,10 @@ impl Source {
     /// A constant.
     pub(crate) fn constant(v: f64) -> Self {
         Source::Leaf(Leaf::Const(v))
+    }
+    /// The constant text `id`, for an operator to read.
+    pub(crate) fn constant_text(id: StrId) -> Self {
+        Source::Leaf(Leaf::ConstText(id))
     }
     /// A value the element cannot have, as `warned` explains: NaN.
     pub(crate) fn undefined(_: Warned) -> Self {

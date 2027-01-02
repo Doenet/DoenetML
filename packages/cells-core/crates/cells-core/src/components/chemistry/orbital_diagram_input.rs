@@ -70,7 +70,7 @@ component! {
         prefillLabel: TextOrRef,
         // The diagram it holds, an `<orbitalDiagram>`'s or another input's
         // (INTERACTION-1.1), as the one reference written as its child does
-        // (`Dast::write_matrix_input_children`).
+        // (`Dast::write_into_setups`).
         bindValueTo: Ref,
     }
     actions {

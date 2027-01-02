@@ -1969,11 +1969,18 @@ spec! {
         expect { "a.credit" = 1, "e.credit" = 1 }
     }
 
-    case "an award whose place is not known at load is refused, not left unread" {
+    // As many as the count says now (ANSWERS-1.3); a count past what is
+    // written is refused, not left unread.
+    case "awards of a repeat whose count an input gives are as many as it says" {
         doenet r#"<mathInput name="n" prefill="2"/><answer name="a"><mathInput name="mi"/>
                   <repeatForSequence length="$n" valueName="v"><award>$v</award></repeatForSequence><award>9</award></answer>"#;
-        diagnostics["cells-unsupported"]
-        expect { "n.expr" = "2" }
+        diagnostics["cells-parameter-may-empty"]
+        request { "mi.value" = 3 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+        request { "n.value" = 3 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
     }
 
     // #3715: a word beside one is (#3540).

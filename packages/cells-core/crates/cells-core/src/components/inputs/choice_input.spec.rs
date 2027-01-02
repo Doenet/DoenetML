@@ -91,11 +91,18 @@ spec! {
     }
 
     // One that does more than hold them is no choice of its own.
-    case "a group with an attribute, one in a shuffle and a module among the choices are refused" {
-        doenet r#"<choiceInput><label>l</label><choice>owl</choice><group hide><choice>cat</choice></group></choiceInput>
-                  <choiceInput><label>l</label><shuffle><choice>owl</choice><group><choice>cat</choice><choice>dog</choice></group></shuffle></choiceInput>
-                  <choiceInput><label>l</label><module><choice>cat</choice></module></choiceInput>"#;
-        diagnostics["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+    // A group that hides what it holds is no list of choices; one of them
+    // alone, in a shuffle too, and a module are (PLACEMENT-1.2).
+    case "a group with an attribute among the choices is refused" {
+        doenet r#"<choiceInput><label>l</label><choice>owl</choice><group hide><choice>cat</choice></group></choiceInput>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "a group in a shuffle and a module among the choices give theirs" {
+        doenet r#"<choiceInput name="s"><label>l</label><shuffle><choice>owl</choice><group><choice>cat</choice><choice>dog</choice></group></shuffle></choiceInput>
+                  <choiceInput name="m"><label>l</label><module><choice>cat</choice></module></choiceInput>"#;
+        expect { "s.numChoices" = 3, "m.numChoices" = 1 }
+        diagnostics []
     }
 
     // choiceInput.choice-reference, #4574: a bare `$c` of a choice is

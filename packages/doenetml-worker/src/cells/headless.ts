@@ -39,6 +39,7 @@ import {
 import { FATAL_PREFIX } from "../../../doenetml-core/src/cells/document";
 import type {
     Update,
+    DocumentAnswer,
     DoenetDocument,
     Drag,
     Flags,
@@ -116,13 +117,20 @@ export async function createCellsApiHeadlessCoreFactory({
     return {
         dataFormatVersion,
         async create(options) {
-            const doc = core.createDocument({
-                render: true,
-                prune: false,
-            } as CreateDocumentOptions);
+            // A copy of it too (`submittedNow`): an answer's path is the
+            // view's, which a document that doesn't render hasn't got.
+            const newDocument = () =>
+                core.createDocument({
+                    render: true,
+                    prune: false,
+                } as CreateDocumentOptions);
+            const doc = newDocument();
             try {
-                return await createCore(doc, options, dataFormatVersion, () =>
-                    core.createDocument({ render: false }),
+                return await createCore(
+                    doc,
+                    options,
+                    dataFormatVersion,
+                    newDocument,
                 );
             } catch (e) {
                 doc.dispose();
@@ -293,7 +301,8 @@ async function createCore(
      * is. The second has no attempt limit of the host's: what an answer
      * would get is its credit, submitted or not. Nor is it read only,
      * whatever the host's flags say: it is submitted to be read, and no
-     * reader sees it. */
+     * reader sees it. `answers` is by this document's indices, without
+     * those whose credit could not be read. */
     function submittedNow(): {
         answers: Map<number, number>;
         document: number;
@@ -315,16 +324,24 @@ async function createCore(
             }
             const restored = copy.restore(state);
             if (!restored.ok) throw failed(restored);
+            // Before the submission, which can show or make other answers.
+            const inCopy = sameAnswers(doc.getAnswers(), copy.getAnswers());
             const submitted = copy.submit();
             if (!submitted.ok) throw failed(submitted);
+            const credits = new Map(
+                copy
+                    .getAnswers()
+                    .map(({ component, creditAchieved }) => [
+                        component,
+                        creditAchieved,
+                    ]),
+            );
             return {
                 answers: new Map(
-                    copy
-                        .getAnswers()
-                        .map(({ component, creditAchieved }) => [
-                            component,
-                            creditAchieved,
-                        ]),
+                    [...inCopy].flatMap(([own, other]) => {
+                        const credit = credits.get(other);
+                        return credit === undefined ? [] : [[own, credit]];
+                    }),
                 ),
                 document: copy.getDocumentCredit().creditAchieved,
             };
@@ -491,13 +508,14 @@ async function createCore(
                     types.get(answer.component) ??
                     (element?.kind === "component" ? element.type : "answer");
                 types.set(answer.component, componentType);
+                const credit = now.answers.get(answer.component);
                 return {
                     componentIdx: answer.component,
                     componentType,
                     stableKey: stableKey(answer),
                     ...(answer.position ? { position: answer.position } : {}),
-                    creditAchievedIfSubmit:
-                        now.answers.get(answer.component) ?? 0,
+                    creditAchievedIfSubmit: credit ?? answer.creditAchieved,
+                    ...(credit === undefined ? { error: CREDIT_NOT_READ } : {}),
                     stored: {
                         creditAchieved: answer.creditAchieved,
                         numSubmissions: answer.numSubmissions,
@@ -1134,6 +1152,62 @@ export function isCellsReport(saved: unknown): saved is {
         typeof s.data_format_version === "string" &&
         Number.isInteger(s.variantIndex)
     );
+}
+
+/** What an answer says whose credit if submitted could not be read. */
+const CREDIT_NOT_READ =
+    "The credit this answer would have if submitted now could not be read: it isn't in the copy of the document submitted to read it. The credit given is the stored one, not recomputed.";
+
+/**
+ * Of two documents at one state, the component in `others` that each of
+ * `answers` is, by component. Not by index: a document numbers what it makes
+ * as it goes (a repeat that grew, a case shown), and one loaded at that state
+ * numbers it all at once. By the path that reaches it; those left, which no
+ * path reaches in one or the other, by where they are written, in order, when
+ * both have as many from there. An answer with no pair is left out: another's
+ * credit would be a wrong grade with nothing to tell it by. One can have
+ * none, as the copy has no limit of attempts and isn't read only, and what a
+ * document shows can hang on either.
+ */
+function sameAnswers(
+    answers: DocumentAnswer[],
+    others: DocumentAnswer[],
+): Map<number, number> {
+    const pairs = new Map<number, number>();
+    const byPath = new Map(
+        others.flatMap((other) =>
+            other.path === undefined ? [] : [[other.path, other] as const],
+        ),
+    );
+    const taken = new Set<DocumentAnswer>();
+    const left: DocumentAnswer[] = [];
+    for (const answer of answers) {
+        const other =
+            answer.path === undefined ? undefined : byPath.get(answer.path);
+        if (other) {
+            pairs.set(answer.component, other.component);
+            taken.add(other);
+        } else {
+            left.push(answer);
+        }
+    }
+    const byPlace = (list: DocumentAnswer[]) => {
+        const places = new Map<string, number[]>();
+        for (const { position, component } of list) {
+            const place = JSON.stringify(position ?? null);
+            const there = places.get(place);
+            if (there) there.push(component);
+            else places.set(place, [component]);
+        }
+        return places;
+    };
+    const theirs = byPlace(others.filter((other) => !taken.has(other)));
+    for (const [place, own] of byPlace(left)) {
+        const there = theirs.get(place);
+        if (there?.length !== own.length) continue;
+        own.forEach((component, i) => pairs.set(component, there[i]));
+    }
+    return pairs;
 }
 
 function readCoreInfo(coreInfo: unknown): CellsCoreInfo {

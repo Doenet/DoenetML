@@ -1217,9 +1217,8 @@ impl<'c> Builder<'c> {
             _ if depth > 64 => return Ok(None),
             Resolved::Chosen { index, items } => (index, items),
             Resolved::Comp(c) => {
-                let node = self.components.dast_node[c.index()];
-                if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
-                    return Ok(Some(self.slot(c, port.index())));
+                if let Some(port) = self.slots().echo_port(c, op) {
+                    return Ok(Some(self.slot(c, port)));
                 }
                 match self.stand_in_index.get(&c) {
                     Some(&index) => {
@@ -1238,14 +1237,6 @@ impl<'c> Builder<'c> {
                             CompIdx::NONE => self.written_extend_referent(c),
                             r => Some(r),
                         };
-                        // A clone in a copied container holds its original's
-                        // ports, its echo too, read by its own references
-                        // (#4419).
-                        if let Some(r) = next
-                            && let Some(port) = self.clone_echo_port(c, r, op)
-                        {
-                            return Ok(Some(self.slot(c, port)));
-                        }
                         return match next {
                             Some(r) => {
                                 self.echo_slot(Resolved::Comp(r), op, plan, scope, depth + 1)
@@ -1272,30 +1263,6 @@ impl<'c> Builder<'c> {
             .map(|s| s.unwrap_or_else(|| self.echo_default(op)))
             .collect();
         Ok(Some(self.choose_over(index, &each, false, scope)))
-    }
-
-    /// The port of echo row `op` that `c`, a clone of `r` in a copied
-    /// container, holds as `r` does, planned alike.
-    fn clone_echo_port(&self, c: CompIdx, r: CompIdx, op: u8) -> Option<usize> {
-        let plans = self.compiled.plans;
-        let row_of = |x: CompIdx| {
-            let i = *self.comp_instance.get(x.index())?;
-            if i == InstanceId::NONE {
-                return None;
-            }
-            let inst = self.instances.get(i.index())?;
-            let tpl = &plans.templates[inst.template.index()];
-            Some((tpl.row(inst.elem), tpl.plan(inst.elem).props.len()))
-        };
-        let ((row, n), (_, rn)) = (row_of(c)?, row_of(r)?);
-        if !row.cloned || !row.copy.unlinked() || n != rn {
-            return None;
-        }
-        let port = plans
-            .echoes
-            .get(&(self.components.dast_node[r.index()], op))?
-            .index();
-        (port < n).then_some(port)
     }
 
     /// Echo row `op`'s default.
@@ -1407,10 +1374,15 @@ impl<'c> Builder<'c> {
             {
                 let ty = self.components.component_type[c.index()];
                 let read = inputs.clone();
-                for (k, v, other) in
+                for (k, setting, other) in
                     crate::components::derived::filled_by_container(op, ty, &around)
                 {
-                    let mut fill = self.const_slot(v);
+                    let mut fill = self.const_slot(around.fixed[setting]);
+                    for x in around.live(setting) {
+                        if let Some(held) = self.container_echo(x, setting, plan, scope)? {
+                            fill = self.op_slot(OpSpec::NanTo, &[held, fill], scope);
+                        }
+                    }
                     if let Some(other) = other {
                         let [zero, one] = [0.0, 1.0].map(|v| self.const_slot(v));
                         let given = self.op_slot(OpSpec::Mul, &[read[other], zero], scope);
@@ -1494,12 +1466,28 @@ impl<'c> Builder<'c> {
     }
 
     /// The display settings the containers around `c` write.
-    fn settings_around(&self, c: CompIdx) -> Option<crate::document::Settings> {
+    fn settings_around(&self, c: CompIdx) -> Option<crate::document::Around<CompIdx>> {
         let up =
             |c: CompIdx| Some(self.components.parent[c.index()]).filter(|p| *p != CompIdx::NONE);
         let around = std::iter::successors(up(c), |&k| up(k));
         (self.compiled.plans.container_settings)
-            .of(around.map(|k| self.components.dast_node[k.index()]))
+            .of(around.map(|k| (k, self.components.dast_node[k.index()])))
+    }
+
+    /// The echo of container `x`, its own or its referent's, that holds
+    /// display setting `k`.
+    fn container_echo(
+        &mut self,
+        x: CompIdx,
+        k: usize,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<Option<SlotId>> {
+        let ty = self.components.component_type[x.index()];
+        match crate::components::derived::setting_echo(ty, k) {
+            Some(op) => self.echo_slot(Resolved::Comp(x), op, plan, scope, 0),
+            None => Ok(None),
+        }
     }
 
     /// The piece `plan`'s one index takes of the text `slot` holds, derived
@@ -1647,6 +1635,17 @@ impl<'c> Builder<'c> {
         }])
     }
 
+    /// Whether `plan` names a copy with a list whose source is missing here,
+    /// which holds the missing value.
+    fn copies_nothing(&mut self, plan: RefId, scope: ScopeId) -> Result<bool> {
+        let (Resolved::Comp(c), None) = self.resolve(plan, scope)? else {
+            return Ok(false);
+        };
+        let copies = |p: &crate::compile::ir::ElemPlan| p.list == ListLen::AsReferent;
+        Ok(self.components.referent[c.index()] == CompIdx::NONE
+            && self.plan_of(c).is_some_and(copies))
+    }
+
     /// The one slot a reference names, and the label of a reader's edge to
     /// it. Errors with a placeholder `ArityMismatch` (callers fill in type
     /// and prop) when the reference names several cells.
@@ -1659,6 +1658,9 @@ impl<'c> Builder<'c> {
             [] if !self.compiled.plans.refs[plan.index()].entries.is_empty() => {
                 Ok(self.missing_slot())
             }
+            // A copy that stands for one value, its source not built yet (in
+            // an iteration a build before the last has none of).
+            [] if self.copies_nothing(plan, scope)? => Ok(self.missing_slot()),
             _ => Err(Error::ArityMismatch {
                 component_type: String::new(),
                 prop: String::new(),
@@ -1852,10 +1854,20 @@ impl Builder<'_> {
             at = Some(self.components.parent[p.index()]).filter(|q| *q != CompIdx::NONE);
         }
         let dast = self.compiled.dast;
+        // It, and what it is made from: of a clone in a copied container,
+        // what its plan says.
+        let mut made_from = vec![c];
+        while made_from.len() < 64 {
+            let r = made_from[made_from.len() - 1];
+            let next = match self.components.referent[r.index()] {
+                CompIdx::NONE => self.written_extend_referent(r),
+                r => Some(r),
+            };
+            let Some(next) = next else { break };
+            made_from.push(next);
+        }
         let over = overrides(|name| {
-            let mut k = Some(c);
-            for _ in 0..64 {
-                let r = k?;
+            for &r in &made_from {
                 let node = self.components.dast_node[r.index()];
                 let ty = self.components.component_type[r.index()];
                 if node != NodeId::NONE
@@ -1871,7 +1883,6 @@ impl Builder<'_> {
                     }
                     return Some(text);
                 }
-                k = Some(self.components.referent[r.index()]).filter(|x| *x != CompIdx::NONE);
             }
             None
         });

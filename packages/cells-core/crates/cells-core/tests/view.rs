@@ -494,6 +494,50 @@ fn check_work_turned_off_takes_the_sections_button_away() {
     assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
 }
 
+/// A document that submits by itself (`autoSubmit`) shows no check-work
+/// button, a container's no more than an answer's.
+#[test]
+fn a_container_has_no_button_where_answers_submit_themselves() {
+    let source = r#"<section name="s" sectionWideCheckWork><answer>x</answer></section>"#;
+    for (auto_submit, expected) in [(false, true), (true, false)] {
+        let mut doc = load(source).unwrap();
+        doc.set_auto_submit(auto_submit);
+        let (v, root) = view(&doc, DisplayFlags::default());
+        let sent = props(element(&root, &v, &doc, "s"));
+        assert_eq!(sent["createSubmitAllButton"], Value::Bool(expected));
+    }
+}
+
+/// Each container with a check-work button is sent whether it is disabled,
+/// by its own attribute or a container's, as the answers in it are
+/// (INHERITANCE-1.4): a press would be refused.
+#[test]
+fn a_containers_button_is_told_whether_it_is_disabled() {
+    const A: &str = r#"<answer>x</answer>"#;
+    let disabled = |source: &str| {
+        let doc = load(source).unwrap();
+        let (v, root) = view(&doc, DisplayFlags::default());
+        props(element(&root, &v, &doc, "s"))["disabled"].clone()
+    };
+    for tag in [
+        "section", "problem", "aside", "proof", "p", "div", "span", "ol", "ul",
+    ] {
+        for (around, written, expected) in [
+            ("", "", false),
+            ("", " disabled", true),
+            (" disabled", "", true),
+            (" disabled", r#" disabled="false""#, false),
+        ] {
+            let source = format!(
+                r#"<section{around}><{tag} name="s" sectionWideCheckWork{written}>{A}</{tag}></section>"#
+            );
+            assert_eq!(disabled(&source), Value::Bool(expected), "{source}");
+        }
+    }
+    let document = format!(r#"<document name="s" documentWideCheckWork disabled>{A}</document>"#);
+    assert_eq!(disabled(&document), Value::Bool(true));
+}
+
 /// Each container with a check-work button is sent whether it shows
 /// correctness, its own or the nearest around it, so the button of one that
 /// doesn't says a response was saved, not how it did
@@ -1037,8 +1081,8 @@ fn a_sliders_label_is_not_among_its_children() {
     assert_eq!(shown(&root), ["document", "p", "slider"]);
 }
 
-/// A title written in a group or a module is the title of the section the
-/// group is in (PLACEMENT-1.1), drawn in its heading and read by its
+/// A title written in a group, a module or a case always shown is the title
+/// of the section it is in (PLACEMENT-1.1), drawn in its heading and read by its
 /// `title`; at the top of a document it shows where it is written.
 #[test]
 fn a_title_in_a_group_is_the_title_of_what_the_group_is_in() {
@@ -1047,6 +1091,7 @@ fn a_title_in_a_group_is_the_title_of_what_the_group_is_in() {
         r#"<group name="g"><title>T</title></group>"#,
         r#"<module name="m"><group><title>T</title></group></module>"#,
         "<title>Old</title><module><title>T</title></module>",
+        r#"<conditionalContent condition="true"><title>T</title></conditionalContent>"#,
     ] {
         let doc = load(&format!(
             r#"<section name="s">{inside}<p>a</p></section><text name="t">$s.title</text>"#
@@ -1060,11 +1105,6 @@ fn a_title_in_a_group_is_the_title_of_what_the_group_is_in() {
     let doc = load("<module><title>T</title><p>a</p></module>").unwrap();
     let (_, root) = view(&doc, DisplayFlags::default());
     assert_eq!(shown(&root), ["document", "title", "p"]);
-    let doc = load(
-        r#"<section name="s"><conditionalContent condition="true"><title>T</title></conditionalContent></section><p>$s.title</p>"#,
-    )
-    .unwrap();
-    assert!(!doc.diagnostics().is_empty());
 }
 
 #[test]
@@ -4523,6 +4563,66 @@ fn a_graph_says_if_it_is_decorative_and_a_description_is_trimmed() {
         props(element(&root, &v, &doc, "i"))["shortDescription"],
         "an image"
     );
+}
+
+/// What an extend or a copy of a graph makes is its own, and a reference
+/// written in either is what it names (ACTIONS-1.1, #5999).
+#[test]
+fn a_click_in_an_extend_of_a_graph_is_its_own() {
+    for (graphs, clicked) in [
+        (
+            r#"<graph name="g"><point name="t">(1,2)</point></graph><graph name="h" extend="$g"/>"#,
+            "t",
+        ),
+        (
+            r#"<graph name="g"><point name="t">(1,2)</point></graph><graph name="h" copy="$g"/>"#,
+            "t",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g"/><graph name="h" extend="$g">$t</graph>"#,
+            "t ref",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g"/><graph name="h" copy="$g">$t</graph>"#,
+            "t ref",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g">$t</graph><graph name="h" extend="$g"/>"#,
+            "t ref",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g">$t</graph><graph name="h" extend="$g">$t</graph>"#,
+            "t ref ref",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="g"/><graph name="h" extend="$g">$t</graph><graph extend="$h"/>"#,
+            "t ref",
+        ),
+        (
+            r#"<graph name="g"><point name="t">(1,2)</point></graph><group name="k">$g</group>"#,
+            "t ref",
+        ),
+        (
+            r#"<group name="g"><graph><point name="t">(1,2)</point></graph></group><group extend="$g"/>"#,
+            "t",
+        ),
+        (
+            r#"<graph><point name="t">(1,2)</point></graph><graph name="h"><repeat for="1 2">$t</repeat></graph>"#,
+            "t ref ref",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{graphs}<number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/>"#
+        ))
+        .unwrap();
+        let t = doc.resolve_path("t").unwrap();
+        let got: Vec<&str> = (0..doc.n_components())
+            .map(cells_core::CompIdx::from_index)
+            .filter(|&c| doc.component_type(c).tag() == "point" && doc.click_target(c))
+            .map(|c| if c == t { "t" } else { "ref" })
+            .collect();
+        assert_eq!(got.join(" "), clicked, "{graphs}");
+    }
 }
 
 /// An extend is a component of its own: a click on it is no click on its

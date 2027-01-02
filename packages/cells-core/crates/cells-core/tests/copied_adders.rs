@@ -117,3 +117,123 @@ fn two_adders_children_keep_the_order_of_the_presses() {
     press(&mut fresh, "add2");
     assert_eq!(counts(&fresh), "abc|abc");
 }
+
+/// Each addition is told from the others however many there are: what one
+/// adder added stays, with the values it was made with, when another adds
+/// (#6021).
+#[test]
+fn many_additions_of_two_adders_keep_their_values() {
+    let src = r#"<number name="a">0</number><p name="n"></p>
+        <updateValue name="c" target="$a" newValue="$a+1"/>
+        <callAction actionName="addChildren" target="$n" triggerWith="$c"> <number copyWithState="$a"/></callAction>
+        <updateValue name="d" target="$a" newValue="$a+1"/>
+        <callAction actionName="addChildren" target="$n" triggerWith="$d"> <number copyWithState="$a"/>d</callAction>
+        <callAction name="del" actionName="deleteChildren" target="$n" number="58"/>"#;
+    let mut doc = load(src).unwrap();
+    let shows = |doc: &Document| counts(doc).split_whitespace().collect::<String>();
+    let mut made = Vec::new();
+    for k in 1..=60 {
+        let second = k > 40 && k % 3 == 0;
+        press(&mut doc, if second { "d" } else { "c" });
+        made.push(format!("{k}{}", if second { "d" } else { "" }));
+    }
+    assert_eq!(shows(&doc), made.join(","));
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(shows(&fresh), made.join(","));
+    press(&mut fresh, "del");
+    press(&mut fresh, "d");
+    assert_eq!(shows(&fresh), "1,2,61d");
+}
+
+/// A button copied without its target adds to it what the copy holds, in
+/// the order of the presses, and a copy of the copy its own; an extend of
+/// the target shows each (COPIES-1.4, #6016).
+#[test]
+fn a_button_copied_without_its_target_adds_the_copys_values() {
+    let src = r#"<p name="n">a</p>
+        <module name="s"><moduleAttributes><number name="m">1</number></moduleAttributes>
+        <number name="k">3</number><updateValue name="u" target="$k" newValue="$k+1"/>
+        <callAction name="add" actionName="addChildren" target="$n" triggerWith="$u">;<number copyWithState="$k"/>:$m</callAction></module>
+        <module name="c" copy="$s" m="7"/><module name="d" copy="$c"/><module name="e" extend="$s"/>
+        <p name="x" extend="$n"/>"#;
+    let mut doc = load(src).unwrap();
+    let steps = [
+        ("s.u", "a;4:1"),
+        ("c.u", "a;4:1, ;4:7"),
+        ("c.u", "a;4:1, ;4:7, ;5:7"),
+        ("d.u", "a;4:1, ;4:7, ;5:7, ;4:7"),
+        ("e.u", "a;4:1, ;4:7, ;5:7, ;4:7, ;5:1"),
+    ];
+    for (name, shows) in steps {
+        press(&mut doc, name);
+        assert_eq!(counts(&doc), shows, "{name}");
+        assert_eq!(common::text(&doc, "x"), shows, "{name}, in the extend");
+    }
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(counts(&fresh), "a;4:1, ;4:7, ;5:7, ;4:7, ;5:1");
+    press(&mut fresh, "c.u");
+    assert_eq!(counts(&fresh), "a;4:1, ;4:7, ;5:7, ;4:7, ;5:1, ;6:7");
+}
+
+/// The same in a copy of what holds the target and a copied button.
+#[test]
+fn a_copied_button_in_a_copied_container_adds_to_its_target() {
+    let mut doc = load(
+        r#"<group name="o"><p name="q">a</p>
+        <section name="s"><number name="k">3</number><callAction name="add" actionName="addChildren" target="$q">;<number copy="$k"/></callAction><updateValue name="u" target="$k" newValue="$k+1"/></section>
+        <section name="c" copy="$s"/></group><group name="o2" copy="$o"/><p name="n">$o.q|$o2.q</p>"#,
+    )
+    .unwrap();
+    press(&mut doc, "o.c.add");
+    press(&mut doc, "o2.c.add");
+    press(&mut doc, "o2.s.add");
+    assert_eq!(counts(&doc), "a;3|a;3, ;3");
+}
+
+/// What is added reads the names of where the button is, not of where its
+/// target is.
+#[test]
+fn what_is_added_reads_the_names_around_its_button() {
+    let mut doc = load(
+        r#"<section name="t"><number name="k">100</number><p name="n">a</p></section>
+        <section name="s"><number name="k">3</number><callAction name="add" actionName="addChildren" target="$t.n">;$k</callAction></section>"#,
+    )
+    .unwrap();
+    press(&mut doc, "s.add");
+    assert_eq!(common::text(&doc, "t.n"), "a;3");
+}
+
+/// A `hide` written on a copy of what a copied container holds hides it, in
+/// what the page is sent too (INHERITANCE-1.12, #6004).
+#[test]
+fn a_hidden_child_added_in_a_copied_container_is_not_drawn() {
+    use cells_core::api::Element;
+    use cells_core::view::{DisplayFlags, View};
+    for copy in [
+        "copy",
+        "copyWithState",
+        "extend",
+        "copyWithState hide=\"false\" copy",
+    ] {
+        let (copy, drawn) = match copy.split_once(" hide=\"false\"") {
+            Some((copy, _)) => (format!("{copy}=\"$k\" hide=\"false\""), 1),
+            None => (format!("{copy}=\"$k\" hide"), 0),
+        };
+        let src = format!(
+            r#"<module name="m"><setup><number name="k">3</number></setup><graph name="g"/>
+            <callAction name="add" actionName="addChildren" target="$g"><number {copy}/><point>(1,2)</point></callAction></module>
+            <module name="c" copy="$m"/>"#
+        );
+        let mut doc = load(&src).unwrap();
+        press(&mut doc, "c.add");
+        let root = View::new(&doc, DisplayFlags::default(), Default::default()).tree(&doc);
+        let count = |tag: &str| {
+            (root.elements.values())
+                .filter(|e| matches!(e, Element::Component { component_type, .. } if component_type == tag))
+                .count()
+        };
+        assert_eq!((count("number"), count("point")), (drawn, 1), "{src}");
+    }
+}

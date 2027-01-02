@@ -101,3 +101,128 @@ fn a_list_of_a_conditional_passes_it_to_the_list_its_case_shows() {
     step(4.0, "1", "||5, 6, 7|8");
     step(1.0, "2", "2|2|2|8");
 }
+
+/// A case's math that is a number takes what is typed through the list of
+/// the conditional, as it does typed into `<mathInput>$cc</mathInput>`: a
+/// number or a symbol (ACTIONS-1.4, CHOICES-1.8).
+#[test]
+fn one_math_takes_an_entry_through_the_list_of_its_conditional() {
+    for (list, binding) in [
+        (r#"<list name="w">$cc</list>"#, "$w"),
+        (r#"<list name="w" type="math">$cc</list>"#, "$w"),
+        (r#"<list name="w">$cc</list>"#, "$cc"),
+    ] {
+        steps(
+            &format!(
+                r#"<booleanInput name="c">true</booleanInput><math name="m">3</math><conditionalContent name="cc" condition="$c">$m</conditionalContent>{list}<mathInput list name="i">{binding}</mathInput><p name="p">$w|$m</p>"#
+            ),
+            "3|3",
+            &[
+                ("4", "4|4"),
+                ("x", "x|x"),
+                ("5, 6", "x|x"),
+                ("7", "7|7"),
+                ("hide", "|7"),
+            ],
+        );
+    }
+}
+
+/// So does one among other items: all of an entry is taken, not its other
+/// items alone.
+#[test]
+fn a_case_among_other_items_takes_its_entry_with_them() {
+    for ty in ["", r#" type="number""#] {
+        steps(
+            &format!(
+                r#"<booleanInput name="c">true</booleanInput><math name="m">3</math><conditionalContent name="cc" condition="$c">$m</conditionalContent><list name="w"{ty}>$cc 7</list><mathInput list name="i">$w</mathInput><p name="p">$w|$m</p>"#
+            ),
+            "3, 7|3",
+            &[("6, 8", "6, 8|6")],
+        );
+    }
+}
+
+/// A case that names a list and one that writes its own each take any count
+/// (ACTIONS-1.4).
+#[test]
+fn a_list_written_in_an_else_takes_another_count() {
+    let cases = r#"<case condition="$c">$l</case><else><list type="math">8 9</list></else>"#;
+    for list in [
+        format!(
+            r#"<conditionalContent name="cc">{cases}</conditionalContent><list name="w">$cc</list>"#
+        ),
+        format!(
+            r#"<list name="w" type="math"><conditionalContent>{cases}</conditionalContent></list>"#
+        ),
+    ] {
+        steps(
+            &format!(
+                r#"<booleanInput name="c">true</booleanInput><list name="l" type="math">1 2</list>{list}<mathInput list name="i">$w</mathInput><p name="p">$w|$l</p>"#
+            ),
+            "1, 2|1, 2",
+            &[
+                ("5, 6, 7", "5, 6, 7|5, 6, 7"),
+                ("hide", "8, 9|5, 6, 7"),
+                ("3", "3|5, 6, 7"),
+                ("show", "5, 6, 7|5, 6, 7"),
+            ],
+        );
+    }
+}
+
+/// So in a repeat, each iteration its own list, read by `$r[1].w`.
+#[test]
+fn each_iteration_of_a_repeat_takes_another_count() {
+    for list in [
+        r#"<conditionalContent name="cc" condition="$c"><list type="math">1 2</list></conditionalContent><list name="w">$cc</list>"#,
+        r#"<list name="w" type="math"><conditionalContent><case condition="$c"><list type="math">1 2</list></case><else><list type="math">8 9</list></else></conditionalContent></list>"#,
+    ] {
+        let source = format!(
+            r#"<booleanInput name="c">true</booleanInput><repeat name="r" for="1 2">{list}<mathInput list name="i">$w</mathInput></repeat><p name="p">$r[1].w|$r[2].w</p>"#
+        );
+        let mut doc = load(&source).unwrap();
+        assert_eq!(text(&doc, "p"), "1, 2|1, 2", "{source}");
+        type_into(&mut doc, "r[1].i", "5, 6, 7");
+        assert_eq!(text(&doc, "p"), "5, 6, 7|1, 2", "{source}");
+        type_into(&mut doc, "r[2].i", "8");
+        assert_eq!(text(&doc, "p"), "5, 6, 7|8", "{source}");
+    }
+}
+
+/// A fraction typed stays exact in the case's math, as typed into an input
+/// bound to the math itself (ACTIONS-1.4, ADR 0141), by either case, in a
+/// list and among its items; a decimal stays one.
+#[test]
+fn a_fraction_typed_through_a_conditional_stays_exact() {
+    let cases = r#"<math name="m">3</math><math name="k">5</math><conditionalContent name="cc"><case condition="$c">$m</case><else>$k</else></conditionalContent>"#;
+    for (input, seven) in [
+        (r#"<mathInput name="i">$cc</mathInput>"#, ""),
+        (
+            r#"<list name="w">$cc</list><mathInput list name="i">$w</mathInput>"#,
+            "",
+        ),
+        (
+            r#"<list name="w">$cc 7</list><mathInput list name="i">$w</mathInput>"#,
+            ", 7",
+        ),
+    ] {
+        let source = format!(
+            r#"<booleanInput name="c">true</booleanInput>{cases}{input}<p name="p">$m|$k|$cc</p>"#
+        );
+        let typed = |x: &str| format!("{x}{seven}");
+        steps(
+            &source,
+            "3|5|3",
+            &[
+                (&typed("3/4"), "3/4|5|3/4"),
+                (&typed("0.75"), "0.75|5|0.75"),
+                (&typed("6/8"), "6/8|5|6/8"),
+                (&typed("1/3"), "1/3|5|1/3"),
+                ("hide", "1/3|5|5"),
+                (&typed("2/3"), "1/3|2/3|2/3"),
+                ("show", "1/3|2/3|1/3"),
+            ],
+        );
+    }
+}

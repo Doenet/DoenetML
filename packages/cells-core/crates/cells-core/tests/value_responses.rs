@@ -594,3 +594,28 @@ fn content_beside_awards_is_an_award() {
     );
     earns(&format!("x{input}z"), &[("x", "1"), ("z", "0")], 1);
 }
+
+/// Each value read is recorded, one that is no number too: a `NaN` beside
+/// others isn't taken for the answer's own response, which it has none of.
+#[test]
+fn a_value_that_is_no_number_is_recorded_beside_others() {
+    for n in ["0/0", "sqrt(-1)", "x", "NaN"] {
+        let mut doc = load(&format!(
+            r#"<number name="n">{n}</number><number name="k">1/0</number><answer name="a"><award><when>$n=1 and $k=2</when></award></answer>"#
+        ))
+        .unwrap();
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        let sent: Vec<(String, Option<String>)> = (doc.submission(a).into_iter())
+            .map(|r| (r.text, r.source))
+            .collect();
+        assert_eq!(
+            sent,
+            [
+                ("NaN".to_string(), Some("n".to_string())),
+                ("Infinity".to_string(), Some("k".to_string()))
+            ],
+            "{n}"
+        );
+    }
+}

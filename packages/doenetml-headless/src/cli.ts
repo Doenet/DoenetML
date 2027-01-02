@@ -245,7 +245,7 @@ function formatGrade(file: string, result: GradeStateResult): string {
             : []),
         ...result.answers.map(
             (a) =>
-                `  ${a.stableKey ?? `(no stable key, ${at(a.position)})`}: credit ${a.credit} (stored: ${a.stored.creditAchieved}, ${plural(a.stored.numSubmissions, "submission")})`,
+                `  ${a.stableKey ?? `(no stable key, ${at(a.position)})`}: credit ${a.credit} (stored: ${a.stored.creditAchieved}, ${plural(a.stored.numSubmissions, "submission")})${a.error !== undefined ? ` ERROR: ${a.error}` : ""}`,
         ),
         ...formatDiagnostics(result.diagnostics),
     ].join("\n");

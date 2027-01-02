@@ -69,3 +69,48 @@ fn a_function_in_an_iteration_is_in_its_own_variable() {
     let c = repeat(r#"<curve name="c" variable="t">($v t, t)</curve>"#);
     assert_eq!(shows(&c, "$$r[2].c.fs[1](3)"), "9");
 }
+
+/// A function with no domain of its own has the range the curve writes, and
+/// the curve is drawn as it is where no function of it is read.
+#[test]
+fn a_curves_range_is_its_functions_domain() {
+    for (curve, path, domain) in [
+        (
+            r#"<curve name="c"><function>x^2</function></curve>"#,
+            "f",
+            "(-∞, ∞)",
+        ),
+        (
+            r#"<curve name="c" parMin="-1" parMax="1"><function>x^2</function></curve>"#,
+            "f",
+            "[-1, 1]",
+        ),
+        (
+            r#"<curve name="c" parMax="2.5">x^2</curve>"#,
+            "f",
+            "(-∞, 2.5]",
+        ),
+        (
+            r#"<curve name="c" parMin="-1" parMax="1"><function domain="[0,3]">x^2</function></curve>"#,
+            "f",
+            "[0, 3]",
+        ),
+        (
+            r#"<curve name="c" parMin="0" parMax="2" variable="t">(t,t^2)</curve>"#,
+            "fs[2]",
+            "[0, 2]",
+        ),
+    ] {
+        let doc = load(&format!(r#"{curve}<p name="p">$c.{path}.domain</p>"#)).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), domain, "{curve}");
+        // The curve's own range is the same where the function is read.
+        let ends = |read: &str| {
+            let doc = load(&format!(
+                r#"{curve}<p name="p">$c.parMin $c.parMax</p><setup>{read}</setup>"#
+            ));
+            text(&doc.unwrap(), "p")
+        };
+        assert_eq!(ends(&format!("$c.{path}")), ends(""), "{curve}");
+    }
+}

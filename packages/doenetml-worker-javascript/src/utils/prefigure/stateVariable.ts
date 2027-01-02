@@ -920,7 +920,6 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
                     "doenet-w0063": decided("widthDecidedByDoenetML"),
                     "doenet-w0064": decided("aspectRatioDecidedByDoenetML"),
                     "doenet-w0118": decided("gridDecidedByDoenetML"),
-                    "doenet-w0174": decided("axisScalesDecidedByDoenetML"),
                 }),
             };
         },
@@ -929,7 +928,7 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
 
 /**
  * Whether the graph's attributes that the diagnostics about its bounds,
- * size, grid and axis scales come from are written in the DoenetML
+ * size and grid come from are written in the DoenetML
  * (`decidedByDoenetML`), for the level of each (DIAGNOSTICS-2.2).
  */
 function graphAttributesDecidedDependencies() {
@@ -945,9 +944,6 @@ function graphAttributesDecidedDependencies() {
         widthDecidedByDoenetML: decided(width),
         aspectRatioDecidedByDoenetML: decided(aspectRatio),
         gridDecidedByDoenetML: decided([...bounds, "grid"]),
-        // the scales a field's arrows are normalized with: the bounds over
-        // the width and height
-        axisScalesDecidedByDoenetML: decided(aspectRatio),
     };
 }
 

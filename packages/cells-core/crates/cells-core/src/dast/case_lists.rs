@@ -499,7 +499,7 @@ impl Dast {
         let mut named: Vec<(&str, Option<StrId>)> = Vec::new();
         for n in self.elements() {
             let tag = self.str(n);
-            if !matches!(tag, "sort" | "shuffle" | "group") {
+            if !matches!(tag, "sort" | "shuffle" | "collect" | "group") {
                 continue;
             }
             let Some(name) = self.written_name(n) else {
@@ -858,7 +858,11 @@ impl Dast {
                     }
                     if !made.contains(&choice) {
                         made.push(choice);
-                        out.extend(held.into_iter().map(|(case, x)| {
+                        // A list of its own there is one as it is, which a
+                        // write may give any count (ACTIONS-1.4).
+                        let own = |x| self.is_in(x, LISTS) && self.extend_attr_count(x) == 0;
+                        let held = held.into_iter().filter(|&(_, x)| !own(x));
+                        out.extend(held.map(|(case, x)| {
                             // Text is an entry of the list's own type.
                             let text = self.kind(x) == NodeKind::Text;
                             (

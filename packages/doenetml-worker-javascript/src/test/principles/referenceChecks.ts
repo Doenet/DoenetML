@@ -287,6 +287,11 @@ export async function readReference(
     return made;
 }
 
+/** The code of an error that the cells core reports at the element its own
+ * build stopped at. It is the core's fault and never the author's, so no
+ * case and no docs example can expect it. */
+export const CORE_FAULT = "cells-unchecked";
+
 export type ActualDiagnostic = {
     code: string;
     level: string;

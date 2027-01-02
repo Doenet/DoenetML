@@ -941,6 +941,18 @@ fn interval_wires(
     [lo, hi, flag(iv.lo_closed), flag(iv.hi_closed)]
 }
 
+/// Whether `p`, a `domain`, names a math or a math input whose value may be
+/// an interval (ATTRIBUTES-1.2, #6018): not one written as something else
+/// that nothing a reader enters changes.
+fn names_a_math_interval(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    ctx.ref_kind(p) == Some(ValueKind::Math)
+        && (ctx.attr_reads_an_input("domain")
+            || ctx.starts_as(p).is_none_or(|text| {
+                let text = text.trim();
+                text.contains(',') && text.starts_with(['(', '[']) && text.ends_with([')', ']'])
+            }))
+}
+
 /// The domains of a function of `n` variables whose `domain` names an
 /// interval (`$i`), a list of them or another function's `domain`, alone or
 /// among others and intervals written (`$i (0, 1]`): read as the document
@@ -960,7 +972,7 @@ fn referenced_domains(
     for tok in toks {
         match tok {
             Token::Cell(p) if depth == 0 => {
-                if !ctx.names_intervals(p) {
+                if !ctx.names_intervals(p) && !names_a_math_interval(ctx, p) {
                     return Ok(None);
                 }
                 named = true;
@@ -999,7 +1011,9 @@ fn referenced_domains(
             let ListEntry::Ref(q) = entry else {
                 return Ok(None);
             };
-            let math = ctx.sym_tokens(&[Token::Cell(q)])?;
+            // A pair in a math is an interval here (function.domain).
+            let pairs = Post::None.with_shapes(false, !ctx.names_intervals(p));
+            let math = Source::sym_expr(ctx.sym_tokens_id(&[Token::Cell(q)])?, pairs);
             maths.push(wiring.hidden(math));
         }
     }
@@ -1025,7 +1039,7 @@ fn zero_formula() -> Wire {
 
 /// `value` while the `choice` of a conditional, `shown`, is a case, else
 /// `other`.
-fn while_shown(wiring: &mut ElemWiring, shown: Port, value: Wire, other: Wire) -> Wire {
+pub(crate) fn while_shown(wiring: &mut ElemWiring, shown: Port, value: Wire, other: Wire) -> Wire {
     let one = wiring.hidden(Source::constant(1.0));
     let any = wiring.hidden(Source::computed(OpSpec::Min, vec![shown, one]));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
@@ -1616,21 +1630,34 @@ fn info_settings_from_input(ctx: &mut PlanCtx<'_, '_>) {
 /// they would capture (ADR 0088).
 fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    // A point it goes through read from what a reader enters
-    // (DIAGNOSTICS-2.9, #5180).
-    crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
     info_settings_from_input(ctx);
-    // Points at one x make no function (function.same-x, #5193).
-    diagnose_one_x(ctx, None, &attrs)?;
     // A derivative's attributes are no `<function>`'s: made without them,
     // as ones nothing reads (`types::ONE_TAGS_ATTRS`, which keeps them
     // out of its export).
     if differentiated == Differentiated::No {
+        // A point it goes through read from what a reader enters
+        // (DIAGNOSTICS-2.9, #5180).
+        for name in ["through", "minima", "maxima", "extrema"] {
+            crate::components::geometry::info_if_position_from_input(ctx, Some(name));
+        }
+        // Points at one x make no function (function.same-x, #5193).
+        diagnose_one_x(ctx, None, &attrs)?;
         for (attr, written) in [
             ("derivVariables", &attrs.derivVariables),
             ("derivVariable", &attrs.derivVariable),
         ] {
             if !written.is_empty() {
+                ctx.error_not_boxing(&Error::UnsupportedAttribute {
+                    tag: ctx.component_type().tag().into(),
+                    attr: attr.into(),
+                });
+            }
+        }
+    } else {
+        // What makes a function from points says what a function is, which
+        // what a derivative is of says already (ATTRIBUTES-2.5).
+        for attr in FROM_POINTS {
+            if ctx.written_attr_nodes(attr).is_some() {
                 ctx.error_not_boxing(&Error::UnsupportedAttribute {
                     tag: ctx.component_type().tag().into(),
                     attr: attr.into(),
@@ -1649,6 +1676,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<E
     ctx.set_formula_binds(was);
     planned
 }
+
+/// The attributes that make a function from points.
+const FROM_POINTS: [&str; 5] = ["through", "throughSlopes", "minima", "maxima", "extrema"];
 
 /// The names a function's formula binds: its variables as written, the
 /// current core's defaults (`x`, `y`, `z`) when it writes none, and
@@ -1859,7 +1889,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let attrs = Attrs::of(ctx.record());
     let nodes = attrs.children.clone().unwrap_or_default();
     let at = Props::PORTS;
-    let mt = ctx.math_text(&nodes)?;
+    let mt = ctx.formula_text(&nodes)?;
     let is_function = differentiated == Differentiated::No;
     // A function made from a function seeks its extrema as far as that one
     // does (#5349).
@@ -1997,6 +2027,25 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         }
         None => num_inputs(ctx, &attrs, written.len())?,
     };
+    // More variables named than it has inputs (function.several-inputs).
+    if is_function
+        && live.is_none()
+        && written.len() > n
+        && ctx.written_attr_nodes("variables").is_some()
+    {
+        let has = match n {
+            1 => "1 input, the first".to_string(),
+            n => format!("{n} inputs, the first {n}"),
+        };
+        ctx.warn_at_attribute(
+            "variables",
+            "cells-function-variables-past-inputs",
+            &format!(
+                "This `<function>` has {has} of its `variables`, and the others are constants in it. Write a larger `numInputs`, or leave the others out of `variables`."
+            ),
+            &[("inputs", n.to_string())],
+        );
+    }
     // Its one `variables` a list a reference names, where no count is
     // written: as many inputs as that holds, which may change (#5835).
     let listed = match (&written[..], &live) {
@@ -2653,6 +2702,8 @@ struct Room {
     tuples: usize,
     /// How many references outside a tuple are still to be read.
     refs: usize,
+    /// Whether a point may give one coordinate alone, as an extremum may.
+    halves: bool,
 }
 
 /// A point an attribute gives, or a place in a list of a live length.
@@ -2716,7 +2767,9 @@ fn given_points(
                 let group = &toks[start..i];
                 let inner = &group[1..group.len().saturating_sub(1)];
                 let entries = tuple_entries(group).unwrap_or_else(|| vec![inner.to_vec()]);
-                let given = entries.iter().any(|e| !e.is_empty());
+                // A point to go through has both (function.points-not-numbers).
+                let given = entries.iter().any(|e| !e.is_empty())
+                    && (room.halves || entries.len() == 1 || entries.iter().all(|e| !e.is_empty()));
                 let numbers = given && !entries.iter().any(|e| holds_a_symbol(e));
                 others |= !numbers || entries.len() > 3;
                 spatial |= numbers && entries.len() == 3;
@@ -2783,7 +2836,8 @@ fn named_points(
 ) -> Result<()> {
     let cap = ctx.live_cap_up_to(LEAST_LIVE.min(most), most);
     let (count, at): (Port, Vec<[Port; 2]>) = if ctx.names_points_as_math(p) {
-        let list = wiring.hidden(Source::reference(p));
+        let list = (ctx.entry_math(&ListEntry::Ref(p))).expect("a reference is math");
+        let list = wiring.hidden(Source::sym_expr(list, crate::program::Post::None));
         let count = wiring.hidden(Source::computed(
             OpSpec::Sym(SymKind::ListCount),
             vec![list],
@@ -2943,6 +2997,7 @@ pub(crate) fn plan_spline(
         points: most,
         tuples: 0,
         refs: 0,
+        halves: false,
     };
     let mut given = Vec::new();
     for (nodes, kind) in given_kinds(attrs) {
@@ -2987,6 +3042,7 @@ pub(crate) fn plan_spline(
         given.push((toks, kind, name));
     }
     for (toks, kind, name) in given {
+        room.halves = kind != Kind::Point;
         let GivenPoints {
             points,
             others,

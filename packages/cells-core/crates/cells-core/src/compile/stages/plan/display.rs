@@ -210,6 +210,22 @@ impl Planning<'_> {
             let Some(echo) = row.echo else {
                 continue;
             };
+            // A container's display setting that no value gives is read from
+            // what is written ([`Self::container_settings`]).
+            let of_container = echo.drawn
+                && (crate::document::DISPLAY_SETTINGS
+                    .iter()
+                    .zip(self.settings_said))
+                .any(|(name, said)| {
+                    *name == row.name
+                        && !(said
+                            && node != NodeId::NONE
+                            && d.attr_peek(node, name)
+                                .is_some_and(|a| self.rd.attr_text(a).is_none()))
+                });
+            if of_container {
+                continue;
+            }
             if let Some(choices) = echo.choices
                 && echo.specified.is_none()
                 && told.insert(row.name)
@@ -357,6 +373,13 @@ impl Planning<'_> {
                 // Decimals that are no number round nothing, as digits that
                 // are none (0) do, not to a whole number.
                 let none = match row.name {
+                    // What is in a container then shows as if it weren't
+                    // written there (VALUES-1.7).
+                    "displayDigits" | "displayDecimals"
+                        if crate::components::derived::passes_settings(component_type) =>
+                    {
+                        f64::NAN
+                    }
                     "displayDecimals" => f64::NEG_INFINITY,
                     _ => 0.0,
                 };
@@ -1137,10 +1160,10 @@ impl Planning<'_> {
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok();
         let plan = p.map(|p| self.ar.refs[p.index()].clone());
         // The path of one by an index names the index's own.
-        if !plan
-            .as_ref()
-            .is_some_and(|p| crate::compile::read::goes_by_index(&p.steps))
-        {
+        let by_cell = |s: &Step| matches!(s, Step::Item(_, ix) if ix.is_dynamic());
+        if !plan.as_ref().is_some_and(|p| {
+            crate::compile::read::goes_by_index(&p.steps) || p.steps.iter().any(by_cell)
+        }) {
             self.ar.truncate_refs(n);
         }
         plan.filter(|of| of.prop.is_none() && of.entries.is_empty() && !of.names_nothing())
@@ -1222,11 +1245,12 @@ impl Planning<'_> {
         // In a list, what the list writes comes before what the source
         // does (LISTS-1.5, INHERITANCE-1.8), so the setting is not the
         // extend's own: the view finds the source's where neither writes
-        // one.
+        // one. A repeat writes none.
         let (mut at, mut ae) = (t, e);
         while let Some((up, ue, row)) = self.rd.enclosing_row(at, ae) {
             let ty = row.component_type;
-            if !of_item && (ty.lists_items() || ty.lists_entries()) {
+            if !of_item && (ty.lists_items() || ty.lists_entries()) && ty.prop_index(name).is_some()
+            {
                 return Ok(None);
             }
             (at, ae) = (up, ue);
@@ -1295,7 +1319,7 @@ impl Planning<'_> {
         } else {
             p
         };
-        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, whole) {
+        if let Some((rt, re)) = self.rd.read_target(&self.ar, t, whole) {
             let row = self.rd.referent_row(rt, re);
             let fixed = match row.component_type.prop_index(name) {
                 Some(k) => (self.tables[rt.index()].plans[re.index()].props.get(k))
@@ -1433,7 +1457,7 @@ impl Planning<'_> {
             }
             return self.setting_of(t, owner, name, true, false);
         }
-        let Some((rt, x)) = self.rd.static_target(&self.ar, t, owner) else {
+        let Some((rt, x)) = self.rd.read_target(&self.ar, t, owner) else {
             return Ok(None);
         };
         let node = self.rd.referent_row(rt, x).node;
@@ -1457,9 +1481,8 @@ impl Planning<'_> {
 
     /// The display settings container `e` writes, which what is in it shows
     /// by (INHERITANCE-1.5, #3214), noted for the build, the template graph
-    /// and the view. Only ones the DoenetML fixes, literal or a number it
-    /// writes (`displayDigits="$k"`): one another value gives is refused, at
-    /// the attribute.
+    /// and the view: each the value written, or that the container's echo
+    /// holds what gives it.
     pub(super) fn container_settings(&mut self, t: TemplateId, e: ElemId) {
         if !self.settings_said.contains(&true) {
             return;
@@ -1487,14 +1510,7 @@ impl Planning<'_> {
                     self.item_holds_repeats(t, e, name);
                     continue;
                 }
-                None if let Some((_, k)) = self.rd.known_number_at(t, row.name_scope, a) => {
-                    (self.planned.container_settings.read).push((node, attr, k));
-                    continue;
-                }
-                None => Error::UnsupportedAttribute {
-                    tag: self.rd.written_tag(t, e),
-                    attr,
-                },
+                None => continue,
             };
             self.ar.error_at(node, &error);
         }
@@ -1504,8 +1520,8 @@ impl Planning<'_> {
         }
     }
 
-    /// The display settings the DoenetML fixes that container `e` writes, and after them
-    /// what the container it is a copy of writes.
+    /// The display settings container `e` writes, and after them what the
+    /// container it is a copy of writes.
     fn container_says(&self, t: TemplateId, e: ElemId) -> crate::document::Settings {
         let d = self.rd.dast;
         let mut at = (t, e);
@@ -1519,19 +1535,18 @@ impl Planning<'_> {
                 break;
             }
             let own = row.component_type;
-            let here = crate::document::DISPLAY_SETTINGS.map(|name| {
+            let mut here = crate::document::Settings::NONE;
+            for (k, &name) in crate::document::DISPLAY_SETTINGS.iter().enumerate() {
                 let Some(a) = d.attr_peek(row.node, name) else {
-                    return f64::NAN;
+                    continue;
                 };
                 match self.rd.attr_text(a) {
-                    Some(text) => literal_setting(name, &text),
-                    None if own.prop_index(name).is_some() => f64::NAN,
-                    None => (self.rd.known_number(at.0, row.name_scope, a)).unwrap_or(f64::NAN),
+                    Some(text) => here.0[k] = literal_setting(name, &text),
+                    None => here.1[k] = own.prop_index(name).is_none(),
                 }
-            });
-            said = said.or(&crate::document::Settings(here));
-            let Some(of) = (row.extend).and_then(|p| self.rd.static_target(&self.ar, at.0, p))
-            else {
+            }
+            said = said.or(&here);
+            let Some(of) = (row.extend).and_then(|p| self.rd.read_target(&self.ar, at.0, p)) else {
                 break;
             };
             at = of;
@@ -1540,22 +1555,57 @@ impl Planning<'_> {
     }
 
     /// What the containers around element `e` of template `t` write of the
-    /// display settings; None where they write none.
+    /// display settings, those a value gives as references from `from`; None
+    /// where they write none.
     pub(super) fn settings_around(
-        &self,
+        &mut self,
+        from: TemplateId,
         t: TemplateId,
         e: ElemId,
-    ) -> Option<crate::document::Settings> {
+    ) -> Option<crate::document::Around<RefId>> {
         if !self.settings_said.contains(&true) {
             return None;
         }
-        let mut said = crate::document::Settings::NONE;
         let mut at = (t, e);
-        while let Some((t, e, _)) = self.rd.enclosing_row(at.0, at.1) {
-            said = said.or(&self.container_says(t, e));
+        let around = std::iter::from_fn(|| {
+            let (t, e, _) = self.rd.enclosing_row(at.0, at.1)?;
             at = (t, e);
+            Some((at, self.container_says(t, e)))
+        });
+        let around = crate::document::Around::of(around)?;
+        let live = (around.live.iter())
+            .filter_map(|&(k, (t, e))| Some((k, self.container_echo(from, t, e, k)?)))
+            .collect();
+        Some(crate::document::Around {
+            fixed: around.fixed,
+            live,
+        })
+    }
+
+    /// The echo of container `e` of template `t` that holds display setting
+    /// `k`, read from template `from`; None where that is not in it.
+    fn container_echo(
+        &mut self,
+        from: TemplateId,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+    ) -> Option<RefId> {
+        let ty = self.rd.own_row(t, e).component_type;
+        let op = crate::components::derived::setting_echo(ty, k)?;
+        let mut hops = 0;
+        let mut at = from;
+        while at != t {
+            at = self.rd.template_parent(at)?.0;
+            hops += 1;
         }
-        (!said.is_none()).then_some(said)
+        let name = crate::document::DISPLAY_SETTINGS[k];
+        Some(self.ar.push_ref(RefPlan::made(
+            hops,
+            vec![Step::Elem(e)],
+            Some(RefProp::of(ty, crate::components::derived::echo_sel(op))),
+            RefDisplay::Spelled(format!("(container).{name}").into()),
+        )))
     }
 
     /// The texts element `e` makes of its value by its display settings (a
@@ -1563,7 +1613,7 @@ impl Planning<'_> {
     /// where it has none (INHERITANCE-1.5, #3214). Its settings stay as they
     /// are: a reference takes no container's of its source.
     pub(super) fn texts_by_container(&mut self, t: TemplateId, e: ElemId) {
-        let Some(around) = self.settings_around(t, e) else {
+        let Some(around) = self.settings_around(t, t, e) else {
             return;
         };
         let ty = self.rd.own_row(t, e).component_type;
@@ -1581,28 +1631,16 @@ impl Planning<'_> {
             return;
         }
         let mut filled: [Option<Port>; 6] = [None; 6];
-        for (k, &v) in around.0.iter().enumerate() {
-            let (Some(pi), false) = (at[k], v.is_nan() || (k < 2 && rounded)) else {
+        for k in 0..filled.len() {
+            let (Some(pi), true) = (at[k], around.says(k) && !(k < 2 && rounded)) else {
                 continue;
             };
-            let own = Port::saturating(pi);
+            let other = [1, 0].get(k).and_then(|&o| at[o]).map(Port::saturating);
             let mut push = |source: Source| {
                 props.push(source);
                 Port::saturating(props.len() - 1)
             };
-            let mut fill = push(Source::constant(v));
-            // Digits and decimals are one: neither where the other is given.
-            if let Some(other) = [1, 0].get(k).and_then(|&o| at[o]) {
-                let given = push(Source::computed_k(
-                    OpSpec::Mul,
-                    Port::saturating(other),
-                    0.0,
-                ));
-                let free = push(Source::computed_k(OpSpec::NanTo, given, 1.0));
-                let some = push(Source::computed_k(OpSpec::Mul, free, v));
-                fill = push(Source::computed(OpSpec::Div, vec![some, free]));
-            }
-            filled[k] = Some(push(Source::computed(OpSpec::NanTo, vec![own, fill])));
+            filled[k] = Some(around.fills(k, Port::saturating(pi), other, &mut push));
         }
         for pi in texts {
             if let Source::Flow(Flow::Op(_, args)) = &mut props[pi] {
@@ -2223,6 +2261,10 @@ impl Planning<'_> {
                 }
                 return self.spelled_setting(t, q, name);
             }
+            // One in an option (`$o.f`) is named here for no value of it.
+            if plan.prop.is_none() {
+                self.ar.evaluated_refs.insert(p);
+            }
         }
         self.ref_setting(t, scope, m, name, false, false)
     }
@@ -2354,6 +2396,39 @@ impl Planning<'_> {
         plan.prop = named;
         plan.display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::reference(p)))
+    }
+}
+
+impl crate::document::Around<RefId> {
+    /// Setting `k`, which a component holds at `own`, filled in by what the
+    /// containers around it say where it is not given, nor is `other`, the
+    /// one of digits and decimals it is not: the two are one. `push` holds a
+    /// source at a port.
+    pub(crate) fn fills(
+        &self,
+        k: usize,
+        own: Port,
+        other: Option<Port>,
+        push: &mut dyn FnMut(Source) -> Port,
+    ) -> Port {
+        let fixed = self.fixed[k];
+        let mut fill = push(Source::constant(fixed));
+        let mut live = false;
+        for q in self.live(k) {
+            let held = push(Source::reference(q));
+            fill = push(Source::computed(OpSpec::NanTo, vec![held, fill]));
+            live = true;
+        }
+        if let Some(other) = other {
+            let given = push(Source::computed_k(OpSpec::Mul, other, 0.0));
+            let free = push(Source::computed_k(OpSpec::NanTo, given, 1.0));
+            let some = push(match live {
+                true => Source::computed(OpSpec::Mul, vec![free, fill]),
+                false => Source::computed_k(OpSpec::Mul, free, fixed),
+            });
+            fill = push(Source::computed(OpSpec::Div, vec![some, free]));
+        }
+        push(Source::computed(OpSpec::NanTo, vec![own, fill]))
     }
 }
 
@@ -2719,7 +2794,7 @@ impl Planning<'_> {
         if plan.names_nothing() || plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let theirs = match self.rd.static_target(&self.ar, t, p) {
+        let theirs = match self.rd.read_target(&self.ar, t, p) {
             Some((rt, re)) if self.tables[rt.index()].is_box(re) => return None,
             Some((rt, re)) => self.rd.referent_row(rt, re).component_type,
             None if self.names_a_made_point(t, p) => return None,
@@ -3181,6 +3256,22 @@ impl Planning<'_> {
     }
 }
 
+/// The words a setting of `choices` takes, for a message: `` `a`, `b` or `c` ``.
+pub(crate) fn words_listed(choices: &'static [&'static str]) -> String {
+    let mut words: Vec<&str> = Vec::new();
+    for (_, v) in setting_words(choices) {
+        if !words.contains(&v) {
+            words.push(v);
+        }
+    }
+    let words: Vec<String> = words.iter().map(|w| format!("`{w}`")).collect();
+    match words.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        Some((last, _)) => last.clone(),
+        None => String::new(),
+    }
+}
+
 /// The message and arguments of `doenet-w0279` at attribute `attr` of
 /// words `choices`, read from text `text`, which can't change and is none
 /// of them (ATTRIBUTES-1.4).
@@ -3189,18 +3280,7 @@ pub(crate) fn text_not_a_word(
     text: &str,
     choices: &'static [&'static str],
 ) -> (String, Vec<(&'static str, String)>) {
-    let mut words: Vec<&str> = Vec::new();
-    for (_, v) in setting_words(choices) {
-        if !words.contains(&v) {
-            words.push(v);
-        }
-    }
-    let words: Vec<String> = words.iter().map(|w| format!("`{w}`")).collect();
-    let words = match words.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
-        Some((last, _)) => last.clone(),
-        None => String::new(),
-    };
+    let words = words_listed(choices);
     let value = text.trim().to_string();
     let is_empty = value.is_empty();
     let message = format!(

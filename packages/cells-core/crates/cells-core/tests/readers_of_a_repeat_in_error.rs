@@ -18,3 +18,14 @@ fn readers_of_a_repeat_in_error_are_the_blank() {
         );
     }
 }
+
+/// So is the repeat that a name a conditional's cases share makes of one in
+/// error in a case; the other case's shows.
+#[test]
+fn a_repeat_in_error_in_one_case_is_the_one_error() {
+    let src = r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="" valueName="v">$v</repeat></case><else><repeat name="r" for="1 2" valueName="v">$v</repeat></else></conditionalContent><p name="p">$cc.r</p>"#;
+    let doc = load(src).unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0072"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1, 2");
+}

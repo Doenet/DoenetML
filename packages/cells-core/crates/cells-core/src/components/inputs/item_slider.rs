@@ -66,6 +66,13 @@ component! {
 }
 
 impl ComponentType {
+    /// Whether what a group gives it is its own, though it shows no
+    /// children: a piecewise function's functions, a slider's values.
+    pub(crate) fn takes_from_groups(self) -> bool {
+        self.plays(crate::components::Role::PiecewiseFunction)
+            || matches!(self, ComponentType::ItemSlider | ComponentType::TextSlider)
+    }
+
     /// The type of a `<slider>` element of literal `type` `written`,
     /// `holds` whether it holds anything but its label: one of texts takes
     /// the texts in it as its values, and one holding numbers (a
@@ -161,17 +168,42 @@ fn warn_ignored(ctx: &mut PlanCtx<'_, '_>, written: [(&str, bool); 3]) {
 }
 
 /// What is written in a slider besides its label. Text there is no value of
-/// one: a warning (DIAGNOSTICS-2.1). A list gives several values: refused.
+/// one: a warning (DIAGNOSTICS-2.1). A list written there is refused.
 fn values(ctx: &mut PlanCtx<'_, '_>) -> Result<Vec<Written>> {
     let mut out = Vec::new();
-    for value in ctx.content_written()? {
+    // Each child with, after one that is a group, what the group holds.
+    let group = |ty: ComponentType| ty.plays(crate::components::Role::Group);
+    let mut reached = ctx.children_through(group).into_iter().peekable();
+    let written = ctx.content_written()?.into_iter().flat_map(|value| {
+        let mut held = Vec::new();
+        if matches!(value, Written::Elem(_)) {
+            held.extend(reached.next());
+            while let Some(c) = reached.next_if(|c| c.depth > 0) {
+                held.push(c);
+            }
+            held.retain(|c| !group(c.ty));
+        }
+        match value {
+            Written::Elem(_) => held.into_iter().map(Written::Elem).collect(),
+            value => vec![value],
+        }
+    });
+    for value in written.collect::<Vec<_>>() {
         match value {
             Written::Text => {}
             // One that is an error box says so itself.
             Written::Elem(c)
                 if matches!(c.ty, ComponentType::Label | ComponentType::ShortDescription)
                     || c.ty.plays(crate::components::Role::Refused) => {}
-            Written::Ref(p) if ctx.reference_entries(p).is_some() => return Err(several()),
+            // A reference to a list: what it holds.
+            Written::Ref(p) if let Some(entries) = ctx.reference_entries(p) => {
+                for entry in entries {
+                    match entry {
+                        ListEntry::Ref(q) => out.push(Written::Ref(q)),
+                        _ => return Err(several()),
+                    }
+                }
+            }
             value => out.push(value),
         }
     }

@@ -289,6 +289,7 @@ impl Graph for ProgramGraph<'_> {
                     super::SymKind::Tuple { .. }
                         | super::SymKind::ListOf { .. }
                         | super::SymKind::LiveList { .. }
+                        | super::SymKind::MatrixFit { .. }
                         | super::SymKind::Bracketed { .. }
                         | super::SymKind::Join { writes: true, .. }
                 )

@@ -62,6 +62,34 @@ fn holds_symbol(e: &Expr, name: &str) -> bool {
     }
 }
 
+/// Whether `post` is an `<abs>`'s.
+pub(crate) fn is_abs(post: crate::program::Post) -> bool {
+    use crate::program::Post;
+    match post {
+        Post::Abs => true,
+        Post::Then {
+            simplify, expand, ..
+        } => post == Post::Abs.then(simplify, expand),
+        _ => false,
+    }
+}
+
+/// What an `<abs>` holds for its value to be `desired` (abs.write-back):
+/// 0 for a negative number, `y` for `|y|`, else `desired`.
+pub(crate) fn held_by_abs(engine: &mut Engine, desired: Handle) -> Handle {
+    if engine.evaluate(desired, None) < 0.0 {
+        return engine.num(0.0);
+    }
+    let inside = match engine.expr(desired) {
+        Expr::Apply(f, xs) if **f == Expr::sym("abs") => match &xs[..] {
+            [x] => x.clone(),
+            _ => return desired,
+        },
+        _ => return desired,
+    };
+    engine.store(inside)
+}
+
 /// What a `<substitute>`'s math is written for its value to be `desired`:
 /// `desired` with the replacement made the match again, as the current
 /// core's inverse, when both are symbols, the replacement is no symbol of

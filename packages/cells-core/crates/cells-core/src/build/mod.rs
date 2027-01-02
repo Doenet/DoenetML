@@ -99,19 +99,19 @@ pub enum BuildError {
     /// ([`Error::TooLarge`]), found at the element given.
     #[error("{0}")]
     TooLarge(String, Option<NodeId>),
-    /// Something the compile's check passed failed: an element, or the
-    /// schedule, which found a cycle.
+    /// Something the compile's check passed failed: an element, the one
+    /// given, or the schedule, which found a cycle.
     #[error(
         "a build after the load found an error the load did not report, which the core must never let happen: {0}"
     )]
-    Unchecked(String),
+    Unchecked(String, Option<NodeId>),
 }
 
 impl From<BuildError> for Error {
     fn from(e: BuildError) -> Error {
         match e {
             BuildError::TooLarge(s, _) => Error::TooLarge(s),
-            BuildError::Unchecked(s) => Error::Unchecked(s),
+            BuildError::Unchecked(s, _) => Error::Unchecked(s),
         }
     }
 }
@@ -141,7 +141,7 @@ pub fn build(
     })();
     built.map_err(|f: Failure| match f.error {
         Error::TooLarge(s) => BuildError::TooLarge(s, f.node),
-        e => BuildError::Unchecked(e.to_string()),
+        e => BuildError::Unchecked(e.to_string(), f.node),
     })
 }
 
@@ -193,7 +193,7 @@ pub struct BuildOutput {
     session: Session,
     operands: Operands,
     value_types: Vec<ValueType>,
-    tapes: Vec<crate::sym::tape::Tape>,
+    tapes: Vec<crate::sym::formula::Curve>,
     /// The words `StyleText` instructions pick among (ADR 0126).
     style_texts: Vec<crate::style::describe::StyleTexts>,
     /// The cells a `fixed` holds.
@@ -274,7 +274,7 @@ impl BuildOutput {
             let cell = stuck.first()?.out;
             Some(self.owners.label(cell, &self.components, &self.strings))
         });
-        let cycle = owner.map(|owner| BuildError::Unchecked(Error::Cycle(owner).to_string()));
+        let cycle = owner.map(|owner| BuildError::Unchecked(Error::Cycle(owner).to_string(), None));
         let mut built = crate::document::Built::new(
             self.cells,
             self.n_essential,

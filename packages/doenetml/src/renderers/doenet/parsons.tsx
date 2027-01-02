@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { EdgeScroll } from "./_edge-scroll";
 import { BasicComponent } from "../types";
 import { Element } from "../element";
 import { useAppSelector } from "../../state/hooks";
@@ -13,7 +14,7 @@ import {
     removeRow,
     trimEmptyRows,
 } from "./_parsons-arrangement";
-import { Button as UiButton } from "@doenet/ui-components";
+import { HeldButton } from "./_held-focus";
 import "./parsons.css";
 import { useT } from "../../i18n";
 import { useElementId } from "../utils";
@@ -62,8 +63,13 @@ type DragInfo = {
     pointerId: number;
     startX: number;
     startY: number;
+    /** Where the pointer is now. */
+    x: number;
+    y: number;
     startLeft: number;
     moved: boolean;
+    /** Scrolls the page at its edges while it drags. */
+    edgeScroll: EdgeScroll;
 };
 
 type Size = { width: number; height: number };
@@ -127,6 +133,8 @@ export const Parsons: BasicComponent<ParsonsData> = ({
     const [sizes, setSizes] = useState<Record<number, Size>>({});
 
     const dragInfo = useRef<DragInfo | null>(null);
+    // A drag scrolls the page no more once this is gone.
+    useEffect(() => () => dragInfo.current?.edgeScroll.stop(), []);
     const blockElements = useRef<Record<number, HTMLLIElement | null>>({});
     const sourceColumn = useRef<HTMLUListElement>(null);
     const solutionColumn = useRef<HTMLUListElement>(null);
@@ -274,14 +282,38 @@ export const Parsons: BasicComponent<ParsonsData> = ({
             return;
         }
         e.currentTarget.setPointerCapture(e.pointerId);
-        dragInfo.current = {
+        const info: DragInfo = {
             blockIdx,
             pointerId: e.pointerId,
             startX: e.clientX,
             startY: e.clientY,
+            x: e.clientX,
+            y: e.clientY,
             startLeft: e.currentTarget.getBoundingClientRect().left,
             moved: false,
+            edgeScroll: new EdgeScroll(e.currentTarget, e.clientY, () =>
+                showDrag(info),
+            ),
         };
+        dragInfo.current?.edgeScroll.stop();
+        dragInfo.current = info;
+    }
+
+    /** Draws the dragged block under the pointer. */
+    function showDrag({
+        blockIdx,
+        x,
+        y,
+        startX,
+        startY,
+        edgeScroll,
+    }: DragInfo) {
+        setDragOffset({
+            blockIdx,
+            dx: x - startX,
+            // Its place in the page went up as the page scrolled down.
+            dy: y - startY + edgeScroll.scrolled,
+        });
     }
 
     function onPointerMove(e: React.PointerEvent<HTMLLIElement>) {
@@ -289,18 +321,22 @@ export const Parsons: BasicComponent<ParsonsData> = ({
         if (!info || info.pointerId !== e.pointerId) {
             return;
         }
+        info.x = e.clientX;
+        info.y = e.clientY;
         const dx = e.clientX - info.startX;
         const dy = e.clientY - info.startY;
         if (!info.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) {
             return;
         }
         info.moved = true;
-        setDragOffset({ blockIdx: info.blockIdx, dx, dy });
+        showDrag(info);
+        info.edgeScroll.moveTo(e.clientY);
     }
 
     function onPointerUp(e: React.PointerEvent<HTMLLIElement>) {
         const info = dragInfo.current;
         dragInfo.current = null;
+        info?.edgeScroll.stop();
         setDragOffset(null);
         if (!info || !info.moved || info.pointerId !== e.pointerId) {
             return;
@@ -600,7 +636,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
             </div>
             <div className="parsons-controls">
                 <span className="parsons-reset">
-                    <UiButton
+                    <HeldButton
                         id={`${id}_reset`}
                         onClick={reset}
                         disabled={disabled || order.length === 0}

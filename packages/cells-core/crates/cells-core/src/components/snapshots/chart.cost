@@ -12,4 +12,4 @@ a chart's size, width and short description read back: cells 44 · essential 0 �
 a chart's categories: cells 472 · essential 0 · constant 291 · instrs 181 · components 15
 a histogram reports its bins: cells 111 · essential 0 · constant 111 · instrs 0 · components 41
 the extents of its axes, chosen or asked for: cells 241 · essential 0 · constant 241 · instrs 0 · components 70
-the extents of a line of series a repeat makes: cells 128 · essential 0 · constant 77 · instrs 51 · components 34
+the extents of a line of series a repeat makes: cells 123 · essential 0 · constant 123 · instrs 0 · components 30

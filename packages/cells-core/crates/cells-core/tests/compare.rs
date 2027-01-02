@@ -247,3 +247,137 @@ fn appending_a_choice_is_safe() {
     let new = r#"<choiceInput name="c"><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
     safe(old, new);
 }
+
+/// An iteration that reads the one before it is a loop in the template
+/// graph, which has an end in every document made from it.
+#[test]
+fn an_iteration_that_reads_the_one_before_it_is_compared() {
+    let old = r#"<repeatForSequence from="1" to="3" valueName="i" name="c"><number><conditionalContent><case condition="$i=1">1</case><else>$c[$i-1]</else></conditionalContent></number></repeatForSequence>
+<numberInput name="n"/><graph name="g"><point name="p" x="$c[3]" y="$n"/></graph>"#;
+    safe(old, old);
+    safe(old, &old.replace("<numberInput", "<p>text</p><numberInput"));
+    fails_with(old, &old.replace(">1</case>", ">2</case>"), "g.p", 2);
+}
+
+fn safe_renamed(old: &str, new: &str, renames: &[(&str, &str)]) {
+    let renames: Vec<(String, String)> = renames
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+    let r = compare_versions(&dast(old), &dast(new), &renames).unwrap();
+    assert!(r.safe(), "{old}\n->\n{new}\n{:#?}", r.failures);
+}
+
+/// The name of an option, a choice or what an answer reads is not what it
+/// is: recorded, its rename is safe.
+#[test]
+fn a_recorded_rename_of_what_no_input_is_named_by_is_safe() {
+    let old = r#"<select name="s"><option name="a"><numberInput name="n"/></option><option name="b"><numberInput name="n"/></option></select>"#;
+    let new = old.replace(r#"name="a""#, r#"name="first""#);
+    safe_renamed(old, &new, &[("s[a]", "s[first]")]);
+    assert!(!report(old, &new).safe());
+
+    let old =
+        r#"<choiceInput name="c"><choice name="a">x</choice><choice>y</choice></choiceInput>"#;
+    let new = old.replace(r#"name="a""#, r#"name="b""#);
+    safe_renamed(old, &new, &[("c.a", "c.b")]);
+
+    let old = r#"<mathInput name="mi"/><math name="m">$mi+1</math><answer name="b"><award><when>$m = 2</when></award></answer>"#;
+    let new = old
+        .replace(r#"name="m""#, r#"name="k""#)
+        .replace("$m ", "$k ");
+    safe_renamed(old, &new, &[("m", "k")]);
+}
+
+/// A text an operator reads is compared as the text it is, whatever else
+/// the document names.
+#[test]
+fn a_constant_text_is_compared_by_what_it_says() {
+    let old = r#"<p name="p"><text name="t" valueOnBlank="none"/></p><textInput name="ti" bindValueTo="$t"/>"#;
+    let new = old.replace(r#"name="p""#, r#"name="para""#);
+    safe_renamed(old, &new, &[("p", "para")]);
+    fails_with(old, &old.replace("none", "nothing"), "ti", 2);
+}
+
+/// A document is compared as it loads: a bare reference to an answer of
+/// choices is the text of the choice submitted, not its place.
+#[test]
+fn a_bare_reference_to_a_choice_answer_is_compared_as_its_text() {
+    let old = r#"<answer name="a"><choiceInput name="ci"><choice credit="1">red</choice><choice>blue</choice></choiceInput></answer>
+<textInput name="ti" bindValueTo="$t"/><text name="t">$a</text>"#;
+    safe(old, old);
+    safe(old, &old.replace("$a<", "$a.submittedResponse<"));
+}
+
+/// The iteration a reference names is part of what it reads, though one
+/// template stands for them all: an index, constant or from an iteration.
+#[test]
+fn another_index_of_a_reference_fails_condition_2() {
+    let old = r#"<repeatForSequence name="d" length="4" valueName="v" indexName="i"><number name="n"><conditionalContent><case condition="$i > 2">$d[$i-1].n</case><else>$v</else></conditionalContent></number></repeatForSequence>
+<graph name="g"><point name="p" x="$d[4].n" y="0"/></graph>"#;
+    fails_with(old, &old.replace("$i-1", "$i-2"), "g.p", 2);
+    fails_with(old, &old.replace("$d[4]", "$d[3]"), "g.p", 2);
+    safe(old, &old.replace("<graph", "<p>text</p><graph"));
+
+    // Another element held alike reads the one before it.
+    let old = r#"<graph><repeatForSequence name="r" length="2" valueName="i"><group name="g"><point name="A">(1, 2)</point></group></repeatForSequence><setup><point name="P" extend="$r[1].g.A"/><point name="Q" extend="$r[2].g.A"/></setup></graph>"#;
+    fails_with(old, &old.replace("$r[2]", "$r[1]"), "Q", 2);
+    // In a math, of a component that reads an item of a sequence.
+    let old = r#"<sequence name="s" length="2"/><graph><repeat name="a" for="$s" valueName="n"><point name="P">($n, 2)</point></repeat></graph><graph><repeat name="b" for="$s" valueName="n"><point name="P">($n, $n($a[1].P.x))</point></repeat></graph>"#;
+    fails_with(old, &old.replace("$a[1]", "$a[2]"), "b[*].P", 2);
+
+    let old = r#"<repeatForSequence name="r" length="2"><numberInput name="n"/></repeatForSequence><updateValue name="u" target="$r[1].n" newValue="5"/><p>$r[1].n</p>"#;
+    fails_with(old, &old.replace(r#""$r[1].n""#, r#""$r[2].n""#), "u", 2);
+    // What only shows one is not read by an input.
+    safe(old, &old.replace("<p>$r[1].n", "<p>$r[2].n"));
+}
+
+/// Whether an index names anything is by how many there are.
+#[test]
+fn another_length_of_what_an_index_is_into_fails_condition_2() {
+    let old = r#"<number name="k">2</number><number name="m">0</number><repeatForSequence name="r" length="$k"><number name="n">5</number></repeatForSequence>
+<updateValue name="a" target="$k" newValue="1"/><updateValue name="b" target="$m" newValue="3"/><updateValue name="u" target="$r[2].n" newValue="7"/>"#;
+    fails_with(
+        old,
+        &old.replace(r#"length="$k""#, r#"length="$m""#),
+        "u",
+        2,
+    );
+}
+
+/// What a copy starts as is what it copies: another item of a sort.
+#[test]
+fn a_copy_of_another_item_is_not_safe() {
+    let old = r#"<graph><vector name="u" tail="(1,1)">(2,3)</vector><vector name="v" tail="(0,2)">(1,1)</vector></graph>
+<setup><sort name="s" sortByProp="x">$u $v</sort></setup><graph><vector name="c" copy="$s[1]"/></graph>"#;
+    safe(old, old);
+    assert!(!report(old, &old.replace("$s[1]", "$s[2]")).safe());
+}
+
+/// A choice is what it shows: the component its content names, not the
+/// name.
+#[test]
+fn another_component_shown_in_a_choice_is_another_choice() {
+    let old = r#"<text name="a">red</text><text name="b">blue</text><number name="n">3</number><choiceInput name="c"><choice>$a</choice><choice>it is <math>$n+1</math></choice></choiceInput>"#;
+    fails_with(old, &old.replace("<choice>$a", "<choice>$b"), "c", 1);
+    fails_with(old, &old.replace(">3<", ">4<"), "c", 1);
+    let new = old
+        .replace(r#"name="a""#, r#"name="z""#)
+        .replace("$a", "$z");
+    safe_renamed(old, &new, &[("a", "z")]);
+}
+
+/// What reads every iteration reads as many as there are.
+#[test]
+fn another_count_of_what_is_summed_fails_condition_2() {
+    let old = r#"<repeatForSequence name="r" from="1" to="5"><number>2</number></repeatForSequence><number name="s">sum($r)</number>
+<graph name="g"><point name="p" x="1" y="$s"/></graph>"#;
+    fails_with(old, &old.replace(r#"to="5""#, r#"to="6""#), "g.p", 2);
+    let old = r#"<numberInput name="n" value="2"/><numberInput name="k" value="3"/><sequence name="l" length="$n"/><math name="m">($l, x)</math><mathInput name="mi" bindValueTo="$m"/>"#;
+    fails_with(
+        old,
+        &old.replace(r#"length="$n""#, r#"length="$k""#),
+        "mi",
+        2,
+    );
+}

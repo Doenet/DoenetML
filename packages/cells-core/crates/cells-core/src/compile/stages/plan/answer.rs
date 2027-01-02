@@ -25,6 +25,7 @@ use super::Planning;
 use super::condition::{OnOff, as_subset};
 use crate::compile::ir::MathRead;
 use crate::compile::*;
+use crate::components::parts::Wrapper;
 use crate::components::prop::{
     answer, award, boolean, boolean_input, choice, choice_input, math_input, response, text_input,
     when,
@@ -1006,6 +1007,18 @@ impl<'a> Planning<'a> {
                 } else {
                     Source::alias(live)
                 }
+            }
+            // Beside an input whose value is a set or a diagram, which only
+            // a `<when>` compares: not with an input added beside it.
+            (true, None, [])
+                if let Some(ty) = (self.rd.elem_children(t, e).into_iter())
+                    .map(|k| self.rd.owned_row(t, e, k).component_type)
+                    .find(|ty| ty.is_shown_input() && !ty.is_input()) =>
+            {
+                let tag = ty.tag();
+                return Err(Error::Unsupported(format!(
+                    "content compared with a <{tag}>: compare the input's value in a <when>"
+                )));
             }
             (true, None, []) => {
                 made_input = true;
@@ -2546,7 +2559,9 @@ impl<'a> Planning<'a> {
     /// lower-cased code and its text, in the order they apply (a later
     /// one over an earlier of its code): the current core's defaults, then
     /// those of each section around it from the outermost in, each its
-    /// `<feedbackDefinition>` children and those of its `<setup>`s.
+    /// `<feedbackDefinition>` children, those of its `<setup>`s, and those
+    /// in a group or a module, or in a case, an option or a repeat that
+    /// holds `a`.
     fn feedback_definitions(&self, t: TemplateId, a: ElemId) -> Vec<(String, String)> {
         let d = self.rd.dast;
         let mut scopes = Vec::new();
@@ -2571,22 +2586,36 @@ impl<'a> Planning<'a> {
             let at = d.attr_peek(n, name)?;
             self.rd.fixed_text(t, scope, d.attr_children(at))
         };
-        fn walk(d: &Dast, n: NodeId, depth: u8, take: &mut dyn FnMut(NodeId)) {
+        // `held`: the innermost case, option or repeat on the way, whose
+        // definitions are for what is in it alone.
+        fn walk(d: &Dast, n: NodeId, (depth, held): (u8, NodeId), take: Take) {
             for &c in d.children(n) {
                 if d.kind(c) != NodeKind::Element {
                     continue;
                 }
                 match ComponentType::from_tag(d.str(c)) {
                     Some(ty) if ty.def().flags.style_holder && depth < 2 => {
-                        walk(d, c, depth + 1, take)
+                        walk(d, c, (depth + 1, held), take)
                     }
-                    Some(ty) if ty.plays(Role::FeedbackDefinition) => take(c),
-                    _ => {}
+                    Some(ty) if ty.plays(Role::FeedbackDefinition) => take(c, held),
+                    _ => match Wrapper::of(d.str(c)) {
+                        Some(Wrapper::Group | Wrapper::Module) => walk(d, c, (depth, held), take),
+                        Some(_) => walk(d, c, (depth, c), take),
+                        None => {}
+                    },
                 }
             }
         }
+        type Take<'a> = &'a mut dyn FnMut(NodeId, NodeId);
+        fn holds(d: &Dast, n: NodeId, x: NodeId) -> bool {
+            n == x || d.children(n).iter().any(|&c| holds(d, c, x))
+        }
+        let own = self.rd.own_row(t, a).written();
         for &scope in scopes.iter().rev() {
-            walk(d, scope, 0, &mut |c| {
+            walk(d, scope, (0, NodeId::NONE), &mut |c, held| {
+                if held != NodeId::NONE && !holds(d, held, own) {
+                    return;
+                }
                 if let (Some(code), Some(text)) = (literal(c, "code"), literal(c, "text")) {
                     out.push((code.trim().to_lowercase(), text));
                 }
@@ -4671,6 +4700,7 @@ impl<'a> Planning<'a> {
         {
             Some(when) => {
                 let when = self.rd.dast.attr_children(when);
+                self.caps_live_items((t, form.e, form.e), when, &mut wiring)?;
                 let there = self.plan_condition(t, form.e, &mut wiring, when)?;
                 wiring.hidden(Source::computed(OpSpec::Mul, vec![there, holds]))
             }
@@ -4719,7 +4749,10 @@ impl<'a> Planning<'a> {
             splitSymbols: Source::absent(),
             parseScientificNotation: Source::absent(),
         });
-        self.tables[t.index()].plans[form.e.index()].props = wiring.finish().0;
+        let capped = wiring.capped().to_vec();
+        let plan = &mut self.tables[t.index()].plans[form.e.index()];
+        plan.set_capped(capped);
+        plan.props = wiring.finish().0;
         Ok(reads)
     }
 
@@ -5002,6 +5035,7 @@ impl<'a> Planning<'a> {
                         named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));
                     // A conditional's cases of one each: the shown one.
                     let q = self.rd.through_cases_of_ones(&mut self.ar, t, p);
+                    let q = self.rd.as_recorded(&mut self.ar, t, q);
                     let value = named.is_none()
                         && (self.rd.considered_key(&self.ar, t, q))
                             .or_else(|| self.rd.entries_key(&self.ar, t, q))
@@ -5633,7 +5667,7 @@ impl<'a> Planning<'a> {
                         let none = w.hidden(Source::computed(OpSpec::Mul, vec![p, zero]));
                         let held = w.hidden(Source::computed(OpSpec::Add, vec![none, one]));
                         let pick = w.hidden(Source::computed(OpSpec::NanTo, vec![held, two]));
-                        let empty = w.hidden(Source::constant(empty.to_value()));
+                        let empty = w.hidden(Source::constant_text(empty));
                         w.hidden(Source::vector(
                             crate::program::VecOp::Choose { n: 2 },
                             vec![pick, text, empty],
@@ -6489,6 +6523,10 @@ impl<'a> Planning<'a> {
                     parts.push(wiring.hidden(Source::Leaf(Leaf::missing_text())));
                     continue;
                 }
+                // A group or a conditional is what it holds or shows
+                // (LISTS-2.4, CHOICES-1.8).
+                let p = (self.rd.stand_in_plan_each_case(&mut self.ar, t, p))
+                    .unwrap_or_else(|| self.rd.word_shown(&mut self.ar, t, p));
                 let p = match self.rd.ref_value_kind(&self.ar, t, p) {
                     // A number, a math or a boolean is the text it shows
                     // (`<text>$n</text>`), alone or among text (`<math>x</math>

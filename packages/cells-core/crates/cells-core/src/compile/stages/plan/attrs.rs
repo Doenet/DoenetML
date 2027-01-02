@@ -203,6 +203,8 @@ impl<'a> Planning<'a> {
                                 } else {
                                     v
                                 };
+                                let unwritten = Arg::Const(def.default);
+                                let v = self.rd.or_default(&mut self.ar, site.t, v, unwritten);
                                 self.read_at_site(site, v)
                             }
                             // Literal text that is no number: an error at
@@ -551,7 +553,7 @@ impl<'a> Planning<'a> {
         if prop.is_none() || m == NodeId::NONE || !self.input_written {
             return;
         }
-        let Some((rt, x)) = self.rd.static_target(&self.ar, t, p) else {
+        let Some((rt, x)) = self.rd.read_target(&self.ar, t, p) else {
             return;
         };
         // A number's is one, and a text input's own text is said where it
@@ -832,10 +834,13 @@ impl<'a> Planning<'a> {
                 if shows_number
                     && !read.latex
                     && !read.scientific
-                    && let Some(x) = super::display::constant_math(text)
-                    && x.is_finite() =>
+                    && let Some(x) = super::display::constant_math(text) =>
             {
-                Source::given(x)
+                // One with no real value takes a change too (#5997).
+                if x.is_nan() {
+                    self.warn_if_complex(el.node, text);
+                }
+                Source::given(if x.is_nan() { f64::NAN } else { x })
             }
             // Not a single literal or reference: math text.
             _ => {
@@ -880,6 +885,16 @@ impl<'a> Planning<'a> {
                             .warn_with(el.node, error.code(), &error.to_string(), error.args());
                         Source::constant(crate::program::MISSING)
                     }
+                    Ok(id)
+                        if shows_number
+                            && let ChildValue::Text { text, .. } = &v.value
+                            && (self.ar.arena.names_a_variable(id)
+                                || crate::sym::engine::is_complex_constant(text)) =>
+                    {
+                        // `x` is no number, which a change sets all the
+                        // same (INTERACTION-1.2, #5997).
+                        Source::given(f64::NAN)
+                    }
                     r => Source::math(r?),
                 }
             }
@@ -893,7 +908,7 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let (rt, x) = self.rd.read_target(&self.ar, t, p)?;
         let el = self.rd.own_row(rt, x);
         let d = self.rd.dast;
         let math = matches!(
@@ -1209,7 +1224,9 @@ pub(super) fn is_seeded_leaf(source: &Source) -> bool {
                 Leaf::Given(_, _)
                     | Leaf::GivenText(_)
                     | Leaf::GivenMath(_)
-                    | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
+                    | Leaf::Scope(
+                        ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_) | ScopeConst::SeedOr(..)
+                    )
             )
         )
 }

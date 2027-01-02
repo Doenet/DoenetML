@@ -882,7 +882,9 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut dyn Rewriter) {
             rw.reference(p);
             rw.reference(q);
         }
-        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, _)))) => rw.reference(p),
+        Source::Leaf(Leaf::Scope(
+            ScopeConst::SeedOf(Arg::Ref(p, _)) | ScopeConst::SeedOr(Arg::Ref(p, _), _),
+        )) => rw.reference(p),
         _ => {}
     }
 }
@@ -1208,7 +1210,7 @@ impl Reader<'_> {
         el.node == NodeId::NONE
             && el.source() != NodeId::NONE
             && !el.cloned
-            && el.copy == CopyKind::Copy
+            && el.copy.unlinked()
             && el.extend.is_some()
             && matches!(el.body, Body::Repeat { .. })
             && el.planned_as.def().machinery.is_none()
@@ -1603,6 +1605,7 @@ impl Reader<'_> {
                 continue;
             }
             let value = self.parse_attr(ar, t, scope, node, decl)?;
+            let value = self.or_unwritten(ar, t, component_type.unwritten(decl.name), value);
             record.values.push(value);
         }
         // An operator's operands split as a list's (LISTS-1.6, #5686,
@@ -1823,12 +1826,12 @@ impl Reader<'_> {
             ChildrenKind::Value => {
                 let spaced = self.with_inner_blanks(kids, &content);
                 // A `<number>`'s one reference to a select of several names
-                // it whole, a list where one value is read (LISTS-1.7).
-                let number = matches!(
-                    ComponentType::from_tag(tag).and_then(ComponentType::text_kind),
-                    Some(crate::components::TextKind::Number(_))
-                );
-                let several = number
+                // it whole, a list where one value is read (LISTS-1.7), and
+                // a `<text>`'s is its picks (LISTS-1.1).
+                let kind = ComponentType::from_tag(tag).and_then(ComponentType::text_kind);
+                let number = matches!(kind, Some(crate::components::TextKind::Number(_)));
+                let text = matches!(kind, Some(crate::components::TextKind::Text(_)));
+                let several = (number || text && spaced.len() == 1)
                     && spaced
                         .iter()
                         .any(|&n| self.several_picks(ar, t, scope, n).is_some());
@@ -2476,6 +2479,48 @@ impl Reader<'_> {
         condition
     }
 
+    /// `value` of an attribute that is `unwritten` when it isn't written
+    /// ([`ComponentType::unwritten`]): that while the conditional it names
+    /// shows nothing (VALUES-1.7, #5822). What a case holds, by its name
+    /// (`$cc.P`), is a blank then (VALUES-1.2).
+    fn or_unwritten(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        unwritten: Option<&[f64]>,
+        value: AttrValue,
+    ) -> AttrValue {
+        let (AttrValue::Scalar(Source::Flow(Flow::Alias(Arg::Ref(named, _))))
+        | AttrValue::Point(PointAttr::Point(GivenPoint::Ref(named)))) = value
+        else {
+            return value;
+        };
+        let in_a_case = |s: &Step| matches!(s, Step::Iface(_, path) if !path.is_empty());
+        if ar.refs[named.index()].steps.iter().any(in_a_case) {
+            return value;
+        }
+        match (value, unwritten) {
+            (AttrValue::Scalar(source), Some(&[v])) => {
+                AttrValue::Scalar(self.or_default(ar, t, source, Arg::Const(v)))
+            }
+            (AttrValue::Point(PointAttr::Point(GivenPoint::Ref(p))), Some(&[x, y]))
+                if self.shows_nothing_at_times(ar, t, p) =>
+            {
+                let coord = |j, v| {
+                    Source::op(
+                        OpSpec::NanTo,
+                        vec![Arg::Ref(p, Sel::Coord(j)), Arg::Const(v)],
+                    )
+                };
+                AttrValue::Point(PointAttr::Point(GivenPoint::Tuple([
+                    coord(0, x),
+                    coord(1, y),
+                ])))
+            }
+            (value, _) => value,
+        }
+    }
+
     /// Attribute `decl` of `node`, planned from `scope`.
     fn parse_attr(
         &self,
@@ -2631,7 +2676,12 @@ impl Reader<'_> {
                 // One written as a symbol (`x="2a"`) is its math.
                 // So is a radius (`radius="a"`), whose number is written as
                 // any other.
-                if matches!(decl.name, "x" | "y" | "z" | "radius") {
+                // One a conditional may leave without is a number, for its
+                // default to stand in (`or_unwritten`).
+                let shows_nothing = decl.name == "radius"
+                    && matches!(v, Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                        if self.shows_nothing_at_times(ar, t, p));
+                if matches!(decl.name, "x" | "y" | "z" | "radius") && !shows_nothing {
                     let toks = || Result::Ok(self.math_text(d.attr_children(a))?.toks);
                     // A value named, `$m`, as in the content (`($m, 2)`): an
                     // entry's math comes evaluated (`plan_scalar`).
@@ -3479,7 +3529,13 @@ impl SourceReader<'_> {
         n: NodeId,
     ) -> Result<Vec<RefId>> {
         match self.plan_ref(ar, t, scope, n) {
-            Ok(p) => Ok(vec![self.sequence_of_an_iteration(ar, t, p)]),
+            Ok(p) => {
+                // One through a group or an iteration that holds nothing else
+                // (LISTS-2.4).
+                let one = self.through_groups_of_one(ar, t, p).ok();
+                let picks = one.and_then(|q| self.picks_written(ar, t, q));
+                Ok(picks.unwrap_or_else(|| vec![self.sequence_of_an_iteration(ar, t, p)]))
+            }
             // Not one whose options hold text beside their component, which
             // no item would show.
             Err(error) => match self.plan_whole_select(ar, t, scope, n) {

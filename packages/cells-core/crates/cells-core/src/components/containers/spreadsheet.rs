@@ -388,6 +388,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 };
                 let whole = bounded(i.checked_sub(1), true) && bounded(Some(i + 1), false);
                 let v = ctx.scalar_of(&[n])?;
+                // A list whole is its entries.
+                if whole && let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = v {
+                    let items = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+                    let (items, live, _) =
+                        crate::components::operators::sort::live_operands(ctx, items);
+                    if !live.is_empty() {
+                        return Err(crate::Error::Unsupported(format!(
+                            "<spreadsheet {name}> given by a list whose length a value gives, read back"
+                        )));
+                    }
+                    if items.len() != 1 {
+                        entries.extend(items.into_iter().filter_map(|item| match item {
+                            ListEntry::Ref(q) => Some(Source::reference(q)),
+                            _ => None,
+                        }));
+                        continue;
+                    }
+                }
                 let number = match &v {
                     Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => matches!(
                         ctx.ref_kind(*p),

@@ -31,6 +31,13 @@ fn every_edit_called_safe_restores_every_students_work() {
         .iter()
         .map(|(n, s)| (n.to_string(), s.to_string()))
         .collect();
+    docs.push((
+        "indexes".to_string(),
+        r#"<repeatForSequence name="r" length="3"><number name="x">1</number></repeatForSequence>
+<updateValue name="u" target="$r[1].x" newValue="7"/><mathInput name="mi" bindValueTo="$r[2].x"/>
+<text name="a">red</text><text name="b">blue</text><choiceInput name="c"><choice>$a</choice><choice>green</choice></choiceInput>"#
+            .to_string(),
+    ));
     let root = repo_root();
     let golden = root.join("crates/cells-bench/golden");
     let mut paths: Vec<_> = std::fs::read_dir(&golden)
@@ -67,7 +74,9 @@ fn every_edit_called_safe_restores_every_students_work() {
                 continue;
             }
             safe += 1;
-            for seed in 0..if long() { 6 } else { 1 } {
+            // What an index reads shows in few sessions.
+            let few = if name == "indexes" { 8 } else { 1 };
+            for seed in 0..if long() { 6.max(few) } else { few } {
                 sessions += 1;
                 if let Err(e) = check(&old, &new, seed, &mut rng) {
                     holes.push(format!(
@@ -288,7 +297,47 @@ fn edits(src: &str, rng: &mut Rng) -> Vec<(String, String)> {
         let i = rng.below(out.len());
         out.swap_remove(i);
     }
+    for mut refs in reference_edits(src, &names) {
+        while refs.len() > keep / 2 {
+            refs.swap_remove(rng.below(refs.len()));
+        }
+        out.extend(refs);
+    }
     out
+}
+
+/// Each reference naming another component, and each of its indexes one
+/// more (`$d[$i-1]` to `$d[$i-2]`, `$r[1]` to `$r[2]`).
+fn reference_edits(src: &str, names: &[String]) -> [Vec<(String, String)>; 2] {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let (mut named, mut indexed) = (Vec::new(), Vec::new());
+    for (at, _) in src.match_indices('$') {
+        let rest = &src[at + 1..];
+        let (name, after) = rest.split_at(rest.find(|c| !word(c)).unwrap_or(rest.len()));
+        for other in names.iter().filter(|n| *n != name) {
+            named.push((
+                format!("${name} -> ${other} at {at}"),
+                format!("{}${other}{after}", &src[..at]),
+            ));
+        }
+        let Some((index, _)) = after.strip_prefix('[').and_then(|a| a.split_once(']')) else {
+            continue;
+        };
+        let digits = index.trim_end_matches(|c: char| c.is_ascii_digit());
+        if let Ok(k) = index[digits.len()..].parse::<u32>() {
+            let end = at + 1 + name.len() + 1 + index.len();
+            indexed.push((
+                format!("${name}[{index}] one more at {at}"),
+                format!(
+                    "{}{}{}",
+                    &src[..end - (index.len() - digits.len())],
+                    k + 1,
+                    &src[end..]
+                ),
+            ));
+        }
+    }
+    [named, indexed]
 }
 
 /// The byte ranges of numbers standing alone in an attribute value or

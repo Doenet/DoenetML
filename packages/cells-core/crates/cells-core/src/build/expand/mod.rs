@@ -391,6 +391,9 @@ pub(in crate::build) struct Builder<'c> {
     /// Collects whose count reads the counts of the
     /// repeats they gather from.
     pub(in crate::build) follows_counts: HashSet<CompIdx>,
+    /// The sections a collect gathered, each numbered at its own place,
+    /// in the order numbered (#5890).
+    pub(in crate::build) numbered_copies: Vec<CompIdx>,
     /// The slots of the counted values (ADR 0028), as the ports'
     /// attributes say.
     pub(in crate::build) counted_slots: Vec<SlotId>,
@@ -820,6 +823,40 @@ impl Expanded<'_> {
 /// The slots as expand laid them out: what a slot is called, and the template
 /// slot of an element's, which a port's attributes and saved state are keyed by.
 impl Slots<'_> {
+    /// The port of echo row `op` that `comp` holds
+    /// ([`Plans::echo_port`](crate::compile::ir::compiled::Plans::echo_port)).
+    pub(in crate::build) fn echo_port(&self, comp: CompIdx, op: u8) -> Option<usize> {
+        let plans = self.compiled.plans;
+        match self.components.dast_node[comp.index()] {
+            NodeId::NONE => {
+                let i = *self.comp_instance.get(comp.index())?;
+                if i.is_none() {
+                    return None;
+                }
+                let inst = self.instances[i.index()];
+                plans.echo_port(inst.template, inst.elem, op)
+            }
+            node => plans.echoes.get(&(node, op)).map(|p| p.index()),
+        }
+    }
+
+    /// The style values `comp` gives by a reference, each with its slot; of
+    /// one that has the ports its plan gives it.
+    pub(in crate::build) fn overrides(&self, comp: CompIdx) -> impl Iterator<Item = (u8, SlotId)> {
+        let plans = self.compiled.plans;
+        let of = match self.components.dast_node[comp.index()] {
+            NodeId::NONE => (self.comp_instance.get(comp.index()))
+                .filter(|i| !i.is_none())
+                .map_or(&[][..], |i| {
+                    let inst = self.instances[i.index()];
+                    plans.overrides_of(inst.template, inst.elem)
+                }),
+            node => (plans.style_overrides.get(&node)).map_or(&[][..], Vec::as_slice),
+        };
+        of.iter()
+            .filter_map(move |&(k, port)| Some((k, self.hidden_slot(comp, port.index())?)))
+    }
+
     /// The slot of port `pi` of `comp`: the build's elided slot for an
     /// elided port, else its slot at `pi` less the elided ports before it
     /// (ADR 0123).
@@ -839,6 +876,15 @@ impl Slots<'_> {
             (mask & ((1 << pi) - 1)).count_ones()
         };
         base.offset(pi - before as usize)
+    }
+
+    /// The slot of port `pi` of `comp`, a hidden one planned for what its
+    /// DoenetML writes: none of a clone that has its original's ports alone,
+    /// and no other component's.
+    pub(in crate::build) fn hidden_slot(&self, comp: CompIdx, pi: usize) -> Option<SlotId> {
+        let s = self.slot(comp, pi);
+        let own = s.index() < self.slot_comp.len() && self.slot_comp[s.index()] == comp;
+        (own || Some(s) == self.elided).then_some(s)
     }
 
     /// The port of `comp` that slot `slot`, one of `comp`'s own, holds:
@@ -1118,6 +1164,7 @@ impl<'c> Builder<'c> {
             slot_scope: ChunkVec::with_chunks_for(slots),
             scope_repeat: Vec::new(),
             follows_counts: HashSet::default(),
+            numbered_copies: Vec::new(),
             counted_slots: Vec::new(),
             author_ops: Vec::new(),
             share_math: false,
@@ -1164,7 +1211,7 @@ impl<'c> Builder<'c> {
     }
 
     /// The slots of prop `sel` of `comp` (resolved on its type), or None
-    /// when they are not slots (a table list as a whole). A point of the
+    /// when they are not slots (a derived prop). A point of the
     /// list past the element's length is the missing value, as an index
     /// past a repeat's count is.
     /// The plan of point or vector `comp` that counts its coordinates: its
@@ -1205,8 +1252,18 @@ impl<'c> Builder<'c> {
                         .collect(),
                 );
             }
+            // A table's points whole (a segment's `endpoints`), each one's
+            // coordinates in turn.
+            PropSel::TableList => {
+                let ty = self.components.component_type[comp.index()];
+                return Some(
+                    (ty.table_point_positions().iter().flatten())
+                        .map(|&i| self.slot(comp, i as usize))
+                        .collect(),
+                );
+            }
             // Made where the reference is resolved (ADR 0127).
-            PropSel::TableList | PropSel::Derived { .. } => return None,
+            PropSel::Derived { .. } => return None,
             PropSel::At(at) => at,
         };
         let n = self.slots().n_public(comp);
@@ -1482,6 +1539,24 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// The element clone `e` of template `t` was written as, where that is an
+    /// extend or a copy too.
+    fn extend_copied(&self, t: TemplateId, mut e: ElemId) -> Option<NodeId> {
+        let tpl = &self.compiled.plans.templates[t.index()];
+        loop {
+            let el = tpl.row(e);
+            let p = el.extend?;
+            if !el.cloned {
+                return Some(el.node).filter(|&n| n != NodeId::NONE);
+            }
+            let plan = &self.compiled.plans.refs[p.index()];
+            e = match plan.steps[..] {
+                [Step::Elem(of)] if plan.hops == 0 && of < e => of,
+                _ => return None,
+            };
+        }
+    }
+
     /// Instantiate template `t` in `scope`; returns the child entries of the
     /// template's own children (the repeat body, or the document).
     pub(in crate::build) fn expand(
@@ -1536,8 +1611,18 @@ impl<'c> Builder<'c> {
             // its own: the `$g` is the source a reader goes to
             // (CORE-REQUESTS row 85).
             let ref_node = match plan.extend {
+                // One copied with what it extends is an extend of the copy
+                // of that: what it writes over it is its original's.
+                Some(_) if el.node == NodeId::NONE && el.cloned && el.copy.unlinked() => {
+                    self.extend_copied(t, ElemId::from_index(e))
+                }
                 Some(p) if el.node == NodeId::NONE => {
                     Some(self.compiled.plans.refs[p.index()].node).filter(|&n| n != NodeId::NONE)
+                }
+                // A conditional in a copied container: the one it is made
+                // again from, a `<feedback>` or not.
+                None if el.node == NodeId::NONE && matches!(el.body, Body::Choice(_)) => {
+                    Some(el.source()).filter(|&n| n != NodeId::NONE)
                 }
                 _ => None,
             };
@@ -1948,6 +2033,10 @@ impl<'c> Builder<'c> {
                 self.fail_at(self.compiled.plans.refs[plan.index()].node);
                 return Err(e);
             }
+        }
+        // A collect named in an iteration (`$r[2].c`), placed just now.
+        for (copy, collect, scope) in std::mem::take(&mut self.collect_copies) {
+            self.copy_gathered(copy, collect, scope);
         }
         self.place_sites()?;
         let without = self.resolve_links();
@@ -3703,15 +3792,24 @@ impl<'c> Builder<'c> {
     /// Whether a collect of numbers gathers `c`, a value taken for a `ty`: a
     /// number, or a math while its value is one (VALUES-1.8), which is kept in
     /// `present` under what names `c` in every build.
-    fn gathers_as_number(&mut self, c: CompIdx, ty: ComponentType) -> bool {
+    fn gathers_as_number(&mut self, c: CompIdx, ty: ComponentType) -> Result<bool> {
         if ty.is_always_number() {
-            return true;
+            return Ok(true);
         }
         let own = self.components.component_type[c.index()];
         let scope = self.components.scope[c.index()];
         // Coordinates are no number.
         if own.coords_positions().is_some() {
-            return false;
+            return Ok(false);
+        }
+        // A copy that waits for the collects (`<math extend="$c[1]"/>`) has
+        // no slots to read yet: placed now, what it names gathered first.
+        let i = self.comp_instance[c.index()];
+        if !i.is_none() && self.n_public[c.index()] == NONE {
+            let done = std::mem::replace(&mut self.collects_done, true);
+            let placed = self.place_list_copy(self.instances[i.index()], &mut Vec::new());
+            self.collects_done = done;
+            placed?;
         }
         let (held, none) = (self.value_slot(c), self.missing_slot());
         let inputs = match self.value_type(held) {
@@ -3728,7 +3826,7 @@ impl<'c> Builder<'c> {
             );
             self.present.push((is, key, open));
         }
-        open
+        Ok(open)
     }
 
     /// A node, past every one a document has, that names `c` in every build,
@@ -3765,7 +3863,7 @@ impl<'c> Builder<'c> {
         let before = out.len();
         let ty = self.collected_as(e);
         if ty.gathered_by(wanted.ty) {
-            if !wanted.numbers || self.gathers_as_number(e, ty) {
+            if !wanted.numbers || self.gathers_as_number(e, ty)? {
                 out.push(e);
             }
         } else if ty.collected_through() {
@@ -4444,6 +4542,7 @@ impl<'c> Builder<'c> {
                     None => BuiltSource::Given(f64::NAN),
                 },
                 Leaf::Const(v) => BuiltSource::Const(*v),
+                Leaf::ConstText(id) => BuiltSource::Const(id.to_value()),
                 Leaf::Scope(ScopeConst::IterIndex) => {
                     BuiltSource::Const(self.scopes[inst.scope].2 as f64)
                 }
@@ -4463,8 +4562,13 @@ impl<'c> Builder<'c> {
                     }
                 }
                 // A copy with state's seed (ADR 0056).
-                Leaf::Scope(ScopeConst::SeedOf(arg)) => {
-                    let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
+                Leaf::Scope(ScopeConst::SeedOf(arg) | ScopeConst::SeedOr(arg, _)) => {
+                    let mut from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
+                    if let Leaf::Scope(ScopeConst::SeedOr(_, own)) = leaf
+                        && Some(from) == self.missing
+                    {
+                        from = self.slot(comp, own.index());
+                    }
                     self.seeds.push((s, from));
                     // A copy with state is made again when it is first
                     // shown (ADR 0056, decision 5).

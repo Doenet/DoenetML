@@ -420,6 +420,12 @@ impl<'a> SourceReader<'a> {
         &self.outlined(t).elems[e.index()]
     }
 
+    /// How many elements template `t` has: none of an iteration in error,
+    /// in a copy of what holds its repeat.
+    pub(in crate::compile) fn n_elems(&self, t: TemplateId) -> usize {
+        self.outlined(t).elems.len()
+    }
+
     /// The name table.
     pub(in crate::compile) fn names(&self) -> &'a NameTable {
         &self.settled.names
@@ -798,15 +804,7 @@ impl Arenas {
     pub(in crate::compile) fn mix_ref(&mut self, p: RefId, message: &str) -> RefId {
         let node = self.refs[p.index()].node;
         self.warn(node, "doenet-w0203", message);
-        self.push_ref(RefPlan {
-            then: None,
-            hops: 0,
-            steps: vec![Step::Nothing],
-            prop: None,
-            entries: Vec::new(),
-            display: RefDisplay::Written,
-            node,
-        })
+        self.push_ref(RefPlan::written(0, vec![Step::Nothing], None, node))
     }
 
     /// Reference `p` to a component's `hide` (`$n.hide`) as 1 or 0, where a
@@ -1155,15 +1153,7 @@ mod tests {
     use super::*;
 
     fn plan(hops: u32) -> RefPlan {
-        RefPlan {
-            then: None,
-            hops,
-            steps: vec![Step::Nothing],
-            prop: None,
-            entries: Vec::new(),
-            display: RefDisplay::Written,
-            node: NodeId::NONE,
-        }
+        RefPlan::written(hops, vec![Step::Nothing], None, NodeId::NONE)
     }
 
     /// A walk's result stays what was walked when a pass changes the

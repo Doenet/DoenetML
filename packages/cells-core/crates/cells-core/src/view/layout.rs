@@ -105,7 +105,7 @@ fn num_panels(r: &mut Reader<'_>, c: CompIdx) -> usize {
     let doc = r.doc;
     (doc.children(c))
         .map(|child| match child {
-            Child::Component(k) if doc.written_tag(k) == Some("feedback") => 1,
+            Child::Component(k) if doc.is_feedback(k) => 1,
             Child::Component(k) if is_tag(doc, k, "case") && r.num(k, "active") != 1.0 => 0,
             Child::Component(k) if is(doc.component_type(k), TRANSPARENT) => num_panels(r, k),
             // A `<setup>` or a `<moduleAttributes>` has no view: no panel
@@ -496,7 +496,7 @@ fn prefilled_text(r: &mut Reader<'_>, cell: CompIdx) -> Option<(&'static str, Va
     if !r.doc.children(cell).all(blank) {
         return None;
     }
-    if let Some(text) = r.doc.attr_text(cell, "prefill") {
+    if let Some(text) = r.doc.input_attr(cell, "prefill") {
         return Some(("text", text.into()));
     }
     prop_cell(r.doc, cell, "prefillText")?;

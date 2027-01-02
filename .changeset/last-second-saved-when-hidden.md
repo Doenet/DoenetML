@@ -4,4 +4,4 @@
 "@doenet/doenetml-iframe": patch
 ---
 
-What a reader does in the last second before the page is hidden, as when they switch to another tab or app, is saved.
+What a reader does in the last second before they switch to another tab or app, or close the page, is saved.

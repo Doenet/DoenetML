@@ -328,7 +328,7 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     // So does one followed, while the input holds what it is read as.
     let followed_latex = |r: &mut Reader<'_>| {
-        r.doc.attr_text(c, "removeStrings")?;
+        r.doc.input_attr(c, "removeStrings")?;
         let mut cell = |name| r.kept_prop(c, name);
         let (prefill, held) = (cell("prefill")?, cell("expr")?);
         r.doc.followed_prefill_latex(c, prefill, held)

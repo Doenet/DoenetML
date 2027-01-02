@@ -23,7 +23,7 @@ import {
     verifyListItemNumbersAlign,
     verifySectionNumberSharesRowWith,
 } from "../utils/listItemNumberAlignment";
-import { loadPrototype, setRunnerFlag } from "./prototype";
+import { leaveLocked, loadPrototype, setRunnerFlag } from "./prototype";
 
 function shows(selector, kind) {
     cy.get(selector).should("have.class", `check-work-${kind}`);
@@ -209,6 +209,7 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.get(twox).type("{backspace}z{enter}", { force: true });
         shows(button, "unvalidated");
         cy.get(button).click();
+        leaveLocked();
         cy.get(button).should("be.disabled");
         cy.get("[data-test=attempts-remaining]").should(
             "contain.text",
@@ -227,6 +228,7 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
 
         cy.get(twox).type("y{enter}", { force: true });
         cy.get("#theProblem_button").click();
+        leaveLocked();
         cy.get("#theProblem_button").should("be.disabled");
         cy.get(twox).should("be.disabled");
         cy.get("#threex textarea").should("be.disabled");

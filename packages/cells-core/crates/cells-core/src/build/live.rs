@@ -123,12 +123,10 @@ impl SlotCells {
         }
         // The style overrides written as a reference
         // (`Stamp::view_reads_style_overrides`).
-        let overrides = &x.compiled.plans.style_overrides;
-        if !overrides.is_empty() {
+        let plans = x.compiled.plans;
+        if !plans.style_overrides.is_empty() || !plans.clone_overrides.is_empty() {
             for c in CompIdx::below(x.components.dast_node.len()) {
-                let node = x.components.dast_node[c.index()];
-                let ports = overrides.get(&node).into_iter().flatten();
-                stack.extend(ports.map(|(_, port)| self.cell_of(x.slots().slot(c, port.index()))));
+                stack.extend(x.slots().overrides(c).map(|(_, s)| self.cell_of(s)));
             }
         }
         // What decides which components a collect gathers, read once it is
@@ -167,25 +165,24 @@ impl SlotCells {
                 }
             }
         }
-        let echoes = &x.compiled.plans.echoes;
+        let plans = x.compiled.plans;
+        let echoes = !plans.echoes.is_empty() || !plans.clone_echoes.is_empty();
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
             // The echoes whose attribute the document writes with a
             // reference (`Stamp::view_reads_echoes`).
-            if !echoes.is_empty() {
-                let node = x.components.dast_node[c.index()];
+            if echoes {
                 stack.extend(
                     crate::components::derived::echoes_of(ty)
                         .filter(|(_, row)| x.compiled.plans.gives_setting(row.name))
-                        .filter_map(|(op, _)| echoes.get(&(node, op)))
-                        .map(|port| self.cell_of(x.slots().slot(c, port.index()))),
+                        .filter_map(|(op, _)| x.slots().echo_port(c, op))
+                        .map(|port| self.cell_of(x.slots().slot(c, port))),
                 );
             }
-            if !echoes.is_empty() {
-                let node = x.components.dast_node[c.index()];
+            if echoes {
                 stack.extend(ty.echoed_settings().filter_map(|op| {
-                    let slot = x.slots().slot(c, echoes.get(&(node, op))?.index());
+                    let slot = x.slots().slot(c, x.slots().echo_port(c, op)?);
                     (!matches!(x.sources[slot.index()], BuiltSource::Const(_)))
                         .then(|| self.cell_of(slot))
                 }));

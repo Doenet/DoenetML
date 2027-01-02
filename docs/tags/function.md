@@ -45,15 +45,6 @@ expect:
         - { level: warning, marks: '<function name="f">x^</function>' }
         - { level: warning, marks: '<function name="g">x+(</function>' }
 expectedFailures:
-    cells:
-        ref: "#6023"
-        reason: "an error, and no function"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "<function name=\"f\">x^</function>"'
-            - 'after the load: no warning at "<function name=\"g\">x+(</function>"'
-            - 'after the load: unexpected error cells-bad-math at "<function name=\"f\">x^</function>"'
-            - 'after the load: unexpected error cells-bad-math at "<function name=\"g\">x+(</function>"'
     js:
         ref: "#6023"
         reason: "no warning"
@@ -471,12 +462,6 @@ expect:
     showsOf: [{ name: p, shows: "2 x, y|z + 3|s|3 t" }]
     diagnostics: [{ level: warning, marks: 'variables="x y z"' }, { level: warning, marks: 'variables="s t"' }]
 expectedFailures:
-    cells:
-        ref: "#6023"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "variables=\"x y z\""'
-            - 'after the load: no warning at "variables=\"s t\""'
     js:
         ref: "#6023"
         reason: "no warning"
@@ -1150,19 +1135,6 @@ steps:
     - { do: typeMath, name: d, value: "[2,6]", expect: { showsOf: [{ name: q, shows: "＿|25" }] } }
     - { do: typeMath, name: d, value: "7", expect: { showsOf: [{ name: q, shows: "1|25" }] } }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "a math isn't read as an interval"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
-            - 'after the load: unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
-            - 'after step 2 (typeMath): unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
-            - 'after step 2 (typeMath): unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
     js:
         ref: "#6018"
         reason: "a math isn't read as an interval"
@@ -2357,22 +2329,6 @@ steps:
     - { do: typeMath, name: m, value: "a", expect: { showsOf: [{ name: p, shows: "0 0|0 0|0 0" }] } }
     - { do: typeMath, name: m, value: "", expect: { showsOf: [{ name: p, shows: "＿ ＿|＿ ＿|＿ ＿" }] } }
 expectedFailures:
-    cells:
-        ref: "#6023"
-        reason: "no info at the attribute"
-        fails:
-            - 'after the load: no info at "maxima=\"(1,$m)\""'
-            - 'after the load: no info at "minima=\"(1,$m)\""'
-            - 'after the load: no info at "extrema=\"(1,$m)\""'
-            - 'after step 1 (typeMath): no info at "maxima=\"(1,$m)\""'
-            - 'after step 1 (typeMath): no info at "minima=\"(1,$m)\""'
-            - 'after step 1 (typeMath): no info at "extrema=\"(1,$m)\""'
-            - 'after step 2 (typeMath): no info at "maxima=\"(1,$m)\""'
-            - 'after step 2 (typeMath): no info at "minima=\"(1,$m)\""'
-            - 'after step 2 (typeMath): no info at "extrema=\"(1,$m)\""'
-            - 'after step 3 (typeMath): no info at "maxima=\"(1,$m)\""'
-            - 'after step 3 (typeMath): no info at "minima=\"(1,$m)\""'
-            - 'after step 3 (typeMath): no info at "extrema=\"(1,$m)\""'
     js:
         ref: "#5200"
         reason: "a blank leaves the extremum out, and the info is at the function"
@@ -2495,13 +2451,6 @@ expect:
         - { level: error, marks: 'through="(0,3) (2,) (5,8)"' }
         - { level: error, marks: 'through="(0,3) (,7) (5,8)"' }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "the coordinate left out is a number, silently"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "through=\"(0,3) (2,) (5,8)\""'
-            - 'after the load: no error at "through=\"(0,3) (,7) (5,8)\""'
     js:
         ref: "#6018"
         reason: "a warning at the function, not an error at through"

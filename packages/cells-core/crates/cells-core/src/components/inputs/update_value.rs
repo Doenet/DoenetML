@@ -667,6 +667,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.entry_kind(&ListEntry::Ref(*p)),
         _ => None,
     };
+    // An answer whose response's kind isn't known here, one of a select: a
+    // number written where a math is held would be no expression.
+    if kind.is_none()
+        && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some(ty) = ctx.chosen_type(*p)
+        && ty.def().machinery == Some(crate::components::Machinery::Answer)
+    {
+        return Err(crate::error::Error::Unsupported(format!(
+            "an <updateValue> of `{}`, an answer named by the select it is in: name the answer, or an input in it",
+            ctx.ref_written(*p)
+        )));
+    }
     // The coordinates as a list (`$P.xs`) take a list (ACTIONS-1.4,
     // #5419): its numbers apart by spaces (`3 4`) or commas (`3, 4`). One
     // tuple is one entry, no list of them: an error at load.
@@ -823,6 +835,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let why = format!("{why}. Write a newValue of the target's type.");
             return Err(cannot_act(reason, &why, vec![]));
         }
+    }
+    // A setting of words (`$m.simplify`) holds one of them, in any case: a
+    // newValue written as none of them can never act (ACTIONS-1.3).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some(words) = ctx.ref_prop_words(*p)
+        && let Some(v) = attrs.newValue.as_ref()
+        && let Some(text) = ctx.literal_text(&v.nodes)
+        && !is_setting_word(&text, words)
+        && !["true", "false"].contains(&text.trim().to_ascii_lowercase().as_str())
+    {
+        let (value, words) = (text.trim().to_string(), words_listed(words));
+        return Err(cannot_act(
+            "noSuchWord",
+            &format!("its newValue `{value}` is not {words}, which its target takes."),
+            vec![("value", value), ("words", words)],
+        ));
     }
     // A blank written (`()`) is no value a `<number>`, an `<integer>` or an
     // entry of a list of numbers takes (ACTIONS-1.3, #5669); a coordinate

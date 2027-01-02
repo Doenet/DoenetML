@@ -1013,6 +1013,8 @@ pub(super) struct Gathered {
     pub(super) places: Vec<Place>,
     /// Whether how many it gathers follows a count or a case.
     pub(super) follows: bool,
+    /// The counts and cases it follows.
+    pub(super) counts: Vec<GraphNode>,
 }
 
 impl Gathered {
@@ -1070,6 +1072,13 @@ impl<'c> Stamp<'c> {
     pub(super) fn fail(&mut self, error: Error) {
         if self.failure.is_none() {
             let node = (!self.context.is_none()).then_some(self.context);
+            // Stamping no element, one is made from a reference: that.
+            let node = node.or_else(|| {
+                let p = (self.walking != RefId::NONE)
+                    .then(|| self.c.plans.refs[self.walking.index()].node)?;
+                (p != NodeId::NONE && self.c.dast.kind(p) == crate::dast::NodeKind::Macro)
+                    .then_some(p)
+            });
             self.failure = Some(Failure { error, node });
         }
     }
@@ -1390,7 +1399,34 @@ impl<'c> Stamp<'c> {
         let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
         let mut stack = vec![(root, false, false, false)];
-        while let Some((c, in_graph, notation, sticky)) = stack.pop() {
+        let mut apart = false;
+        loop {
+            let Some((c, in_graph, notation, sticky)) = stack.pop() else {
+                if std::mem::replace(&mut apart, true) {
+                    break;
+                }
+                // Then the labels of those drawn that hold them apart.
+                for &c in &self.order {
+                    let Comp::Elem(t, e) = c else { continue };
+                    let ty = self.component_type(c);
+                    // (A chart's series is read by the view, and placed below.)
+                    if !placed.contains_key(&c) && !ty.def().flags.read_by_view
+                        || ty.structure_kind().is_some()
+                    {
+                        continue;
+                    }
+                    let tpl = &self.c.plans.templates[t.index()];
+                    for k in &tpl.row(e).children {
+                        if let Child::Elem(x) = *k
+                            && tpl.row(x).component_type.drawn_apart(ty)
+                            && !placed.contains_key(&Comp::Elem(t, x))
+                        {
+                            stack.push((Comp::Elem(t, x), in_graphs.contains(&c), false, false));
+                        }
+                    }
+                }
+                continue;
+            };
             let ty = self.component_type(c);
             match ty.renders() {
                 // One the view reads for its parent: placed, its parts not.
@@ -1534,10 +1570,9 @@ impl<'c> Stamp<'c> {
             if self.component_type(c).plays(Role::Refused) {
                 continue;
             }
-            let node = plans.templates[t.index()].row(e).node;
             for op in self.component_type(c).echoed_settings() {
-                if let Some(&port) = plans.echoes.get(&(node, op)) {
-                    let echo = self.g.port(t, e, port.index());
+                if let Some(port) = plans.echo_port(t, e, op) {
+                    let echo = self.g.port(t, e, port);
                     if !matches!(self.g.defs[echo.index()], Def::Const(_)) {
                         self.g.view_reads.push(echo);
                     }
@@ -1548,9 +1583,9 @@ impl<'c> Stamp<'c> {
             // drawn or not (`Document::attr_through`).
             for (op, row) in crate::components::derived::echoes_of(ty) {
                 if plans.gives_setting(row.name)
-                    && let Some(&port) = plans.echoes.get(&(node, op))
+                    && let Some(port) = plans.echo_port(t, e, op)
                 {
-                    let echo = self.g.port(t, e, port.index());
+                    let echo = self.g.port(t, e, port);
                     self.g.view_reads.push(echo);
                 }
             }
@@ -2286,6 +2321,7 @@ impl<'c> Stamp<'c> {
                     Def::Given(tree.is_none().then_some(f64::NAN).into())
                 }
                 Leaf::Const(v) => Def::Const(Known::of(*v)),
+                Leaf::ConstText(id) => Def::Const(Known::of(id.to_value())),
                 Leaf::Scope(ScopeConst::IterIndex) => {
                     self.g.scope_leaves.insert(from, ScopeLeaf::IterIndex(t));
                     Def::Const(Known::of(self.position(t) as f64))
@@ -2305,9 +2341,13 @@ impl<'c> Stamp<'c> {
                 }
                 // A copy with state's seed (ADR 0056): read when built,
                 // never by a tick.
-                Leaf::Scope(ScopeConst::SeedOf(arg)) => {
+                Leaf::Scope(ScopeConst::SeedOf(arg) | ScopeConst::SeedOr(arg, _)) => {
                     let (target, _) = self.arg_node(t, e, pi, *arg);
                     self.g.seeds.push((from, target));
+                    if let Leaf::Scope(ScopeConst::SeedOr(_, own)) = leaf {
+                        let (own, _) = self.arg_node(t, e, pi, Arg::Own(*own));
+                        self.g.seeds.push((from, own));
+                    }
                     self.g.copied_seeds.insert(from);
                     Def::Given(Known::of(f64::NAN))
                 }
@@ -3114,12 +3154,14 @@ impl<'c> Stamp<'c> {
         }
         let mut all = self.children(c);
         all.retain(|&k| !self.component_type(k).is_aside());
-        // A select of several options picks as many, of one option too.
+        // A select of several options picks as many, of one option too, and
+        // one with an option that holds nothing may pick that.
         if let (&[one], Comp::Elem(t, e)) = (&all[..], c)
             && let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body
             && let def = &self.c.plans.choices[cid.index()]
             && !def.reactive
-            && def.num_to_select.is_none_or(|n| n > 1)
+            && (def.num_to_select.is_none_or(|n| n > 1)
+                || (def.branches.iter()).any(|&b| self.wrapped(b).is_empty()))
         {
             all.push(one);
         }
@@ -3302,8 +3344,8 @@ impl<'c> Stamp<'c> {
     }
 
     /// The slots of prop `sel` of component `c`, None for one that is
-    /// missing (a point past the list's end); None as a whole for a table
-    /// list, which names no slots.
+    /// missing (a point past the list's end); None as a whole for a derived
+    /// prop, which names no slots.
     pub(super) fn sel_slots(&self, c: Comp, sel: PropSel) -> Option<Vec<Option<GraphNode>>> {
         let at = match sel {
             PropSel::Parts { .. } => {
@@ -3317,8 +3359,18 @@ impl<'c> Stamp<'c> {
                         .collect(),
                 );
             }
+            // A table's points whole (a segment's `endpoints`), each one's
+            // coordinates in turn.
+            PropSel::TableList => {
+                return Some(
+                    (self.component_type(c).table_point_positions().iter())
+                        .flatten()
+                        .map(|&i| Some(self.slot(c, i as usize)))
+                        .collect(),
+                );
+            }
             // Made where the reference is resolved (ADR 0127).
-            PropSel::TableList | PropSel::Derived { .. } => return None,
+            PropSel::Derived { .. } => return None,
             PropSel::At(at) => at,
         };
         let n = self.n_public(c);

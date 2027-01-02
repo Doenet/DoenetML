@@ -8,7 +8,7 @@
 use super::define::*;
 use crate::compile::api::*;
 use crate::components::ComponentType;
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 /// What `p`, the one reference a point or a vector holds, names: where that
 /// is a group of a conditional, the case shown, as the conditional named
@@ -30,6 +30,39 @@ fn names_one_number(ctx: &PlanCtx<'_, '_>, p: RefId) -> bool {
             None => false,
         }
         && ctx.ref_content_one_number(p, Numbers::Lowered)
+}
+
+/// An error about a curve or a polygon that can never draw anything, as it
+/// is given no points: at the tag, or at `attr` written empty. None in a
+/// `<setup>`, where it may be there to be extended, nor where `attr` names
+/// a list that is empty for now (curve.through, polygon.vertices, #6018).
+fn error_if_never_drawn(ctx: &mut PlanCtx<'_, '_>, attr: &str) {
+    let literal = ctx.written_attr_text(attr);
+    // Points written in it are told of where they are (DIAGNOSTICS-2.3).
+    let misplaced = ctx.content_nodes_of(None).into_iter().any(|n| {
+        let tag = ctx.lone_element(&[n]);
+        !matches!(
+            tag.as_deref(),
+            Some("label" | "shortDescription" | "description")
+        )
+    });
+    if misplaced
+        || ctx.within(|ty| ty == ComponentType::Setup)
+        || ctx.attr_emptied(attr)
+        || literal.is_none()
+            && (ctx.written_attr_nodes(attr).is_some()
+                || ctx.extend_attr_written(attr) && ctx.extend_attr_text(attr).is_none())
+    {
+        return;
+    }
+    ctx.error_not_boxing(&match literal {
+        Some(_) => Error::EmptyAttribute { attr: attr.into() },
+        None => Error::MissingAttribute {
+            tag: ctx.component_type().tag().into(),
+            attr: attr.into(),
+            why: "it has no points to draw without it".into(),
+        },
+    });
 }
 
 /// An info at load where a position is read from what a reader enters,

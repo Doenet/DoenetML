@@ -1701,6 +1701,9 @@ pub struct Flags {
     /// an extend's rows are numbered where it is shown, so even a bare one
     /// is planned (#4811).
     pub tags_rows: bool,
+    /// Its `vertices` are all it has to draw: an extend of one with none is
+    /// planned, to tell of its own (polygon.vertices, #6018).
+    pub drawn_through_vertices: bool,
     /// Its rows are numbered where they do not say (an `<mdn>`).
     pub numbers_rows: bool,
     /// Lends its items the owned children it declares (ADR 0080, #4255):

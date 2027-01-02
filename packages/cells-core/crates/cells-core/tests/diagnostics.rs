@@ -1282,7 +1282,7 @@ fn rarely_seen_messages_send_their_values() {
     }
     assert_eq!(
         args(
-            r#"<section name="s"/><repeat for="1 2" valueName="v"><callAction target="$s" actionName="addChildren"><p>b</p></callAction></repeat>"#,
+            r#"<section name="s"/><repeat for="1 2" valueName="v"><callAction target="$s" actionName="addChildren"><p>$v</p></callAction></repeat>"#,
             "cells-action-unsupported"
         ),
         pairs(&[("action", "addChildren")])
@@ -1322,15 +1322,6 @@ fn rarely_seen_messages_send_their_values() {
                 ("child", "title"),
                 ("componentType", "section"),
                 ("reason", "child"),
-            ],
-        ),
-        (
-            r#"<mathInput name="k" prefill="2"/><section displayDigits="$k"><p>q</p></section>"#,
-            "cells-unsupported-attribute",
-            &[
-                ("attribute", "displayDigits"),
-                ("componentType", "section"),
-                ("reason", "other"),
             ],
         ),
         // One the tag doesn't have (#3080), suggesting it in its case.

@@ -62,6 +62,46 @@ describe("gradeState", () => {
         expect(result.variantIndex).toBe(1);
     });
 
+    it("grades the other answers when one is there only for the attempts left, and says which", async () => {
+        // The grader ignores the host's limit, under which `r[2].b` is there.
+        const doenetML = `
+            <number name="k"><conditionalContent><case condition="$a.numAttemptsLeft = 0">2</case><else>1</else></conditionalContent></number>
+            <answer name="a">x</answer>
+            <repeatForSequence name="r" length="$k"><answer name="b">y</answer></repeatForSequence>
+            <answer name="z">z</answer>`;
+        const flags = { maxNumAttempts: 1 };
+        const state = await stateAfter(
+            doenetML,
+            async (core) => {
+                for (const [key, latex] of [
+                    ["a", "x"],
+                    ["z", "w"],
+                    ["r[2].b", "y"],
+                ]) {
+                    const answer = await answerIdx(core, key);
+                    await typeMath(core, answer.inputs[0].componentIdx, latex);
+                    await submitAnswerAt(core, answer.componentIdx);
+                }
+            },
+            { flags },
+        );
+
+        const { answers } = await gradeState(doenetML, 1, state, { flags });
+        expect(
+            answers.map(({ stableKey, credit, stored, error }) => [
+                stableKey,
+                credit,
+                stored.creditAchieved,
+                error !== undefined,
+            ]),
+        ).toEqual([
+            ["a", 1, 1, false],
+            ["r[1].b", 0, 0, false],
+            ["r[2].b", 1, 1, true],
+            ["z", 0, 0, false],
+        ]);
+    });
+
     it("accepts the state as stored JSON text", async () => {
         const state = await stateAfter(twoAnswers, async () => {});
         const result = await gradeState(twoAnswers, 1, JSON.stringify(state));

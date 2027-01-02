@@ -556,6 +556,9 @@ impl<'a> Planning<'a> {
                 && !chain.contains(&of)
             {
                 chain.push(of);
+                // Then what that extends, which the clone's own extend
+                // may not lead to (`<graph copy="$g2"/>` copied with `g2`).
+                next.extend(self.style_referent(of.0, of.1).map(|(xt, x, _)| (xt, x)));
             }
             if chain.len() >= MAX_REFERENTS as usize {
                 break;
@@ -914,8 +917,11 @@ impl<'a> Planning<'a> {
             return Err(unsupported());
         };
         let p = self.rd.plan_ref(&mut self.ar, t, row.name_scope, m)?;
-        self.ar.ref_mut(p).hops += hops;
-        Ok(Some(Found::Live(Source::reference(p), None)))
+        // A text's is the number it writes.
+        let source = Source::reference(p);
+        let source = self.rd.number_of_text_ref(&mut self.ar, t, source);
+        self.read_from_below(p, hops);
+        Ok(Some(Found::Live(source, None)))
     }
 
     /// What the walk found as the source of element `e`'s style number: a

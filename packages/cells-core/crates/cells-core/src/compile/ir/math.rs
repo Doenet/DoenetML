@@ -6,6 +6,7 @@ use crate::compile::*;
 
 /// Math text tokenized once: its `$ref`s are placeholders,
 /// `Token::Cell(RefId::NONE)`, until planned.
+#[derive(Default)]
 pub(crate) struct MathText {
     pub(in crate::compile) toks: Vec<Token>,
     /// The `$ref` nodes, one per placeholder, in order, and the

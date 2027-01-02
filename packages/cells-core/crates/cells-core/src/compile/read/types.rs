@@ -58,7 +58,7 @@ impl SourceReader<'_> {
             {
                 return Some(n);
             }
-            (t, e) = self.static_target(ar, t, el.extend?)?;
+            (t, e) = self.read_target(ar, t, el.extend?)?;
         }
         None
     }
@@ -77,7 +77,7 @@ impl SourceReader<'_> {
             if let Some(a) = self.dast.attr_peek(n, "type") {
                 return Some(a);
             }
-            (t, e) = self.static_target(ar, t, self.elem(t, e).extend?)?;
+            (t, e) = self.read_target(ar, t, self.elem(t, e).extend?)?;
         }
         None
     }
@@ -190,30 +190,40 @@ impl SourceReader<'_> {
                     false => member(b, self.iface_member(b, path)),
                 })
                 .collect(),
-            [
-                ..,
-                Step::Elem(x),
-                Step::Item(crate::components::Collection::Picks, _),
-            ] => {
-                let Ok((_, Some((rt, re)))) = self.ref_target(ar, t, p) else {
-                    return Vec::new();
-                };
-                // The path's last element: the select, or its pick's.
-                let at = match self.outlined(rt).elems.get(x.index()) {
-                    Some(el) if re == *x && matches!(el.body, Body::Choice(_)) => (rt, *x),
-                    _ => match self.outlined(rt).parent {
-                        Some(up) => up,
-                        None => return Vec::new(),
-                    },
-                };
-                match self.outlined(at.0).elems[at.1.index()].body {
-                    Body::Choice(cid) => (self.choice(cid).branches.iter())
-                        .filter_map(|&b| member(b, self.one_elem(b)))
-                        .collect(),
-                    _ => Vec::new(),
-                }
-            }
-            _ => Vec::new(),
+            _ => (self.choice_picked(ar, t, p).into_iter())
+                .flat_map(|cid| &self.choice(cid).branches)
+                .filter_map(|&b| member(b, self.one_elem(b)))
+                .collect(),
+        }
+    }
+
+    /// The select whose pick the path of reference `p`, planned from
+    /// template `t`, ends at. None where it ends at none.
+    pub(in crate::compile) fn choice_picked(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ChoiceId> {
+        let &[
+            ..,
+            Step::Elem(x),
+            Step::Item(crate::components::Collection::Picks, _),
+        ] = &ar.refs[p.index()].steps[..]
+        else {
+            return None;
+        };
+        let Ok((_, Some((rt, re)))) = self.ref_target(ar, t, p) else {
+            return None;
+        };
+        // The path's last element: the select, or its pick's.
+        let at = match self.outlined(rt).elems.get(x.index()) {
+            Some(el) if re == x && matches!(el.body, Body::Choice(_)) => (rt, x),
+            _ => self.outlined(rt).parent?,
+        };
+        match self.outlined(at.0).elems[at.1.index()].body {
+            Body::Choice(cid) => Some(cid),
+            _ => None,
         }
     }
 
@@ -238,7 +248,7 @@ impl SourceReader<'_> {
         if let Some(one) = self.stands_in_element(rt, re) {
             *stand_in.steps.last_mut().expect("a last step") = Step::Elem(one);
         } else if let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body
-            && let one = self.settled.case_ones.get(&cid).copied()
+            && let one = self.settled.made_in_branches.one(cid)
             && match one {
                 Some(_) => with_no_else || self.choice(cid).conditions.ends_with(&[None]),
                 None if with_no_else => self.one_component_each_case(cid),

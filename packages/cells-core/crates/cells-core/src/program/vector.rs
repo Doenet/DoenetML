@@ -16,7 +16,7 @@
 //! |                          | radius)                               | center                                                               |                   |
 //! | `CircleTwoPointsRadius`  | (P1, P2, r) → center                  | center: translate both points                                        | P1, P2, never r   |
 //! | `PolarSlope`             | (P1, m, d) → P1 + d·(cos θ, sin θ)    | P2: write m = dy/dx and the signed distance d                        | m, d              |
-//! | `PolarDirection`         | (P1, u, d) → P1 + d·unit(u) (or ⊥)    | P2: write u = unit(P2 − P1) (rotated back if ⊥) and d = \|P2 − P1\| | u, d              |
+//! | `PolarDirection`         | (P1, u, d) → P1 + d·unit(u) (or ⊥)    | P2: write u = \|u\|·unit(P2 − P1) (rotated back if ⊥) and d = \|P2 − P1\| | u, d              |
 //! | `LinePointsFromCoeffs`   | (a, b, c) → two points on ax+by+c=0   | points: translation keeps a, b and rescales c; otherwise all three   | a, b, c           |
 //! | `ProjectCircle`          | (P, C, r) → nearest point on circle   | projection: the requested point is projected and written to P        | P                 |
 //! | `ProjectLine`            | (P, A, B) → nearest point on line AB  | projection: the requested point is projected and written to P        | P                 |
@@ -765,6 +765,8 @@ pub fn sequence_parameters(
         (Some(from), None) => (from, step.unwrap_or(1.0), length.unwrap_or(10.0)),
         (Some(from), Some(to)) => match (step, length) {
             (None, None) => (from, 1.0, count(from, to, 1.0)),
+            // One value is the first: no step between two (#5989).
+            (None, Some(length)) if length == 1.0 => (from, 1.0, length),
             (None, Some(length)) => (from, (to - from) / (length - 1.0), length),
             (Some(step), None) => (from, step, count(from, to, step)),
             (Some(_), Some(_)) => return None,
@@ -3752,8 +3754,15 @@ impl VecOp {
                 if d > 0.0 {
                     let (ux, uy) = unit(dx, dy);
                     let (ux, uy) = if perpendicular { (-uy, ux) } else { (ux, uy) };
-                    out.write(inputs[2], ux);
-                    out.write(inputs[3], uy);
+                    // What gives the direction turns, as long as it was.
+                    let long = fmath::hypot(inp[2], inp[3]);
+                    let long = if long > 0.0 && long.is_finite() {
+                        long
+                    } else {
+                        1.0
+                    };
+                    out.write(inputs[2], long * ux);
+                    out.write(inputs[3], long * uy);
                 }
                 out.write(inputs[4], d);
                 true
@@ -4013,8 +4022,8 @@ impl VecOp {
             }
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
-                let mut next = [0.0; 6];
-                next[..2 * d].copy_from_slice(&inp[..2 * d]);
+                // Its points have as many coordinates as the vector.
+                let mut next = inp[..2 * d].to_vec();
                 for j in 0..d {
                     // A symbolic number asked for is no number to compute
                     // with: the end stays as it is (ADR 0139).
@@ -4046,17 +4055,16 @@ impl VecOp {
                     next[j] = np;
                     next[d + j] = nq;
                 }
-                if d == 2 {
+                if let [a, b, c, d4] = next[..] {
                     // Two points move as one group, so a whole drag
                     // against a constrained one keeps the other's place
                     // relative to it, as the current core's movePolygon
                     // does; a point and an offset move apart.
                     let together =
                         matches!(by, PairBy::Mirror | PairBy::Points | PairBy::CornerMirror);
-                    let [a, b, c, d4, ..] = next;
                     return write_points(inputs, inp, &[a, b, c, d4], together, out);
                 }
-                // One coordinate (a rectangle's axis), or three (a
+                // One coordinate (a rectangle's axis), or three or four (a
                 // vector's, #2989): each input written apart. An input
                 // left as it is (a coordinate that isn't a number, a
                 // symbolic number) doesn't block the others.

@@ -61,7 +61,7 @@ impl SourceReader<'_> {
             }) else {
                 return false;
             };
-            let Some(of) = self.static_target(ar, t, p) else {
+            let Some(of) = self.read_target(ar, t, p) else {
                 return false;
             };
             (t, e) = of;
@@ -265,7 +265,7 @@ impl SourceReader<'_> {
                 // A point, or a math holding a pair (ADR 0064 §1), whose `x`
                 // and `y` are its entries.
                 let whole = self
-                    .static_target(ar, t, p)
+                    .read_target(ar, t, p)
                     .filter(|_| ar.refs[p.index()].prop.is_none());
                 let pair_math = whole.and_then(|(rt, re)| self.held_entries(ar, rt, re)) == Some(2);
                 // One in angle brackets, held whole (#4400), or a copy or an

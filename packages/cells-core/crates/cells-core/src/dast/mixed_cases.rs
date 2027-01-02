@@ -46,10 +46,11 @@ impl Dast {
                     "conditionalContent" => self.case_bodies(n),
                     _ => return None,
                 };
-                let several =
-                    (self.attrs(n)).any(|a| self.attr_name(a).eq_ignore_ascii_case("numToSelect"));
-                let text_alone =
-                    self.str(n) == "select" && !several && self.are_text_alone(&bodies);
+                let bodies: Vec<NodeId> =
+                    (bodies.into_iter().map(|b| self.named_group_body(b))).collect();
+                let text_alone = self.str(n) == "select"
+                    && !self.picks_several(n)
+                    && self.are_text_alone(&bodies);
                 (text_alone || bodies.iter().any(|&b| self.is_mixed(b))).then_some(())?;
                 let name = self.written_name(n)?;
                 Some(Mixed {
@@ -176,14 +177,10 @@ impl Dast {
                 let in_a_value = std::iter::successors(bodies.first().copied(), up)
                     .any(|n| (self.reads_as_value(n, None, self.children(n))).is_some());
                 // A text reads the text of each, unless its value is that.
-                // Of several picks, all at once.
-                let several = (self.attrs(f.at))
-                    .any(|a| self.attr_name(a).eq_ignore_ascii_case("numToSelect"));
-                let texts = match tag {
-                    Some("text") => Vec::new(),
-                    _ if several => Vec::new(),
-                    _ => f.texts,
-                };
+                // Of several picks, one by its index (`$c[1]`).
+                let several = self.picks_several(f.at);
+                let mut texts = f.texts;
+                texts.retain(|&m| tag != Some("text") && (!several || self.macro_has_index(m)));
                 (!(in_a_value && f.text_alone)).then_some(())?;
                 let cases = match (in_a_value, tag) {
                     (false, tag) => MathCases::Kept(Kept {
@@ -235,6 +232,16 @@ impl Dast {
             .collect()
     }
 
+    /// Whether select `n` may pick more than one option.
+    fn picks_several(&self, n: NodeId) -> bool {
+        (self.attrs(n))
+            .filter(|&a| self.attr_name(a).eq_ignore_ascii_case("numToSelect"))
+            .any(|a| {
+                !matches!(self.attr_children(a), &[k]
+                    if self.kind(k) == NodeKind::Text && self.str(k).trim() == "1")
+            })
+    }
+
     /// Whether each of `bodies` holds text and nothing else.
     fn are_text_alone(&self, bodies: &[NodeId]) -> bool {
         !bodies.is_empty()
@@ -250,6 +257,20 @@ impl Dast {
         matches!(self.str(n), "answer" | "award")
             || ComponentType::from_tag(self.str(n))
                 .is_some_and(|ty| matches!(ty.def().settle, Some(Settle::FromMathText(_))))
+    }
+
+    /// What holds the text beside a value in `b`, what an option or a case
+    /// holds: the one `<group>` in it that writes nothing but its name, or
+    /// `b`.
+    fn named_group_body(&self, b: NodeId) -> NodeId {
+        let mut held = (self.children(b).iter()).filter(|&&k| !self.shows_nothing(k));
+        let (Some(&g), None) = (held.next(), held.next()) else {
+            return b;
+        };
+        let bare = self.is_tag(g, "group")
+            && (self.attrs(g)).all(|a| matches!(self.attr_name(a), "name" | "_madeBySugar"));
+        let inner = if bare { self.named_group_body(g) } else { b };
+        if self.is_mixed(inner) { inner } else { b }
     }
 
     /// Whether `n` holds text beside a component or a reference.

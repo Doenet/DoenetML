@@ -188,7 +188,7 @@ fn a_computed_count_the_doenetml_fixes_is_read_whole() {
     for (n, body) in [
         (64, "<text>$ct</text>"),
         (255, "<cumulativeSum>$s</cumulativeSum>"),
-        (255, "<list>$ct</list>"),
+        (1001, "<list>$ct</list>"),
     ] {
         let found = errors(&of(n, body));
         assert_eq!(found.len(), 1, "{body}: {found:?}");
@@ -285,7 +285,7 @@ fn a_count_read_whole_at_load_goes_down_and_back() {
 fn more_items_at_load_than_a_reader_takes_is_an_error() {
     for (n, body) in [
         (300, "<cumulativeSum>$r</cumulativeSum>"),
-        (300, r#"<list type="number">$r</list>"#),
+        (1300, r#"<list type="number">$r</list>"#),
         (300, "<text><sortIndices>$r</sortIndices></text>"),
         (64, "<text>$r</text>"),
         (100, "<tally>$r</tally>"),
@@ -408,19 +408,24 @@ fn an_entry_past_the_64th_takes_a_change() {
 /// blank.
 #[test]
 fn a_change_past_what_a_reader_takes_is_refused() {
-    for body in [
-        "<sort>$r</sort>",
-        "<cumulativeSum>$r</cumulativeSum>",
-        r#"<list type="number">$r</list>"#,
+    for (n, body) in [
+        (400, "<sort>$r</sort>"),
+        (400, "<cumulativeSum>$r</cumulativeSum>"),
+        // A list holds as many as 1000 (#5983).
+        (1400, r#"<list type="number">$r</list>"#),
     ] {
         let mut doc = doc_of(REPEAT, body);
         let before = shown(&doc);
-        let tick = common::set(&mut doc, "n", "value", 400.0);
+        let tick = common::set(&mut doc, "n", "value", f64::from(n));
         let failure = tick
             .refused_rebuild()
             .unwrap_or_else(|| panic!("{body}: {}", shown(&doc)));
         assert_eq!(failure.code, "cells-too-large", "{body}");
-        assert!(failure.message.contains("400 items"), "{}", failure.message);
+        assert!(
+            failure.message.contains(&format!("{n} items")),
+            "{}",
+            failure.message
+        );
         assert_eq!(shown(&doc), before, "{body}");
         let tick = common::set(&mut doc, "n", "value", 32.0);
         assert!(tick.rebuild_error.is_none(), "{body}");

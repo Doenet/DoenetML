@@ -76,6 +76,7 @@ fn a_text_of_more_items_than_the_list_took_is_read_whole_or_refused() {
         assert_eq!(shown(&doc, "q"), items(n));
         assert_eq!(shown(&doc, "n"), format!("{n}: i2"));
     }
-    assert!(!type_text(&mut doc, "t", &items(255)));
+    // A list holds as many as 1000 (#5983).
+    assert!(!type_text(&mut doc, "t", &items(1001)));
     assert_eq!(shown(&doc, "n"), "100: i2");
 }

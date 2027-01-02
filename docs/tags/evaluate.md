@@ -36,15 +36,6 @@ principle: ATTRIBUTES-1.1
 doenetML: |
     <number name="a">5</number><p name="p"><evaluate function="2x" input="3"/>|<evaluate function="$a x^2" input="2"/>|<evaluate function="x/3" input="y"/></p>
 expect: { showsOf: [{ name: p, shows: "6|20|\\frac{y}{3}" }] }
-expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "a formula is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-bad-attribute-value at "function=\"2x\""'
-            - 'after the load: unexpected error cells-unsupported at "<evaluate function=\"$a x^2\" input=\"2\"/>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "function=\"x/3\""'
 ```
 
 ```yaml case

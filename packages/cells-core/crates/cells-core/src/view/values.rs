@@ -502,7 +502,10 @@ impl Reader<'_> {
                     after_value = false;
                 }
                 Child::Component(k) => {
-                    let slot = if embedded_input(doc, k) && !hidden_by_hide(self, k) {
+                    let slot = if embedded_input(doc, k)
+                        && !hidden_by_hide(self, k)
+                        && !block_of_choices(self, k)
+                    {
                         self.id_of(k)
                     } else {
                         None
@@ -546,6 +549,9 @@ impl Reader<'_> {
         // current core writes one (`embeddedChildContent`), or a blank
         // when none is (CORE-REQUESTS row 162): not its choices.
         if doc.component_type(k).tag() == "choiceInput" && embedded_input(doc, k) {
+            if block_of_choices(self, k) {
+                return String::new();
+            }
             let choices = children_of_type(doc, k, "choice");
             let shown = shown_items(doc, k, |cell| self.cell(cell)).unwrap_or(choices);
             let chosen: Vec<String> = selected_places(self, k, shown.len())
@@ -647,11 +653,16 @@ pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
     matches!(
         doc.component_type(k).tag(),
         "mathInput" | "textInput" | "choiceInput"
-    ) && std::iter::successors(Some(k), |&at| doc.referent(at))
-        .take(64)
-        .find_map(|at| doc.written_tag(at))
+    ) && doc
+        .source_tag(k)
         // One the core made (an answer's) was not written as a reference.
         .is_none_or(|tag| !tag.is_empty())
+}
+
+/// Whether `k` is a choice input that is no drop-down list, which math
+/// notation has no room for: nothing of it is drawn there (m.inputs).
+pub(crate) fn block_of_choices(r: &mut Reader<'_>, k: CompIdx) -> bool {
+    r.doc.component_type(k).tag() == "choiceInput" && !r.bool(k, "inline")
 }
 
 /// Whether `k` stands as its children (a repeat, a group) and shows them:

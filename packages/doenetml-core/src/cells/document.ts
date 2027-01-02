@@ -1276,20 +1276,18 @@ export class CellsDocument implements DoenetDocument {
         // `<pretzel>`, a `<matching>`, a `<cardSort>`) in place of the
         // answers inside it, as the current core's.
         const answers = bridge.scored();
-        // Where each answer is, and its path, are the build's: kept until
-        // a rebuild makes the answers anew, so a state report's read of
-        // the answers' credit does not walk the source each time.
+        // Where each answer is, and the path that names it, are the build's:
+        // kept until a rebuild makes the answers anew, so a read does not
+        // walk the source each time. Whether the path reaches it now is not:
+        // a case not shown hides what it holds.
         if (this._answerPlaces?.answers !== answers) {
             const nodes = this._dast ? dastNodes(this._dast) : [];
             const places = new Map<number, { path?: string; position?: any }>();
             for (const c of answers) {
                 const path = pathOfRootName(bridge.rootName(c));
-                const reaches =
-                    path !== undefined &&
-                    bridge.core.resolve_root_path(path) === c;
                 const position = (nodes[bridge.table.node(c)] as any)?.position;
                 places.set(c, {
-                    ...(reaches ? { path } : {}),
+                    ...(path !== undefined ? { path } : {}),
                     ...(position ? { position } : {}),
                 });
             }
@@ -1300,12 +1298,22 @@ export class CellsDocument implements DoenetDocument {
             const answer = this._answer(bridge, c);
             if (!answer) return [];
             const { maxNumAttempts, numAttemptsLeft, ...rest } = answer;
-            return [{ ...rest, ...places.get(c) }];
+            const { path, position } = places.get(c) ?? {};
+            const reaches =
+                path !== undefined && bridge.core.resolve_root_path(path) === c;
+            return [
+                {
+                    ...rest,
+                    ...(reaches ? { path } : {}),
+                    ...(position ? { position } : {}),
+                },
+            ];
         });
     }
 
-    /** The build's answers' paths and positions (`getAnswers`), by the
-     * answers they are of. */
+    /** The build's answers' paths, each reaching its answer or not as the
+     * document now is, and positions (`getAnswers`), by the answers they are
+     * of. */
     _answerPlaces?: {
         answers: number[];
         places: Map<number, { path?: string; position?: any }>;

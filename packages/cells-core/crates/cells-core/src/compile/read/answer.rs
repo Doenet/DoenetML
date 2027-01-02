@@ -272,6 +272,7 @@ impl SourceReader<'_> {
                     || self.answer_value_kind(t, e, el) == Some(ValueKind::Text)
                     || self.awards_typed_text(t, e, el)
                     || self.settled.answer_ref_kind.get(&(t, e)) == Some(&ValueKind::Text)
+                    || self.dast.cases_are_texts(el)
             }
         };
         Ok(text)
@@ -1198,6 +1199,32 @@ impl SourceReader<'_> {
         ar.push_ref(plan)
     }
 
+    /// Value reference `p`, planned from template `t`, as a
+    /// `<considerAsResponses>` holds it: at an input with no value a
+    /// reference gives (a `<parsons>`), what that input records at a
+    /// submission, as written in the answer it does; else `p` itself.
+    pub(in crate::compile) fn as_recorded(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> RefId {
+        let plan = &ar.refs[p.index()];
+        let (None, &[Step::Elem(x)]) = (&plan.prop, &plan.steps[..]) else {
+            return p;
+        };
+        let ty = self.outlined(self.template_up(t, plan.hops)).elems[x.index()].component_type;
+        let Some(prop) = (ty.recorded_prop()).and_then(|prop| RefProp::named(ty, prop)) else {
+            return p;
+        };
+        if !plan.entries.is_empty() {
+            return p;
+        }
+        let mut plan = plan.clone();
+        plan.prop = Some(prop);
+        ar.push_ref(plan)
+    }
+
     /// The `<when>` composite `n` shows, in an award or an answer
     /// (answer.when-condition, #3667): a `<group>` with no attribute, or a
     /// `<conditionalContent>` whose condition is a literal `true` (or its
@@ -1285,7 +1312,7 @@ impl SourceReader<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() {
                 return Ok(p);
             }
-            let Some((rt, _)) = self.static_target(ar, t, p) else {
+            let Some((rt, _)) = self.read_target(ar, t, p) else {
                 return Ok(p);
             };
             let group = self.outlined(rt).elems[x.index()].component_type;

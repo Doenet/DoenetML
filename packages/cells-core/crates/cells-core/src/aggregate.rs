@@ -280,11 +280,12 @@ pub(crate) trait AggregateTree {
     fn is_iteration_item(&self, _c: Self::C) -> bool {
         false
     }
-    /// The node of what decides how many things structure `c` makes: a
-    /// repeat's count, a load-time choice's `numToSelect`; None where the
-    /// walk does not look for loops through the numbers (a build's).
-    fn count_node(&self, _c: Self::C) -> Option<Self::N> {
-        None
+    /// The nodes of what decides how many things structure `c` makes: a
+    /// repeat's count, a load-time choice's `numToSelect`, the counts a
+    /// collect follows; none where the walk does not look for loops through
+    /// the numbers (a build's).
+    fn count_nodes(&self, _c: Self::C) -> Vec<Self::N> {
+        Vec::new()
     }
 
     // ---- the nodes ---------------------------------------------------
@@ -1452,22 +1453,23 @@ pub(crate) trait AggregateTree {
         marks: (Mark<Self::N>, Mark<Self::N>, Option<Mark<Self::N>>),
         k: Self::C,
     ) {
-        let Some(count) = self.count_node(k) else {
+        let counts = self.count_nodes(k);
+        if counts.is_empty() {
             return;
-        };
+        }
         let (div, blocks, items) = marks;
         let changed =
             |c: &Counter<Self::N>, m: &Mark<Self::N>| c.known != m.known || c.before != m.before;
         if changed(&seq.div, &div) {
-            seq.div.counts.push(count);
+            seq.div.counts.extend(&counts);
         }
         if changed(&seq.blocks, &blocks) {
-            seq.blocks.counts.push(count);
+            seq.blocks.counts.extend(&counts);
         }
         if let (Some(i), Some(m)) = (seq.items.as_mut(), items)
             && changed(&i.counter, &m)
         {
-            i.counter.counts.push(count);
+            i.counter.counts.extend(&counts);
         }
     }
 

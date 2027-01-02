@@ -1625,12 +1625,6 @@ expect:
         - { level: warning, marks: <constrainToGrid/>, quotes: ["<tabular>"] }
         - { level: warning, marks: <constrainToGrid/>, quotes: ["<section>"] }
 expectedFailures:
-    cells:
-        ref: "#5991"
-        reason: "two warnings in a spreadsheet and in a tabular, and the repeat's names the tag itself"
-        fails:
-            - 'after the load: no warning at "<constrainToGrid/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<constrainToGrid/>"'
     js:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
@@ -3726,12 +3720,6 @@ expectedFailures:
         fails:
             - 'no error at "for=\"\""'
             - 'unexpected error doenet-e0072 at "<repeat name=\"r\" for=\"\" valueName=\"v\">$v</repeat>"'
-    cells:
-        ref: "#5079"
-        reason: "a reference to a repeat in error is an error of its own, at what holds the reference"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0072 at "<p name=\"p\">$cc.r</p>"'
 ```
 
 ```yaml case

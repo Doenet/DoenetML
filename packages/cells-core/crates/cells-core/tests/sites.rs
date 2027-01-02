@@ -200,3 +200,53 @@ fn a_site_reads_an_anchor_the_document_never_reads() {
     assert_eq!(shown(1), "(3, 4)");
     assert_eq!(shown(2), "(3, 4)");
 }
+
+/// A reference shown as a list made where it stands (a derivative's
+/// `derivVariables`, a list with an item hidden) is what it names as a
+/// site, not a box (#5184).
+#[test]
+fn a_site_shown_as_a_made_list_is_no_box() {
+    let source = r#"<function name="f" variables="x y">x y</function><derivative name="d" derivVariables="x x y">$f</derivative><math name="m" hide>7</math><list name="l">$m 8</list><p name="p">ok</p>"#;
+    let sites = [
+        ("$d.derivVariables", None),
+        ("$d.derivVariables", Some("$p")),
+        ("$l", None),
+    ];
+    same_with_sites(source, &sites, None);
+    let doc = load(source, &sites, None);
+    for (site, at) in [(0, None), (1, Some("p")), (2, None)] {
+        let (tag, _) = made(&doc, site, at).unwrap();
+        assert_ne!(tag, "_error", "site {site}");
+    }
+}
+
+/// A select with an option that holds nothing may pick that, so it does not
+/// stand for the one component of the option beside it: what reads a pick
+/// holding such a select is told so when the document loads, whichever
+/// option each variant picks, and not by a build after it.
+#[test]
+fn a_select_in_an_option_that_may_hold_nothing_is_refused_at_load() {
+    let inner = "<select><option></option><option><math>(1,2)</math></option></select>";
+    for held in [inner.to_string(), format!("<group>{inner}</group>")] {
+        let source = |read: &str| {
+            format!(
+                r#"<select name="s"><option>{held}</option><option><math>(1,2)</math></option></select><p name="p">[{read}]</p>"#
+            )
+        };
+        for variant in 1..=6 {
+            let variant = Some(f64::from(variant));
+            // Shown, it is what is picked, or nothing.
+            same_with_sites(&source("$s"), &[("$s", None)], variant);
+            same_with_sites(&source("$s[1]"), &[("$s", None)], variant);
+            for read in [
+                "<math>$s</math>",
+                "<text>$s</text>",
+                "<math extend=\"$s\"/>",
+            ] {
+                let doc = load(&source(read), &[], variant);
+                let told = format!("{:?}", doc.diagnostics());
+                assert!(told.contains("names a whole pick"), "{read}: {told}");
+            }
+        }
+    }
+}

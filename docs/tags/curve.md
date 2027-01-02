@@ -119,12 +119,6 @@ expect:
         - { name: p, shows: '( -\infty, \infty )|[ -1, 1 ]|[ 0, 3 ]' }
         - { name: q, shows: '[ 0, 1 ]|[ 0, 2 ]|( -\infty, \infty )' }
 expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "the parMin and parMax written aren't its domain"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
     js:
         ref: "#2081"
         reason: "the domain is the range the curve is drawn over"
@@ -702,15 +696,6 @@ expect:
         - { level: error, marks: '<curve name="a"/>' }
         - { level: error, marks: 'through=""' }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "an empty curve is refused, wherever it is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "through=\"\""'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"s\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"b\" through=\"\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"c\" through=\"$r\"/>"'
     js:
         ref: "#6018"
         reason: "no diagnostic"

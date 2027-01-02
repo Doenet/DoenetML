@@ -548,10 +548,11 @@ impl Document {
         let tables: &StyleTables = self.style_tables();
         let mut at = self.parent(c);
         while let Some(p) = at {
-            let node = self.components.dast_node[p.index()];
-            if node != crate::dast::NodeId::NONE
-                && let Some(scope) = tables.scope(node)
-            {
+            // One a copy of what holds it made, as its original.
+            let node = std::iter::successors(Some(p), |&k| self.referent(k))
+                .map(|k| self.components.dast_node[k.index()])
+                .find(|&n| n != crate::dast::NodeId::NONE);
+            if let Some(scope) = node.and_then(|n| tables.scope(n)) {
                 return Cow::Borrowed(scope);
             }
             at = self.parent(p);
@@ -601,7 +602,7 @@ impl Document {
     /// writes none; and the cells read.
     pub(crate) fn written_style_number(&self, c: CompIdx) -> (Option<f64>, Vec<CellIdx>) {
         let mut reads = Vec::new();
-        if self.attr_text(c, "styleNumber").is_none() {
+        if !self.writes_own_style_number(c) {
             return (None, reads);
         }
         let n = self.own_style_number(c, &mut reads);

@@ -41,6 +41,28 @@ fn a_slider_bound_to_an_entry_of_a_list_of_maths_shows_and_writes_it() {
     assert_eq!(shows(&doc, "q"), "1, 7, 3");
 }
 
+/// What holds several values, by reference, is those values, each followed
+/// as it changes.
+#[test]
+fn a_slider_takes_each_value_a_reference_gives() {
+    for held in [
+        r#"<group name="g"><number name="n">1</number><number>5</number></group>"#,
+        r#"<list name="g">1 5</list>"#,
+    ] {
+        let source =
+            format!(r#"<setup>{held}</setup><slider name="s" initialValue="4">$g</slider>"#);
+        let doc = load(&source).unwrap();
+        assert_eq!(error_codes(&source), [""; 0], "{held}");
+        assert_eq!(value(&doc, "s"), 5.0, "{held}");
+    }
+    let mut doc = load(
+        r#"<numberInput name="i" prefill="5"/><setup><group name="g"><number>1</number><number>$i</number></group></setup><slider name="s" initialValue="4">$g</slider>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "i", "value", 8.0);
+    assert_eq!(value(&doc, "s"), 1.0);
+}
+
 fn error_codes(src: &str) -> Vec<&'static str> {
     let json = cells_core::testing::test_utils::dast_json(src);
     let dast = cells_core::dast::load(json.as_bytes()).unwrap();
@@ -203,6 +225,12 @@ fn what_is_written_in_a_slider_is_its_values() {
         ("$n<number>1</number>", "1", "1, 3"),
         ("<math>5</math><math>2</math>", "2", "2, 5"),
         ("<label>$n</label>", "0", ""),
+        // Each that a repeat of a known count gives (PLACEMENT-1.1).
+        (
+            r#"<repeatForSequence from="2" to="4" valueName="v"><number>$v</number></repeatForSequence>"#,
+            "2",
+            "2, 3, 4",
+        ),
     ] {
         let shown = if items.is_empty() { "" } else { "$s.items" };
         let mut doc = load(&format!(
@@ -230,7 +258,7 @@ fn what_is_written_in_a_slider_is_its_values() {
     };
     for held in [
         r#"<list type="number">3 5</list>"#,
-        r#"<repeatForSequence from="2" to="4" valueName="v"><number>$v</number></repeatForSequence>"#,
+        r#"<repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence>"#,
         "<text>a</text>$n",
     ] {
         assert_eq!(codes(held), ["cells-unsupported"], "{held}");

@@ -104,6 +104,27 @@ impl Clones {
         (at != (t, e)).then_some((at, maps))
     }
 
+    /// [`Self::origin`] up to the nearest original for which `stop` holds,
+    /// None where it holds for none.
+    pub(in crate::compile) fn origin_at(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        stop: impl Fn(TemplateId, ElemId) -> bool,
+    ) -> Option<((TemplateId, ElemId), Vec<&CopyMap>)> {
+        let mut maps = Vec::new();
+        let mut at = (t, e);
+        while let Some(&(from, root)) = self.of.get(&at) {
+            maps.push(&self.maps[&(at.0, root)]);
+            at = from;
+            if stop(at.0, at.1) {
+                maps.reverse();
+                return Some((at, maps));
+            }
+        }
+        None
+    }
+
     /// [`Self::origin`] of a `$ref` child.
     pub(in crate::compile) fn ref_child_origin(
         &self,
@@ -122,54 +143,6 @@ impl Clones {
         maps.reverse();
         (at != (t, id)).then_some((at, maps))
     }
-}
-
-/// A property read after a choice that each branch's one component gives in
-/// its own way, or that some lack (LISTS-2.4, #4514). Each branch has an
-/// element made for it, which extends the property of the branch's
-/// component, or nothing where that component lacks it. They carry one
-/// name, a `.` before the property's, which no author can write, so a
-/// reference reads them as an interface name the branches declare.
-pub(in crate::compile) struct BranchProp {
-    /// The name the elements carry.
-    pub(in crate::compile) id: NameId,
-    /// The tag of the first branch's component that lacks the property,
-    /// where one does: a warning at each reference that reads it.
-    pub(in crate::compile) lacked: Option<Box<str>>,
-}
-
-/// The lists made in the branches of a choice for a name that is a list in
-/// one and a sort, or a group of one of these, in another.
-#[derive(Debug, Clone, Copy)]
-pub(in crate::compile) struct OrderedList {
-    /// The name of the list in each branch.
-    pub(in crate::compile) list: NameId,
-    /// Whether a branch names a sort or a shuffle, so that only the lists
-    /// are of one type.
-    pub(in crate::compile) of_sorts: bool,
-    /// Whether each is one value, not a list: a group of a reference to one
-    /// beside one.
-    pub(in crate::compile) value: bool,
-}
-
-/// What an index after a name every case of a conditional declares reads
-/// (`$cc.x[2]`, `$cc.x[$k].y`, `$cc[1]`), where each case's is a repeat or
-/// a select of several (ADR 0143, decision 3, #4584): each case has an
-/// element made for it, which extends what the index reads there, or
-/// nothing where that case has no such entry. They carry one name, as
-/// those of a [`BranchProp`] do.
-pub(in crate::compile) struct BranchItem {
-    /// The interface path the index follows, empty for the conditional's.
-    pub(in crate::compile) path: Box<[NameId]>,
-    /// The index, as read from a case.
-    pub(in crate::compile) index: IndexPlan,
-    /// Whether what it reads in every case is a group, which each element
-    /// made stands for the one component of.
-    pub(in crate::compile) of_groups: bool,
-    /// The names after the index, a `.` before each.
-    pub(in crate::compile) rest: Box<str>,
-    /// The name the elements carry.
-    pub(in crate::compile) id: NameId,
 }
 
 /// What outlining settles that the stages after it read and never change,
@@ -200,13 +173,8 @@ pub(in crate::compile) struct Settled {
     /// outlined from).
     pub(in crate::compile) attrs_outlined_from:
         HashMap<(TemplateId, ElemId, NodeId), (TemplateId, ElemId)>,
-    /// By (choice, property), a property references read after the choice
-    /// whose branches' components are of different types (`$cc.x`, #4514).
-    pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
-    /// By conditional whose cases each hold a math or a text, not all one
-    /// type, read bare in a math: the name of the math made in each case,
-    /// which the math reads through it (CHOICES-1.8, #5017).
-    pub(in crate::compile) case_maths: HashMap<ChoiceId, NameId>,
+    /// What was made in each branch of a choice for what is read through it.
+    pub(in crate::compile) made_in_branches: MadeInBranches,
     /// What a wrapper holds that isn't counted among its components
     /// (LISTS-2.4, #5009): what holds nothing, and what is in error beside
     /// another. A setup, never drawn, is told by its type.
@@ -214,37 +182,13 @@ pub(in crate::compile) struct Settled {
     /// The elements made where a reference among those stood (`$e` of an
     /// empty group), which have no node.
     pub(in crate::compile) uncounted_refs: HashSet<(TemplateId, ElemId)>,
-    /// By conditional one of whose cases holds nothing, or only what is in
-    /// error, and each other one component, of types that join: the name of
-    /// the component made in each case for a tag made from the conditional,
-    /// a blank in that one (LISTS-2.4, #5009).
-    pub(in crate::compile) case_ones: HashMap<ChoiceId, NameId>,
-    /// By choice whose text what holds it reads (a `<p>`'s `text`, a
-    /// `<choice>`'s), the name of the text made in each case or option: its
-    /// content as it shows (CHOICES-1.3).
-    pub(in crate::compile) case_texts: HashMap<ChoiceId, NameId>,
-    /// Those texts.
+    /// The texts among them ([`MadeFor::Text`]).
     pub(in crate::compile) case_text_elems: HashSet<(TemplateId, ElemId)>,
     /// The conditionals whose cases each hold words alone, a text made of
     /// each (CHOICES-1.8, #5628): a condition compares them with a number
-    /// or a math as a math, by [`Self::case_maths`].
+    /// or a math as a math, by [`MadeFor::Math`].
     pub(in crate::compile) word_cases: crate::fx::HashSet<ChoiceId>,
-    /// By conditional, what an index into a collection every case declares
-    /// reads (`$cc.x[2]`, #4584).
-    pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
-    /// By (choice, interface path), the name of the element made in each
-    /// branch for a path that goes through a choice in some branch
-    /// (`$cc.dd.w`, CHOICES-1.5).
-    pub(in crate::compile) inner_names: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
-    /// By (choice, interface path), the name of the list made in each
-    /// branch of the collection the path names there, which a list reading
-    /// it whole reads (`<list extend="$cc.x"/>`, LISTS-1.8, #3840).
-    pub(in crate::compile) case_lists: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
-    /// By (choice, name), the name of the list made in each branch where
-    /// the name is a list in one and a sort, a shuffle or a group of one of
-    /// these in another: what references through it read (ADR 0143).
-    pub(in crate::compile) ordered_lists: HashMap<(ChoiceId, NameId), OrderedList>,
-    /// The elements made for them, and for the values of an iteration a
+    /// The elements made in branches, and for the values of an iteration a
     /// group extends by a cell (`$r[$k]`, #3811), each planned as one
     /// written with `extend` is.
     pub(in crate::compile) branch_prop_elems: HashSet<(TemplateId, ElemId)>,
@@ -261,13 +205,16 @@ pub(in crate::compile) struct Settled {
     /// children type the answer as the written-out award's would (#3705).
     pub(in crate::compile) award_sources: HashMap<(TemplateId, ElemId), ElemId>,
     /// By (template, adder), the reference an adder (a `<callAction
-    /// actionName="addChildren">` with a static target) has to the count
+    /// actionName="addChildren">` whose target is known) has to the count
     /// of the children its target's `_addedChildren` holds (ADR 0138),
-    /// and its digit in that one's log: its place among the target's
-    /// adders, from 0.
-    pub(in crate::compile) added: HashMap<(TemplateId, ElemId), (RefId, u32)>,
+    /// where a path of names reaches it, and its digit, which the log
+    /// names it by. None for a copy of one without its target, whose
+    /// children name what is copied with them and can't be read from
+    /// there: it does nothing.
+    pub(in crate::compile) added: HashMap<(TemplateId, ElemId), Option<Adds>>,
     /// By (template, element), what an `_addedChildren` is (ADR 0138, as
-    /// amended): a target's, or one gate of its iteration.
+    /// amended): a target's, or one gate of its iteration; and by
+    /// (template, `ROOT_SCOPE`), what an iteration of one holds.
     pub(in crate::compile) added_parts: HashMap<(TemplateId, ElemId), AddedPart>,
     /// By (template, list), the node of the list of its own pieces a bare
     /// `copy` copies, which outlining settled as a list of its own of those
@@ -665,16 +612,25 @@ pub(in crate::compile) type InputKey = (u32, ElemId);
 /// What an `_addedChildren` is (ADR 0138, as amended for #5416).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AddedPart {
-    /// Its target's: a repeat over the additions, as many as its count,
-    /// each by the adder its log's digit names, the log's digits in base
-    /// `base`, the number of its target's adders.
-    Outer { base: u32 },
+    /// Its target's: a repeat over the additions, as many as its count;
+    /// with gates, each by the adder its log names. The first `beside` of
+    /// its adders name it from its own template, and come first: an earlier
+    /// alpha knew no others (`document/older_log.rs`).
+    Outer { gated: bool, beside: u32 },
     /// In an iteration of the target's, the children of the adder of
-    /// digit `digit`: once where the log of the target's `_addedChildren`
-    /// (`log`, a reference to it) has that digit at the iteration's
-    /// place, else none.
-    Gate { digit: u32, base: u32, log: RefId },
+    /// `digit`: once where the log of the target's
+    /// `_addedChildren` (`log`, a reference to it) names that one at the
+    /// iteration's place, else none.
+    Gate { digit: u32, log: RefId },
+    /// An iteration that holds an adder's children: a name they write
+    /// names what it does where that adder stands, not where its target
+    /// does (COPIES-1.4, #6016).
+    Children { by: (TemplateId, ElemId) },
 }
+
+/// The reference an adder has to the count of what it adds, where a path
+/// of names reaches it, and its digit (`Settled::added`).
+pub(in crate::compile) type Adds = (Option<RefId>, u32);
 
 impl Settled {
     /// Add to `given`, in order, the settings that what holds a case or an

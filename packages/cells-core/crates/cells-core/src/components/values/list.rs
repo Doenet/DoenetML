@@ -284,6 +284,11 @@ pub(crate) fn entry_ports(
                     ports.push(wiring.hidden(source));
                     continue;
                 }
+                if ctx.is_what_a_case_shows(*q) {
+                    let math = super::math_of_case(ctx, wiring, *q);
+                    ports.push(wiring.hidden(math));
+                    continue;
+                }
                 // An iteration's value (`$v`) may be a number, which has no
                 // expression of its own.
                 if ctx.ref_elem_type(*q) == Some(ComponentType::MathValue)
@@ -731,8 +736,10 @@ fn holds_components_of(ty: ComponentType) -> bool {
         return true;
     }
     // Nothing a reader enters something in (an input, which is its
-    // value), nor a list of vectors (#5595).
-    !crate::components::containers::label::takes_a_label_for(ty)
+    // value), but what is scored as one, a card sort or a matching (#6002),
+    // nor a list of vectors (#5595).
+    (!crate::components::containers::label::takes_a_label_for(ty)
+        || matches!(ty, ComponentType::CardSort | ComponentType::Matching))
         && ty != ComponentType::ControlVectors
         && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
 }
@@ -748,9 +755,22 @@ pub(crate) fn can_be_live(ty: ComponentType) -> bool {
 /// holding a collection whose count is a cell lists its items as the
 /// live entries of one. None for a type that has none.
 pub(crate) fn capped_of(ty: ComponentType) -> Option<ComponentType> {
+    if let Some(line) = capped_line_of(ty) {
+        return Some(line);
+    }
     capped_types()
         .find(|(of, _)| of.ty() == ty)
         .map(|(_, capped)| capped.ty())
+}
+
+/// The capped type of a matrix's row or column: one that holds a collection
+/// whose count a value gives (#5988). None for any other type.
+pub(crate) fn capped_line_of(ty: ComponentType) -> Option<ComponentType> {
+    match ty {
+        ComponentType::MatrixRow => Some(ComponentType::CappedMatrixRow),
+        ComponentType::MatrixColumn => Some(ComponentType::CappedMatrixColumn),
+        _ => None,
+    }
 }
 
 /// The typed list capped list `ty` is the capped one of ([`capped_of`]).

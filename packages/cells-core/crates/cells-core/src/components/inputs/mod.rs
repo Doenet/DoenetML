@@ -60,10 +60,10 @@ pub(crate) fn least_width(
         return Ok(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&size)))).into());
     }
     let written = written.expect("a reference is written");
-    let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
+    let text = crate::components::values::text::size_written(ctx, wiring, written)?;
     let text = wiring.hidden_wire(text);
     let default = ctx.intern(default);
-    let default = wiring.hidden(Source::constant(default.to_value()));
+    let default = wiring.hidden(Source::constant_text(default));
     Ok(Source::computed(
         OpSpec::Sym(crate::program::SymKind::SizeText { percent: false }),
         vec![text, default],
@@ -414,6 +414,23 @@ pub mod boolean_input {
         let element = attrs.children.element.is_some();
         let mut follows = None;
         let mut wiring = ElemWiring::of(crate::components::ComponentType::BooleanInput);
+        // A text is not true or false, and it starts as false.
+        let of_text = match &attrs.prefill {
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => Some(*p),
+            Some(Source::Flow(Flow::Op(_, args))) => match args[..] {
+                [Arg::Ref(p, _)] => Some(p),
+                _ => None,
+            },
+            _ => None,
+        }
+        .filter(|&p| ctx.ref_kind(p) == Some(ValueKind::Text) && !ctx.reads_response(p));
+        if let Some(p) = of_text
+            && matches!(attrs.children.value, ChildValue::Blank)
+            && attrs.bindValueTo.is_none()
+        {
+            let message = ctx.not_a_boolean(p, ValueKind::Text);
+            ctx.type_mix(Some(p), &message);
+        }
         // A prefill written as a condition (`not $b`), read as the boolean
         // it is and followed the same way (#3649).
         let condition = match (&attrs.children.value, &attrs.bindValueTo, &attrs.prefill) {

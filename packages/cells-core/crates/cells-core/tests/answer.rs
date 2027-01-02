@@ -1876,7 +1876,7 @@ fn a_point_s_xs_is_a_list_an_answer_compares_entry_by_entry() {
     }
     let doc = load(
         r#"<setup><point name="P">(1,2)</point><list name="l">1 2</list></setup>
-        <p name="p"><boolean>$P.xs = $l</boolean> <boolean>$P.xs = 1, 2</boolean> <boolean>$P.xs = (1, 2)</boolean></p>"#,
+        <p name="p"><boolean>$P.xs = $l</boolean> <boolean>$P.xs = <list>1, 2</list></boolean> <boolean>$P.xs = (1, 2)</boolean></p>"#,
     )
     .unwrap();
     assert_eq!(

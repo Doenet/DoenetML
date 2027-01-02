@@ -1805,6 +1805,7 @@ impl<'a> Planning<'a> {
         let defs = self.rd.own_row(t, e).component_type.prop_defs();
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         let n = props.len();
+        let mut unnamed = Vec::new();
         for k in 0..n {
             if defs.get(k).is_some_and(|def| {
                 matches!(
@@ -1831,6 +1832,23 @@ impl<'a> Planning<'a> {
                 let seed = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(held))));
                 let read = std::mem::replace(&mut props[k], seed);
                 props.push(read);
+                if k >= defs.len() {
+                    unnamed.push(Port::table(k));
+                }
+            }
+        }
+        // One held past the type's own properties is saved by a name of its
+        // own (`GivenId::key`), where nothing written gives it one.
+        if unnamed.is_empty() {
+            return;
+        }
+        let given = self.planned.given.entry((t, e)).or_default();
+        for (k, port) in (0..).zip(unnamed) {
+            if !given.values().any(|&p| p == port) {
+                given.insert(
+                    GivenId::ParamAt(crate::compile::api::Param::declared("held"), k),
+                    port,
+                );
             }
         }
     }
@@ -2734,6 +2752,26 @@ impl<'a> Planning<'a> {
         row.component_type.def().triggers.map(|tr| tr.when)
     }
 
+    /// Whether the polygon that `p`, read from template `t`, names, nor any
+    /// it is made from, writes `vertices`.
+    fn extends_no_vertices(&self, mut t: TemplateId, mut p: RefId) -> bool {
+        let d = self.rd.dast;
+        for _ in 0..32 {
+            let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                return false;
+            };
+            let row = self.rd.referent_row(rt, re);
+            if row.node.is_none()
+                || (d.attr_peek(row.node, "vertices")).is_some_and(|a| !d.attr_is_blank(a))
+            {
+                return false;
+            }
+            let Some(next) = row.extend else { return true };
+            (t, p) = (rt, next);
+        }
+        false
+    }
+
     /// The referent of `extend` `p` of an element of template `t`, when
     /// the templates name one element: in this template, or in another
     /// reached by the path, with the path to rebase its record through.
@@ -2970,12 +3008,13 @@ impl<'a> Planning<'a> {
         false
     }
 
-    /// What copy `e` copies, where that is a clone in this template
-    /// (`<number copy="$h.n"/>`, `h` a copied paragraph) and `e` writes
-    /// nothing of its own: the clone. None for one a module's attribute
+    /// What copy `e` copies, where that is a clone in a copied container
+    /// (`<number copy="$h.n"/>`, `h` a copied paragraph), in this template
+    /// or along a path in another, and `e` writes nothing of its own: the
+    /// clone. None for one a module's attribute
     /// gives content, itself or in what it extends, which its original
     /// doesn't write.
-    pub(super) fn copied_clone(&mut self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+    pub(super) fn copied_clone(&mut self, t: TemplateId, e: ElemId) -> Option<Referent> {
         let own = self.rd.own_row(t, e);
         if !own.copy.unlinked()
             || own.cloned
@@ -2985,31 +3024,58 @@ impl<'a> Planning<'a> {
         {
             return None;
         }
-        let r = self.rd.plan_elem_target(&self.ar, t, own.extend?)?;
-        let row = self.rd.referent_row(t, r);
+        let referent = self.clone_referent(t, own.extend?)?;
+        let (rt, r) = match referent {
+            Referent::Here(r) => (t, r),
+            Referent::Path(_, rt, r) => (rt, r),
+        };
+        // One of an extend's is a copy of what that extends.
+        if self.clone_of_an_extend(rt, r).is_some() {
+            return None;
+        }
+        let row = self.rd.referent_row(rt, r);
         (row.node == NodeId::NONE
             && row.cloned
             && row.planned_as == own.planned_as
-            && self.clones.origin(t, r).is_some()
-            && self.rd.module_attr(&self.ar, t, r).is_none()
-            && self.given_upstream(t, r).is_none())
-        .then_some(r)
+            && self.rd.module_attr(&self.ar, rt, r).is_none()
+            && self.given_upstream(rt, r).is_none())
+        .then_some(referent)
     }
 
-    /// Plan copy `e` of clone `r` ([`Self::copied_clone`]) as what that was
-    /// cloned from is, through the copies on the way, so the copy holds a
-    /// value of its own (COPIES-1.1, #4438).
-    pub(super) fn plan_copy_of_clone(&mut self, t: TemplateId, e: ElemId, r: ElemId) {
-        let Some((w, maps)) = self.clones.origin(t, r) else {
+    /// Where clone `r` of template `t` is of an extend (`<number
+    /// extend="$m"/>` in a copied section), whose copy is unlinked from what
+    /// it extends too (COPIES-1.1): whether that is an element of its type,
+    /// and not a value its copy holds as made (COPIES-1.5).
+    fn clone_of_an_extend(&mut self, t: TemplateId, r: ElemId) -> Option<bool> {
+        let ((wt, w), _) = self.clones.origin(t, r)?;
+        let row = self.rd.own_row(wt, w);
+        let (ty, copy) = (row.planned_as, row.copy);
+        let p = row.extend.filter(|_| copy == CopyKind::Extend)?;
+        Some(match self.extend_referent(wt, p) {
+            Some(Referent::Here(x)) => self.rd.own_row(wt, x).planned_as == ty,
+            Some(Referent::Path(_, xt, x)) => self.rd.own_row(xt, x).planned_as == ty,
+            None => false,
+        })
+    }
+
+    /// Plan copy `e` of clone `referent` ([`Self::copied_clone`]) as what
+    /// that was cloned from is, through the copies on the way, so the copy
+    /// holds a value of its own (COPIES-1.1, #4438).
+    pub(super) fn plan_copy_of_clone(&mut self, t: TemplateId, e: ElemId, referent: Referent) {
+        let (path, rt, r) = match referent {
+            Referent::Here(r) => (None, t, r),
+            Referent::Path(p, rt, r) => (Some(p), rt, r),
+        };
+        let Some((w, maps)) = self.clones.origin(rt, r) else {
             return;
         };
         let mut maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
         maps.push(match self.clones.maps.get(&(t, e)) {
             Some(own) => own.clone(),
             None => CopyMap {
-                from: t,
+                from: rt,
                 to: t,
-                path: None,
+                path,
                 unlinked: true,
                 elems: HashMap::from_iter([(r, e)]),
                 around: None,
@@ -3112,6 +3178,11 @@ impl<'a> Planning<'a> {
             || !d.children(node).iter().all(|&n| self.rd.is_not_content(n))
             || self.extend_referent(t, p).is_some() && !self.made_from_a_value(t, p)
             || self.collected_written_at(t, p).is_some()
+            || match self.clone_referent(t, p) {
+                Some(Referent::Here(r)) => self.clone_of_an_extend(t, r),
+                Some(Referent::Path(_, rt, r)) => self.clone_of_an_extend(rt, r),
+                None => None,
+            } == Some(true)
         {
             return None;
         }
@@ -3272,6 +3343,9 @@ impl<'a> Planning<'a> {
             // So is a side by side in another `<sbsGroup>` than its source's,
             // whose layout it has (#5752).
             || extend.is_some_and(|p| self.laid_out_where_it_stands(t, e, p))
+            // So is a polygon that extends one with no vertices.
+            || own_type.def().flags.drawn_through_vertices
+                && extend.is_some_and(|p| self.extends_no_vertices(t, p))
             // So are the rows of a copied display, which its LaTeX tags with
             // their numbers.
             || self.rd.own_row(t, e).component_type.def().flags.tags_rows && extend.is_some_and(|p| self.extend_referent(t, p).is_some());
@@ -3770,6 +3844,12 @@ impl<'a> Planning<'a> {
             && self.echo_referent_type(t, e, referent) == Some(ty)
         {
             for k in self.text_ports(ty, &self.tables[t.index()].plans[e.index()]) {
+                // Its settings may be its own, so its ports past the table
+                // need not be the source's: the value the source has.
+                let k = match ty.prop_index("expr") {
+                    Some(expr) if k >= ty.prop_defs().len() => expr,
+                    _ => k,
+                };
                 let from = Arg::Ref(p, Sel::Port(k as u16));
                 self.tables[t.index()].plans[e.index()].props[k] =
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(from)));

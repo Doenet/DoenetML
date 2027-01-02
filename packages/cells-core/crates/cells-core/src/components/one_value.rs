@@ -61,6 +61,47 @@ impl ComponentType {
     }
 }
 
+impl ComponentType {
+    /// What attribute `attr` of this type is when it isn't written, a number
+    /// or a point's two, where that is one value whatever else is written:
+    /// what it is read as while the conditional it names shows nothing
+    /// (VALUES-1.7, #5822). An attribute of true or false is false then,
+    /// unless its own default says otherwise.
+    pub(crate) fn unwritten(self, attr: &str) -> Option<&'static [f64]> {
+        use ComponentType as C;
+        Some(match (self, attr) {
+            (C::Graph, "xmin" | "ymin") => &[-10.0],
+            (C::Graph, "xmax" | "ymax") => &[10.0],
+            (C::Graph, "aspectRatio") => &[1.0],
+            (C::Circle | C::RegularPolygon, "center") | (_, "coords") => &[0.0, 0.0],
+            (C::Parabola, "vertex") | (C::Vector, "tail") => &[0.0, 0.0],
+            (C::Circle | C::Angle | C::RegularPolygon, "radius") => &[1.0],
+            (C::Rectangle, "width" | "height") => &[1.0],
+            // One below 0 is read as not written (#5485).
+            (
+                C::RegularPolygon,
+                "circumradius" | "inradius" | "apothem" | "sideLength" | "perimeter" | "area",
+            ) => &[-1.0],
+            (C::SetSmallToZero, "threshold") => &[1e-14],
+            (_, "threshold") => &[0.5],
+            (_, "generateParagraphs" | "generateSentences" | "generateWords") => &[0.0],
+            (_, "maxNumColumns") => &[2.0],
+            (C::MatrixInput, "numRows" | "numColumns") => &[1.0],
+            (_, "dx" | "dy" | "dz" | "numSamples") => &[1.0],
+            (_, "xOffset" | "yOffset" | "xoffset" | "yoffset" | "zoffset") => &[0.0],
+            (_, "rotate" | "x" | "y") => &[0.0],
+            (_, "lowerValue") => &[0.0],
+            (_, "upperValue") => &[1.0],
+            (_, "maxMarks") => &[2500.0],
+            (_, "numDecimals" | "population" | "extrapolateBackward" | "extrapolateForward") => {
+                &[0.0]
+            }
+            (C::Aside, "includeParentNumber") | (_, "labelIsName") => &[0.0],
+            _ => return None,
+        })
+    }
+}
+
 /// Whether `text`, a math's text as written (its references left out, as
 /// opaque as a list's splitting reads them), has a comma outside every
 /// bracket: `(`, `[`, `{`, `⟨` and LaTeX's `\langle`, an unmatched opener

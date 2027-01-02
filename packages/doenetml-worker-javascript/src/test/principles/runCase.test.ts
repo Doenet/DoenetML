@@ -25,6 +25,7 @@ import {
     wait,
     type RunnableCase,
 } from "./runCase";
+import { CORE_FAULT } from "./referenceChecks";
 import type { DragPart, Expectation, RendersCheck, Step } from "./specCases";
 
 const Mock = vi.fn();
@@ -3716,5 +3717,36 @@ describe("a typeCell step", () => {
                 [{ ...step("A1", "4"), expect: { shows: "[a]" } } as Step],
             ),
         ).toBe("");
+    });
+});
+
+describe("an error that is the core's own fault", () => {
+    it("fails a case that expects an error at its place", async () => {
+        const made = await headlessFactory("cells");
+        const create = made.create.bind(made);
+        let code = "";
+        const spy = vi
+            .spyOn(made, "create")
+            .mockImplementation(async (options) => {
+                const core = await create(options);
+                const read = core.getDiagnostics.bind(core);
+                core.getDiagnostics = async () =>
+                    (await read()).map((d) => ({ ...d, code }));
+                return core;
+            });
+        try {
+            const c: RunnableCase = {
+                doenetML: "<foo />",
+                expect: { diagnostics: [{ level: "error", marks: "<foo />" }] },
+            };
+            code = "doenet-e0001";
+            expect(await failures(c, "cells")).toBe("");
+            code = CORE_FAULT;
+            expect(await failures(c, "cells")).toContain(
+                `unexpected error ${CORE_FAULT} at "<foo />"`,
+            );
+        } finally {
+            spy.mockRestore();
+        }
     });
 });

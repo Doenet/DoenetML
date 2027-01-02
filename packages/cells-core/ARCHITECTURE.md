@@ -174,7 +174,9 @@ type](docs/guide/component.md#add-a-component-type)). A planner reads the
 source and what outlining and parsing made, but never another element's
 plan (ADR 0029). So elements can be planned in any order. What one
 element shares with another, such as an extend's essential state, is
-linked once all of them are planned.
+linked once all of them are planned. The methods of `PlanCtx` with one
+caller stay in `ctx.rs`: each reads the planning state, which a planner may
+not see by design.
 
 **Link** (`stages/link/`) runs once every element is planned. An element
 that reads an element that was replaced by an error box is replaced by an
@@ -392,7 +394,7 @@ a document applies it to its program (`Interactive::refused_bits`).
 **Emit** (`build/emit.rs`) numbers the cells: first the constants, with
 the session's pool of document constants at the front (ADR 0028), then
 the essential cells, then the derived cells. It binds the operators to
-their cells as instructions, seeds values and compiles curve tapes. A
+their cells as instructions, seeds values and compiles the formulas of curves. A
 dead class gets no cell: its props name the single dead cell, a constant
 NaN, and its instruction is never bound. If a live class needs the dead
 cell, as an instruction's input or as a hold's flag, the build fails
@@ -787,3 +789,26 @@ The crate's structure is described by its module tree and its rustdoc
    holds earlier stages' tables read-only, and owns its own table.
 6. New explanations for people go in a `_guide` chapter under
    `docs/guide/`, linked from here. This file is the map, not the manual.
+
+### One place for each question
+
+Fixes made one case at a time once left the compile with many answers to
+one question. Each of these is asked in one place; a new case is a change
+there, not a function beside it.
+
+| Question | Asked of |
+|---|---|
+| What a group, an iteration, an option or a case holds, and whether that is one component (LISTS-2.4) | `compile/read/holds.rs`, and `compile/held.rs` before outlining is done |
+| Which element a reference names | `static_target`, `ref_target` (`compile/read/refs.rs`) |
+| Whether an input holds a list (LISTS-1.7) | `is_list_input` (`compile/read/values.rs`); of its own `list` alone, `Dast::says_list` |
+| How many entries a reference gives | `static_entries` (`compile/stages/plan/lists.rs`); from the source, `list_written` and `sequence_written` (`compile/read/`) |
+| What messages a document has | `compile_listing` (`compile/mod.rs`), for a load and for the editor (ADR 0013) |
+
+Two more rules keep it so:
+
+- The third fix of one question replaces the earlier ones, and does not add
+  a case.
+- `tests/counts_that_only_go_down.rs` counts the lines that compare a tag
+  with a string, the tables of the compile, and the passes over the source
+  and over the messages. Its limits only go down; raising one is the
+  maintainer's decision.

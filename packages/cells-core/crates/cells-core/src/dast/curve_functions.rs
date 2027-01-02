@@ -262,6 +262,39 @@ impl Dast {
         vec![Coordinate::Formula(whole)]
     }
 
+    /// The `parMin` and `parMax` written on `curve`, numbers, as the domain
+    /// they are of its functions: none where neither is, or where another
+    /// curve made from one writes its own, whose functions are these too.
+    fn range_written(&self, curve: NodeId) -> Option<String> {
+        let ends = ["parMin", "parMax"];
+        let writes = |n: NodeId| ends.iter().any(|a| self.attr_peek(n, a).is_some());
+        let other = NodeId::below(self.len()).any(|n| {
+            self.kind(n) == NodeKind::Element
+                && self.is_tag(n, "curve")
+                && self.copy_kind(n).is_some()
+                && writes(n)
+        });
+        if !writes(curve) || other {
+            return None;
+        }
+        let number = |name: &str| match self.attr_peek(curve, name) {
+            Some(a) => {
+                let text = self.literal(self.attr_children(a))?;
+                (text.trim().parse().ok())
+                    .filter(|v: &f64| v.is_finite())
+                    .map(Some)
+            }
+            None => Some(None),
+        };
+        let (min, max) = (number(ends[0])?, number(ends[1])?);
+        if min.zip(max).is_some_and(|(min, max)| min >= max) {
+            return None;
+        }
+        let low = min.map_or("(-infinity".into(), |v| format!("[{v}"));
+        let high = max.map_or("infinity)".into(), |v| format!("{v}]"));
+        Some(format!("{low}, {high}"))
+    }
+
     /// Writes each curve [`Self::curve_functions`] finds with its functions
     /// by name, and each path as the name. The version hash stays the
     /// document's.
@@ -285,8 +318,11 @@ impl Dast {
         let variable = (self.attr_peek(curve, "variable"))
             .and_then(|a| self.literal(self.attr_children(a)))
             .unwrap_or_else(|| "x".into());
+        let range = self.range_written(curve);
         let mut b = DastWriter::resume(std::mem::take(self));
-        let [tag, name, variables] = ["function", "name", "variables"].map(|s| b.intern(s));
+        let [tag, name, variables, domain] =
+            ["function", "name", "variables", "domain"].map(|s| b.intern(s));
+        let range = range.map(|text| b.intern(&text));
         // What the path names of each, and what to write of it.
         let mut names = Vec::new();
         let mut made = Vec::new();
@@ -311,6 +347,14 @@ impl Dast {
                         let text = b.intern(&variable);
                         add.push((e, variables, b.leaf(NodeKind::Text, text)));
                     }
+                    // One with no domain of its own has the range written.
+                    if let Some(range) = range
+                        && b.dast.is_tag(e, "function")
+                        && b.dast.copy_kind(e).is_none()
+                        && b.dast.attr_peek(e, "domain").is_none()
+                    {
+                        add.push((e, domain, b.leaf(NodeKind::Text, range)));
+                    }
                     if written.is_none() {
                         add.push((e, name, b.leaf(NodeKind::Text, own)));
                     }
@@ -329,7 +373,10 @@ impl Dast {
                     }
                     let text = b.intern(&variable);
                     let of = [b.leaf(NodeKind::Text, own), b.leaf(NodeKind::Text, text)];
-                    let attrs = vec![(name, vec![of[0]]), (variables, vec![of[1]])];
+                    let mut attrs = vec![(name, vec![of[0]]), (variables, vec![of[1]])];
+                    if let Some(range) = range {
+                        attrs.push((domain, vec![b.leaf(NodeKind::Text, range)]));
+                    }
                     made.push(b.element(tag, attrs, &kids));
                     names.push((own, false));
                 }

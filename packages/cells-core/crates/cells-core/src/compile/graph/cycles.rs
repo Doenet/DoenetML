@@ -478,6 +478,83 @@ fn check_counts(
     Ok(findings)
 }
 
+/// The strongly connected components of what `roots` read, by `reads`, of a
+/// graph of `n` nodes: their members one after the other, and where each
+/// ends. Each comes after those it reads.
+pub(super) fn components<R: std::ops::Deref<Target = [GraphNode]>>(
+    n: usize,
+    roots: impl Iterator<Item = GraphNode>,
+    reads: impl Fn(GraphNode) -> R,
+) -> (Vec<GraphNode>, Vec<usize>) {
+    let (mut members, mut ends) = (Vec::new(), Vec::new());
+    each_component(n, roots, reads, |found| {
+        members.extend_from_slice(found);
+        ends.push(members.len());
+    });
+    (members, ends)
+}
+
+/// Gives `each` the members of each of the [`components`], as it is found.
+fn each_component<R: std::ops::Deref<Target = [GraphNode]>>(
+    n: usize,
+    roots: impl Iterator<Item = GraphNode>,
+    reads: impl Fn(GraphNode) -> R,
+    mut each: impl FnMut(&[GraphNode]),
+) {
+    // Tarjan, iterative.
+    let none = u32::MAX;
+    let mut index = vec![none; n];
+    let mut low = vec![0u32; n];
+    let mut on_stack = vec![false; n];
+    let mut stack: Vec<GraphNode> = Vec::new();
+    let mut call: Vec<(GraphNode, R, usize)> = Vec::new();
+    let mut next = 0u32;
+    // One buffer for every component's members: most are single nodes.
+    let mut members: Vec<GraphNode> = Vec::new();
+    for root in roots {
+        let mut enter = (index[root.index()] == none).then_some(root);
+        loop {
+            if let Some(v) = enter.take() {
+                index[v.index()] = next;
+                low[v.index()] = next;
+                next += 1;
+                stack.push(v);
+                on_stack[v.index()] = true;
+                call.push((v, reads(v), 0));
+            }
+            let Some((v, read, pos)) = call.last_mut() else {
+                break;
+            };
+            let v = *v;
+            if let Some(&w) = read.get(*pos) {
+                *pos += 1;
+                if index[w.index()] == none {
+                    enter = Some(w);
+                } else if on_stack[w.index()] {
+                    low[v.index()] = low[v.index()].min(index[w.index()]);
+                }
+                continue;
+            }
+            call.pop();
+            if let Some((u, ..)) = call.last() {
+                low[u.index()] = low[u.index()].min(low[v.index()]);
+            }
+            if low[v.index()] == index[v.index()] {
+                members.clear();
+                loop {
+                    let w = stack.pop().expect("tarjan stack");
+                    on_stack[w.index()] = false;
+                    members.push(w);
+                    if w == v {
+                        break;
+                    }
+                }
+                each(&members);
+            }
+        }
+    }
+}
+
 /// Strongly connected components of the template graph, each tested for
 /// a loop that closes at some count.
 fn check_loops(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
@@ -487,71 +564,27 @@ fn check_loops(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(),
         .iter()
         .map(|node| g.depth[node.template.index()])
         .collect();
-    // Tarjan, iterative.
     let none = u32::MAX;
-    let mut index = vec![none; n];
-    let mut low = vec![0u32; n];
-    let mut on_stack = vec![false; n];
     let mut scc_of = vec![none; n];
-    let mut stack: Vec<GraphNode> = Vec::new();
-    let mut call: Vec<(GraphNode, usize)> = Vec::new();
-    let mut next = 0u32;
-    let mut n_sccs = 0u32;
     let mut local = vec![none; n];
-    // One buffer for every component's members: most are single nodes.
-    let mut members: Vec<GraphNode> = Vec::new();
+    let mut n_sccs = 0u32;
     // Each loop's failure.
     let mut found: Vec<Failure> = Vec::new();
-    for root in GraphNode::below(n) {
-        if index[root.index()] != none {
-            continue;
-        }
-        index[root.index()] = next;
-        low[root.index()] = next;
-        next += 1;
-        stack.push(root);
-        on_stack[root.index()] = true;
-        call.push((root, 0));
-        while let Some(&mut (v, ref mut pos)) = call.last_mut() {
-            if let Some(&w) = g.reads(v).get(*pos) {
-                *pos += 1;
-                if index[w.index()] == none {
-                    index[w.index()] = next;
-                    low[w.index()] = next;
-                    next += 1;
-                    stack.push(w);
-                    on_stack[w.index()] = true;
-                    call.push((w, 0));
-                } else if on_stack[w.index()] {
-                    low[v.index()] = low[v.index()].min(index[w.index()]);
-                }
-                continue;
+    each_component(
+        n,
+        GraphNode::below(n),
+        |v| g.reads(v),
+        |members| {
+            for m in members {
+                scc_of[m.index()] = n_sccs;
             }
-            call.pop();
-            if let Some(&(u, _)) = call.last() {
-                low[u.index()] = low[u.index()].min(low[v.index()]);
+            n_sccs += 1;
+            let looped = members.len() > 1 || g.reads(members[0]).contains(&members[0]);
+            if looped && let Err(f) = check_scc(g, c, members, &scc_of, &depth, &mut local) {
+                found.push(f);
             }
-            if low[v.index()] == index[v.index()] {
-                members.clear();
-                loop {
-                    let w = stack.pop().expect("tarjan stack");
-                    on_stack[w.index()] = false;
-                    scc_of[w.index()] = n_sccs;
-                    members.push(w);
-                    if w == v {
-                        break;
-                    }
-                }
-                let self_loop = members.len() == 1 && g.reads(v).contains(&v);
-                if (members.len() > 1 || self_loop)
-                    && let Err(f) = check_scc(g, c, &members, &scc_of, &depth, &mut local)
-                {
-                    found.push(f);
-                }
-                n_sccs += 1;
-            }
-        }
-    }
+        },
+    );
     match found_first(c, found) {
         Some(f) => Err(f),
         None => Ok(()),
@@ -716,6 +749,12 @@ fn loop_failure(g: &TemplateGraph, c: CompiledRef<'_>, members: &[GraphNode]) ->
                 marks,
                 boxes: Vec::new(),
             };
+        }
+        // Made by none (the cells of `$t.rangeE1F2` in `t` itself): at what
+        // is written around the first, never the whole document's.
+        if failure.node.is_none() {
+            failure.node =
+                (members.iter()).find_map(|&n| written_around(c, g, comp_of_node(g, n)?.0));
         }
     }
     failure

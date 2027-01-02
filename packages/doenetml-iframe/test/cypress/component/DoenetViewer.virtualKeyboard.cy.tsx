@@ -218,6 +218,36 @@ describe("ExternalVirtualKeyboard — iframe routing", () => {
         cy.get("#virtual-keyboard-tray.open").should("not.exist");
     });
 
+    it("scrolls the page so that the tray doesn't cover the input being typed in", () => {
+        cy.viewport(390, 740);
+        cy.mount(<Harness />);
+        stubCoarsePointer();
+
+        // Near the bottom of the second iframe, the last of the page, which
+        // has no room left to scroll but what the tray makes.
+        cy.get("iframe").eq(1).invoke("height", 600);
+        cy.get("iframe")
+            .eq(1)
+            .then(($iframe) => {
+                const iframeWindow = ($iframe[0] as HTMLIFrameElement)
+                    .contentWindow as any;
+                new iframeWindow.Function(
+                    'parent.postMessage({subject: "keyboard-focus", mathInputFocused: true, top: 540, bottom: 570}, "*")',
+                )();
+            });
+        cy.get("#virtual-keyboard-tray.open").should("exist");
+        cy.get("iframe")
+            .eq(1)
+            .should(($iframe) => {
+                const top = $iframe[0].getBoundingClientRect().top;
+                const tab = $iframe[0]
+                    .ownerDocument!.querySelector(".open-keyboard-button")!
+                    .getBoundingClientRect();
+                expect(top + 540, "input's top").to.be.at.least(0);
+                expect(top + 570, "input's bottom").to.be.at.most(tab.top);
+            });
+    });
+
     it("keeps the tray open while another viewer still has a math input focused", () => {
         cy.mount(<Harness />);
         stubCoarsePointer();

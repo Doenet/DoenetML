@@ -105,12 +105,6 @@ doenetML: |
     <graph name="g"><bestFitLine data="(1,1) (2,2) (3,3)"/><polygon vertices="(1,2) (3,4) (5,0)"/><regularPolygon/><point>(7,8)</point></graph>
     <setup><collect name="c" from="$g" componentType="point"/></setup><p name="p">$c.numItems</p>
 expect: { showsOf: [{ name: p, shows: "1" }] }
-expectedFailures:
-    cells:
-        ref: "#5999"
-        reason: "a regular polygon's vertices are gathered"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case

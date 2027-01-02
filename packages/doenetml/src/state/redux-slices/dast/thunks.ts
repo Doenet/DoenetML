@@ -11,7 +11,7 @@ import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
 import { selfSelector as coreSelector } from "../core";
 import { _coreReducerActions } from "../core/slice";
-import { isStaleLoad, startNewLoad } from "../../instance";
+import { isStaleLoad, startNewLoad, type DoenetInstance } from "../../instance";
 import {
     CORE_START_FAILED_MESSAGE,
     HandshakeTimeout,
@@ -146,10 +146,14 @@ export const dastThunks = {
                 source,
                 flags,
                 attempt = {},
+                goOnFrom,
             }: {
                 source: string;
                 flags: DoenetMLFlags;
                 attempt?: Attempt;
+                /** The reader's work on screen, when this loads the same
+                 * again (`stateToGoOnFrom`). */
+                goOnFrom?: DoenetInstance["latestState"];
             },
             { dispatch, getState, extra: instance },
         ) => {
@@ -159,6 +163,7 @@ export const dastThunks = {
             let generation = startNewLoad(instance);
             instance.loadSource = source;
             instance.diagnosticsSent = undefined;
+            instance.latestState = goOnFrom;
             leaveErrorState(dispatch, getState(), instance);
             // Each step stops the load when it fails, or when another load
             // has started.
@@ -205,6 +210,7 @@ export const dastThunks = {
                             coreThunks.setFlags({
                                 flags,
                                 attempt,
+                                goOnFrom,
                                 generation: g,
                             }),
                         );

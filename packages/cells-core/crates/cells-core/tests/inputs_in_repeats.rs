@@ -234,11 +234,12 @@ fn a_choice_in_a_when_is_what_it_shows() {
         )
     };
     let text = r#"<select><option><text isResponse>x</text></option><option><text isResponse>x</text></option></select> = x"#;
+    // The input a case's condition reads is a response (ANSWERS-2.1).
     for (when, first, then) in [
         (
             cases("<math>x</math>", "<math>y</math>") + " = x",
-            "0 0",
-            "1 0",
+            "0 1",
+            "1 1",
         ),
         (
             cases("<math isResponse>x</math>", "<math isResponse>y</math>") + " = x",
@@ -247,8 +248,8 @@ fn a_choice_in_a_when_is_what_it_shows() {
         ),
         (
             cases("<text>x</text>", "<text>y</text>") + " = x",
-            "0 0",
-            "1 0",
+            "0 1",
+            "1 1",
         ),
         (
             cases("<text isResponse>x</text>", "<text isResponse>y</text>") + " = x",
@@ -257,8 +258,8 @@ fn a_choice_in_a_when_is_what_it_shows() {
         ),
         (
             cases("<boolean>true</boolean>", "<boolean>false</boolean>"),
-            "0 0",
-            "1 0",
+            "0 1",
+            "1 1",
         ),
         // A reference is a response (ANSWERS-2.1), a conditional's too.
         ("$cc = x".to_string(), "0 1", "1 1"),

@@ -401,7 +401,7 @@ fn grid(rows: Port, cols: Port, immediate: bool) -> Aggregate {
 /// boxes' expressions.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // One reference, or one `<math>`, as its child is its `bindValueTo`
-    // (`Dast::write_matrix_input_children`, #4937); text is no child of
+    // (`Dast::write_into_setups`, #4937); text is no child of
     // its; anything else written in it is refused rather than left out.
     let (text, other) = ctx.writes_beside(BESIDE);
     if other {

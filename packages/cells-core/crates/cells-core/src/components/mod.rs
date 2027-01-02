@@ -20,6 +20,7 @@ pub(crate) mod geometry;
 pub(crate) mod inputs;
 pub mod one_value;
 pub(crate) mod operators;
+pub(crate) mod parts;
 pub mod prop;
 mod shape;
 pub(crate) mod structure;
@@ -521,6 +522,8 @@ component_types! {
     Matrix => values::matrix::DEFINITION,
     MatrixRow => values::matrix::line::TAGS["matrixRow"],
     MatrixColumn => values::matrix::line::TAGS["matrixColumn"],
+    CappedMatrixRow => values::matrix::capped_line::TAGS["matrixRow"],
+    CappedMatrixColumn => values::matrix::capped_line::TAGS["matrixColumn"],
     MatrixInput => inputs::matrix_input::DEFINITION,
     BoundMatrixInput => inputs::matrix_input::bound::DEFINITION,
     MatrixInputRow => inputs::matrix_input::row::DEFINITION,
@@ -854,6 +857,9 @@ impl ComponentType {
                 .iter()
                 .filter(|k| !k.def().flags.internal)
                 .flat_map(|&k| k.def().tags.iter().map(move |&t| (t, k)))
+                // A matching's, by the name it is written with wherever it
+                // is: in a setup or a group, for a matching to copy.
+                .chain([("response", ComponentType::MatchResponse)])
                 .collect()
         });
         by_tag.get(tag).copied()
@@ -1957,6 +1963,12 @@ impl ComponentType {
         if self == ComponentType::Ref && self.hold_prop(DISABLED) == Some(pi) {
             return Some(SentIfGiven::Unless(0.0));
         }
+        // A container's check-work button, as the answers it submits are.
+        if self.prop_index("createSubmitAllButton").is_some()
+            && self.hold_prop(DISABLED) == Some(pi)
+        {
+            return Some(SentIfGiven::Unless(0.0));
+        }
         self.anchor_props()?;
         if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
             return Some(SentIfGiven::Unless(0.0));
@@ -2743,10 +2755,17 @@ impl ComponentType {
 
     /// Whether a `<collect>` gathers from inside an element of this type:
     /// not from a `<setup>`, whose content is defined, not shown (#3873),
-    /// nor the vertices of a shape over a repeat's or a collect's points,
-    /// which are the shape's own (#3847).
+    /// nor the vertices of a shape, which are its own (#3847, #5999).
     pub fn collected_through(self) -> bool {
-        !self.is_defined_not_shown() && self.def().machinery != Some(Machinery::OverIterations)
+        !self.is_defined_not_shown()
+            && self.def().machinery != Some(Machinery::OverIterations)
+            && !self.owns_its_vertices()
+    }
+
+    /// Whether its iterations' points are a shape's vertices (a
+    /// `<regularPolygon>`'s), not entries of a list.
+    pub(crate) fn owns_its_vertices(self) -> bool {
+        self.def().items_named.is_some() && self.is_graphical()
     }
 
     /// Whether a `<collect>` gathers from it, in a setup, in place of the
@@ -3006,6 +3025,10 @@ impl ComponentType {
     pub fn adds_children(self) -> bool {
         matches!(self, ComponentType::CallAction)
     }
+    /// The type whose action adds children.
+    pub(crate) fn adder() -> ComponentType {
+        ComponentType::CallAction
+    }
 
     /// The type of the children an adder adds to its target (ADR 0138).
     pub fn added_children() -> ComponentType {
@@ -3016,6 +3039,18 @@ impl ComponentType {
     /// check knows, which a list of them reads (#4531).
     pub fn repeat_over_picks() -> ComponentType {
         ComponentType::RepeatFor
+    }
+
+    /// Whether a `parent` draws what one holds though it holds it apart from
+    /// its children, its values (a chart's), or draws those itself (a
+    /// `<piecewiseFunction>`): its label, not one of the values of a list.
+    pub(crate) fn drawn_apart(self, parent: ComponentType) -> bool {
+        let label = match self {
+            ComponentType::Label => "label",
+            ComponentType::AxisLabel => "xLabel",
+            _ => return false,
+        };
+        parent.prop_index(label).is_some()
     }
 
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
@@ -3248,17 +3283,47 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
-/// Whether attribute `attr` of `<tag>` is one that is true or false, or one
-/// of words.
-pub(crate) fn attr_is_setting(tag: &str, attr: &str) -> bool {
-    attr_is_boolean(tag, attr)
-        || attr.eq_ignore_ascii_case("addControls")
+/// Whether attribute `attr` of `<tag>` takes one value, which a conditional
+/// showing nothing leaves as not written (VALUES-1.7): not a list, which
+/// has no entry for it then, nor what makes, links or runs the element.
+pub(crate) fn attr_is_left_by_nothing(tag: &str, attr: &str) -> bool {
+    const OTHER: &[&str] = &[
+        "extend",
+        "copy",
+        "copyWithState",
+        "for",
+        "name",
+        "condition",
+        // What an action does then is the action's.
+        "target",
+        "newValue",
+        "triggerWhen",
+        "triggerWith",
+        "triggerWithTargets",
+        // Lists, of no kind that says so.
+        "numbers",
+        "forResponse",
+        "offsets",
+        // An empty text there (DIAGNOSTICS-2.8).
+        "replacement",
+    ];
+    // A collect's source and a link's place, not a range's ends.
+    if matches!((tag, attr), ("collect", "from") | ("ref", "to")) {
+        return false;
+    }
+    if attr.eq_ignore_ascii_case("bindValueTo") {
         // Bound to nothing then (INTERACTION-1.1).
-        || (attr.eq_ignore_ascii_case("bindValueTo")
-            && matches!(tag, "mathInput" | "textInput" | "booleanInput"))
-        || ComponentType::from_tag(tag).is_some_and(|ty| {
-            (ty.prop_defs().iter())
-                .any(|d| d.choices.is_some() && d.attr_name().eq_ignore_ascii_case(attr))
+        return matches!(tag, "mathInput" | "textInput" | "booleanInput");
+    }
+    !(OTHER.iter()).any(|name| attr.eq_ignore_ascii_case(name))
+        && ComponentType::from_tag(tag).is_some_and(|ty| {
+            !(ty.def().attributes.iter()).any(|a| {
+                crate::dast::same_attr(attr, a.name)
+                    && matches!(
+                        a.kind,
+                        AttrKind::Points { .. } | AttrKind::Scalars | AttrKind::Entries
+                    )
+            })
         })
 }
 
@@ -3394,6 +3459,7 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
             // A number of no prop, as the tag is never a component (#5697).
             || (ty == ComponentType::AttractToAngles && attr.eq_ignore_ascii_case("threshold"))
             || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
+            || (ty == ComponentType::FunctionIterates && attr.eq_ignore_ascii_case("function"))
             // Bare it is a medium grid; empty, none is asked for (#5656).
             || (ty == ComponentType::Graph && attr.eq_ignore_ascii_case("grid"))
             // The one set or diagram it starts with, unlike a text or a

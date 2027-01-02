@@ -99,16 +99,4 @@ steps:
     - { do: typeMath, name: j, value: "5", expect: { showsOf: [{ name: p, shows: "|-y|, -y; 5, 5; |x|" }] } }
     - { do: typeMath, name: h, value: "-1", expect: { showsOf: [{ name: p, shows: "|-y|, -y; 5, 5; 0" }] } }
     - { do: typeMath, name: h, value: "z", expect: { showsOf: [{ name: p, shows: "|-y|, -y; 5, 5; |z|" }] } }
-expectedFailures:
-    cells:
-        ref: "#5995, #5994"
-        reason: "an expression is refused, or replaces the abs"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 5 (typeMath): p shows'
-            - 'after step 6 (typeMath): p shows'
-            - 'after step 7 (typeMath): p shows'
-            - 'unexpected warning cells-request-lands-nowhere'
 ```

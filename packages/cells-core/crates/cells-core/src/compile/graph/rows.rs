@@ -697,15 +697,17 @@ impl<'c> Stamp<'c> {
     /// is not drawn too: a copy that is takes its source's.
     pub(super) fn view_reads_style_overrides(&mut self) {
         let plans = self.c.plans;
-        if plans.style_overrides.is_empty() {
+        if plans.style_overrides.is_empty() && plans.clone_overrides.is_empty() {
             return;
         }
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
-            let node = plans.templates[t.index()].row(e).node;
-            for &(_, port) in plans.style_overrides.get(&node).into_iter().flatten() {
-                let read = self.g.port(t, e, port.index());
-                self.g.view_reads.push(read);
+            for &(_, port) in plans.overrides_of(t, e) {
+                // A clone made whole has its original's ports alone.
+                if self.has_port(Comp::Elem(t, e), port.index()) {
+                    let read = self.g.port(t, e, port.index());
+                    self.g.view_reads.push(read);
+                }
             }
         }
     }

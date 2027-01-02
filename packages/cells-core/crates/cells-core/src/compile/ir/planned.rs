@@ -23,6 +23,9 @@ pub(in crate::compile) struct Planned {
     /// holding what it writes. An echo it does not write is its extend's
     /// referent's, else the row's default, read where a reference names it.
     pub(in crate::compile) echoes: HashMap<(crate::dast::NodeId, u8), Port>,
+    /// Those of each clone of a container copy, which is written nowhere:
+    /// it holds what its original writes in ports of its own (COPIES-1.5).
+    pub(in crate::compile) clone_echoes: HashMap<(TemplateId, ElemId, u8), Port>,
     /// Each echo row's default, as a value (a text's string id), for the
     /// rows the document reads.
     pub(in crate::compile) echo_defaults: HashMap<u8, f64>,
@@ -38,6 +41,8 @@ pub(in crate::compile) struct Planned {
     /// and the hidden port holding the value. One written as literal text
     /// is read from the text.
     pub(in crate::compile) style_overrides: HashMap<crate::dast::NodeId, Vec<(u8, Port)>>,
+    /// Those of each clone of a container copy, as [`Self::clone_echoes`].
+    pub(in crate::compile) clone_overrides: HashMap<(TemplateId, ElemId), Vec<(u8, Port)>>,
 }
 
 /// A given leaf copy `e` shares with its referent: port `port` of the copy

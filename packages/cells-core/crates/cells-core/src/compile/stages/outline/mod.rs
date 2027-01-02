@@ -161,8 +161,17 @@ struct Outlining<'a> {
     /// the container copy that made it, so a copy of that copy makes its
     /// clone's clone visible up to the copy's clone, not further.
     clone_stops: HashMap<(TemplateId, ElemId), ElemId>,
-    /// The adder whose children each `_addedChildren` holds (ADR 0138).
-    adder_nodes: HashMap<(TemplateId, ElemId), Vec<NodeId>>,
+    /// The adders of each `_addedChildren`, in the order of its gates
+    /// (ADR 0138).
+    adders: HashMap<(TemplateId, ElemId), Vec<added::Adder>>,
+    /// Each `_addedChildren` in what was outlined again, and the one it was
+    /// outlined from.
+    added_again: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
+    /// How many adders have a digit.
+    adders_made: u32,
+    /// The clones of each `_addedChildren` in an extend, which show what it
+    /// holds, each with the reference to it.
+    added_shown: HashMap<(TemplateId, ElemId), added::Shown>,
     /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
     /// which no `extend` attribute marks.
     ref_copies: HashSet<(TemplateId, ElemId)>,
@@ -383,7 +392,10 @@ impl<'a> Outlining<'a> {
             lists: Vec::new(),
             over_iterations: Vec::new(),
             clone_stops: HashMap::default(),
-            adder_nodes: HashMap::default(),
+            adders: HashMap::default(),
+            added_again: HashMap::default(),
+            adders_made: 0,
+            added_shown: HashMap::default(),
             ref_copies: HashSet::default(),
             parse_holders: blank_text::parse_holders(dast),
             math_choices: HashMap::default(),
@@ -456,6 +468,7 @@ impl<'a> Outlining<'a> {
         self.name_case_descriptions(0);
         self.type_copies_of_substitutes();
         self.repeat_computed_picks();
+        self.type_copies_of_collects();
         self.wrap_indexed_refs(true);
         let waiting = self.work.macros.len();
         crate::trace::span("lists").run(|| self.settle_lists());
@@ -474,14 +487,7 @@ impl<'a> Outlining<'a> {
         // by an index: the component it names, made there (#4584).
         self.wrap_indexed_refs(false);
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
-        crate::trace::span("branch props").run(|| {
-            self.make_inner_names(0);
-            self.make_branch_props(0);
-            self.make_case_maths(0);
-            self.make_case_ones(0);
-            self.make_case_texts(0);
-            self.make_branch_items(0);
-        });
+        crate::trace::span("branch props").run(|| self.make_in_choices(0));
         let with_props = self.settled.choices.len();
         self.find_copies_of_orders();
         let waits = self.find_copies_of_values();
@@ -523,12 +529,7 @@ impl<'a> Outlining<'a> {
         // extend="$s"/>`), as those written.
         self.wrap_indexed_refs(false);
         // And the choices those made.
-        self.make_inner_names(with_props);
-        self.make_branch_props(with_props);
-        self.make_case_maths(with_props);
-        self.make_case_ones(with_props);
-        self.make_case_texts(with_props);
-        self.make_branch_items(with_props);
+        self.make_in_choices(with_props);
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
@@ -2947,24 +2948,27 @@ impl<'a> Outlining<'a> {
 
     /// `doenet-w0107` at each of children `misplaced`, tags only their
     /// owner uses, left out of `owner`'s children: one at each tag, naming
-    /// the nearest parent that is not looked through (a `<group>` puts its
-    /// children in its parent's) (DIAGNOSTICS-2.1, #5232).
+    /// the nearest parent that is not looked through (a `<group>`, a case or
+    /// a repeat puts its children in its parent's) (DIAGNOSTICS-2.1, #5232).
     fn warn_misplaced(&mut self, t: TemplateId, owner: Option<ElemId>, misplaced: &[NodeId]) {
         let d = self.dast;
-        let mut at = owner;
-        while let Some(p) = at {
-            let el = &self.outlined(t).elems[p.index()];
-            if !matches!(
-                el.component_type.structure_kind(),
-                Some(StructureKind::Transparent { .. })
-            ) {
-                break;
+        // A repeat's children and a case's are in a template of their own,
+        // which stands where the repeat does (#5991).
+        let (mut at, mut up) = (owner, t);
+        let holder = loop {
+            let Some(p) = at else {
+                let Some((pt, pe)) = self.outlined(up).parent else {
+                    break None;
+                };
+                (up, at) = (pt, Some(pe));
+                continue;
+            };
+            let el = &self.outlined(up).elems[p.index()];
+            if el.component_type.structure_kind().is_none() {
+                break Some(el.node).filter(|&n| n != NodeId::NONE);
             }
             at = (el.name_scope != ROOT_SCOPE).then_some(el.name_scope);
-        }
-        let holder = at
-            .map(|p| self.outlined(t).elems[p.index()].node)
-            .filter(|&n| n != NodeId::NONE);
+        };
         for &node in misplaced {
             let tag = d.str(node);
             let parent = holder.map_or_else(|| self.author_tag(node), |h| self.author_tag(h));

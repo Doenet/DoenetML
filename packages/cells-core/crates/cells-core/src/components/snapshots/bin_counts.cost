@@ -3,7 +3,7 @@ the result is an ordinary list: cells 106 · essential 0 · constant 106 · inst
 right-closed bins, the first closed at its lower cut point: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
 bare math is read as numbers, and values outside every bin are not counted: cells 18 · essential 0 · constant 18 · instrs 0 · components 9
 zero-width bins: cells 17 · essential 0 · constant 17 · instrs 0 · components 14
-a value that is no number lands in no bin: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
+a value that is no number lands in no bin: cells 12 · essential 0 · constant 12 · instrs 0 · components 6
 recounts when a value changes: cells 13 · essential 1 · constant 10 · instrs 1 · components 6
 cut points that come not to ascend have no counts: cells 22 · essential 1 · constant 13 · instrs 7 · components 7
 omitting bins is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

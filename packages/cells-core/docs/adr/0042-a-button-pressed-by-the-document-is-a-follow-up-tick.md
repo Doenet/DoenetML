@@ -147,8 +147,15 @@ an action that acted, for what waits on it.
 children in turn, each a tick of its own with its follow-ups
 (`Flags::presses_in_turn`), so each reads what the one before it wrote
 (`$n+10` then `$n+100` from 3 is 113); what waits on the set is pressed
-after the last. A set an action calls (`<callAction>` naming it) still
-gathers its children's requests into the caller's tick. Typing into an
+after the last. Typing into an
 input, its `updateImmediateValue`, is an `Edit`, which nothing waits on:
 `triggerWith` naming an input follows each value entered, not each
 keystroke.
+
+2027-01-02 (ACTIONS-2.1, #6022, #6015): a set an action calls
+(`<callAction>` naming it, alone, in another set or waited on) presses its
+children in turn too, as its own press does; its children's requests were
+gathered into the caller's tick, where each read what was there before the
+call. What waits on a set is pressed once, however the set was run. Sets
+that call each other end at `MAX_FOLLOW_UPS` calls open at once and at
+`MAX_PRESSES` presses in one act.

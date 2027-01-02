@@ -646,23 +646,25 @@ fn along(a: [f64; 2], b: [f64; 2], p: [f64; 2], lo: f64, hi: f64) -> Option<[f64
 }
 
 /// Whether target `t` (its operands `ops`) holds `p` inside it: a circle
-/// within its radius, a polygon by the even-odd rule, as the current
-/// core's `containsPoint`.
+/// within its radius, a polygon where it is filled.
 fn contains(t: f64, ops: &[f64], p: [f64; 2]) -> bool {
     match t {
         code::CIRCLE => fmath::hypot(p[0] - ops[0], p[1] - ops[1]) <= ops[2],
         code::POLYGON => {
             let n = ops[0] as usize;
             let v = &ops[1..1 + 2 * n];
-            let mut inside = false;
+            // How many times its sides go around the point: inside where
+            // that isn't 0, as a renderer fills it, so the middle of a
+            // five-pointed star is (point.constraints, #6002).
+            let mut around = 0;
             for i in 0..n {
                 let j = (i + n - 1) % n;
                 let (xi, yi, xj, yj) = (v[2 * i], v[2 * i + 1], v[2 * j], v[2 * j + 1]);
                 if (yi > p[1]) != (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi {
-                    inside = !inside;
+                    around += if yi > yj { 1 } else { -1 };
                 }
             }
-            inside
+            around != 0
         }
         _ => false,
     }
@@ -771,6 +773,12 @@ mod tests {
         assert_eq!(apply(3.0, 1.0, &square), (2.0, 1.0, true));
         let circle = [INTERIOR, 1.0, 1.0, 1.0, CIRCLE, 0.0, 0.0, 1.0];
         assert_eq!(apply(0.5, 0.0, &circle), (0.5, 0.0, true));
+        let star = [
+            INTERIOR, 1.0, 1.0, 1.0, POLYGON, 5.0, 0.0, 3.0, 1.8, -2.4, -2.9, 0.9, 2.9, 0.9, -1.8,
+            -2.4,
+        ];
+        assert_eq!(apply(0.0, 0.0, &star), (0.0, 0.0, true));
+        assert_eq!(apply(0.0, 2.0, &star), (0.0, 2.0, true));
         let (x, y, _) = apply(2.0, 0.0, &circle);
         assert!((x - 1.0).abs() < 1e-12 && y.abs() < 1e-12);
     }

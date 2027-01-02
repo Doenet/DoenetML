@@ -230,3 +230,10 @@ wrapNumberPeriodic.functionSymbols #5898  removed in 0.8: removed-in-0.8.md
 wrapNumberPeriodic@assumptions     #5898  removed in 0.8: removed-in-0.8.md
 wrapNumberPeriodic@format          #5898  removed in 0.8: removed-in-0.8.md
 wrapNumberPeriodic@functionSymbols #5898  removed in 0.8: removed-in-0.8.md
+
+# What makes a function from points, an error on a `<derivative>`: ATTRIBUTES-2.5.
+derivative@extrema                 #6002  accepted: refused, as ATTRIBUTES-2.5 says; its function has them
+derivative@maxima                  #6002  accepted: refused, as ATTRIBUTES-2.5 says; its function has them
+derivative@minima                  #6002  accepted: refused, as ATTRIBUTES-2.5 says; its function has them
+derivative@through                 #6002  accepted: refused, as ATTRIBUTES-2.5 says; its function has them
+derivative@throughSlopes           #6002  accepted: refused, as ATTRIBUTES-2.5 says; its function has them

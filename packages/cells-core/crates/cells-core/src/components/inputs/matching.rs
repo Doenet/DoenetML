@@ -51,7 +51,7 @@ component! {
         unnamed [currentState, submittedState]
         written [matchState, submittedState]
         // One entry per premise (#4908).
-        live [premiseOrder: numPremises],
+        live [premiseOrder: numPremises, currentResponses: numPremises, submittedResponses: numSubmittedResponses],
     props {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
@@ -185,8 +185,7 @@ pub(crate) mod response {
 
     component! {
         /// A response of a `<matching>`: content; `hide` takes it out of
-        /// the problem. Written `<response>` in a `<matching>` or a
-        /// `<match>`, whose `child_types` say so.
+        /// the problem. Written `<response>` (`ComponentType::from_tag`).
         tags: ["matchResponse"],
         flags: [container, internal],
         props {

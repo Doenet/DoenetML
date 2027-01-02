@@ -3640,7 +3640,7 @@ expectedFailures:
             - 'after step 10 (typeMath): unexpected info doenet-i0066 at "<answer name=\"a10\">$mixed</answer>"'
     cells:
         ref: "#3668"
-        reason: "a select of maths in an answer, or a mixed list, is not read as its content"
+        reason: "a math reads no select whose pick may be a list or a math: an error at the answer"
         fails:
             - 'after the load: shows'
             - "after step 10 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"

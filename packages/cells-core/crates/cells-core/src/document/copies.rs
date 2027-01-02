@@ -47,6 +47,16 @@ impl Built {
                 }
             }
         }
+        // One seeded from another of its own (`ScopeConst::SeedOr`) takes
+        // what that one takes.
+        for copy in &mut out {
+            for k in 0..copy.seeds.len() {
+                let own = (copy.seeds.iter()).find(|&&(cell, _)| cell == copy.seeds[k].1);
+                if let Some(&(_, source)) = own {
+                    copy.seeds[k].1 = source;
+                }
+            }
+        }
         out
     }
 
@@ -140,6 +150,12 @@ impl Document {
             for &(cell, source) in &copy.seeds {
                 if !is_made || reseed(self, cell) {
                     writes.push((cell, self.cells[source.index()]));
+                    // How its number is written too (`pi`), or not any more.
+                    let exact = &mut self.built.sym.exact;
+                    match exact.get(&source).copied() {
+                        Some(h) => exact.insert(cell, h),
+                        None => exact.remove(&cell),
+                    };
                 }
             }
             if !is_made {

@@ -45,6 +45,14 @@ export type DoenetInstance = {
      * over if the page goes away first; the worker's next report takes it
      * away. */
     pendingStateReport?: ScoreAndStateReport;
+    /** The newest state the document on screen has sent, reported or held
+     * back: what a reload of the same work goes on from
+     * (`stateToGoOnFrom`). */
+    latestState?: ScoreAndStateReport["state"];
+    /** The host of the load last left for another (`leaveDocument`), and
+     * its generation: a report of it still on its way goes there, not to
+     * the document now loading. */
+    left?: { generation: number; host: HostSettings };
     /**
      * Set while the reports are held back from the host because the saved
      * work it holds could not be restored, or isn't restored yet, and the
@@ -166,6 +174,7 @@ export async function terminateWorker(instance: DoenetInstance) {
     startNewLoad(instance);
     if (!terminate) return;
     let timedOut = false;
+    let answered = false;
     if (worker) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
@@ -178,16 +187,17 @@ export async function terminateWorker(instance: DoenetInstance) {
                     }, GRACEFUL_TERMINATE_TIMEOUT_MS);
                 }),
             ]);
+            answered = !timedOut;
         } catch {
             // Ended below regardless.
         } finally {
             clearTimeout(timer);
         }
     }
-    // The worker's `terminate` reported what its throttle held back, which
-    // took the pending report away; one still here is what a worker that
-    // didn't answer in time would have lost.
-    flushPendingStateReport(instance);
+    // A worker that answered has sent what it held back, though that may
+    // arrive after its answer; the pending report is what one that didn't
+    // answer would lose.
+    if (!answered) flushPendingStateReport(instance);
     terminate(timedOut);
 }
 

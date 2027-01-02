@@ -36,12 +36,6 @@ doenetML: |
     <p name="p">$a.numItems $a.initialValue|$b.iterates</p>
 expect: { showsOf: [{ name: p, shows: "2 5|2, 4, 8" }] }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "a formula is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"b\" function=\"2x\" initialValue=\"1\" numIterates=\"3\"/>"'
     js:
         ref: "#6018"
         reason: "there is no initialValue"
@@ -175,12 +169,6 @@ doenetML: |
     <p name="p"><functionIterates function="$f" initialValue="1" numIterates="2"/>|<functionIterates function="$g" initialValue="1" numIterates="2"/></p>
     <p name="q"><functionIterates function="$f" forceNumeric initialValue="1" numIterates="2"/>|<functionIterates function="$g" forceSymbolic initialValue="1" numIterates="2"/></p>
 expect: { showsOf: [{ name: p, shows: '\frac{1}{3}, \frac{1}{9}|0.333, 0.111' }, { name: q, shows: '0.333, 0.111|\frac{1}{3}, \frac{1}{9}' }] }
-expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "neither does anything"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ### functionIterates.collection: it is the list of its iterates
@@ -779,12 +767,6 @@ expect:
         - { level: error, marks: '<functionIterates name="c" function="" initialValue="1" numIterates="2"/>' }
         - { level: warning, marks: 'function=""' }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "a reference to one in error is an error box, and nothing is said of an empty function"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "function=\"\""'
     js:
         ref: "#6018"
         reason: "blanks or zeros, with no diagnostic"

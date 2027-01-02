@@ -38,6 +38,12 @@ export type GradedAnswer = {
      */
     credit: number;
     /**
+     * Given when the credit could not be computed for this answer, and says
+     * so: `credit` is then `stored.creditAchieved`, which is not recomputed,
+     * and the document's credit may be without it. The other answers are graded as ever.
+     */
+    error?: string;
+    /**
      * What the state itself claims, as the browser stored it. Not
      * recomputed, so not evidence of anything; shown beside `credit` for
      * comparison.
@@ -131,6 +137,7 @@ export async function gradeState(
                 componentType: answer.componentType,
                 ...(answer.position ? { position: answer.position } : {}),
                 credit: answer.creditAchievedIfSubmit,
+                ...(answer.error !== undefined ? { error: answer.error } : {}),
                 stored: answer.stored,
                 inputs: answer.inputs.map(({ componentType }) => ({
                     componentType,

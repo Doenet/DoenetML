@@ -98,6 +98,13 @@ impl PlanCtx<'_, '_> {
             self.warn_at_attribute(name, "doenet-w0279", &message, &args);
         }
         self.info_if_reader_can_unset(name);
+        // A list's spaces part its items.
+        if !matches!(name, "widths" | "margins" | "vAligns")
+            && let Some(number) =
+                crate::components::values::text::number_computed(self, wiring, &nodes)?
+        {
+            return Ok(Some(number));
+        }
         let children = ValueChildren {
             nodes: nodes.into(),
             value: ChildValue::Math,

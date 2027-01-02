@@ -391,6 +391,11 @@ export type HeadlessAnswer = HeadlessComponent & {
      */
     creditAchievedIfSubmit: number;
     /**
+     * Given when `creditAchievedIfSubmit` could not be computed, and says so:
+     * it is then `stored.creditAchieved`, not recomputed.
+     */
+    error?: string;
+    /**
      * Values the document holds as they were stored, not recomputed: after a
      * saved state is loaded, these are whatever the saved state said.
      */

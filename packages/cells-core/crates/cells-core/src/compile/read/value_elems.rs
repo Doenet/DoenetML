@@ -588,6 +588,15 @@ impl SourceReader<'_> {
             .map(ElemId::from_index)
     }
 
+    /// The component outlining built for element `n` of template `t`, where
+    /// it is no input.
+    fn component_written_at(&self, t: TemplateId, n: NodeId) -> Option<ElemId> {
+        let elems = &self.outlined(t).elems;
+        let x = (elems.iter())
+            .position(|el| el.node == n && !el.cloned && !el.component_type.is_shown_input())?;
+        Some(ElemId::from_index(x))
+    }
+
     /// The element of template `t` written at `n`, where it is one value a
     /// response keeps (answer.consider-as-responses): no list, structure or
     /// input.
@@ -662,6 +671,7 @@ impl SourceReader<'_> {
     ) -> Result<RefId> {
         let named = self.plan_ref(ar, t, scope, n)?;
         let p = self.through_groups_of_one(ar, t, named)?;
+        let p = self.pick_of(ar, t, p).unwrap_or(p);
         if p == named {
             return Ok(p);
         }
@@ -669,21 +679,38 @@ impl SourceReader<'_> {
         let of = &ar.refs[named.index()];
         let mut plan = ar.refs[p.index()].clone();
         (plan.node, plan.display) = (of.node, of.display.clone());
-        // A select the group shows again, a setup beside what it picks:
-        // its one pick, as a reference to it names.
-        if plan.prop.is_none()
-            && plan.entries.is_empty()
-            && let Some(&Step::Elem(x)) = plan.steps.last()
-            && let Some((rt, _)) = self.static_target(ar, t, p)
-            && let Body::Choice(cid) = self.outlined(rt).elems[x.index()].body
-            && let def = self.choice(cid)
-            && !def.reactive
-            && def.num_to_select == Some(1)
-        {
-            let one = IndexPlan::constant(1);
-            plan.steps.push(Step::Item(Collection::Picks, one));
-        }
         Ok(ar.push_ref(plan))
+    }
+
+    /// The pick of the select of one that reference `p`, planned from
+    /// template `t`, names whole by any path, as the select's own name
+    /// has it (CHOICES-1.8).
+    pub(in crate::compile) fn pick_of(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let plan = &ar.refs[p.index()];
+        let &Step::Elem(x) = plan.steps.last()? else {
+            return None;
+        };
+        // Most documents have no choice to look for.
+        if plan.prop.is_some() || !plan.entries.is_empty() || self.settled.choices.is_empty() {
+            return None;
+        }
+        let (rt, _) = self.read_target(ar, t, p)?;
+        let Body::Choice(cid) = self.outlined(rt).elems[x.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if def.reactive || def.num_to_select != Some(1) {
+            return None;
+        }
+        let mut plan = plan.clone();
+        let first = IndexPlan::constant(1);
+        plan.steps.push(Step::Item(Collection::Picks, first));
+        Some(ar.push_ref(plan))
     }
 
     /// The plan of node `n` read as a value: a `$ref`'s, or an element's
@@ -928,6 +955,7 @@ impl SourceReader<'_> {
         el.node != NodeId::NONE
             && !el.cloned
             && ty.response().is_none()
+            && !ty.records_on_submit()
             && !ty.plays(Role::Award)
             && !ty.plays(Role::ConsiderAsResponses)
             && !self.is_presentation_child(el.node)
@@ -1137,31 +1165,70 @@ impl SourceReader<'_> {
         w: ElemId,
         w_el: NodeId,
     ) -> Vec<(NodeId, ElemId)> {
-        let d = self.dast;
         let mut out = Vec::new();
-        let mut stack = vec![(w_el, w)];
-        while let Some((el, scope)) = stack.pop() {
-            for &n in d.children(el) {
-                match d.kind(n) {
-                    NodeKind::Macro => out.push((n, scope)),
-                    // What an evaluation's arguments read is read by the
-                    // condition (`$$f($mi) = 9`).
-                    NodeKind::Element if d.str(n) == "evaluate" => {
-                        let scope = self.value_elem(t, n).unwrap_or(scope);
-                        self.argument_macros(n, scope, &mut out);
-                    }
-                    NodeKind::Element => {
-                        if let Some(x) = self.value_elem(t, n)
-                            && self.outlined(t).elems[x.index()].is_value()
-                        {
-                            stack.push((n, x));
-                        }
-                    }
-                    _ => {}
-                }
+        self.add_value_macros(t, (w_el, w), true, &mut out);
+        out
+    }
+
+    /// The references in the conditions and the contents of the cases of
+    /// conditional `n`, or in an element in one, read in the scope of
+    /// `scope`, in document order.
+    fn add_case_macros(&self, n: NodeId, scope: ElemId, out: &mut Vec<(NodeId, ElemId)>) {
+        let d = self.dast;
+        if let Some(a) = d.attr_peek(n, "condition") {
+            let held = d.attr_children(a).iter().copied();
+            out.extend((held.filter(|&k| d.kind(k) == NodeKind::Macro)).map(|k| (k, scope)));
+        }
+        self.argument_macros(n, scope, out);
+        for &k in d.children(n) {
+            match d.kind(k) {
+                NodeKind::Macro => out.push((k, scope)),
+                NodeKind::Element => self.add_case_macros(k, scope, out),
+                _ => {}
             }
         }
-        out
+    }
+
+    /// The references in `el`, a `<when>` (`own`) or a value element in
+    /// one, read in the scope of `scope`, in document order.
+    fn add_value_macros(
+        &self,
+        t: TemplateId,
+        (el, scope): (NodeId, ElemId),
+        own: bool,
+        out: &mut Vec<(NodeId, ElemId)>,
+    ) {
+        let d = self.dast;
+        for &n in d.children(el) {
+            match d.kind(n) {
+                NodeKind::Macro => out.push((n, scope)),
+                // What an evaluation's arguments read is read by the
+                // condition (`$$f($mi) = 9`).
+                NodeKind::Element if d.str(n) == "evaluate" => {
+                    let scope = self.value_elem(t, n).unwrap_or(scope);
+                    self.argument_macros(n, scope, out);
+                }
+                // What decides which case shows, and what each shows
+                // (ANSWERS-2.1).
+                NodeKind::Element if d.is_conditional(n) => {
+                    let scope = self.value_elem(t, n).unwrap_or(scope);
+                    self.add_case_macros(n, scope, out);
+                }
+                NodeKind::Element => {
+                    // A component in a value element (a `<boolean>` in an
+                    // `<and>`, a `<number>` in a `<max>`) is read by it, a
+                    // value itself or not.
+                    let inner = || match own {
+                        true => None,
+                        false => self.component_written_at(t, n),
+                    };
+                    if let Some(x) = self.value_elem(t, n).or_else(inner) {
+                        self.add_value_macros(t, (n, x), false, out);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 }
 

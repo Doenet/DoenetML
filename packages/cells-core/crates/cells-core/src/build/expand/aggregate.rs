@@ -10,9 +10,11 @@
 use super::*;
 
 use crate::aggregate::{AggregateTree, COUNTED_TUPLE, Counter, Fill, rigid_opts, rigid_vertex};
+use crate::components::containers::section::{FULL_NUMBER, join_with};
 use crate::components::types::Wanted;
 use crate::components::{AggOp, Aggregate, ArgFrom, Collection, PropFrom, Scored};
 use crate::program::SymKind;
+use crate::program::texts::Sep;
 
 /// Expand, aggregates: a collect's gathered children and count, credit and
 /// section numbers, materialized from the tree the build stamped.
@@ -70,6 +72,7 @@ impl<'c> Builder<'c> {
         }
         self.check_work_credits(root);
         self.number_all(root);
+        self.recompute_numbered_copies();
         self.num_columns_all();
         self.grid_sources()?;
         self.rigid_shapes()?;
@@ -1359,6 +1362,170 @@ impl<'c> Builder<'c> {
         self.set_children(copy, &entries);
     }
 
+    /// The slot holding prop `prop` of `c` as written: its original's, for a
+    /// copy a collect makes.
+    fn written_at(&self, c: CompIdx, prop: usize) -> SlotId {
+        let mut s = self.slot(c, prop);
+        if self.comp_instance[c.index()].is_none() {
+            while let BuiltSource::Alias(of) = self.sources[s.index()] {
+                s = of;
+            }
+        }
+        s
+    }
+
+    /// What each collected section's original computes from its number (its
+    /// `sectionNumber`, the title made of it), and a section in it from
+    /// those, is computed again from the copy's own (#5890).
+    fn recompute_numbered_copies(&mut self) {
+        let copies = std::mem::take(&mut self.numbered_copies);
+        for &c in &copies {
+            let of = self.components.referent[c.index()];
+            let Some(number) = self.components.component_type[c.index()]
+                .aggregate_prop(AggOp::Count, Collection::SectionsThrough)
+            else {
+                continue;
+            };
+            // The numbers the copy has of its own, by its original's: its
+            // number, and the full number of the copy it is in.
+            let mut own: HashMap<SlotId, Option<SlotId>> = HashMap::default();
+            own.insert(self.slot(of, number), Some(self.slot(c, number)));
+            let (mut up, mut up_of) = (c, of);
+            loop {
+                up = self.components.parent[up.index()];
+                up_of = self.components.parent[up_of.index()];
+                if up == CompIdx::NONE
+                    || up_of == CompIdx::NONE
+                    || self.components.referent[up.index()] != up_of
+                {
+                    break;
+                }
+                let n = self.slots().n_public(up).min(self.slots().n_public(up_of));
+                for pi in 0..n {
+                    let (theirs, ours) = (self.slot(up_of, pi), self.slot(up, pi));
+                    own.entry(theirs).or_insert(Some(ours));
+                }
+            }
+            let scope = self.components.scope[c.index()];
+            if let Some(full) = self.full_number(c, number)
+                && let Some(pi) = self.components.component_type[c.index()].prop_index(FULL_NUMBER)
+            {
+                own.insert(self.slot(of, pi), Some(full));
+                self.set_source(self.slot(c, pi), BuiltSource::Alias(full));
+            }
+            for pi in (0..self.slots().n_public(c)).filter(|&pi| pi != number) {
+                let (ours, theirs) = (self.slot(c, pi), self.slot(of, pi));
+                if !matches!(self.sources[ours.index()], BuiltSource::Alias(s) if s == theirs) {
+                    continue;
+                }
+                if let Some(again) = self.computed_again(theirs, &mut own, scope) {
+                    self.set_source(ours, BuiltSource::Alias(again));
+                }
+            }
+        }
+    }
+
+    /// The full number of collected section `c`, whose own is prop `number`:
+    /// after that of the numbered component it is placed in, as
+    /// `Document::section_number` composes its heading's. None for a type
+    /// that keeps none, or in one.
+    fn full_number(&mut self, c: CompIdx, number: usize) -> Option<SlotId> {
+        let ty = self.components.component_type[c.index()];
+        let numbered = ty.def().numbered?;
+        ty.prop_index(FULL_NUMBER)?;
+        let scope = self.components.scope[c.index()];
+        let n = self.slot(c, number);
+        let join = |s: &mut Self, inputs: &[SlotId]| {
+            let made = s.op_slot(join_with(inputs.len(), Sep::Dot), inputs, scope);
+            s.typed_slots.push((made, ValueType::Text));
+            made
+        };
+        let own = join(self, &[n]);
+        let above = |s: &Self, hit: &dyn Fn(ComponentType) -> bool| {
+            let mut up = s.components.parent[c.index()];
+            while up != CompIdx::NONE && !hit(s.components.component_type[up.index()]) {
+                up = s.components.parent[up.index()];
+            }
+            (up != CompIdx::NONE).then_some(up)
+        };
+        let Some(parent) = above(self, &|ty| ty.def().numbered.is_some()) else {
+            return Some(own);
+        };
+        let lists = above(self, &|ty| !ty.passes_list_items()).is_some_and(|up| {
+            (self.components.component_type[up.index()].def().numbered)
+                .and_then(|n| n.as_list)
+                .is_some_and(|p| AggregateTree::flag_on(self, up, p))
+        });
+        if lists
+            || (numbered.list_item).is_some_and(|p| AggregateTree::flag_on(self, c, p))
+            || AggregateTree::const_of(self, c, numbered.include_parent) == Some(0.0)
+        {
+            return Some(own);
+        }
+        let full = self.components.component_type[parent.index()].prop_index(FULL_NUMBER)?;
+        let full = self.slot(parent, full);
+        let with_parent = join(self, &[full, n]);
+        if AggregateTree::const_of(self, c, numbered.include_parent).is_some() {
+            return Some(with_parent);
+        }
+        // A value says whether it includes its parent's (#5348).
+        let one = self.const_slot(1.0);
+        let includes = self.slot(c, numbered.include_parent);
+        let pick = self.op_slot(OpSpec::Add, &[includes, one], scope);
+        let chosen = self.op_slot(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            &[pick, own, with_parent],
+            scope,
+        );
+        self.typed_slots.push((chosen, ValueType::Text));
+        Some(chosen)
+    }
+
+    /// Slot `s` computed again from the slots `own` has for some of what it
+    /// is computed from; None for one computed from none of them.
+    fn computed_again(
+        &mut self,
+        s: SlotId,
+        own: &mut HashMap<SlotId, Option<SlotId>>,
+        scope: ScopeId,
+    ) -> Option<SlotId> {
+        if let Some(&known) = own.get(&s) {
+            return known;
+        }
+        // A slot that computes from itself is a loop reported elsewhere.
+        own.insert(s, None);
+        let again = match self.sources[s.index()].clone() {
+            BuiltSource::Alias(of) => self.computed_again(of, own, scope),
+            BuiltSource::VecOut(of, k) => self
+                .computed_again(of, own, scope)
+                .map(|of| self.anon_slot(BuiltSource::VecOut(of, k), scope)),
+            BuiltSource::Op(op, start, len) => {
+                let inputs =
+                    self.op_inputs[start.index()..start.index() + usize::from(len)].to_vec();
+                let ours: Vec<Option<SlotId>> = inputs
+                    .iter()
+                    .map(|&x| self.computed_again(x, own, scope))
+                    .collect();
+                ours.iter().any(Option::is_some).then(|| {
+                    let inputs: Vec<SlotId> = (ours.iter().zip(&inputs))
+                        .map(|(ours, &x)| ours.unwrap_or(x))
+                        .collect();
+                    let source = self.planned_source(*op, &inputs);
+                    self.anon_slot(source, scope)
+                })
+            }
+            _ => None,
+        };
+        // It holds what its original does: a text stays a text.
+        if let Some(again) = again
+            && let kind @ (ValueType::Math | ValueType::Text) = self.value_type(s)
+        {
+            self.typed_slots.push((again, kind));
+        }
+        own.insert(s, again);
+        again
+    }
+
     /// Whether the plan of slot `s` aggregates it by `op`.
     fn is_aggregate(&self, s: SlotId, op: AggOp) -> bool {
         let comp = self.slot_comp[s.index()];
@@ -1489,7 +1656,7 @@ impl AggregateTree for Builder<'_> {
     }
 
     fn flag_on(&self, c: CompIdx, prop: usize) -> bool {
-        let s = self.slot(c, prop);
+        let s = self.written_at(c, prop);
         if Some(s) == self.elided {
             // An elided port's source is never planned: its plan is read,
             // as the template graph reads every flag (ADR 0123).
@@ -1502,7 +1669,7 @@ impl AggregateTree for Builder<'_> {
     }
 
     fn const_of(&self, c: CompIdx, prop: usize) -> Option<f64> {
-        let s = self.slot(c, prop);
+        let s = self.written_at(c, prop);
         if Some(s) == self.elided {
             return match self.plan_props(c).and_then(|props| props.get(prop)) {
                 Some(Source::Leaf(Leaf::Const(v))) => Some(*v),
@@ -1572,6 +1739,14 @@ impl AggregateTree for Builder<'_> {
                 self.op_source(OpSpec::Add, &[b, k])
             }
         };
+        // A copy a collect makes reads its original's, until it is numbered
+        // at its own place (PROPERTIES-2.2, #5890).
+        let comp = self.slot_comp[s.index()];
+        if comp != CompIdx::NONE && !AggregateTree::is_own(self, comp) {
+            self.set_source(s, number);
+            self.numbered_copies.push(comp);
+            return;
+        }
         self.fill_aggregate(s, AggOp::Count, number);
     }
 

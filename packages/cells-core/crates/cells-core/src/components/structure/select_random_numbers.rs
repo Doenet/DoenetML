@@ -1073,8 +1073,9 @@ fn list_excludes(
 
 /// Numbers with each reference to a list of a fixed length whole
 /// (`numInCategories="$g[1].list"`) spliced into its entries (#2987), as a
-/// list's children are; any other kept.
-pub(super) fn spliced_numbers(
+/// list's children are, and each to a collection or a list input, as many of
+/// its items as an operator reads; any other kept.
+pub(crate) fn spliced_numbers(
     ctx: &mut PlanCtx<'_, '_>,
     sources: Vec<Source>,
 ) -> Result<Vec<Source>> {
@@ -1097,6 +1098,7 @@ pub(super) fn spliced_numbers(
             continue;
         }
         let entries = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+        let (entries, ..) = crate::components::operators::sort::live_operands(ctx, entries);
         if entries.len() != 1 && entries.iter().all(|e| matches!(e, ListEntry::Ref(_))) {
             out.extend(entries.iter().map(|e| match e {
                 ListEntry::Ref(q) => Source::reference(*q),
@@ -1107,6 +1109,18 @@ pub(super) fn spliced_numbers(
         }
     }
     Ok(out)
+}
+
+/// Number `k` that attribute `at` is given, among [`spliced_numbers`]: a
+/// list's entry is math, read as its number.
+pub(crate) fn spliced_number(wiring: &mut ElemWiring, at: Attr, k: u32, s: Source) -> Wire {
+    match s {
+        Source::Flow(Flow::Alias(_)) => {
+            let held = wiring.hidden(s);
+            Source::value_of(held, held).into()
+        }
+        s => Wire::scalar(s, GivenId::Attr(at, k)),
+    }
 }
 
 /// The mean, variance and standard deviation of the distribution a

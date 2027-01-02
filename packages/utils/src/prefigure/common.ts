@@ -177,6 +177,17 @@ export function pushWarning({
     );
 }
 
+/** As [`pushWarning`], for what a reader may want to know where nothing in
+ * the document is wrong. */
+export function pushInfo({
+    diagnostics,
+    code,
+    args,
+    position,
+}: PushDiagnosticArgs): void {
+    diagnostics.push(codedDiagnostic({ type: "info", code, args, position }));
+}
+
 /**
  * Stable comparator used to keep generated XML ordering deterministic.
  */

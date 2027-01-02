@@ -499,14 +499,16 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
         expect(Number(attribute(fields[3], "arrow-width"))).toBe(2);
     });
 
-    it("warns that normalized arrows vary in length on unequally scaled axes", async () => {
+    it("says in an info that normalized arrows vary in length on unequally scaled axes", async () => {
         const doenetML = prefigureGraph(
             "<vectorField normalize>(y, -x)</vectorField>",
             { attrs: 'yMin="-5" yMax="5"' },
         );
 
         expect(await getPrefigureXML(doenetML)).toContain("<vector-field");
-        expect(await warningCodes(doenetML)).toEqual(["doenet-w0174"]);
+        const { warnings, infos } = await getWarnings(doenetML);
+        expect(warnings).toEqual([]);
+        expect(infos.map((i) => i.code)).toEqual(["doenet-w0174"]);
     });
 
     it("renames a vectorField's variables in both components", async () => {

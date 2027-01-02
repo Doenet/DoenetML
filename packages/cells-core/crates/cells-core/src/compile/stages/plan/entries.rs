@@ -40,7 +40,7 @@ impl Planning<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() {
                 continue;
             }
-            let Some((rt, e)) = self.rd.static_target(&self.ar, t, p) else {
+            let Some((rt, e)) = self.rd.read_target(&self.ar, t, p) else {
                 continue;
             };
             let Some(held) = self.rd.held_entries(&self.ar, rt, e) else {

@@ -224,6 +224,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return plan_distinct(ctx, ops, mode, &live);
     }
     let cats = ctx.list_entries(attrs.categories, f64::INFINITY)?;
+    let (cats, live_cats, _) = live_operands(ctx, cats);
+    if !live_cats.is_empty() {
+        return Err(Error::Unsupported(
+            "`categories` of a <tally> given by a list whose length a value gives: write each category, such as `categories=\"$m[1] $m[2]\"`"
+                .into(),
+        ));
+    }
     // A label is no number or math to count (REFERENCES-2.2, #4976).
     if mode != Mode::Text {
         for cat in &cats {

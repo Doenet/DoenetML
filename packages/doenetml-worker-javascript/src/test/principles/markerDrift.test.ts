@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checkMarked, namesOnlyMissingInfos } from "./markerDrift";
+import { CORE_FAULT } from "./referenceChecks";
 
 const marker = {
     ref: "#1",
@@ -52,6 +53,18 @@ describe("a marker out of date", () => {
             "expectedFailures.cells",
         );
         expect(reported()).toEqual(["unexpected pass", "drift"]);
+    });
+
+    it("names no fault of the core's own, which fails the case", () => {
+        const fault = `after the load: unexpected error ${CORE_FAULT} at "<p/>": stopped`;
+        const named = { ...marker, fails: [...marker.fails, fault] };
+        const failures = ['after the load: shows "x"', fault];
+        for (const m of [marker, named]) {
+            expect(() =>
+                checkMarked("cells", failures, m, "f.md: c", "here"),
+            ).toThrow("the core's own fault");
+        }
+        expect(reported()).toEqual([]);
     });
 
     describe("that names only missing infos, on the cells core", () => {

@@ -3,7 +3,7 @@ import {
     BasicComponent,
     BasicComponentWithPassthroughChildren,
 } from "../types";
-import { Button as UiButton } from "@doenet/ui-components";
+import { HeldButton } from "./_held-focus";
 import { useContentT } from "../../i18n";
 import { useCoreAction } from "./_core-action";
 
@@ -82,7 +82,7 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
     return (
         <div id={htmlId}>
             <div style={buttonBox}>
-                <UiButton
+                <HeldButton
                     id={htmlId ? `${htmlId}_previous` : undefined}
                     onClick={() => setPage(currentPage - 1)}
                     disabled={disabled || !(currentPage > 1)}
@@ -103,7 +103,7 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
                 `${pageLabel ?? "Page"} ${currentPage} of ${numPages}`,
             )} `}
             <div style={buttonBox}>
-                <UiButton
+                <HeldButton
                     id={htmlId ? `${htmlId}_next` : undefined}
                     onClick={() => setPage(currentPage + 1)}
                     disabled={disabled || !(currentPage < numPages)}

@@ -36,12 +36,13 @@ pub(in crate::compile) use answer::with_choices_by_reference;
 pub(crate) use condition::constant_condition;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::math_latex;
+pub(in crate::compile) use ctx::nodes_under;
 pub(crate) use ctx::reads_as_condition;
 pub(crate) use ctx::{ColumnSetting, LayoutGiven, LayoutSetting};
 pub(crate) use ctx::{HeldFunction, LIVE_PIECES, MOST_PANELS, Reached, Written};
 pub(crate) use ctx::{InputsGiven, LineEquation, PlanCtx};
 pub(crate) use display::constant_math;
-pub(crate) use display::{is_setting_word, text_not_a_word};
+pub(crate) use display::{is_setting_word, text_not_a_word, words_listed};
 pub(crate) use items::ItemCtx;
 use lists::Splice;
 pub(crate) use lists::{ListEntry, LiveCount, Placed, Setting, ShownBy, WrittenText};
@@ -371,6 +372,36 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// An adder a container copy cloned without its target, planned as its
+    /// original, adds as the copy's own (`clone_adder`, #6016), or nothing,
+    /// with a warning.
+    fn place_cloned_adders(&mut self) {
+        let ty = ComponentType::adder();
+        let at = |name| ty.prop_index(name).expect("an adder's prop");
+        let (count, place) = (at("added"), at("addedDigit"));
+        for (t, e, added) in self.rd.cloned_adders() {
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            if props.len() <= count.max(place) {
+                continue;
+            }
+            (props[count], props[place]) = match added {
+                Some((q, digit)) => (
+                    q.map_or_else(Source::absent, Source::reference),
+                    Source::constant(f64::from(digit)),
+                ),
+                None => (Source::absent(), Source::absent()),
+            };
+            if added.is_none() {
+                let node = self.rd.source_node(&self.clones, t, e);
+                let _ = self.ar.warn(
+                    node,
+                    "cells-action-unsupported",
+                    "a copy of this <callAction actionName=\"addChildren\"> adds components that name others copied with it, in a repeat or a case, which is not supported here, so the copy's button does nothing",
+                );
+            }
+        }
+    }
+
     /// A number an attribute writes of a list in a function's parentheses or
     /// in brackets (`to="max($l)"`, `xMax="sum($l)+1"`): what the engine
     /// evaluates, as a number's content of one is (LISTS-2.9).
@@ -449,6 +480,7 @@ impl<'a> Planning<'a> {
                 self.plan_elem(t, e);
             }
             self.evaluate_lists(&to_plan);
+            self.place_cloned_adders();
             self.seed_rebuilt_iterations();
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();
@@ -607,7 +639,7 @@ impl<'a> Planning<'a> {
                 if k != n || self.ar.refs[p.index()].prop.is_some() {
                     continue;
                 }
-                let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
                     continue;
                 };
                 if self.rd.own_row(rt, re).component_type != ty || self.awaits_dims(rt, re) {
@@ -652,7 +684,7 @@ impl<'a> Planning<'a> {
                 if k as usize != flag || self.ar.refs[p.index()].prop.is_some() {
                     continue;
                 }
-                let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
                     continue;
                 };
                 if self.rd.own_row(rt, re).component_type != ty {
@@ -994,7 +1026,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let p = self.rd.own_row(t, e).extend?;
-        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        let (rt, re) = self.rd.read_target(&self.ar, t, p)?;
         if self.rd.own_row(rt, re).component_type != self.rd.own_row(t, e).component_type {
             return None;
         }
@@ -1155,7 +1187,13 @@ impl<'a> Planning<'a> {
             && let given = self.given_upstream(t, e)
             && (given.is_some()
                 || !(row.copy == CopyKind::Copy && self.given_content_copied(t, e).is_some()))
-            && let Some((w, maps)) = self.clones.origin(t, e)
+            // One in an iteration or a case of what was given its content
+            // outside of it is planned as that is.
+            && let Some((w, maps)) = (self.clones)
+                .origin_at(t, e, |u, x| {
+                    u != t && self.rd.module_attr(&self.ar, u, x).is_some()
+                })
+                .or_else(|| self.clones.origin(t, e))
         {
             use crate::components::containers::spreadsheet::placement::is_grid;
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
@@ -1252,7 +1290,7 @@ impl<'a> Planning<'a> {
         // A tag made from what such a container holds, which isn't made, is
         // made from nothing (#4900).
         if let Some(p) = self.rd.own_row(t, e).extend
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && let Some((rt, re)) = self.rd.read_target(&self.ar, t, p)
             && self.within_made_blank(rt, re)
         {
             let node = self.ar.refs[p.index()].node;
@@ -1268,7 +1306,7 @@ impl<'a> Planning<'a> {
             && crate::components::PropType::Is(planned_as)
                 .value_kind()
                 .is_some()
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && let Some((rt, re)) = self.rd.read_target(&self.ar, t, p)
             && self.tables[rt.index()].is_box(re)
             && self.writes_nothing_of_its_own(t, e)
         {
@@ -1367,13 +1405,13 @@ impl<'a> Planning<'a> {
         #[allow(clippy::iter_over_hash_type, reason = "one element maps to the copy")]
         let from = (map.elems.iter()).find_map(|(&x, &y)| (y == e).then_some((map.from, x)))?;
         // An extend of the list it is a copy of gives it what it writes.
-        let mut at = self.rd.static_target(&self.ar, t, row.extend?)?;
+        let mut at = self.rd.read_target(&self.ar, t, row.extend?)?;
         while at != from {
             if !self.writes_nothing_of_its_own(at.0, at.1) {
                 return None;
             }
             let p = self.rd.own_row(at.0, at.1).extend?;
-            at = self.rd.static_target(&self.ar, at.0, p)?;
+            at = self.rd.read_target(&self.ar, at.0, p)?;
         }
         let (w, mut maps) = match self.clones.origin(from.0, from.1) {
             Some((w, maps)) => (w, maps.into_iter().cloned().collect()),
@@ -1454,12 +1492,12 @@ impl<'a> Planning<'a> {
             if self.ar.refs[p.index()].prop.is_some() {
                 return None;
             }
-            let (kt, declared) = self.rd.static_target(&self.ar, wt, p)?;
+            let (kt, declared) = self.rd.read_target(&self.ar, wt, p)?;
             if self.rd.own_row(kt, declared).planned_as != ty {
                 return None;
             }
             let q = remap.reference(&mut self.ar, p);
-            let clone = self.rd.static_target(&self.ar, t, q)?;
+            let clone = self.rd.read_target(&self.ar, t, q)?;
             if clone != (kt, declared)
                 && let Some((_, attr)) = self.rd.module_attr(&self.ar, clone.0, clone.1)
             {
@@ -1543,7 +1581,7 @@ impl<'a> Planning<'a> {
             if self.ar.refs[p.index()].prop.is_some() {
                 return None;
             }
-            let (nt, ne) = self.rd.static_target(&self.ar, pt, p)?;
+            let (nt, ne) = self.rd.read_target(&self.ar, pt, p)?;
             if self.rd.referent_row(nt, ne).component_type != ty || (nt, ne) == (pt, pe) {
                 return None;
             }
@@ -2012,8 +2050,10 @@ impl<'a> Planning<'a> {
 
     /// How a math's text is read decides what it holds, so an extend can't
     /// say it, whatever its value: an error at each such attribute
-    /// (REFERENCES-1.9). One of a text is the first to read it as math, and
-    /// an input reads what is entered so.
+    /// (REFERENCES-1.9), and what decides how a math input's entry is read,
+    /// which an extend of it, the same input, reads too
+    /// (mathInput.reading-settings, #6018). One of a text is the first to
+    /// read it as math.
     fn refuse_reading_attributes(&self, t: TemplateId, e: ElemId) -> Result<()> {
         let d = self.rd.dast;
         let row = self.rd.own_row(t, e);
@@ -2021,12 +2061,23 @@ impl<'a> Planning<'a> {
             || row.node.is_none()
             || d.kind(row.node) != crate::dast::NodeKind::Element
             || d.copy_kind(row.node) != Some(CopyKind::Extend)
-            || ComponentType::from_tag(d.str(row.node)).is_none_or(|ty| {
-                ty.is_input() || ty.def().machinery == Some(crate::components::Machinery::Answer)
-            })
         {
             return Ok(());
         }
+        const ENTRY_READS: &[&str] = &["unionFromU", "removeStrings", "list"];
+        let reads: &[&[&str]] = match ComponentType::from_tag(d.str(row.node)) {
+            // A math input, which alone takes strings out of an entry.
+            Some(ty) if (ty.def().attributes.iter()).any(|a| a.name == "removeStrings") => {
+                &[&crate::dast::MATH_READS, ENTRY_READS]
+            }
+            Some(ty)
+                if !ty.is_input()
+                    && ty.def().machinery != Some(crate::components::Machinery::Answer) =>
+            {
+                &[&crate::dast::MATH_READS]
+            }
+            _ => return Ok(()),
+        };
         let (Some(p), Some(m)) = (
             row.extend,
             (d.attr_peek(row.node, "extend")).and_then(|a| self.rd.single_macro(a)),
@@ -2041,7 +2092,7 @@ impl<'a> Planning<'a> {
         let mut errors: Vec<Error> = (d.attrs(row.node))
             .map(|a| d.attr_name(a))
             .filter(|n| {
-                (crate::dast::MATH_READS.iter()).any(|read| crate::dast::same_attr(read, n))
+                (reads.iter().copied().flatten()).any(|read| crate::dast::same_attr(read, n))
             })
             .map(|n| Error::AtAttr {
                 attr: n.to_string(),
@@ -2430,6 +2481,15 @@ impl<'a> Planning<'a> {
             }
             return Ok(());
         }
+        // A part it leaves out as it is in a wrapper: refused, unless it
+        // shows all the rest.
+        let node = self.rd.own_row(t, e).node;
+        let left_out = (node != NodeId::NONE)
+            .then(|| self.rd.dast.left_out(node))
+            .flatten();
+        if let Some((error, true)) = &left_out {
+            self.ar.error_at(node, error);
+        }
         match self.elem_shape(t, e)? {
             // A clone a module's attribute gives the content of: a copy of
             // its original with that content (ADR 0117).
@@ -2573,6 +2633,7 @@ impl<'a> Planning<'a> {
             {
                 Err(error)
             }
+            ElemShape::ByType(_) if let Some((error, false)) = left_out => Err(error),
             ElemShape::ByType(extend) => match Self::planner(component_type) {
                 Planner::Props => {
                     self.plan_attrs(t, e, extend)?;
@@ -2888,7 +2949,7 @@ impl<'a> Planning<'a> {
         };
         let (rt, x) = self
             .rd
-            .static_target(&self.ar, t, q)
+            .read_target(&self.ar, t, q)
             .ok_or(Error::BadCollect)?;
         let row = self.rd.own_row(rt, x);
         let (of, scope) = match row.node {
@@ -3253,7 +3314,10 @@ impl<'a> Planning<'a> {
                 let p = self.rd.plan_link(&mut self.ar, t, name_scope, decl, m)?;
                 // Past an end the DoenetML fixes, it names nothing to act on
                 // or wait for: an error at it (DIAGNOSTICS-2.7, #4696).
-                self.error_past_fixed_end(t, p);
+                let past = self.error_past_fixed_end(t, p);
+                if !past && self.error_at_no_object(decl, p) {
+                    continue;
+                }
                 if decl.kind == crate::components::AttrKind::After(crate::components::Event::Act) {
                     self.check_waits_on_an_act(t, node, decl.name, p);
                 }
@@ -3267,6 +3331,45 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// An error at `p` where `decl` (`triggerWhenObjectsClicked`) waits for a
+    /// click on an object and `p` names a value an object has (`$P.x`),
+    /// which is no object to click (#5995). Whether it is one.
+    fn error_at_no_object(&mut self, decl: &crate::components::AttrDecl, p: RefId) -> bool {
+        use crate::components::{AttrKind, Event};
+        let plan = &self.ar.refs[p.index()];
+        let value = (plan.prop.as_ref())
+            .and_then(|prop| prop.of.prop_type(&prop.of.sel_name(prop.sel)))
+            .and_then(crate::components::PropType::value_kind)
+            .is_some_and(|kind| {
+                use ValueKind::{Boolean, Math, Number, Text};
+                matches!(kind, Boolean | Math | Number | Text)
+            });
+        if !matches!(decl.kind, AttrKind::After(Event::Click | Event::Focus))
+            || !value
+            || !plan.entries.is_empty()
+            || plan.names_nothing()
+        {
+            return false;
+        }
+        let (at, attr) = (plan.node, decl.name);
+        let written = format!("${}", self.rd.dast.macro_written(at));
+        crate::compile::diagnostics::error_at_attr_with(
+            &mut self.ar,
+            at,
+            attr,
+            "cells-bad-attribute-value",
+            &format!(
+                "`{attr}` can't be `{written}`, which is a value and no object in a graph or a page."
+            ),
+            vec![
+                ("attribute", attr.to_string()),
+                ("value", written.clone()),
+                ("wanted", "other".to_string()),
+            ],
+        );
+        true
+    }
+
     /// An error at attribute `attr` of `node` (`triggerWith`) where `p`
     /// names a value that is no action or input, so nothing it does is
     /// an act to wait on (DIAGNOSTICS-2.8, #5234).
@@ -3274,7 +3377,7 @@ impl<'a> Planning<'a> {
         if self.ar.refs[p.index()].names_nothing() || self.ar.refs[p.index()].prop.is_some() {
             return;
         }
-        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+        let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
             return;
         };
         let ty = self.rd.referent_row(rt, re).component_type;
@@ -3315,7 +3418,7 @@ impl<'a> Planning<'a> {
         if self.ar.refs[p.index()].names_nothing() {
             return;
         }
-        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+        let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
             return;
         };
         let row = self.rd.referent_row(rt, re);
@@ -3596,7 +3699,7 @@ impl<'a> Planning<'a> {
         {
             return false;
         }
-        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+        let Some((rt, re)) = self.rd.read_target(&self.ar, t, p) else {
             return false;
         };
         let only_text = |children: &[Child]| {
@@ -3621,7 +3724,7 @@ impl<'a> Planning<'a> {
     /// its own; a conditional's, the reference as its one child, which
     /// shows the case's.
     fn plan_content_of(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
-        let group = self.rd.static_target(&self.ar, t, p).and_then(|(rt, re)| {
+        let group = self.rd.read_target(&self.ar, t, p).and_then(|(rt, re)| {
             let row = self.rd.referent_row(rt, re);
             matches!(row.body, Body::Plain).then_some(row)
         });

@@ -424,7 +424,7 @@ impl<'c> Stamp<'c> {
     /// (`Expander::dynamic_index`).
     fn dynamic_index(&mut self, ip: &IndexPlan, t: TemplateId) -> (Option<GraphNode>, Label) {
         if let [IndexTerm::Cell(cell, false)] = ip.terms[..] {
-            return self.resolve_one(cell, t);
+            return self.index_cell(cell, t);
         }
         // The sum so far, and the label its reader reads it with: a cell's
         // walk's for the first cell, none for a node of `t`.
@@ -433,7 +433,7 @@ impl<'c> Stamp<'c> {
         for term in &ip.terms {
             match term {
                 IndexTerm::Cell(cell, neg) => {
-                    let (node, label) = self.resolve_one(*cell, t);
+                    let (node, label) = self.index_cell(*cell, t);
                     let node = self.or_missing(node);
                     // A cell subtracted first is subtracted from 0.
                     let first = match (index.take(), neg) {
@@ -465,6 +465,22 @@ impl<'c> Stamp<'c> {
             (index, label) = (s, Label::new());
         }
         (Some(index), label)
+    }
+
+    /// The cell reference `p` in an index names: one of several values (a
+    /// point a conditional shows) is an error at it, which a build that read
+    /// it would fail on.
+    fn index_cell(&mut self, p: RefId, t: TemplateId) -> (Option<GraphNode>, Label) {
+        let (nodes, label) = self.resolve_ref(p, t, None);
+        let mark = self.c.plans.refs[p.index()].node;
+        if nodes.len() > 1 && mark != NodeId::NONE {
+            let shown = self.c.ref_display(p);
+            let error = Box::new(Error::Unsupported(format!(
+                "`${shown}` names several values where an index, one number, is read"
+            )));
+            self.fail(Error::AtNode { mark, error });
+        }
+        (nodes.first().copied().flatten(), label)
     }
 
     /// The value of a literal index read from template `t`: its literals
@@ -694,16 +710,6 @@ impl<'c> Stamp<'c> {
         self.index_stand_ins
             .push((w, index, index_label, label.clone()));
         At::Comp(Comp::Made(w))
-    }
-
-    /// The one node plan `p` names from template `t`, None for the missing
-    /// value, and the label of a read of it.
-    pub(super) fn resolve_one(&mut self, p: RefId, t: TemplateId) -> (Option<GraphNode>, Label) {
-        let (nodes, label) = self.resolve_ref(p, t, Some(1));
-        match nodes[..] {
-            [one] => (one, label),
-            _ => (None, label),
-        }
     }
 
     /// The nodes plan `p` names from template `t`, None for a missing one,
@@ -1381,10 +1387,17 @@ impl<'c> Stamp<'c> {
             {
                 let ty = self.component_type(c);
                 let read = inputs.clone();
-                for (k, v, other) in
+                for (k, setting, other) in
                     crate::components::derived::filled_by_container(op, ty, &around)
                 {
-                    let mut fill = self.constant(v);
+                    let mut fill = self.constant(around.fixed[setting]);
+                    for x in around.live(setting) {
+                        let ty = self.component_type(x);
+                        if let Some(op) = crate::components::derived::setting_echo(ty, setting) {
+                            let held = self.echo_node(At::Comp(x), t, op, 0);
+                            fill = self.op(t, OpSpec::NanTo, vec![held, fill]);
+                        }
+                    }
                     if let Some(other) = other {
                         let [zero, one] = [0.0, 1.0].map(|v| self.constant(v));
                         let given = self.op(t, OpSpec::Mul, vec![read[other], zero]);
@@ -1549,7 +1562,7 @@ impl<'c> Stamp<'c> {
     }
 
     /// The display settings the containers around `c` write.
-    fn settings_around(&self, c: Comp) -> Option<crate::document::Settings> {
+    fn settings_around(&self, c: Comp) -> Option<crate::document::Around<Comp>> {
         let mut at = match c {
             Comp::Elem(t, e) => self.enclosing(t, e),
             Comp::Made(m) => match self.made_owner(m) {
@@ -1560,7 +1573,8 @@ impl<'c> Stamp<'c> {
         let around = std::iter::from_fn(|| {
             let (t, e) = at?;
             at = self.enclosing(t, e);
-            Some(self.c.plans.templates[t.index()].row(e).node)
+            let node = self.c.plans.templates[t.index()].row(e).node;
+            Some((Comp::Elem(t, e), node))
         });
         self.c.plans.container_settings.of(around)
     }
@@ -1648,10 +1662,9 @@ impl<'c> Stamp<'c> {
         }) else {
             return self.echo_default(op);
         };
-        let row = self.c.plans.templates[t.index()].row(e);
-        let (node, extend) = (row.node, row.extend);
-        if let Some(&port) = self.c.plans.echoes.get(&(node, op)) {
-            return self.slot(c, port.index());
+        let extend = self.c.plans.templates[t.index()].row(e).extend;
+        if let Some(port) = self.c.plans.echo_port(t, e, op) {
+            return self.slot(c, port);
         }
         match extend {
             Some(p) if depth < 64 => {
@@ -1665,35 +1678,10 @@ impl<'c> Stamp<'c> {
                 {
                     return self.echo_default(op);
                 }
-                // A clone in a copied container holds its original's
-                // ports, its echo too, read by its own references (#4419).
-                if row.cloned
-                    && row.copy.unlinked()
-                    && let At::Comp(Comp::Elem(rt, re)) = referent
-                    && let Some(port) = self.clone_echo_port(t, e, (rt, re), op)
-                {
-                    return self.slot(c, port);
-                }
                 self.echo_node(referent, t, op, depth + 1)
             }
             _ => self.echo_default(op),
         }
-    }
-
-    /// The port of echo row `op` that clone `e` of template `t` holds as
-    /// its original `(rt, re)` does, planned alike.
-    fn clone_echo_port(
-        &self,
-        t: TemplateId,
-        e: ElemId,
-        (rt, re): (TemplateId, ElemId),
-        op: u8,
-    ) -> Option<usize> {
-        let plans = &self.c.plans;
-        let original = plans.templates[rt.index()].row(re).node;
-        let port = plans.echoes.get(&(original, op))?.index();
-        let n = |t: TemplateId, e: ElemId| plans.templates[t.index()].plan(e).props.len();
-        (port < n(t, e) && n(t, e) == n(rt, re)).then_some(port)
     }
 
     /// Echo row `op`'s default, a constant.
@@ -2017,7 +2005,8 @@ impl<'c> Stamp<'c> {
             }
         }
         // A group of one collection read as a value is that collection
-        // (`<list><repeat>…</repeat></list>`, #3822).
+        // (`<list><repeat>…</repeat></list>`, #3822), and a list is one; no
+        // other component, a `<p>` holding a list, has a value.
         // Its children listed only when read as a value: a prop read of a
         // component of many (the document's, by each element) stays linear.
         let shown = if prop.is_none() {
@@ -2028,6 +2017,8 @@ impl<'c> Stamp<'c> {
         let c = match shown[..] {
             [one]
                 if prop.is_none()
+                    && (self.component_type(c).stands_for_its_one()
+                        || self.component_type(c).plays(Role::ItemList))
                     && self.component_type(c).value_sel().is_none()
                     && self.component_type(one).default_prop().is_none()
                     && self.component_type(one).value_sel().is_some() =>

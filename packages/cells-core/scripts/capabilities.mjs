@@ -163,7 +163,7 @@ export default [
             "sym/extrema.rs",
             "sym/interpolate.rs",
             "sym/brent.rs",
-            "sym/tape.rs",
+            "sym/formula.rs",
             "document/functions.rs",
         ],
     },

@@ -44,6 +44,7 @@ mod own_branch;
 mod parse_errors;
 mod point_lists;
 mod shown_points;
+mod wrapped_items;
 
 pub use crate::limits::MAX_DAST_DEPTH;
 pub use attrs::{AttrValue, LiteralAttrs};
@@ -1991,14 +1992,25 @@ impl Dast {
     /// input as that attribute does (INTERACTION-1.1, #4937). One element
     /// with a value (a `<math>`, a `<number>`)
     /// is written in a `<setup>` before the input, which is bound to it by
-    /// its name, or by one no author can write. The version hash stays the
-    /// document's.
-    pub(crate) fn write_matrix_input_children(&mut self) {
+    /// its name, or by one no author can write. So is the function whose
+    /// formula is written as an evaluation's `function` (`function="2x"`,
+    /// evaluate.value, #6018). The version hash stays the document's.
+    pub(crate) fn write_into_setups(&mut self) {
+        let formulas = self.function_formulas();
         let found = self.matrix_input_children();
-        if found.is_empty() {
+        if found.is_empty() && formulas.is_empty() {
             return;
         }
         self.keep_hash();
+        for (place, a) in formulas {
+            let held = self.attr_children(a).to_vec();
+            let mut b = DastWriter::resume(std::mem::take(self));
+            let function = b.intern("function");
+            let function = b.element(function, Vec::new(), &held);
+            *self = b.dast;
+            let reference = self.write_before_in_setup(place, function);
+            self.hold_in_attr(a, reference);
+        }
         let bind = self.intern_late("bindValueTo");
         for (n, m) in found {
             let reference = match self.kind(m) {
@@ -2015,6 +2027,38 @@ impl Dast {
                 .collect();
             self.write_children(n, kept);
         }
+    }
+
+    /// The `function` of each `<evaluate>` and `<functionIterates>` that is
+    /// written as a formula, no reference alone, with what its `<setup>` goes
+    /// before: the element, or the one around it that is written among
+    /// content ([`Self::setup_place`]).
+    fn function_formulas(&self) -> Vec<(NodeId, AttrId)> {
+        (self.elements())
+            .filter(|&n| matches!(self.str(n), "evaluate" | "functionIterates"))
+            .filter_map(|n| {
+                let a = self.attr_peek(n, "function")?;
+                let mut held = (self.attr_children(a).iter()).filter(|&&k| !self.is_layout(k));
+                let first = *held.next()?;
+                if self.kind(first) == NodeKind::Macro && held.next().is_none()
+                    || self.is_bare_true(first)
+                {
+                    return None;
+                }
+                let mut place = n;
+                while self.setup_place(place).is_none() {
+                    place = (self.elements()).find(|&p| self.children(p).contains(&place))?;
+                }
+                Some((place, a))
+            })
+            .collect()
+    }
+
+    /// Writes `child` as what attribute `a` holds, in place of its own.
+    fn hold_in_attr(&mut self, a: AttrId, child: NodeId) {
+        self.attr_c_start[a.index()] = self.children.len() as u32;
+        self.attr_c_count[a.index()] = 1;
+        self.children.push(child);
     }
 
     /// Whether element `m` has one value a matrix input can be bound to (a
@@ -2692,18 +2736,21 @@ impl DastWriter {
         id
     }
 
-    /// Writes `names` after the names of macro `n`'s path, which has no
-    /// index.
-    pub(crate) fn lengthen_path(&mut self, n: NodeId, names: &[StrId]) {
+    /// Writes `name` after the names of macro `n`'s path, each of which
+    /// keeps its indices.
+    pub(crate) fn lengthen_path(&mut self, n: NodeId, name: StrId) {
         let d = &mut self.dast;
         let (s, c) = (d.a_start[n.index()] as usize, d.a_count[n.index()] as usize);
-        let path: Vec<_> = (d.path[s..s + c].iter().chain(names))
-            .map(|&name| (name, Vec::new()))
-            .collect();
-        let longer = self.macro_(path);
-        let d = &mut self.dast;
-        d.a_start[n.index()] = d.a_start[longer.index()];
-        d.a_count[n.index()] = d.a_count[longer.index()];
+        d.a_start[n.index()] = d.path.len() as u32;
+        d.a_count[n.index()] = c as u32 + 1;
+        for k in s..s + c {
+            d.path.push(d.path[k]);
+            d.path_i_start.push(d.path_i_start[k]);
+            d.path_i_count.push(d.path_i_count[k]);
+        }
+        d.path.push(name);
+        d.path_i_start.push(d.idx_c_start.len() as u32);
+        d.path_i_count.push(0);
     }
 
     /// A writer that goes on writing `dast`: its nodes and strings after

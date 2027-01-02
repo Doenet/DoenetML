@@ -6,7 +6,6 @@
 //! the core composes (`rendered_text`) rounds by them.
 
 use super::*;
-use crate::compile::ir::{ElemId, TemplateId};
 use crate::components::values::over_value::is_over_value;
 use crate::components::{Machinery, Role};
 use crate::sym::Display;
@@ -22,30 +21,90 @@ pub(crate) const SETTINGS: [&str; 6] = [
     "displayBlanks",
 ];
 
-/// What is written of [`DISPLAY_SETTINGS`], in their order, NaN for one not
-/// written.
+/// What is written of [`DISPLAY_SETTINGS`], in their order: the value the
+/// DoenetML fixes, NaN for none; and whether another value gives it, which
+/// the container's echo holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Settings(pub(crate) [f64; SETTINGS.len()]);
+pub(crate) struct Settings(
+    pub(crate) [f64; SETTINGS.len()],
+    pub(crate) [bool; SETTINGS.len()],
+);
 
 impl Settings {
-    pub(crate) const NONE: Settings = Settings([f64::NAN; SETTINGS.len()]);
+    pub(crate) const NONE: Settings = Settings([f64::NAN; SETTINGS.len()], [false; SETTINGS.len()]);
 
-    pub(crate) fn is_none(&self) -> bool {
-        self.0.iter().all(|v| v.is_nan())
+    pub(crate) fn writes(&self, k: usize) -> bool {
+        !self.0[k].is_nan() || self.1[k]
     }
 
-    /// These, filled in by those written farther out: digits and decimals
-    /// as one, each other by itself.
+    pub(crate) fn is_none(&self) -> bool {
+        !(0..SETTINGS.len()).any(|k| self.writes(k))
+    }
+
+    /// These, filled in by those of the container it is a copy of: digits
+    /// and decimals as one, each other by itself.
     pub(crate) fn or(mut self, outer: &Settings) -> Settings {
-        if self.0[0].is_nan() && self.0[1].is_nan() {
-            self.0[..2].copy_from_slice(&outer.0[..2]);
-        }
-        for (v, o) in self.0.iter_mut().zip(outer.0).skip(2) {
-            if v.is_nan() {
-                *v = o;
+        let digits = self.writes(0) || self.writes(1);
+        for k in 0..SETTINGS.len() {
+            if !(self.writes(k) || k < 2 && digits) {
+                (self.0[k], self.1[k]) = (outer.0[k], outer.1[k]);
             }
         }
         self
+    }
+}
+
+/// What the containers around a component say of its display settings.
+#[derive(Debug, Clone)]
+pub(crate) struct Around<X> {
+    /// What the nearest that fixes each says, NaN for none.
+    pub(crate) fixed: [f64; SETTINGS.len()],
+    /// Those nearer whose echo holds one, by its place, nearest first: each
+    /// says it while it is no blank (VALUES-1.7).
+    pub(crate) live: Vec<(usize, X)>,
+}
+
+impl<X> Around<X> {
+    /// What the containers that write `said`, nearest first, say; None where
+    /// they write none.
+    pub(crate) fn of(said: impl IntoIterator<Item = (X, Settings)>) -> Option<Self>
+    where
+        X: Copy,
+    {
+        let mut around = Around {
+            fixed: [f64::NAN; SETTINGS.len()],
+            live: Vec::new(),
+        };
+        let mut open = [true; SETTINGS.len()];
+        let mut any = false;
+        for (x, s) in said {
+            any |= !s.is_none();
+            for (k, open) in open.iter_mut().enumerate().filter(|(_, open)| **open) {
+                if s.1[k] {
+                    around.live.push((k, x));
+                } else if s.writes(k) || k < 2 && s.writes(1 - k) {
+                    // Digits and decimals are one: the other says both.
+                    around.fixed[k] = s.0[k];
+                    *open = false;
+                }
+            }
+        }
+        any.then_some(around)
+    }
+
+    /// The containers whose echo may hold setting `k`, farthest first.
+    pub(crate) fn live(&self, k: usize) -> impl Iterator<Item = X> + '_
+    where
+        X: Copy,
+    {
+        (self.live.iter().rev())
+            .filter(move |(at, _)| *at == k)
+            .map(|&(_, x)| x)
+    }
+
+    /// Whether a container says setting `k`.
+    pub(crate) fn says(&self, k: usize) -> bool {
+        !self.fixed[k].is_nan() || self.live.iter().any(|(at, _)| *at == k)
     }
 }
 
@@ -56,23 +115,19 @@ impl Settings {
 pub(crate) struct ContainerSettings {
     /// What each says.
     pub(crate) said: HashMap<NodeId, Settings>,
-    /// The containers that read one from a number the DoenetML writes
-    /// (`displayDigits="$k"`), by node and attribute, and that number: it
-    /// is refused where something changes the number.
-    pub(crate) read: Vec<(NodeId, String, (TemplateId, ElemId))>,
 }
 
 impl ContainerSettings {
-    /// What the containers with nodes `around`, nearest first, say; none
-    /// where they write none.
-    pub(crate) fn of(&self, around: impl IntoIterator<Item = NodeId>) -> Option<Settings> {
+    /// What the containers `around`, nearest first, each with its node, say;
+    /// none where they write none.
+    pub(crate) fn of<X: Copy>(
+        &self,
+        around: impl IntoIterator<Item = (X, NodeId)>,
+    ) -> Option<Around<X>> {
         if self.said.is_empty() {
             return None;
         }
-        let said = (around.into_iter())
-            .filter_map(|n| self.said.get(&n))
-            .fold(Settings::NONE, |s, outer| s.or(outer));
-        (!said.is_none()).then_some(said)
+        Around::of((around.into_iter()).filter_map(|(x, n)| Some((x, *self.said.get(&n)?))))
     }
 }
 
@@ -98,18 +153,22 @@ impl Document {
         // place of the usual default only (INHERITANCE-1.8).
         let parents = std::iter::successors(self.parent(c), |&k| self.parent(k));
         let around = (self.loaded.container_settings)
-            .of(parents.map(|k| self.components.dast_node[k.index()]))
-            .unwrap_or(Settings::NONE);
-        if !around.0[0].is_nan() || !around.0[1].is_nan() {
-            d.digits = if around.0[0].is_nan() {
-                0.0
-            } else {
-                around.0[0]
-            };
-            d.decimals = if around.0[1].is_nan() {
+            .of(parents.map(|k| (k, self.components.dast_node[k.index()])))
+            .map_or([f64::NAN; SETTINGS.len()], |around| {
+                let mut said = around.fixed;
+                for &(k, x) in around.live.iter().rev() {
+                    let held = std::iter::successors(Some(x), |&x| self.referent(x))
+                        .find_map(|x| self.own_setting(x, SETTINGS[k], 1.0, &mut reads));
+                    said[k] = held.unwrap_or(said[k]);
+                }
+                said
+            });
+        if !around[0].is_nan() || !around[1].is_nan() {
+            d.digits = if around[0].is_nan() { 0.0 } else { around[0] };
+            d.decimals = if around[1].is_nan() {
                 f64::NEG_INFINITY
             } else {
-                around.0[1]
+                around[1]
             };
         }
         // Of an input a function holds as its content, the settings the
@@ -180,7 +239,7 @@ impl Document {
                     self.own_setting(at, name, if_true, reads)
                         .filter(|&v| !(takes && self.is_type_default(at, name, v)))
                 })
-                .or_else(|| Some(around.0[k]).filter(|v| !v.is_nan()))
+                .or_else(|| Some(around[k]).filter(|v| !v.is_nan()))
         };
         if let Some(v) = through(2, d.small_as_zero, &mut reads) {
             d.small_as_zero = v;

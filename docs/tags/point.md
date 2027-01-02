@@ -1007,13 +1007,6 @@ steps:
     - { do: drag, name: P, to: [0.1, 0.2], expect: { renders: { P: { coords: [0.1, 0.2] } } } }
     - { do: drag, name: P, to: [0, 2], expect: { renders: { P: { coords: [0, 2] } } } }
     - { do: drag, name: P, to: [-4, 0.9], expect: { renders: { P: { coords: [-2.9, 0.9] } } } }
-expectedFailures:
-    cells:
-        ref: "#6002"
-        reason: "the point is moved to the edge of the middle"
-        fails:
-            - 'after the load: renders P: coords'
-            - 'after step 1 (drag): renders P: coords'
 ```
 
 ```yaml case

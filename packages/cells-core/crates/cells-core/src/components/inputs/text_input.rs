@@ -253,11 +253,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     if let Some(written) = written {
         let text_of = crate::components::values::text::text_of;
+        let n = wiring.n_ports();
         let Some(joined) = ctx.content_joined(&written, &mut wiring, text_of)? else {
             return Err(Error::Unsupported(
                 "<textInput> with content that shows in no text".into(),
             ));
         };
+        wiring.hold_texts_after(n);
         wiring.replace(at.value, joined);
     }
     // Following its prefill (ADR 0012, amended): the prefill until a value
@@ -273,9 +275,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // math, a list).
     if let Some(p) = follows_reference {
         follows = Some(match ctx.entry_kind(&ListEntry::Ref(p)) {
-            Some(ValueKind::Text) | None if !ctx.reads_as_list(p) => Source::reference(p),
-            _ => crate::components::values::text::text_of(ctx, &mut wiring, p),
+            Some(ValueKind::Text) if !ctx.reads_as_list(p) => Source::reference(p),
+            _ => match crate::components::values::text::text_of(ctx, &mut wiring, p) {
+                // A value whose kind nothing here tells, an answer's
+                // response: as it shows, a text whatever it is.
+                Source::Flow(Flow::Alias(Arg::Ref(q, post))) if q == p => {
+                    let value = wiring.hidden(Source::Flow(Flow::Alias(Arg::Ref(q, post))));
+                    crate::components::values::join(vec![value], false)
+                }
+                shown => shown,
+            },
         });
+        // The empty text while a conditional shows nothing (VALUES-1.7).
+        if ctx.shows_nothing_at_times(p) {
+            follows = follows.map(|s| ctx.or_with_no_case(p, s.into(), None, &mut wiring).source);
+        }
     }
     if let Some(written) = follows_joined {
         follows = ctx.content_joined(
@@ -529,7 +543,12 @@ fn size_of_reference(
     // So is one that is a size but can't be used there, a share of more
     // than all the space or of nothing fixed, which `size` reports written.
     if let Some(fixed) = ctx.attr_fixed_text(name) {
-        let fixed = fixed.trim();
+        // Arithmetic is the number it computes; a `%` is a unit.
+        let computed = (!fixed.contains('%'))
+            .then(|| crate::compile::constant_math(fixed.trim()))
+            .flatten()
+            .map(|v| v.to_string());
+        let fixed = computed.as_deref().unwrap_or(fixed.trim());
         let warning = match read_size(fixed) {
             None => Some((
                 "cells-bad-size",
@@ -573,10 +592,10 @@ fn size_followed(
     written: &ValueChildren,
     expanded: bool,
 ) -> Result<Source> {
-    let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
+    let text = crate::components::values::text::size_written(ctx, wiring, written)?;
     let text = wiring.hidden_wire(text);
     let default = ctx.intern(default_size(name, expanded));
-    let default = wiring.hidden(Source::constant(default.to_value()));
+    let default = wiring.hidden(Source::constant_text(default));
     Ok(Source::computed(
         OpSpec::Sym(crate::program::SymKind::SizeText {
             // a share of the width an expanded input fills

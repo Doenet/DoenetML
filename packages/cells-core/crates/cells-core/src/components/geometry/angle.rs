@@ -453,6 +453,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     });
     // The arc's radius: as given, kept as written as a measure is.
     let (radius, radius_expr) = match &attrs.radius {
+        // 1 while a conditional shows nothing (VALUES-1.7).
+        Some(nodes)
+            if let source @ Source::Flow(Flow::Alias(Arg::Ref(p, _))) = ctx.scalar_of(nodes)?
+                && ctx.shows_nothing_at_times(p) =>
+        {
+            let radius = ctx.or_default(Some(source), Arg::Const(1.0));
+            (radius.map_or_else(Wire::absent, Wire::from), Wire::absent())
+        }
         Some(nodes) => {
             let (n, e) = measure(ctx, nodes, GivenId::Attr(attr::radius, 0), false)?;
             let expr = e.map_or_else(Wire::absent, |(id, kind, _)| {

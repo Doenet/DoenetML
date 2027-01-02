@@ -50,3 +50,22 @@ fn a_change_to_the_tail_or_head_of_an_entry_written_as_text_moves_it_outside_a_g
     again.restore_state(&doc.save_state()).unwrap();
     assert_eq!(common::text(&again, "q"), want);
 }
+
+/// A point made from the head or the tail of an entry is dragged: that its
+/// `fixed` takes no change is of that property alone (#4998).
+#[test]
+fn a_point_made_from_the_head_of_an_entry_moves_it() {
+    let src = r#"<list name="l" type="vector">(1,2) <vector name="v" tail="(1,1)" head="(4,5)"/></list>
+    <point name="A" extend="$l[2].head"/><point name="B" extend="$l[1].tail"/>
+    <p name="p">$l[1].tail $l[1].head $v.tail $v.head</p>"#;
+    let mut doc = load(src).unwrap();
+    for (name, to) in [("A", 6.0), ("B", 3.0)] {
+        let c = doc.resolve_path(name).unwrap();
+        let moved = ["x", "y"].map(|p| cells_core::Request {
+            cell: doc.prop_cells(c, p).unwrap()[0],
+            value: to,
+        });
+        assert!(doc.request(&moved).dropped.is_empty(), "{name}");
+    }
+    assert_eq!(common::text(&doc, "p"), "(3, 3) (4, 5) (1, 1) (6, 6)");
+}
