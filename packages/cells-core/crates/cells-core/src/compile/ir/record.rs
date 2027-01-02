@@ -3527,7 +3527,13 @@ impl SourceReader<'_> {
         n: NodeId,
     ) -> Result<Vec<RefId>> {
         match self.plan_ref(ar, t, scope, n) {
-            Ok(p) => Ok(vec![self.sequence_of_an_iteration(ar, t, p)]),
+            Ok(p) => {
+                // One through a group or an iteration that holds nothing else
+                // (LISTS-2.4).
+                let one = self.through_groups_of_one(ar, t, p).ok();
+                let picks = one.and_then(|q| self.picks_written(ar, t, q));
+                Ok(picks.unwrap_or_else(|| vec![self.sequence_of_an_iteration(ar, t, p)]))
+            }
             // Not one whose options hold text beside their component, which
             // no item would show.
             Err(error) => match self.plan_whole_select(ar, t, scope, n) {

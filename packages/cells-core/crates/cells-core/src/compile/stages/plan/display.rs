@@ -2208,6 +2208,10 @@ impl Planning<'_> {
                 }
                 return self.spelled_setting(t, q, name);
             }
+            // One in an option (`$o.f`) is named here for no value of it.
+            if plan.prop.is_none() {
+                self.ar.evaluated_refs.insert(p);
+            }
         }
         self.ref_setting(t, scope, m, name, false, false)
     }

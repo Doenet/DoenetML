@@ -499,7 +499,7 @@ impl Dast {
         let mut named: Vec<(&str, Option<StrId>)> = Vec::new();
         for n in self.elements() {
             let tag = self.str(n);
-            if !matches!(tag, "sort" | "shuffle" | "group") {
+            if !matches!(tag, "sort" | "shuffle" | "collect" | "group") {
                 continue;
             }
             let Some(name) = self.written_name(n) else {

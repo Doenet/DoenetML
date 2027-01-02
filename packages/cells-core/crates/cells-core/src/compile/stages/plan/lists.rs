@@ -3998,12 +3998,13 @@ impl<'a> Planning<'a> {
     /// The digits a credit shows by, where reference `p` of template `t`
     /// names one: its component's `displayDigitsForCreditAchieved`.
     pub(super) fn credit_digits(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
-        let mut owner = self.ar.refs[p.index()].clone();
-        let rp = owner.prop.take()?;
+        let rp = self.ar.refs[p.index()].prop?;
         rp.of.credit_digits(rp.sel)?;
-        let owner = self.ar.push_ref(owner);
-        let name = "displayDigitsForCreditAchieved";
-        (self.rd.plan_with_prop(&mut self.ar, t, owner, name)).ok()
+        // No plan of the answer whole, which one in an option can't give
+        // (`$o.a.creditAchieved`).
+        (self.rd)
+            .plan_with_prop(&mut self.ar, t, p, "displayDigitsForCreditAchieved")
+            .ok()
     }
 
     /// The list a repeat goes over (`for="$l"`), read from template `t`,
