@@ -123,8 +123,11 @@ impl SlotCells {
         }
         // The style overrides written as a reference
         // (`Stamp::view_reads_style_overrides`).
-        for c in CompIdx::below(x.components.dast_node.len()) {
-            stack.extend(x.slots().overrides(c).map(|(_, s)| self.cell_of(s)));
+        let plans = x.compiled.plans;
+        if !plans.style_overrides.is_empty() || !plans.clone_overrides.is_empty() {
+            for c in CompIdx::below(x.components.dast_node.len()) {
+                stack.extend(x.slots().overrides(c).map(|(_, s)| self.cell_of(s)));
+            }
         }
         // What decides which components a collect gathers, read once it is
         // built (`Built::structure_settled`).
