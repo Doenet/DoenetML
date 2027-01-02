@@ -491,15 +491,20 @@ impl<'s, 'a> Types<'s, 'a> {
     /// pass has no other way to refuse a document (ADR 0105 §4).
     fn fail(&self, t: TemplateId, e: ElemId, check: LegacyCheck) -> Failure {
         let error = check.into_error();
-        let node = if e == ElemId::NONE {
-            NodeId::NONE
-        } else {
-            self.row(t, e).node
-        };
-        Failure {
-            error,
-            node: (node != NodeId::NONE).then_some(node),
+        // One made for what is written around it (a response of an answer)
+        // fails there: a failure at no element is the whole document's.
+        let mut at = e;
+        while at != ElemId::NONE {
+            let row = self.row(t, at);
+            if row.node != NodeId::NONE {
+                return Failure {
+                    error,
+                    node: Some(row.node),
+                };
+            }
+            at = row.name_scope;
         }
+        Failure { error, node: None }
     }
 
     /// What `src`, port `pi` of element `e` of template `t`, holds; with
@@ -1509,6 +1514,7 @@ impl<'s, 'a> Types<'s, 'a> {
                 PropSel::Parts { .. } => {
                     Some(ty.parts_used(sel, Some(&self.seal.view(ct).plan(ce).props)))
                 }
+                PropSel::TableList => Some(2 * ty.table_point_positions().len()),
                 _ => sel_len(sel, width, shape, n_points),
             };
             let Some(len) = sel_len(sel, shape.width(), shape, n_points) else {
@@ -1622,7 +1628,11 @@ impl<'s, 'a> Types<'s, 'a> {
                         }
                     }
                 }
-                PropSel::TableList => {}
+                PropSel::TableList => {
+                    for (k, &i) in ty.table_point_positions().iter().flatten().enumerate() {
+                        cells.types[k] = cells.types[k].join(self.port(ct, ce, i as usize));
+                    }
+                }
             }
         }
         Ok(cells)
@@ -2514,7 +2524,12 @@ impl Cells {
 /// (a named sequence's, its own: ADR 0091); one cell none.
 fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> {
     match sel {
-        PropSel::At(PropAt::Position(_) | PropAt::Coord(..)) | PropSel::TableList => None,
+        PropSel::At(PropAt::Position(_) | PropAt::Coord(..)) => None,
+        // A table's points whole (a segment's `endpoints`).
+        PropSel::TableList => Some(LeafShape::List {
+            width: 2,
+            bracket: Bracketed::None,
+        }),
         PropSel::At(PropAt::Item(_)) => {
             (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
         }
@@ -2562,7 +2577,7 @@ fn sel_len(sel: PropSel, width: usize, shape: ListShape, n_points: Option<usize>
         PropSel::At(PropAt::Sequence(s)) => shape.sequence_width(s) * n_points?,
         PropSel::Parts { len, .. } => len as usize,
         PropSel::Derived { .. } => 1,
-        // Not slots: the build refuses it by name.
+        // Its type's table says (`ref_cells`).
         PropSel::TableList => 0,
     })
 }

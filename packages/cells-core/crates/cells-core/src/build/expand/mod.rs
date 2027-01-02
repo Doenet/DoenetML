@@ -1168,7 +1168,7 @@ impl<'c> Builder<'c> {
     }
 
     /// The slots of prop `sel` of `comp` (resolved on its type), or None
-    /// when they are not slots (a table list as a whole). A point of the
+    /// when they are not slots (a derived prop). A point of the
     /// list past the element's length is the missing value, as an index
     /// past a repeat's count is.
     /// The plan of point or vector `comp` that counts its coordinates: its
@@ -1209,8 +1209,18 @@ impl<'c> Builder<'c> {
                         .collect(),
                 );
             }
+            // A table's points whole (a segment's `endpoints`), each one's
+            // coordinates in turn.
+            PropSel::TableList => {
+                let ty = self.components.component_type[comp.index()];
+                return Some(
+                    (ty.table_point_positions().iter().flatten())
+                        .map(|&i| self.slot(comp, i as usize))
+                        .collect(),
+                );
+            }
             // Made where the reference is resolved (ADR 0127).
-            PropSel::TableList | PropSel::Derived { .. } => return None,
+            PropSel::Derived { .. } => return None,
             PropSel::At(at) => at,
         };
         let n = self.slots().n_public(comp);

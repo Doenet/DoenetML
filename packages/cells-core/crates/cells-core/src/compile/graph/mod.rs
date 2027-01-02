@@ -3331,8 +3331,8 @@ impl<'c> Stamp<'c> {
     }
 
     /// The slots of prop `sel` of component `c`, None for one that is
-    /// missing (a point past the list's end); None as a whole for a table
-    /// list, which names no slots.
+    /// missing (a point past the list's end); None as a whole for a derived
+    /// prop, which names no slots.
     pub(super) fn sel_slots(&self, c: Comp, sel: PropSel) -> Option<Vec<Option<GraphNode>>> {
         let at = match sel {
             PropSel::Parts { .. } => {
@@ -3346,8 +3346,18 @@ impl<'c> Stamp<'c> {
                         .collect(),
                 );
             }
+            // A table's points whole (a segment's `endpoints`), each one's
+            // coordinates in turn.
+            PropSel::TableList => {
+                return Some(
+                    (self.component_type(c).table_point_positions().iter())
+                        .flatten()
+                        .map(|&i| Some(self.slot(c, i as usize)))
+                        .collect(),
+                );
+            }
             // Made where the reference is resolved (ADR 0127).
-            PropSel::TableList | PropSel::Derived { .. } => return None,
+            PropSel::Derived { .. } => return None,
             PropSel::At(at) => at,
         };
         let n = self.n_public(c);
