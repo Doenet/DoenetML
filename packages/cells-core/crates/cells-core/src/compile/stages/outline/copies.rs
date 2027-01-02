@@ -125,9 +125,11 @@ impl Outlining<'_> {
             if !self.work.clones.rebuilt.contains_key(&(t, e)) {
                 self.work.clones.of.insert((t, e), ((t, to), copy));
             }
-            let map = self.work.clones.maps.entry((t, copy)).or_default();
-            (map.from, map.to) = (t, t);
-            map.elems.insert(to, e);
+            if copy != e {
+                let map = self.work.clones.maps.entry((t, copy)).or_default();
+                (map.from, map.to) = (t, t);
+                map.elems.insert(to, e);
+            }
             record_read(&mut self.work.reads, t, e, ep);
             // What it holds in iterations or cases, outlined again there.
             match (own, theirs) {
@@ -153,6 +155,24 @@ impl Outlining<'_> {
         let (ft, from, root) = match clones.of.get(&(t, e)) {
             Some(&((ft, from), root)) => (ft, from, root),
             // A repeat or a choice made again.
+            // An extend of one of these, or its name alone, which has its
+            // referent's again.
+            None if !clones.rebuilt.contains_key(&(t, e)) => {
+                let el = &self.outlined(t).elems[e.index()];
+                let bare = el.node != NodeId::NONE && self.dast.kind(el.node) == NodeKind::Macro;
+                let again = (bare || el.copy == CopyKind::Extend)
+                    && matches!(el.body, Body::Repeat { .. } | Body::Choice(_));
+                let (rt, to) =
+                    self.rd()
+                        .static_target(&self.ar, t, el.extend.filter(|_| again)?)?;
+                // What a function iterates is iterated again in the copy.
+                let to_iterates = self.outlined(rt).elems[to.index()]
+                    .component_type
+                    .def()
+                    .machinery
+                    == Some(Machinery::FunctionIterates);
+                return (rt == t && !to_iterates).then_some((to, e));
+            }
             None => {
                 let &root = clones.rebuilt.get(&(t, e))?;
                 let map = clones.maps.get(&(t, root))?;

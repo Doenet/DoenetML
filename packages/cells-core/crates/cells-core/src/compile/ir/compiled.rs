@@ -543,7 +543,17 @@ impl Plans {
         ) else {
             return Vec::new();
         };
-        let row = from.row(se);
+        // What a clone's original writes is the clone's (COPIES-1.1).
+        let mut row = from.row(se);
+        for _ in 0..32 {
+            let of = (row.extend)
+                .filter(|_| row.cloned && row.node == crate::dast::NodeId::NONE)
+                .map(|p| &self.refs[p.index()]);
+            let Some(&[Step::Elem(x)]) = of.filter(|p| p.hops == 0).map(|p| &p.steps[..]) else {
+                break;
+            };
+            row = from.row(x);
+        }
         (0..crate::components::DISABLED)
             .filter_map(|k| {
                 let own = row.component_type.hold_prop(k)?;

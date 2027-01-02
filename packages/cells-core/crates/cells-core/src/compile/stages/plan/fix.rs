@@ -937,7 +937,13 @@ impl<'a> Planning<'a> {
         }
         let row = self.rd.referent_row(rt, re);
         if row.node == NodeId::NONE {
-            return Ok(None);
+            // What a clone's original writes is the clone's, where it is a
+            // value and not one read where the original stands.
+            let Some(q) = row.extend.filter(|_| row.cloned && depth < 16) else {
+                return Ok(None);
+            };
+            let written = self.written_flag_at(rt, q, name, depth + 1)?;
+            return Ok(written.filter(|f| !matches!(f, Some(Source::Flow(_)))));
         }
         if let Some(q) = row.extend {
             // An extend that writes none takes what its source writes

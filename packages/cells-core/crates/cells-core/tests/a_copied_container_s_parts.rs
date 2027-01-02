@@ -311,3 +311,66 @@ fn a_setting_read_from_a_value_is_each_one_s_own() {
     let drags = drawn_in(&d, "text", &["/draggable"]);
     assert_eq!(drags, [[false], [true]]);
 }
+
+/// A repeat or a choice made by `extend` of another copied with it is one
+/// with the copy's own (COPIES-1.4), as a group so made is: what was typed
+/// in either was in one alone.
+#[test]
+fn an_extend_in_it_is_one_with_what_was_copied_with_it() {
+    for (made, at) in [
+        (
+            r#"<repeat for="1 2" name="a"><mathInput name="m"/></repeat><repeat name="b" extend="$a"/>"#,
+            "[1]",
+        ),
+        (
+            r#"<select name="a"><option><mathInput name="m"/></option></select><select name="b" extend="$a"/>"#,
+            "",
+        ),
+        (
+            r#"<conditionalContent name="a"><case condition="true"><mathInput name="m"/></case></conditionalContent>
+            <conditionalContent name="b" extend="$a"/>"#,
+            "",
+        ),
+    ] {
+        for copy in ["copy", "copyWithState"] {
+            let src = format!(
+                r#"<group name="g">{made}<p name="p">$a{at}.m,$b{at}.m</p><p name="q">$a</p></group><group name="c" {copy}="$g"/>"#
+            );
+            let mut d = load(&src).unwrap();
+            type_into(&mut d, &format!("c.b{at}.m"), "x");
+            let now = ["g.p", "c.p"].map(|p| d.rendered_text(d.resolve_path(p).unwrap()));
+            assert_eq!(now, ["＿,＿", "x,x"], "{src}");
+            // So is one shown by its name alone.
+            let shown = d.rendered_text(d.resolve_path("c.q").unwrap());
+            assert!(shown.starts_with('x'), "{shown}: {src}");
+        }
+    }
+}
+
+/// A flag set by its reader in the copy is set as in the original: on the
+/// copy of a math alone, and on what a collect gathers but where that writes
+/// its own (INHERITANCE-1.5, 1.7).
+#[test]
+fn a_flag_set_in_it_reaches_what_it_does_in_the_original() {
+    for (body, want) in [
+        (
+            r#"<math name="m">1</math><math name="r" copy="$m"/><booleanInput name="b" bindValueTo="$r.fixed"/>
+            <p name="p">$m.fixed,$r.fixed</p>"#,
+            "false,true",
+        ),
+        (
+            r#"<booleanInput name="b"/><graph name="s"><point/><point fixed="false"/></graph>
+            <graph><collect name="c" componentType="point" from="$s" fixed="$b"/></graph>
+            <p name="p">$c[1].fixed,$c[2].fixed</p>"#,
+            "true,false",
+        ),
+    ] {
+        let src = format!(r#"<group name="g">{body}</group><group name="k" copy="$g"/>"#);
+        let mut d = load(&src).unwrap();
+        for half in ["g", "k"] {
+            common::set(&mut d, &format!("{half}.b"), "value", 1.0);
+            let p = d.resolve_path(&format!("{half}.p")).unwrap();
+            assert_eq!(d.rendered_text(p), want, "{half} of {src}");
+        }
+    }
+}
