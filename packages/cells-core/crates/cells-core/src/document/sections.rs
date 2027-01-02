@@ -300,6 +300,13 @@ impl Document {
         // first here, stands in its place, after the `kept` before it.
         // So is a choice answer's, which reads the place chosen where the
         // `response` beside a `<parsons>` reads its text.
+        // One of no input stands for none: its constant `NaN` is the same
+        // cell as that of a `<number>` of `0/0`.
+        let own_input = own.map(|(live, _)| live).filter(|&live| {
+            let read: Vec<CellIdx> = self.reads_through(live).collect();
+            CompIdx::below(self.components.len())
+                .any(|c| read.iter().any(|&cell| self.is_own_response_cell(c, cell)))
+        });
         let mut before = None;
         let mut kept = 0;
         let mut own_choice = None;
@@ -309,7 +316,7 @@ impl Document {
             .filter_map(|(k, (response, submitted))| {
                 let read: Vec<CellIdx> = self.reads_through(response).collect();
                 let is_own = own == Some((response, submitted));
-                if !is_own && own.is_some_and(|(live, _)| read.contains(&live)) {
+                if !is_own && own_input.is_some_and(|live| read.contains(&live)) {
                     before.get_or_insert(kept);
                     return None;
                 }
