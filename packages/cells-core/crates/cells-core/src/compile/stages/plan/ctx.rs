@@ -142,7 +142,7 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
     }
 
     /// Where a reference gives the element's `expand`
-    /// ([`AttrKind::OnOrRef`]) or its `simplify`
+    /// ([`AttrKind::OnOrRef`](crate::components::AttrKind::OnOrRef)) or its `simplify`
     /// ([`simplifies_after`](crate::components::operators::over_math::simplifies_after)):
     /// the expression planned in `wiring` without them, simplified as the
     /// word named says and expanded while the boolean named is true
