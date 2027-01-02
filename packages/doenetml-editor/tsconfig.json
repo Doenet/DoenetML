@@ -3,7 +3,7 @@
     "compilerOptions": {
         "outDir": "./dist/",
         "rootDir": "./src",
-        "lib": ["ES2021.String", "WebWorker", "DOM"]
+        "lib": ["ES2021.String", "ES2022.Error", "WebWorker", "DOM"]
     },
     "include": ["./src/**/*.ts", "./src/**/*.tsx", "./vite-env.d.ts"],
     "references": []
