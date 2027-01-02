@@ -4,10 +4,12 @@ What a `<givenAnswer>` does: it is a `<solution>` headed "Answer", for the final
 find it. This is a tag spec ([README](README.md)): each statement has an id from what it says, and under it
 the cases that check it, run on the JavaScript core and the cells core.
 
-But for its heading, everything [`solution.md`](solution.md) says of a `<solution>` holds for it: that it opens and closes
-when the reader clicks it, and what the host's `solutionDisplayMode` does. The cases here check
-those things for a given answer. That its content is not sent to the reader until revealed (PLACEMENT-1.5) no case here
-checks: `shows` reads a closed one as showing nothing, whatever a core sends.
+But for its heading, everything [`solution.md`](solution.md) says of a `<solution>` holds for it:
+that it opens and closes when the reader clicks it, and what the host's `solutionDisplayMode` does.
+In a `<pretzel>`'s problem it is read as the `<answer>`, and is deprecated there
+(pretzel.arrangement). The cases here check those things for a given answer. That its content is not
+sent to the reader until revealed (PLACEMENT-1.5) no case here checks: `shows` reads a closed one as
+showing nothing, whatever a core sends.
 
 ### givenAnswer.open: a given answer starts closed, headed "Answer", and opens and closes when the reader clicks it
 
@@ -113,9 +115,3 @@ expectedFailures:
             - 'after step 2 (reload): shows'
             - 'after step 2 (reload): renders g: open is true, expected false'
 ```
-
-## Open items
-
-- **In a pretzel's problem.** A `<pretzel>` takes an `<answer>` in each problem (pretzel.arrangement). Both cores take a
-  `<givenAnswer>` there as one, its content shown from the load with no heading, and give no warning. No statement says so,
-  and no case checks it.

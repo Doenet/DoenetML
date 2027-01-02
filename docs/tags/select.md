@@ -856,6 +856,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a weight may read the number of the section the select is in
+principle: NAMES-1.7
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <section name="s"><p name="p"><select><option selectWeight="$s.ownNumber">a</option></select></p></section>
+expect: { showsOf: [{ name: p, shows: a }] }
+expectedFailures:
+    cells:
+        ref: "#5990"
+        reason: "an error for a circular dependency"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0005 at "$s.ownNumber"'
+```
+
+```yaml case
 principle: CHOICES-1.2
 name: too few options, some written with copy, is an error at the select in every variant, with no info
 variants: [1, 2, 3]
