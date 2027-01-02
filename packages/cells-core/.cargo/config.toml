@@ -3,7 +3,18 @@
 # to 2,506 kB at brotli 11, on 68eda3a27) and slower: built natively, four of
 # the performance gate's cases took 3 to 5% more instructions with it. Room
 # for growth until the size work before 0.8, which can take it out again.
+#
+# That limit leaves out the functions marked `#[inline]`, which LLVM inlines
+# up to a cost of 325; here up to 75. The wasm shrinks by 885 kB, and by 177 kB
+# at brotli 11 (on 8e00e358c). In Chromium a document's first load is 2 to 13%
+# faster and its later loads 3 to 12% slower (two documents, at full speed
+# and at a quarter of it); drags and keystrokes change by up to 10%, either
+# way. The maintainer chose 75 on 2027-01-02, from sizes at 25 to 200.
+#
 # Only wasm32, so the native builds and the gate's measurements stay as they
-# were. RUSTFLAGS in the environment replaces it.
+# were. RUSTFLAGS in the environment replaces both.
 [target.wasm32-unknown-unknown]
-rustflags = ["-C", "llvm-args=-inline-threshold=25"]
+rustflags = [
+    "-C", "llvm-args=-inline-threshold=25",
+    "-C", "llvm-args=-inlinehint-threshold=75",
+]
