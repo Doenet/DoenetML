@@ -1123,15 +1123,26 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let vertices = plane_vertices(r, c);
     let doc = r.doc;
     let seq = |name: &str| doc.prop_cells(c, name).unwrap_or_default();
-    let through = seq("throughPoints");
-    let previous = pairs(r, &seq("previousControlPoints"));
-    let next = pairs(r, &seq("nextControlPoints"));
+    // Those it has now, of as many as it has room for, where a value counts
+    // them: a handle is made for each sent, and the last is the curve's end.
+    let count = (doc.component_type(c).def().list.as_ref())
+        .and_then(|list| prop_cell(doc, c, list.live?))
+        .map(|n| r.cell(n));
+    let first = |mut cells: Vec<CellIdx>, each: usize| {
+        if let Some(n) = count.filter(|n| !n.is_nan()) {
+            cells.truncate(each * n as usize);
+        }
+        cells
+    };
+    let through = first(seq("throughPoints"), 2);
+    let previous = pairs(r, &first(seq("previousControlPoints"), 2));
+    let next = pairs(r, &first(seq("nextControlPoints"), 2));
     let controls: Vec<Value> = previous
         .into_iter()
         .enumerate()
         .map(|(k, p)| json!([p, next.get(k).cloned().unwrap_or(Value::Null)]))
         .collect();
-    let directions: Vec<Value> = seq("vectorControlDirections")
+    let directions: Vec<Value> = first(seq("vectorControlDirections"), 1)
         .into_iter()
         .map(|cell| {
             // By the code the core holds it as (ADR 0091).
@@ -1155,7 +1166,7 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Whether each point's controls are never drawn (`hide` on its
     // `<controlVectors>`), and whether the curve goes on past each end, which
     // draws that end's outer control (#3346).
-    let hidden: Vec<bool> = seq("hiddenControls")
+    let hidden: Vec<bool> = first(seq("hiddenControls"), 1)
         .into_iter()
         .map(|cell| r.cell(cell) == 1.0)
         .collect();

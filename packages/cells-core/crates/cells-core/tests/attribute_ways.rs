@@ -1331,7 +1331,7 @@ const SILENT: &[(&str, &[&str])] = &[
     ("postponeRendering", &["aside", "proof"]),
     ("prefillLatex", &["mathInput"]),
     ("simplify", &["evaluate"]),
-    ("through", &["curve", "ray"]),
+    ("through", &["ray"]),
 ];
 
 /// Whether `known` has the attribute of `r` on its tag.
