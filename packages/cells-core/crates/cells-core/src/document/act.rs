@@ -484,13 +484,15 @@ impl ActionView<'_> {
     }
 
     /// The component its `target` names (a `Component` attribute), when
-    /// that resolved to one.
+    /// that resolved to one; of each case's, the one shown, and
+    /// none in a case that isn't, which the current core has not made.
     ///
     /// A bare reference to a button (`$ca`) is that button (ACTIONS-2.2),
     /// and has the target of the one it shows.
     pub fn target(&self) -> Option<CompIdx> {
         let shown = std::iter::successors(Some(self.comp), |&c| self.doc.referent(c));
-        shown.take(64).find_map(|c| self.doc.components.target(c))
+        let named = (shown.take(64)).find(|&c| self.doc.components.targets(c).next().is_some())?;
+        (self.doc.components.targets(named)).find(|&t| self.doc.shown_to_copy(t))
     }
 
     /// The requests `comp`'s action `name` makes, with no arguments: none

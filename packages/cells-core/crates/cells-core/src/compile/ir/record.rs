@@ -3107,7 +3107,11 @@ impl Reader<'_> {
                     attr: decl.name.into(),
                     text: self.attr_text(a).unwrap_or_default(),
                 })?;
-                let p = self.plan_ref(ar, t, scope, m)?;
+                // An action named in each case is each case's (#3840).
+                let waited_on = std::mem::replace(&mut ar.waited_on, true);
+                let p = self.plan_ref(ar, t, scope, m);
+                ar.waited_on = waited_on;
+                let p = p?;
                 // An entry of a list whose entries are components (`$ml[2]`
                 // of a list of maths) is the component there, as the build
                 // links it (LISTS-2.6, #4695).

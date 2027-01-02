@@ -2112,11 +2112,18 @@ impl<'c> Builder<'c> {
                     continue;
                 };
                 // What waits on a name every case declares waits on each
-                // case's, of which the one shown is what acts (#5909).
-                if matches!(
-                    ty.def().attributes[usize::from(attr)].kind,
-                    crate::components::AttrKind::After(_)
-                ) {
+                // case's, of which the one shown is what acts (#5909). So
+                // does what acts on an action each case declares, which
+                // nothing stands in for (#3840).
+                let of = self.components.component_type[target.index()];
+                let each = match ty.def().attributes[usize::from(attr)].kind {
+                    crate::components::AttrKind::After(_) => true,
+                    crate::components::AttrKind::Component => {
+                        !of.copyable() || of.def().flags.warns_when_dropped
+                    }
+                    _ => false,
+                };
+                if each {
                     let named = self.in_cases(target);
                     (self.components.links).extend(named.into_iter().map(|m| (inst.comp, attr, m)));
                 } else {
@@ -2159,11 +2166,9 @@ impl<'c> Builder<'c> {
             {
                 source = self.components.referent(r);
             }
-            given.extend(
-                source
-                    .and_then(|r| self.components.linked(r, attr).next())
-                    .map(|target| (c, attr, target)),
-            );
+            if let Some(r) = source {
+                given.extend(self.components.linked(r, attr).map(|m| (c, attr, m)));
+            }
         }
         if !given.is_empty() {
             self.components.links.extend(given);

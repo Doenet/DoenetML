@@ -194,16 +194,15 @@ impl ComponentTable {
             .map(|&(_, _, t)| t)
     }
 
-    /// The component `c`'s `target` names: what its type's `Component`
-    /// attribute resolved to (ADR 0040).
-    pub fn target(&self, c: CompIdx) -> Option<CompIdx> {
-        let ty = self.component_type[c.index()];
-        let attr = ty
-            .def()
-            .attributes
-            .iter()
-            .position(|a| a.kind == crate::components::AttrKind::Component)?;
-        self.linked(c, attr as u16).next()
+    /// The components `c`'s `target` names: what its type's `Component`
+    /// attribute resolved to (ADR 0040), one, or each case's of an action
+    /// every case declares (#3840).
+    pub fn targets(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        let attributes = self.component_type[c.index()].def().attributes;
+        let attr =
+            (attributes.iter()).position(|a| a.kind == crate::components::AttrKind::Component);
+        attr.into_iter()
+            .flat_map(move |attr| self.linked(c, attr as u16))
     }
 
     /// The component `c`'s `Link` attribute names, resolved in its scope:

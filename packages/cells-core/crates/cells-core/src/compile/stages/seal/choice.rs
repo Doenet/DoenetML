@@ -1199,7 +1199,7 @@ impl Seal<'_> {
 
     /// Whether each reference that reads interface name `name` of choice
     /// `cid` whole is in an attribute that names what its element waits on
-    /// (`triggerWith="$a"`).
+    /// (`triggerWith="$a"`) or acts on (`target="$a"`, #3840).
     fn only_waited_on(&self, cid: ChoiceId, name: &str) -> bool {
         let d = self.dast;
         (self.ar.refs.iter())
@@ -1217,7 +1217,8 @@ impl Seal<'_> {
                     return false;
                 };
                 ty.def().attributes.iter().any(|decl| {
-                    matches!(decl.kind, crate::components::AttrKind::After(_))
+                    use crate::components::AttrKind;
+                    matches!(decl.kind, AttrKind::After(_) | AttrKind::Component)
                         && (d.attr_peek(at, decl.name))
                             .is_some_and(|a| d.attr_children(a).contains(&mark))
                 })

@@ -208,8 +208,8 @@ pub(in crate::compile) struct Arenas {
     /// Whether the reference is a function an evaluation names, read by its
     /// props through a choice's interface, never through a stand-in.
     pub(in crate::compile) evaluated: bool,
-    /// Whether the reference names what its element waits on
-    /// (`triggerWith="$a"`): an action named in every case is no stand-in
+    /// Whether the reference names what its element waits on or acts on
+    /// (`triggerWith="$a"`, a `<callAction>`'s `target`): an action named in every case is no stand-in
     /// there, but each case's (#3163).
     pub(in crate::compile) waited_on: bool,
     /// The functions an evaluation names, each read by its props alone: the

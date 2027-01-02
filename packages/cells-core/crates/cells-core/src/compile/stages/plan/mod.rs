@@ -3199,7 +3199,7 @@ impl<'a> Planning<'a> {
                 if d.kind(m) != NodeKind::Macro {
                     continue;
                 }
-                self.ar.waited_on = matches!(decl.kind, crate::components::AttrKind::After(_));
+                self.ar.waited_on = true;
                 let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m);
                 self.ar.waited_on = false;
                 let p = p?;
