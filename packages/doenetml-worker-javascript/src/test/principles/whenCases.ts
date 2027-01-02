@@ -40,6 +40,8 @@ export const KNOWN_DIFFERENCES: Partial<
         "texts written side by side are one text, joined as written": "#6031",
         "two empty lists are equal, a list of one equals its entry, and a list is a set in a membership":
             "#6031",
+        "values written with commas on a side of a comparison of maths are an error that says to write a list":
+            "#6031",
     },
 };
 
