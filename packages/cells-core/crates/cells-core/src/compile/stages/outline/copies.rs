@@ -6217,8 +6217,8 @@ impl Outlining<'_> {
                 && owner.is_none_or(|o| {
                     let ty = self.outlined(t).elems[o.index()].component_type;
                     // The document shows its children too (REFERENCES-1.2),
-                    // and a piecewise function takes a group's functions.
-                    ty.container() || ty.plays(Role::Root) || ty.plays(Role::PiecewiseFunction)
+                    // and some take what a group holds.
+                    ty.container() || ty.plays(Role::Root) || ty.takes_from_groups()
                 })
                 || owner.is_some_and(|o| {
                     // A sort or a shuffle of components moves a group of

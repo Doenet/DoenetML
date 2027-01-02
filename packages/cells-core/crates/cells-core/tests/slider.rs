@@ -41,6 +41,28 @@ fn a_slider_bound_to_an_entry_of_a_list_of_maths_shows_and_writes_it() {
     assert_eq!(shows(&doc, "q"), "1, 7, 3");
 }
 
+/// What holds several values, by reference, is those values, each followed
+/// as it changes.
+#[test]
+fn a_slider_takes_each_value_a_reference_gives() {
+    for held in [
+        r#"<group name="g"><number name="n">1</number><number>5</number></group>"#,
+        r#"<list name="g">1 5</list>"#,
+    ] {
+        let source =
+            format!(r#"<setup>{held}</setup><slider name="s" initialValue="4">$g</slider>"#);
+        let doc = load(&source).unwrap();
+        assert_eq!(error_codes(&source), [""; 0], "{held}");
+        assert_eq!(value(&doc, "s"), 5.0, "{held}");
+    }
+    let mut doc = load(
+        r#"<numberInput name="i" prefill="5"/><setup><group name="g"><number>1</number><number>$i</number></group></setup><slider name="s" initialValue="4">$g</slider>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "i", "value", 8.0);
+    assert_eq!(value(&doc, "s"), 1.0);
+}
+
 fn error_codes(src: &str) -> Vec<&'static str> {
     let json = cells_core::testing::test_utils::dast_json(src);
     let dast = cells_core::dast::load(json.as_bytes()).unwrap();
