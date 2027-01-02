@@ -154,16 +154,19 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
             </a>
         );
     }
+    // What leads nowhere, its target not shown now, is its text: a link to
+    // `#` would take the reader to the page's top (ref.link, #5973).
+    if (!url) {
+        return <span id={htmlId}>{children}</span>;
+    }
     return (
         <a
             style={LINK_STYLE}
             id={htmlId}
-            // One whose target isn't there goes to the page's top, as
-            // DoenetViewer's: without an address it is no link to a keyboard.
-            href={url || "#"}
+            href={url}
             // In a new tab, as DoenetViewer's: in this one it would take
             // the reader away from their work.
-            target={url && !url.startsWith("#") ? "_blank" : undefined}
+            target={!url.startsWith("#") ? "_blank" : undefined}
         >
             {children}
         </a>

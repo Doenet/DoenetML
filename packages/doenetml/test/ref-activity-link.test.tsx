@@ -72,8 +72,8 @@ describe("a ref to another activity", () => {
         expect(html).toContain('href="https://example.org/view/abc"');
     });
 
-    it("goes to the page's top where its target isn't there, as DoenetViewer's", () => {
-        expect(render({ url: null, activityId: "" })).toContain('href="#"');
+    it("is its text, no link, where it leads nowhere (ref.link, #5973)", () => {
+        expect(render({ url: null, activityId: "" })).not.toContain("<a");
     });
 
     it("opens another page in a new tab, and a fragment in this one", () => {
