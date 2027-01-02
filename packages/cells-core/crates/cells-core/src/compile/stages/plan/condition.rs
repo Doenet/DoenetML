@@ -2463,6 +2463,11 @@ pub(super) struct RefKind {
     list: bool,
 }
 
+/// Whether element `x` of template `t` is a list of booleans.
+fn is_of_booleans(rd: super::Rows<'_>, t: TemplateId, x: ElemId) -> bool {
+    rd.own_row(t, x).component_type.list_entry() == Some(crate::components::EntryKind::Boolean)
+}
+
 /// One side of a comparison: the tokens it spans, and its source when it
 /// lowers to numeric operators (a constant is not state).
 #[derive(Clone)]
@@ -2632,8 +2637,8 @@ impl<'t> CondParser<'t> {
     }
 
     /// Whether boolean `a`, by reference or written, is an entry of `b`, a
-    /// list of booleans whose entries are known at load (`$b elementof $bl`):
-    /// one of them is it (LISTS-2.8). None for anything else.
+    /// list of booleans (`$b elementof $bl`): one of them is it (LISTS-2.8).
+    /// None for anything else.
     fn among_booleans(
         &self,
         cp: &mut Planning,
@@ -2652,13 +2657,40 @@ impl<'t> CondParser<'t> {
         let [Token::Cell(list)] = self.toks[b.span.clone()] else {
             return None;
         };
-        let (rt, x) = cp.rd.static_target(&cp.ar, self.t, list)?;
-        if cp.rd.own_row(rt, x).component_type.list_entry()
-            != Some(crate::components::EntryKind::Boolean)
-        {
+        let plan = &cp.ar.refs[list.index()];
+        let of_booleans = match plan.steps.last() {
+            // One by its name in each case.
+            Some(Step::Iface(cid, path)) if plan.prop.is_none() => {
+                (cp.rd.choice(*cid).branches.iter()).all(|&b| {
+                    (cp.rd.iface_member(b, path)).is_some_and(|x| is_of_booleans(cp.rd, b, x))
+                })
+            }
+            _ => (cp.rd.static_target(&cp.ar, self.t, list))
+                .is_some_and(|(rt, x)| is_of_booleans(cp.rd, rt, x)),
+        };
+        if !of_booleans {
             return None;
         }
-        let n = cp.static_entries(self.t, list).filter(|&n| n < 32)?;
+        let Some(n) = cp.static_entries(self.t, list).filter(|&n| n < 32) else {
+            // As many as it has now: the set of its entries, each 1 or 0 as
+            // `a` is.
+            let one = match self.lone(&a.span) {
+                Lone::Literal(l) => render_tokens(&[Token::Num(f64::from(u8::from(l)))]),
+                _ => render_tokens(&self.toks[a.span.clone()]),
+            };
+            let one = cp.sym_operand(wiring, one, Post::None);
+            let all = render_tokens(&self.toks[b.span.clone()]);
+            let all = cp.sym_operand(wiring, all, Post::None);
+            let relation = SymKind::SetRelation {
+                rel: crate::sym::SetRel::ElementOf,
+                lists: 2,
+                opts: crate::sym::CompareOpts {
+                    partial: false,
+                    ..self.compare.opts()
+                },
+            };
+            return Some(wiring.hidden(Source::computed(OpSpec::Sym(relation), vec![one, all])));
+        };
         let one = wiring.hidden(one);
         let mut any = wiring.hidden(Source::constant(0.0));
         for k in 1..=n {
