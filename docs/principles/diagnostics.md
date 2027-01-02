@@ -7654,12 +7654,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected warning doenet-w0180 at "$s[2]"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0180 at "$s[3]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0180 at "$s[3]"'
-    cells:
-        ref: "#4674"
-        reason: "no info at an index after the select"
-        fails:
-            - 'no info at "$s[2]"'
-            - 'no info at "$s[3]"'
 ```
 
 ```yaml case

@@ -1019,6 +1019,7 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             },
         ));
     }
+    let mut blanks: HashSet<NodeId> = HashSet::default();
     let through_names = plans.refs.iter().filter_map(|r| {
         r.steps.iter().find_map(|s| match s {
             Step::Iface(cid, path) if !path.is_empty() => Some((r.node, *cid)),
@@ -1099,6 +1100,35 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             Some(at),
             format!(
                 "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, it is a blank."
+            ),
+        ));
+        blanks.insert(at);
+    }
+    // An index into the one list a select picks, which an option names so.
+    for m in NodeId::below(dast.len()) {
+        if dast.kind(m) != NodeKind::Macro || !dast.macro_has_index(m) || told.contains(&m) {
+            continue;
+        }
+        let &[name] = dast.macro_path(m) else {
+            continue;
+        };
+        let Some(&[of]) = named.get(dast.strings.get(name)).map(Vec::as_slice) else {
+            continue;
+        };
+        let picks_it = dast.str(of) == "select"
+            && dast.attr_peek(of, "numToSelect").is_none()
+            && (dast.children(of).iter().flat_map(|&o| dast.children(o)))
+                .any(|k| blanks.contains(k));
+        if !picks_it || attr_of(m).is_some() {
+            continue;
+        }
+        told.insert(m);
+        list.push(Diagnostic::info(
+            "doenet-i0055",
+            Some(m),
+            format!(
+                "`${}` is an item of what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, it is a blank.",
+                dast.macro_written(m)
             ),
         ));
     }
