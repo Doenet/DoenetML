@@ -150,6 +150,12 @@ impl Document {
             for &(cell, source) in &copy.seeds {
                 if !is_made || reseed(self, cell) {
                     writes.push((cell, self.cells[source.index()]));
+                    // How its number is written too (`pi`), or not any more.
+                    let exact = &mut self.built.sym.exact;
+                    match exact.get(&source).copied() {
+                        Some(h) => exact.insert(cell, h),
+                        None => exact.remove(&cell),
+                    };
                 }
             }
             if !is_made {

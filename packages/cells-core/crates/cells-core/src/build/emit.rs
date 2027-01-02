@@ -571,6 +571,26 @@ impl Emit<'_> {
         // The exact numbers coordinates are written as (ADR 0141), of those
         // no reader has changed.
         let mut exact = crate::fx::FxMap::default();
+        // A cell a copy with state starts from one so written has its text
+        // too, while it holds that number.
+        let seeded: crate::fx::FxMap<CellIdx, CellIdx> = (self.x.seeds.iter())
+            .filter(|_| !self.x.exact_texts.is_empty())
+            .map(|&(s, from)| (slot_to_cell[s.index()], slot_to_cell[from.index()]))
+            .collect();
+        let mut starts: crate::fx::FxMap<CellIdx, Vec<CellIdx>> = Default::default();
+        for &(s, _) in &self.x.seeds {
+            let cell = slot_to_cell[s.index()];
+            let mut from = cell;
+            for _ in 0..32 {
+                match seeded.get(&from) {
+                    Some(&further) => from = further,
+                    None => break,
+                }
+            }
+            if from != cell {
+                starts.entry(from).or_default().push(cell);
+            }
+        }
         for &(slot, text) in &self.x.exact_texts {
             let cell = slot_to_cell[slot.index()];
             let BuiltSource::Given(v) = self.x.sources[slot.index()] else {
@@ -579,7 +599,13 @@ impl Emit<'_> {
             let changed = (cell.index().checked_sub(n_const))
                 .and_then(|k| essential_slots.get(k))
                 .is_some_and(|at| touched.contains(at));
-            if Some(cell) == dead_cell || changed || cells[cell.index()].to_bits() != v.to_bits() {
+            let holds = |c: CellIdx| cells[c.index()].to_bits() == v.to_bits();
+            let own = Some(cell) != dead_cell && !changed && holds(cell);
+            let at: Vec<_> = (starts.remove(&cell).into_iter().flatten())
+                .filter(|&c| holds(c))
+                .chain(own.then_some(cell))
+                .collect();
+            if at.is_empty() {
                 continue;
             }
             let dast = &self.x.compiled.dast.strings;
@@ -588,7 +614,7 @@ impl Emit<'_> {
                 Some(k) => &self.x.compiled.plans.extra_strings[k],
             };
             if let Some(h) = self.x.engine.exact_of_text(text) {
-                exact.insert(cell, crate::program::Exact::new(h));
+                exact.extend(at.into_iter().map(|c| (c, crate::program::Exact::new(h))));
             }
         }
         let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())

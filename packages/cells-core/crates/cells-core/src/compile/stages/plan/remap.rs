@@ -813,6 +813,11 @@ impl Planning<'_> {
         if let Some(&Source::Flow(Flow::MathValue(id))) = plan.props.get(value) {
             let math = !self.ar.arena.is_numeric(id)
                 || crate::compile::stages::seal::types::written_math(&self.ar, self.rd.dast, id);
+            // Before the settings a value gives (`expand="$e"`) are applied,
+            // which the one started from it applies as they are for it.
+            let before = (plan.props.iter())
+                .position(|s| matches!(s, Source::Flow(Flow::MathHandle(h, _)) if *h == id));
+            let expr = before.unwrap_or(expr);
             return match self.ar.arena.no_cells(id) {
                 true => vec![if math { expr } else { value }],
                 false => Vec::new(),

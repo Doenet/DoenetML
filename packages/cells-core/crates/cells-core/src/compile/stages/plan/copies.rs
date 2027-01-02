@@ -3844,6 +3844,12 @@ impl<'a> Planning<'a> {
             && self.echo_referent_type(t, e, referent) == Some(ty)
         {
             for k in self.text_ports(ty, &self.tables[t.index()].plans[e.index()]) {
+                // Its settings may be its own, so its ports past the table
+                // need not be the source's: the value the source has.
+                let k = match ty.prop_index("expr") {
+                    Some(expr) if k >= ty.prop_defs().len() => expr,
+                    _ => k,
+                };
                 let from = Arg::Ref(p, Sel::Port(k as u16));
                 self.tables[t.index()].plans[e.index()].props[k] =
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(from)));
