@@ -174,7 +174,9 @@ type](docs/guide/component.md#add-a-component-type)). A planner reads the
 source and what outlining and parsing made, but never another element's
 plan (ADR 0029). So elements can be planned in any order. What one
 element shares with another, such as an extend's essential state, is
-linked once all of them are planned.
+linked once all of them are planned. The methods of `PlanCtx` with one
+caller stay in `ctx.rs`: each reads the planning state, which a planner may
+not see by design.
 
 **Link** (`stages/link/`) runs once every element is planned. An element
 that reads an element that was replaced by an error box is replaced by an
