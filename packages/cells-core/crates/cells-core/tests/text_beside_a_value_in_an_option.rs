@@ -69,3 +69,18 @@ fn an_award_compares_with_all_of_it() {
         }
     }
 }
+
+/// One named in a case of another is read whole too, which alone was not.
+#[test]
+fn one_in_a_case_of_another_is_read_whole() {
+    for e in ["2$d<number>3</number>", "2$d*3"] {
+        for d in both("x+<math>y</math>") {
+            let doc = load(&format!(
+                r#"{d}<setup><conditionalContent name="e" condition="true">{e}</conditionalContent></setup><p name="p"><math>$e</math></p>"#
+            ))
+            .unwrap();
+            assert_eq!(doc.diagnostics(), [], "{d} {e}");
+            assert_eq!(text(&doc, "p"), "2 (x + y) * 3", "{d} {e}");
+        }
+    }
+}

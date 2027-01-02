@@ -62,6 +62,30 @@ impl Dast {
                 }
             }
         }
+        // One named in an option or a case of another is read as that is.
+        loop {
+            let mut inner = Vec::new();
+            for (_, bodies, read) in &found {
+                let Some(read) = *read else { continue };
+                for &m in bodies.iter().flat_map(|&b| self.children(b)) {
+                    if let &[name] = self.macro_path(m) {
+                        inner.push((self.strings.get(name).trim(), read));
+                    }
+                }
+            }
+            let mut changed = false;
+            for (name, (as_, n)) in inner {
+                for (_, _, read) in found.iter_mut().filter(|f| f.0 == name) {
+                    if read.is_none_or(|(first, _)| as_ < first) {
+                        *read = Some((as_, n));
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
         (found.into_iter())
             .filter_map(|(_, bodies, read)| {
                 let (as_, reader) = read?;
