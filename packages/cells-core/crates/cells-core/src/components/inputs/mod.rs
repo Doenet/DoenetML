@@ -720,13 +720,16 @@ pub mod choice {
 
     /// `disableIfWrong`, which its answer's submit calls with
     /// `disableWrongChoices`: disables it while it is chosen for less than
-    /// full credit (#3760).
+    /// full credit (#3760). One of an input that selects several never is, as
+    /// in the current core: its `credit` says whether it belongs among those
+    /// chosen, not what a submission of it earned.
     fn disable_if_wrong(
         view: &crate::document::ActionView<'_>,
         _args: &[f64],
     ) -> Vec<crate::tick::Request> {
         let at = Props::AT;
-        if view.value(at.selected) == 1.0 && view.value(at.credit) < 1.0 {
+        let several = view.is_state(at.submittedRank);
+        if !several && view.value(at.selected) == 1.0 && view.value(at.credit) < 1.0 {
             // Its `disabled` its own state, or what it is true with too.
             let prop = if view.is_state(at.disabled) {
                 at.disabled

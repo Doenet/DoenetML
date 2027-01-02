@@ -660,13 +660,21 @@ fn shape(e: &Expr) -> String {
 }
 
 /// Whether two constants agree by value, to the allowed error in numbers
-/// or to a relative `1e-12`; false where either is past what a float holds
-/// (they agree on nothing then), and None where either has no value.
+/// or to a relative `1e-12`, and None where either has no value. Of one that
+/// is infinite, or past what a float holds, no difference can be taken: the
+/// two agree only where they are equal exactly (`infinity = infinity`).
 fn constants_within(x: &Expr, y: &Expr, eq: &EqOptions) -> Option<bool> {
     let a = super::engine::evaluate_to_constant(x)?;
     let b = super::engine::evaluate_to_constant(y)?;
     let size = |re: f64, im: f64| crate::fmath::hypot(re, im);
     let larger = size(a.re, a.im).max(size(b.re, b.im));
+    if !larger.is_finite() {
+        let exactly = EqOptions {
+            allowed_error_in_numbers: 0.0,
+            ..eq.clone()
+        };
+        return Some(me::equals(x, y, &exactly));
+    }
     let absolute = eq.allowed_error_is_absolute && eq.allowed_error_in_numbers > 0.0;
     let scale = if absolute { 1.0 } else { larger };
     let error = match eq.allowed_error_in_numbers {
@@ -675,7 +683,7 @@ fn constants_within(x: &Expr, y: &Expr, eq: &EqOptions) -> Option<bool> {
     };
     // The difference has the roundoff of the two it is of.
     let allowed = error * scale + f64::EPSILON * larger;
-    Some(larger.is_finite() && size(a.re - b.re, a.im - b.im) <= allowed)
+    Some(size(a.re - b.re, a.im - b.im) <= allowed)
 }
 
 /// Whether `x` and `y` are equal but for roundoff (`boolean.allowed-error`):

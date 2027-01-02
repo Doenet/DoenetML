@@ -1050,9 +1050,12 @@ spec! {
         expect { "a.credit" = 0 }
     }
 
-    case "refused: a text in a math answer's award" {
-        doenet r#"<answer name="a"><mathInput/><award><text>x</text></award></answer>"#;
-        diagnostics["cells-unsupported"]
+    case "a text in a math answer's award is an error at it, and earns nothing (ANSWERS-1.3)" {
+        doenet r#"<answer name="a"><mathInput name="mi"/><award><text>x</text></award></answer>"#;
+        diagnostics["doenet-w0205"]
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.numSubmissions" = 1 }
     }
 
     case "an award extending one with a when is an error at it" {
