@@ -1510,6 +1510,90 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("moves a whole shape in the free direction when a hold keeps one coordinate, whatever the pointer does in the other (#6025)", () => {
+        // Each is dragged 3 to the right, by a pointer that also went up
+        // by `dy`, or strayed by a rounding error converting pixels.
+        const P = `<number name="f" fixed>1</number><point name="P">(2,4)</point>`;
+        const shapes: [
+            string,
+            string,
+            (at: number[][]) => object,
+            number[][],
+        ][] = [
+            [
+                `<lineSegment name="s" endpoints="$P ($P.x,$f)"/>`,
+                "moveLineSegment",
+                ([a, b]) => ({ point1coords: a, point2coords: b }),
+                [
+                    [2, 4],
+                    [2, 1],
+                ],
+            ],
+            [
+                `<line name="s" through="$P ($P.x,$f)"/>`,
+                "moveLine",
+                ([a, b]) => ({ point1coords: a, point2coords: b }),
+                [
+                    [2, 4],
+                    [2, 1],
+                ],
+            ],
+            [
+                `<polygon name="s" vertices="$P ($P.x,$f) (6,$f)"/>`,
+                "movePolygon",
+                (at) => ({ pointCoords: { ...at } }),
+                [
+                    [2, 4],
+                    [2, 1],
+                    [6, 1],
+                ],
+            ],
+            [
+                `<polyline name="s" vertices="$P ($P.x,$f) (6,$f)"/>`,
+                "movePolyline",
+                (at) => ({ pointCoords: { ...at } }),
+                [
+                    [2, 4],
+                    [2, 1],
+                    [6, 1],
+                ],
+            ],
+        ];
+        const drag = (doc: any, actionName: string, args: object) =>
+            doc._rendererAction({
+                componentIdx: idOf(doc, "s"),
+                actionName,
+                args,
+            });
+        for (const [shape, action, args, at] of shapes) {
+            for (const dy of [0, 1.5, -2e-16, 4e-16]) {
+                const doc = core.createDocument();
+                doc.load({ source: `${P}<graph>$P${shape}</graph>` });
+                drag(doc, action, args(at.map(([x, y]) => [x + 3, y + dy])));
+                expect(
+                    doc.readProperties(idOf(doc, "P"), ["coords"]),
+                    `${shape} ${dy}`,
+                ).toEqual({ coords: [5, 4] });
+                doc.dispose();
+            }
+            // A whole point held still keeps the shape where it is.
+            const doc = core.createDocument();
+            doc.load({
+                source: `${P}<graph>$P${shape.replace("($P.x,$f)", "($f,$f)")}</graph>`,
+            });
+            drag(
+                doc,
+                action,
+                args(at.map(([x, y], i) => [i === 1 ? 4 : x + 3, y])),
+            );
+            expect(
+                doc.readProperties(idOf(doc, "P"), ["coords"]),
+                `${shape} held`,
+            ).toEqual({ coords: [2, 4] });
+            doc.dispose();
+        }
+    });
+
     it("reads a choice input's selection as the places selected, not its empty slots", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
