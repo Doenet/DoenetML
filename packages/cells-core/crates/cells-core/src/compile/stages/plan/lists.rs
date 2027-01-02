@@ -2930,7 +2930,15 @@ impl<'a> Planning<'a> {
     /// What the one reference in the group reference `p` names reads, where
     /// that is one value, or the one component of the iteration it names, as read from `t` by the group's own name.
     fn value_in_groups(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
-        let q = (self.rd.through_groups_of_a_ref(&mut self.ar, t, p).ok()).filter(|&q| q != p);
+        let held = self.rd.through_groups_of_one(&mut self.ar, t, p).ok()?;
+        // Of a group written with one component, only a select's pick: any
+        // other is the group's item (`GroupItem::One`).
+        let pick = (held != p).then(|| self.rd.pick_of(&mut self.ar, t, held));
+        let q = match pick.flatten() {
+            Some(pick) => pick,
+            None => self.rd.through_groups_of_a_ref(&mut self.ar, t, p).ok()?,
+        };
+        let q = Some(q).filter(|&q| q != p);
         // (A plan not taken stays: truncating here would clear what
         // planning has walked.)
         let q = q.filter(|&q| {

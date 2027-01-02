@@ -1334,6 +1334,17 @@ impl<'s, 'a> Types<'s, 'a> {
             mixed: false,
         };
         let cands: Vec<(TemplateId, ElemId)> = match at {
+            // A conditional read as a value is each component its cases
+            // show, as the template graph has it (CHOICES-1.8).
+            Walk::Elems(cands) if plan.prop.is_none() && plan.entries.is_empty() => cands
+                .into_iter()
+                .flat_map(
+                    |(ct, ce)| match self.row(ct, ce).component_type.default_sel() {
+                        None => self.seal.shown_members(ct, ce),
+                        Some(_) => vec![(ct, ce)],
+                    },
+                )
+                .collect(),
             Walk::Elems(cands) => cands,
             Walk::Scope(templates) => {
                 let singles = self.single_components(&templates);
@@ -1671,23 +1682,26 @@ impl<'s, 'a> Types<'s, 'a> {
             let children = self.seal.view(bt).children.clone();
             out.extend(self.single_component_of(bt, &children));
         }
-        // A group of one beside a component of its type stands for the one
-        // it holds (CHOICES-1.5, #3668), as the template graph has it.
+        // A group of one stands for the one it holds (CHOICES-1.5, #3668),
+        // beside a component of its type or where every option holds such
+        // a group (#5513), as the template graph has it.
         let one_type = |s: &Self, out: &[(TemplateId, ElemId)]| {
             let mut types = out.iter().map(|&(t, e)| s.row(t, e).component_type);
             let first = types.next();
             types.all(|ty| Some(ty) == first)
         };
-        if !one_type(self, &out) {
-            for m in &mut out {
-                while self.row(m.0, m.1).component_type.stands_for_its_one() {
-                    let children = self.row(m.0, m.1).children.clone();
-                    let Some(held) = self.single_component_of(m.0, &children) else {
-                        break;
-                    };
-                    *m = held;
-                }
+        let mut held = out.clone();
+        for m in &mut held {
+            while self.row(m.0, m.1).component_type.stands_for_its_one() {
+                let children = self.row(m.0, m.1).children.clone();
+                let Some(one) = self.single_component_of(m.0, &children) else {
+                    break;
+                };
+                *m = one;
             }
+        }
+        if !one_type(self, &out) || one_type(self, &held) {
+            return held;
         }
         out
     }

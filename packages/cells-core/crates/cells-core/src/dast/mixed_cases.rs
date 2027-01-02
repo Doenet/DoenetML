@@ -46,6 +46,8 @@ impl Dast {
                     "conditionalContent" => self.case_bodies(n),
                     _ => return None,
                 };
+                let bodies: Vec<NodeId> =
+                    (bodies.into_iter().map(|b| self.named_group_body(b))).collect();
                 let text_alone = self.str(n) == "select"
                     && !self.picks_several(n)
                     && self.are_text_alone(&bodies);
@@ -255,6 +257,20 @@ impl Dast {
         matches!(self.str(n), "answer" | "award")
             || ComponentType::from_tag(self.str(n))
                 .is_some_and(|ty| matches!(ty.def().settle, Some(Settle::FromMathText(_))))
+    }
+
+    /// What holds the text beside a value in `b`, what an option or a case
+    /// holds: the one `<group>` in it that writes nothing but its name, or
+    /// `b`.
+    fn named_group_body(&self, b: NodeId) -> NodeId {
+        let mut held = (self.children(b).iter()).filter(|&&k| !self.shows_nothing(k));
+        let (Some(&g), None) = (held.next(), held.next()) else {
+            return b;
+        };
+        let bare = self.is_tag(g, "group")
+            && (self.attrs(g)).all(|a| matches!(self.attr_name(a), "name" | "_madeBySugar"));
+        let inner = if bare { self.named_group_body(g) } else { b };
+        if self.is_mixed(inner) { inner } else { b }
     }
 
     /// Whether `n` holds text beside a component or a reference.

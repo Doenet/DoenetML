@@ -221,3 +221,54 @@ fn a_text_and_a_math_each_read_a_pick_of_a_number_to_select() {
         assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     }
 }
+
+/// A group in an option or a case that writes only its name is read as one
+/// with no name: its text and its value together (CHOICES-1.8, LISTS-2.4).
+#[test]
+fn a_named_group_of_text_beside_a_value_is_read_whole() {
+    let group = r#"<group name="h">a <number>4</number></group>"#;
+    for choice in [
+        format!(r#"<select name="o"><option>{group}</option><option>{group}</option></select>"#),
+        format!(
+            r#"<conditionalContent name="o"><case condition="true">{group}</case><else>{group}</else></conditionalContent>"#
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<setup>{choice}</setup><p name="p">$o|<text>$o</text>|<math>$o</math>|<math>1+$o</math>|<sum>$o 1</sum></p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            text(&doc, "p"),
+            "a 4|a 4|a * 4|1 + a * 4|a * 4 + 1",
+            "{choice}"
+        );
+    }
+}
+
+/// A group of one letter's math, or of a text, in every option or case is
+/// the math or the text (LISTS-2.4): it was NaN, and a sum of a text the
+/// number the core holds it by.
+#[test]
+fn a_group_of_one_in_every_branch_keeps_its_letters() {
+    for (held, math) in [("<math>a+1</math>", "a + 1"), ("<text>x</text>", "x")] {
+        for group in [
+            format!("<group>{held}</group>"),
+            format!(r#"<group name="h">{held}</group>"#),
+        ] {
+            for choice in [
+                format!(
+                    r#"<select name="o"><option>{group}</option><option>{group}</option></select>"#
+                ),
+                format!(
+                    r#"<conditionalContent name="o"><case condition="true">{group}</case><else>{group}</else></conditionalContent>"#
+                ),
+            ] {
+                let doc = load(&format!(
+                    r#"<setup>{choice}</setup><p name="p"><math>$o</math>|<sum>$o 1</sum></p>"#
+                ))
+                .unwrap();
+                assert_eq!(text(&doc, "p"), format!("{math}|{math} + 1"), "{choice}");
+            }
+        }
+    }
+}

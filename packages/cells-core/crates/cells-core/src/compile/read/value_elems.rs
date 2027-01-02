@@ -662,6 +662,7 @@ impl SourceReader<'_> {
     ) -> Result<RefId> {
         let named = self.plan_ref(ar, t, scope, n)?;
         let p = self.through_groups_of_one(ar, t, named)?;
+        let p = self.pick_of(ar, t, p).unwrap_or(p);
         if p == named {
             return Ok(p);
         }
@@ -669,21 +670,37 @@ impl SourceReader<'_> {
         let of = &ar.refs[named.index()];
         let mut plan = ar.refs[p.index()].clone();
         (plan.node, plan.display) = (of.node, of.display.clone());
-        // A select the group shows again, a setup beside what it picks:
-        // its one pick, as a reference to it names.
-        if plan.prop.is_none()
-            && plan.entries.is_empty()
-            && let Some(&Step::Elem(x)) = plan.steps.last()
-            && let Some((rt, _)) = self.static_target(ar, t, p)
-            && let Body::Choice(cid) = self.outlined(rt).elems[x.index()].body
-            && let def = self.choice(cid)
-            && !def.reactive
-            && def.num_to_select == Some(1)
-        {
-            let one = IndexPlan::constant(1);
-            plan.steps.push(Step::Item(Collection::Picks, one));
-        }
         Ok(ar.push_ref(plan))
+    }
+
+    /// The pick of the select of one that reference `p`, planned from
+    /// template `t`, names whole by any path, as the select's own name
+    /// has it (CHOICES-1.8).
+    pub(in crate::compile) fn pick_of(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let plan = &ar.refs[p.index()];
+        let &Step::Elem(x) = plan.steps.last()? else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, _) = self.read_target(ar, t, p)?;
+        let Body::Choice(cid) = self.outlined(rt).elems[x.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if def.reactive || def.num_to_select != Some(1) {
+            return None;
+        }
+        let mut plan = plan.clone();
+        let first = IndexPlan::constant(1);
+        plan.steps.push(Step::Item(Collection::Picks, first));
+        Some(ar.push_ref(plan))
     }
 
     /// The plan of node `n` read as a value: a `$ref`'s, or an element's

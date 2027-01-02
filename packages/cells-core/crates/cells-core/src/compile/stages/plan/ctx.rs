@@ -5161,28 +5161,9 @@ impl<'a> PlanCtx<'_, 'a> {
         (self.p.rd.through_picks_of_one(&mut self.p.ar, self.t, q)).unwrap_or(q)
     }
 
-    /// The pick of the select of one that reference `p` names whole.
+    /// [`Reader::pick_of`], from the element planned.
     fn pick_of(&mut self, p: RefId) -> Option<RefId> {
-        let rd = &self.p.rd;
-        let plan = &self.p.ar.refs[p.index()];
-        let &Step::Elem(x) = plan.steps.last()? else {
-            return None;
-        };
-        if plan.prop.is_some() || !plan.entries.is_empty() {
-            return None;
-        }
-        let (rt, _) = rd.read_target(&self.p.ar, self.t, p)?;
-        let Body::Choice(cid) = rd.own_row(rt, x).body else {
-            return None;
-        };
-        let def = rd.choice(cid);
-        if def.reactive || def.num_to_select != Some(1) {
-            return None;
-        }
-        let mut plan = plan.clone();
-        let first = IndexPlan::constant(1);
-        plan.steps.push(Step::Item(Collection::Picks, first));
-        Some(self.p.ar.push_ref(plan))
+        self.p.rd.pick_of(&mut self.p.ar, self.t, p)
     }
 
     /// Whose display settings the value `p` names shows by in a text

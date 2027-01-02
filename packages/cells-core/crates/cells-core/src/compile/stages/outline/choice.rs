@@ -3,6 +3,7 @@
 
 use super::Outlining;
 use crate::compile::*;
+use crate::components::parts::Wrapper;
 
 /// Outlining, choices: one template per case or option, its content outlined
 /// like any other. Plans nothing (ADR 0030).
@@ -63,15 +64,7 @@ impl Outlining<'_> {
             nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
                 && nodes.iter().any(|&n| !d.str(n).trim().is_empty())
         });
-        let Some(name) = self.rd().attr_name_str(el, "name").filter(|_| text_alone) else {
-            return false;
-        };
-        let name = d.strings.get(name).trim();
-        NodeId::below(d.len()).any(|m| {
-            d.kind(m) == NodeKind::Macro
-                && !d.macro_has_index(m)
-                && matches!(d.macro_path(m), [part] if d.strings.get(*part) == name)
-        })
+        text_alone && self.named_whole(el)
     }
 
     /// Whether conditional `el` is named whole by a reference somewhere
@@ -80,18 +73,47 @@ impl Outlining<'_> {
     /// (CHOICES-1.8, #5628).
     fn conditional_named_whole(&self, el: NodeId) -> bool {
         let d = self.dast;
-        if d.str(el) != "conditionalContent" {
-            return false;
+        d.str(el) == "conditionalContent" && self.named_whole(el)
+    }
+
+    /// Whether a reference somewhere names `el` whole: by its own name last
+    /// in a path (`$x`, `$m.x`, `$r[2].x`), or by that of a wrapper `el` is
+    /// all of, which stands for it (`$g`, `$r[2]`; LISTS-2.4).
+    fn named_whole(&self, el: NodeId) -> bool {
+        let d = self.dast;
+        let wrapper = |n: NodeId| Wrapper::of(d.str(n));
+        let mut at = el;
+        loop {
+            // An index after a repeat's own name is one iteration.
+            let repeats = at != el && wrapper(at) == Some(Wrapper::Repeat);
+            if let Some(name) = self.rd().attr_name_str(at, "name") {
+                let name = d.strings.get(name).trim();
+                if NodeId::below(d.len()).any(|m| {
+                    d.kind(m) == NodeKind::Macro
+                        && (repeats || !d.macro_ends_in_index(m))
+                        && (d.macro_path(m).last())
+                            .is_some_and(|&part| d.strings.get(part).trim() == name)
+                }) {
+                    return true;
+                }
+            }
+            let shown = |&&k: &&NodeId| match d.kind(k) {
+                NodeKind::Text => !d.str(k).trim().is_empty(),
+                NodeKind::Element => !ComponentType::from_tag(d.str(k))
+                    .is_some_and(ComponentType::is_defined_not_shown),
+                _ => true,
+            };
+            let holds_it = |&n: &NodeId| {
+                d.kind(n) == NodeKind::Element
+                    && d.children(n).contains(&at)
+                    && d.children(n).iter().filter(shown).count() == 1
+                    && matches!(wrapper(n), Some(Wrapper::Group | Wrapper::Repeat))
+            };
+            match NodeId::below(d.len()).find(holds_it) {
+                Some(n) => at = n,
+                None => return false,
+            }
         }
-        let Some(name) = self.rd().attr_name_str(el, "name") else {
-            return false;
-        };
-        let name = d.strings.get(name).trim();
-        NodeId::below(d.len()).any(|m| {
-            d.kind(m) == NodeKind::Macro
-                && !d.macro_has_index(m)
-                && matches!(d.macro_path(m), [.., part] if d.strings.get(*part).trim() == name)
-        })
     }
 
     /// Settle whether each select picks with replacement, where its
