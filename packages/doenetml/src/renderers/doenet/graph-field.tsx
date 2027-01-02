@@ -80,7 +80,7 @@ export const FieldInGraph: BasicComponent<FieldData_> = ({ node }) => {
         (curve as unknown as { fullUpdate(): void }).fullUpdate();
     };
 
-    useGraphObjects(board, props, {
+    const anchor = useGraphObjects(board, props, {
         ready: (p) => p.haveFunction && Array.isArray(p.fDefinitions),
         create: (board) => {
             const curve: JSG.Curve = board.create("curve", [[], []], {
@@ -113,7 +113,8 @@ export const FieldInGraph: BasicComponent<FieldData_> = ({ node }) => {
             curveRef.current = null;
         };
     }, [board]);
-    return null;
+    // Its anchor: the board draws the rest.
+    return <span ref={anchor} />;
 };
 
 /** The marks for the board's current view. */

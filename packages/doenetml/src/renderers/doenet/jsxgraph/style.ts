@@ -1,3 +1,4 @@
+import { layerChanged } from "./painting-order";
 import type * as JSG from "jsxgraph";
 import { indicatorFace, isOff, type Sides } from "./off-graph";
 import { getOrInjectPattern } from "./fill-pattern";
@@ -484,6 +485,9 @@ function setLayers(targets: StyleTargets, layer: number) {
         const current = o.getAttribute("layer");
         if (typeof current !== "number") continue;
         const wanted = boardLayer(10 * layer + (((current % 10) + 10) % 10));
-        if (current !== wanted) o.setAttribute({ layer: wanted });
+        if (current !== wanted) {
+            o.setAttribute({ layer: wanted });
+            layerChanged(o.board);
+        }
     }
 }

@@ -57,7 +57,7 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
         return at !== null || marked.current;
     });
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ numericalCenter, numericalRadius }) =>
             isPoints([numericalCenter]) && typeof numericalRadius === "number",
@@ -156,5 +156,5 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
         },
     });
     // Its anchor, as in production: the board draws the rest.
-    return <span id={htmlId} />;
+    return <span id={htmlId} ref={anchor} />;
 };

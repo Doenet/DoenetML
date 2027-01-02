@@ -60,7 +60,7 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
         return isOff(sides) || isOff(drawnSides.current);
     });
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ x, y }) => x != null && y != null,
         create: (board, _props, resync) => {
@@ -130,7 +130,8 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
         }),
         label: { of: (made) => made.point, kind: "point", color: POINT_COLOR },
     });
-    return null;
+    // Its anchor: the board draws the rest.
+    return <span ref={anchor} />;
 };
 
 /** The point's coordinates, as numbers (NaN where one is not). */

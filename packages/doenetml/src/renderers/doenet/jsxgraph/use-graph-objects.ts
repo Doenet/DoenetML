@@ -16,6 +16,7 @@ import {
 } from "./style";
 import { isBoardPressed, pressMoved } from "./drag";
 import { showCoordsOfDragged } from "./drag-object";
+import { keepInOrder, settleOrder } from "./painting-order";
 import { recordBoardObjectsSource } from "../../../source-navigation";
 import { useAppSelector } from "../../../state/hooks";
 import { darkModeSelector } from "../../../state/redux-slices/global";
@@ -54,6 +55,7 @@ export function holdRedraws(board: JSG.Board) {
         if (board.containerObj?.isConnected === false) {
             return;
         }
+        settleOrder(board);
         if (suspends && b.isSuspendedUpdate) {
             board.unsuspendUpdate();
         } else {
@@ -94,6 +96,10 @@ export type GraphObjects = {
  * each update they are drawn in the props' `selectedStyle`, in the light
  * theme or the dark one, and what a drag moves is fixed when the props say
  * it is held in place (`fixed`, `fixLocation`, `movable`; #3292).
+ *
+ * Returned is the ref of the element's anchor, the `<span>` it draws in the
+ * page: what it draws on the board is painted in the order of the anchors
+ * (`painting-order.ts`).
  */
 export function useGraphObjects<T extends GraphObjects, P>(
     board: JSG.Board | null,
@@ -121,7 +127,8 @@ export function useGraphObjects<T extends GraphObjects, P>(
          * click-to-navigate reports for the objects it draws. */
         source?: unknown;
     },
-): void {
+): React.RefObject<HTMLSpanElement | null> {
+    const anchor = React.useRef<HTMLSpanElement>(null);
     const made = React.useRef<T | null>(null);
     const drawnLabel = React.useRef<DrawnLabel>({ key: null });
     const darkMode = useAppSelector(darkModeSelector);
@@ -178,7 +185,11 @@ export function useGraphObjects<T extends GraphObjects, P>(
             objects.objects,
             latestSource.current,
         );
+        const forgetPlace = anchor.current
+            ? keepInOrder(board, anchor.current, objects.objects)
+            : undefined;
         return () => {
+            forgetPlace?.();
             forgetSource();
             made.current = null;
             for (const o of objects.objects) {
@@ -192,6 +203,7 @@ export function useGraphObjects<T extends GraphObjects, P>(
         updateWithLabel(made.current, props);
         showCoordsOfDragged(board, made.current.objects);
     }
+    return anchor;
 }
 
 /** Whether `value` is a list of points, of `n` of them when given. */

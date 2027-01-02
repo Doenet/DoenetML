@@ -41,7 +41,7 @@ export const LineInGraph: BasicComponent<LineData> = ({ node, htmlId }) => {
     const latest = React.useRef(node.data.props);
     latest.current = node.data.props;
 
-    useGraphObjects(board, node.data.props, {
+    const anchor = useGraphObjects(board, node.data.props, {
         source: node,
         ready: ({ numericalPoints }) => isPoints(numericalPoints, 2),
         create: (board, _props, resync) => {
@@ -87,5 +87,5 @@ export const LineInGraph: BasicComponent<LineData> = ({ node, htmlId }) => {
         label: { of: (made) => made.line, kind: "line", color: LINE_COLOR },
     });
     // Its anchor, as in production: the board draws the rest.
-    return <span id={htmlId} />;
+    return <span id={htmlId} ref={anchor} />;
 };

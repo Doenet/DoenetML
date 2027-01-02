@@ -17,6 +17,7 @@ import { useCoreAction } from "./_core-action";
 import { useAppStore } from "../../state/hooks";
 import { doenetImageUrl } from "../../host";
 import { boardLayer, isHeld } from "./jsxgraph/style";
+import { layerChanged } from "./jsxgraph/painting-order";
 
 type ImageInGraphData = {
     props: {
@@ -134,7 +135,7 @@ export const ImageInGraph: BasicComponent<ImageInGraphData> = ({
           ? ""
           : (props.source ?? "");
 
-    useGraphObjects(board, props, {
+    const anchor = useGraphObjects(board, props, {
         source: node,
         remake: url,
         ready: ({ numericalAnchor }) => !!url && isPoints([numericalAnchor]),
@@ -218,11 +219,12 @@ export const ImageInGraph: BasicComponent<ImageInGraphData> = ({
             setFixed(made.image, !canDrag(props));
             if (made.image.getAttribute("layer") !== layerOf(props)) {
                 made.image.setAttribute({ layer: layerOf(props) });
+                layerChanged(made.image.board);
             }
             setVisible(made.image, !props.hidden && finite(x, y));
             refresh(made.image);
         },
     });
     // Its place in the page, as in production: the board draws the rest.
-    return <span id={htmlId} />;
+    return <span id={htmlId} ref={anchor} />;
 };
