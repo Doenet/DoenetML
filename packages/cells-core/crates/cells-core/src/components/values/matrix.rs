@@ -182,9 +182,15 @@ fn counted(ctx: &mut PlanCtx<'_, '_>, piece: &ListPiece) -> Result<Option<Counte
     let Some((_, line)) = ctx.target_record(p)? else {
         return Ok(None);
     };
-    // Text alone counts itself.
     let pieces = line.child_list();
-    if !(pieces.iter()).any(|p| matches!(p, ListPiece::Reference(_) | ListPiece::Element(_))) {
+    // Any other line is read, and what is wrong in it told of, by itself.
+    let named = (pieces.iter())
+        .filter_map(|piece| match piece {
+            ListPiece::Reference(p) | ListPiece::Element(p) => Some(ListEntry::Ref(*p)),
+            _ => None,
+        })
+        .collect();
+    if live_operands_of(ctx, named, true).1.is_empty() {
         return Ok(None);
     }
     let entries = ctx.list_entries(pieces, f64::INFINITY)?;
