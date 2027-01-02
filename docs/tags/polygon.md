@@ -25,9 +25,11 @@ the first, and a handle at each vertex. A vertex may be a reference to a point, 
 (ATTRIBUTES-1.2: a drag of the vertex moves the point, INTERACTION-1.2), or a vertex of another
 polygon; a list of points written as `vertices` gives one vertex per entry (LISTS-2.2). One read
 from what a reader enters has an info at `vertices`, at load (DIAGNOSTICS-2.9). With nothing else
-written, a polygon isn't filled, has no label, and a reader can drag it whole and by each vertex. An
-empty `vertices` (`vertices=""`) is a list of no points, a value a polygon takes, with no
-diagnostic: the polygon has no vertices, as with none written (polygon.properties). Outside a graph
+written, a polygon isn't filled, has no label, and a reader can drag it whole and by each vertex. A polygon with no
+`vertices`, none from what it extends either, can never draw anything, so it is an error at the tag, and one with an empty `vertices`
+(`vertices=""`) an error at it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.8); in a `<setup>`, where it may be there to be extended, there is no diagnostic.
+Nor is there an error where `vertices` is a reference to a list that is empty for now: the polygon has no vertices while it is
+(polygon.properties). Outside a graph
 a polygon draws nothing, and its properties can still be read: at the document's top level with no
 diagnostic, and in a paragraph with a warning that it does nothing there (DIAGNOSTICS-2.1, whose
 cases have shapes among them).
@@ -479,25 +481,38 @@ expect:
 ```
 
 ```yaml case
-name: with no vertices the area and the perimeter are 0
-doenetML: <graph><polygon name="x"/></graph><p>$x.numVertices $x.area $x.perimeter</p>
-expect:
-    shows: "[graph] 0 0 0"
-    references:
-        - { ref: $x.area, value: 0 }
-        - { ref: $x.perimeter, value: 0 }
+name: with no vertices, in a setup, the area and the perimeter are 0, and an extend of it that has some is drawn
+doenetML: |
+    <setup><polygon name="c"/><polygon name="e" vertices=""/></setup><graph><polygon name="x" extend="$c" vertices="(1,2) (3,4) (5,0)"/></graph>
+    <p name="p">$c.numVertices $c.area $c.perimeter|$e.numVertices $e.area $e.perimeter|$x.numVertices</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0|0 0 0|3" }] }
 ```
 
 ```yaml case
-# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic,
-# what it lacks coming from the defaults). Both cores agree, but for the cells core's area and perimeter.
-name: an empty vertices is no vertices, with no diagnostic
-doenetML: <graph><polygon name="x" vertices=""/></graph><p>$x.numVertices $x.area $x.perimeter</p>
+name: a polygon that can never have a vertex is an error, and one whose list is empty for now is not
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.8]
+doenetML: |
+    <setup><repeatForSequence name="r" from="1" to="0" valueName="i"><point>($i,$i)</point></repeatForSequence></setup>
+    <graph><polygon name="a"/></graph><graph><polygon name="b" vertices=""/></graph><graph><polygon name="c" vertices="$r"/></graph>
+    <p name="p">$a.numVertices $b.numVertices $c.numVertices</p>
 expect:
-    shows: "[graph] 0 0 0"
-    references:
-        - { ref: $x.area, value: 0 }
-        - { ref: $x.perimeter, value: 0 }
+    showsOf: [{ name: p, shows: "0 0 0" }]
+    diagnostics:
+        - { level: error, marks: '<polygon name="a"/>' }
+        - { level: error, marks: 'vertices=""' }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "<polygon name=\"a\"/>"'
+            - 'after the load: no error at "vertices=\"\""'
+    js:
+        ref: "#6018"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "<polygon name=\"a\"/>"'
+            - 'after the load: no error at "vertices=\"\""'
 ```
 
 ```yaml case
@@ -650,7 +665,7 @@ doenetML: |
         <styleDefinition styleNumber="1" lineColor="blue" fillColor="blue" lineWidth="2"/><styleDefinition styleNumber="2" lineColor="red" fillColor="green" lineWidth="2" fillStyle="horizontal"/>
         <styleDefinition styleNumber="4" lineColor="red" fillColor="green" lineWidth="1" lineStyle="dotted" fillStyle="backDiagonal"/>
     </setup>
-    <graph><polygon name="a" filled fillStyle="dots"/><polygon name="b" styleNumber="2" filled/><polygon name="c" styleNumber="4" filled/><polygon name="d" styleNumber="2"/><circle name="e" styleNumber="2" filled/><rectangle name="f" styleNumber="4" filled/></graph>
+    <graph><polygon vertices="(0,0) (2,0) (0,2)" name="a" filled fillStyle="dots"/><polygon vertices="(0,0) (2,0) (0,2)" name="b" styleNumber="2" filled/><polygon vertices="(0,0) (2,0) (0,2)" name="c" styleNumber="4" filled/><polygon vertices="(0,0) (2,0) (0,2)" name="d" styleNumber="2"/><circle name="e" styleNumber="2" filled/><rectangle name="f" styleNumber="4" filled/></graph>
     <p name="pa">$a.styleDescription | $a.styleDescriptionWithNoun | $a.borderStyleDescription | $a.fillStyleDescription</p>
     <p name="pb">$b.styleDescription | $b.styleDescriptionWithNoun | $b.borderStyleDescription | $b.fillStyleDescription</p>
     <p name="pc">$c.styleDescription | $c.styleDescriptionWithNoun | $c.borderStyleDescription | $c.fillStyleDescription</p>

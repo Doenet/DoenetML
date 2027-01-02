@@ -88,4 +88,4 @@ expectedFailures:
 
 - **`$c.formula`, and a clampFunction written outside a graph**: not stated. The JavaScript core
   shows a blank for the formula; the cells core a formula built with absolute values.
-- **`numInputs` written on a clampFunction**: not stated.
+

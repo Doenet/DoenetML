@@ -22,7 +22,7 @@ with `defaultEntry`, `0` unless written. With no row and no column, its content 
 value is a matrix is that matrix, and any other is its one entry, `<matrix>2x</matrix>`. Of
 several `<math>`s with nothing around them the last is used, with an info at each other
 (REFERENCES-1.7). A `<math>` beside rows or columns is ignored, with a warning at it
-(DIAGNOSTICS-2.1). A matrix with nothing in it and no size has no rows and no columns. A label among
+(DIAGNOSTICS-2.1), and so is a `<column>` beside a `<row>`, whichever is written first. A matrix with nothing in it and no size has no rows and no columns. A label among
 the entries of a row or a column is an error at that row or column, as one is at a list of maths
 (LISTS-2.8). Rows or
 columns in a `<group>`, or that a selection or a conditional shows, are the matrix's as if written
@@ -30,6 +30,29 @@ in its place (PLACEMENT-1.1), and one in a `<setup>` isn't (PLACEMENT-1.4). A re
 own `<setup>` is that row (REFERENCES-1.2). A `<row>` in a `<setup>` outside a matrix is a `<tabular>`'s row, by where it is
 written, so a reference to one in a matrix is ignored, with a warning at the reference (DIAGNOSTICS-2.1); a row
 of a matrix is written in a `<matrix>` there.
+
+```yaml case
+name: a column beside a row is ignored, with a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <p name="p"><matrix><row>1 2</row><column>3 4</column></matrix>|<matrix><column>5 6</column><row>7 8</row></matrix></p>
+expect:
+    showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & 2 \\end{bmatrix}|\\begin{bmatrix} 7 & 8 \\end{bmatrix}" }]
+    diagnostics: [{ level: warning, marks: "<column>3 4</column>" }, { level: warning, marks: "<column>5 6</column>" }]
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "the column is ignored, silently"
+        fails:
+            - 'after the load: no warning at "<column>3 4</column>"'
+            - 'after the load: no warning at "<column>5 6</column>"'
+    js:
+        ref: "#6018"
+        reason: "the column is ignored, silently"
+        fails:
+            - 'after the load: no warning at "<column>3 4</column>"'
+            - 'after the load: no warning at "<column>5 6</column>"'
+```
 
 ```yaml case
 name: a label in a row or a column is an error at it, as in a list of maths
@@ -184,7 +207,7 @@ expectedFailures:
 its content gives, from the first, and the rest filled with `defaultEntry`; so is a matrix whose content
 is a matrix. In a matrix with no
 content, the one not written is 1, so `<matrix numRows="2"/>` is a column of two zeros. A size written
-as text that isn't a number, or as a negative number, is an error at the attribute, read as not
+as text that isn't a number, as `0` or as a negative number, is an error at the attribute, read as not
 written (DIAGNOSTICS-2.8). There is an info at a size or a `defaultEntry` a reader can clear
 (DIAGNOSTICS-2.9).
 
@@ -216,6 +239,24 @@ expectedFailures:
             - "after the load: shows"
             - 'no error at "numRows=\"abc\""'
             - 'no error at "numColumns=\"-1\""'
+```
+
+```yaml case
+name: a size of 0 is an error at the attribute, read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <p name="p"><matrix numRows="0" numColumns="2"/>|<matrix numColumns="0"><row>1 2</row></matrix></p>
+expect:
+    showsOf: [{ name: p, shows: "\\begin{bmatrix} 0 & 0 \\end{bmatrix}⟦⟧|\\begin{bmatrix} 1 & 2 \\end{bmatrix}⟦⟧" }]
+    diagnostics: [{ level: error, marks: 'numRows="0"' }, { level: error, marks: 'numColumns="0"' }]
+expectedFailures:
+    js:
+        ref: "#6018"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "numRows=\"0\""'
+            - 'after the load: no error at "numColumns=\"0\""'
 ```
 
 ```yaml case
@@ -494,10 +535,8 @@ expectedFailures:
 
 ## Open items
 
-- **A size of `0`, or one that isn't whole**: not stated. With `numRows="0"` and a column count the
-  JavaScript core makes one row, with no diagnostic, and the cells core gives an error at the attribute.
-  With `numRows="1.5"` both cores make two rows, with no diagnostic.
+- **A size that isn't whole**: not stated. With `numRows="1.5"` both cores make two rows, with no diagnostic.
 - **What a cleared `defaultEntry` gives**: not stated. On the JavaScript core the entries filled in are blanks,
   not `0`.
-- **`<column>`s beside `<row>`s**: not stated. Both cores ignore the columns, with no diagnostic.
+
 - **`$A.vector`** of a matrix with several rows and several columns. Not stated: both cores give the matrix.

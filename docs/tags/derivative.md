@@ -467,6 +467,4 @@ expectedFailures:
 
 - **The domain of a derivative with more variables than its function**: what `$d.domain` gives is
   not stated (#4757).
-- **`numInputs` written as an attribute on a derivative or a function operator**: not stated.
-  (`$d.numInputs` as a property is stated, derivative.variables.)
 - **The form a derivative's formula is shown in**: not stated (see the intro).

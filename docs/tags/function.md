@@ -432,7 +432,7 @@ has a function made from another (function.from-function): it keeps the other's 
 intervals, those added come after them, and those left out are constants. `domain` is then a list of
 intervals, one per input in order, and an evaluation at numbers is a blank when any of them is
 outside its interval; with a symbol for any input it is the formula (function.domain). A list with
-fewer intervals than inputs, or with an entry that isn't an interval, is an error at `domain`, and
+fewer or more intervals than inputs, or with an entry that isn't an interval, is an error at `domain`, and
 the function is defined everywhere (function.domain-invalid); where a reader can change
 `numInputs`, so that there are too few, it is an info there, at load (DIAGNOSTICS-2.9).
 
@@ -1121,13 +1121,58 @@ expect: { showsOf: [{ name: p, shows: "4 5 4 5" }] }
 outside it the function's value is a blank (VALUES-1.2), whatever its kind, a numerical one
 (`symbolic="false"`) and one through points too, never `NaN`, which is for a computation with no
 value, as `0/0`. An evaluation at a symbol is the formula, whatever the domain. An empty interval
-(`(2,1)`) is defined nowhere. A domain written as a reference to an `<interval>` is that interval
-(ATTRIBUTES-1.2), and an end written from a reference is computed again when it changes
+(`(2,1)`) is defined nowhere. A domain written as a reference to an `<interval>`, or to a math or a math
+input whose value is an interval (`[0,1]`, or `(0,1)`, read as an interval here), is that interval (ATTRIBUTES-1.2), and an end written from a reference is computed again when it changes
 (VALUES-1.1). An extend that writes `domain` has its own, and its source keeps its own
 (REFERENCES-1.5). In a graph the curve is drawn over its domain only. The domain applies wherever
 the function is evaluated: an evaluation in a `<math>`, and one in another function's formula,
 inside a `<math>` there too, is a blank outside it, held as a part of what it is in (VALUES-2.3):
 `$$f(x)+1` of a function `f` on `(0,2]` is `＿ + 1` at 3.
+
+```yaml case
+name: a domain from a math or a math input holding an interval follows it
+principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="d" prefill="[0,1]"/>
+    <setup><math name="m">(0,2]</math><function name="f" domain="$m">x^2</function><function name="g" domain="$d">x^2</function></setup>
+    <p name="p">$$f(0)|$$f(2)|$$f(5)</p><p name="q">$$g(1)|$$g(5)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|4|＿" }, { name: q, shows: "1|＿" }]
+    diagnostics: [{ level: info, marks: 'domain="$d"' }]
+steps:
+    - { do: typeMath, name: d, value: "[2,6]", expect: { showsOf: [{ name: q, shows: "＿|25" }] } }
+    - { do: typeMath, name: d, value: "7", expect: { showsOf: [{ name: q, shows: "1|25" }] } }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "a math isn't read as an interval"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
+            - 'after the load: unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
+    js:
+        ref: "#6018"
+        reason: "a math isn't read as an interval"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected warning doenet-w0038 at "domain=\"$m\""'
+            - 'after the load: unexpected warning doenet-w0106 at "domain=\"$m\""'
+            - 'after the load: unexpected warning doenet-w0106 at "domain=\"$d\""'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0038 at "domain=\"$m\""'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0106 at "domain=\"$m\""'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0106 at "domain=\"$d\""'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0038 at "domain=\"$m\""'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0106 at "domain=\"$m\""'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0106 at "domain=\"$d\""'
+```
 
 ```yaml case
 name: a closed interval, its ends and outside it
@@ -1326,11 +1371,32 @@ expectedFailures:
 ### function.domain-invalid: a domain that isn't an interval is an error, and the function is defined everywhere
 
 **Statement.** A `domain` written as something that isn't an interval (`domain="hello"`,
-`domain="5"`) is an error at `domain`, and the function is made as if `domain` weren't written,
+`domain="5"`), or as more intervals than the function has inputs (`domain="[0,1] [2,3]"`), is an error at `domain`, and the function is made as if `domain` weren't written,
 defined everywhere (DIAGNOSTICS-2.8). `domain=""` is as if not written, with a warning at it
 (DIAGNOSTICS-2.8). A domain written from a value (a reference to an `<interval>` holding a math
 input) that could stop being an interval is an info at `domain`, at load, and while it isn't one the
 function is defined everywhere (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+
+```yaml case
+name: a domain of more intervals than inputs is an error, and the function is defined everywhere
+principle: [DIAGNOSTICS-2.8, function.several-inputs]
+doenetML: |
+    <setup><function name="f" domain="[0,1] [2,3]">x</function><function name="g" numInputs="2" domain="[0,1] [2,3] [4,5]">x+y</function></setup>
+    <p name="p">$$f(5)|$$g(5,5)</p>
+expect:
+    showsOf: [{ name: p, shows: "5|10" }]
+    diagnostics:
+        - { level: error, marks: 'domain="[0,1] [2,3]"' }
+        - { level: error, marks: 'domain="[0,1] [2,3] [4,5]"' }
+expectedFailures:
+    js:
+        ref: "#6018"
+        reason: "the first intervals are used, silently"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "domain=\"[0,1] [2,3]\""'
+            - 'after the load: no error at "domain=\"[0,1] [2,3] [4,5]\""'
+```
 
 ```yaml case
 name: a domain that isn't an interval is an error, and the function is defined everywhere
@@ -3020,11 +3086,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
 
 ## Open items
 
-- **Several intervals as the domain of a function of one variable** (`domain="(0,1) (2,3)"`): not
-  stated; whether a union is a domain is #1000.
-- **A domain written as a reference to a math holding an interval** (`domain="$d"`, `$d` a
-  `<math>` or a math input holding `[0,1]`): not stated; neither core reads it as a domain today.
-  A reference to an `<interval>` is stated (function.domain).
 - **`inf` written as an end of a domain**: not stated (open: needs a decision); the cases write
   `infinity`, `∞` or `oo`.
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
@@ -3057,9 +3118,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
 - **Which point a global extremum or a bound is when several share the value**, or when the value is
   reached at one and only neared at another, or is infinite in both directions (`x^2`) or on both
   sides of a pole: not stated.
-- **A `domain` with more intervals than the function has inputs**: not stated. The JavaScript core uses
-  the first ones, with no diagnostic; on the cells core it is an error at `domain`, and the function
-  is defined everywhere.
 - **`numInputs` smaller than the number of `variables`**: not stated. With
   `numInputs="2" variables="x y z"` both cores give the function 2 inputs, and the cells core warns at
   each evaluation.
