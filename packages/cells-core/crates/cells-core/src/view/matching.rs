@@ -128,8 +128,17 @@ pub(crate) fn shown_children<'d>(r: &mut Reader<'d>, c: CompIdx) -> Vec<Child<'d
     s.premises
         .into_iter()
         .chain(s.responses)
+        .filter(|&k| !item_hidden(r, c, k))
         .map(Child::Component)
         .collect()
+}
+
+/// Whether item `k` of `c` is hidden, by its own `hide` or that of a
+/// `<pile>` it is in.
+fn item_hidden(r: &mut Reader<'_>, c: CompIdx, k: CompIdx) -> bool {
+    let doc = r.doc;
+    std::iter::successors(Some(k), |&x| doc.parent(x).filter(|&p| p != c))
+        .any(|x| hidden_by_hide(r, x))
 }
 
 pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -144,7 +153,7 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         let mut indices = Vec::with_capacity(items.len());
         let mut active = Vec::new();
         for (slot, &k) in items.iter().enumerate() {
-            if hidden_by_hide(r, k) {
+            if item_hidden(r, c, k) {
                 indices.push(-1);
             } else {
                 indices.push(next);

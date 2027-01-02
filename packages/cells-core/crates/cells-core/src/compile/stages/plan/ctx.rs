@@ -748,7 +748,7 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The `hide` of element child `k`, where it writes one or extends what
     /// may.
-    fn written_child_hide(&mut self, k: ElemId) -> Option<RefId> {
+    pub(crate) fn written_child_hide(&mut self, k: ElemId) -> Option<RefId> {
         self.may_hide(self.t, k)
             .then(|| self.child_prop(k, "hide"))
             .flatten()

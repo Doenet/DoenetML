@@ -249,13 +249,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let through = |ty| ty == ComponentType::Pile;
     let reached = ctx.children_through(through);
+    super::matching::refuse_made_items(&reached, "card")?;
     // Each card, and its key group: its innermost `<pile>`'s place, or
     // one of its own.
     let mut cards: Vec<(Inner, f64)> = Vec::new();
+    // The `hide`s of the piles each card is in, which hide it too (#5877).
+    let mut piles_hide: Vec<Vec<RefId>> = Vec::new();
+    let mut around: Vec<Option<RefId>> = Vec::new();
     for r in &reached {
+        around.truncate(r.depth);
+        if r.ty == ComponentType::Pile {
+            around.push(ctx.written_child_hide(r.inner.elem()));
+        }
         if r.ty != ComponentType::Card {
             continue;
         }
+        piles_hide.push(around.iter().copied().flatten().collect());
         let key = match r.within.filter(|_| r.depth > 0) {
             Some(g) => g as f64 + 1.0,
             None => -(cards.len() as f64) - 1.0,
@@ -373,9 +382,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Whether each card takes part: not hidden.
     let active: Vec<Port> = cards
         .iter()
-        .map(|(inner, _)| {
+        .zip(piles_hide)
+        .map(|((inner, _), piles)| {
             let hide = wiring.hidden(inner.port(card::Props::PORTS.hide));
-            let hidden = wiring.hidden(Source::computed_k(OpSpec::NanTo, hide, 0.0));
+            let mut hidden = wiring.hidden(Source::computed_k(OpSpec::NanTo, hide, 0.0));
+            for pile in piles {
+                let hide = wiring.hidden(Source::reference(pile));
+                let hide = wiring.hidden(Source::computed_k(OpSpec::NanTo, hide, 0.0));
+                hidden = wiring.hidden(Source::computed(OpSpec::Max, vec![hidden, hide]));
+            }
             wiring.hidden(Source::op(
                 OpSpec::Sub,
                 vec![Arg::Const(1.0), Arg::Own(hidden)],

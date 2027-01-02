@@ -15,8 +15,8 @@
 
 use crate::compile::api::*;
 use crate::compile::ir::ElemId;
-use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::{ComponentType, StructureKind};
 use crate::document::ActionView;
 use crate::error::{Error, Result};
 use crate::limits::byte;
@@ -246,6 +246,26 @@ struct Item {
     elem: Option<ElemId>,
 }
 
+/// What a group, a repeat or a choice still holds among `reached`, where what
+/// it holds can't be written out (`dast/choice_repeats.rs`), are items a
+/// student would not see: an error, not a problem without them.
+pub(super) fn refuse_made_items(reached: &[Reached], item: &str) -> Result<()> {
+    let made = reached.iter().find(|r| match r.ty.structure_kind() {
+        Some(StructureKind::Repeat { .. } | StructureKind::Gate { .. }) => true,
+        Some(StructureKind::Transparent { choice }) => {
+            choice.is_some() || matches!(r.ty.tag(), "group" | "select")
+        }
+        None => false,
+    });
+    match made {
+        Some(r) => Err(Error::Unsupported(format!(
+            "a <{}> that gives a <{item}>",
+            r.ty.tag()
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// Its premises and responses, read through the `<match>`es; their correct
 /// matches; the orders they are shown in, drawn at load; the student's
 /// matches; and their credit.
@@ -253,6 +273,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let through = |ty| ty == ComponentType::Match;
     let reached = ctx.children_through(through);
+    refuse_made_items(&reached, "premise")?;
     let mut premises: Vec<Item> = Vec::new();
     let mut responses: Vec<Item> = Vec::new();
     // Each `<match>`, by place (the group its items name, from 1).

@@ -66,7 +66,9 @@ impl Dast {
                         self.held_in(k, false, out);
                         None
                     }
-                    "repeat" | "repeatForSequence" => self.unrolled(k, "award").map(Child::Repeat),
+                    "repeat" | "repeatForSequence" => {
+                        self.unrolled(k, &["award"]).map(Child::Repeat)
+                    }
                     "conditionalContent" => match self.cases_of(k, "award") {
                         Some(cases) => {
                             let cases = cases.into_iter().map(|c| (c.condition, c.choices));

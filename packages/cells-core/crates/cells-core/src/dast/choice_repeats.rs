@@ -93,6 +93,22 @@ enum Kid {
     Repeat(Unrolled),
 }
 
+/// What an element of `tag` holds that a repeat or a group in it may give,
+/// as written there: a choice input's choices, a problem's blocks (#4925),
+/// a card sort's cards and a matching's premises and responses, each as many
+/// as the DoenetML gives when it loads.
+fn items_of(tag: &str) -> Option<&'static [&'static str]> {
+    Some(match tag {
+        "choiceInput" => &["choice"],
+        "parsons" | "anyOrder" => &["block"],
+        "cardSort" => &["card", "pile"],
+        "pile" => &["card"],
+        "matching" => &["match", "premise", "response"],
+        "match" => &["premise", "response"],
+        _ => return None,
+    })
+}
+
 /// The most choices written out: past it the repeat stays one, refused.
 const MOST: usize = 1000;
 
@@ -124,40 +140,35 @@ impl Dast {
         !self.choice_repeats().is_empty()
     }
 
-    /// Each element that holds repeats to write out, with its children:
-    /// a `<choiceInput>`'s of choices, and a `<parsons>`' of blocks, its
-    /// `<anyOrder>`s' too (#4925), as a problem has as many blocks as its
-    /// DoenetML gives when it loads.
+    /// Each element that holds repeats to write out ([`items_of`]), with its
+    /// children.
     fn choice_repeats(&self) -> Vec<(NodeId, Vec<Kid>)> {
         let mut out = Vec::new();
         for n in NodeId::below(self.len()) {
-            if self.kind(n) != NodeKind::Element {
-                continue;
-            }
-            match self.str(n) {
-                "choiceInput" => self.repeats_in(n, "choice", &mut out),
-                "parsons" => self.repeats_in(n, "block", &mut out),
-                _ => {}
+            if self.kind(n) == NodeKind::Element
+                && let Some(items) = items_of(self.str(n))
+            {
+                self.repeats_in(n, items, &mut out);
             }
         }
         out
     }
 
-    fn repeats_in(&self, n: NodeId, tag: &str, out: &mut Vec<(NodeId, Vec<Kid>)>) {
+    fn repeats_in(&self, n: NodeId, items: &[&str], out: &mut Vec<(NodeId, Vec<Kid>)>) {
         let mut kids = Vec::new();
-        let ungroup = matches!(self.str(n), "choiceInput" | "parsons");
-        if self.kids_in(n, tag, ungroup, &mut kids, out) {
+        let ungroup = items_of(self.str(n)).is_some();
+        if self.kids_in(n, items, ungroup, &mut kids, out) {
             out.push((n, kids));
         }
     }
 
-    /// Adds what `n` holds to `kids`: a repeat of `<tag>`s written out
+    /// Adds what `n` holds to `kids`: a repeat of `items` written out
     /// and, where `ungroup`, what a `<group>` holds in its place
     /// (PLACEMENT-1.2). Whether there is one of either.
     fn kids_in(
         &self,
         n: NodeId,
-        tag: &str,
+        items: &[&str],
         ungroup: bool,
         kids: &mut Vec<Kid>,
         out: &mut Vec<(NodeId, Vec<Kid>)>,
@@ -167,14 +178,15 @@ impl Dast {
             if self.kind(k) == NodeKind::Element {
                 match self.str(k) {
                     "group" if ungroup && self.is_only_its_children(k) => {
-                        self.kids_in(k, tag, true, kids, out);
+                        self.kids_in(k, items, true, kids, out);
                         found = true;
                         continue;
                     }
-                    "shuffle" | "sort" | "group" if tag == "choice" => self.repeats_in(k, tag, out),
-                    "anyOrder" if tag == "block" => self.repeats_in(k, tag, out),
+                    "shuffle" | "sort" | "group" if items == ["choice"] => {
+                        self.repeats_in(k, items, out)
+                    }
                     "repeat" | "repeatForSequence" => {
-                        if let Some(r) = self.unrolled(k, tag) {
+                        if let Some(r) = self.unrolled(k, items) {
                             found = true;
                             kids.push(Kid::Repeat(r));
                             continue;
@@ -206,27 +218,27 @@ impl Dast {
             .collect()
     }
 
-    /// Repeat `n`'s choices (its `<tag>`s) and values, when both are written in it and
+    /// Repeat `n`'s choices (its `items`) and values, when both are written in it and
     /// nothing else is: no name that is read, by which an iteration could
     /// be, and nothing a copy could not hold.
-    pub(super) fn unrolled(&self, n: NodeId, tag: &str) -> Option<Unrolled> {
+    pub(super) fn unrolled(&self, n: NodeId, items: &[&str]) -> Option<Unrolled> {
         let values = match self.str(n) == "repeatForSequence" {
             true => self.numbers(n)?,
             false => self.pieces(n)?,
         };
-        self.unrolled_over(n, tag, values)
+        self.unrolled_over(n, items, values)
     }
 
     /// How many choices repeat `n` holds, where over the entries of the list
     /// `m` names it could be written out.
     pub(super) fn choices_over(&self, n: NodeId, m: NodeId) -> Option<usize> {
-        let over = self.unrolled_over(n, "choice", vec![Value::Entry(m, 1)])?;
+        let over = self.unrolled_over(n, &["choice"], vec![Value::Entry(m, 1)])?;
         Some(over.choices.len())
     }
 
     /// Repeat `n`'s choices over `values`, its others being as
     /// [`Self::unrolled`] says.
-    fn unrolled_over(&self, n: NodeId, tag: &str, values: Vec<Value>) -> Option<Unrolled> {
+    fn unrolled_over(&self, n: NodeId, items: &[&str], values: Vec<Value>) -> Option<Unrolled> {
         let sequence = self.str(n) == "repeatForSequence";
         let (mut value_name, mut index_name) = (None, None);
         for a in self.attrs(n) {
@@ -248,7 +260,7 @@ impl Dast {
         for &k in self.children(n) {
             match self.kind(k) {
                 NodeKind::Text if self.str(k).trim().is_empty() => {}
-                NodeKind::Element if self.str(k) == tag => choices.push(k),
+                NodeKind::Element if items.contains(&self.str(k)) => choices.push(k),
                 // The parser's own, for the names in the repeat.
                 NodeKind::Element if self.str(k) == "_repeatSetup" => {}
                 _ => return None,

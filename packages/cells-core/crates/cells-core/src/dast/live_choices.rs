@@ -108,7 +108,7 @@ impl Dast {
             .filter_map(|name| self.attr_peek(n, name))
             .flat_map(|a| self.attr_children(a))
             .find(|&&k| self.kind(k) == NodeKind::Macro)?;
-        if self.unrolled(n, "choice").is_some() {
+        if self.unrolled(n, &["choice"]).is_some() {
             return None;
         }
         self.choices_over(n, *reads)

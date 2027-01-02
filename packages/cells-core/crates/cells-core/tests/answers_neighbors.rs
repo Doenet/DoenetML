@@ -154,3 +154,52 @@ fn a_box_in_a_nested_option_not_picked_goes_before_the_pick() {
     }
     assert!(passed_over > 0);
 }
+
+/// What a group or a repeat in a card sort, a matching or a parsons problem
+/// gives are its items, as if written there; what can't be written out is
+/// refused, not left out.
+#[test]
+fn a_problem_has_the_items_a_group_or_a_repeat_gives() {
+    let shown = |src: &str| {
+        let doc = load(&format!("<p name=\"p\">{src}</p>")).unwrap();
+        let refused = (doc.diagnostics().iter())
+            .filter(|d| d.code == "cells-unsupported")
+            .count();
+        (doc.rendered_text(doc.resolve_path("p").unwrap()), refused)
+    };
+    for (src, text) in [
+        (
+            r#"<cardSort shuffleOrder="false"><pile><group><card>p</card><card>q</card></group></pile><repeatForSequence to="2" valueName="v"><card>$v</card></repeatForSequence></cardSort>"#,
+            "pq12",
+        ),
+        (
+            r#"<matching shuffleOrder="false"><group><match><premise>p</premise><response>a</response></match></group><repeatForSequence to="2" valueName="v"><match><premise>$v</premise><response>a$v</response></match></repeatForSequence></matching>"#,
+            "pa1a12a2",
+        ),
+        (
+            r#"<parsons shuffle="false"><group><block>p</block></group><block>q</block><anyOrder><group><block>r</block><block>s</block></group></anyOrder></parsons>"#,
+            "pqrs",
+        ),
+    ] {
+        assert_eq!(shown(src), (text.to_string(), 0), "{src}");
+    }
+    for src in [
+        r#"<cardSort><card>q</card><group hide="$b"><card>r</card></group></cardSort>"#,
+        r#"<parsons><block>q</block><conditionalContent condition="$b"><block>r</block></conditionalContent></parsons>"#,
+    ] {
+        let src = format!("<booleanInput name=\"b\"/>{src}");
+        assert_eq!(shown(&src).1, 1, "{src}");
+    }
+}
+
+/// The cards of a hidden pile take no part, as a hidden card doesn't (#5877).
+#[test]
+fn a_hidden_pile_hides_its_cards() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><cardSort name="c" shuffleOrder="false"><pile><card>p</card><card>q</card></pile><pile hide="$b"><card>r</card><card>s</card></pile></cardSort>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.value("c", "activeCards"), Some(15.0));
+    cells_core::testing::request_prop(&mut doc, "b.value", 1.0);
+    assert_eq!(doc.value("c", "activeCards"), Some(3.0));
+}
