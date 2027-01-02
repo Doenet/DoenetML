@@ -2328,8 +2328,8 @@ expectedFailures:
 ### function.points-not-numbers: an entry that isn't a point of numbers is an error, and the others make the function
 
 **Statement.** An entry of `through`, `minima`, `maxima` or `extrema` written as something that
-isn't a point whose coordinates are numbers (`(a,b)`, `A`), or as a point with neither coordinate
-(`(,)`), or one of `throughSlopes` that isn't a number (`5a`), is an error at its attribute
+isn't a point whose coordinates are numbers (`(a,b)`, `A`), or as a point with neither coordinate (`(,)`), or a
+point of `through` with one left out (`(2,)`), or one of `throughSlopes` that isn't a number (`5a`), is an error at its attribute
 (DIAGNOSTICS-2.8), and the function is made from the other entries. With none left, it is the
 function made without the attribute.
 
@@ -2388,6 +2388,35 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "minima=\"B\""'
             - 'after the load: unexpected warning doenet-w0106 at "maxima=\"C\""'
             - 'after the load: unexpected warning doenet-w0106 at "extrema=\"D\""'
+```
+
+```yaml case
+name: a through point with one coordinate left out is an error at through, and the others make the function
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><function name="f" through="(0,3) (2,) (5,8)"/><function name="g" through="(0,3) (,7) (5,8)"/></setup>
+    <p name="p">$$f(0) $$f(2) $$f(5)|$$g(0) $$g(2) $$g(5)</p>
+expect:
+    showsOf: [{ name: p, shows: "3 5 8|3 5 8" }]
+    diagnostics:
+        - { level: error, marks: 'through="(0,3) (2,) (5,8)"' }
+        - { level: error, marks: 'through="(0,3) (,7) (5,8)"' }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "the coordinate left out is a number, silently"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "through=\"(0,3) (2,) (5,8)\""'
+            - 'after the load: no error at "through=\"(0,3) (,7) (5,8)\""'
+    js:
+        ref: "#6018"
+        reason: "a warning at the function, not an error at through"
+        fails:
+            - 'after the load: no error at "through=\"(0,3) (2,) (5,8)\""'
+            - 'after the load: no error at "through=\"(0,3) (,7) (5,8)\""'
+            - 'after the load: unexpected warning doenet-w0040 at "<function name=\"f\" through=\"(0,3) (2,) (5,8)\"/>"'
+            - 'after the load: unexpected warning doenet-w0040 at "<function name=\"g\" through=\"(0,3) (,7) (5,8)\"/>"'
 ```
 
 ```yaml case
@@ -3096,9 +3125,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
   minimum. With its height left out before a point of `through`
   (`extrema="(2,)" through="(5,3)"`) the JavaScript core doesn't load the document (#5229), and the
   cells core makes it a maximum.
-- **A point of `through` with a coordinate left out** (`through="(0,3) (2,) (5,8)"`): not stated. The
-  JavaScript core makes the function without it, with a warning at the function; the cells core puts
-  a number in its place, with none.
 - **A coordinate a reader can leave blank, or make something that isn't a number**
   (`through="(1,$mi)"`): not stated. While it is, the JavaScript core makes the function without that
   point, and the cells core makes it a blank everywhere. The JavaScript core gives an info at the

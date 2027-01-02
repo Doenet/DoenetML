@@ -32,6 +32,26 @@ ignored: they run only with the set. A `<triggerSet>` may hold a `<triggerSet>`,
 in their place among the outer set's, with no diagnostic.
 
 ```yaml case
+name: a click on an object that runs a set runs once what is chained to it, and each link after
+doenetML: |
+    <number name="s">0</number><number name="t">0</number><number name="u">0</number>
+    <graph><point name="A">(1,2)</point></graph>
+    <triggerSet name="c" triggerWhenObjectsClicked="$A"><updateValue target="$t" newValue="$t+1"/></triggerSet>
+    <triggerSet name="d" triggerWith="$c"><updateValue target="$s" newValue="$s+10"/></triggerSet>
+    <updateValue target="$u" newValue="$u+100" triggerWith="$d"/>
+    <p name="p">$t $s $u</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }] }
+steps:
+    - { do: click, name: A, expect: { showsOf: [{ name: p, shows: "1 10 100" }] } }
+expectedFailures:
+    cells:
+        ref: "#6015"
+        reason: "what is chained to the set runs twice, and again at each link"
+        fails:
+            - 'after step 1 (click): p shows'
+```
+
+```yaml case
 name: a click runs every action in it, in the order written, and its actions are not buttons of their own
 doenetML: |
     <p name="v"><boolean name="b"/> <text name="hello"></text> <number name="n">1</number> <number name="m">1</number></p>
