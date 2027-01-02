@@ -204,3 +204,36 @@ fn what_is_added_reads_the_names_around_its_button() {
     press(&mut doc, "s.add");
     assert_eq!(common::text(&doc, "t.n"), "a;3");
 }
+
+/// A `hide` written on a copy of what a copied container holds hides it, in
+/// what the page is sent too (INHERITANCE-1.12, #6004).
+#[test]
+fn a_hidden_child_added_in_a_copied_container_is_not_drawn() {
+    use cells_core::api::Element;
+    use cells_core::view::{DisplayFlags, View};
+    for copy in [
+        "copy",
+        "copyWithState",
+        "extend",
+        "copyWithState hide=\"false\" copy",
+    ] {
+        let (copy, drawn) = match copy.split_once(" hide=\"false\"") {
+            Some((copy, _)) => (format!("{copy}=\"$k\" hide=\"false\""), 1),
+            None => (format!("{copy}=\"$k\" hide"), 0),
+        };
+        let src = format!(
+            r#"<module name="m"><setup><number name="k">3</number></setup><graph name="g"/>
+            <callAction name="add" actionName="addChildren" target="$g"><number {copy}/><point>(1,2)</point></callAction></module>
+            <module name="c" copy="$m"/>"#
+        );
+        let mut doc = load(&src).unwrap();
+        press(&mut doc, "c.add");
+        let root = View::new(&doc, DisplayFlags::default(), Default::default()).tree(&doc);
+        let count = |tag: &str| {
+            (root.elements.values())
+                .filter(|e| matches!(e, Element::Component { component_type, .. } if component_type == tag))
+                .count()
+        };
+        assert_eq!((count("number"), count("point")), (drawn, 1), "{src}");
+    }
+}

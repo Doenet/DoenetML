@@ -41,13 +41,6 @@ expect: { showsOf: [{ name: x.p, shows: "0 0" }] }
 steps:
     - { do: click, name: x.c, expect: { showsOf: [{ name: x.p, shows: "2 2" }] } }
     - { do: click, name: x.c, expect: { showsOf: [{ name: x.p, shows: "4 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#6022"
-        reason: "an action reads the values from before the call"
-        fails:
-            - 'after step 1 (click): x.p shows'
-            - 'after step 2 (click): x.p shows'
 ```
 
 ```yaml case
@@ -64,14 +57,6 @@ steps:
     - { do: click, name: c, expect: { showsOf: [{ name: p, shows: "1 1 0" }] } }
     - { do: click, name: B, expect: { showsOf: [{ name: p, shows: "2 2 2" }] } }
     - { do: click, name: d, expect: { showsOf: [{ name: p, shows: "3 3 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#6022"
-        reason: "an action reads the values from before the call"
-        fails:
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (click): p shows'
 ```
 
 ```yaml case

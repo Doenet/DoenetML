@@ -823,7 +823,10 @@ fn hidden_by_its_own(r: &mut Reader<'_>, c: CompIdx) -> bool {
     if doc.components.shown_as_value.contains(&c) {
         return false;
     }
-    let mut x = doc.referent(c);
+    // One with a `hide` written on it says for itself, whatever a source
+    // that a copied container made is (INHERITANCE-1.12, #6004).
+    let written = !no_own && doc.attr_text(c, "hide").is_some();
+    let mut x = doc.referent(c).filter(|_| !written);
     let mut seen = 0;
     while let Some(at) = x {
         if let Some(hidden) = entry_own_hidden(r, at, 0) {

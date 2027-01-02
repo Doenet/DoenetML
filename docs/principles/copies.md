@@ -84,13 +84,6 @@ steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "4|3" }] } }
     - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "4|3, 3" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "4|3, 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#6027"
-        reason: "the copy starts from the value its source has now"
-        fails:
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (reload): p shows'
 ```
 
 ```yaml case

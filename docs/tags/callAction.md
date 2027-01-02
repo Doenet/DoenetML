@@ -115,14 +115,6 @@ steps:
     - { do: click, name: d, expect: { showsOf: [{ name: q, shows: "k 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41" }] } }
     - { do: click, name: d, expect: { showsOf: [{ name: q, shows: "k 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42" }] } }
     - { do: reload, expect: { showsOf: [{ name: q, shows: "k 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42" }] } }
-expectedFailures:
-    cells:
-        ref: "#6021"
-        reason: "the added children disappear, then lose their values"
-        fails:
-            - 'after step 41 (click): q shows'
-            - 'after step 42 (click): q shows'
-            - 'after step 43 (reload): q shows'
 ```
 
 ```yaml case
@@ -147,13 +139,6 @@ expect: { shows: "3[graph:]" }
 steps:
     - { do: click, name: c.ca, expect: { shows: "3[graph: point]" } }
     - { do: click, name: c.ca, expect: { shows: "3[graph: point, point]" } }
-expectedFailures:
-    cells:
-        ref: "#6004"
-        reason: "the hidden number is drawn"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case

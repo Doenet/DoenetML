@@ -4508,11 +4508,6 @@ steps:
     - { do: click, name: s.b, expect: { showsOf: [{ name: p, shows: "1 10 100" }] } }
     - { do: click, name: e.b, expect: { showsOf: [{ name: p, shows: "2 20 100" }] } }
 expectedFailures:
-    cells:
-        ref: "#6027"
-        reason: "a click in the extend also runs the action outside, chained to the original's button"
-        fails:
-            - 'after step 2 (click): p shows'
     js:
         ref: "#6027"
         reason: "an action chained inside runs twice, and never in the extend"
