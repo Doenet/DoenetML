@@ -2240,6 +2240,24 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// Reference `m` of attribute `decl`, which links its element to what it
+    /// names ([`AttrDecl::links_each_case`]).
+    ///
+    /// [`AttrDecl::links_each_case`]: crate::components::AttrDecl::links_each_case
+    pub(in crate::compile) fn plan_link(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        decl: &crate::components::AttrDecl,
+        m: NodeId,
+    ) -> Result<RefId> {
+        let waited_on = std::mem::replace(&mut ar.waited_on, decl.links_each_case());
+        let p = self.plan_ref(ar, t, scope, m);
+        ar.waited_on = waited_on;
+        p
+    }
+
     pub(in crate::compile) fn plan_ref(
         &self,
         ar: &mut Arenas,

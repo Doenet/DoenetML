@@ -3108,10 +3108,7 @@ impl Reader<'_> {
                     text: self.attr_text(a).unwrap_or_default(),
                 })?;
                 // An action named in each case is each case's (#3840).
-                let waited_on = std::mem::replace(&mut ar.waited_on, true);
-                let p = self.plan_ref(ar, t, scope, m);
-                ar.waited_on = waited_on;
-                let p = p?;
+                let p = self.plan_link(ar, t, scope, decl, m)?;
                 // An entry of a list whose entries are components (`$ml[2]`
                 // of a list of maths) is the component there, as the build
                 // links it (LISTS-2.6, #4695).
@@ -3138,7 +3135,7 @@ impl Reader<'_> {
             // Literal text, or one reference to a component.
             AttrKind::Link => match self.single_macro(a) {
                 Some(m) => {
-                    let p = self.plan_ref(ar, t, scope, m)?;
+                    let p = self.plan_link(ar, t, scope, decl, m)?;
                     // An entry of a list of points is the point the list
                     // draws there (`$pl[3]`, #4697).
                     let plan = &ar.refs[p.index()];

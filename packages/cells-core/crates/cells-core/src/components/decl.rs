@@ -485,6 +485,17 @@ pub struct AttrDecl {
     pub kind: AttrKind,
 }
 
+impl AttrDecl {
+    /// Whether what it names in the cases of a conditional is each case's,
+    /// of which the one shown acts, not a stand-in for them: what its
+    /// element waits on (`triggerWith="$a"`, #3163) or acts on
+    /// (`target="$a"`, #3840), and where a link leads (`to="$cc.b"`, #5973).
+    pub(crate) fn links_each_case(&self) -> bool {
+        matches!(self.kind, AttrKind::After(_) | AttrKind::Component)
+            || self.kind == AttrKind::Link && self.name == "to"
+    }
+}
+
 /// How a type reads its children: what they are parsed into before the planner
 /// runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

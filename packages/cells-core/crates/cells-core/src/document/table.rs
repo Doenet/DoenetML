@@ -209,13 +209,20 @@ impl ComponentTable {
     /// a `<ref to="$sec">`'s target, the component its `linkText` reads
     /// (#2947); none for a link written as text.
     pub fn link_target(&self, c: CompIdx) -> Option<CompIdx> {
+        self.link_targets(c).next()
+    }
+
+    /// The components `c`'s `Link` attribute names: one, or of a name in the
+    /// cases of a conditional, each case's (`to="$cc.b"`).
+    pub(crate) fn link_targets(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
         let ty = self.component_type[c.index()];
         let attr = ty
             .def()
             .attributes
             .iter()
-            .position(|a| a.kind == crate::components::AttrKind::Link)?;
-        self.linked(c, attr as u16).next()
+            .position(|a| a.kind == crate::components::AttrKind::Link);
+        attr.into_iter()
+            .flat_map(move |attr| self.linked(c, attr as u16))
     }
 
     /// The cell indices of component `c`'s props, in prop order

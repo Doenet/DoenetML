@@ -932,9 +932,20 @@ fn is_address(to: &str) -> bool {
             .any(|scheme| plain.starts_with(scheme))
 }
 
+/// Whether `c` is shown now: neither it nor what it is in is hidden or in a
+/// case not shown.
+fn shown_now(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let doc = r.doc;
+    let gates: Vec<_> = doc.gates_around(c).collect();
+    gates.into_iter().all(|gate| r.cell(gate) == 1.0)
+        && std::iter::successors(Some(c), |&p| doc.parent(p))
+            .all(|p| !super::read::hidden_by_hide(r, p))
+}
+
 /// The element a ref's `to` names: the component the core resolved where
 /// the ref is written (#2947); none for a web address, or a reference
-/// that names nothing.
+/// that names nothing or what isn't shown, which it leads to again once it
+/// is (ref.link, #5973).
 fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let to = r.doc.attr_text(c, "to");
     // A link to another activity, `doenet:<id>` and what follows it (a
@@ -946,13 +957,24 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .map(|rest| rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len())))
         .map(|(id, postfix)| (id.to_string(), postfix.to_string()));
     let target = r.doc.components.link_target(c);
+    let shown = (r.doc.components.link_targets(c)).find(|&t| shown_now(r, t));
     // Any other address as written, as the current core sends it: a web
     // address, a mail or telephone one, one relative to the page, or a
     // fragment of it (`#n`).
     let url = to
         .filter(|t| target.is_none() && activity.is_none() && is_address(t))
         .map_or(Value::Null, Value::from);
-    let target = target
+    // The iteration a name is alone in leads to it too, by its own address,
+    // and one that several cases hold has one address.
+    let several = r.doc.components.link_targets(c).nth(1).is_some();
+    let address = shown.and_then(|t| {
+        let url = r.text(c, "url");
+        let own = r.html_id(t)?;
+        let after = own.strip_prefix(url.strip_prefix('#')?);
+        let alone = after.and_then(|s| s.strip_prefix('.')) == r.doc.name(t);
+        (several || alone && r.doc.name(t).is_some()).then(|| url[1..].to_string())
+    });
+    let target = shown
         .and_then(|t| r.id_of(t))
         .map_or(Value::Null, Value::from);
     let mut out = props([
@@ -969,6 +991,9 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // A button that is disabled can't be pressed; a link stays one.
         ("disabled", (r.kept_prop(c, "disabled") == Some(1.0)).into()),
     ]);
+    if let Some(address) = address {
+        out.insert("targetRendererId".into(), address.into());
+    }
     if let Some((id, postfix)) = activity {
         out.insert("activityId".into(), id.into());
         out.insert("activityUrlPostfix".into(), postfix.into());

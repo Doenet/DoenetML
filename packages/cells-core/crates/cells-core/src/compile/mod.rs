@@ -1032,6 +1032,8 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             Some((_, "from" | "copy" | "copyWithState" | "bindValueTo" | "for" | "condition")) => {
                 continue;
             }
+            // A link leads nowhere then, which the reader sees (ref.link).
+            Some((n, "to")) if dast.str(n) == "ref" => continue,
             Some((n, _)) if matches!(dast.str(n), "updateValue" | "callAction" | "triggerSet") => {
                 continue;
             }

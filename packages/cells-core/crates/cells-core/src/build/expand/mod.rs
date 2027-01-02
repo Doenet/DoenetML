@@ -2112,18 +2112,16 @@ impl<'c> Builder<'c> {
                     continue;
                 };
                 // What waits on a name every case declares waits on each
-                // case's, of which the one shown is what acts (#5909). So
-                // does what acts on an action each case declares, which
-                // nothing stands in for (#3840).
+                // case's, of which the one shown is what acts (#5909), and a
+                // link leads to the one shown (#5973). So does what acts on
+                // an action each case declares, which nothing stands in for
+                // (#3840).
+                let decl = &ty.def().attributes[usize::from(attr)];
                 let of = self.components.component_type[target.index()];
-                let each = match ty.def().attributes[usize::from(attr)].kind {
-                    crate::components::AttrKind::After(_) => true,
-                    crate::components::AttrKind::Component => {
-                        !of.copyable() || of.def().flags.warns_when_dropped
-                    }
-                    _ => false,
-                };
-                if each {
+                let stood_in_for = decl.kind == crate::components::AttrKind::Component
+                    && of.copyable()
+                    && !of.def().flags.warns_when_dropped;
+                if decl.links_each_case() && !stood_in_for {
                     let named = self.in_cases(target);
                     (self.components.links).extend(named.into_iter().map(|m| (inst.comp, attr, m)));
                 } else {

@@ -8313,6 +8313,25 @@ impl<'a> PlanCtx<'_, 'a> {
 
     pub(crate) fn ref_prop(&mut self, p: RefId, name: &str) -> Option<RefId> {
         let ty = self.ref_elem_type(p)?;
+        self.prop_as(p, ty, name)
+    }
+
+    /// Property `name` of what a link leads to ([`ref_prop`](Self::ref_prop)),
+    /// one named in the cases of a conditional (`to="$cc.b"`) too.
+    pub(crate) fn linked_prop(&mut self, p: RefId, name: &str) -> Option<RefId> {
+        let plan = &self.p.ar.refs[p.index()];
+        let in_cases = match plan.steps.last() {
+            Some(Step::Iface(cid, id)) if plan.prop.is_none() && plan.entries.is_empty() => {
+                self.p.rd.iface_join(*cid, id)
+            }
+            _ => None,
+        };
+        let ty = in_cases.or_else(|| self.ref_elem_type(p))?;
+        self.prop_as(p, ty, name)
+    }
+
+    /// Property `name` of what `p` names, of type `ty`.
+    fn prop_as(&mut self, p: RefId, ty: ComponentType, name: &str) -> Option<RefId> {
         let sel = ty.resolve_prop(name).or_else(|| {
             let spelled = ty
                 .prop_defs()
@@ -9543,6 +9562,47 @@ impl<'a> PlanCtx<'_, 'a> {
         } else {
             format!("${shown}")
         }
+    }
+
+    /// The address of what reference `p` names, as its html id is
+    /// (ref.link): its name, after what picks it, an item or a conditional's
+    /// case (`r:2.item` of `$s.r[2].item`, `cc.b`), and after what it is in
+    /// where its name alone doesn't tell.
+    pub(crate) fn ref_address(&self, p: RefId) -> String {
+        let d = self.p.rd.dast;
+        let shown = self.ref_written(p);
+        let mut depth = 0;
+        let path: Vec<&str> = (shown.trim_start_matches('$'))
+            .split(|c| {
+                depth += i32::from(c == '[') - i32::from(c == ']');
+                c == '.' && depth == 0
+            })
+            .collect();
+        let names = crate::compile::Names::default();
+        let named = |step: &str| names.only(d, step.split('[').next().unwrap_or(step));
+        let picks = |step: &str| {
+            step.contains('[')
+                || named(step)
+                    .and_then(|n| ComponentType::from_tag(d.str(n)))
+                    .is_some_and(|ty| ty.plays(Role::Conditional))
+        };
+        let last = path.len() - 1;
+        let mut first = path.iter().position(|s| picks(s)).unwrap_or(last);
+        while first > 0 && named(path[first]).is_none() {
+            first -= 1;
+        }
+        let kept: Vec<String> = (path.iter().enumerate())
+            .filter(|&(i, s)| i == first || i == last || i > first && picks(s))
+            .map(
+                |(_, s)| match s.strip_suffix(']').and_then(|s| s.split_once('[')) {
+                    Some((name, k)) if k.bytes().all(|b| b.is_ascii_digit()) => {
+                        format!("{name}:{k}")
+                    }
+                    _ => s.to_string(),
+                },
+            )
+            .collect();
+        kept.join(".")
     }
 
     /// Where an error about reference `p` is marked, when the author wrote

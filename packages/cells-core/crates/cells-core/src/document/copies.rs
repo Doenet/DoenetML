@@ -57,7 +57,7 @@ impl Built {
     }
 
     /// The gate cell of each case around `c`, from the nearest.
-    pub(super) fn gates_around(&self, c: CompIdx) -> impl Iterator<Item = CellIdx> + '_ {
+    pub(crate) fn gates_around(&self, c: CompIdx) -> impl Iterator<Item = CellIdx> + '_ {
         std::iter::successors(self.parent(c), |&p| self.parent(p)).filter_map(|p| {
             let active = self.component_type(p).gate_prop()?;
             Some(self.comp_cells(p)[active])
