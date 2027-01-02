@@ -681,7 +681,7 @@ impl Document {
     /// prefill as written, which its value, that LaTeX read as an entry,
     /// is not (mathInput.remove-strings, #2996). None for any other.
     pub fn prefill_shown_latex(&self, input: CompIdx) -> Option<String> {
-        let text = self.attr_text(input, "prefill")?;
+        let text = self.input_attr(input, "prefill")?;
         let remove: Vec<String> = self
             .box_attr(input, "removeStrings")?
             .split_whitespace()

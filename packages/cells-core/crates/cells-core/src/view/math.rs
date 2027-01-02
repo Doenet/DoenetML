@@ -499,7 +499,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                 // An `<me>`, one equation, is the type of an `<md>` and is
                 // sent by its own name, as the current core sends it: an
                 // exporter writes its lines as one equation, not as rows.
-                name_of: Some(|doc, c, _| (doc.written_tag(c) == Some("me")).then_some("me")),
+                name_of: Some(|doc, c, _| (doc.source_tag(c) == Some("me")).then_some("me")),
                 // An input written in it, or in one of its rows, is drawn
                 // over a slot of the display, as in an `<m>`: its inputs,
                 // or the rows that hold them, are its only children.

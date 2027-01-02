@@ -108,7 +108,7 @@ pub(crate) struct StyleTables {
 }
 
 impl StyleTables {
-    /// The scope element `node` makes, when it is one.
+    /// The scope element `node` makes, when it is one that defines a style.
     pub(crate) fn scope(&self, node: NodeId) -> Option<&Scope> {
         self.scopes.get(&node).map(|s| &**s)
     }
@@ -212,7 +212,11 @@ fn visit(
         match element_type(d, c) {
             Some(t) if t.def().flags.style_scope => {
                 let scope = scope_of(d, live, names, c, inherited, tables, diags);
-                tables.scopes.insert(c, scope.clone());
+                // One that defines nothing has the table around it, where a
+                // copy of it sits too.
+                if !Arc::ptr_eq(&scope, inherited) {
+                    tables.scopes.insert(c, scope.clone());
+                }
                 visit(d, live, names, c, &scope, tables, diags);
             }
             _ => visit(d, live, names, c, inherited, tables, diags),
