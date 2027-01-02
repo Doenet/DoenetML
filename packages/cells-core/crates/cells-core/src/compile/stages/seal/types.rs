@@ -590,12 +590,13 @@ impl<'s, 'a> Types<'s, 'a> {
                         number
                     }
                 }
-                // What `by` says: the math when it is math.
-                Flow::HeldBy(by, _, _) => {
+                // What it stands for, a number as math among them: the math
+                // when `by` is math.
+                Flow::HeldBy(by, _, numeric) => {
                     if self.port(t, e, by.index()) == PortType::Math {
                         PortType::Math
                     } else {
-                        PortType::Num
+                        self.port(t, e, numeric.index())
                     }
                 }
                 // Lowered to operators, or NaN: a number either way.

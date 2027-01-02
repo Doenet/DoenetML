@@ -101,3 +101,44 @@ fn a_list_of_a_conditional_passes_it_to_the_list_its_case_shows() {
     step(4.0, "1", "||5, 6, 7|8");
     step(1.0, "2", "2|2|2|8");
 }
+
+/// A case's math that is a number takes what is typed through the list of
+/// the conditional, as it does typed into `<mathInput>$cc</mathInput>`: a
+/// number or a symbol (ACTIONS-1.4, CHOICES-1.8).
+#[test]
+fn one_math_takes_an_entry_through_the_list_of_its_conditional() {
+    for (list, binding) in [
+        (r#"<list name="w">$cc</list>"#, "$w"),
+        (r#"<list name="w" type="math">$cc</list>"#, "$w"),
+        (r#"<list name="w">$cc</list>"#, "$cc"),
+    ] {
+        steps(
+            &format!(
+                r#"<booleanInput name="c">true</booleanInput><math name="m">3</math><conditionalContent name="cc" condition="$c">$m</conditionalContent>{list}<mathInput list name="i">{binding}</mathInput><p name="p">$w|$m</p>"#
+            ),
+            "3|3",
+            &[
+                ("4", "4|4"),
+                ("x", "x|x"),
+                ("5, 6", "x|x"),
+                ("7", "7|7"),
+                ("hide", "|7"),
+            ],
+        );
+    }
+}
+
+/// So does one among other items: all of an entry is taken, not its other
+/// items alone.
+#[test]
+fn a_case_among_other_items_takes_its_entry_with_them() {
+    for ty in ["", r#" type="number""#] {
+        steps(
+            &format!(
+                r#"<booleanInput name="c">true</booleanInput><math name="m">3</math><conditionalContent name="cc" condition="$c">$m</conditionalContent><list name="w"{ty}>$cc 7</list><mathInput list name="i">$w</mathInput><p name="p">$w|$m</p>"#
+            ),
+            "3, 7|3",
+            &[("6, 8", "6, 8|6")],
+        );
+    }
+}

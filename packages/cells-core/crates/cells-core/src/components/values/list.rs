@@ -284,6 +284,11 @@ pub(crate) fn entry_ports(
                     ports.push(wiring.hidden(source));
                     continue;
                 }
+                if ctx.is_what_a_case_shows(*q) {
+                    let math = super::math_of_case(ctx, wiring, *q);
+                    ports.push(wiring.hidden(math));
+                    continue;
+                }
                 // An iteration's value (`$v`) may be a number, which has no
                 // expression of its own.
                 if ctx.ref_elem_type(*q) == Some(ComponentType::MathValue)

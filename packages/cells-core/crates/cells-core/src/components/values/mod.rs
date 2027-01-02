@@ -891,6 +891,25 @@ fn number_of_expr(
     Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![held])
 }
 
+/// The math `p` names, what the case shown of a conditional holds, as a
+/// write may change it (CHOICES-1.8, ACTIONS-1.4): its expression, or its
+/// number as written where the math of every case is a number, which takes a
+/// math that is none as a symbolic number (ADR 0139).
+pub(crate) fn math_of_case(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+    let id = ctx
+        .entry_math(&ListEntry::Ref(p))
+        .expect("a reference is math");
+    let expr = wiring.hidden(Source::sym_expr(id, Post::None));
+    let held = wiring.hidden(Source::Flow(crate::compile::ir::Flow::MathHandle(
+        id,
+        Post::None,
+    )));
+    let number = wiring.hidden(Source::reference(p));
+    let written = OpSpec::Sym(SymKind::NumberAsWritten { symbolic: true });
+    let written = wiring.hidden(Source::computed(written, vec![number, expr, expr]));
+    Source::held_by(held, held, written)
+}
+
 /// Entry `entry` of a value list whose entries are `kind`, as its wire:
 /// a reference an alias of what it names (a math cell read as the number
 /// it holds in a number list), a piece of text a given value of `kind`.
@@ -930,6 +949,13 @@ fn entry_wire(
                     )],
                 )
                 .into()
+            }
+            ListEntry::Ref(p)
+                if kind == EntryKind::Math
+                    && ctx.entry_kind(&entry) == Some(crate::compile::api::ValueKind::Math)
+                    && ctx.is_what_a_case_shows(p) =>
+            {
+                math_of_case(ctx, wiring, p).into()
             }
             ListEntry::Ref(_) if kind == EntryKind::Math => {
                 let id = ctx.entry_math(&entry).expect("a reference is math");

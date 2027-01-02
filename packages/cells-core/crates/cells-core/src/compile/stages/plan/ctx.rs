@@ -6385,6 +6385,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether `p` names what the case shown of a conditional holds.
+    pub(crate) fn is_what_a_case_shows(&self, p: RefId) -> bool {
+        let last = self.p.ar.refs[p.index()].steps.last();
+        matches!(last, Some(Step::Iface(cid, _)) if self.p.rd.choice(*cid).reactive)
+    }
+
     /// Whether `p` names an element that holds one reference alone, the
     /// `valueName` of a repeat it is in (`<math>$v</math>`).
     fn holds_an_iterations_value(&self, p: RefId) -> bool {
