@@ -5,7 +5,7 @@
 mod common;
 
 use cells_core::testing::test_utils::load;
-use common::{move_point, move_points, set, text};
+use common::{move_point, move_points, set, text, type_into};
 
 fn doc(shape: &str, read: &str) -> cells_core::Document {
     load(&format!(
@@ -145,4 +145,21 @@ fn a_parabola_through_a_repeats_points() {
         set(&mut doc, "n", "value", n);
         assert_eq!(text(&doc, "p"), of, "{n}");
     }
+}
+
+/// An empty input is a blank, which the center keeps (circle.empty-attribute);
+/// a conditional that shows nothing is as not written (VALUES-1.7).
+#[test]
+fn a_blank_center_is_a_blank_and_one_not_shown_is_the_default() {
+    let mut doc = doc(
+        r#"<mathInput name="mi"/><circle name="s" center="$mi"/><circle name="t" center="$k"/>"#,
+        "$s.center|$t.center",
+    );
+    assert_eq!(text(&doc, "p"), "(＿, ＿)|(0, 0)");
+    type_into(&mut doc, "mi", "(2,3)");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "(2, 3)|(1, 5)");
+    type_into(&mut doc, "mi", "");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(text(&doc, "p"), "(＿, ＿)|(0, 0)");
 }
