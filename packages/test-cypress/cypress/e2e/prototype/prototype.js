@@ -160,3 +160,13 @@ export function setRunnerFlag(flag) {
     cy.wait(100);
     cy.get("#testRunner_toggleControls").click();
 }
+
+/** What was submitted last has locked. The button or field that submitted it
+ * keeps the focus, held as unavailable (#2577), and is natively disabled once
+ * the focus leaves it, which this makes it do. */
+export function leaveLocked() {
+    cy.focused()
+        .should("have.attr", "aria-disabled", "true")
+        .and("not.be.disabled")
+        .blur();
+}

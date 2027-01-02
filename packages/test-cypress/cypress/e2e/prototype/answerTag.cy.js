@@ -33,6 +33,7 @@ import { toMathJaxString } from "../../../src/util/mathDisplay";
 import {
     dragInGraph,
     knownFailure,
+    leaveLocked,
     loadPrototype,
     openInlineChoiceMenu,
     setRunnerFlag,
@@ -42,16 +43,6 @@ import {
  * `partialcorrect` or `unvalidated` ("Check Work"). */
 function shows(selector, kind) {
     cy.get(selector).should("have.class", `check-work-${kind}`);
-}
-
-/** The answer submitted last has locked. What submitted it, a button or a
- * field, keeps the focus, held as unavailable (#2577), and is natively
- * disabled once the focus leaves it. */
-function leaveLocked() {
-    cy.focused()
-        .should("have.attr", "aria-disabled", "true")
-        .and("not.be.disabled")
-        .blur();
 }
 
 describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
