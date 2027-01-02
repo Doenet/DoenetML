@@ -1160,10 +1160,10 @@ impl Planning<'_> {
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok();
         let plan = p.map(|p| self.ar.refs[p.index()].clone());
         // The path of one by an index names the index's own.
-        if !plan
-            .as_ref()
-            .is_some_and(|p| crate::compile::read::goes_by_index(&p.steps))
-        {
+        let by_cell = |s: &Step| matches!(s, Step::Item(_, ix) if ix.is_dynamic());
+        if !plan.as_ref().is_some_and(|p| {
+            crate::compile::read::goes_by_index(&p.steps) || p.steps.iter().any(by_cell)
+        }) {
             self.ar.truncate_refs(n);
         }
         plan.filter(|of| of.prop.is_none() && of.entries.is_empty() && !of.names_nothing())

@@ -239,3 +239,15 @@ fn a_link_and_a_cell_keep_what_their_element_writes() {
     let cell = r#"<tabular><row><cell prefill="A"/></row></tabular>"#;
     assert_eq!(original_and_copy(cell, "cell", &["/text"]), [["A"]]);
 }
+
+/// An entry of a sort of components, in a list in a case, is found by the
+/// sort's order: a path that named itself overflowed the stack.
+#[test]
+fn a_list_in_a_case_holds_an_entry_of_a_sort_of_components() {
+    let doc = load(
+        r#"<conditionalContent condition="true"><sort name="s" sortByProp="atomicNumber"><atom symbol="O"/><atom symbol="N"/></sort>
+        <p name="p"><list name="l">$s[1]</list> $l[1].name</p></conditionalContent>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "\\text{N} Nitrogen");
+}
