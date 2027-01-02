@@ -203,6 +203,8 @@ impl<'a> Planning<'a> {
                                 } else {
                                     v
                                 };
+                                let unwritten = Arg::Const(def.default);
+                                let v = self.rd.or_default(&mut self.ar, site.t, v, unwritten);
                                 self.read_at_site(site, v)
                             }
                             // Literal text that is no number: an error at

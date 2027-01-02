@@ -698,10 +698,17 @@ fn plan_input(
         );
         return Ok(wiring);
     }
-    // A point it names whole is what a math of it reads: its tuple; and a
-    // `<latex>`, its math.
+    // A point it names whole is what a math of it reads: its tuple; so are a
+    // math a component holds (`$P.x`) or a group or a conditional shows; and
+    // a `<latex>`, its math.
     let read_as_math = from_prefill.is_some_and(|p| {
         ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)
+            || ctx.ref_prop_name(p).is_some()
+                && matches!(
+                    ctx.entry_kind(&ListEntry::Ref(p)),
+                    Some(ValueKind::Math | ValueKind::Number)
+                )
+            || ctx.stand_in(p).is_some()
             || ctx.ref_elem_type(p) == Some(ComponentType::Latex)
     });
     // A prefill naming a value is followed until a value is written to the
@@ -789,10 +796,7 @@ fn plan_input(
         let followed = match ctx.entry_kind(&ListEntry::Ref(p)) {
             Some(ValueKind::Text) => {
                 let latex = wiring.hidden(source);
-                let none = Arg::Const(crate::program::MISSING);
-                let read = read_entry(ctx, &mut wiring, &entry, &opts, none, latex);
-                min_width.prefill_latex = Some(PrefillLatex::Followed { latex, read });
-                read
+                latex_followed(ctx, &mut wiring, &entry, &opts, &mut min_width, latex)
             }
             Some(ValueKind::Math | ValueKind::Number)
                 if let Some(id) = ctx.operand_expr(&source) =>
@@ -809,6 +813,30 @@ fn plan_input(
         let expr = until_entered(&mut wiring, followed);
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
+    }
+    // LaTeX written with references in it (`\frac{$a}{$b}`): the text they
+    // make, followed the same way.
+    if attrs.bindValueTo.is_none()
+        && blank
+        && attrs.prefill.is_none()
+        && attrs.prefillLatex.is_none()
+        && ctx.written_attr_text("prefillLatex").is_none()
+        && let Some(nodes) = ctx.written_attr_nodes("prefillLatex")
+    {
+        let children = crate::compile::api::ValueChildren {
+            references: 1,
+            nodes: nodes.into(),
+            value: ChildValue::Math,
+            element: None,
+        };
+        let text_of = crate::components::values::text::text_of;
+        if let Some(latex) = ctx.content_joined(&children, &mut wiring, text_of)? {
+            let latex = wiring.hidden(latex);
+            let read = latex_followed(ctx, &mut wiring, &entry, &opts, &mut min_width, latex);
+            let expr = until_entered(&mut wiring, read);
+            planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
+            return Ok(wiring);
+        }
     }
     // LaTeX it starts as, read as an entry is: the blank when it reads as
     // none (#2996).
@@ -1531,6 +1559,22 @@ fn planned(
 /// The position of `prefillLatex` among its attributes: the element a
 /// reference there names, which the view reads (`Document::linked`).
 pub(crate) const PREFILL_LATEX: u16 = attr::prefillLatex.index() as u16;
+
+/// The math of `latex`, a text a value gives, read as an entry is, which the
+/// input starts as (`prefillLatex`).
+fn latex_followed(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    entry: &Entry,
+    opts: &crate::sym::ParseOpts,
+    texts: &mut Texts,
+    latex: Port,
+) -> Port {
+    let none = Arg::Const(crate::program::MISSING);
+    let read = read_entry(ctx, wiring, entry, opts, none, latex);
+    texts.prefill_latex = Some(PrefillLatex::Followed { latex, read });
+    read
+}
 
 /// The expression of an input that follows its `prefill` until a value is
 /// written to it (ADR 0012, amended): the prefill until then, else what

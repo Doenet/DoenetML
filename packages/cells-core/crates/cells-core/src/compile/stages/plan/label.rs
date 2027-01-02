@@ -102,6 +102,9 @@ impl Planning<'_> {
         {
             // Written with a reference: its name while that is true.
             let is_name = self.echo_reference(t, e, a, "labelIsName", Some(ValueKind::Boolean))?;
+            let is_name = self
+                .rd
+                .or_default(&mut self.ar, t, is_name, Arg::Const(0.0));
             let is_name = self.hide(t, e, is_name);
             let pick = self.hide(t, e, Source::computed_k(OpSpec::Add, is_name, 1.0));
             let none = self.choice_text("");

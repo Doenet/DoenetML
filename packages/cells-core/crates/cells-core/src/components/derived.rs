@@ -2046,7 +2046,11 @@ pub(crate) fn given_settings(dast: &crate::dast::Dast) -> Vec<(crate::dast::Node
     let mut given = Vec::new();
     let mut writes = false;
     let elements = || NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element);
-    let by_reference = |a: &crate::dast::AttrId| dast.attr_children(*a).iter().any(is_macro);
+    // A function called (`$$f(2)`) is an element there.
+    let by_reference = |a: &crate::dast::AttrId| {
+        (dast.attr_children(*a).iter())
+            .any(|&c| matches!(dast.kind(c), NodeKind::Macro | NodeKind::Element))
+    };
     for n in elements() {
         // Most elements write no reference, and give nothing.
         let holds_one = dast.children(n).iter().any(is_macro);

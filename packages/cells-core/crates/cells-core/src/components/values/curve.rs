@@ -2783,7 +2783,8 @@ fn named_points(
 ) -> Result<()> {
     let cap = ctx.live_cap_up_to(LEAST_LIVE.min(most), most);
     let (count, at): (Port, Vec<[Port; 2]>) = if ctx.names_points_as_math(p) {
-        let list = wiring.hidden(Source::reference(p));
+        let list = (ctx.entry_math(&ListEntry::Ref(p))).expect("a reference is math");
+        let list = wiring.hidden(Source::sym_expr(list, crate::program::Post::None));
         let count = wiring.hidden(Source::computed(
             OpSpec::Sym(SymKind::ListCount),
             vec![list],

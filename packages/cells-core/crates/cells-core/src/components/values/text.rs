@@ -287,6 +287,54 @@ fn plan_value(ctx: &mut PlanCtx<'_, '_>) -> Result<(ElemWiring, Wire)> {
     Ok((wiring, value))
 }
 
+/// What `nodes`, given to an attribute that takes one size or number as
+/// text, compute where they write arithmetic over numbers (`$n+1`, `2$n`,
+/// ATTRIBUTES-1.3), as text. None for anything else, such as a number and
+/// its unit (`$w%`).
+pub(crate) fn number_computed(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+) -> Result<Option<Source>> {
+    use crate::compile::ir::expr::Token;
+    let Ok((toks, _)) = ctx.math_tokens(nodes) else {
+        return Ok(None);
+    };
+    // A `%` is the unit of a size.
+    let computes = toks.len() > 1
+        && toks.iter().all(|tok| match tok {
+            Token::Op(op) => matches!(op, '+' | '-' | '*' | '/' | '^'),
+            Token::Num(_) | Token::LParen | Token::RParen => true,
+            Token::Cell(p) => matches!(ctx.ref_kind(*p), Some(ValueKind::Number | ValueKind::Math)),
+            _ => false,
+        });
+    if !computes {
+        return Ok(None);
+    }
+    let number = ctx.scalar_of(nodes)?;
+    let number = wiring.hidden(number);
+    let op = OpSpec::Sym(SymKind::Join {
+        n: 1,
+        kinds: 0,
+        booleans: false,
+        writes: false,
+    });
+    Ok(Some(Source::computed(op, vec![number])))
+}
+
+/// The size `written` with a reference gives, as text: what it computes
+/// ([`number_computed`]), else the text it is.
+pub(crate) fn size_written(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    written: &ValueChildren,
+) -> Result<Wire> {
+    match number_computed(ctx, wiring, &written.nodes)? {
+        Some(number) => Ok(number.into()),
+        None => text_of_children(ctx, wiring, written, None),
+    }
+}
+
 /// The text `children` are, through hidden ports of `wiring`: literal
 /// text (or nothing) its string id, given state as `given` names it, else
 /// a constant; a lone reference another text's value

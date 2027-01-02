@@ -276,6 +276,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Some(ValueKind::Text) | None if !ctx.reads_as_list(p) => Source::reference(p),
             _ => crate::components::values::text::text_of(ctx, &mut wiring, p),
         });
+        // The empty text while a conditional shows nothing (VALUES-1.7).
+        if ctx.shows_nothing_at_times(p) {
+            follows = follows.map(|s| ctx.or_with_no_case(p, s.into(), None, &mut wiring).source);
+        }
     }
     if let Some(written) = follows_joined {
         follows = ctx.content_joined(
@@ -529,7 +533,9 @@ fn size_of_reference(
     // So is one that is a size but can't be used there, a share of more
     // than all the space or of nothing fixed, which `size` reports written.
     if let Some(fixed) = ctx.attr_fixed_text(name) {
-        let fixed = fixed.trim();
+        // Arithmetic is the number it computes.
+        let computed = crate::compile::constant_math(fixed.trim()).map(|v| v.to_string());
+        let fixed = computed.as_deref().unwrap_or(fixed.trim());
         let warning = match read_size(fixed) {
             None => Some((
                 "cells-bad-size",
@@ -573,7 +579,7 @@ fn size_followed(
     written: &ValueChildren,
     expanded: bool,
 ) -> Result<Source> {
-    let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
+    let text = crate::components::values::text::size_written(ctx, wiring, written)?;
     let text = wiring.hidden_wire(text);
     let default = ctx.intern(default_size(name, expanded));
     let default = wiring.hidden(Source::constant(default.to_value()));

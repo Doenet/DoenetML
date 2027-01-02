@@ -226,6 +226,21 @@ impl<'a> SourceReader<'a> {
                         }
                         continue;
                     }
+                    // So is a list of points each option or case holds.
+                    if let Some((cid, ty)) = self.picks_points(ar, t, p) {
+                        let mut counts = (self.choice(cid).branches.iter())
+                            .map(|&b| self.count_points_of(ar, b, self.one_elem(b)?));
+                        let n = (counts.next().flatten())
+                            .filter(|&n| counts.all(|m| m == Some(n)))
+                            .ok_or_else(live_points)?;
+                        for k in 1..=n {
+                            let mut plan = ar.refs[p.index()].clone();
+                            plan.prop =
+                                crate::compile::ir::RefProp::named(ty, &format!("point{k}"));
+                            out.push(GivenPoint::Ref(ar.push_ref(plan)));
+                        }
+                        continue;
+                    }
                     // A collect's points (#3847): each it gathers, where
                     // its source counts them; where a repeat, a choice or
                     // an action does, the collect whole for a type that
@@ -2022,6 +2037,45 @@ impl<'a> SourceReader<'a> {
             }
         }
         None
+    }
+
+    /// How many points element `x` of template `t` holds, as
+    /// [`Self::count_points_named`] counts those named.
+    fn count_points_of(&self, ar: &mut Arenas, t: TemplateId, x: ElemId) -> Option<usize> {
+        for _ in 0..10_000 {
+            match self.points_of(ar, t, x, 0) {
+                Ok(n) => return n,
+                Err(Unplanned { t, e, m }) => {
+                    self.plan_ref(ar, t, e, m).ok()?;
+                }
+            }
+        }
+        None
+    }
+
+    /// The select of one, or the conditional with an else, whose pick or case
+    /// reference `p` of template `t` names whole, each of whose options or cases holds one
+    /// list of points, and the type of those. None for anything else.
+    fn picks_points(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(crate::compile::ir::ChoiceId, ComponentType)> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let cid = match plan.steps.last()? {
+            Step::Iface(cid, path) if path.is_empty() => *cid,
+            _ => self.choice_picked(ar, t, p)?,
+        };
+        let def = self.choice(cid);
+        let mut types = (def.branches.iter())
+            .map(|&b| Some(self.outlined(b).elems[self.one_elem(b)?.index()].component_type));
+        let ty = types.next()??;
+        (def.always_one() && ty.plays(Role::PointValues) && types.all(|of| of == Some(ty)))
+            .then_some((cid, ty))
     }
 
     /// The live length of list of points `e` of template `t`, where the

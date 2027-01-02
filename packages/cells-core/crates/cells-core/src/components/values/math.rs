@@ -437,13 +437,13 @@ pub(crate) fn written_flag(flag: &Source) -> bool {
 
 /// A `true` or `false` setting that a reference gives, none where it is
 /// written, or names a value of another type, which is an error at it, read
-/// as not written.
-pub(crate) fn live_flag(ctx: &PlanCtx<'_, '_>, flag: &Source) -> Option<Source> {
+/// as not written. It is false while the conditional it names shows nothing.
+pub(crate) fn live_flag(ctx: &mut PlanCtx<'_, '_>, flag: &Source) -> Option<Source> {
     match flag {
         Source::Flow(Flow::Alias(Arg::Ref(p, _)))
             if matches!(ctx.ref_kind(*p), Some(ValueKind::Boolean) | None) =>
         {
-            Some(flag.clone())
+            ctx.or_default(Some(flag.clone()), Arg::Const(0.0))
         }
         _ => None,
     }

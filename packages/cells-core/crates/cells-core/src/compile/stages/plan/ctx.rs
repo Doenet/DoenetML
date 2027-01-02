@@ -4061,7 +4061,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether reference `p` reads what a conditional with no `<else>`
     /// shows, missing while no case is.
     pub(crate) fn shows_nothing_at_times(&self, p: RefId) -> bool {
-        self.p.shows_nothing_at_times(p)
+        self.p.rd.shows_nothing_at_times(&self.p.ar, self.t, p)
     }
 
     /// Where reference `p` names the list each case of a conditional with no

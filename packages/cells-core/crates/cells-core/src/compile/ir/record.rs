@@ -1603,6 +1603,7 @@ impl Reader<'_> {
                 continue;
             }
             let value = self.parse_attr(ar, t, scope, node, decl)?;
+            let value = self.or_unwritten(ar, t, component_type.unwritten(decl.name), value);
             record.values.push(value);
         }
         // An operator's operands split as a list's (LISTS-1.6, #5686,
@@ -2476,6 +2477,38 @@ impl Reader<'_> {
         condition
     }
 
+    /// `value` of an attribute that is `unwritten` when it isn't written
+    /// ([`ComponentType::unwritten`]): that while the conditional it names
+    /// shows nothing (VALUES-1.7, #5822).
+    fn or_unwritten(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        unwritten: Option<&[f64]>,
+        value: AttrValue,
+    ) -> AttrValue {
+        match (value, unwritten) {
+            (AttrValue::Scalar(source), Some(&[v])) => {
+                AttrValue::Scalar(self.or_default(ar, t, source, Arg::Const(v)))
+            }
+            (AttrValue::Point(PointAttr::Point(GivenPoint::Ref(p))), Some(&[x, y]))
+                if self.shows_nothing_at_times(ar, t, p) =>
+            {
+                let coord = |j, v| {
+                    Source::op(
+                        OpSpec::NanTo,
+                        vec![Arg::Ref(p, Sel::Coord(j)), Arg::Const(v)],
+                    )
+                };
+                AttrValue::Point(PointAttr::Point(GivenPoint::Tuple([
+                    coord(0, x),
+                    coord(1, y),
+                ])))
+            }
+            (value, _) => value,
+        }
+    }
+
     /// Attribute `decl` of `node`, planned from `scope`.
     fn parse_attr(
         &self,
@@ -2631,7 +2664,12 @@ impl Reader<'_> {
                 // One written as a symbol (`x="2a"`) is its math.
                 // So is a radius (`radius="a"`), whose number is written as
                 // any other.
-                if matches!(decl.name, "x" | "y" | "z" | "radius") {
+                // One a conditional may leave without is a number, for its
+                // default to stand in (`or_unwritten`).
+                let shows_nothing = decl.name == "radius"
+                    && matches!(v, Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                        if self.shows_nothing_at_times(ar, t, p));
+                if matches!(decl.name, "x" | "y" | "z" | "radius") && !shows_nothing {
                     let toks = || Result::Ok(self.math_text(d.attr_children(a))?.toks);
                     // A value named, `$m`, as in the content (`($m, 2)`): an
                     // entry's math comes evaluated (`plan_scalar`).

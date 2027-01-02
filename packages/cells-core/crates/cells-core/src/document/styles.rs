@@ -601,7 +601,7 @@ impl Document {
     /// writes none; and the cells read.
     pub(crate) fn written_style_number(&self, c: CompIdx) -> (Option<f64>, Vec<CellIdx>) {
         let mut reads = Vec::new();
-        if self.attr_text(c, "styleNumber").is_none() {
+        if !self.writes_own_style_number(c) {
             return (None, reads);
         }
         let n = self.own_style_number(c, &mut reads);

@@ -2182,7 +2182,12 @@ impl SourceReader<'_> {
 
     /// Whether `p`, planned from `t`, names a conditional with no else, or
     /// something in one by its name.
-    fn shows_nothing_at_times(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+    pub(in crate::compile) fn shows_nothing_at_times(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
         let no_else = |cid: ChoiceId| {
             let def = self.choice(cid);
             def.reactive && def.conditions.last().is_some_and(|c| c.is_some())

@@ -106,6 +106,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             },
         ),
     };
+    // While the conditional `numDigits` names shows nothing, it is as if not
+    // written: the decimal places decide (VALUES-1.7, #5822).
+    let digits_at_times = match &attrs.numDigits {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.shows_nothing_at_times(*p),
+        _ => false,
+    };
     let num_decimals =
         Wire::attr(attr::numDecimals, attrs.numDecimals).unwrap_or(Wire::constant(0.0));
     let num_digits = Wire::attr(attr::numDigits, attrs.numDigits).unwrap_or(Wire::missing());
@@ -117,6 +123,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         |x| Wire::computed(op, vec![x, by]),
         post.map(|p| p.then(simplify, attrs.expand)),
         |w, [operand, expr, value]| {
+            let value = if digits_at_times {
+                let by_digits = w.hidden_wire(value);
+                let places = vec![at.operand, at.numDecimals];
+                let by_places = w.hidden(Source::computed(OpSpec::RoundDecimals, places));
+                Wire::computed(OpSpec::NanTo, vec![by_digits, by_places])
+            } else {
+                value
+            };
             w.set_planned(Planned {
                 operand,
                 expr,

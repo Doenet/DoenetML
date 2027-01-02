@@ -914,7 +914,7 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             };
             if dast.str(of) != "conditionalContent"
                 || dast.copy_kind(of).is_some()
-                || !crate::components::attr_is_setting(dast.str(n), attr)
+                || !crate::components::attr_is_left_by_nothing(dast.str(n), attr)
                 || !may_show_none(of)
                 || list.iter().any(|d| {
                     d.node == Some(m)

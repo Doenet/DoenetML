@@ -49,14 +49,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let operand = super::value_operand(ctx, &attrs.children)?;
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::IsBetween);
-    let all = attrs.limits.clone();
-    let mut limits = attrs
-        .limits
-        .into_iter()
-        .map(Some)
-        .chain(std::iter::repeat(None));
+    let limits =
+        crate::components::structure::select_random_numbers::spliced_numbers(ctx, attrs.limits)?;
+    let all = limits.clone();
+    let mut limits = limits.into_iter().map(Some).chain(std::iter::repeat(None));
     let mut limit = |k: u32| {
         let wire = match limits.next().flatten() {
+            // A list's entry is math, read as its number.
+            Some(s @ Source::Flow(Flow::Alias(_))) => {
+                let held = wiring.hidden(s);
+                Source::value_of(held, held).into()
+            }
             Some(s) => Wire::scalar(s, GivenId::Attr(attr::limits, k)),
             None => Wire::absent(),
         };

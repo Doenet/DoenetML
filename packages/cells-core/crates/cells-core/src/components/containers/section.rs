@@ -419,10 +419,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         check.literal,
         at.sectionWideCheckWork,
     );
-    let include = attrs
-        .includeParentNumber
-        .clone()
-        .unwrap_or_else(|| Source::constant(f64::from(section_tag.includes_parent_number)));
+    let included = f64::from(section_tag.includes_parent_number);
+    let include = ctx
+        .or_default(attrs.includeParentNumber.clone(), Arg::Const(included))
+        .unwrap_or_else(|| Source::constant(included));
     let as_list = flag("asList", attrs.asList, section_tag.as_list)?;
     if as_list != 0.0 {
         ctx.warn_beside_list_items()?;

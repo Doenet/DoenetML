@@ -3268,17 +3268,47 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
-/// Whether attribute `attr` of `<tag>` is one that is true or false, or one
-/// of words.
-pub(crate) fn attr_is_setting(tag: &str, attr: &str) -> bool {
-    attr_is_boolean(tag, attr)
-        || attr.eq_ignore_ascii_case("addControls")
+/// Whether attribute `attr` of `<tag>` takes one value, which a conditional
+/// showing nothing leaves as not written (VALUES-1.7): not a list, which
+/// has no entry for it then, nor what makes, links or runs the element.
+pub(crate) fn attr_is_left_by_nothing(tag: &str, attr: &str) -> bool {
+    const OTHER: &[&str] = &[
+        "extend",
+        "copy",
+        "copyWithState",
+        "for",
+        "name",
+        "condition",
+        // What an action does then is the action's.
+        "target",
+        "newValue",
+        "triggerWhen",
+        "triggerWith",
+        "triggerWithTargets",
+        // Lists, of no kind that says so.
+        "numbers",
+        "forResponse",
+        "offsets",
+        // An empty text there (DIAGNOSTICS-2.8).
+        "replacement",
+    ];
+    // A collect's source and a link's place, not a range's ends.
+    if matches!((tag, attr), ("collect", "from") | ("ref", "to")) {
+        return false;
+    }
+    if attr.eq_ignore_ascii_case("bindValueTo") {
         // Bound to nothing then (INTERACTION-1.1).
-        || (attr.eq_ignore_ascii_case("bindValueTo")
-            && matches!(tag, "mathInput" | "textInput" | "booleanInput"))
-        || ComponentType::from_tag(tag).is_some_and(|ty| {
-            (ty.prop_defs().iter())
-                .any(|d| d.choices.is_some() && d.attr_name().eq_ignore_ascii_case(attr))
+        return matches!(tag, "mathInput" | "textInput" | "booleanInput");
+    }
+    !(OTHER.iter()).any(|name| attr.eq_ignore_ascii_case(name))
+        && ComponentType::from_tag(tag).is_some_and(|ty| {
+            !(ty.def().attributes.iter()).any(|a| {
+                crate::dast::same_attr(attr, a.name)
+                    && matches!(
+                        a.kind,
+                        AttrKind::Points { .. } | AttrKind::Scalars | AttrKind::Entries
+                    )
+            })
         })
 }
 

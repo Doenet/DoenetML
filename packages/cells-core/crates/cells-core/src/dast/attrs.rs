@@ -50,11 +50,12 @@ pub struct LiteralAttrs {
 impl LiteralAttrs {
     /// Gather `dast`'s literal attributes.
     pub fn new(dast: &Dast) -> LiteralAttrs {
+        // A function called (`$$f(2)`) is an element there.
         let literal = |a| {
             !dast
                 .attr_children(a)
                 .iter()
-                .any(|&c| dast.kind(c) == NodeKind::Macro)
+                .any(|&c| matches!(dast.kind(c), NodeKind::Macro | NodeKind::Element))
         };
         let elements = || NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element);
         // Counted first, so the table is reserved at the size it keeps: it

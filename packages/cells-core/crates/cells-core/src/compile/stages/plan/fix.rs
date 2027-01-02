@@ -2100,12 +2100,25 @@ impl<'a> Planning<'a> {
             text: self.rd.attr_text(a).unwrap_or_default(),
         })?;
         let p = self.rd.plan_ref(&mut self.ar, at, name_scope, m)?;
+        self.read_from_below(p, hops);
+        Ok(Source::reference(p))
+    }
+
+    /// Reference `p`, just planned where a container is, read from an
+    /// element `hops` templates in. Its index is still checked where it was
+    /// planned (`literal_indices`).
+    pub(super) fn read_from_below(&mut self, p: RefId, hops: u32) {
+        if hops == 0 {
+            return;
+        }
+        let checked = (self.ar.literal_indices.iter()).position(|&(_, q)| q == p);
+        if let Some(k) = checked {
+            let there = self.ar.refs[p.index()].clone();
+            self.ar.literal_indices[k].1 = self.ar.push_ref(there);
+        }
         // Through `ref_mut`: `p` may be the plan a cached walk names, which
         // a later plan of the same reference copies as walked.
-        if hops != 0 {
-            self.ar.ref_mut(p).hops += hops;
-        }
-        Ok(Source::reference(p))
+        self.ar.ref_mut(p).hops += hops;
     }
 }
 

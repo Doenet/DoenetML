@@ -317,7 +317,7 @@ fn unread_attributes(
                         && dast
                             .attr_children(a)
                             .iter()
-                            .any(|&c| dast.kind(c) == NodeKind::Macro)
+                            .any(|&c| matches!(dast.kind(c), NodeKind::Macro | NodeKind::Element))
                 })
             });
             // An attribute outlining reads as written, before references
@@ -328,7 +328,7 @@ fn unread_attributes(
                     && dast
                         .attr_children(a)
                         .iter()
-                        .any(|&c| dast.kind(c) == NodeKind::Macro)
+                        .any(|&c| matches!(dast.kind(c), NodeKind::Macro | NodeKind::Element))
             });
             if let Some(a) = early {
                 out.push((

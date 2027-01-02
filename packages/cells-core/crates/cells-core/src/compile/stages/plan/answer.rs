@@ -6506,6 +6506,10 @@ impl<'a> Planning<'a> {
                     parts.push(wiring.hidden(Source::Leaf(Leaf::missing_text())));
                     continue;
                 }
+                // A group or a conditional is what it holds or shows
+                // (LISTS-2.4, CHOICES-1.8).
+                let p = (self.rd.stand_in_plan_each_case(&mut self.ar, t, p))
+                    .unwrap_or_else(|| self.rd.word_shown(&mut self.ar, t, p));
                 let p = match self.rd.ref_value_kind(&self.ar, t, p) {
                     // A number, a math or a boolean is the text it shows
                     // (`<text>$n</text>`), alone or among text (`<math>x</math>
