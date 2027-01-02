@@ -24,6 +24,18 @@ fn a_copy_of_a_sorted_vector_holds_its_operands_tail_and_head() {
     assert_eq!(text(&d, "q"), "(1, 1) (3, 4)");
 }
 
+/// Where a reader moved it is in the saved work.
+#[test]
+fn a_moved_copy_of_a_sorted_vector_is_where_it_was_after_a_reload() {
+    let src = r#"<vector name="c" copy="$s[2]"/><mathInput name="t" bindValueTo="$c.tail"/>"#;
+    let mut d = doc("$v $u", src);
+    type_into(&mut d, "t", "(5,6)");
+    assert_eq!(text(&d, "q"), "(5, 6) (7, 9)");
+    let mut again = doc("$v $u", src);
+    again.restore_state(&d.save_state()).unwrap();
+    assert_eq!(text(&again, "q"), "(5, 6) (7, 9)");
+}
+
 #[test]
 fn an_extend_of_a_sorted_vector_follows_its_operands_tail() {
     let mut d = doc("$u $v", r#"<vector name="c" extend="$s[2]"/>"#);

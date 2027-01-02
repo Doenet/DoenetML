@@ -1805,6 +1805,7 @@ impl<'a> Planning<'a> {
         let defs = self.rd.own_row(t, e).component_type.prop_defs();
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         let n = props.len();
+        let mut unnamed = Vec::new();
         for k in 0..n {
             if defs.get(k).is_some_and(|def| {
                 matches!(
@@ -1831,6 +1832,23 @@ impl<'a> Planning<'a> {
                 let seed = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(held))));
                 let read = std::mem::replace(&mut props[k], seed);
                 props.push(read);
+                if k >= defs.len() {
+                    unnamed.push(Port::table(k));
+                }
+            }
+        }
+        // One held past the type's own properties is saved by a name of its
+        // own (`GivenId::key`), where nothing written gives it one.
+        if unnamed.is_empty() {
+            return;
+        }
+        let given = self.planned.given.entry((t, e)).or_default();
+        for (k, port) in (0..).zip(unnamed) {
+            if !given.values().any(|&p| p == port) {
+                given.insert(
+                    GivenId::ParamAt(crate::compile::api::Param::declared("held"), k),
+                    port,
+                );
             }
         }
     }
