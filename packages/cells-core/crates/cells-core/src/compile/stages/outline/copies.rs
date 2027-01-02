@@ -217,7 +217,7 @@ impl Outlining<'_> {
     /// from their DoenetML (`<p><list>1 $v</list></p>` in a repeat of an
     /// extended group), as those written were before the copies.
     pub(super) fn settle_lists_of_copies(&mut self) {
-        if self.lists.is_empty() {
+        if self.lists.is_empty() && self.uncapped_lines().is_empty() {
             return;
         }
         let waiting = self.work.macros.len();

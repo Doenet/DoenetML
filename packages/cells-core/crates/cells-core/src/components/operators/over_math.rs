@@ -320,6 +320,8 @@ pub(crate) fn gives_math_read(ty: crate::components::ComponentType) -> bool {
             | T::Matrix
             | T::MatrixRow
             | T::MatrixColumn
+            | T::CappedMatrixRow
+            | T::CappedMatrixColumn
             | T::Abs
             | T::Sign
             | T::Floor

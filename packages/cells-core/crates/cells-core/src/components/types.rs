@@ -659,7 +659,8 @@ impl ComponentType {
             | CappedNumberList
             | IndexOfList => ListOf(Number),
             MathList | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax
-            | Differences | MatrixRow | MatrixColumn | CappedMathList => ListOf(Math),
+            | Differences | MatrixRow | MatrixColumn | CappedMatrixRow | CappedMatrixColumn
+            | CappedMathList => ListOf(Math),
             TextList | CappedTextList => ListOf(Text),
             BooleanList | CappedBooleanList => ListOf(Boolean),
             PointList | CappedPointList | Intersection => ListOf(Point),

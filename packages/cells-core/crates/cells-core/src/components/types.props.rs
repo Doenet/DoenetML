@@ -1523,6 +1523,7 @@ impl ComponentType {
             Sequence | PointList | VectorList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
+            | CappedMatrixRow | CappedMatrixColumn
             | UntypedList => &[],
             SortIndices => &[],
             // The cut points `bins` lists, held as one math, a list

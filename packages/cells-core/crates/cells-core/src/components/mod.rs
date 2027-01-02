@@ -522,6 +522,8 @@ component_types! {
     Matrix => values::matrix::DEFINITION,
     MatrixRow => values::matrix::line::TAGS["matrixRow"],
     MatrixColumn => values::matrix::line::TAGS["matrixColumn"],
+    CappedMatrixRow => values::matrix::capped_line::TAGS["matrixRow"],
+    CappedMatrixColumn => values::matrix::capped_line::TAGS["matrixColumn"],
     MatrixInput => inputs::matrix_input::DEFINITION,
     BoundMatrixInput => inputs::matrix_input::bound::DEFINITION,
     MatrixInputRow => inputs::matrix_input::row::DEFINITION,

@@ -375,13 +375,21 @@ impl Outlining<'_> {
     pub(super) fn cap_lists_of_positions(&mut self) {
         self.collect_numbers();
         let mut left = std::mem::take(&mut self.uncapped_lists);
+        // So is a matrix's row or column, no `<list>` to settle (#5988).
+        for (t, e) in self.uncapped_lines() {
+            let refs = self.list_refs(t, e);
+            left.push((t, e, refs));
+        }
         loop {
             let mut changed = self.collect_live_lists();
             left.retain(|(t, e, refs)| {
-                let ty = self.outlined(*t).elems[e.index()].component_type;
+                let el = &self.outlined(*t).elems[e.index()];
+                let (ty, node) = (el.component_type, el.node);
                 if let Some(capped) = crate::components::values::list::capped_of(ty)
                     && if ty == Role::PointValues.ty() {
                         (refs.iter()).any(|&p| self.rd().names_live_points(&self.ar, *t, p))
+                    } else if self.boxes.live_lists.is_some_and(|l| l.contains(&node)) {
+                        true
                     } else {
                         self.holds_live_collection(*t, *e, refs)
                     }
@@ -398,6 +406,20 @@ impl Outlining<'_> {
                 break;
             }
         }
+    }
+
+    /// The rows and columns of matrices, each written in the DoenetML, that
+    /// are of no live length so far.
+    pub(super) fn uncapped_lines(&self) -> Vec<(TemplateId, ElemId)> {
+        let uncapped = |el: &crate::compile::Elem| {
+            el.node != NodeId::NONE
+                && crate::components::values::list::capped_line_of(el.component_type).is_some()
+        };
+        (0..self.settled.templates.len())
+            .map(TemplateId::from_index)
+            .flat_map(|t| ElemId::below(self.outlined(t).elems.len()).map(move |e| (t, e)))
+            .filter(|&(t, e)| uncapped(&self.outlined(t).elems[e.index()]))
+            .collect()
     }
 
     /// Have each collect of numbers that surely gathers nothing but numbers

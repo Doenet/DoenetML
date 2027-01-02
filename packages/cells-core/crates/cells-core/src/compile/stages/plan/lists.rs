@@ -5691,9 +5691,14 @@ impl<'a> Planning<'a> {
     }
 
     /// The entries of the row or column of a matrix `p` names in a case or
-    /// an option ([`Self::placed_lines`]); None for one whose count of them
-    /// a value gives.
-    pub(super) fn placed_entries(&mut self, t: TemplateId, p: RefId) -> Option<Vec<ListEntry>> {
+    /// an option ([`Self::placed_lines`]), and whether a value gives how many
+    /// of them it has: the first `cap`, then. None where that isn't known.
+    pub(super) fn placed_entries(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(Vec<ListEntry>, bool)> {
         let mut at = t;
         let mut last = None;
         for step in &self.ar.refs[p.index()].steps {
@@ -5719,22 +5724,23 @@ impl<'a> Planning<'a> {
             // As if written in the matrix: whether it is there is told apart.
             named: true,
         };
-        match self.splice_at(p, target, &mut Vec::new(), false) {
-            Splice::Entries(n) => {
-                let ty = self.rd.own_row(at, elem).component_type;
-                let entry = |k: usize| {
-                    let mut plan = self.ar.refs[p.index()].clone();
-                    plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
-                    plan.entries.push(EntryIndex {
-                        index: IndexPlan::constant(k as i64),
-                        width: ty.list_width().max(1) as u8,
-                    });
-                    ListEntry::Ref(self.ar.push_ref(plan))
-                };
-                Some((1..=n).map(entry).collect())
-            }
-            Splice::Value | Splice::Nothing => None,
-        }
+        let ty = self.rd.own_row(at, elem).component_type;
+        let live = ty.live_len().is_some();
+        let n = match self.splice_at(p, target, &mut Vec::new(), false) {
+            _ if live => cap,
+            Splice::Entries(n) => n,
+            Splice::Value | Splice::Nothing => return None,
+        };
+        let entry = |k: usize| {
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+            plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(k as i64),
+                width: ty.list_width().max(1) as u8,
+            });
+            ListEntry::Ref(self.ar.push_ref(plan))
+        };
+        Some(((1..=n).map(entry).collect(), live))
     }
 
     /// The matrix element `e` is a row or a column of; none for another.
