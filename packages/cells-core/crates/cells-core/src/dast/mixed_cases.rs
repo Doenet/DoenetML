@@ -17,7 +17,8 @@ enum ReadAs {
     Text,
 }
 
-/// A choice with a name that holds such an option.
+/// A choice with a name that holds such an option, or a select whose options
+/// are all text alone.
 struct Mixed<'a> {
     name: &'a str,
     choice: NodeId,
@@ -26,6 +27,11 @@ struct Mixed<'a> {
     read: Option<(ReadAs, NodeId)>,
     /// The references that read it as a text.
     texts: Vec<NodeId>,
+    /// Whether its options are all text alone: a math makes each a math of
+    /// its own, which another reader is then not to show.
+    text_alone: bool,
+    /// Whether anything shows it.
+    shown: bool,
 }
 
 impl Dast {
@@ -39,7 +45,11 @@ impl Dast {
                     "conditionalContent" => self.case_bodies(n),
                     _ => return None,
                 };
-                (bodies.iter().any(|&b| self.is_mixed(b))).then_some(())?;
+                let several =
+                    (self.attrs(n)).any(|a| self.attr_name(a).eq_ignore_ascii_case("numToSelect"));
+                let text_alone =
+                    self.str(n) == "select" && !several && self.are_text_alone(&bodies);
+                (text_alone || bodies.iter().any(|&b| self.is_mixed(b))).then_some(())?;
                 let name = self.written_name(n)?;
                 Some(Mixed {
                     name,
@@ -47,6 +57,8 @@ impl Dast {
                     bodies,
                     read: None,
                     texts: Vec::new(),
+                    text_alone,
+                    shown: false,
                 })
             })
             .collect();
@@ -63,10 +75,16 @@ impl Dast {
                     let name = self.strings.get(name).trim();
                     for f in found.iter_mut().filter(|f| f.name == name) {
                         let Some(as_) = self.reads_as_value(n, a, kids) else {
+                            f.shown = true;
                             continue;
                         };
                         if as_ == ReadAs::Text {
                             f.texts.push(m);
+                        }
+                        // What makes options of text alone maths
+                        // (`compile/stages/outline/choice.rs`).
+                        if f.text_alone && !(a.is_none() && self.reads_math_text(n)) {
+                            continue;
                         }
                         if f.read.is_none_or(|(first, _)| as_ < first) {
                             f.read = Some((as_, n));
@@ -78,7 +96,7 @@ impl Dast {
         // One named in an option or a case of another is read as that is.
         loop {
             let mut inner = Vec::new();
-            for f in &found {
+            for f in found.iter().filter(|f| !f.text_alone) {
                 let Some(read) = f.read else { continue };
                 for &m in f.bodies.iter().flat_map(|&b| self.children(b)) {
                     if let &[name] = self.macro_path(m) {
@@ -88,7 +106,7 @@ impl Dast {
             }
             let mut changed = false;
             for (name, (as_, n)) in inner {
-                for f in found.iter_mut().filter(|f| f.name == name) {
+                for f in (found.iter_mut()).filter(|f| f.name == name && !f.text_alone) {
                     if f.read.is_none_or(|(first, _)| as_ < first) {
                         f.read = Some((as_, n));
                         changed = true;
@@ -103,6 +121,11 @@ impl Dast {
         (found.into_iter())
             .filter_map(|f| {
                 let (as_, reader) = f.read?;
+                if f.text_alone {
+                    let as_it_is = f.texts.is_empty() && !f.shown
+                        || (f.bodies.iter()).any(|&b| self.holds_words(b) || self.holds_several(b));
+                    (!as_it_is).then_some(())?;
+                }
                 let text = |&b: &NodeId| {
                     (self.children(b).iter())
                         .any(|&k| self.kind(k) == NodeKind::Text && !self.shows_nothing(k))
@@ -123,7 +146,7 @@ impl Dast {
                     ReadAs::Math if bodies.iter().any(|&b| self.holds_words(b)) => Some("text"),
                     ReadAs::Math if bodies.iter().any(|&b| self.holds_several(b)) => Some("list"),
                     // Read as that math reads its text.
-                    ReadAs::Math if self.str(reader) == "math" => None,
+                    ReadAs::Math if f.text_alone || self.str(reader) == "math" => None,
                     ReadAs::Math => Some("math"),
                 };
                 // One in a value is that value's, and shows nothing itself.
@@ -139,6 +162,7 @@ impl Dast {
                     _ if several => Vec::new(),
                     _ => f.texts,
                 };
+                (!(in_a_value && f.text_alone)).then_some(())?;
                 let cases = match (in_a_value, tag) {
                     (false, tag) => MathCases::Kept(Kept {
                         choice: f.choice,
@@ -161,6 +185,23 @@ impl Dast {
             .filter(|&k| !self.shows_nothing(k))
             .map(|k| self.is_tag(k, "option").then(|| self.case_body(k)))
             .collect()
+    }
+
+    /// Whether each of `bodies` holds text and nothing else.
+    fn are_text_alone(&self, bodies: &[NodeId]) -> bool {
+        !bodies.is_empty()
+            && bodies.iter().all(|&b| {
+                let kids = self.children(b);
+                kids.iter().all(|&k| self.kind(k) == NodeKind::Text)
+                    && kids.iter().any(|&k| !self.shows_nothing(k))
+            })
+    }
+
+    /// Whether element `n` reads its content as math text.
+    fn reads_math_text(&self, n: NodeId) -> bool {
+        matches!(self.str(n), "answer" | "award")
+            || ComponentType::from_tag(self.str(n))
+                .is_some_and(|ty| matches!(ty.def().settle, Some(Settle::FromMathText(_))))
     }
 
     /// Whether `n` holds text beside a component or a reference.

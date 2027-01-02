@@ -153,3 +153,34 @@ fn a_text_and_a_math_read_no_case() {
         assert_eq!(text(&doc, "p"), "[x+y|x + y|x+y]", "{d}");
     }
 }
+
+/// Options of text alone show what is written, and a text reads it, where a
+/// math reads the pick as a math.
+#[test]
+fn a_math_changes_no_option_of_text_alone() {
+    let options = "<option>3+4</option><option>3+4</option>";
+    for read in ["", "<math>$d</math>"] {
+        let doc = load(&format!(
+            r#"<p name="s"><select name="d">{options}</select></p><p name="p">$d|<text>$d</text>|<text>a $d b</text>|<collect componentType="math" from="$s"/>|{read}</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        let value = if read.is_empty() { "" } else { "3 + 4" };
+        assert_eq!(text(&doc, "s"), "3+4", "{read}");
+        assert_eq!(
+            text(&doc, "p"),
+            format!("3+4|3+4|a 3+4 b||{value}"),
+            "{read}"
+        );
+    }
+}
+
+/// A case of text alone beside one of text and a value.
+#[test]
+fn a_case_of_text_alone_shows_what_is_written() {
+    let doc = load(
+        r#"<p name="p"><conditionalContent name="d"><case condition="false">x+<math>y</math></case><else>3+4</else></conditionalContent>|<math>$d</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "3+4|3 + 4");
+}

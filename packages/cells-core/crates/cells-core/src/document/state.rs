@@ -179,7 +179,6 @@ impl Document {
                 })
             })
             .flatten();
-        let as_text = self.loaded.keys.key_type(key).saved_as_text(&prop);
         let (kind, value) = match self.value_types[c] {
             _ if let Some(name) = entered => ("e", json!(name)),
             // A coordinate that is no number, as the math it stands
@@ -210,8 +209,6 @@ impl Document {
                     "m": self.math.engine.saved_form(h.typed(), scratch),
                 }),
             ),
-            // A string id in a number cell, as its text.
-            _ if as_text => ("t", json!(self.text_value(cell))),
             ValueType::Number => ("n", number(v)),
             ValueType::Text => ("t", json!(self.text_value(cell))),
             ValueType::Math => ("m", self.saved_math(cell, scratch)),
@@ -377,12 +374,6 @@ impl Document {
             let Some(scope) = self.scope_at(path) else {
                 continue;
             };
-            // A string id saved as its text, into a number cell.
-            let as_text = kind == "t"
-                && keys
-                    .key_type(key)
-                    .saved_as_text(e.get(2).and_then(Value::as_str).unwrap_or(""));
-            let ty = if as_text { ValueType::Number } else { ty };
             // View state carries the default it had (ADR 0017, step 2).
             let view_default = match e.get(5) {
                 None => None,
@@ -458,7 +449,6 @@ impl Document {
                         .engine
                         .symbolic_number(crate::sym::Handle::from_value(h))
                 }
-                _ if as_text => self.intern(raw.as_str().ok_or_else(bad)?),
                 ValueType::Number => number_from(raw).unwrap_or(f64::NAN),
                 ValueType::Text => self.intern(raw.as_str().ok_or_else(bad)?),
                 // Its text, or its tree where text can't say it.
