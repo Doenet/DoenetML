@@ -234,7 +234,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
    (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
    written where the other is wanted, it is an error, and a blank is in its place, or, in an
-   attribute (`hide="1"`), the attribute is read as not written. (VALUES-1.4)
+   attribute (`hide="1"`), the attribute is read as not written. (VALUES-1.4) Every number is a
+   math, and a math whose value is a number is a number, whatever tag it came from. (VALUES-1.8)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
    - exactly one reference *is* that reference, in both directions. An attribute of `true` or
@@ -1030,7 +1031,7 @@ An `expect` has any of:
   |---|---|---|
   | `clickable` | a text, a number, a label, an image | whether a click on it acts: an action names it, it isn't `fixed`, and there is something there to click. In a graph that is all. Elsewhere it is drawn as a button, unless the button would have no name (it is blank, or an image that is `decorative` or has no short description), or it is in a control or holds one (a link, a choice, an input's or a button's label, a title that a click opens), where it is drawn plain. A `click` step on one drawn plain fails, as a reader's click does nothing |
   | `values` | anything drawn, a container or a value | each value drawn in it, in order, with a name or not (an entry of a list, what a reference draws): how it is set, `text`, or typeset `inline`, `display` (on a line of its own), `numbered` or `aligned` (rows). An entry written as a mapping checks the fields it names, `as`, `textColor`, `textColorDarkMode` and `clickable`: `p: { values: [text, { as: inline, textColor: red }] }`. A division's title is in it. What is in a graph, an input, an answer or a picture isn't listed, nor a figure's caption |
-  | `link` | a `<ref>` | where it leads: a web address; `#` and the name of a component (`#pl:2` for the second entry of the list `pl`); `doenet:`, another activity's id and what follows it |
+  | `link` | a `<ref>` | where it leads: a web address; `#` and the name of a component (`#pl:2` for the second entry of the list `pl`); `doenet:`, another activity's id and what follows it; `null` where it leads nowhere, drawn as plain text |
   | `markerAt` | an `<li>`, a section or a problem drawn as a list's item | where its number or bullet is: `firstLine`, on its first line of text, or `top`, at the top of the block it starts with |
   | `inputsDrawn` | an `<m>`, `<me>`, `<men>`, `<md>`, `<mdn>` | how many inputs are drawn as boxes in the math |
   | `feedbacksDrawn` | anything drawn | how many feedbacks are drawn in it, each in its box with its heading, whatever shows them (a `<feedback>`, a reference): `shows` has a feedback's words, but not that they are in one |

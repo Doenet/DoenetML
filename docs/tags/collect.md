@@ -36,21 +36,27 @@ as `[graph: ` the kinds it draws `]`, and an input its value in brackets. A coll
 
 ### collect.component-type: a collect gathers every component of its `componentType` inside `from`, in document order
 
-**Statement.** `<collect from="$x" componentType="t"/>` gathers every component of the tag `t`, or of
-a tag built on it, inside `x` at any depth, in document order: a collect of polygons gathers each
+**Statement.** `<collect from="$x" componentType="t"/>` gathers every component of the tag `t`, or
+of a tag built on it, inside `x` at any depth, in document order: a collect of polygons gathers each
 `<triangle>`, `<rectangle>`, `<regularPolygon>` and other tag built on `<polygon>`, as a polygon, so
-an entry's properties are a polygon's (LISTS-2.8). It
-finds what the tags inside `x` make as well as what is written there: an extend, the iterations of
-a repeat, and the entries of another collect. When `x` is itself a list or a list operator, the
-collect gathers its entries of the type (a list operator's results, VALUES-1.5), never the list or
-the operator itself: `<collect from="$cum" componentType="cumulativeSum"/>` gathers nothing. It
-doesn't gather what is inside a `<setup>` in `x`, which isn't shown. A component of any tag can be
-collected: values, graphical objects, inputs, buttons and content such as a `<p>`, which is shown as
-its source is, with what is hidden in it hidden. The type is the one a list's items have
-(LISTS-2.5): an `<interval>` is a type of its own, not a math, so `componentType="math"` doesn't
-gather it. Lists can't be gathered, as a collect of them would be a list of lists (LISTS-2.11):
-`componentType="list"`, or one of the typed list tags (`mathList`, `numberList`, …), is an error at
-the attribute. To gather the entries of the lists in `x`, name their type (`componentType="math"`).
+an entry's properties are a polygon's (LISTS-2.8). It finds what the tags inside `x` make as well as
+what is written there: an extend, the iterations of a repeat, and the entries of another collect.
+When `x` is itself a list or a list operator, the collect gathers its entries of the type (a list
+operator's results, VALUES-1.5), never the list or the operator itself: `<collect from="$cum"
+componentType="cumulativeSum"/>` gathers nothing. It doesn't gather what is inside a `<setup>` in
+`x`, which isn't shown. A component of any tag can be collected: values, graphical objects, inputs,
+buttons and content such as a `<p>`, which is shown as its source is, with what is hidden in it
+hidden. The type is the one a list's items have (LISTS-2.5): an `<interval>` is a type of its own,
+not a math, so `componentType="math"` doesn't gather it. Every number is a math, and a math whose
+value is a number is a number, so a collect of maths gathers numbers too, and a collect of numbers
+those maths (VALUES-1.8). So `componentType="integer"` is an error at the attribute, which suggests
+`number`, as it is on a list (LISTS-2.8). A tag that computes one value, such as a `<sum>`, a
+`<max>` or an `<and>`, has its value's type, as among a list's items: a collect of maths or of
+numbers gathers the `3` of `<sum>1 2</sum>`, and a collect of booleans what an `<and>` gives. What
+is written inside one is part of that value, and isn't gathered (VALUES-1.5). Lists can't be
+gathered, as a collect of them would be a list of lists (LISTS-2.11): `componentType="list"`, or one
+of the typed list tags (`mathList`, `numberList`, …), is an error at the attribute. To gather the
+entries of the lists in `x`, name their type (`componentType="math"`).
 
 ```yaml case
 name: points from two graphs, an extend among them, in document order
@@ -169,6 +175,50 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "componentType=\"list\""'
             - 'after the load: no error at "componentType=\"numberList\""'
+```
+
+```yaml case
+name: a tag that computes one value is gathered as that value, and what is written in it isn't
+principle: [VALUES-1.5, LISTS-2.5]
+doenetML: |
+    <p name="s"><sum><number>1</number> <math>2</math></sum> <mean>4 6</mean> <max>3 9</max> <product>2 x</product> <count>1 2</count> <and>true false</and></p>
+    <p name="p"><collect componentType="number" from="$s"/>|<collect componentType="math" from="$s"/>|<collect componentType="boolean" from="$s"/></p>
+expect:
+    showsOf: [{ name: p, shows: "3, 5, 9, 2|3, 5, 9, 2 x, 2|false" }]
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "the numbers written in a sum and the like are gathered, and no value computed"
+        fails:
+            - 'after the load: p shows'
+    js:
+        ref: "#5975"
+        reason: "what is written in a sum is gathered, not its value"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a collect of integers is an error at its componentType
+principle: VALUES-1.8
+doenetML: |
+    <p name="s"><integer>4</integer> <number>3</number></p><p name="p">a<collect componentType="integer" from="$s"/>b</p>
+expect:
+    showsOf: [{ name: p, shows: "a⟦⟧b" }]
+    diagnostics: [{ level: error, marks: componentType="integer" }]
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "no error: it gathers each `<integer>`"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "componentType=\"integer\""'
+    js:
+        ref: "#5975"
+        reason: "no error: it gathers each `<integer>`"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "componentType=\"integer\""'
 ```
 
 ### collect.inside-source: a collect written inside what it gathers from is an error at its `from`
@@ -494,7 +544,7 @@ doenetML: |
   <p><collect componentType="math" from="$g" /></p>
   <p><count>$cn</count></p>
 expect:
-  shows: "[2] 1 5, 2, 7 1, 2 1, 3 x 1, 5, 2, 7, 1, 2 1, 3, x 6"
+  shows: "[2] 1 5, 2, 7 1, 2 1, 3 x 1, 5, 2, 7, 1, 2, 1, 3 1, 5, 2, 7, 1, 2, 1, 3, x 8"
   diagnostics:
       - { level: info, marks: 'to="$mi"' }
 steps:
@@ -502,13 +552,21 @@ steps:
     name: mi
     value: "3"
     expect:
-      shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3 1, 3, x 7"
+      shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3, 1, 3 1, 5, 3, 7, 1, 2, 3, 1, 3, x 9"
 expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#3949, #5975"
+        reason: "no info: a reader could leave something missing, and nothing says so at load; a collect goes by the tag, a math or a number"
         fails:
             - 'no info at "to=\"$mi\""'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
 ```
 
 ```yaml case

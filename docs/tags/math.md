@@ -318,24 +318,21 @@ expect:
 ```
 
 ```yaml case
-name: a format written on an extend is the extend's own, and reads the source's content again
-principle: REFERENCES-1.5
-doenetML: |
-    <p name="p"><math name="m">sin(x)</math>|<math extend="$m" format="latex"/>|<math extend="$m"/></p>
-expect: { showsOf: [{ name: p, shows: '\sin(x)|s i n x|\sin(x)' }] }
-```
-
-```yaml case
 name: a format it doesn't take is an error at it, on an extend too, and the content is read as text; an extend of that math reports nothing more
 principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.8]
 doenetML: |
     <p name="p"><math name="m" format="new1">sin(x)</math></p><p name="q"><math extend="$m"/></p><p name="r"><math extend="$m" format="new2"/></p>
 expect:
-    showsOf: [{ name: p, shows: '\sin(x) ⟦⟧' }, { name: q, shows: '\sin(x)' }, { name: r, shows: '\sin(x) ⟦⟧' }]
+    showsOf: [{ name: p, shows: '\sin(x) ⟦⟧' }, { name: q, shows: '\sin(x)' }, { name: r, shows: ⟦⟧ }]
     diagnostics:
         - { level: error, marks: 'format="new1"' }
         - { level: error, marks: 'format="new2"' }
 expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "format on an extend of a math is read, not refused"
+        fails:
+            - "after the load: r shows"
     js:
         ref: "#3072"
         reason: "an info at the tag, with no error box"
@@ -370,7 +367,7 @@ whatever `splitSymbols` says, and a subscript or superscript written with no bra
 character, as LaTeX reads it (`2x_x2` is `2 x_x 2`), or with `splitSymbols="false"` a whole word
 (`3^x2` is `3^{x2}`; a number is still one digit, so `x^23` is `x^2 3`). It is written literally (TYPES-2.5). A math written
 inside another takes the outer math's `splitSymbols` unless it writes its own (INHERITANCE-1.8), and
-a text a math reads takes that math's `splitSymbols` too (VALUES-2.7). (On an extend: REFERENCES-2.4.)
+a text a math reads takes that math's `splitSymbols` too (VALUES-2.7). (On an extend: REFERENCES-1.9.)
 
 ```yaml case
 name: words split into letters unless splitSymbols is false
@@ -438,23 +435,6 @@ doenetML: |
     <math name="f">h</math>
     <p><math>$f(x)</math>|<math referencesAreFunctionSymbols="$f">$f(x)</math></p>
 expect: { shows: "h h x|h(x)" }
-```
-
-```yaml case
-principle: REFERENCES-2.4
-name: referencesAreFunctionSymbols written on an extend reads the content again with it
-doenetML: |
-    <math name="f">h</math>
-    <math name="m">$f(x)</math>
-    <math name="g" referencesAreFunctionSymbols="$f">$f(x)</math>
-    <p><math extend="$m" referencesAreFunctionSymbols="$f"/>|<math extend="$g" referencesAreFunctionSymbols=""/></p>
-expect: { shows: "h h x h(x) h(x)|h x" }
-expectedFailures:
-    js:
-        ref: "#3493"
-        reason: "an extend's referencesAreFunctionSymbols naming a math is ignored: h x"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

@@ -396,10 +396,12 @@ center or a vertex drags it as that part would be dragged. A width or a height c
 property (an input bound to `$r.width`, PROPERTIES-1.2) keeps its center, whatever it is given by.
 Where the width and the height are one value, however that is written (`width="$l" height="$l"`,
 `height="$R.width"` or `width="$R.height"`), a corner dragged writes that value twice, and the
-width's write wins (INTERACTION-2.4): the rectangle stays a square, whose side is the distance across
-from the opposite corner to the drop, and the opposite corner stays where it is, for every corner.
-The dragged corner then follows the drop across only. (With `preserveSimilarity` it goes to the
-nearest place instead, rectangle.rigid.)
+width's write wins (INTERACTION-2.4): the rectangle stays a square, whose side is the distance
+across from the opposite corner to the drop, and the opposite corner stays where it is, for every
+corner. The dragged corner then follows the drop across only. Where the corner or the center it is
+placed by reads the same value as its width or height (`vertices="(1,$v/2)" height="$v"`), the
+position is written first, and the size follows the value (INTERACTION-2.4, INTERACTION-1.9). (With
+`preserveSimilarity` it goes to the nearest place instead, rectangle.rigid.)
 
 ```yaml case
 name: a corner dragged holds the opposite corner, after a whole drag too

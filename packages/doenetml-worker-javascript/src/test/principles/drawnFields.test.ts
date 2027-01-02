@@ -273,6 +273,14 @@ describe("The fields read on their own", () => {
                         },
                     ),
                 ).toEqual({});
+                // Null is a ref that leads nowhere, not one that leads somewhere.
+                expect(
+                    await failuresOf(
+                        core,
+                        `<p name="p">x</p><ref name="here" to="$p">a</ref>`,
+                        { here: { link: null } },
+                    ),
+                ).toEqual({ here: ['link is "#p", expected null'] });
             });
 
             it("counts the inputs drawn in a math", async () => {

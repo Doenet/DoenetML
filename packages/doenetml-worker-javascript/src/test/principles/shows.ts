@@ -665,7 +665,12 @@ function renderer(flatDast: HeadlessFlatDast) {
  * names. */
 export function canonicalShows(s: string): string {
     // A no-break space is drawn as one: kept, unlike other whitespace.
-    return s.replace(/[^\S\u00a0]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
+    // Braces around one letter after words in typeset math (`\text{if } {s}`)
+    // change nothing that is drawn.
+    return s
+        .replace(/[^\S\u00a0]+/g, "")
+        .replace(/⟦[^⟧]*⟧/g, "⟦⟧")
+        .replace(/(\\text\{[^{}]*\})\{([A-Za-z])\}/g, "$1$2");
 }
 
 /** Thrown by `showsMatch` for a `«≠name»` whose `name` nothing has bound:

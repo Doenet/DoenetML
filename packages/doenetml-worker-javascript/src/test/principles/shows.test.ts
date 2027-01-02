@@ -847,6 +847,15 @@ describe("shows", () => {
         expect(showsMatch("a b", "ab", none)).toBe(true);
     });
 
+    it("ignores braces around one letter after words in typeset math, and no others", () => {
+        const none = new Map<string, string>();
+        const line = (t: string) => `\\text{if } ${t} < x`;
+        expect(showsMatch(line("s"), line("{s}"), none)).toBe(true);
+        expect(showsMatch(line("s"), line("{t}"), none)).toBe(false);
+        expect(showsMatch(line("s"), line("\\{s\\}"), none)).toBe(false);
+        expect(showsMatch("a", "{a}", none)).toBe(false);
+    });
+
     it("compares without whitespace, with commas, and every box as ⟦⟧", () => {
         expect(canonicalShows("1, 2,  3 [0] ＿ ⟦e0104⟧")).toBe(
             canonicalShows("1,2,3[0]＿⟦⟧"),

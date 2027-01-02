@@ -374,28 +374,16 @@ doenetML: |
     <p name="r"><piecewiseFunction name="g"><function domain="(0,1)">5</function><function>6</function><function domain="(s,t)">x</function></piecewiseFunction></p>
 expect:
     showsOf:
-        - { name: p, shows: '\begin{cases} x & \text{if } {s} < x < t\\ x^{2} & \text{if } 0 < x < 1\\ 5 & \text{otherwise} \end{cases}' }
+        - { name: p, shows: '\begin{cases} x & \text{if } s < x < t\\ x^{2} & \text{if } 0 < x < 1\\ 5 & \text{otherwise} \end{cases}' }
         - { name: q, shows: "0.25 5" }
         - { name: r, shows: '\begin{cases} 5 & \text{if } 0 < x < 1\\ 6 & \text{otherwise} \end{cases}' }
-expectedFailures:
-    cells:
-        ref: "#5272"
-        reason: "the same line, with no braces around the s"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
 name: a piece with letters before one that holds every number has its line, and the other is otherwise
 doenetML: <p name="p"><piecewiseFunction><function domain="(s,t)">x^2</function><function>x</function></piecewiseFunction></p>
 expect:
-    showsOf: [{ name: p, shows: '\begin{cases} x^{2} & \text{if } {s} < x < t\\ x & \text{otherwise} \end{cases}' }]
-expectedFailures:
-    cells:
-        ref: "#5272"
-        reason: "the same line, with no braces around the s"
-        fails:
-            - "after the load: p shows"
+    showsOf: [{ name: p, shows: '\begin{cases} x^{2} & \text{if } s < x < t\\ x & \text{otherwise} \end{cases}' }]
 ```
 
 ## Extrema

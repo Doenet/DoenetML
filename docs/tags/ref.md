@@ -18,6 +18,16 @@ following it scrolls there. That may be an entry of a list. One whose `to` is a 
 address, and one whose `to` is `doenet:` and an activity's id leads to that activity, with what is written
 after the id, a hash or parameters. What it leads to doesn't depend on its content.
 
+Its address, written after `#` here and in a web address, is the component's name. An item is its tag's
+name, a colon and its number, counted from 1 (`#pl:2` is `$pl[2]`), and a name inside an iteration of a
+repeat follows it after a period (`#r:2.item` is `$r[2].item`). That is its address also where it is
+all its iteration holds, so that adding to the repeat breaks no link; the iteration's own address,
+`#r:2`, leads there too. A name inside a container such as a section is its address alone: `#q` for
+`$s.q`. A name in a case follows the name of what chooses it: `#cc.b` for `$cc.b`.
+
+A `<ref>` to a component that isn't shown now, one hidden or in a case not shown, leads nowhere: it is
+drawn as its text, not as a link, and is a link again once what it names is shown.
+
 ```yaml case
 name: a ref leads to the component named, a list's entry too
 doenetML: <p name="p">x</p><p><list type="point" name="pl">(1,2) (3,4)</list></p><p><ref name="r" to="$p">here</ref> <ref name="s" to="$pl[2]">there</ref></p>
@@ -161,8 +171,65 @@ expect: { showsOf: [{ name: p, shows: see here or Section 2 }] }
 document (`doenet:abc`), and `#` and the name, for a component of this document reached by its name alone.
 `$r.linkText` is the text it shows. An extend of a ref has both.
 
-Not stated: the `url` for a name inside another (`$s.q`, `$r[2].z`). The JavaScript core has `#q` and `#r:2.z`,
-the cells core `#s.q` and `#r.z`, which is the same for each iteration.
+For a name inside another tag, or an item, it is the address ref.link gives: `#q` for `$s.q`, and
+`#r:2.z` for `$r[2].z`.
+
+```yaml case
+name: a ref to what is hidden, inside something hidden, or in a case not shown leads nowhere until it is shown
+principle: ref.link
+doenetML: |
+    <booleanInput name="h" prefill="true"/><section name="a" hide="$h"><title>A</title><p name="in">x</p></section>
+    <conditionalContent name="cc" condition="not $h"><p name="b">y</p></conditionalContent>
+    <p name="p"><ref name="r" to="$a">one</ref> <ref name="s" to="$in">two</ref> <ref name="t" to="$cc.b">three</ref></p>
+expect:
+    showsOf: [{ name: p, shows: one two three }]
+    renders: { r: { link: null }, s: { link: null }, t: { link: null } }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { showsOf: [{ name: p, shows: one two three }], renders: { r: { link: "#a" }, s: { link: "#in" }, t: { link: "#cc.b" } } }
+expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "a link to what isn't shown; a ref to a name in a case is an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders r: link'
+            - 'after the load: renders s: link'
+            - 'after the load: renders t: an error has no link'
+            - 'unexpected error cells-unsupported at "<ref name=\"t\" to=\"$cc.b\">three</ref>"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): renders t: an error has no link'
+    js:
+        ref: "#5973"
+        reason: "a link to what isn't shown, or to #"
+        fails:
+            - 'after the load: renders r: link'
+            - 'after the load: renders s: link'
+            - 'after the load: renders t: link'
+```
+
+```yaml case
+name: the address of an iteration, of a name inside one, alone in it or not, and of a name inside a section
+principle: ref.link
+doenetML: |
+    <repeatForSequence name="r" length="3" valueName="v"><p name="item">$v</p></repeatForSequence>
+    <repeatForSequence name="s" length="3" valueName="v"><p name="item">$v</p><p name="other">$v</p></repeatForSequence>
+    <section name="t"><p name="q">x</p></section>
+    <p><ref name="r1" to="$r[2]">a</ref> <ref name="r2" to="$r[2].item">b</ref> <ref name="r3" to="$s[2].item">c</ref> <ref name="r4" to="$t.q">d</ref></p>
+    <p name="p">$r1.url|$r2.url|$r3.url|$r4.url</p>
+expect:
+    renders: { r1: { link: "#r:2" }, r2: { link: "#r:2.item" }, r3: { link: "#s:2.item" }, r4: { link: "#q" } }
+    showsOf: [{ name: p, shows: "#r:2|#r:2.item|#s:2.item|#q" }]
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "a name alone in its iteration has the iteration's address, and url isn't the link's address"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders r2: link'
+```
 
 ```yaml case
 name: url and linkText of refs to a web address, a component and another document, and of an extend of each

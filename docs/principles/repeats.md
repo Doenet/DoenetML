@@ -565,7 +565,7 @@ name: a name in an iteration, a property after it and a collect follow the repea
 principle: REPEATS-1.3
 doenetML: |
     <mathInput name="n" prefill="3"/><repeatForSequence length="$n" name="r" valueName="v"><group name="g"><p name="q">$v</p><math name="m">$v^2</math></group></repeatForSequence>
-    <setup><collect name="c" componentType="math" from="$r"/></setup><p name="p">$r[3].g.m|$r[1].g.q.text|$c.numItems</p>
+    <setup><collect name="c" componentType="p" from="$r"/></setup><p name="p">$r[3].g.m|$r[1].g.q.text|$c.numItems</p>
 expect:
     showsOf: [{ name: p, shows: "3^{2}|1|3" }]
     diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: "$r[3].g.m" }, { level: info, marks: "$r[1].g.q.text" }]
