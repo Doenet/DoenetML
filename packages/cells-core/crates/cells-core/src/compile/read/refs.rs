@@ -7887,10 +7887,15 @@ impl<'a> SourceReader<'a> {
         m: NodeId,
     ) -> Result<RefId> {
         let p = self.plan_ref(ar, t, scope, m)?;
-        if !self.names_a_list_value(ar, t, p) {
+        let shown = self.dast.macro_display(m);
+        // Nor is a point, or several, one number (VALUES-1.4).
+        let message = if self.ref_value_kind(ar, t, p) == Some(ValueKind::Point) {
+            format!("${} is a point, not a number.", self.dast.macro_written(m))
+        } else if self.names_a_list_value(ar, t, p) || self.names_a_list_prop(ar, t, p) {
+            super::maths::list_as_one_value(&shown)
+        } else {
             return Ok(p);
-        }
-        let message = super::maths::list_as_one_value(&self.dast.macro_display(m));
+        };
         Ok(ar.mix_ref(p, &message))
     }
 

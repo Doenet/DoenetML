@@ -1520,6 +1520,15 @@ impl<'c> Stamp<'c> {
         if ty.coords_positions().is_some() {
             return None;
         }
+        // A copy that waits for the collects (`<math extend="$c[1]"/>`) has
+        // no ports to read yet: placed now, what it names gathered first.
+        if let Comp::Elem(t, e) = k
+            && self.g.n_ports[t.index()][e.index()] == 0
+        {
+            let done = std::mem::replace(&mut self.collects_done, true);
+            self.place_list_copy(t, e, &mut Vec::new());
+            self.collects_done = done;
+        }
         let (held, none) = (self.value_node(k), self.missing());
         let inputs = match self.value_type(held) {
             PortType::Math => {

@@ -1072,6 +1072,13 @@ impl<'c> Stamp<'c> {
     pub(super) fn fail(&mut self, error: Error) {
         if self.failure.is_none() {
             let node = (!self.context.is_none()).then_some(self.context);
+            // Stamping no element, one is made from a reference: that.
+            let node = node.or_else(|| {
+                let p = (self.walking != RefId::NONE)
+                    .then(|| self.c.plans.refs[self.walking.index()].node)?;
+                (p != NodeId::NONE && self.c.dast.kind(p) == crate::dast::NodeKind::Macro)
+                    .then_some(p)
+            });
             self.failure = Some(Failure { error, node });
         }
     }

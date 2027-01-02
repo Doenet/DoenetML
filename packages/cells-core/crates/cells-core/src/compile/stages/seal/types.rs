@@ -194,7 +194,9 @@ impl Seal<'_> {
                         }
                         let now = match &self.view(t).plan(e).props[pi] {
                             Source::Leaf(Leaf::Const(_)) => true,
-                            Source::Flow(Flow::Alias(Arg::Ref(..) | Arg::Elem(..)))
+                            Source::Flow(Flow::Alias(
+                                Arg::Ref(..) | Arg::Elem(..) | Arg::Own(_),
+                            ))
                             | Source::Leaf(Leaf::Scope(
                                 ScopeConst::SeedOf(_) | ScopeConst::SeedOr(..),
                             )) => {
@@ -222,29 +224,14 @@ impl Seal<'_> {
                     }
                 }
             }
-            // A port that only aliases, through a loop of references with
-            // no value anywhere on it (`<text name="t">$t</text>`), holds
-            // no value of a type: the cycle is refused after sealing
-            // (`doenet-e0005`). The ports whose every read is such a port,
-            // as a greatest fixpoint over the aliases.
+            // A port that takes its type round a loop of references with
+            // no value anywhere on it (`<text name="t">$t</text>`,
+            // `<latex name="l">$l</latex>`), holds no value of a type: the
+            // cycle is refused after sealing (`doenet-e0005`). The ports
+            // that read such a loop for their type, as a greatest fixpoint.
             let mut seedless: Vec<Vec<bool>> = owner
                 .iter()
-                .enumerate()
-                .map(|(t, by_slot)| {
-                    by_slot
-                        .iter()
-                        .map(|&(e, pi)| {
-                            e != ElemId::NONE
-                                && matches!(
-                                    self.view(TemplateId::new(t as u32)).plan(e).props[pi],
-                                    Source::Flow(Flow::Alias(Arg::Ref(..) | Arg::Elem(..)))
-                                        | Source::Leaf(Leaf::Scope(
-                                            ScopeConst::SeedOf(_) | ScopeConst::SeedOr(..),
-                                        ))
-                                )
-                        })
-                        .collect()
-                })
+                .map(|by_slot| by_slot.iter().map(|&(e, _)| e != ElemId::NONE).collect())
                 .collect();
             let mut changed = true;
             while changed {
@@ -255,9 +242,7 @@ impl Seal<'_> {
                             continue;
                         }
                         let r = &reads[t.index()][slot];
-                        if r.is_empty()
-                            || r.iter().any(|&(rt, rs)| !seedless[rt.index()][rs.index()])
-                        {
+                        if r.iter().all(|&(rt, rs)| !seedless[rt.index()][rs.index()]) {
                             seedless[t.index()][slot] = false;
                             changed = true;
                         }

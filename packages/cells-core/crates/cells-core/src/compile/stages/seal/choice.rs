@@ -290,11 +290,14 @@ impl Seal<'_> {
                         ));
                         // At the reference that reads it, when one is
                         // written: the choice shows what it shows.
-                        if let Some((_, node)) =
+                        if let Some((mark, node)) =
                             self.reference_reading_items(ChoiceId::from_index(cid), name)
                         {
                             return Err(Failure {
-                                error,
+                                error: Error::AtNode {
+                                    mark,
+                                    error: Box::new(error),
+                                },
                                 node: Some(node),
                             });
                         }
@@ -407,10 +410,19 @@ impl Seal<'_> {
                 // Reported on the choice element.
                 let (t, e) = self.choices[cid].at;
                 let node = self.view(t).row(e).node;
-                return Err(Failure {
-                    error,
-                    node: (node != NodeId::NONE).then_some(node),
-                });
+                let node = (node != NodeId::NONE).then_some(node);
+                // One made, which no one wrote: at what uses it.
+                if node.is_none()
+                    && let Some((mark, at)) = (self.choice_seals[cid].used.iter())
+                        .find_map(|name| self.reference_using(ChoiceId::from_index(cid), name))
+                {
+                    let error = Box::new(error);
+                    return Err(Failure {
+                        error: Error::AtNode { mark, error },
+                        node: Some(at),
+                    });
+                }
+                return Err(Failure { error, node });
             }
             // A prop of a collection entry that some branch's collection
             // lacks (ADR 0143, decision 3): the every-branch error at the

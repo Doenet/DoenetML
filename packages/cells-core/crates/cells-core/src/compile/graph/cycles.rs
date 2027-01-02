@@ -750,6 +750,12 @@ fn loop_failure(g: &TemplateGraph, c: CompiledRef<'_>, members: &[GraphNode]) ->
                 boxes: Vec::new(),
             };
         }
+        // Made by none (the cells of `$t.rangeE1F2` in `t` itself): at what
+        // is written around the first, never the whole document's.
+        if failure.node.is_none() {
+            failure.node =
+                (members.iter()).find_map(|&n| written_around(c, g, comp_of_node(g, n)?.0));
+        }
     }
     failure
 }

@@ -520,7 +520,9 @@ impl<'c> Builder<'c> {
         let own = &self.compiled.plans.choices[cid.index()];
         // Pick k of another: the option that is (#3894).
         if let (Some(p), Some(k)) = (own.follows, own.follow_pick) {
-            let (s, t, e) = self.site_of(p, scope, own.at.0)?;
+            let Some((s, t, e)) = self.site_of(p, scope, own.at.0)? else {
+                return Ok(Vec::new());
+            };
             let Body::Choice(source) = self.compiled.plans.templates[t.index()].row(e).body else {
                 return Ok(Vec::new());
             };
@@ -951,7 +953,7 @@ impl<'c> Builder<'c> {
                 _ => None,
             };
             let next = match follows {
-                Some(p) => Some(self.site_of(p, scope, t)?),
+                Some(p) => self.site_of(p, scope, t)?,
                 None => self.shown_from(scope, t, e)?,
             };
             match next {
@@ -971,13 +973,14 @@ impl<'c> Builder<'c> {
 
     /// The element reference `p`, read from template `t` in `scope`, names:
     /// its scope, template and place. By its names and iterations alone,
-    /// whether it is built yet or not; through a pick, once it is.
+    /// whether it is built yet or not; through a pick, once it is. None for
+    /// a pick there isn't (`$o[2]` of a select of none).
     fn site_of(
         &mut self,
         p: RefId,
         scope: ScopeId,
         t: TemplateId,
-    ) -> Result<(ScopeId, TemplateId, ElemId)> {
+    ) -> Result<Option<(ScopeId, TemplateId, ElemId)>> {
         let plans = self.compiled.plans;
         let plan = &plans.refs[p.index()];
         let indexed = |s: &Step| matches!(s, Step::Iter(ip) if !ip.is_dynamic());
@@ -1012,16 +1015,18 @@ impl<'c> Builder<'c> {
                     _ => unreachable!("only names and iterations"),
                 }
             }
-            return Ok((s, at, x));
+            return Ok(Some((s, at, x)));
         }
-        let (Resolved::Comp(c), None) = self.resolve(p, scope)? else {
-            return Err(Self::draws_unknown());
+        let c = match self.resolve(p, scope)? {
+            (Resolved::Comp(c), None) => c,
+            (Resolved::Missing, _) => return Ok(None),
+            _ => return Err(Self::draws_unknown()),
         };
         let inst = self
             .instances
             .get(self.comp_instance[c.index()].index())
             .ok_or_else(Self::draws_unknown)?;
-        Ok((inst.scope, inst.template, inst.elem))
+        Ok(Some((inst.scope, inst.template, inst.elem)))
     }
 
     /// The element whose body scope `s` is of, when that element shows
@@ -1088,7 +1093,9 @@ impl<'c> Builder<'c> {
                 break (oe, p);
             }
         };
-        let (mut their_scope, mut theirs, y) = self.site_of(p, s, at)?;
+        let Some((mut their_scope, mut theirs, y)) = self.site_of(p, s, at)? else {
+            return Ok(None);
+        };
         let mut first = Some(y);
         debug_assert_eq!(up.last().map(|u| u.0), Some(owner));
         for (pe, below, node, k) in up.into_iter().rev() {

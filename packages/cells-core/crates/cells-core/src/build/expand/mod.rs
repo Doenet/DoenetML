@@ -3792,15 +3792,24 @@ impl<'c> Builder<'c> {
     /// Whether a collect of numbers gathers `c`, a value taken for a `ty`: a
     /// number, or a math while its value is one (VALUES-1.8), which is kept in
     /// `present` under what names `c` in every build.
-    fn gathers_as_number(&mut self, c: CompIdx, ty: ComponentType) -> bool {
+    fn gathers_as_number(&mut self, c: CompIdx, ty: ComponentType) -> Result<bool> {
         if ty.is_always_number() {
-            return true;
+            return Ok(true);
         }
         let own = self.components.component_type[c.index()];
         let scope = self.components.scope[c.index()];
         // Coordinates are no number.
         if own.coords_positions().is_some() {
-            return false;
+            return Ok(false);
+        }
+        // A copy that waits for the collects (`<math extend="$c[1]"/>`) has
+        // no slots to read yet: placed now, what it names gathered first.
+        let i = self.comp_instance[c.index()];
+        if !i.is_none() && self.n_public[c.index()] == NONE {
+            let done = std::mem::replace(&mut self.collects_done, true);
+            let placed = self.place_list_copy(self.instances[i.index()], &mut Vec::new());
+            self.collects_done = done;
+            placed?;
         }
         let (held, none) = (self.value_slot(c), self.missing_slot());
         let inputs = match self.value_type(held) {
@@ -3817,7 +3826,7 @@ impl<'c> Builder<'c> {
             );
             self.present.push((is, key, open));
         }
-        open
+        Ok(open)
     }
 
     /// A node, past every one a document has, that names `c` in every build,
@@ -3854,7 +3863,7 @@ impl<'c> Builder<'c> {
         let before = out.len();
         let ty = self.collected_as(e);
         if ty.gathered_by(wanted.ty) {
-            if !wanted.numbers || self.gathers_as_number(e, ty) {
+            if !wanted.numbers || self.gathers_as_number(e, ty)? {
                 out.push(e);
             }
         } else if ty.collected_through() {

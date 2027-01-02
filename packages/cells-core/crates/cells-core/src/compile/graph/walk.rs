@@ -424,7 +424,7 @@ impl<'c> Stamp<'c> {
     /// (`Expander::dynamic_index`).
     fn dynamic_index(&mut self, ip: &IndexPlan, t: TemplateId) -> (Option<GraphNode>, Label) {
         if let [IndexTerm::Cell(cell, false)] = ip.terms[..] {
-            return self.resolve_one(cell, t);
+            return self.index_cell(cell, t);
         }
         // The sum so far, and the label its reader reads it with: a cell's
         // walk's for the first cell, none for a node of `t`.
@@ -433,7 +433,7 @@ impl<'c> Stamp<'c> {
         for term in &ip.terms {
             match term {
                 IndexTerm::Cell(cell, neg) => {
-                    let (node, label) = self.resolve_one(*cell, t);
+                    let (node, label) = self.index_cell(*cell, t);
                     let node = self.or_missing(node);
                     // A cell subtracted first is subtracted from 0.
                     let first = match (index.take(), neg) {
@@ -465,6 +465,22 @@ impl<'c> Stamp<'c> {
             (index, label) = (s, Label::new());
         }
         (Some(index), label)
+    }
+
+    /// The cell reference `p` in an index names: one of several values (a
+    /// point a conditional shows) is an error at it, which a build that read
+    /// it would fail on.
+    fn index_cell(&mut self, p: RefId, t: TemplateId) -> (Option<GraphNode>, Label) {
+        let (nodes, label) = self.resolve_ref(p, t, None);
+        let mark = self.c.plans.refs[p.index()].node;
+        if nodes.len() > 1 && mark != NodeId::NONE {
+            let shown = self.c.ref_display(p);
+            let error = Box::new(Error::Unsupported(format!(
+                "`${shown}` names several values where an index, one number, is read"
+            )));
+            self.fail(Error::AtNode { mark, error });
+        }
+        (nodes.first().copied().flatten(), label)
     }
 
     /// The value of a literal index read from template `t`: its literals
@@ -694,16 +710,6 @@ impl<'c> Stamp<'c> {
         self.index_stand_ins
             .push((w, index, index_label, label.clone()));
         At::Comp(Comp::Made(w))
-    }
-
-    /// The one node plan `p` names from template `t`, None for the missing
-    /// value, and the label of a read of it.
-    pub(super) fn resolve_one(&mut self, p: RefId, t: TemplateId) -> (Option<GraphNode>, Label) {
-        let (nodes, label) = self.resolve_ref(p, t, Some(1));
-        match nodes[..] {
-            [one] => (one, label),
-            _ => (None, label),
-        }
     }
 
     /// The nodes plan `p` names from template `t`, None for a missing one,
@@ -1999,7 +2005,8 @@ impl<'c> Stamp<'c> {
             }
         }
         // A group of one collection read as a value is that collection
-        // (`<list><repeat>…</repeat></list>`, #3822).
+        // (`<list><repeat>…</repeat></list>`, #3822), and a list is one; no
+        // other component, a `<p>` holding a list, has a value.
         // Its children listed only when read as a value: a prop read of a
         // component of many (the document's, by each element) stays linear.
         let shown = if prop.is_none() {
@@ -2010,6 +2017,8 @@ impl<'c> Stamp<'c> {
         let c = match shown[..] {
             [one]
                 if prop.is_none()
+                    && (self.component_type(c).stands_for_its_one()
+                        || self.component_type(c).plays(Role::ItemList))
                     && self.component_type(c).value_sel().is_none()
                     && self.component_type(one).default_prop().is_none()
                     && self.component_type(one).value_sel().is_some() =>

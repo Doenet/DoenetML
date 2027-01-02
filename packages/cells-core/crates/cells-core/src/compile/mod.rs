@@ -2039,7 +2039,8 @@ fn plan_and_check_counting(
                 let mark = match &f.error {
                     Error::NameMissingInBranch { mark, .. }
                     | Error::NameTypeChangesWithBranch { mark, .. }
-                    | Error::IndexIntoBranches { mark, .. } => *mark,
+                    | Error::IndexIntoBranches { mark, .. }
+                    | Error::AtNode { mark, .. } => *mark,
                     _ => n,
                 };
                 if dast.kind(mark) == NodeKind::Macro && naming_nothing.insert(mark) {
