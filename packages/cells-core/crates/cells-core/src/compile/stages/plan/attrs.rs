@@ -834,10 +834,13 @@ impl<'a> Planning<'a> {
                 if shows_number
                     && !read.latex
                     && !read.scientific
-                    && let Some(x) = super::display::constant_math(text)
-                    && x.is_finite() =>
+                    && let Some(x) = super::display::constant_math(text) =>
             {
-                Source::given(x)
+                // One with no real value takes a change too (#5997).
+                if x.is_nan() {
+                    self.warn_if_complex(el.node, text);
+                }
+                Source::given(if x.is_nan() { f64::NAN } else { x })
             }
             // Not a single literal or reference: math text.
             _ => {
@@ -881,6 +884,16 @@ impl<'a> Planning<'a> {
                         self.ar
                             .warn_with(el.node, error.code(), &error.to_string(), error.args());
                         Source::constant(crate::program::MISSING)
+                    }
+                    Ok(id)
+                        if shows_number
+                            && let ChildValue::Text { text, .. } = &v.value
+                            && (self.ar.arena.names_a_variable(id)
+                                || crate::sym::engine::is_complex_constant(text)) =>
+                    {
+                        // `x` is no number, which a change sets all the
+                        // same (INTERACTION-1.2, #5997).
+                        Source::given(f64::NAN)
                     }
                     r => Source::math(r?),
                 }

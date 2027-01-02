@@ -50,7 +50,7 @@ component! {
         // and what it shows while typed (#3277).
         immediateValue: by_planner { expr_of: immediateValue, rendered },
         immediateEdit: by_planner { private, written_by_action, expr_of: immediateEdit },
-        immediateBase: by_planner { private, written_by_action },
+        immediateBase: by_planner { private, written_by_action, infinite },
         // The LaTeX the student typed, as their field held it, with the
         // edit it was parsed to (`immediateEdit`): saved, so a reload
         // shows the field as typed while the value is still that edit

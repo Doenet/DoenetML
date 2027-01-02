@@ -795,6 +795,29 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
         }
     }
 
+    /// Whether `id` names a variable (`x + 1`), nothing missing (`x + ＿`)
+    /// and nothing only the engine reads: it is then no number.
+    pub(crate) fn names_a_variable(&self, id: ExprId) -> bool {
+        let (mut stack, mut named) = (vec![id], false);
+        while let Some(id) = stack.pop() {
+            match self.get(id) {
+                // Of `i`, whose powers may come to a number.
+                Expr::Sym(name) if matches!(name.as_str(), "＿" | "i") => return false,
+                Expr::Sym(name) => named |= named_constant(name).is_none(),
+                Expr::Num(_) => {}
+                Expr::Add(a, b)
+                | Expr::Sub(a, b)
+                | Expr::Mul(a, b)
+                | Expr::Div(a, b)
+                | Expr::Pow(a, b) => stack.extend([*a, *b]),
+                Expr::Neg(a) => stack.push(*a),
+                Expr::Call(_, args) => stack.extend(args),
+                _ => return false,
+            }
+        }
+        named
+    }
+
     /// Distinct cell leaves, in first-appearance order.
     pub(crate) fn cell_leaves(&self, id: ExprId, out: &mut Vec<L>) {
         match self.get(id) {
