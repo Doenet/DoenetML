@@ -9065,12 +9065,6 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "$s.x"'
             - 'after the load (variant 2): no info at "$s.x"'
-    cells:
-        ref: "#2854"
-        reason: "no info at the reference"
-        fails:
-            - 'after the load (variant 1): no info at "$s.x"'
-            - 'after the load (variant 2): no info at "$s.x"'
 ```
 
 ## Variants

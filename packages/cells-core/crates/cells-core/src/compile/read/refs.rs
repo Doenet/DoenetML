@@ -3549,6 +3549,18 @@ impl<'a> SourceReader<'a> {
                             written()
                         )
                     }
+                    // A property of the one picked, an option of which
+                    // holds nothing: in every variant (#2854).
+                    (None, [.., Step::Iface(c, path)], true)
+                        if !path.is_empty()
+                            && !self.choice(*c).reactive
+                            && self.nothing_in_some(*c) =>
+                    {
+                        format!(
+                            "'${}' names nothing while the option picked holds nothing: it shows a blank then",
+                            written()
+                        )
+                    }
                     // A conditional with no `<else>`, which may show
                     // nothing (DIAGNOSTICS-2.9, #5180).
                     (None, [Step::Elem(_), Step::Iface(cid, path)], _)
