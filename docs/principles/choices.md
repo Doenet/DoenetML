@@ -9722,7 +9722,7 @@ name: the orders of a shuffle, of a pretzel's problems, of a matching's items an
 doenetML: <shuffle><math>a</math><math>b</math><math>c</math></shuffle>
 expect: { numVariants: 6 }
 steps:
-    - { do: load, doenetML: '<pretzel><problem><statement>a</statement><givenAnswer>1</givenAnswer></problem><problem><statement>b</statement><givenAnswer>2</givenAnswer></problem><problem><statement>c</statement><givenAnswer>3</givenAnswer></problem></pretzel>', expect: { numVariants: 6 } }
+    - { do: load, doenetML: '<pretzel><problem><statement>a</statement><answer>1</answer></problem><problem><statement>b</statement><answer>2</answer></problem><problem><statement>c</statement><answer>3</answer></problem></pretzel>', expect: { numVariants: 6 } }
     - { do: load, doenetML: '<shuffle type="math">a b c</shuffle>', expect: { numVariants: 6 } }
     # the premises and the responses are each shuffled
     - { do: load, doenetML: '<matching><label>M</label><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match><match><premise>c</premise><response>3</response></match></matching>', expect: { numVariants: 36 } }

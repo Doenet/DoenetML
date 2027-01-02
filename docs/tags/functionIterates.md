@@ -916,15 +916,11 @@ expectedFailures:
 
 ## Open items
 
-- **Symbolic iterates**: a function or an initial value with symbols in it (`x^2+c` from 0, `2x`
-  from `a`, `x/3` kept as fractions) iterates symbolically on one core and numerically, or not at
-  all, on the other: not stated (#354).
 - **A cap on `numIterates`**: whether there is one, and where, is not stated (#3576).
 - **`initialValue` not written, and `function` naming a math or written as a formula**: not stated
   (open: needs a decision).
 - **`$fi.numIterates` and `$fi.initialValue`** as properties: not stated (open: needs a decision).
 - **`function=""`**: whether an empty `function` is read as not written, the error for no
   `function`, as `numIterates=""` is, is not stated (open: needs a decision).
-- **`forceNumeric`** on a `<functionIterates>`: not stated yet.
 - **How iterates are rounded for display** without a list or a number around them
   (`displayDecimals` on the tag): not stated yet (#3983).
