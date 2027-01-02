@@ -195,15 +195,16 @@ pub(crate) struct LiveNeeds {
     /// more than
     /// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS).
     pub(crate) items: crate::fx::HashMap<NodeId, u32>,
-    /// The elements the build could not make at their counts, each with why
-    /// ([`Error::TooLarge`]): errors, and the rest of the document built.
-    pub(crate) too_large: Vec<(NodeId, String)>,
+    /// The elements the build could not make, each with why, its count
+    /// ([`Error::TooLarge`]) or what the compile missed
+    /// ([`Error::Unchecked`]): errors, and the rest of the document built.
+    pub(crate) unbuilt: Vec<(NodeId, Error)>,
 }
 
 impl LiveNeeds {
-    /// Whether `node` is an error for its count.
-    pub(crate) fn is_too_large(&self, node: NodeId) -> bool {
-        self.too_large.iter().any(|(n, _)| *n == node)
+    /// Whether `node` is an error the build found.
+    pub(crate) fn is_unbuilt(&self, node: NodeId) -> bool {
+        self.unbuilt.iter().any(|(n, _)| *n == node)
     }
 }
 
@@ -1953,12 +1954,9 @@ fn plan_and_check_counting(
     // The lists that get a live length: those of different lengths a name
     // in every branch of a choice stands for (ADR 0143).
     let mut live_lists: HashSet<NodeId> = HashSet::default();
-    for (node, why) in &host.live_needs.too_large {
+    for (node, why) in &host.live_needs.unbuilt {
         if boxed.insert(*node) {
-            errors.push(Diagnostic::error(
-                Some(*node),
-                &Error::TooLarge(why.clone()),
-            ));
+            errors.push(Diagnostic::error(Some(*node), why));
         }
     }
     // Box what each of `failures` names, or fail with the first that

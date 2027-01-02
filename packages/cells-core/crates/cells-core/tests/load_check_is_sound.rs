@@ -943,7 +943,7 @@ fn stamp(what: &str, load: &Load, forced: &dyn Fn(NodeId) -> Option<u32>) {
             let mut doc = match doc {
                 Ok(doc) => doc,
                 // A cycle included: the compile finds every one.
-                Err(BuildError::Unchecked(e)) => {
+                Err(BuildError::Unchecked(e, _)) => {
                     panic!("{what}: an error the load did not report: {e}")
                 }
                 // The counts here are small: no document is near the budget.

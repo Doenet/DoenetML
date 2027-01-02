@@ -430,8 +430,9 @@ impl Document {
 
     /// Where the document as loaded has more items in a collection than
     /// what reads it was compiled for, it is compiled again to read them
-    /// all, until none has more (#3847); and where an element's count is
-    /// one the core can't build, again with that element an error.
+    /// all, until none has more (#3847); and where an element is one the core
+    /// can't build, for its count or for what the compile missed, again with
+    /// that element an error: never the whole document.
     pub(crate) fn settle_load(
         mut compiled: Arc<crate::compile::Compiled>,
         options: LoadOptions,
@@ -446,11 +447,11 @@ impl Document {
                     }
                 },
                 Err(Unsettled {
-                    error: crate::Error::TooLarge(why),
+                    error: error @ (crate::Error::TooLarge(_) | crate::Error::Unchecked(_)),
                     node: Some(node),
-                }) if !compiled.plans.live_needs.is_too_large(node) => {
+                }) if !compiled.plans.live_needs.is_unbuilt(node) => {
                     let mut needs = compiled.plans.live_needs.clone();
-                    needs.too_large.push((node, why));
+                    needs.unbuilt.push((node, error));
                     needs
                 }
                 Err(e) => return Err(e.error),
@@ -859,8 +860,8 @@ pub(super) fn settle(
     Err(unsettled(passes).into())
 }
 
-/// Why a document did not settle, and the element at fault where a count
-/// makes the document larger than the core builds.
+/// Why a document did not settle, and the element at fault where the build
+/// stopped at one.
 pub(super) struct Unsettled {
     pub(super) error: crate::Error,
     pub(super) node: Option<crate::dast::NodeId>,
@@ -869,8 +870,8 @@ pub(super) struct Unsettled {
 impl From<crate::build::BuildError> for Unsettled {
     fn from(e: crate::build::BuildError) -> Self {
         let node = match &e {
-            crate::build::BuildError::TooLarge(_, node) => *node,
-            crate::build::BuildError::Unchecked(_) => None,
+            crate::build::BuildError::TooLarge(_, node)
+            | crate::build::BuildError::Unchecked(_, node) => *node,
         };
         let error = e.into();
         Unsettled { error, node }
@@ -889,4 +890,36 @@ fn unsettled(passes: usize) -> crate::Error {
     crate::Error::Unchecked(format!(
         "the structure did not settle in {passes} passes, more than its structural depth allows"
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An element the build stops at, for what the compile missed, is an
+    /// error, and the rest of the document stands.
+    #[test]
+    fn an_element_the_build_stops_at_is_an_error_alone() {
+        let source = r#"<p name="p">a</p><p name="q">b</p>"#;
+        let json = crate::testing::test_utils::dast_json(source);
+        let options = LoadOptions::default();
+        let plain = Document::load(json.as_bytes(), LoadOptions::default())
+            .unwrap()
+            .0;
+        let p = plain.built.components.dast_node[plain.resolve_path("p").unwrap().index()];
+        let error = crate::Error::Unchecked("why".into());
+        let needs = crate::compile::LiveNeeds {
+            unbuilt: vec![(p, error.clone())],
+            ..Default::default()
+        };
+        let compiled = Document::compile(deserialize(json.as_bytes()).unwrap(), &options, needs);
+        let (doc, _) = Document::settle_load(compiled.unwrap(), options).unwrap();
+        let told: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .map(|d| d.message.clone())
+            .collect();
+        assert_eq!(told, [error.to_string()]);
+        assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "b");
+    }
 }
