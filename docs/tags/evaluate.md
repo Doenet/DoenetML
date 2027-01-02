@@ -19,8 +19,8 @@ its evaluations are computed as the reference changes).
 
 ### evaluate.value: the function at the inputs, the value `$$f(…)` gives
 
-**Statement.** An `<evaluate>` is the function `function` names at the values `input` gives, one per
-variable, written with spaces between them (`input="2 3"`): the value `$$f(2, 3)` gives
+**Statement.** An `<evaluate>` is the function `function` names, or the one whose formula is written there (`function="2x"`), at
+the values `input` gives, one per variable, written with spaces between them (`input="2 3"`): the value `$$f(2, 3)` gives
 (function.evaluate). A list in `input`, or as the one argument of `$$f(…)`, gives its items, one
 input each, and a tuple is one input (LISTS-1.7). An evaluation given more or fewer inputs than the
 function has variables is a blank (LISTS-1.7): that is an error at `input`, written there or given
@@ -31,6 +31,23 @@ blank, and at a symbol it is the formula (function.domain). An input, a variable
 written as a reference is computed again when it changes (VALUES-1.1), and a reload shows what was
 shown before (SAVING-2.1); an input that is a blank is held as a part of a symbolic evaluation
 (VALUES-2.3). An extend of an evaluate, and a reference to it, are the same value (REFERENCES-1.2).
+
+```yaml case
+name: a formula written as the function is the function with that formula
+principle: ATTRIBUTES-1.1
+doenetML: |
+    <number name="a">5</number><p name="p"><evaluate function="2x" input="3"/>|<evaluate function="$a x^2" input="2"/>|<evaluate function="x/3" input="y"/></p>
+expect: { showsOf: [{ name: p, shows: "6|20|\\frac{y}{3}" }] }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "a formula is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-attribute-value at "function=\"2x\""'
+            - 'after the load: unexpected error cells-unsupported at "<evaluate function=\"$a x^2\" input=\"2\"/>"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "function=\"x/3\""'
+```
 
 ```yaml case
 name: at a number, at a symbol and at two inputs, as $$f gives, and an extend and a reference are the same value

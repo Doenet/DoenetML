@@ -27,10 +27,40 @@ shows. A function written outside a graph draws its formula; most cases put the 
 **Statement.** A function's content is its formula, a math in its variable, `x` unless `variable`
 or `variables` names another: written as text, as a `<math>`, or as a reference to a math or to
 another function, whose formula it then is. `$f.formula` is the formula. A function with no content
-is the function 0. A function of one variable has `numInputs` 1, and one whose formula is one value
+is the function 0. Content that can't be read as an expression makes the formula a `<math>` of it is, `x^＿` for `x^` and
+a blank for `x+(`, with the same warning (DIAGNOSTICS-2.8). A function of one variable has `numInputs` 1, and one whose formula is one value
 has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a type
 mismatch, an error at it, with a blank there (LISTS-1.7). A function read where a math is read (the
 content of a `<math>`) is its formula (VALUES-1.1).
+
+```yaml case
+name: a formula that can't be read is what a math of it is, with a warning
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><function name="f">x^</function><function name="g">x+(</function></setup>
+    <p name="p">$f.formula|<math>$$f(2)</math>|$g.formula|<math>$$g(2)</math></p>
+expect:
+    showsOf: [{ name: p, shows: "x^{＿}|2^{＿}|＿|＿" }]
+    diagnostics:
+        - { level: warning, marks: '<function name="f">x^</function>' }
+        - { level: warning, marks: '<function name="g">x+(</function>' }
+expectedFailures:
+    cells:
+        ref: "#6023"
+        reason: "an error, and no function"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "<function name=\"f\">x^</function>"'
+            - 'after the load: no warning at "<function name=\"g\">x+(</function>"'
+            - 'after the load: unexpected error cells-bad-math at "<function name=\"f\">x^</function>"'
+            - 'after the load: unexpected error cells-bad-math at "<function name=\"g\">x+(</function>"'
+    js:
+        ref: "#6023"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<function name=\"f\">x^</function>"'
+            - 'after the load: no warning at "<function name=\"g\">x+(</function>"'
+```
 
 ```yaml case
 name: the formula, the number of inputs and of outputs
@@ -418,17 +448,42 @@ expectedFailures:
 names, in order; the rest have names of their own: `x`, then `x` and `y`, then `x`, `y` and `z`, and
 from four on `x_1`, `x_2`, …. With fewer named than `numInputs`, each one left is what it would be
 with none named, `numInputs="4" variables="x y z"` having the variables `x`, `y`, `z` and `x_4`, but
-for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With no `numInputs`,
-there are as many as `variables` names. `$f.numInputs` and `$f.variables` are the count and the
+for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With more named than `numInputs`, the first ones are its
+variables, and the rest are constants, with a warning at `variables` (DIAGNOSTICS-2.1). With no `numInputs`, there are as
+many as `variables` names. `$f.numInputs` and `$f.variables` are the count and the
 names. A count written as anything but a whole number from 1 is an error at `numInputs`, read as not
 written (DIAGNOSTICS-2.8). An extend that writes `numInputs` has that many (REFERENCES-1.5), and so
 has a function made from another (function.from-function): it keeps the other's variables and their
 intervals, those added come after them, and those left out are constants. `domain` is then a list of
 intervals, one per input in order, and an evaluation at numbers is a blank when any of them is
 outside its interval; with a symbol for any input it is the formula (function.domain). A list with
-fewer intervals than inputs, or with an entry that isn't an interval, is an error at `domain`, and
+fewer or more intervals than inputs, or with an entry that isn't an interval, is an error at `domain`, and
 the function is defined everywhere (function.domain-invalid); where a reader can change
 `numInputs`, so that there are too few, it is an info there, at load (DIAGNOSTICS-2.9).
+
+```yaml case
+name: more variables than inputs is a warning at variables, and those past the count are constants
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><function name="f" numInputs="2" variables="x y z">x+y+z</function><function name="g" numInputs="1" variables="s t">s t</function></setup>
+    <p name="p">$f.numInputs $f.variables|$$f(1,2)|$g.variables|$$g(3)</p>
+expect:
+    showsOf: [{ name: p, shows: "2 x, y|z + 3|s|3 t" }]
+    diagnostics: [{ level: warning, marks: 'variables="x y z"' }, { level: warning, marks: 'variables="s t"' }]
+expectedFailures:
+    cells:
+        ref: "#6023"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "variables=\"x y z\""'
+            - 'after the load: no warning at "variables=\"s t\""'
+    js:
+        ref: "#6023"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "variables=\"x y z\""'
+            - 'after the load: no warning at "variables=\"s t\""'
+```
 
 ```yaml case
 name: the variables of one to four inputs, named or not
@@ -1073,13 +1128,58 @@ expect: { showsOf: [{ name: p, shows: "4 5 4 5" }] }
 outside it the function's value is a blank (VALUES-1.2), whatever its kind, a numerical one
 (`symbolic="false"`) and one through points too, never `NaN`, which is for a computation with no
 value, as `0/0`. An evaluation at a symbol is the formula, whatever the domain. An empty interval
-(`(2,1)`) is defined nowhere. A domain written as a reference to an `<interval>` is that interval
-(ATTRIBUTES-1.2), and an end written from a reference is computed again when it changes
+(`(2,1)`) is defined nowhere. A domain written as a reference to an `<interval>`, or to a math or a math
+input whose value is an interval (`[0,1]`, or `(0,1)`, read as an interval here), is that interval (ATTRIBUTES-1.2), and an end written from a reference is computed again when it changes
 (VALUES-1.1). An extend that writes `domain` has its own, and its source keeps its own
 (REFERENCES-1.5). In a graph the curve is drawn over its domain only. The domain applies wherever
 the function is evaluated: an evaluation in a `<math>`, and one in another function's formula,
 inside a `<math>` there too, is a blank outside it, held as a part of what it is in (VALUES-2.3):
 `$$f(x)+1` of a function `f` on `(0,2]` is `＿ + 1` at 3.
+
+```yaml case
+name: a domain from a math or a math input holding an interval follows it
+principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="d" prefill="[0,1]"/>
+    <setup><math name="m">(0,2]</math><function name="f" domain="$m">x^2</function><function name="g" domain="$d">x^2</function></setup>
+    <p name="p">$$f(0)|$$f(2)|$$f(5)</p><p name="q">$$g(1)|$$g(5)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|4|＿" }, { name: q, shows: "1|＿" }]
+    diagnostics: [{ level: info, marks: 'domain="$d"' }]
+steps:
+    - { do: typeMath, name: d, value: "[2,6]", expect: { showsOf: [{ name: q, shows: "＿|25" }] } }
+    - { do: typeMath, name: d, value: "7", expect: { showsOf: [{ name: q, shows: "1|25" }] } }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "a math isn't read as an interval"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
+            - 'after the load: unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0039 at "<function name=\"f\" domain=\"$m\">x^2</function>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0039 at "<function name=\"g\" domain=\"$d\">x^2</function>"'
+    js:
+        ref: "#6018"
+        reason: "a math isn't read as an interval"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected warning doenet-w0038 at "domain=\"$m\""'
+            - 'after the load: unexpected warning doenet-w0106 at "domain=\"$m\""'
+            - 'after the load: unexpected warning doenet-w0106 at "domain=\"$d\""'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0038 at "domain=\"$m\""'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0106 at "domain=\"$m\""'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0106 at "domain=\"$d\""'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0038 at "domain=\"$m\""'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0106 at "domain=\"$m\""'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0106 at "domain=\"$d\""'
+```
 
 ```yaml case
 name: a closed interval, its ends and outside it
@@ -1265,11 +1365,32 @@ expectedFailures:
 ### function.domain-invalid: a domain that isn't an interval is an error, and the function is defined everywhere
 
 **Statement.** A `domain` written as something that isn't an interval (`domain="hello"`,
-`domain="5"`) is an error at `domain`, and the function is made as if `domain` weren't written,
+`domain="5"`), or as more intervals than the function has inputs (`domain="[0,1] [2,3]"`), is an error at `domain`, and the function is made as if `domain` weren't written,
 defined everywhere (DIAGNOSTICS-2.8). `domain=""` is as if not written, with a warning at it
 (DIAGNOSTICS-2.8). A domain written from a value (a reference to an `<interval>` holding a math
 input) that could stop being an interval is an info at `domain`, at load, and while it isn't one the
 function is defined everywhere (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+
+```yaml case
+name: a domain of more intervals than inputs is an error, and the function is defined everywhere
+principle: [DIAGNOSTICS-2.8, function.several-inputs]
+doenetML: |
+    <setup><function name="f" domain="[0,1] [2,3]">x</function><function name="g" numInputs="2" domain="[0,1] [2,3] [4,5]">x+y</function></setup>
+    <p name="p">$$f(5)|$$g(5,5)</p>
+expect:
+    showsOf: [{ name: p, shows: "5|10" }]
+    diagnostics:
+        - { level: error, marks: 'domain="[0,1] [2,3]"' }
+        - { level: error, marks: 'domain="[0,1] [2,3] [4,5]"' }
+expectedFailures:
+    js:
+        ref: "#6018"
+        reason: "the first intervals are used, silently"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "domain=\"[0,1] [2,3]\""'
+            - 'after the load: no error at "domain=\"[0,1] [2,3] [4,5]\""'
+```
 
 ```yaml case
 name: a domain that isn't an interval is an error, and the function is defined everywhere
@@ -2177,8 +2298,8 @@ expectedFailures:
 ### function.points-not-numbers: an entry that isn't a point of numbers is an error, and the others make the function
 
 **Statement.** An entry of `through`, `minima`, `maxima` or `extrema` written as something that
-isn't a point whose coordinates are numbers (`(a,b)`, `A`), or as a point with neither coordinate
-(`(,)`), or one of `throughSlopes` that isn't a number (`5a`), is an error at its attribute
+isn't a point whose coordinates are numbers (`(a,b)`, `A`), or as a point with neither coordinate (`(,)`), or a
+point of `through` with one left out (`(2,)`), or one of `throughSlopes` that isn't a number (`5a`), is an error at its attribute
 (DIAGNOSTICS-2.8), and the function is made from the other entries. With none left, it is the
 function made without the attribute.
 
@@ -2237,6 +2358,35 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "minima=\"B\""'
             - 'after the load: unexpected warning doenet-w0106 at "maxima=\"C\""'
             - 'after the load: unexpected warning doenet-w0106 at "extrema=\"D\""'
+```
+
+```yaml case
+name: a through point with one coordinate left out is an error at through, and the others make the function
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><function name="f" through="(0,3) (2,) (5,8)"/><function name="g" through="(0,3) (,7) (5,8)"/></setup>
+    <p name="p">$$f(0) $$f(2) $$f(5)|$$g(0) $$g(2) $$g(5)</p>
+expect:
+    showsOf: [{ name: p, shows: "3 5 8|3 5 8" }]
+    diagnostics:
+        - { level: error, marks: 'through="(0,3) (2,) (5,8)"' }
+        - { level: error, marks: 'through="(0,3) (,7) (5,8)"' }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "the coordinate left out is a number, silently"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "through=\"(0,3) (2,) (5,8)\""'
+            - 'after the load: no error at "through=\"(0,3) (,7) (5,8)\""'
+    js:
+        ref: "#6018"
+        reason: "a warning at the function, not an error at through"
+        fails:
+            - 'after the load: no error at "through=\"(0,3) (2,) (5,8)\""'
+            - 'after the load: no error at "through=\"(0,3) (,7) (5,8)\""'
+            - 'after the load: unexpected warning doenet-w0040 at "<function name=\"f\" through=\"(0,3) (2,) (5,8)\"/>"'
+            - 'after the load: unexpected warning doenet-w0040 at "<function name=\"g\" through=\"(0,3) (,7) (5,8)\"/>"'
 ```
 
 ```yaml case
@@ -2917,14 +3067,9 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
 
 ## Open items
 
-- **Several intervals as the domain of a function of one variable** (`domain="(0,1) (2,3)"`): not
-  stated; whether a union is a domain is #1000.
-- **A domain written as a reference to a math holding an interval** (`domain="$d"`, `$d` a
-  `<math>` or a math input holding `[0,1]`): not stated; neither core reads it as a domain today.
-  A reference to an `<interval>` is stated (function.domain).
 - **`inf` written as an end of a domain**: not stated (open: needs a decision); the cases write
   `infinity`, `∞` or `oo`.
-- **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
+
 - **Dragging a function's curve**: not stated.
 - **The kind of an extremum of `extrema` with nothing before it**, beyond what the cases check: not
   stated. Both cores may make it the kind that doesn't fit, with a turn added:
@@ -2932,9 +3077,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
   minimum. With its height left out before a point of `through`
   (`extrema="(2,)" through="(5,3)"`) the JavaScript core doesn't load the document (#5229), and the
   cells core makes it a maximum.
-- **A point of `through` with a coordinate left out** (`through="(0,3) (2,) (5,8)"`): not stated. The
-  JavaScript core makes the function without it, with a warning at the function; the cells core puts
-  a number in its place, with none.
 - **A coordinate a reader can leave blank, or make something that isn't a number**
   (`through="(1,$mi)"`): not stated. While it is, the JavaScript core makes the function without that
   point, and the cells core makes it a blank everywhere. The JavaScript core gives an info at the
@@ -2954,9 +3096,3 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
 - **Which point a global extremum or a bound is when several share the value**, or when the value is
   reached at one and only neared at another, or is infinite in both directions (`x^2`) or on both
   sides of a pole: not stated.
-- **A `domain` with more intervals than the function has inputs**: not stated. The JavaScript core uses
-  the first ones, with no diagnostic; on the cells core it is an error at `domain`, and the function
-  is defined everywhere.
-- **`numInputs` smaller than the number of `variables`**: not stated. With
-  `numInputs="2" variables="x y z"` both cores give the function 2 inputs, and the cells core warns at
-  each evaluation.

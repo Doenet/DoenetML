@@ -25,9 +25,11 @@ separated by spaces or by commas, a point written as a reference being that poin
 one vertex per entry, and a vertex written as a number or a symbol, or vertices of different
 dimensions, as a polygon's (polygon.vertex-not-a-point, polygon.dimensions). In a graph the polyline is drawn through them in the order written, from the
 first to the last, with a handle at each vertex. With nothing else written, it has no label and a
-reader can drag it whole and by each vertex. An empty `vertices` (`vertices=""`) is a list of no
-points, a value a polyline takes, with no diagnostic: the polyline has no vertices, as with none
-written (polyline.properties). Outside a graph it draws nothing (DIAGNOSTICS-2.1,
+reader can drag it whole and by each vertex. A polyline with no
+`vertices`, none from what it extends either, can never draw anything, so it is an error at the tag, and one with an empty `vertices`
+(`vertices=""`) an error at it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.8); in a `<setup>`, where it may be there to be extended, there is no diagnostic.
+Nor is there an error where `vertices` is a reference to a list that is empty for now: the polyline has no vertices while it is
+(polyline.properties). Outside a graph it draws nothing (DIAGNOSTICS-2.1,
 whose cases have shapes among them).
 
 ```yaml case
@@ -296,23 +298,38 @@ steps:
 ```
 
 ```yaml case
-name: with no vertices the length is 0
-doenetML: <graph><polyline name="c"/></graph><p>$c.numVertices $c.length</p>
-expect:
-    shows: "[graph] 0 0"
-    references:
-        - { ref: $c.length, value: 0 }
+name: with no vertices, in a setup, the length is 0, and an extend of it that has some is drawn
+doenetML: |
+    <setup><polyline name="c"/><polyline name="e" vertices=""/></setup><graph><polyline name="x" extend="$c" vertices="(1,2) (3,4)"/></graph>
+    <p name="p">$c.numVertices $c.length|$e.numVertices $e.length|$x.numVertices</p>
+expect: { showsOf: [{ name: p, shows: "0 0|0 0|2" }] }
 ```
 
 ```yaml case
-# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic,
-# what it lacks coming from the defaults). Both cores agree, but for the cells core's length.
-name: an empty vertices is no vertices, with no diagnostic
-doenetML: <graph><polyline name="c" vertices=""/></graph><p>$c.numVertices $c.length</p>
+name: a polyline that can never have a vertex is an error, and one whose list is empty for now is not
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.8]
+doenetML: |
+    <setup><repeatForSequence name="r" from="1" to="0" valueName="i"><point>($i,$i)</point></repeatForSequence></setup>
+    <graph><polyline name="a"/></graph><graph><polyline name="b" vertices=""/></graph><graph><polyline name="c" vertices="$r"/></graph>
+    <p name="p">$a.numVertices $b.numVertices $c.numVertices</p>
 expect:
-    shows: "[graph] 0 0"
-    references:
-        - { ref: $c.length, value: 0 }
+    showsOf: [{ name: p, shows: "0 0 0" }]
+    diagnostics:
+        - { level: error, marks: '<polyline name="a"/>' }
+        - { level: error, marks: 'vertices=""' }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "<polyline name=\"a\"/>"'
+            - 'after the load: no error at "vertices=\"\""'
+    js:
+        ref: "#6018"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "<polyline name=\"a\"/>"'
+            - 'after the load: no error at "vertices=\"\""'
 ```
 
 ```yaml case

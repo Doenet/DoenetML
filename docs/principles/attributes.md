@@ -2220,14 +2220,14 @@ its `variable`, whether it is `symbolic`, its `simplify` and `expand`, its displ
 error at it (DIAGNOSTICS-2.8), and the function is made without it:
 - `through`, `throughSlopes`, `minima`, `maxima` and `extrema`, which make a function from points: write them on a
   `<function>` in the tag;
-- `numInputs` and `numOutputs` on a `<piecewiseFunction>`, which has one input and one output.
+- `numInputs` and `numOutputs` on a `<piecewiseFunction>`, which has one input and one output, and on a `<clampFunction>` or a
+  `<wrapFunctionPeriodic>`, which has those of the function in it. On a `<derivative>` they do what they do on a `<function>`.
 
 **Why.** An author who knows `<function>` knows the others, and nothing has to be learned tag by tag.
 
 **Related.** LISTS-2.5, DIAGNOSTICS-2.8.
 
-**Status.** What `numInputs` and `numOutputs` do on a `<derivative>`, a `<clampFunction>` or a `<wrapFunctionPeriodic>`, whose
-content has a number of inputs already, is not stated.
+**Status.** Holds, but for the cases marked.
 
 **Cases.**
 
@@ -2264,6 +2264,28 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error cells-unsupported-attribute at "symbolic=\"false\""'
+```
+
+```yaml case
+name: numInputs and numOutputs are errors on a function that clamps or wraps another, and numInputs gives a derivative its inputs
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><clampFunction name="c" numInputs="2"><function>x</function></clampFunction><wrapFunctionPeriodic name="w" numOutputs="2"><function>x</function></wrapFunctionPeriodic><derivative name="d" numInputs="2" derivVariables="x">x^2 y</derivative></setup>
+    <p name="q">$c.numInputs $w.numOutputs $d.numInputs|$$c(0.5)|$$w(0.5)|$$d(3,4)</p>
+expect:
+    showsOf: [{ name: q, shows: "1 1 2|0.5|0.5|24" }]
+    diagnostics:
+        - { level: error, marks: 'numInputs="2"' }
+        - { level: error, marks: 'numOutputs="2"' }
+expectedFailures:
+    js:
+        ref: "#6018"
+        reason: "they are taken, and the clamped function asks for two inputs"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "numInputs=\"2\""'
+            - 'after the load: no error at "numOutputs=\"2\""'
+            - 'after the load: unexpected warning doenet-w0249 at "$$c(0.5)"'
 ```
 
 ```yaml case

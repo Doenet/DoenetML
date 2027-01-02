@@ -3552,6 +3552,9 @@ makes, why an extend can't change it, and what to write instead.
   as if not written. A third point, a second line and `chooseReflexAngle` are ignored, with a
   warning. This is for angles only: a coordinate on an extend of a `<point>`, and the like, replace
   the source's (REFERENCES-1.5).
+- **A math input holds what its settings make of an entry**, and its extend is the same input, so the attributes that say how an entry is
+  read (`splitSymbols`, `functionSymbols`, `parseScientificNotation`, `unionFromU`, `removeStrings`, `format`, and the rest) and `list` are errors on its
+  extend too, whatever their value. A box that reads an entry in its own way is a math input with `bindValueTo`.
 - **A starting value on an extend of an input is ignored**, with a warning at the attribute: the
   extend holds what its source holds. Starting values are `prefill`, `prefillLatex` and
   `bindValueTo`, a `<slider>`'s `initialValue` and a `<choiceInput>`'s `preselectChoice`. An input
@@ -4874,6 +4877,76 @@ expectedFailures:
         reason: "the attribute is ignored where a text is extended"
         fails:
             - 'after the load: p shows'
+```
+
+```yaml case
+name: an attribute that decides how an entry is read is an error on an extend of a math input, and one bound to it takes it
+principle: [REFERENCES-2.4, mathInput.reading-settings]
+doenetML: |
+    <mathInput name="a"/><mathInput name="e" extend="$a"/><mathInput name="b" bindValueTo="$a" splitSymbols="false"/><math name="m">$a</math>
+    <p name="p"><mathInput extend="$a" splitSymbols="false"/>|<mathInput extend="$a" functionSymbols="h"/>|<mathInput extend="$a" parseScientificNotation/>|<mathInput extend="$a" unionFromU/>|<mathInput extend="$a" removeStrings="%"/>|<mathInput extend="$a" list/></p><p name="q">$m</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿" }]
+    diagnostics: &d
+        - { level: error, marks: 'splitSymbols="false"' }
+        - { level: error, marks: 'functionSymbols="h"' }
+        - { level: error, marks: parseScientificNotation }
+        - { level: error, marks: unionFromU }
+        - { level: error, marks: 'removeStrings="%"' }
+        - { level: error, marks: list }
+steps:
+    - { do: typeMath, name: e, value: "xy", expect: { showsOf: [{ name: q, shows: "x y" }], diagnostics: *d } }
+    - { do: typeMath, name: b, value: "xy", expect: { showsOf: [{ name: q, shows: '\operatorname{xy}' }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "the extend reads its entries with it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "splitSymbols=\"false\""'
+            - 'after the load: no error at "functionSymbols=\"h\""'
+            - 'after the load: no error at "parseScientificNotation"'
+            - 'after the load: no error at "unionFromU"'
+            - 'after the load: no error at "removeStrings=\"%\""'
+            - 'after the load: no error at "list"'
+            - 'after step 1 (typeMath): no error at "splitSymbols=\"false\""'
+            - 'after step 1 (typeMath): no error at "functionSymbols=\"h\""'
+            - 'after step 1 (typeMath): no error at "parseScientificNotation"'
+            - 'after step 1 (typeMath): no error at "unionFromU"'
+            - 'after step 1 (typeMath): no error at "removeStrings=\"%\""'
+            - 'after step 1 (typeMath): no error at "list"'
+            - 'after step 2 (typeMath): no error at "splitSymbols=\"false\""'
+            - 'after step 2 (typeMath): no error at "functionSymbols=\"h\""'
+            - 'after step 2 (typeMath): no error at "parseScientificNotation"'
+            - 'after step 2 (typeMath): no error at "unionFromU"'
+            - 'after step 2 (typeMath): no error at "removeStrings=\"%\""'
+            - 'after step 2 (typeMath): no error at "list"'
+    js:
+        ref: "#6018"
+        reason: "nothing is said of it, but of list"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "splitSymbols=\"false\""'
+            - 'after the load: no error at "functionSymbols=\"h\""'
+            - 'after the load: no error at "parseScientificNotation"'
+            - 'after the load: no error at "unionFromU"'
+            - 'after the load: no error at "removeStrings=\"%\""'
+            - 'after the load: no error at "list"'
+            - 'after the load: unexpected error doenet-e0065 at "<mathInput extend=\"$a\" list/>"'
+            - 'after step 1 (typeMath): no error at "splitSymbols=\"false\""'
+            - 'after step 1 (typeMath): no error at "functionSymbols=\"h\""'
+            - 'after step 1 (typeMath): no error at "parseScientificNotation"'
+            - 'after step 1 (typeMath): no error at "unionFromU"'
+            - 'after step 1 (typeMath): no error at "removeStrings=\"%\""'
+            - 'after step 1 (typeMath): no error at "list"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<mathInput extend=\"$a\" list/>"'
+            - 'after step 2 (typeMath): no error at "splitSymbols=\"false\""'
+            - 'after step 2 (typeMath): no error at "functionSymbols=\"h\""'
+            - 'after step 2 (typeMath): no error at "parseScientificNotation"'
+            - 'after step 2 (typeMath): no error at "unionFromU"'
+            - 'after step 2 (typeMath): no error at "removeStrings=\"%\""'
+            - 'after step 2 (typeMath): no error at "list"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<mathInput extend=\"$a\" list/>"'
 ```
 
 ```yaml case

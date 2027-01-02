@@ -681,10 +681,43 @@ expect:
 **Statement.** `through` is a list of points: coordinates, references to points, or a repeat of
 points. The curve goes through each in turn, and follows them when one changes or their number does.
 One read from what a reader enters has an info at `through`, at load (DIAGNOSTICS-2.9).
+A curve with no `through` and no function, none from what it extends either, can never draw anything, so it is an error at the tag, and
+one with an empty `through` (`through=""`) an error at it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.8); in a `<setup>`, where it may be there to
+be extended, there is no diagnostic. Nor is there one where `through` is a reference to a list that is empty for now.
 A function or a formula written in a curve with `through` does nothing, and neither does a
 `<bezierControls>` in a curve without it: each is ignored, with a warning (DIAGNOSTICS-2.1).
 `$c.throughPoints` are its points, `$c.throughPoints[2]` the second and `$c.throughPoints[2][1]` its
 first coordinate.
+
+```yaml case
+name: a curve that can never draw anything is an error, and not in a setup or while its list is empty for now
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.8]
+doenetML: |
+    <setup><curve name="s"/><repeatForSequence name="r" from="1" to="0" valueName="i"><point>($i,$i)</point></repeatForSequence></setup>
+    <graph><curve name="a"/></graph><graph><curve name="b" through=""/></graph><graph><curve name="c" through="$r"/></graph><graph><curve name="d" extend="$s" through="(1,2) (3,4)"/></graph>
+    <p name="p">$d.throughPoints</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2), (3, 4)" }]
+    diagnostics:
+        - { level: error, marks: '<curve name="a"/>' }
+        - { level: error, marks: 'through=""' }
+expectedFailures:
+    cells:
+        ref: "#6018"
+        reason: "an empty curve is refused, wherever it is"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "through=\"\""'
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"s\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"b\" through=\"\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"c\" through=\"$r\"/>"'
+    js:
+        ref: "#6018"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "<curve name=\"a\"/>"'
+            - 'after the load: no error at "through=\"\""'
+```
 
 ```yaml case
 name: coordinates written with a value a reader enters are followed
@@ -2144,6 +2177,6 @@ expectedFailures:
   (`direction="previous"` for the last point): not stated. `$c.controlVectors` has a vector that
   isn't a number there on the JavaScript core, and the curve's own on the cells core. No handle
   shows it.
-- **A curve of one point, or of none** (`through=""`, `<curve/>`): not stated.
+- **A curve of one point**: not stated.
 - **`hide` on a `<controlVectors>`, and `alwaysVisible` on a `<bezierControls>`**: not stated.
 - **`periodic` and `numDiscretizationPoints`**: not stated.

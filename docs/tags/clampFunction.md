@@ -17,8 +17,30 @@ paragraph, a clampFunction in a `<setup>` or a graph.
 numerical (`symbolic="false"`). Its value at an input is its function's value there, clamped
 between `lowerValue` and `upperValue` as a clampNumber clamps (clampNumber.value): that value when
 it lies between them, else the nearer bound; the bounds are `0` and `1` when not written. It has
-its function's variables. A `<label>` child labels it (INHERITANCE-1.9). What `$c.formula` gives
-is not stated.
+its function's variables. A `<label>` child labels it (INHERITANCE-1.9). `$c.formula` says how it is
+clamped: `min(max(x^2, 0), 1)` for `x^2` between 0 and 1, and so does its value at a symbol.
+
+```yaml case
+name: its formula, and its value at a symbol, are written with min and max
+doenetML: |
+    <setup><clampFunction name="c"><function>x^2</function></clampFunction><clampFunction name="d" lowerValue="-2" upperValue="5"><function variable="t">t/3</function></clampFunction></setup>
+    <p name="p">$c.formula|$d.formula|$$d(z)</p><p name="q"><math>min(max(x^2,0),1)</math>|<math>min(max(t/3,-2),5)</math>|<math>min(max(z/3,-2),5)</math></p>
+expect:
+    showsOf:
+        - { name: p, shows: &f '\operatorname{min}( \operatorname{max}( x^{2}, 0 ), 1 )|\operatorname{min}( \operatorname{max}( \frac{t}{3}, -2 ), 5 )|\operatorname{min}( \operatorname{max}( \frac{z}{3}, -2 ), 5 )' }
+        - { name: q, shows: *f }
+expectedFailures:
+    cells:
+        ref: "#6023"
+        reason: "the formula is written with absolute values"
+        fails:
+            - 'after the load: p shows'
+    js:
+        ref: "#6023"
+        reason: "there is no formula, and a value at a symbol is NaN"
+        fails:
+            - 'after the load: p shows'
+```
 
 ```yaml case
 name: with the bounds 0 and 1, and with bounds written
@@ -86,6 +108,5 @@ expectedFailures:
 
 ## Open items
 
-- **`$c.formula`, and a clampFunction written outside a graph**: not stated. The JavaScript core
-  shows a blank for the formula; the cells core a formula built with absolute values.
-- **`numInputs` written on a clampFunction**: not stated.
+- **What a clampFunction written outside a graph shows**: not stated. Both cores show a blank.
+

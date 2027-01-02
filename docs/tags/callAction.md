@@ -64,6 +64,26 @@ source's, as children written in it are: the source doesn't have them (REFERENCE
 children added to a `fixed` container get: INTERACTION-1.5.
 
 ```yaml case
+name: addChildren in a copied module adds the copy's values to a target outside it
+principle: COPIES-1.4
+doenetML: |
+    <tabular name="q"><row><cell>k</cell></row></tabular>
+    <setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><number name="k">3</number><updateValue name="c" target="$k" newValue="$k+1"/><callAction actionName="addChildren" target="$q" triggerWith="$c"><row><cell><number copyWithState="$k"/></cell><cell>$n</cell></row></callAction></module></setup>
+    <module name="x" copy="$m" n="7"/>
+expect: { showsOf: [{ name: q, shows: "k" }] }
+steps:
+    - { do: click, name: x.c, expect: { showsOf: [{ name: q, shows: "k 4 7" }] } }
+    - { do: click, name: x.c, expect: { showsOf: [{ name: q, shows: "k 4 7 5 7" }] } }
+expectedFailures:
+    cells:
+        ref: "#6016"
+        reason: "the rows have the values of the module that was copied"
+        fails:
+            - 'after step 1 (click): q shows'
+            - 'after step 2 (click): q shows'
+```
+
+```yaml case
 name: a hidden child that is a copy stays hidden, added to a graph in a copied module
 principle: [callAction.add-children, INHERITANCE-1.12]
 doenetML: |
