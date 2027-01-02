@@ -49,10 +49,11 @@ expectedFailures:
             - "after the load: unexpected warning doenet-w0107"
     cells:
         ref: "#4976"
-        reason: "the label's text is read as the number 3, with no diagnostic"
+        reason: "the error is at the reference, not at the row or column"
         fails:
             - 'after the load: no error at "<row>$k 1</row>"'
             - 'after the load: no error at "<column>$k 1</column>"'
+            - 'after the load: unexpected error doenet-w0203 at "$k"'
 ```
 
 ```yaml case
@@ -60,6 +61,21 @@ name: by rows, by columns, one entry, and nothing
 doenetML: |
     <p><matrix><row>a b c</row><row>d e f</row></matrix>|<matrix><column>a d</column><column>b e</column><column>c f</column></matrix>|<matrix simplify>2<math>x</math></matrix>|<matrix name="E"/>|$E.numRows $E.numColumns</p>
 expect: { shows: "\\begin{bmatrix} a & b & c \\ d & e & f \\end{bmatrix}|\\begin{bmatrix} a & b & c \\ d & e & f \\end{bmatrix}|\\begin{bmatrix} 2 x \\end{bmatrix}|\\begin{bmatrix} \\end{bmatrix}|0 0" }
+```
+
+```yaml case
+name: a row's entries may come from a sequence whose length is a value, beside others
+principle: LISTS-2.2
+doenetML: |
+    <setup><number name="n">2</number></setup>
+    <p><matrix><row><sequence length="$n"/></row></matrix>|<matrix><row><sequence length="$n"/> 5</row></matrix></p>
+expect: { shows: '\begin{bmatrix} 1 & 2 \end{bmatrix}|\begin{bmatrix} 1 & 2 & 5 \end{bmatrix}' }
+expectedFailures:
+    cells:
+        ref: "#5988"
+        reason: "the sequence's entries are one, NaN"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case

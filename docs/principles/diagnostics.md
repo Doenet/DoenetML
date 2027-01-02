@@ -1620,6 +1620,34 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a tag a table or a repeat's parent doesn't use is one warning at it, which names that parent
+doenetML: |
+    <spreadsheet><constrainToGrid/></spreadsheet><tabular><row><cell>a</cell></row><constrainToGrid/></tabular>
+    <section><repeat for="1"><constrainToGrid/></repeat></section><p name="p">a</p>
+expect:
+    showsOf: [{ name: p, shows: a }]
+    diagnostics:
+        - { level: warning, marks: <constrainToGrid/>, quotes: ["<spreadsheet>"] }
+        - { level: warning, marks: <constrainToGrid/>, quotes: ["<tabular>"] }
+        - { level: warning, marks: <constrainToGrid/>, quotes: ["<section>"] }
+expectedFailures:
+    cells:
+        ref: "#5991"
+        reason: "two warnings in a spreadsheet and in a tabular, and the repeat's names the tag itself"
+        fails:
+            - 'after the load: no warning at "<constrainToGrid/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<constrainToGrid/>"'
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<constrainToGrid/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<spreadsheet><constrainToGrid/></spreadsheet>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<tabular><row><cell>a</cell></row><constrainToGrid/></tabular>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<section><repeat for=\"1\"><constrainToGrid/></repeat></section>"'
+```
+
+```yaml case
 name: text a spreadsheet doesn't use is a warning at the spreadsheet, and a tag one at the tag
 doenetML: |
     <spreadsheet minNumRows="2" minNumColumns="2">hello <cell>a</cell><p>no</p><math>x</math></spreadsheet>

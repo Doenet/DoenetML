@@ -27,7 +27,9 @@ names one by the statement beside it (`beside`).
 **Statement.** Each `<problem>` of a pretzel holds a `<statement>` and an `<answer>`. The problems are
 drawn in an order made from the variant. Each statement has a box to type in, and beside it the
 answer of the problem written before it, or, for the first problem, of the last. An answer's content is
-shown there, but not its `<label>` or its `<shortDescription>`. A problem with `isDistractor` is
+shown there, but not its `<label>` or its `<shortDescription>`. A `<givenAnswer>` written in place
+of the `<answer>` is read as one, with a deprecation warning at it (DIAGNOSTICS-2.8); anywhere else a `<givenAnswer>` isn't
+deprecated. A problem with `isDistractor` is
 beside its own answer, and is passed over in finding the problem before another. What else a problem
 holds, such as a `<hint>`, isn't shown, with a warning at it (DIAGNOSTICS-2.1).
 
@@ -58,6 +60,28 @@ expectedFailures:
 name: an answer's label and short description aren't shown beside a statement
 doenetML: <pretzel name="p" mode="circuit"><problem><statement>S1</statement><answer><label>L1</label><text>K1</text> <text>K2</text></answer></problem><problem><statement>S2</statement><answer><shortDescription>D2</shortDescription><text>K3</text></answer></problem></pretzel>
 expect: { shows: "K3 [1] S1 K1 K2 [] S2" }
+```
+
+```yaml case
+name: a givenAnswer is read as the problem's answer, with a deprecation warning at it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <pretzel name="p" mode="circuit"><problem><statement>P1</statement><givenAnswer>A1</givenAnswer></problem><problem><statement>P2</statement><answer>A2</answer></problem></pretzel>
+    <problem><p>q</p><givenAnswer>A</givenAnswer></problem>
+expect:
+    showsOf: [{ name: p, shows: "A2 [1] P1 A1 [] P2" }]
+    diagnostics: [{ level: warning, marks: <givenAnswer>A1</givenAnswer>, quotes: [<answer>] }]
+expectedFailures:
+    cells:
+        ref: "#5984"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<givenAnswer>A1</givenAnswer>"'
+    js:
+        ref: "#5984"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<givenAnswer>A1</givenAnswer>"'
 ```
 
 ### pretzel.problems: a problem without a statement or an answer is a warning, and one made with `copy` or `extend` is ignored

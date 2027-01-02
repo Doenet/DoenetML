@@ -170,6 +170,21 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a polygon with a label whose vertices are two points from each iteration of a repeat
+doenetML: |
+    <setup><number name="n">2</number></setup>
+    <graph><repeatForSequence name="r" from="1" to="$n" valueName="v"><point>($v,0)</point><point>($v,1)</point></repeatForSequence><polygon name="g" vertices="$r"><label>a</label></polygon></graph>
+    <p name="p">$g.vertices</p>
+expect: { showsOf: [{ name: p, shows: "(1,0), (1,1), (2,0), (2,1)" }] }
+expectedFailures:
+    cells:
+        ref: "#5987"
+        reason: "the core stops at load"
+        fails:
+            - 'does not load: RuntimeError'
+```
+
+```yaml case
 name: a blank vertex keeps its place, with a warning at vertices
 principle: DIAGNOSTICS-2.1
 doenetML: <graph><polygon name="pg" vertices="(1,2) (3,4) ( , ) (5,0)"/></graph>
