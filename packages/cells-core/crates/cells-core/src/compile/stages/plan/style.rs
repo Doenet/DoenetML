@@ -556,6 +556,9 @@ impl<'a> Planning<'a> {
                 && !chain.contains(&of)
             {
                 chain.push(of);
+                // Then what that extends, which the clone's own extend
+                // may not lead to (`<graph copy="$g2"/>` copied with `g2`).
+                next.extend(self.style_referent(of.0, of.1).map(|(xt, x, _)| (xt, x)));
             }
             if chain.len() >= MAX_REFERENTS as usize {
                 break;

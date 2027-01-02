@@ -947,7 +947,7 @@ fn shown_now(r: &mut Reader<'_>, c: CompIdx) -> bool {
 /// that names nothing or what isn't shown, which it leads to again once it
 /// is (ref.link, #5973).
 fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let to = r.doc.attr_text(c, "to");
+    let to = r.doc.input_attr(c, "to");
     // A link to another activity, `doenet:<id>` and what follows it (a
     // query or a fragment), as the current core sends it: the host turns
     // it into an address (its `doenetViewerUrl`), so no `url` is sent.

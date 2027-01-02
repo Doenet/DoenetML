@@ -496,7 +496,7 @@ fn prefilled_text(r: &mut Reader<'_>, cell: CompIdx) -> Option<(&'static str, Va
     if !r.doc.children(cell).all(blank) {
         return None;
     }
-    if let Some(text) = r.doc.attr_text(cell, "prefill") {
+    if let Some(text) = r.doc.input_attr(cell, "prefill") {
         return Some(("text", text.into()));
     }
     prop_cell(r.doc, cell, "prefillText")?;

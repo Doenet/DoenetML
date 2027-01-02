@@ -194,3 +194,48 @@ fn a_copy_made_later_of_a_copied_part_starts_as_written() {
     doc.request(&[cells_core::Request { cell, value }]);
     assert_eq!(shown(&doc, "p"), "1 7 7 + 2");
 }
+
+/// What an attribute or an index written in a copied container computes
+/// reads what is copied with it (COPIES-1.4), in a copy of the copy too.
+#[test]
+fn a_copy_computes_its_own_indices_and_calls() {
+    let mut doc = load(
+        r#"<module name="g"><setup><list name="l" type="number">10 20 30</list><function name="f">(2x,x)</function>
+        <function name="h" variables="u v">(v, u+v)</function>
+        <functionIterates name="fi" function="$h" initialValue="(1,1)" numIterates="2"/></setup>
+        <mathInput name="mi" prefill="1"/><number name="n">$mi</number><point name="P" coords="$$f($n)"/>
+        <group name="r"><number name="k">$n+4</number><number>2</number></group><list name="w">$r</list>
+        <p name="p">$l[$n+1] $P $w $fi.finalIterate</p></module>
+        <module name="c" copy="$g"/><module name="d" copy="$c"/><module name="e" extend="$g"/>"#,
+    )
+    .unwrap();
+    let all = |doc: &Document| ["g.p", "c.p", "d.p", "e.p"].map(|p| shown(doc, p));
+    let (one, two) = ("20 (2, 1) 52 (2, 3)", "30 (4, 2) 62 (2, 3)");
+    assert_eq!(all(&doc), [one, one, one, one]);
+    type_in(&mut doc, "c.mi", "2");
+    assert_eq!(all(&doc), [one, two, one, one]);
+}
+
+/// A copy, or an extend, of a graph that extends another, each copied
+/// together, keeps the style the one between writes (INHERITANCE-1.7).
+#[test]
+fn a_copied_copy_keeps_the_style_its_source_was_given() {
+    let doc = load(
+        r#"<module name="g"><graph name="a"><point name="B"/></graph><graph name="s" extend="$a" styleNumber="3"/>
+        <graph name="t" copy="$s"/><graph name="u" extend="$s"/>
+        <p name="p">$a.B.styleNumber $s.B.styleNumber $t.B.styleNumber $u.B.styleNumber</p></module>
+        <module name="c" copy="$g"/>"#,
+    )
+    .unwrap();
+    assert_eq!([shown(&doc, "g.p"), shown(&doc, "c.p")], ["1 3 3 3"; 2]);
+}
+
+/// A link's address and the text a blank cell is prefilled with.
+#[test]
+fn a_link_and_a_cell_keep_what_their_element_writes() {
+    let link = r#"<p><ref to="https://doenet.org">a</ref></p>"#;
+    let url = original_and_copy(link, "ref", &["/url"]);
+    assert_eq!(url, [["https://doenet.org"]]);
+    let cell = r#"<tabular><row><cell prefill="A"/></row></tabular>"#;
+    assert_eq!(original_and_copy(cell, "cell", &["/text"]), [["A"]]);
+}

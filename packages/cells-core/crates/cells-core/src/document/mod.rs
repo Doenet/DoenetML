@@ -781,8 +781,9 @@ impl Document {
         .find_map(|c| self.input_attr(c, name))
     }
 
-    /// Attribute `name` of input `input` as written, else as the nearest
-    /// input it extends writes it: an extend is the same input, and reads
+    /// Attribute `name` of component `input` as written, else as the nearest
+    /// of its type it extends or was copied with its container from writes
+    /// it: an extend is the same input, and reads
     /// what is typed into it as its source does (REFERENCES-1.9, #4680).
     pub(crate) fn input_attr(&self, input: CompIdx, name: &str) -> Option<String> {
         let ty = self.component_type(input);

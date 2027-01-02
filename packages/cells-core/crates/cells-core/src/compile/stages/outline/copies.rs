@@ -3122,8 +3122,19 @@ impl Outlining<'_> {
             let own = self.outlined(t).elems[root.index()].children.len();
             kids.truncate(kids.len().saturating_sub(own));
         }
+        // What an attribute or an index written there computes
+        // (`center="$$f($A.x)"`, `$l[$n+1]`), made beside it and no child:
+        // a copy computes its own, from what is copied with it (COPIES-1.4).
+        let (n_kids, mut n_out) = (kids.len(), None);
+        if self.outlined(t).elems[root.index()].copy.unlinked() {
+            let beside = self.computed_beside(ft, from, &kids);
+            kids.extend(beside);
+        }
         let mut out = Vec::with_capacity(kids.len());
-        for ch in kids {
+        for (i, ch) in kids.into_iter().enumerate() {
+            if i == n_kids {
+                n_out = Some(out.len());
+            }
             let mut again = false;
             // A reference that waits for a copy is made first, and so
             // cloned as what it shows.
@@ -3155,7 +3166,11 @@ impl Outlining<'_> {
                     }
                     // A copy among the children has its clones first; a
                     // clone takes the type outlining settled for its original.
-                    if self.is_container_copy(ft, c) {
+                    // So has the group a list of a group or a repeat holds.
+                    let el = &self.outlined(ft).elems[c.index()];
+                    if self.is_container_copy(ft, c)
+                        || el.clones_pending && el.component_type.plays(Role::Group)
+                    {
                         self.expand_container_copy(ft, c)?;
                     }
                     // A conditional a copy made (a group made from a name
@@ -3549,7 +3564,29 @@ impl Outlining<'_> {
                 other => out.push(other),
             }
         }
+        // A copy of the copy finds its own beside it.
+        for ch in out.drain(n_out.unwrap_or(out.len())..) {
+            if let Child::Elem(x) = ch {
+                self.outlined_mut(t).elems[x.index()].mark_value();
+            }
+        }
         Ok(out)
+    }
+
+    /// The values made beside what is written in `from` of template `t`,
+    /// which attributes and indices there read, in none of its `children`.
+    fn computed_beside(&self, t: TemplateId, from: ElemId, children: &[Child]) -> Vec<Child> {
+        let is_child = |x| (children.iter()).any(|c| matches!(c, Child::Elem(y) if *y == x));
+        ElemId::below(self.outlined(t).elems.len())
+            .filter(|&x| {
+                let el = &self.outlined(t).elems[x.index()];
+                el.name_scope == from
+                    && x != from
+                    && (el.is_value() || self.settled.index_expr_nodes.contains_key(&(t, x)))
+                    && !is_child(x)
+            })
+            .map(Child::Elem)
+            .collect()
     }
 
     /// Whether `$ref` child `id` of template `t` reads a part of `r`, the

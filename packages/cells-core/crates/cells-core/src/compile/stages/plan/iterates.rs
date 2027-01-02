@@ -387,6 +387,11 @@ impl<'a> Planning<'a> {
         let mut symbolic = false;
         // The function its formula is written in.
         for _ in 0..MAX_FUNCTIONS_THROUGH {
+            // In a copied container, what its original there writes.
+            if let Some((original, _)) = self.clones.origin(ft, fe) {
+                plain = false;
+                (ft, fe) = original;
+            }
             let row = self.rd.referent_row(ft, fe);
             if !row.component_type.plays(Role::Function)
                 || !row.planned_as.plays(Role::Function)
