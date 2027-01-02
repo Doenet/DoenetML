@@ -398,7 +398,7 @@ export const coreThunks = {
                 );
                 await worker.setEventSender(
                     Comlink.proxy((event: unknown) =>
-                        sendEvent(instance.host, event),
+                        sendEvent(instance.host, eventWithCid(event, cid)),
                     ),
                 );
                 await worker.setSolutionViewRequester(
@@ -758,6 +758,15 @@ async function refreshDiagnostics(
     const json = JSON.stringify(diagnostics);
     if (json === sent.json) return;
     sendDiagnostics(instance, diagnostics, sent.source);
+}
+
+/** `event` with the `cid` of its document's source, which the worker, not
+ * given it, leaves null: a host tells by it which version of a document an
+ * event is of. */
+function eventWithCid(event: unknown, cid: string | undefined): unknown {
+    return cid === undefined || event == null || typeof event !== "object"
+        ? event
+        : { ...event, cid };
 }
 
 /** `report` with `cid` inside its state. */

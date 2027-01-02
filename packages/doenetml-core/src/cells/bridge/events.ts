@@ -27,7 +27,8 @@ const SCORED_BLOCK_TAGS = new Set(
  * `result` and `context` JSON-encoded. */
 export type CellsEvent = {
     activityId?: string;
-    /** The source's content id, which the cells worker is not given: null. */
+    /** The source's content id, which the cells worker is not given:
+     * null, and the viewer fills it in. */
     cid: null;
     docId?: string;
     attemptNumber?: number;

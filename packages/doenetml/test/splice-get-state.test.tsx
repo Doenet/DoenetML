@@ -256,6 +256,25 @@ describe("SPLICE.getState", () => {
             cid: await cidFromText("<p>a</p>"),
         });
     });
+
+    it("writes the source's cid into each event it sends", async () => {
+        const { worker } = await mount({ flags: { allowSaveState: true } });
+        const posted: any[] = [];
+        const spy = window.postMessage as unknown as ReturnType<typeof vi.fn>;
+        spy.mockImplementation((data: any) => {
+            if (data?.subject === "SPLICE.sendEvent") posted.push(data);
+        });
+        const send = worker.setEventSender.mock.calls.at(-1)![0] as (
+            e: unknown,
+        ) => void;
+        send({ verb: "submitted", cid: null, docId: "d" });
+        await vi.waitFor(() => expect(posted).toHaveLength(1));
+        expect(posted[0].data).toEqual({
+            verb: "submitted",
+            cid: await cidFromText("<p>a</p>"),
+            docId: "d",
+        });
+    });
 });
 
 /**
