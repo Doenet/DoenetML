@@ -812,9 +812,17 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /** The page hidden or shown again: as the current core's
-     * `handleVisibilityChange`, measuring suspends or resumes. */
+     * `handleVisibilityChange`, measuring suspends or resumes. A change of
+     * the last moment, not yet reported nor mirrored, is reported at once
+     * when it is hidden, since a hidden page can be dropped with no other
+     * word; what the throttle holds back the page hands over itself. */
     handleVisibilityChange(documentIsVisible: boolean) {
         this._visibility?.pageVisibility(documentIsVisible);
+        if (documentIsVisible) return;
+        // Behind the actions already sent.
+        return this._run(() => {
+            if (this._reportTimer !== null) this._report(false, true);
+        });
     }
 
     // --- The core API's calls (ADR 0120, migration step 6) ----------------

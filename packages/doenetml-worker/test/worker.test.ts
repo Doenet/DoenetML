@@ -322,6 +322,26 @@ describe("state reports", () => {
         expect(pending).toHaveLength(3);
     });
 
+    it("reports at once a change of the last moment when the page is hidden", async () => {
+        vi.useFakeTimers();
+        const { worker, root, reports, pending } = await loaded();
+        // Nothing changed: nothing to report, hidden or shown.
+        await worker.handleVisibilityChange(false);
+        await worker.handleVisibilityChange(true);
+        expect(reports).toHaveLength(0);
+
+        // The change is still in the queue as the page hides.
+        const checked = check(worker, root, true);
+        await worker.handleVisibilityChange(false);
+        await checked;
+        expect(reports).toHaveLength(1);
+        expect(pending).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(
+            STATE_REPORT_DELAY_MS + STATE_REPORT_THROTTLE_MS,
+        );
+        expect(reports).toHaveLength(1);
+    });
+
     it("reports at once on a submission while the throttle holds reports back", async () => {
         vi.useFakeTimers();
         const { worker, root, reports } = await loaded();
