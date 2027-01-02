@@ -703,7 +703,7 @@ fn plan_input(
     // a `<latex>`, its math.
     let read_as_math = from_prefill.is_some_and(|p| {
         ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)
-            || ctx.ref_prop_name(p).is_some()
+            || (ctx.ref_prop_name(p)).is_some_and(|name| name != "equation")
                 && matches!(
                     ctx.entry_kind(&ListEntry::Ref(p)),
                     Some(ValueKind::Math | ValueKind::Number)

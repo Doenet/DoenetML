@@ -415,15 +415,18 @@ pub mod boolean_input {
         let mut follows = None;
         let mut wiring = ElemWiring::of(crate::components::ComponentType::BooleanInput);
         // A text is not true or false, and it starts as false.
-        if matches!(attrs.children.value, ChildValue::Blank)
+        let of_text = match &attrs.prefill {
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => Some(*p),
+            Some(Source::Flow(Flow::Op(_, args))) => match args[..] {
+                [Arg::Ref(p, _)] => Some(p),
+                _ => None,
+            },
+            _ => None,
+        }
+        .filter(|&p| ctx.ref_kind(p) == Some(ValueKind::Text) && !ctx.reads_response(p));
+        if let Some(p) = of_text
+            && matches!(attrs.children.value, ChildValue::Blank)
             && attrs.bindValueTo.is_none()
-            && let Some(nodes) = ctx.written_attr_nodes("prefill")
-            && let [_] = nodes[..]
-            && ctx.written_text(&nodes).is_none()
-            && let Ok((toks, _)) = ctx.math_tokens(&nodes)
-            && let [crate::compile::ir::expr::Token::Cell(p)] = toks[..]
-            && ctx.ref_kind(p) == Some(ValueKind::Text)
-            && !ctx.reads_response(p)
         {
             let message = ctx.not_a_boolean(p, ValueKind::Text);
             ctx.type_mix(Some(p), &message);
