@@ -917,6 +917,7 @@ export type MessageKey =
     | "collect-missing-from-or-component-type"
     | "select-from-sequence-coprime-ignored-for-one"
     | "circle-through-points-in-a-line"
+    | "function-variables-past-inputs"
     | "function-formula-ignored"
     | "curve-content-ignored"
     | "line-through-one-point-twice"
@@ -2044,6 +2045,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "collect-missing-from-or-component-type",
     "select-from-sequence-coprime-ignored-for-one",
     "circle-through-points-in-a-line",
+    "function-variables-past-inputs",
     "function-formula-ignored",
     "curve-content-ignored",
     "line-through-one-point-twice",

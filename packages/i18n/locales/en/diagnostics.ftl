@@ -3957,6 +3957,14 @@ select-from-sequence-coprime-ignored-for-one =
 circle-through-points-in-a-line =
     No circle goes through three points that lie on one line.
 
+# A warning at `variables`. $inputs is `numInputs`, a count, fewer than the
+# variables named. `<function>`, `variables` and `numInputs` stay in English.
+function-variables-past-inputs =
+    { $inputs ->
+        [one] This `<function>` has 1 input, the first of its `variables`, and the others are constants in it.
+       *[other] This `<function>` has { $inputs } inputs, the first { $inputs } of its `variables`, and the others are constants in it.
+    } Write a larger `numInputs`, or leave the others out of `variables`.
+
 function-formula-ignored =
     The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.
 

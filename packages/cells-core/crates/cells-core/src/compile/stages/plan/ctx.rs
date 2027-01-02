@@ -5616,6 +5616,37 @@ impl<'a> PlanCtx<'_, 'a> {
         self.sym_math(nodes, &mt)
     }
 
+    /// [`Self::math_text`] of a function's formula. One that can't be read
+    /// is what a `<math>` of it is, with its warning, at the element: a
+    /// blank where an operator has nothing on one side (`x^`), and one in
+    /// place of what is no math (`x+(`) (function.formula).
+    pub(crate) fn formula_text(&mut self, nodes: &[NodeId]) -> Result<MathText> {
+        let strict = self.math_text(nodes);
+        match &strict {
+            Ok(mt) => {
+                let mut scratch = super::expr::Arena::default();
+                if super::lower::parse(mt.tokens(), &mut scratch).is_ok()
+                    || self.sym_math(nodes, mt).is_ok()
+                {
+                    return strict;
+                }
+            }
+            Err(Error::BadMath { .. }) => {}
+            Err(_) => return strict,
+        }
+        let read = (self.p.rd).own_math_text(nodes, crate::compile::ir::MathRead::default())?;
+        match self.sym_math(nodes, &read) {
+            Err(error @ Error::BadMath { .. }) => {
+                self.warn_with(error.code(), &error.to_string(), &error.args());
+                Ok(MathText::default())
+            }
+            _ => {
+                self.warn_of_missing_operand(nodes);
+                Ok(read)
+            }
+        }
+    }
+
     /// `f`, the math it plans read as one value, where a list outside
     /// brackets is a type mismatch (LISTS-1.7): an operator's on one.
     pub(crate) fn reading_one_value<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {

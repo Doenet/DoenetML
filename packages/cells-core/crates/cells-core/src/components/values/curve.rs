@@ -1623,7 +1623,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<E
     if differentiated == Differentiated::No {
         // A point it goes through read from what a reader enters
         // (DIAGNOSTICS-2.9, #5180).
-        crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
+        for name in ["through", "minima", "maxima", "extrema"] {
+            crate::components::geometry::info_if_position_from_input(ctx, Some(name));
+        }
         // Points at one x make no function (function.same-x, #5193).
         diagnose_one_x(ctx, None, &attrs)?;
         for (attr, written) in [
@@ -1873,7 +1875,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let attrs = Attrs::of(ctx.record());
     let nodes = attrs.children.clone().unwrap_or_default();
     let at = Props::PORTS;
-    let mt = ctx.math_text(&nodes)?;
+    let mt = ctx.formula_text(&nodes)?;
     let is_function = differentiated == Differentiated::No;
     // A function made from a function seeks its extrema as far as that one
     // does (#5349).
@@ -2011,6 +2013,25 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         }
         None => num_inputs(ctx, &attrs, written.len())?,
     };
+    // More variables named than it has inputs (function.several-inputs).
+    if is_function
+        && live.is_none()
+        && written.len() > n
+        && ctx.written_attr_nodes("variables").is_some()
+    {
+        let has = match n {
+            1 => "1 input, the first".to_string(),
+            n => format!("{n} inputs, the first {n}"),
+        };
+        ctx.warn_at_attribute(
+            "variables",
+            "cells-function-variables-past-inputs",
+            &format!(
+                "This `<function>` has {has} of its `variables`, and the others are constants in it. Write a larger `numInputs`, or leave the others out of `variables`."
+            ),
+            &[("inputs", n.to_string())],
+        );
+    }
     // Its one `variables` a list a reference names, where no count is
     // written: as many inputs as that holds, which may change (#5835).
     let listed = match (&written[..], &live) {

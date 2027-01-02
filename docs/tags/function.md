@@ -45,15 +45,6 @@ expect:
         - { level: warning, marks: '<function name="f">x^</function>' }
         - { level: warning, marks: '<function name="g">x+(</function>' }
 expectedFailures:
-    cells:
-        ref: "#6023"
-        reason: "an error, and no function"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "<function name=\"f\">x^</function>"'
-            - 'after the load: no warning at "<function name=\"g\">x+(</function>"'
-            - 'after the load: unexpected error cells-bad-math at "<function name=\"f\">x^</function>"'
-            - 'after the load: unexpected error cells-bad-math at "<function name=\"g\">x+(</function>"'
     js:
         ref: "#6023"
         reason: "no warning"
@@ -471,12 +462,6 @@ expect:
     showsOf: [{ name: p, shows: "2 x, y|z + 3|s|3 t" }]
     diagnostics: [{ level: warning, marks: 'variables="x y z"' }, { level: warning, marks: 'variables="s t"' }]
 expectedFailures:
-    cells:
-        ref: "#6023"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "variables=\"x y z\""'
-            - 'after the load: no warning at "variables=\"s t\""'
     js:
         ref: "#6023"
         reason: "no warning"
