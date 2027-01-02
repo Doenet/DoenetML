@@ -464,6 +464,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             );
         }
     }
+    // So is a column beside a row (matrix.entries, #6018).
+    if !rows.is_empty() && !columns.is_empty() {
+        for (ty, p, ..) in &lines_there {
+            if *ty == ComponentType::MatrixColumn
+                && let Some((at, _)) = ctx.piece_written(*p)
+            {
+                ctx.warn_at_attribute_of(
+                    at,
+                    None,
+                    "doenet-w0194",
+                    "A <column> written beside the <row> children of a <matrix> is ignored: the rows give the matrix its entries.",
+                    &[("reason", "columns".into())],
+                );
+            }
+        }
+    }
     // Rows or columns that come and go (#5381), and one math that may be a
     // matrix, cut or filled out to the size written (#5373): the matrix of
     // those there, its size known as it runs.

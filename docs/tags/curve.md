@@ -696,15 +696,6 @@ expect:
         - { level: error, marks: '<curve name="a"/>' }
         - { level: error, marks: 'through=""' }
 expectedFailures:
-    cells:
-        ref: "#6018"
-        reason: "an empty curve is refused, wherever it is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "through=\"\""'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"s\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"b\" through=\"\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"c\" through=\"$r\"/>"'
     js:
         ref: "#6018"
         reason: "no diagnostic"

@@ -59,3 +59,26 @@ fn a_choice_is_read_by_any_path() {
         }
     }
 }
+
+/// A text in an iteration is compared as a text, and a conditional of words
+/// or of a text or a math by any path as by its own name (CHOICES-1.8,
+/// VALUES-1.4): each was an error.
+#[test]
+fn what_an_iteration_holds_is_compared_and_computed_with() {
+    let doc = load(
+        r#"<setup><repeat name="r" for="1 2" valueName="k">
+            <text name="t">cat$k</text>
+            <conditionalContent name="w" condition="true">2</conditionalContent>
+            <conditionalContent name="x"><case condition="$k=2"><text>3</text></case><else><math>q</math></else></conditionalContent>
+        </repeat></setup>
+        <textInput name="ti" prefill="cat2"><label>t</label></textInput><mathInput name="mi" prefill="2"><label>m</label></mathInput>
+        <p name="t"><boolean>$ti = $r[2].t</boolean> <boolean>$r[1].t = $r[2].t</boolean> <boolean>$r[1].t = dog or $ti = $r[2].t</boolean></p>
+        <p name="w"><boolean>$mi = $r[2].w</boolean></p>
+        <p name="x"><math>$r[2].x</math> <math>$r[1].x + 1</math></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "t"), "true false true");
+    assert_eq!(text(&doc, "w"), "true");
+    assert_eq!(text(&doc, "x"), "3 q + 1");
+}

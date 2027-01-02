@@ -225,7 +225,7 @@ spec! {
     }
 
     case "whether its reflect action may reflect it" {
-        doenet r#"<graph><polygon name="p" vertices="(0,0) (1,0) (0,1)" allowReflection="false"/><triangle name="t"/><polyline name="l"/></graph>"#;
+        doenet r#"<graph><polygon name="p" vertices="(0,0) (1,0) (0,1)" allowReflection="false"/><triangle name="t"/><polyline name="l" vertices="(0,0) (1,0)"/></graph>"#;
         expect { "p.allowReflection" = 0, "t.allowReflection" = 1, "l.allowReflection" = 1 }
     }
 

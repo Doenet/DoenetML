@@ -2734,6 +2734,26 @@ impl<'a> Planning<'a> {
         row.component_type.def().triggers.map(|tr| tr.when)
     }
 
+    /// Whether the polygon that `p`, read from template `t`, names, nor any
+    /// it is made from, writes `vertices`.
+    fn extends_no_vertices(&self, mut t: TemplateId, mut p: RefId) -> bool {
+        let d = self.rd.dast;
+        for _ in 0..32 {
+            let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                return false;
+            };
+            let row = self.rd.referent_row(rt, re);
+            if row.node.is_none()
+                || (d.attr_peek(row.node, "vertices")).is_some_and(|a| !d.attr_is_blank(a))
+            {
+                return false;
+            }
+            let Some(next) = row.extend else { return true };
+            (t, p) = (rt, next);
+        }
+        false
+    }
+
     /// The referent of `extend` `p` of an element of template `t`, when
     /// the templates name one element: in this template, or in another
     /// reached by the path, with the path to rebase its record through.
@@ -3272,6 +3292,9 @@ impl<'a> Planning<'a> {
             // So is a side by side in another `<sbsGroup>` than its source's,
             // whose layout it has (#5752).
             || extend.is_some_and(|p| self.laid_out_where_it_stands(t, e, p))
+            // So is a polygon that extends one with no vertices.
+            || own_type.def().flags.drawn_through_vertices
+                && extend.is_some_and(|p| self.extends_no_vertices(t, p))
             // So are the rows of a copied display, which its LaTeX tags with
             // their numbers.
             || self.rd.own_row(t, e).component_type.def().flags.tags_rows && extend.is_some_and(|p| self.extend_referent(t, p).is_some());

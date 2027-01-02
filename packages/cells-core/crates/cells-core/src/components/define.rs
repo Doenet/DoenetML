@@ -582,6 +582,7 @@ pub(super) const fn definition(
             drawn_extend_is_bare: false,
             shown_extend_is_bare: false,
             tags_rows: false,
+            drawn_through_vertices: false,
             numbers_rows: false,
             lends_owned: false,
             derived_items: false,
@@ -1099,6 +1100,13 @@ impl ComponentDef {
     /// ([`super::Flags::tags_rows`]).
     pub(super) const fn tags_rows(mut self) -> Self {
         self.flags.tags_rows = true;
+        self
+    }
+
+    /// Drawn through the `vertices` it is given, and nothing without
+    /// ([`super::Flags::drawn_through_vertices`]).
+    pub(super) const fn drawn_through_vertices(mut self) -> Self {
+        self.flags.drawn_through_vertices = true;
         self
     }
     /// Its rows are numbered ([`super::Flags::numbers_rows`]).

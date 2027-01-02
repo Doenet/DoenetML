@@ -274,7 +274,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(p) = follows_reference {
         follows = Some(match ctx.entry_kind(&ListEntry::Ref(p)) {
             Some(ValueKind::Text) if !ctx.reads_as_list(p) => Source::reference(p),
-            _ => crate::components::values::text::text_of(ctx, &mut wiring, p),
+            _ => match crate::components::values::text::text_of(ctx, &mut wiring, p) {
+                // A value whose kind nothing here tells, an answer's
+                // response: as it shows, a text whatever it is.
+                Source::Flow(Flow::Alias(Arg::Ref(q, post))) if q == p => {
+                    let value = wiring.hidden(Source::Flow(Flow::Alias(Arg::Ref(q, post))));
+                    crate::components::values::join(vec![value], false)
+                }
+                shown => shown,
+            },
         });
         // The empty text while a conditional shows nothing (VALUES-1.7).
         if ctx.shows_nothing_at_times(p) {

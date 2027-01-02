@@ -27,6 +27,9 @@ export type CheckWorkProps = {
     creditAchieved?: number;
     numSubmissions?: number;
     numAttemptsLeft?: number | null;
+    /** Whether a press would be refused: it is disabled, or around it, or
+     * the document is read-only. */
+    disabled?: boolean;
     submitLabel?: string;
     submitLabelNoCorrectness?: string;
     /** False when the host hides correctness; the bridge then sends no
@@ -203,7 +206,6 @@ export function CheckWorkButton({
     // is the document's word (`submitLabel`), and what it says afterwards
     // answers to the same language, as in `DoenetViewer` (`useContentT`).
     const t = useContentT();
-    // A section's and the document's are given no `disabled`.
     const drawnDisabled = React.useContext(DrawnDisabledContext);
     const buttonDisabled =
         Boolean(disabled) || drawnDisabled || noAttemptsLeft(numAttemptsLeft);
@@ -375,6 +377,7 @@ export function SubmitAllButton({
         justSubmitted,
         creditAchieved,
         numAttemptsLeft,
+        disabled,
         submitLabel,
         submitLabelNoCorrectness,
         showCorrectness = true,
@@ -403,6 +406,7 @@ export function SubmitAllButton({
                 defaultSubmitLabel(tContent, showCorrectness)
             }
             showText={true}
+            disabled={disabled}
             numAttemptsLeft={numAttemptsLeft}
             pending={pending}
             onSubmit={submitWithPending}

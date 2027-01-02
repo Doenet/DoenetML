@@ -392,7 +392,7 @@ a document applies it to its program (`Interactive::refused_bits`).
 **Emit** (`build/emit.rs`) numbers the cells: first the constants, with
 the session's pool of document constants at the front (ADR 0028), then
 the essential cells, then the derived cells. It binds the operators to
-their cells as instructions, seeds values and compiles curve tapes. A
+their cells as instructions, seeds values and compiles the formulas of curves. A
 dead class gets no cell: its props name the single dead cell, a constant
 NaN, and its instruction is never bound. If a live class needs the dead
 cell, as an instruction's input or as a hold's flag, the build fails

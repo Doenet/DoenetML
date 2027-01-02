@@ -4936,12 +4936,7 @@ impl<'a> SourceReader<'a> {
     /// Whether reference `m` is what a `copy` attribute copies: a copy keeps
     /// the value it took once its source has none (SAVING-2.1).
     fn copies_whole(&self, m: NodeId) -> bool {
-        let d = self.dast;
-        NodeId::below(d.len()).any(|n| {
-            d.kind(n) == NodeKind::Element
-                && d.attr_peek(n, "copy")
-                    .is_some_and(|a| d.attr_children(a).contains(&m))
-        })
+        self.dast.in_copy_attribute(m)
     }
 
     /// Whether node `m` is inside a `<when>`, where a blank is an operand.
@@ -8362,7 +8357,7 @@ impl<'a> SourceReader<'a> {
     ) -> Option<(RefId, ChoiceId)> {
         let d = self.dast;
         let names = d.macro_path(m);
-        if names.is_empty() || d.macro_has_index(m) {
+        if names.is_empty() || d.macro_ends_in_index(m) {
             return None;
         }
         // One a path of names reaches (`$g.s`), as any reference is read.
@@ -8380,18 +8375,12 @@ impl<'a> SourceReader<'a> {
                 let &Step::Elem(x) = plan.steps.last()? else {
                     return None;
                 };
-                let by_names = plan.prop.is_none()
-                    && plan.entries.is_empty()
-                    && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
-                let Body::Choice(cid) = self
-                    .outlined(self.template_up(t, plan.hops))
-                    .elems
-                    .get(x.index())?
-                    .body
-                else {
+                let whole = plan.prop.is_none() && plan.entries.is_empty();
+                let (rt, _) = self.read_target(ar, t, p).filter(|&(_, e)| e == x)?;
+                let Body::Choice(cid) = self.outlined(rt).elems[x.index()].body else {
                     return None;
                 };
-                (by_names && !self.choice(cid).reactive).then_some((p, cid))
+                (whole && !self.choice(cid).reactive).then_some((p, cid))
             });
             if found.is_none() {
                 ar.truncate_refs(n);

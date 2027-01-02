@@ -129,9 +129,7 @@ impl Dast {
             let list = b.element(list, vec![(ty, vec![point])], &held);
             *self = b.dast;
             let reference = self.write_before_in_setup(n, list);
-            self.attr_c_start[a.index()] = self.children.len() as u32;
-            self.attr_c_count[a.index()] = 1;
-            self.children.push(reference);
+            self.hold_in_attr(a, reference);
         }
     }
 }

@@ -226,8 +226,16 @@ impl StringTable {
     }
 
     /// String `i`.
-    #[inline]
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    #[cfg_attr(not(target_arch = "wasm32"), inline)]
     pub fn get(&self, i: StrId) -> &str {
+        self.get_inline(i)
+    }
+
+    /// [`StringTable::get`], compiled into its caller in the wasm too: for
+    /// the search of an element's attributes by name.
+    #[inline(always)]
+    fn get_inline(&self, i: StrId) -> &str {
         let (a, b) = (
             self.offsets[i.index()] as usize,
             self.offsets[i.index() + 1] as usize,
@@ -563,9 +571,23 @@ impl Dast {
         self.kind.is_empty()
     }
 
+    // The readers of a node marked `inline(never)` for the wasm are called
+    // from hundreds of places each, with their bounds checks: compiled into
+    // every one they were 2% of the wasm, which a page downloads and
+    // compiles before its first load. Natively they stay inlined.
+
     /// What node `n` is.
-    #[inline]
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    #[cfg_attr(not(target_arch = "wasm32"), inline)]
     pub fn kind(&self, n: NodeId) -> NodeKind {
+        self.kind_inline(n)
+    }
+
+    /// [`Dast::kind`], compiled into its caller in the wasm too: for the
+    /// scans of every node and for `attr_peek`, which a load spends 4% of
+    /// its time calling it from.
+    #[inline(always)]
+    fn kind_inline(&self, n: NodeId) -> NodeKind {
         NodeKind::from_u8(self.kind[n.index()])
     }
 
@@ -582,7 +604,8 @@ impl Dast {
     }
 
     /// The children of node `n`, in source order.
-    #[inline]
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    #[cfg_attr(not(target_arch = "wasm32"), inline)]
     pub fn children(&self, n: NodeId) -> &[NodeId] {
         let (s, c) = (
             self.c_start[n.index()] as usize,
@@ -665,7 +688,8 @@ impl Dast {
     }
 
     /// The value of attribute `a`: its text and macro nodes.
-    #[inline]
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    #[cfg_attr(not(target_arch = "wasm32"), inline)]
     pub fn attr_children(&self, a: AttrId) -> &[NodeId] {
         let (s, c) = (
             self.attr_c_start[a.index()] as usize,
@@ -699,7 +723,7 @@ impl Dast {
     /// `copy` and `copyWithState` are extends of their own kinds (ADR 0056).
     /// A component the core made (`n` none) writes no attribute.
     pub fn attr_peek(&self, n: NodeId, name: &str) -> Option<AttrId> {
-        if n == NodeId::NONE || self.kind(n) != NodeKind::Element {
+        if n == NodeId::NONE || self.kind_inline(n) != NodeKind::Element {
             return None;
         }
         // Asked of each element for many names, so over the names at once,
@@ -773,6 +797,22 @@ impl Dast {
                 .is_some_and(|known| known.iter().any(|k| k == written))
     }
 
+    /// Whether node `m` is directly in the value of an element's `copy`
+    /// attribute, the one [`attr_peek`](Self::attr_peek) finds. Asked of
+    /// each reference of a document, over all its elements: so an
+    /// attribute's name is read only once `m` is in its value.
+    #[inline(never)]
+    pub(crate) fn in_copy_attribute(&self, m: NodeId) -> bool {
+        self.elements().any(|n| {
+            self.attrs(n).any(|a| {
+                let start = self.attr_c_start[a.index()] as usize;
+                let count = self.attr_c_count[a.index()] as usize;
+                self.children[start..start + count].contains(&m)
+                    && self.attr_peek(n, "copy") == Some(a)
+            })
+        })
+    }
+
     /// Where among `names` the first is `name`, ignoring case.
     fn named_among(&self, names: &[StrId], name: &str) -> Option<usize> {
         for (i, &s) in names.iter().enumerate() {
@@ -787,7 +827,8 @@ impl Dast {
     /// compared first, which settles most without reading the string.
     #[inline(always)]
     pub(crate) fn is_named(&self, id: StrId, name: &str) -> bool {
-        self.strings.len_of(id) == name.len() && self.strings.get(id).eq_ignore_ascii_case(name)
+        self.strings.len_of(id) == name.len()
+            && self.strings.get_inline(id).eq_ignore_ascii_case(name)
     }
 
     /// What element `n` is made from its referent as (ADR 0056): an
@@ -836,7 +877,7 @@ impl Dast {
     pub fn check_references(&self) -> crate::Result<()> {
         let empty = (0..self.len())
             .map(NodeId::from_index)
-            .find(|&n| self.kind(n) == NodeKind::Macro && self.macro_path(n).is_empty());
+            .find(|&n| self.kind_inline(n) == NodeKind::Macro && self.macro_path(n).is_empty());
         match empty {
             Some(n) => Err(crate::Error::WireFormat(format!(
                 "reference node {} has an empty path",
@@ -848,13 +889,15 @@ impl Dast {
 
     /// Whether `n` is a reference written in the source: a node, and a
     /// macro. One the compiler made has no node.
-    #[inline]
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    #[cfg_attr(not(target_arch = "wasm32"), inline)]
     pub fn is_macro(&self, n: NodeId) -> bool {
-        n != NodeId::NONE && self.kind(n) == NodeKind::Macro
+        n != NodeId::NONE && self.kind_inline(n) == NodeKind::Macro
     }
 
     /// Path parts of a macro node, as string ids.
-    #[inline]
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    #[cfg_attr(not(target_arch = "wasm32"), inline)]
     pub fn macro_path(&self, n: NodeId) -> &[StrId] {
         // An element written where a value is read stands where a macro
         // would (ADR 0113): it has no path. Nor has a reference the
@@ -1286,7 +1329,7 @@ impl Dast {
         }
         let (mut out, mut never, mut kept) = (Vec::new(), Vec::new(), Vec::new());
         let mut values = Vec::new();
-        for n in NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element) {
+        for n in NodeId::below(self.len()).filter(|&n| self.kind_inline(n) == NodeKind::Element) {
             for a in self.attrs(n) {
                 let value = self.attr_children(a);
                 if !mixes.iter().any(|d| within(value, d)) {
@@ -1380,7 +1423,7 @@ impl Dast {
         // A text or a list written with no value is an error at it, read
         // as not written (ATTRIBUTES-1.1, #5065).
         for n in NodeId::below(self.len()) {
-            if self.kind(n) != NodeKind::Element {
+            if self.kind_inline(n) != NodeKind::Element {
                 continue;
             }
             let bare: Vec<AttrId> = self
@@ -1400,7 +1443,7 @@ impl Dast {
         }
         let names = ["name", "extend", "copy", "copyWithState"];
         let found: Vec<AttrId> = NodeId::below(self.len())
-            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .filter(|&n| self.kind_inline(n) == NodeKind::Element)
             .flat_map(|n| self.attrs(n))
             .filter(|&a| {
                 let name = self.attr_name(a);
@@ -1440,7 +1483,7 @@ impl Dast {
     /// `<styleDefinition>`'s is its own to refuse.
     fn take_out_negative_styles(&mut self) {
         for n in NodeId::below(self.len()) {
-            if self.kind(n) == NodeKind::Element
+            if self.kind_inline(n) == NodeKind::Element
                 && self.str(n) != "styleDefinition"
                 && let Some(a) = self.attr_peek(n, "styleNumber")
                 && let [text] = *self.attr_children(a)
@@ -1460,7 +1503,7 @@ impl Dast {
     /// (ATTRIBUTES-1.1).
     fn round_counts(&mut self) {
         for n in NodeId::below(self.len()) {
-            if self.kind(n) != NodeKind::Element {
+            if self.kind_inline(n) != NodeKind::Element {
                 continue;
             }
             let count = match self.str(n) {
@@ -1507,7 +1550,7 @@ impl Dast {
             kids.iter().any(|k| read(&k)) && kids.iter().any(text)
         };
         let found: Vec<(NodeId, AttrId)> = NodeId::below(self.len())
-            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .filter(|&n| self.kind_inline(n) == NodeKind::Element)
             .flat_map(|n| self.attrs(n).map(move |a| (n, a)))
             .filter(|&(n, a)| expression(self, a) && is_flag(self.str(n), self.attr_name(a)))
             .collect();
@@ -1541,7 +1584,7 @@ impl Dast {
     fn settle_conditions(&mut self) {
         let mut refused = Vec::new();
         for n in NodeId::below(self.len()) {
-            if self.kind(n) != NodeKind::Element {
+            if self.kind_inline(n) != NodeKind::Element {
                 continue;
             }
             for i in 0..self.a_count[n.index()] as usize {
@@ -1601,7 +1644,7 @@ impl Dast {
     /// ([`Dast::settled_empty`]).
     fn settle_empty_values(&mut self) {
         for n in NodeId::below(self.len()) {
-            if self.kind(n) != NodeKind::Element {
+            if self.kind_inline(n) != NodeKind::Element {
                 continue;
             }
             let (name, says) = match self.str(n) {
@@ -1632,7 +1675,7 @@ impl Dast {
             return Vec::new();
         }
         (NodeId::below(self.len()))
-            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .filter(|&n| self.kind_inline(n) == NodeKind::Element)
             .flat_map(|n| self.attrs(n).map(move |a| (n, a)))
             .filter(|&(_, a)| matches!(self.attr_children(a), [k] if empty.contains(k)))
             .collect()
@@ -1718,7 +1761,7 @@ impl Dast {
     /// [`Dast::bookkeeping`], with no warning. Run once, at load.
     pub(crate) fn hide_empty_values(&mut self, one_value: impl Fn(&str, &str, bool) -> bool) {
         for n in NodeId::below(self.len()) {
-            if self.kind(n) != NodeKind::Element || self.a_count[n.index()] == 0 {
+            if self.kind_inline(n) != NodeKind::Element || self.a_count[n.index()] == 0 {
                 continue;
             }
             let start = self.a_start[n.index()] as usize;
@@ -1758,7 +1801,7 @@ impl Dast {
             return;
         }
         for n in NodeId::below(self.len()) {
-            if self.kind(n) != NodeKind::Element {
+            if self.kind_inline(n) != NodeKind::Element {
                 continue;
             }
             let found = self.attrs(n).find(|&a| {
@@ -1792,7 +1835,7 @@ impl Dast {
         let mut found = Vec::new();
         let mut inputs = Vec::new();
         for n in NodeId::below(self.len()) {
-            if self.kind(n) != NodeKind::Element {
+            if self.kind_inline(n) != NodeKind::Element {
                 continue;
             }
             if matches!(self.str(n), "mathInput" | "textInput" | "booleanInput") {
@@ -1845,7 +1888,7 @@ impl Dast {
             return;
         }
         for n in NodeId::below(self.len()) {
-            if self.kind(n) == NodeKind::Text && self.str(n).contains("$\u{200B}") {
+            if self.kind_inline(n) == NodeKind::Text && self.str(n).contains("$\u{200B}") {
                 let text = self.str(n).replace("$\u{200B}", "$");
                 self.str_[n.index()] = self.intern_late(&text);
             }
@@ -1949,14 +1992,25 @@ impl Dast {
     /// input as that attribute does (INTERACTION-1.1, #4937). One element
     /// with a value (a `<math>`, a `<number>`)
     /// is written in a `<setup>` before the input, which is bound to it by
-    /// its name, or by one no author can write. The version hash stays the
-    /// document's.
-    pub(crate) fn write_matrix_input_children(&mut self) {
+    /// its name, or by one no author can write. So is the function whose
+    /// formula is written as an evaluation's `function` (`function="2x"`,
+    /// evaluate.value, #6018). The version hash stays the document's.
+    pub(crate) fn write_into_setups(&mut self) {
+        let formulas = self.function_formulas();
         let found = self.matrix_input_children();
-        if found.is_empty() {
+        if found.is_empty() && formulas.is_empty() {
             return;
         }
         self.keep_hash();
+        for (place, a) in formulas {
+            let held = self.attr_children(a).to_vec();
+            let mut b = DastWriter::resume(std::mem::take(self));
+            let function = b.intern("function");
+            let function = b.element(function, Vec::new(), &held);
+            *self = b.dast;
+            let reference = self.write_before_in_setup(place, function);
+            self.hold_in_attr(a, reference);
+        }
         let bind = self.intern_late("bindValueTo");
         for (n, m) in found {
             let reference = match self.kind(m) {
@@ -1973,6 +2027,38 @@ impl Dast {
                 .collect();
             self.write_children(n, kept);
         }
+    }
+
+    /// The `function` of each `<evaluate>` and `<functionIterates>` that is
+    /// written as a formula, no reference alone, with what its `<setup>` goes
+    /// before: the element, or the one around it that is written among
+    /// content ([`Self::setup_place`]).
+    fn function_formulas(&self) -> Vec<(NodeId, AttrId)> {
+        (self.elements())
+            .filter(|&n| matches!(self.str(n), "evaluate" | "functionIterates"))
+            .filter_map(|n| {
+                let a = self.attr_peek(n, "function")?;
+                let mut held = (self.attr_children(a).iter()).filter(|&&k| !self.is_layout(k));
+                let first = *held.next()?;
+                if self.kind(first) == NodeKind::Macro && held.next().is_none()
+                    || self.is_bare_true(first)
+                {
+                    return None;
+                }
+                let mut place = n;
+                while self.setup_place(place).is_none() {
+                    place = (self.elements()).find(|&p| self.children(p).contains(&place))?;
+                }
+                Some((place, a))
+            })
+            .collect()
+    }
+
+    /// Writes `child` as what attribute `a` holds, in place of its own.
+    fn hold_in_attr(&mut self, a: AttrId, child: NodeId) {
+        self.attr_c_start[a.index()] = self.children.len() as u32;
+        self.attr_c_count[a.index()] = 1;
+        self.children.push(child);
     }
 
     /// Whether element `m` has one value a matrix input can be bound to (a
@@ -1998,7 +2084,7 @@ impl Dast {
     pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
         NodeId::below(self.len())
             .filter(|&n| {
-                self.kind(n) == NodeKind::Element
+                self.kind_inline(n) == NodeKind::Element
                     && matches!(
                         self.str(n),
                         "matrixInput" | "subsetOfRealsInput" | "orbitalDiagramInput"
@@ -2241,7 +2327,7 @@ impl Dast {
         found: &[(NodeId, AttrId, NodeId)],
     ) -> Vec<(NodeId, AttrId, usize)> {
         NodeId::below(self.len())
-            .filter(|&n| self.kind(n) == NodeKind::Element && self.str(n) == "fractionInput")
+            .filter(|&n| self.kind_inline(n) == NodeKind::Element && self.str(n) == "fractionInput")
             .filter_map(|n| {
                 let a = self
                     .attrs(n)
@@ -2345,8 +2431,9 @@ impl Dast {
     /// alone or through what holds it, with that attribute and that input.
     pub(crate) fn fraction_input_extends(&self) -> Vec<(NodeId, AttrId, NodeId)> {
         let inputs = || {
-            NodeId::below(self.len())
-                .filter(|&n| self.kind(n) == NodeKind::Element && self.str(n) == "fractionInput")
+            NodeId::below(self.len()).filter(|&n| {
+                self.kind_inline(n) == NodeKind::Element && self.str(n) == "fractionInput"
+            })
         };
         let mut names: crate::fx::HashMap<&str, (usize, NodeId)> = Default::default();
         for n in inputs() {

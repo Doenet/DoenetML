@@ -13,6 +13,12 @@ import {
 import { KeyCommand } from "./keys";
 import type { Direction, Translator } from "@doenet/i18n";
 
+/** The top and bottom of `element` in its window. */
+function verticalEdges(element: Element) {
+    const { top, bottom } = element.getBoundingClientRect();
+    return { top, bottom };
+}
+
 /**
  * Virtual keyboard that can be made aware of an externally provided virtual keyboard (e.g., when used
  * in an iframe).
@@ -125,9 +131,12 @@ export function ExternalAwareVirtualKeyboard({
         // would be a report about the other viewers on the page as much as
         // about this one.
         let lastReported = false;
+        // The math input last reported on: its place is told of too.
+        let lastInput: HTMLElement | null = null;
         let pending: ReturnType<typeof setTimeout> | undefined;
 
         function send(mathInputFocused: boolean) {
+            const input = mathInputFocused ? ownerRef.current : null;
             if (externalVirtualKeyboardProvided) {
                 // The tray lives in the embedding page, which cannot see which
                 // element inside this iframe has focus. See `IframeFocusMessage`
@@ -136,11 +145,16 @@ export function ExternalAwareVirtualKeyboard({
                     {
                         subject: "keyboard-focus",
                         mathInputFocused,
+                        ...(input ? verticalEdges(input) : {}),
                     } satisfies IframeFocusMessage,
                     "*",
                 );
             } else {
-                reportMathInputFocus(ownerRef, mathInputFocused);
+                reportMathInputFocus(ownerRef, mathInputFocused, () =>
+                    input?.isConnected
+                        ? { element: input, ...verticalEdges(input) }
+                        : null,
+                );
             }
         }
 
@@ -152,10 +166,12 @@ export function ExternalAwareVirtualKeyboard({
                 activeElement instanceof Node &&
                 owner.contains(activeElement);
 
-            if (mathInputFocused === lastReported) {
+            const input = mathInputFocused ? owner : null;
+            if (mathInputFocused === lastReported && input === lastInput) {
                 return;
             }
             lastReported = mathInputFocused;
+            lastInput = input;
             send(mathInputFocused);
         }
 

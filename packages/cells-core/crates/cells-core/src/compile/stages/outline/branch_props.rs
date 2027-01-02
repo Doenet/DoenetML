@@ -183,9 +183,8 @@ impl Outlining<'_> {
             }
             for &c in d.children(n) {
                 if d.kind(c) == NodeKind::Macro
-                    && let [name] = d.macro_path(c)
-                    && !d.macro_has_index(c)
-                    && !d.macro_written(c).contains(['.', '[', '('])
+                    && let [.., name] = d.macro_path(c)
+                    && !d.macro_ends_in_index(c)
                 {
                     let name = d.strings.get(*name).trim();
                     if !bare.iter().any(|(b, _)| **b == *name) {
@@ -539,7 +538,7 @@ impl Outlining<'_> {
         let d = self.dast;
         let names = |&m: &NodeId| {
             d.kind(m) == NodeKind::Macro
-                && !d.macro_has_index(m)
+                && !d.macro_ends_in_index(m)
                 && matches!(d.macro_path(m), [.., part] if d.strings.get(*part).trim() == name)
         };
         (0..d.len()).map(NodeId::from_index).find_map(|n| {
@@ -903,9 +902,30 @@ impl Outlining<'_> {
             let types = (shown.iter())
                 .map(|&(t, x)| self.outlined(t).elems[x.index()].component_type)
                 .collect::<Vec<_>>();
+            // Components gathered other than values (inputs, answers, points)
+            // are more than a list of values shows.
+            let of_values = |&(t, x): &(TemplateId, ElemId)| {
+                let el = &self.outlined(t).elems[x.index()];
+                match el.body {
+                    Body::Collect {
+                        component_type: ty, ..
+                    } => {
+                        crate::components::PropType::Is(ty).value_kind().is_some()
+                            && !ty.is_input()
+                            && !super::lists::is_drawn(ty)
+                    }
+                    // A collect in error says so itself.
+                    _ => !el.component_type.gathers_components(),
+                }
+            };
+            if !shown.iter().all(of_values) {
+                return;
+            }
             let Some(&ty) = types.first() else { return };
             if types.iter().any(|&ty| {
-                !crate::components::values::list::is_list(ty) && !ty.reads_literals_as_math()
+                !crate::components::values::list::is_list(ty)
+                    && !ty.reads_literals_as_math()
+                    && !ty.gathers_components()
             }) {
                 return;
             }
@@ -927,7 +947,8 @@ impl Outlining<'_> {
             nodes.push(node);
         }
         let ordered = tags.iter().any(|ty| ty.reads_literals_as_math());
-        if !(group || ordered && tags.iter().any(|&ty| ty != tags[0])) {
+        let collects = tags.iter().any(|ty| ty.gathers_components());
+        if !(group || collects || ordered && tags.iter().any(|&ty| ty != tags[0])) {
             return;
         }
         let list = self.made_name(format!("...{}", d.strings.get(name).trim()));
@@ -939,7 +960,7 @@ impl Outlining<'_> {
             (cid, id),
             OrderedList {
                 list,
-                of_sorts: ordered,
+                of_sorts: ordered || collects,
                 value: false,
             },
         );

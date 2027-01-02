@@ -114,6 +114,18 @@ impl<'a> Planning<'a> {
             self.plan_blank_iterates(t, e, sub, true);
             return Ok(());
         }
+        if d.attr(el, "initialValue").is_none() {
+            self.ar.error_at(
+                el,
+                &Error::IteratesCannot {
+                    message: "<functionIterates> needs `initialValue`, the value its function is first applied to: it has no iterates"
+                        .into(),
+                    args: vec![("reason", "noInitialValue".into())],
+                },
+            );
+            self.plan_blank_iterates(t, e, sub, true);
+            return Ok(());
+        }
         let fm = self.attr_macro(el, "functionIterates", "function")?;
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, fm)?;
         self.rd.referent_type(

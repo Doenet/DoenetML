@@ -117,7 +117,7 @@ pub mod document {
         /// it submits every answer at once (ADR 0097). The sections of one
         /// in another are numbered among those around it (section.number).
         tags: ["document"],
-        flags: [style_scope, passes_both],
+        flags: [style_scope, passes_both, passes_disabled],
         roles: [Root],
         props {
             creditAchieved: aggregate(Credit, ScoredItems) { score },

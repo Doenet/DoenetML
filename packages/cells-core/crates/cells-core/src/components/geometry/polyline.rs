@@ -15,7 +15,7 @@ component! {
     /// `<polyline vertices="...">`, as a polygon whose last vertex is not
     /// joined to its first.
     tags: ["polyline"],
-    flags: [copyable, located],
+    flags: [copyable, located, drawn_through_vertices],
     renders: InGraph,
     // Its vertices the points of a repeat's iterations (ADR 0075).
     over_iterations: PolylineOverIterations,

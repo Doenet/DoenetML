@@ -494,6 +494,50 @@ fn check_work_turned_off_takes_the_sections_button_away() {
     assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
 }
 
+/// A document that submits by itself (`autoSubmit`) shows no check-work
+/// button, a container's no more than an answer's.
+#[test]
+fn a_container_has_no_button_where_answers_submit_themselves() {
+    let source = r#"<section name="s" sectionWideCheckWork><answer>x</answer></section>"#;
+    for (auto_submit, expected) in [(false, true), (true, false)] {
+        let mut doc = load(source).unwrap();
+        doc.set_auto_submit(auto_submit);
+        let (v, root) = view(&doc, DisplayFlags::default());
+        let sent = props(element(&root, &v, &doc, "s"));
+        assert_eq!(sent["createSubmitAllButton"], Value::Bool(expected));
+    }
+}
+
+/// Each container with a check-work button is sent whether it is disabled,
+/// by its own attribute or a container's, as the answers in it are
+/// (INHERITANCE-1.4): a press would be refused.
+#[test]
+fn a_containers_button_is_told_whether_it_is_disabled() {
+    const A: &str = r#"<answer>x</answer>"#;
+    let disabled = |source: &str| {
+        let doc = load(source).unwrap();
+        let (v, root) = view(&doc, DisplayFlags::default());
+        props(element(&root, &v, &doc, "s"))["disabled"].clone()
+    };
+    for tag in [
+        "section", "problem", "aside", "proof", "p", "div", "span", "ol", "ul",
+    ] {
+        for (around, written, expected) in [
+            ("", "", false),
+            ("", " disabled", true),
+            (" disabled", "", true),
+            (" disabled", r#" disabled="false""#, false),
+        ] {
+            let source = format!(
+                r#"<section{around}><{tag} name="s" sectionWideCheckWork{written}>{A}</{tag}></section>"#
+            );
+            assert_eq!(disabled(&source), Value::Bool(expected), "{source}");
+        }
+    }
+    let document = format!(r#"<document name="s" documentWideCheckWork disabled>{A}</document>"#);
+    assert_eq!(disabled(&document), Value::Bool(true));
+}
+
 /// Each container with a check-work button is sent whether it shows
 /// correctness, its own or the nearest around it, so the button of one that
 /// doesn't says a response was saved, not how it did

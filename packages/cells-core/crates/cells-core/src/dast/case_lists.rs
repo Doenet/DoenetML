@@ -155,7 +155,7 @@ impl Iterator for Elements<'_> {
         while self.1 < self.0.len() {
             let n = NodeId::from_index(self.1);
             self.1 += 1;
-            if self.0.kind(n) == NodeKind::Element {
+            if self.0.kind_inline(n) == NodeKind::Element {
                 return Some(n);
             }
         }
@@ -499,7 +499,7 @@ impl Dast {
         let mut named: Vec<(&str, Option<StrId>)> = Vec::new();
         for n in self.elements() {
             let tag = self.str(n);
-            if !matches!(tag, "sort" | "shuffle" | "group") {
+            if !matches!(tag, "sort" | "shuffle" | "collect" | "group") {
                 continue;
             }
             let Some(name) = self.written_name(n) else {

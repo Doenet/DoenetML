@@ -17,14 +17,11 @@
 //! and the numbers its domain's, then its one piece's, then 1 where it has
 //! a formula.
 
-use std::collections::HashMap;
-
 use math_expressions as me;
 use me::Expr;
 use me::expr::SeqKind;
 
 use super::engine::number;
-use super::extrema::real_at;
 use super::{Engine, Handle};
 use crate::program::{DOMAIN_CELLS, PIECE_CELLS, eval_function, in_domain};
 
@@ -414,7 +411,7 @@ fn each_child(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
 /// this does not read, which the engine evaluates.
 pub(crate) fn value(e: &Expr, var: &str, x: f64) -> Option<f64> {
     let at = |e: &Expr| value(e, var, x);
-    let one = |e: &Expr| real_at(e, &mut HashMap::new(), var, x);
+    let one = |e: &Expr| super::formula::value(e, Some((var, x)));
     if let Some([input, f, domain]) = within_parts(e) {
         return match in_domain(at(input)?, &numbers_of(domain), false) {
             true => at(f),

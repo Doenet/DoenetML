@@ -14,7 +14,7 @@ component! {
     /// `<polygon vertices="...">`, optionally rigid: its vertices are its list
     /// up to `MAX_VERTICES`, or `MAX_RIGID_VERTICES` when rigid.
     tags: ["polygon"],
-    flags: [copyable, located],
+    flags: [copyable, located, drawn_through_vertices],
     renders: InGraph,
     // Its vertices the points of a repeat's iterations (ADR 0075).
     over_iterations: PolygonOverIterations,
@@ -180,6 +180,9 @@ pub(super) fn plan_vertices(
         vertices.truncate(defaults.len());
     }
     let n = vertices.len().max(defaults.len());
+    if n == 0 {
+        super::error_if_never_drawn(ctx, "vertices");
+    }
     if n > super::MAX_VERTICES {
         return Err(Error::Unsupported(format!(
             "a polygon with more than {} vertices",

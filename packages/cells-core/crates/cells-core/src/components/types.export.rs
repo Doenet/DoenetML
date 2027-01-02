@@ -165,6 +165,12 @@ pub(crate) const ONE_TAGS_ATTRS: &[(&[ComponentType], &[&str])] = &[
         &[ComponentType::Derivative],
         &["derivVariables", "derivVariable"],
     ),
+    // What makes a function from points, which a `<derivative>` refuses
+    // (ATTRIBUTES-2.5, #6002).
+    (
+        &[ComponentType::Function],
+        &["through", "throughSlopes", "minima", "maxima", "extrema"],
+    ),
     // A `<math>`'s, which an `<argMin>` and an `<argMax>` take, as the
     // current core's (they are maths), and an `<indexOf>` and a
     // `<searchSorted>` refuse.

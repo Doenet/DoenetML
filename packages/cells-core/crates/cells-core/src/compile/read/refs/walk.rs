@@ -2666,299 +2666,260 @@ impl<'s> Walk<'s, '_> {
         Ok(Next::Done)
     }
 
+    /// Goes where `to` tells, reached from `from` templates up.
+    fn go(&mut self, to: Reached, from: u32) {
+        self.hops = self.hops + to.hops - from;
+        self.after_iface = to.after_iface;
+        (self.steps, self.cur_t, self.at) = (to.steps, to.t, At::Elem(to.e));
+    }
+
+    /// Whether the path only names elements so far.
+    fn by_names(&self) -> bool {
+        self.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+    }
+
+    /// The choice the path stands at, its branches not yet read through its
+    /// interface.
+    fn choice_here(&self) -> Option<ChoiceId> {
+        let At::Elem(e) = self.at else { return None };
+        match self.rd.outlined(self.cur_t).elems[e.index()].body {
+            Body::Choice(cid) if !self.after_iface => Some(cid),
+            _ => None,
+        }
+    }
+
+    /// The name of the element made in each branch of `cid` for index `expr`
+    /// of part `i`, and the names after it.
+    fn made_for_index(
+        &mut self,
+        cid: ChoiceId,
+        i: usize,
+        expr: &'s [NodeId],
+    ) -> Result<Option<NameId>> {
+        let Some(rest) = self.rd.names_after(self.m, self.first + i) else {
+            return Ok(None);
+        };
+        let index = (self.rd).plan_index(self.ar, self.t, self.scope, expr, self.display)?;
+        Ok((self.rd).branch_item(self.ar, cid, &[], &index, &rest, self.hops, &self.steps))
+    }
+
+    /// One step to the one component that what the path stands at holds, and
+    /// stands for (LISTS-2.4, CHOICES-1.8): that of a group, a module, an
+    /// iteration, or the one option of a select that picks one, each with a
+    /// setup aside; what the one reference it holds names; or the component
+    /// a collect gathers there. Whether there was one.
+    fn stands_for_one(&mut self, i: usize, expr: &'s [NodeId]) -> Result<bool> {
+        let (rd, m, display, cur_t) = (self.rd, self.m, self.display, self.cur_t);
+        let last = i + 1 == self.parts.len();
+        let e = match self.at {
+            At::Elem(e) => e,
+            At::SelectPick(_) => return Ok(false),
+            At::Iteration => {
+                if let Some(x) = rd.one_elem(cur_t) {
+                    self.step_to(x);
+                    return Ok(true);
+                }
+                let held = (rd.components(cur_t, &rd.outlined(cur_t).children)).collect::<Vec<_>>();
+                match held[..] {
+                    [Child::Elem(x)] => self.step_to(*x),
+                    [Child::Macro(id)]
+                        if rd.within_written_iterations(cur_t, &self.steps)
+                            && let Some(to) = rd.through_sole_ref(self.ar, cur_t, *id)? =>
+                    {
+                        self.go(to, 1);
+                    }
+                    // Holding several, it has no entries: an error that says
+                    // to name the one meant.
+                    [_, _, ..] => {
+                        let (pt, pe) = (rd.outlined(cur_t).parent)
+                            .expect("an iteration's template has a parent");
+                        let tag = rd.written_tag(pt, pe);
+                        let index = rd.plan_index(self.ar, self.t, self.scope, expr, display)?;
+                        return Err(rd.index_into_several(m, cur_t, &held, &index, tag, true));
+                    }
+                    _ => return Err(Error::NotIndexable(display.to_string())),
+                }
+                return Ok(true);
+            }
+        };
+        if self.prop.is_some() {
+            return Ok(false);
+        }
+        let whole = !self.after_iface && self.entries.is_empty();
+        // `$c[1][2]`: an item of a collect whose source alone says what it
+        // gathers is that component where it is written, the value its copy
+        // has.
+        if whole
+            && let [
+                names @ ..,
+                Step::Elem(c),
+                Step::Item(Collection::Gathered, ip),
+            ] = &self.steps[..]
+            && *c == e
+            && names.iter().all(|s| matches!(s, Step::Elem(_)))
+            && matches!(
+                rd.outlined(cur_t).elems[e.index()].body,
+                Body::Collect { .. }
+            )
+            && let Some(k) = (ip.constant_value()).and_then(|k| usize::try_from(k).ok())
+            && let Some(found) = rd.gathered_members(self.ar, cur_t, e)
+            && let Some(&(mt, x)) = k.checked_sub(1).and_then(|k| found.get(k))
+            && mt == cur_t
+        {
+            self.steps.truncate(self.steps.len() - 2);
+            self.step_to(x);
+            return Ok(true);
+        }
+        if !self.after_iface
+            && let Some((b, x)) = rd.sole_option(cur_t, e)
+        {
+            // Holding a group of several, it holds no one component: an
+            // error that says which option.
+            if rd.group_components(b, x).is_none() {
+                let picks = Step::Item(Collection::Picks, IndexPlan::constant(1));
+                self.steps.extend([picks, Step::InOption(b)]);
+                self.cur_t = b;
+                self.step_to(x);
+                return Ok(true);
+            }
+            if last && let Some(cid) = self.choice_here() {
+                return Err(rd.index_into_branches(self.ar, cur_t, e, cid, display, m));
+            }
+        }
+        if last
+            && !self.after_iface
+            && self.by_names()
+            && let Some((b, id)) = rd.sole_branch_ref(cur_t, e)
+            && let Some(to) = rd.through_sole_ref(self.ar, b, id)?
+        {
+            self.go(to, 1);
+            return Ok(true);
+        }
+        if let Some(x) = (rd.group_one_elem(cur_t, e)).or_else(|| rd.module_one_elem(cur_t, e))
+            // A math written with no entries takes no index: the group's
+            // error, at the reference (NAMES-1.3).
+            && rd.entries_of_original(self.ar, cur_t, x)? != Some(0)
+        {
+            // A conditional copying one the group references
+            // (`<group>$cc</group>`, made a copy of it case by case): the
+            // index reads into the one it copies.
+            if let Elem {
+                body: Body::Choice(c),
+                extend: Some(p),
+                ..
+            } = rd.outlined(cur_t).elems[x.index()]
+                && rd.choice(c).reactive
+                && let plan = &self.ar.refs[p.index()]
+                && let Some(&Step::Elem(y)) = plan.steps.last()
+                && plan.hops == 0
+                && plan.prop.is_none()
+                && plan.entries.is_empty()
+                && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            {
+                self.steps = plan.steps.clone();
+                self.at = At::Elem(y);
+            } else {
+                self.step_to(x);
+            }
+            return Ok(true);
+        }
+        // A group that holds only a reference (`$h[1]` of a group of `$g`,
+        // itself a group of `$s`), or a list each case declares by a name.
+        if whole {
+            if let Some(at) = rd.through_group_of_one_ref(self.ar, cur_t, e, &mut self.steps)? {
+                self.at = at;
+                return Ok(true);
+            }
+            if self.by_names()
+                && let Some(to) = rd.branches_list_in_group(self.ar, cur_t, e)?
+            {
+                self.go(to, 0);
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// What an index reads into where the path stands at what holds one
     /// component: that component, through groups, iterations, options and cases
     /// of one (LISTS-2.4, CHOICES-1.8).
     fn find_one_held(&mut self, i: usize, part: PathPart, expr: &'s [NodeId]) -> Result<Next> {
-        let rd = self.rd;
-        let d = self.rd.dast;
-        let t = self.t;
-        let scope = self.scope;
-        let m = self.m;
-        let parts = self.parts;
-        let first = self.first;
-        let display = self.display;
-        // One component stands for the iteration, and a select's one
-        // option, the same in every pick, for the select: the index
-        // reads into what it holds, through any number of them and
-        // groups of one (LISTS-2.4, CHOICES-1.8, #4584).
-        for _ in 0..16 {
-            match self.at {
-                At::Iteration if let Some(x) = rd.one_elem(self.cur_t) => {
-                    self.step_to(x);
-                }
-                // One holding a group of several is told below.
-                At::Elem(e)
-                    if self.prop.is_none()
-                        && !self.after_iface
-                        && let Some((b, x)) = rd.sole_option(self.cur_t, e)
-                        && rd.group_components(b, x).is_none() =>
-                {
-                    let picks = Step::Item(Collection::Picks, IndexPlan::constant(1));
-                    self.steps.extend([picks, Step::InOption(b), Step::Elem(x)]);
-                    self.cur_t = b;
-                    self.at = At::Elem(x);
-                }
-                At::Elem(e)
-                    if self.prop.is_none()
-                        && !self.after_iface
-                        && self.steps.iter().any(|s| !matches!(s, Step::Elem(_)))
-                        && let Some(x) = rd.group_one_elem(self.cur_t, e)
-                        && rd.entries_of_original(self.ar, self.cur_t, x)? != Some(0) =>
-                {
-                    self.step_to(x);
-                }
-                _ => break,
+        let (rd, m, display, first) = (self.rd, self.m, self.display, self.first);
+        // References that name each other end too.
+        for _ in 0..256 {
+            if !self.stands_for_one(i, expr)? {
+                break;
             }
-        }
-        // `$r[2][1]`: an iteration holding one component, a setup
-        // aside, stands for it, and the index reads into it
-        // (LISTS-2.4, #4713, #4546, #3794).
-        // One holding only a `$ref` stands for what that names.
-        // Holding several, it has no entries: the index names
-        // nothing, an error that says to name the one meant.
-        // `$c[1][2]`: an index after an item of a collect whose
-        // source alone says what it gathers reads into that item as
-        // where it is written, the value its copy has (LISTS-2.4).
-        if let At::Elem(e) = self.at
-            && self.prop.is_none()
-            && self.entries.is_empty()
-            && let [.., Step::Elem(c), Step::Item(Collection::Gathered, ip)] = &self.steps[..]
-            && *c == e
-            && self.steps[..self.steps.len() - 1]
-                .iter()
-                .all(|s| matches!(s, Step::Elem(_)))
-            && matches!(
-                rd.outlined(self.cur_t).elems[e.index()].body,
-                Body::Collect { .. }
-            )
-            && let Some(k) = ip.constant_value().and_then(|k| usize::try_from(k).ok())
-            && let Some(found) = rd.gathered_members(self.ar, self.cur_t, e)
-            && let Some(&(mt, x)) = k.checked_sub(1).and_then(|k| found.get(k))
-            && mt == self.cur_t
-        {
-            self.steps.truncate(self.steps.len() - 2);
-            self.step_to(x);
-        }
-        if matches!(self.at, At::Iteration) {
-            let held = rd
-                .components(self.cur_t, &rd.outlined(self.cur_t).children)
-                .collect::<Vec<_>>();
-            match held[..] {
-                [Child::Elem(x)] => {
-                    self.step_to(*x);
-                }
-                [Child::Macro(id)]
-                    if rd.within_written_iterations(self.cur_t, &self.steps)
-                        && let Some(to) = rd.through_sole_ref(self.ar, self.cur_t, *id)? =>
-                {
-                    self.hops += to.hops - 1;
-                    self.after_iface = to.after_iface;
-                    (self.steps, self.cur_t, self.at) = (to.steps, to.t, At::Elem(to.e));
-                }
-                [_, _, ..] => {
-                    let (pt, pe) = rd
-                        .outlined(self.cur_t)
-                        .parent
-                        .expect("an iteration's template has a parent");
-                    let tag = rd.written_tag(pt, pe);
-                    let index = rd.plan_index(self.ar, t, scope, expr, display)?;
-                    return Err(rd.index_into_several(m, self.cur_t, &held, &index, tag, true));
-                }
-                _ => return Err(Error::NotIndexable(display.to_string())),
-            }
-        }
-        // `$s[2]` of a select of one option that picks one: its pick
-        // is that option in every state, so the index reads into the
-        // one component the option holds, a setup aside, whatever
-        // its type (CHOICES-1.8, #4584, #4728).
-        if let At::Elem(e) = self.at
-            && !self.after_iface
-            && self.prop.is_none()
-            && i + 1 == parts.len()
-            && let Some((b, x)) = rd.sole_option(self.cur_t, e)
-        {
-            // Holding a group of several, it holds no one component:
-            // an error that says which option.
-            if rd.group_components(b, x).is_some() {
-                let Body::Choice(cid) = rd.outlined(self.cur_t).elems[e.index()].body else {
-                    unreachable!("a sole option is a select's")
-                };
-                return Err(rd.index_into_branches(self.ar, self.cur_t, e, cid, display, m));
-            }
-            let picks = Step::Item(Collection::Picks, IndexPlan::constant(1));
-            self.steps.extend([picks, Step::InOption(b), Step::Elem(x)]);
-            self.cur_t = b;
-            self.at = At::Elem(x);
-        }
-        // One holding only a `$ref`, or a conditional whose one
-        // case is always shown holding one, stands for what that
-        // names.
-        if let At::Elem(e) = self.at
-            && !self.after_iface
-            && self.prop.is_none()
-            && i + 1 == parts.len()
-            && self.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-            && let Some((b, id)) = rd.sole_branch_ref(self.cur_t, e)
-            && let Some(to) = rd.through_sole_ref(self.ar, b, id)?
-        {
-            self.hops += to.hops - 1;
-            self.after_iface = to.after_iface;
-            (self.steps, self.cur_t, self.at) = (to.steps, to.t, At::Elem(to.e));
-        }
-        // `$g[2]`: a group holding one component, a setup aside,
-        // stands for it, and the index reads into it, through
-        // groups of one (LISTS-2.4, #4584).
-        while let At::Elem(e) = self.at
-            && self.prop.is_none()
-            && let Some(x) = (rd.group_one_elem(self.cur_t, e))
-                .or_else(|| rd.module_one_elem(self.cur_t, e))
-            // A math written with no entries takes no index: the
-            // group's error, at the reference (NAMES-1.3).
-            && rd.entries_of_original(self.ar, self.cur_t, x)? != Some(0)
-        {
-            // A conditional copying one the group references
-            // (`<group>$cc</group>`, made a copy of it case by
-            // case): the index reads into the one it copies.
-            let followed = match rd.outlined(self.cur_t).elems[x.index()] {
-                Elem {
-                    body: Body::Choice(c),
-                    extend: Some(p),
-                    ..
-                } if rd.choice(c).reactive => {
-                    let plan = &self.ar.refs[p.index()];
-                    match plan.steps.last() {
-                        Some(&Step::Elem(y))
-                            if plan.hops == 0
-                                && plan.prop.is_none()
-                                && plan.entries.is_empty()
-                                && plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) =>
-                        {
-                            Some((plan.steps.clone(), y))
-                        }
-                        _ => None,
-                    }
-                }
-                _ => None,
-            };
-            match followed {
-                Some((path, y)) => {
-                    self.steps = path;
-                    self.at = At::Elem(y);
-                }
-                None => {
-                    self.step_to(x);
-                }
-            }
-        }
-        // The group reached holds only a reference (`$h[1]` of a group
-        // of `$g`, itself a group of `$s`): what that names.
-        if let At::Elem(e) = self.at
-            && !self.after_iface
-            && self.prop.is_none()
-            && self.entries.is_empty()
-            && let Some(x) = rd.through_group_of_one_ref(self.ar, self.cur_t, e, &mut self.steps)?
-        {
-            self.at = x;
-        }
-        // Or a list each case declares by that name.
-        if let At::Elem(e) = self.at
-            && !self.after_iface
-            && self.prop.is_none()
-            && self.entries.is_empty()
-            && self.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-            && let Some(to) = rd.branches_list_in_group(self.ar, self.cur_t, e)?
-        {
-            self.after_iface = true;
-            (self.steps, self.cur_t, self.at) = (to.steps, to.t, At::Elem(to.e));
         }
         if let At::Elem(e) = self.at
             && rd.select_of_nothing(self.ar, self.cur_t, e)
         {
             return Ok(Next::End);
         }
-        // `$s[1][2]`: a pick whose every option holds one component,
-        // of types that join, stands for it, and the index reads
-        // into it, through the choice's interface (LISTS-2.4,
-        // #3894).
-        if let At::SelectPick(cid) = self.at
-            && let def = rd.choice(cid)
-            && !def.branches.is_empty()
-            && def.branches.iter().all(|&b| rd.one_elem(b).is_some())
-            && rd.branches_type(&def.branches).is_some()
-        {
-            let b = def.branches[0];
-            let x = rd.one_elem(b).expect("each option holds one");
-            self.enter_cases(cid, b, x);
-        }
-        // `$a[1][2]`: an iteration that is a conditional whose cases
-        // hold lists of points: the point the element made in each
-        // case for it is (#4584).
-        if let At::Elem(e) = self.at
-            && !self.after_iface
+        // `$a[1][2]`: an iteration that is a conditional whose cases hold
+        // lists of points: the point the element made in each case for it
+        // is (#4584).
+        if let Some(cid) = self.choice_here()
             && self.prop.is_none()
             && self.entries.is_empty()
-            && !self.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-            && let Body::Choice(cid) = rd.outlined(self.cur_t).elems[e.index()].body
+            && !self.by_names()
             && rd.shows_lists_of_points(cid)
-            && let Some(rest) = rd.names_after(m, first + i)
-            && let index = rd.plan_index(self.ar, t, scope, expr, display)?
-            && let Some(id) =
-                rd.branch_item(self.ar, cid, &[], &index, &rest, self.hops, &self.steps)
+            && let Some(id) = self.made_for_index(cid, i, expr)?
         {
             self.steps.push(Step::Iface(cid, Box::new([id])));
             return Ok(Next::Found(self.path_alone()));
         }
-        // `$cc[2]`, `$s[2]`: a conditional, or a select that picks
-        // one, whose every branch shows one component of types that
-        // join, stands for what it shows, and the index reads into
-        // it through the choice's interface (#3163).
-        if let At::Elem(e) = self.at
-            && !self.after_iface
-            && let Body::Choice(cid) = rd.outlined(self.cur_t).elems[e.index()].body
+        // `$cc[2]`, `$s[2]`, `$s[1][2]`: a conditional, a select that picks
+        // one, or a pick, whose every branch shows one component of types
+        // that join, stands for what it shows, and the index reads into it
+        // through the choice's interface (LISTS-2.4, #3163, #3894).
+        let (shown, picked) = match self.at {
+            At::SelectPick(cid) => (Some(cid), true),
+            _ => (self.choice_here(), false),
+        };
+        if let Some(cid) = shown
             && let def = rd.choice(cid)
-            && (def.reactive || def.num_to_select == Some(1))
-            // A conditional with no `<else>` shows nothing at times,
-            // the missing value then (#4584).
-            && !def.branches.is_empty()
+            && (picked || def.reactive || def.num_to_select == Some(1))
+            // A conditional with no `<else>` shows nothing at times, the
+            // missing value then (#4584).
+            && let Some(&b) = def.branches.first()
             && def.branches.iter().all(|&b| rd.one_elem(b).is_some())
-            // Of any type the branches join in: a scalar takes no
-            // index, the error of any index into one (CHOICES-1.8,
-            // #4584). A select's one option is the same in every
-            // pick, whatever it holds.
+            // Of any type the branches join in: a scalar takes no index, the
+            // error of any index into one (CHOICES-1.8, #4584). A select's
+            // one option is the same in every pick, whatever it holds.
             && rd.branches_alike(&def.branches).is_some()
-            // Lists of points are read case by case, below: each is
-            // a point of its own (#4584); not yet in an iteration.
-            && !(self.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-                && rd.shows_lists_of_points(cid))
+            // Lists of points are read case by case, below: each is a point
+            // of its own (#4584); not yet in an iteration.
+            && !(!picked && self.by_names() && rd.shows_lists_of_points(cid))
         {
-            let b = def.branches[0];
-            // A group of one there stands for its component, as
-            // sealing takes it.
+            // A group of one there stands for its component, as sealing
+            // takes it.
             let mut x = rd.one_elem(b).expect("each branch holds one");
             while let Some(y) = rd.group_one_elem(b, x) {
                 x = y;
             }
-            if !def.reactive {
-                self.steps
-                    .push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+            if !picked && !def.reactive {
+                let picks = Step::Item(Collection::Picks, IndexPlan::constant(1));
+                self.steps.push(picks);
             }
             self.enter_cases(cid, b, x);
         }
-        // `$cc[2]` of a conditional each case of which shows a
-        // repeat or a select of several, of items that join: the
-        // index is each case's, copied case by case (ADR 0143,
-        // #4584).
-        if let At::Elem(e) = self.at
-            && !self.after_iface
-            && let Body::Choice(cid) = rd.outlined(self.cur_t).elems[e.index()].body
-            && rd.choice(cid).reactive
-        {
+        let Some(cid) = self.choice_here() else {
+            return Ok(Next::On);
+        };
+        let At::Elem(e) = self.at else {
+            return Ok(Next::On);
+        };
+        // `$cc[2]` of a conditional each case of which shows a repeat or a
+        // select of several, of items that join: the index is each case's,
+        // copied case by case (ADR 0143, #4584).
+        let def = rd.choice(cid);
+        if def.reactive {
             self.steps.push(Step::Iface(cid, Box::new([])));
             if let Some(p) = rd.index_each_case(
                 self.ar,
-                t,
-                scope,
+                self.t,
+                self.scope,
                 self.hops,
                 &self.steps,
                 m,
@@ -2969,52 +2930,37 @@ impl<'s> Walk<'s, '_> {
             }
             self.steps.pop();
         }
-        // `$cc[2]` where a branch holds nothing: the index is each
-        // other branch's, read through the elements made for it,
-        // and names nothing while that one is shown (#5514).
-        if let At::Elem(e) = self.at
-            && !self.after_iface
-            && self.prop.is_none()
-            && d.part_indices(part).count() == 1
-            && let Body::Choice(cid) = rd.outlined(self.cur_t).elems[e.index()].body
+        // `$cc[2]` where a branch holds nothing: the index is each other
+        // branch's, read through the elements made for it, and names nothing
+        // while that one is shown (#5514).
+        if self.prop.is_none()
+            && rd.dast.part_indices(part).count() == 1
             && rd.nothing_in_some(cid)
-            && let Some(rest) = rd.names_after(m, first + i)
-            && let index = rd.plan_index(self.ar, t, scope, expr, display)?
-            && let Some(id) =
-                rd.branch_item(self.ar, cid, &[], &index, &rest, self.hops, &self.steps)
+            && let Some(id) = self.made_for_index(cid, i, expr)?
         {
-            let (branch, shown) = if rd.choice(cid).reactive {
+            let (branch, shown) = if def.reactive {
                 ("case", "shown")
             } else {
-                self.steps
-                    .push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+                let picks = Step::Item(Collection::Picks, IndexPlan::constant(1));
+                self.steps.push(picks);
                 ("option", "picked")
             };
             self.steps.push(Step::Iface(cid, Box::new([id])));
             let message = format!(
                 "'${}' names nothing while the {branch} {shown} holds nothing: it shows a blank then",
-                d.macro_written(m)
+                rd.dast.macro_written(m)
             );
             self.ar.warn(rd.extend_mark(m), "doenet-i0054", &message);
             return Ok(Next::Found(self.path_alone()));
         }
-        // `$cc[2]` of a conditional whose cases don't each hold one
-        // component of one type: an error at the reference, decided
-        // at load whatever is shown (CHOICES-1.8, `doenet-e0095`).
-        if let At::Elem(e) = self.at
-            && !self.after_iface
-            && let Body::Choice(cid) = rd.outlined(self.cur_t).elems[e.index()].body
-            && let def = rd.choice(cid)
-            && !def.branches.is_empty()
-            && ((def.reactive
-                && !(def.branches.iter().all(|&b| rd.one_elem(b).is_some())
-                    && rd.branches_one_type(&def.branches).is_some()))
-                // A select that picks one stands for its pick too
-                // (CHOICES-1.8): its options must hold one each, of
-                // types that join.
-                || (def.num_to_select == Some(1)
-                    && !(def.branches.iter().all(|&b| rd.one_elem(b).is_some())
-                        && rd.branches_one_type(&def.branches).is_some())))
+        // `$cc[2]` of a conditional whose cases, or a select that picks one
+        // whose options, don't each hold one component, of types that join:
+        // an error at the reference, decided at load whatever is shown
+        // (CHOICES-1.8, `doenet-e0095`).
+        if !def.branches.is_empty()
+            && (def.reactive || def.num_to_select == Some(1))
+            && !(def.branches.iter().all(|&b| rd.one_elem(b).is_some())
+                && rd.branches_one_type(&def.branches).is_some())
         {
             return Err(rd.index_into_branches(self.ar, self.cur_t, e, cid, display, m));
         }
@@ -3047,10 +2993,7 @@ impl<'s> Walk<'s, '_> {
             // Into unlike options: what the element made in each
             // for it reads (#3894).
             if let At::SelectPick(cid) = self.at
-                && let Some(rest) = rd.names_after(m, first + i)
-                && let index = rd.plan_index(self.ar, t, scope, expr, display)?
-                && let Some(id) =
-                    rd.branch_item(self.ar, cid, &[], &index, &rest, self.hops, &self.steps)
+                && let Some(id) = self.made_for_index(cid, i, expr)?
             {
                 self.steps.push(Step::Iface(cid, Box::new([id])));
                 return Ok(Next::Found(self.path_alone()));

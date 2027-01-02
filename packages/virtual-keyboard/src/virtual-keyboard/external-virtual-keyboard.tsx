@@ -31,6 +31,10 @@ export type IframeMessage = {
 export type IframeFocusMessage = {
     subject: "keyboard-focus";
     mathInputFocused: boolean;
+    /** The focused input's edges in the iframe's window, which the tray is
+     * not to cover. Older viewers don't say. */
+    top?: number;
+    bottom?: number;
 };
 
 /**
@@ -141,7 +145,20 @@ export function ExternalVirtualKeyboard({
                 return;
             }
             reportedFocused = event.data.mathInputFocused;
-            reportMathInputFocus(ownerRef, reportedFocused);
+            const { top, bottom } = event.data;
+            reportMathInputFocus(ownerRef, reportedFocused, () => {
+                const iframe = ownerRef.current;
+                if (!iframe || top === undefined || bottom === undefined) {
+                    return null;
+                }
+                const offset =
+                    iframe.getBoundingClientRect().top + iframe.clientTop;
+                return {
+                    element: iframe,
+                    top: offset + top,
+                    bottom: offset + bottom,
+                };
+            });
         }
 
         window.addEventListener("message", listener);

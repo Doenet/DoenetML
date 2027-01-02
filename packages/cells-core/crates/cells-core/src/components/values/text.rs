@@ -380,6 +380,10 @@ pub(crate) fn text_of_children(
         ChildValue::Reference(p) if let Some(source) = collect_text(ctx, wiring, p) => {
             source.into()
         }
+        // A select of several: its picks (LISTS-1.1).
+        ChildValue::Reference(p) if let Some(source) = ctx.picks_shown(p, wiring, text_of) => {
+            source.into()
+        }
         ChildValue::Reference(p)
             if ctx
                 .reference_type(p)
@@ -401,6 +405,11 @@ pub(crate) fn text_of_children(
                         of_reference(ctx, wiring, q)
                     }
                 }
+                // A group of several: its content (PLACEMENT-1.1).
+                None if ctx.group_of_several(p) => ctx
+                    .content_joined(children, wiring, text_of)?
+                    .ok_or_else(mixed)?
+                    .into(),
                 // A group of one that stands in as none: a conditional or a
                 // pick, or one component beside a setup (LISTS-2.4, #5350).
                 None if ctx.through_groups_of_one(p) != p => text_of(ctx, wiring, p).into(),
@@ -409,11 +418,6 @@ pub(crate) fn text_of_children(
                     let text = one_space_each(&text).unwrap_or(text);
                     literal(ctx.intern(&text))
                 }
-                // A group of several: its content (PLACEMENT-1.1).
-                None if ctx.group_of_several(p) => ctx
-                    .content_joined(children, wiring, text_of)?
-                    .ok_or_else(mixed)?
-                    .into(),
                 // A conditional: the text of the case shown.
                 None if let Some(shown) = ctx.conditional_shown(p, wiring, &text_of) => {
                     shown.into()

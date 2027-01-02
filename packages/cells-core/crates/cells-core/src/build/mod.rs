@@ -193,7 +193,7 @@ pub struct BuildOutput {
     session: Session,
     operands: Operands,
     value_types: Vec<ValueType>,
-    tapes: Vec<crate::sym::tape::Tape>,
+    tapes: Vec<crate::sym::formula::Curve>,
     /// The words `StyleText` instructions pick among (ADR 0126).
     style_texts: Vec<crate::style::describe::StyleTexts>,
     /// The cells a `fixed` holds.

@@ -974,9 +974,37 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether reference `p` names a group of several written with text
     /// and elements alone, read as its content where one value is read
-    /// (PLACEMENT-1.1).
-    pub(crate) fn group_of_several(&self, p: RefId) -> bool {
+    /// (PLACEMENT-1.1), or a group of one that holds it (LISTS-2.4).
+    pub(crate) fn group_of_several(&mut self, p: RefId) -> bool {
+        let p = self.through_groups(p);
         self.p.rd.group_of_several(&self.p.ar, self.t, p).is_some()
+    }
+
+    /// What reference `p` names through groups of one.
+    fn through_groups(&mut self, p: RefId) -> RefId {
+        (self.p.rd.through_groups_of_one(&mut self.p.ar, self.t, p)).unwrap_or(p)
+    }
+
+    /// The picks of the select of several reference `p` names whole, each as
+    /// `show` shows it, with commas between them (LISTS-1.1); of a count
+    /// only the check knows, a reference to the repeat over them.
+    pub(crate) fn picks_shown(
+        &mut self,
+        p: RefId,
+        wiring: &mut ElemWiring,
+        show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Option<Source> {
+        let picks = (self.p.rd).picks_written(&mut self.p.ar, self.t, p)?;
+        if let &[repeat] = &picks[..] {
+            return Some(show(self, wiring, repeat));
+        }
+        let parts = (picks.into_iter())
+            .map(|q| {
+                let shown = show(self, wiring, q);
+                wiring.hidden(shown)
+            })
+            .collect();
+        self.joined_parts_by(parts, crate::program::texts::Sep::Commas)
     }
 
     /// The text of the group reference `p` names, when it holds text alone:
@@ -1006,13 +1034,13 @@ impl<'a> PlanCtx<'_, 'a> {
         show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         parts: &mut Vec<Port>,
     ) -> bool {
+        let p = self.through_groups(p);
         let rd = &self.p.rd;
         let Some((gt, ge)) = (rd.group_of_several(&self.p.ar, self.t, p))
             .or_else(|| rd.group_of_text(&self.p.ar, self.t, p))
         else {
             return false;
         };
-        let plan = self.p.ar.refs[p.index()].clone();
         let children = self.p.rd.own_row(gt, ge).children.clone();
         let d = self.p.rd.dast;
         for c in children {
@@ -1023,13 +1051,13 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Text(s) => Source::Leaf(Leaf::GivenText(Some(
                     self.p.ar.intern_literal(d, d.strings.get(s)),
                 ))),
-                Child::Elem(x) => {
-                    let mut through = plan.clone();
-                    through.steps.push(Step::Elem(x));
-                    let q = self.p.ar.push_ref(through);
+                Child::Elem(_) | Child::Macro(_) => {
+                    let at = (gt, ge);
+                    let Some(q) = self.p.rd.part_of_group(&mut self.p.ar, p, at, &c) else {
+                        continue;
+                    };
                     show(self, wiring, q)
                 }
-                Child::Macro(_) => continue,
             };
             parts.push(wiring.hidden(source));
         }
@@ -3868,6 +3896,17 @@ impl<'a> PlanCtx<'_, 'a> {
     /// None for one that reads no prop.
     pub(crate) fn ref_prop_name(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
+    }
+
+    /// The words the prop reference `p` reads takes (`$m.simplify`: `none`,
+    /// `full`, …); None for one that isn't a setting of words alone.
+    pub(crate) fn ref_prop_words(&self, p: RefId) -> Option<&'static [&'static str]> {
+        let prop = self.p.ar.refs[p.index()].prop?;
+        let PropSel::At(PropAt::Position(i)) = prop.sel else {
+            return None;
+        };
+        let words = prop.of.prop_defs().get(i)?.choices?;
+        words.iter().all(|w| !w.starts_with('#')).then_some(words)
     }
 
     /// The type of the component reference `p` names as one entry of a list

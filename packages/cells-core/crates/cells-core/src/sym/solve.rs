@@ -8,16 +8,14 @@
 //! (`fminbr` to `1e-10`). The solutions outside the range are dropped.
 
 use crate::order::InOrder as _;
-use std::collections::HashMap;
 
 use math_expressions as me;
 use me::Expr;
 use me::expr::SeqKind;
-use num_complex::Complex64;
 
 use super::brent::{fminbr_to, fzero};
 use super::engine::{has_blank, number};
-use super::extrema::real_at;
+use super::formula::OfOne;
 
 /// The solutions of `equation` in `var`, in order, as a list of numbers:
 /// none when it is no equation of two sides, holds a blank, or the range
@@ -135,8 +133,8 @@ pub(crate) fn cannot_be_evaluated(equation: &Expr) -> bool {
 
 /// The search of `SolveEquations.js` over `e` in `var`.
 fn search(e: &Expr, var: &str, [min, max]: [f64; 2], steps: f64) -> Vec<f64> {
-    let mut env: HashMap<String, Complex64> = HashMap::with_capacity(1);
-    let mut f = |x: f64| real_at(e, &mut env, var, x);
+    let mut e = OfOne::new(e, var);
+    let mut f = |x: f64| e.at(x);
     let min = if min.is_finite() { min } else { -10.0 };
     let max = if max.is_finite() { max } else { 10.0 };
     if min > max {

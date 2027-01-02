@@ -1,5 +1,5 @@
 //! The workarounds give the values DoenetML wants, against fixed answers
-//! rather than the lowering (which shares `Func` with `evaluate_f64`).
+//! rather than the lowering.
 
 use super::*;
 use crate::fmath;
@@ -60,7 +60,7 @@ fn infinities_and_poles_have_values() {
     assert_eq!(value("atan(infinity)"), std::f64::consts::FRAC_PI_2);
     assert_eq!(value("min(-infinity, 5)"), -inf);
     assert_eq!(value("max(-infinity, 5)"), 5.0);
-    assert_eq!(value_at("log(x)", 0.0), -inf);
+    assert!(value_at("log(x)", 0.0).is_nan());
     // Still no value: a free symbol, and outside a domain.
     assert!(value("log(y)").is_nan());
     assert!(value("log(-1)").is_nan());

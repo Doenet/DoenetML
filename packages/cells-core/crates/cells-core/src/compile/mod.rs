@@ -411,7 +411,7 @@ fn write_as_compiled(dast: &mut Dast) {
     dast.write_grouped_labels();
     dast.write_choice_repeats();
     dast.write_answer_values();
-    dast.write_matrix_input_children();
+    dast.write_into_setups();
     dast.write_fraction_input_extends();
     dast.write_curve_functions();
     dast.write_point_lists();

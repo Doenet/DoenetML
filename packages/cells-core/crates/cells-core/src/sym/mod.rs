@@ -1,8 +1,9 @@
 //! The symbolic side of math cells. A math cell is an `f64` cell holding a
 //! [`Handle`] into the document's one [`Engine`]; the core never looks
 //! inside an expression, it only calls the engine's operations. A builder
-//! [`Tree`] enters the engine through [`Engine::import`]. A compiled curve
-//! tape samples a constant-shape expression without the engine.
+//! [`Tree`] enters the engine through [`Engine::import`]. What a formula is
+//! worth is the math crate's to say ([`formula`]); a curve of a constant shape
+//! is compiled once, and sampled without the engine.
 
 pub(crate) mod applied;
 pub(crate) mod brent;
@@ -11,6 +12,7 @@ pub(crate) mod display;
 pub(crate) mod engine;
 pub(crate) mod extract;
 pub(crate) mod extrema;
+pub(crate) mod formula;
 pub(crate) mod interpolate;
 pub(crate) mod latex_input;
 pub(crate) mod linear;
@@ -19,7 +21,6 @@ pub(crate) mod ode;
 pub(crate) mod parse_opts;
 pub(crate) mod piecewise;
 pub(crate) mod subset;
-pub(crate) mod tape;
 pub(crate) mod tree;
 pub(crate) mod workarounds;
 // chemistry group

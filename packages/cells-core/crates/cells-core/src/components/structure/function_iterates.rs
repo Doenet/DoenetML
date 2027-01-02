@@ -57,6 +57,9 @@ component! {
     // Its iterates by the current core's other name.
     alternate_names {
         allIterates: iterates,
+        // How many there are, a count written below 0 or not whole made one
+        // (functionIterates.function).
+        numIterates: count,
     }
     // Its iterates shown separated by commas unless `asList="false"`, as
     // a list's (LISTS-1.1).

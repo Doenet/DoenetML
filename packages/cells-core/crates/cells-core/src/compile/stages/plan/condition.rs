@@ -615,7 +615,7 @@ impl<'a> Planning<'a> {
                     .rd
                     .plan_value_ref(&mut self.ar, t, scope, n, "a condition"))
                 .is_ok_and(|p| self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text))
-            || self.rd.dast.names_by_what_holds_it(n)
+            || (self.rd.dast.names_by_what_holds_it(n) || self.names_in_an_iteration(n))
                 && (self.text_ref(t, scope, n)).is_ok_and(|p| {
                     // A conditional's, by what its cases hold.
                     let ty = self.rd.ref_type(&self.ar, t, p);
@@ -623,6 +623,12 @@ impl<'a> Planning<'a> {
                         || matches!(ty, crate::compile::Typed::Is(ty)
                                 if ty.value_kind() == Some(ValueKind::Text))
                 })
+    }
+
+    /// Whether `n` names something in an iteration (`$r[2].x`).
+    fn names_in_an_iteration(&self, n: NodeId) -> bool {
+        let d = self.rd.dast;
+        d.kind(n) == NodeKind::Macro && d.macro_has_index(n) && !d.macro_ends_in_index(n)
     }
 
     /// The reference of node `n`, which reads a text, or that of the one

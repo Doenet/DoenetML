@@ -11,7 +11,9 @@ import type { Attempt } from "../state/redux-slices/core/thunks";
 import {
     listenForFlushState,
     listenForSubmitAllAnswers,
+    leaveDocument,
     listenForPageHide,
+    stateToGoOnFrom,
     type HostSettings,
 } from "../host";
 import { localizeDiagnostics } from "../state/instance";
@@ -176,12 +178,35 @@ export function PageViewer({
     const [retryGeneration, setRetryGeneration] = React.useState(0);
     const loadKey = `${source}\u0000${flagsKey}\u0000${attemptKey}`;
     const [retriedLoad, setRetriedLoad] = React.useState<string | null>(null);
+    // The work the last load was of, and the host and the saved state it
+    // gave as of the last render, which are that load's until this one.
+    const workKey = `${source}\u0000${JSON.stringify(attemptNamed)}`;
+    const loadedWork = React.useRef<string>(undefined);
+    const lastRender = React.useRef({
+        host: store.instance.host,
+        given: attempt.initialState,
+    });
     React.useEffect(() => {
+        const { instance } = store;
+        let goOnFrom;
+        if (loadedWork.current !== undefined) {
+            const { host, given } = lastRender.current;
+            leaveDocument(instance, host);
+            if (loadedWork.current === workKey) {
+                goOnFrom = stateToGoOnFrom(
+                    instance,
+                    given,
+                    attempt.initialState,
+                );
+            }
+        }
+        loadedWork.current = workKey;
         dispatch(
             dastActions.setSourceAndStartWorker({
                 source,
                 flags,
                 attempt: withCatalogs,
+                goOnFrom,
             }),
         );
         // `flags` and `attempt` are fresh objects every render, but the core
@@ -189,6 +214,13 @@ export function PageViewer({
         // serialized values (`flagsKey`, `attemptKey`).
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [source, flagsKey, attemptKey, retryGeneration]);
+    // After the load above, which reads the last render's.
+    React.useEffect(() => {
+        lastRender.current = {
+            host: store.instance.host,
+            given: attempt.initialState,
+        };
+    });
 
     // A document the core could not load: its message, in place of the
     // document, as `DoenetViewer`'s failure pane, rather than a blank page;
