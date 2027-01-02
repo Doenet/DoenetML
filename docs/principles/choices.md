@@ -5212,18 +5212,6 @@ expectedFailures:
             - 'after step 2 (load): unexpected error doenet-e0005 at "<else copy=\"$e\"/>"'
             - 'after step 3 (load): no error at "$k"'
             - 'after step 3 (load): unexpected error doenet-e0005 at "<option copy=\"$k\"/>"'
-    cells:
-        ref: "#3894"
-        reason: "a branch that copies the one it is in is an error, but the whole choice is drawn as error boxes, and an index after $outer.cc or an extend of $outer reads none of it"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$outer.cc[1]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): unexpected error doenet-w0104 at "$outer.cc[1]"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error doenet-e0065 at "<math extend=\"$outer\"/>"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): unexpected error cells-unsupported at "<math extend=\"$outer\"/>"'
 ```
 
 ```yaml case
@@ -10263,13 +10251,6 @@ principle: DIAGNOSTICS-2.7
 name: a select extending what names nothing adds no variants, and is one error at the reference
 doenetML: <select extend="$nothing"/><p name="p"><select>u v w</select></p>
 expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: $nothing }] }
-expectedFailures:
-    cells:
-        ref: "#5060"
-        reason: "the select is also refused, and there are 100 variants"
-        fails:
-            - "after the load: the variants are named"
-            - 'after the load: unexpected error cells-banned at "<select extend='
 ```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them

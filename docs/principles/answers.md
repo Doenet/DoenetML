@@ -5555,14 +5555,6 @@ expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
     - { do: typeMath, name: mi, value: "y", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#5078"
-        reason: "the whole answer is refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve'
 ```
 
 ---

@@ -2214,13 +2214,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\" target=\"$m\" newValue=\"x+)\"/>"'
-    cells:
-        ref: "#3190"
-        reason: "a warning, and the button stays"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\" target=\"$m\" newValue=\"x+)\"/>"'
-            - "after the load: unexpected warning cells-bad-math"
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole

@@ -876,12 +876,6 @@ doenetML: |
     <setup><text name="t" isLatex>\frac{1}{2}</text></setup>
     <p name="p"><math><text extend="$t"/></math>|<math><text copy="$t"/></math></p>
 expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|\frac{1}{2}' }] }
-expectedFailures:
-    cells:
-        ref: "#4336"
-        reason: "both are blank"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ---

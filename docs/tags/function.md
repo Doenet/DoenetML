@@ -837,14 +837,6 @@ expectedFailures:
         fails:
             - 'no info at "numOutputs=\"$n\""'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5422"
-        reason: "the function is refused"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "numOutputs=\"$n\""'
-            - 'unexpected error cells-banned at "<function'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ### function.formula-follows: a formula written from a value follows it, and a reload keeps it
