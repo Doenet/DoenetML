@@ -224,4 +224,102 @@ ${ballotsTabular()}
             });
         }
     });
+
+    /** The room a page has beside what it is wide. */
+    function expectNoSidewaysScroll(doc) {
+        const viewer = doc.querySelector(".doenet-viewer");
+        for (const element of [viewer, doc.documentElement]) {
+            expect(element.scrollWidth).at.most(element.clientWidth);
+        }
+    }
+
+    function expectNoOverlap(table) {
+        for (const cell of table.querySelectorAll("td,th")) {
+            expect(cell.scrollWidth, cell.textContent).at.most(
+                cell.clientWidth + 1,
+            );
+        }
+    }
+
+    it("on a narrow page a table shrinks or scrolls in place, its texts apart and its popups whole (#5907)", () => {
+        const names = ["Barbara", "Dominique", "Gilberto", "Josephine"];
+        const input = (name) =>
+            `<mathInput name="${name}" showPreview><shortDescription>Points for a 1st-place vote</shortDescription></mathInput>`;
+        cy.viewport(379, 800);
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+<tabular name="shrinks" width="600px">
+  <row header><cell>Voters</cell><cell>96</cell><cell>81</cell><cell>Points</cell></row>
+  <row><cell>1st choice</cell><cell>F</cell><cell>W</cell><cell>${input("m1")}</cell></row>
+</tabular>
+<tabular name="scrolls" width="600px">
+  <row header>${[...names, ...names].map((n) => `<cell>${n}</cell>`).join("")}<cell>Points</cell></row>
+  <row>${"<cell>1</cell>".repeat(8)}<cell>${input("m2")}</cell></row>
+</tabular>
+<tabular name="outer">
+  <row><cell>in a table</cell><cell><tabular name="inner"><row>${names.map((n) => `<cell>${n}</cell>`).join("")}</row></tabular></cell></row>
+</tabular>
+<spreadsheet name="sheet" width="500px" minNumColumns="7" minNumRows="6"/>
+`,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#sheet .ht_master .wtHolder").should(($holder) => {
+            const doc = $holder[0].ownerDocument;
+            expectNoSidewaysScroll(doc);
+            expect($holder[0].scrollWidth).greaterThan($holder[0].clientWidth);
+            for (const id of ["shrinks", "scrolls", "outer", "inner"]) {
+                expectNoOverlap(doc.getElementById(id));
+            }
+        });
+        cy.get("#shrinks").should(($table) => {
+            expect($table[0].offsetWidth).eq(
+                $table[0].parentElement.clientWidth,
+            );
+        });
+        cy.get("#shrinks").parent().should("not.have.attr", "tabindex");
+        cy.get("#scrolls")
+            .parent()
+            .should("have.attr", "tabindex", "0")
+            .should(($block) => {
+                expect($block[0].scrollWidth).greaterThan(
+                    $block[0].clientWidth,
+                );
+            });
+
+        // The input at the table's far end stays in view as it is typed in,
+        // and its preview isn't cut off.
+        cy.get("#m2 .mq-editable-field, #m2.mq-editable-field")
+            .first()
+            .scrollIntoView();
+        cy.get("#m2 textarea").type("x^2/3", { force: true });
+        cy.get('[data-test="MathInput Preview"]:visible').should(($popup) => {
+            const doc = $popup[0].ownerDocument;
+            const box = $popup[0].getBoundingClientRect();
+            for (const x of [box.left + 5, box.right - 5]) {
+                for (const y of [box.top + 5, box.bottom - 5]) {
+                    const at = doc.elementFromPoint(x, y);
+                    expect(at && $popup[0].contains(at), `${x}, ${y}`).eq(true);
+                }
+            }
+            expectNoSidewaysScroll(doc);
+        });
+
+        // With room for it, each has the width its author gave.
+        cy.viewport(1000, 800);
+        cy.get("#shrinks").should(($table) => {
+            expect($table[0].offsetWidth).eq(600);
+            const widths = [...$table[0].rows[0].cells].map(
+                (cell) => cell.offsetWidth,
+            );
+            expect(widths).eqls([150, 150, 150, 150]);
+        });
+        cy.get("#sheet .ht_master .wtHolder").should(($holder) => {
+            expect($holder[0].offsetWidth).eq(500);
+        });
+    });
 });

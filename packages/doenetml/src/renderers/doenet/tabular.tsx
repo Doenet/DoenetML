@@ -2,6 +2,7 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { sizeToCSS } from "../../utils/size-to-css";
 import { tabularColumnEdgeProperties } from "../../utils/tabular-cell-padding";
+import { useTabularFit } from "../../utils/use-tabular-fit";
 import "./tabular.css";
 import { asArray } from "./_view-values";
 import { DrawnIn, inCells, useTableChildren } from "./_table-strays";
@@ -49,6 +50,10 @@ export type TabularData = {
  * fixed-layout `<table>`, its column widths in a `<colgroup>`. The table
  * declares where each column edge falls, so that a cell can shrink its side
  * padding to the width of its columns (`utils/tabular-cell-padding.ts`).
+ *
+ * Unlike that viewer's, a table is never wider than its page and no cell's
+ * text runs into the next: a table that needs more room than there is scrolls
+ * in its block (`utils/use-tabular-fit.ts`, #5907).
  */
 export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
     node,
@@ -72,35 +77,21 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
         props.columnSpecs,
     );
 
-    // The cells size their padding from the table's width, so measure it
-    // before the first paint and again whenever it changes.
+    const blockRef = React.useRef<HTMLDivElement>(null);
     const tableRef = React.useRef<HTMLTableElement>(null);
-    const [measuredTableWidth, setMeasuredTableWidth] = React.useState<
-        number | null
-    >(null);
-    React.useLayoutEffect(() => {
-        const table = tableRef.current;
-        if (!table) {
-            return;
-        }
-        const measure = () =>
-            setMeasuredTableWidth(table.getBoundingClientRect().width);
-        measure();
-        if (typeof ResizeObserver === "undefined") {
-            return;
-        }
-        const observer = new ResizeObserver(measure);
-        observer.observe(table);
-        return () => observer.disconnect();
-    }, []);
+    const fit = useTabularFit(blockRef, tableRef);
 
     const tableStyle: React.CSSProperties = {
         width: sizeToCSS(props.width),
+        // A width in pixels gives way on a page narrower than it.
+        maxWidth: "100%",
         height: sizeToCSS(props.height),
         borderCollapse: "collapse",
         borderColor: "var(--canvasText)",
         borderRadius: "var(--mainBorderRadius)",
-        tableLayout: "fixed",
+        // The columns are as wide as the author gave them, or as what they
+        // hold needs where that wouldn't fit.
+        tableLayout: fit.contentFits ? "fixed" : "auto",
         ...(tabularColumnEdgeProperties({
             columnWidths: columnSpecs.map((spec) =>
                 spec.width
@@ -114,7 +105,7 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
                 Number.isSafeInteger(props.numColumns) && props.numColumns! >= 0
                     ? props.numColumns!
                     : 0,
-            measuredTableWidth,
+            measuredTableWidth: fit.width,
         }) as React.CSSProperties),
     };
     if (props.topBorder && props.topBorder !== "none") {
@@ -146,6 +137,10 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
 
     return (
         <div
+            ref={blockRef}
+            data-tabular-block=""
+            // A block that scrolls is reached with the keyboard too.
+            {...(fit.scrolls ? { "data-scrolls": "", tabIndex: 0 } : {})}
             style={{
                 // No top margin when it leads a list item, so the number
                 // lines up with its top.

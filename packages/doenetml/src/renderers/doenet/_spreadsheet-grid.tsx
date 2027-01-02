@@ -51,6 +51,8 @@ export function SpreadsheetGrid({
     // percentage column widths are computed beside (see `afterRender`).
     const scrollbarWidth = useRef(0);
 
+    const width = sizeToCSS(SVs.width ?? undefined);
+
     /** A cell's settings, by its physical row and column, which
      * `cellsFixed` and `cellsInHeader` are indexed by. */
     function cellSettings(row: number, col: number) {
@@ -148,7 +150,8 @@ export function SpreadsheetGrid({
             data={SVs.cells.map((x) => [...x])}
             colHeaders={SVs.columnHeaders as any}
             rowHeaders={SVs.rowHeaders as any}
-            width={sizeToCSS(SVs.width ?? undefined)}
+            // Never wider than the page: the grid scrolls in itself (#5907).
+            width={width === undefined ? undefined : `min(${width}, 100%)`}
             height={sizeToCSS(SVs.height ?? undefined)}
             afterChange={(changes: any, source: any) =>
                 onChange(changes, source)
