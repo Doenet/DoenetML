@@ -64,6 +64,24 @@ source's, as children written in it are: the source doesn't have them (REFERENCE
 children added to a `fixed` container get: INTERACTION-1.5.
 
 ```yaml case
+name: a hidden child that is a copy stays hidden, added to a graph in a copied module
+principle: [callAction.add-children, INHERITANCE-1.12]
+doenetML: |
+    <setup><module name="m"><number name="k">3</number><callAction name="ca" actionName="addChildren" target="$g"><number copyWithState="$k" hide/><point>(1,2)</point></callAction><graph name="g"/></module></setup><module name="c" copy="$m"/>
+expect: { shows: "3[graph:]" }
+steps:
+    - { do: click, name: c.ca, expect: { shows: "3[graph: point]" } }
+    - { do: click, name: c.ca, expect: { shows: "3[graph: point, point]" } }
+expectedFailures:
+    cells:
+        ref: "#6004"
+        reason: "the hidden number is drawn"
+        fails:
+            - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
+```
+
+```yaml case
 name: each click adds the callAction's children after the target's own, an extend of the target shows them, and a reload keeps them
 doenetML: |
     <graph name="g"><point>(1,2)</point></graph>
