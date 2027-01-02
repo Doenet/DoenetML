@@ -3737,7 +3737,7 @@ impl<'a> SourceReader<'a> {
 
     /// Where a diagnostic at reference `m` is marked: an extend's
     /// reference at its element, which it makes.
-    fn extend_mark(&self, m: NodeId) -> NodeId {
+    pub(in crate::compile) fn extend_mark(&self, m: NodeId) -> NodeId {
         let d = self.dast;
         NodeId::below(d.len())
             .find(|&n| {

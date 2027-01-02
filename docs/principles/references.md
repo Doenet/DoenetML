@@ -8403,11 +8403,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "<point name=\"v\">($mi, 2)</point>"'
-    cells:
-        ref: "#2852"
-        reason: "no info at the number"
-        fails:
-            - 'no info at "<number extend=\"$v.x.latex\"/>"'
 ```
 
 ## References inside an extend

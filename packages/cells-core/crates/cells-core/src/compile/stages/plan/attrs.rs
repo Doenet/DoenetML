@@ -521,6 +521,9 @@ impl<'a> Planning<'a> {
             // `<latex>`; VALUES-2.7, #4336, #4516): the number the math it
             // writes is.
             Some(ValueKind::Text) if shows_number || declared_number => {
+                if !content {
+                    self.info_text_from_input(t, component_type, p);
+                }
                 hidden.push(source);
                 let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber {
                     nan: content,
@@ -536,6 +539,38 @@ impl<'a> Planning<'a> {
             }
             _ => source,
         }
+    }
+
+    /// An info at the element of type `component_type` that extends `p`, the
+    /// `text` or the `latex` of a math or a coordinate, where what a reader enters decides
+    /// it: missing while that is no number (`doenet-i0053`,
+    /// DIAGNOSTICS-2.9, #2852).
+    fn info_text_from_input(&mut self, t: TemplateId, component_type: ComponentType, p: RefId) {
+        let RefPlan { prop, node: m, .. } = &self.ar.refs[p.index()];
+        let m = *m;
+        if prop.is_none() || m == NodeId::NONE || !self.input_written {
+            return;
+        }
+        let Some((rt, x)) = self.rd.static_target(&self.ar, t, p) else {
+            return;
+        };
+        // A number's is one, and a text input's own text is said where it
+        // is extended by name.
+        let of = self.rd.referent_row(rt, x).component_type;
+        let other = matches!(
+            PropType::Is(of).value_kind(),
+            Some(ValueKind::Number | ValueKind::Text | ValueKind::Boolean)
+        ) || crate::components::inputs::text_input::starts_as_prefill(of);
+        if other || !self.rd.reads_an_input(t, ElemId::from_index(0), &[m]) {
+            return;
+        }
+        let message = format!(
+            "`${}` is read from what a reader enters: while that is no number, this `<{}>` is missing.",
+            self.rd.dast.macro_written(m),
+            component_type.tag()
+        );
+        let at = self.rd.extend_mark(m);
+        self.ar.warn(at, "doenet-i0053", &message);
     }
 
     /// What reads, as a math, the one component reference `p` names in
