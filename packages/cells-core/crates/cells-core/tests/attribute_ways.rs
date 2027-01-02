@@ -19,6 +19,7 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Mutex;
 
 use cells_core::testing::par_map;
 use cells_core::testing::test_utils::{load, repo_root};
@@ -994,15 +995,19 @@ fn said(doc: &Document) -> (BTreeSet<&'static str>, BTreeSet<&'static str>) {
     (of(true), of(false))
 }
 
+#[derive(Clone)]
 enum Shown {
     /// The load failed, or panicked.
     Broken(String),
     View(Value, BTreeSet<&'static str>, BTreeSet<&'static str>),
 }
 
-fn show(source: &str, does: &Do) -> Shown {
+/// The documents shown as they start, for what a reader does next.
+type Kept = BTreeMap<String, Document>;
+
+fn show(source: &str, does: &Do, kept: &mut Kept) -> Shown {
     let shown = catch_unwind(AssertUnwindSafe(|| {
-        let mut doc = match load(source) {
+        let mut doc = match kept.remove(source).map_or_else(|| load(source), Ok) {
             Ok(doc) => doc,
             Err(e) => return Shown::Broken(e.to_string()),
         };
@@ -1028,6 +1033,9 @@ fn show(source: &str, does: &Do) -> Shown {
             true => seen(&doc).to_string().matches("children").count().into(),
             false => seen(&doc),
         };
+        if matches!(does, Do::No) {
+            kept.insert(source.to_string(), doc);
+        }
         Shown::View(view, loud, infos)
     }));
     shown.unwrap_or_else(|panic| {
@@ -1108,6 +1116,17 @@ fn tried() -> Vec<(Tried, usize, usize)> {
     out
 }
 
+/// What a document without the attribute shows, which several have.
+fn bare(source: &str) -> Shown {
+    static SHOWN: Mutex<BTreeMap<String, Shown>> = Mutex::new(BTreeMap::new());
+    if let Some(shown) = SHOWN.lock().unwrap().get(source) {
+        return shown.clone();
+    }
+    let shown = show(source, &Do::No, &mut Kept::new());
+    (SHOWN.lock().unwrap()).insert(source.to_string(), shown.clone());
+    shown
+}
+
 fn rows() -> Vec<Row> {
     let tried = tried();
     let rows = par_map(&tried, |((tag, attribute, kind, v, o), at, of)| {
@@ -1122,8 +1141,9 @@ fn rows() -> Vec<Row> {
                 source,
             });
         };
-        let written = show(&document(tag, attribute, Some(v), None), &Do::No);
-        let bare = show(&document(tag, attribute, None, None), &Do::No);
+        let mut kept = Kept::new();
+        let written = show(&document(tag, attribute, Some(v), None), &Do::No, &mut kept);
+        let bare = bare(&document(tag, attribute, None, None));
         for way in ways(*kind, v, o).into_iter().skip(*at).step_by(*of) {
             // What an input starts with is read once.
             let starts = attribute.starts_with("prefill") || attribute == "initialValue";
@@ -1136,7 +1156,11 @@ fn rows() -> Vec<Row> {
                 (Gives::Nothing, _) => &bare,
                 (Gives::Value, None) => &written,
                 (Gives::Value, Some(_)) => {
-                    in_repeat = show(&document(tag, attribute, Some(v), Some(&way)), &Do::No);
+                    in_repeat = show(
+                        &document(tag, attribute, Some(v), Some(&way)),
+                        &Do::No,
+                        &mut kept,
+                    );
                     &in_repeat
                 }
             };
@@ -1147,7 +1171,7 @@ fn rows() -> Vec<Row> {
                 row("written", Went::Broken, what.clone(), source);
                 break;
             };
-            let (went, what) = match show(&source, &way.does) {
+            let (went, what) = match show(&source, &way.does, &mut kept) {
                 Shown::Broken(what) => (Went::Broken, what),
                 Shown::View(got, l, i) => match difference(want, &got, "") {
                     None if way.gives == Gives::Nothing
