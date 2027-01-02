@@ -63,7 +63,7 @@ pub(crate) fn least_width(
     let text = crate::components::values::text::size_written(ctx, wiring, written)?;
     let text = wiring.hidden_wire(text);
     let default = ctx.intern(default);
-    let default = wiring.hidden(Source::constant(default.to_value()));
+    let default = wiring.hidden(Source::constant_text(default));
     Ok(Source::computed(
         OpSpec::Sym(crate::program::SymKind::SizeText { percent: false }),
         vec![text, default],

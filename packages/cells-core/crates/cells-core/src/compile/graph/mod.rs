@@ -2315,6 +2315,7 @@ impl<'c> Stamp<'c> {
                     Def::Given(tree.is_none().then_some(f64::NAN).into())
                 }
                 Leaf::Const(v) => Def::Const(Known::of(*v)),
+                Leaf::ConstText(id) => Def::Const(Known::of(id.to_value())),
                 Leaf::Scope(ScopeConst::IterIndex) => {
                     self.g.scope_leaves.insert(from, ScopeLeaf::IterIndex(t));
                     Def::Const(Known::of(self.position(t) as f64))

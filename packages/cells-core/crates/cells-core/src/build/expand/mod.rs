@@ -4499,6 +4499,7 @@ impl<'c> Builder<'c> {
                     None => BuiltSource::Given(f64::NAN),
                 },
                 Leaf::Const(v) => BuiltSource::Const(*v),
+                Leaf::ConstText(id) => BuiltSource::Const(id.to_value()),
                 Leaf::Scope(ScopeConst::IterIndex) => {
                     BuiltSource::Const(self.scopes[inst.scope].2 as f64)
                 }

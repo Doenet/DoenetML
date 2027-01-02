@@ -91,6 +91,8 @@ pub(crate) enum Leaf {
     GivenMath(Option<Box<Tree<RefId>>>),
     /// A constant: never state, whatever can reach it.
     Const(f64),
+    /// A constant text: never state, as [`Leaf::Const`].
+    ConstText(StrId),
     /// A value that depends on the scope the template is stamped in.
     Scope(ScopeConst),
 }
@@ -331,6 +333,10 @@ impl Source {
     /// A constant.
     pub(crate) fn constant(v: f64) -> Self {
         Source::Leaf(Leaf::Const(v))
+    }
+    /// The constant text `id`, for an operator to read.
+    pub(crate) fn constant_text(id: StrId) -> Self {
+        Source::Leaf(Leaf::ConstText(id))
     }
     /// A value the element cannot have, as `warned` explains: NaN.
     pub(crate) fn undefined(_: Warned) -> Self {

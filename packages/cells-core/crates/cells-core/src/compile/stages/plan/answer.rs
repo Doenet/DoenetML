@@ -5667,7 +5667,7 @@ impl<'a> Planning<'a> {
                         let none = w.hidden(Source::computed(OpSpec::Mul, vec![p, zero]));
                         let held = w.hidden(Source::computed(OpSpec::Add, vec![none, one]));
                         let pick = w.hidden(Source::computed(OpSpec::NanTo, vec![held, two]));
-                        let empty = w.hidden(Source::constant(empty.to_value()));
+                        let empty = w.hidden(Source::constant_text(empty));
                         w.hidden(Source::vector(
                             crate::program::VecOp::Choose { n: 2 },
                             vec![pick, text, empty],

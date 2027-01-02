@@ -191,7 +191,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(text) => {
             let id = ctx.intern(&text);
             let held = wiring.hidden_wire(value);
-            let fallback = wiring.hidden(Source::constant(id.to_value()));
+            let fallback = wiring.hidden(Source::constant_text(id));
             Wire::computed(OpSpec::Sym(SymKind::TextOnBlank), vec![held, fallback])
         }
         None => value,
@@ -798,7 +798,7 @@ fn live_joined(
     let cap = wiring.hidden(Source::constant(items.len() as f64));
     let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, count]));
     let one = wiring.hidden(Source::constant(1.0));
-    let blank = wiring.hidden(Source::constant(empty.to_value()));
+    let blank = wiring.hidden(Source::constant_text(empty));
     // Entry k shows while k is within the live length, the blank past it,
     // which the join leaves out.
     let n = items.len();
@@ -937,7 +937,7 @@ fn hiding_by(
             let hidden = wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
             let one = wiring.hidden(Source::constant(1.0));
             let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
-            let blank = wiring.hidden(Source::constant(empty.to_value()));
+            let blank = wiring.hidden(Source::constant_text(empty));
             Some(wiring.hidden(Source::vector(
                 VecOp::Choose { n: 2 },
                 vec![pick, text, blank],

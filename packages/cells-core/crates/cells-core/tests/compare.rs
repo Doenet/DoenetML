@@ -247,3 +247,64 @@ fn appending_a_choice_is_safe() {
     let new = r#"<choiceInput name="c"><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
     safe(old, new);
 }
+
+/// An iteration that reads the one before it is a loop in the template
+/// graph, which has an end in every document made from it.
+#[test]
+fn an_iteration_that_reads_the_one_before_it_is_compared() {
+    let old = r#"<repeatForSequence from="1" to="3" valueName="i" name="c"><number><conditionalContent><case condition="$i=1">1</case><else>$c[$i-1]</else></conditionalContent></number></repeatForSequence>
+<numberInput name="n"/><graph name="g"><point name="p" x="$c[3]" y="$n"/></graph>"#;
+    safe(old, old);
+    safe(old, &old.replace("<numberInput", "<p>text</p><numberInput"));
+    fails_with(old, &old.replace(">1</case>", ">2</case>"), "g.p", 2);
+}
+
+fn safe_renamed(old: &str, new: &str, renames: &[(&str, &str)]) {
+    let renames: Vec<(String, String)> = renames
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+    let r = compare_versions(&dast(old), &dast(new), &renames).unwrap();
+    assert!(r.safe(), "{old}\n->\n{new}\n{:#?}", r.failures);
+}
+
+/// The name of an option, a choice or what an answer reads is not what it
+/// is: recorded, its rename is safe.
+#[test]
+fn a_recorded_rename_of_what_no_input_is_named_by_is_safe() {
+    let old = r#"<select name="s"><option name="a"><numberInput name="n"/></option><option name="b"><numberInput name="n"/></option></select>"#;
+    let new = old.replace(r#"name="a""#, r#"name="first""#);
+    safe_renamed(old, &new, &[("s[a]", "s[first]")]);
+    assert!(!report(old, &new).safe());
+
+    let old =
+        r#"<choiceInput name="c"><choice name="a">x</choice><choice>y</choice></choiceInput>"#;
+    let new = old.replace(r#"name="a""#, r#"name="b""#);
+    safe_renamed(old, &new, &[("c.a", "c.b")]);
+
+    let old = r#"<mathInput name="mi"/><math name="m">$mi+1</math><answer name="b"><award><when>$m = 2</when></award></answer>"#;
+    let new = old
+        .replace(r#"name="m""#, r#"name="k""#)
+        .replace("$m ", "$k ");
+    safe_renamed(old, &new, &[("m", "k")]);
+}
+
+/// A text an operator reads is compared as the text it is, whatever else
+/// the document names.
+#[test]
+fn a_constant_text_is_compared_by_what_it_says() {
+    let old = r#"<p name="p"><text name="t" valueOnBlank="none"/></p><textInput name="ti" bindValueTo="$t"/>"#;
+    let new = old.replace(r#"name="p""#, r#"name="para""#);
+    safe_renamed(old, &new, &[("p", "para")]);
+    fails_with(old, &old.replace("none", "nothing"), "ti", 2);
+}
+
+/// A document is compared as it loads: a bare reference to an answer of
+/// choices is the text of the choice submitted, not its place.
+#[test]
+fn a_bare_reference_to_a_choice_answer_is_compared_as_its_text() {
+    let old = r#"<answer name="a"><choiceInput name="ci"><choice credit="1">red</choice><choice>blue</choice></choiceInput></answer>
+<textInput name="ti" bindValueTo="$t"/><text name="t">$a</text>"#;
+    safe(old, old);
+    safe(old, &old.replace("$a<", "$a.submittedResponse<"));
+}

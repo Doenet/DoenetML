@@ -995,7 +995,7 @@ impl<'a> Planning<'a> {
                 }
                 Side::Lit(text) => {
                     let id = self.ar.intern_literal(self.rd.dast, text.trim());
-                    vec![wiring.hidden(Source::constant(id.to_value()))]
+                    vec![wiring.hidden(Source::constant_text(id))]
                 }
             });
         }
@@ -1505,7 +1505,7 @@ impl<'a> Planning<'a> {
                 }
                 None => {
                     let id = cp.ar.intern_literal(cp.rd.dast, s);
-                    Ok(wiring.hidden(Source::constant(id.to_value())))
+                    Ok(wiring.hidden(Source::constant_text(id)))
                 }
             }
         };

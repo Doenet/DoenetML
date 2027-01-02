@@ -236,6 +236,7 @@ impl<'a, 'c> Signer<'a, 'c> {
                 *reached.entry(l).or_default() += 1;
             }
         }
+        self.hash_all(found.iter().flat_map(|f| &f.1).map(|s| s.1));
         let mut sig = Signature::default();
         for ((ci, seeds, n_interactive), leaves) in found.iter().zip(&closures) {
             let ci = *ci;
@@ -254,7 +255,7 @@ impl<'a, 'c> Signer<'a, 'c> {
                 self.hash(*cell).hash(&mut h);
             }
             let node = comp.elem.map_or(NodeId::NONE, |(t, e)| {
-                self.c.plans.templates[t.index()].row(e).node
+                (self.c.dast).original(self.c.plans.templates[t.index()].row(e).node)
             });
             let input = Input {
                 node,
@@ -460,33 +461,72 @@ impl<'a, 'c> Signer<'a, 'c> {
 
     /// A cell's hash: what it is, never where it is, and what holds it.
     fn hash(&mut self, cell: GraphNode) -> u64 {
-        let mut stack = vec![(cell, false)];
-        while let Some((c, ready)) = stack.pop() {
-            if self.hashes[c.index()].is_some() {
+        if self.hashes[cell.index()].is_none() {
+            self.hash_all(std::iter::once(cell));
+        }
+        self.hashes[cell.index()].unwrap()
+    }
+
+    /// Find the hash of each of `cells` and of what it reads.
+    fn hash_all(&mut self, cells: impl Iterator<Item = GraphNode>) {
+        let (members, ends) = super::cycles::components(self.g.nodes.len(), cells, |c| match self
+            .hashes[c.index()]
+        {
+            Some(_) => Vec::new(),
+            None => self.needs(c),
+        });
+        let mut from = 0;
+        for end in ends {
+            let cells = &members[from..end];
+            from = end;
+            if let &[c] = cells
+                && (self.hashes[c.index()].is_some() || !self.needs(c).contains(&c))
+            {
+                if self.hashes[c.index()].is_none() {
+                    let own = self.own_hash(c);
+                    self.hashes[c.index()] = Some(self.hash_with(c, own));
+                }
                 continue;
             }
-            let ci = c.index();
-            let producer = self.producer(c);
-            let inputs = producer.map_or_else(Vec::new, |(op, _)| self.op_inputs(op));
-            let flags = self.flags(c);
-            if !ready {
-                stack.push((c, true));
-                stack.extend(inputs.iter().chain(&flags).map(|&i| (i, false)));
-                continue;
+            self.hash_loop(cells);
+        }
+    }
+
+    /// Find the hashes of `cells`, which read each other: an iteration that
+    /// reads the one before it (`$c[$i-1]` in `c`). Each is what it is and
+    /// reads, a few reads deep, with what all of them are, so none says
+    /// which was reached first.
+    fn hash_loop(&mut self, cells: &[GraphNode]) {
+        let own: Vec<u64> = cells.iter().map(|&c| self.own_hash(c)).collect();
+        for &c in cells {
+            self.hashes[c.index()] = Some(0);
+        }
+        for _ in 0..cells.len().min(8) {
+            let next: Vec<u64> = (cells.iter().zip(&own))
+                .map(|(&c, &own)| self.hash_with(c, own))
+                .collect();
+            for (c, h) in cells.iter().zip(next) {
+                self.hashes[c.index()] = Some(h);
             }
-            let hash = |s: &Self, cells: &[GraphNode]| -> Vec<u64> {
-                cells
-                    .iter()
-                    .map(|&i| s.hashes[i.index()].unwrap())
-                    .collect()
-            };
-            let (ins, holds) = (hash(self, &inputs), hash(self, &flags));
-            let what = if self.is_essential(c) {
-                hash_of(("e", &self.named[&c], self.types[ci] as u8))
-            } else if self.is_const(c) {
-                let v = self.value(c);
-                hash_of(("f", self.value_hash(c, &v)))
-            } else if let Some((op, k)) = producer {
+        }
+        let all: BTreeSet<Option<u64>> = cells.iter().map(|c| self.hashes[c.index()]).gathered();
+        for &c in cells {
+            self.hashes[c.index()] = Some(hash_of((self.hashes[c.index()], &all, cells.len())));
+        }
+    }
+
+    /// The hash of cell `c` from `own`, its own ([`Self::own_hash`]), and the
+    /// hashes of what it reads and of what holds it.
+    fn hash_with(&self, c: GraphNode, own: u64) -> u64 {
+        let hash = |cells: &[GraphNode]| -> Vec<u64> {
+            cells
+                .iter()
+                .map(|&i| self.hashes[i.index()].unwrap())
+                .collect()
+        };
+        let what = match self.producer(c) {
+            Some((op, k)) if !self.is_essential(c) && !self.is_const(c) => {
+                let ins = hash(&self.op_inputs(op));
                 // A `ChoiceIndex`'s count of choices (its second input) is
                 // the input's domain, which condition 1 compares.
                 let ins = match &self.g.defs[op.index()] {
@@ -495,17 +535,56 @@ impl<'a, 'c> Signer<'a, 'c> {
                     }
                     _ => &ins[..],
                 };
-                hash_of(("d", self.op_hash(op, &inputs), k, ins))
-            } else {
-                hash_of("unwritten")
-            };
-            self.hashes[ci] = Some(if holds.is_empty() {
-                what
-            } else {
-                hash_of((what, "held", holds))
-            });
+                hash_of(("d", own, k, ins))
+            }
+            _ => own,
+        };
+        let holds = hash(&self.flags(c));
+        if holds.is_empty() {
+            what
+        } else {
+            hash_of((what, "held", holds))
         }
-        self.hashes[cell.index()].unwrap()
+    }
+
+    /// The hash of cell `c` but for what it reads: an operator's, an
+    /// essential cell's name or a constant's value.
+    fn own_hash(&mut self, c: GraphNode) -> u64 {
+        if self.is_essential(c) {
+            hash_of(("e", &self.named[&c], self.types[c.index()] as u8))
+        } else if self.is_const(c) {
+            let v = self.value(c);
+            if let Some(told) = self.recorded(c, &v) {
+                return hash_of(("f", told));
+            }
+            hash_of(("f", self.value_hash(c, &v)))
+        } else if let Some((op, _)) = self.producer(c) {
+            self.op_hash(op, &self.op_inputs(op))
+        } else {
+            hash_of("unwritten")
+        }
+    }
+
+    /// What a response tells a host its value is, without the name after
+    /// it (`math m`): a name is not what an answer records.
+    fn recorded(&self, c: GraphNode, v: &Value) -> Option<String> {
+        let node = self.g.nodes[self.d.def(c).index()];
+        let NodeKind::Port { elem, port } = node.kind else {
+            return None;
+        };
+        let ty = self.c.plans.templates[node.template.index()]
+            .row(elem)
+            .component_type;
+        let Value::Raw(v) = *v else { return None };
+        if !ty.plays(crate::components::Role::Response)
+            || ty.prop_index("recorded") != Some(port as usize)
+            || v.is_nan()
+        {
+            return None;
+        }
+        let told = self.string(StrId::from_value(v));
+        let parts = if told.starts_with("each ") { 2 } else { 1 };
+        Some(told.split(' ').take(parts).collect::<Vec<_>>().join(" "))
     }
 
     /// An operator as what it computes: its kind, and for a symbolic
@@ -586,7 +665,14 @@ impl<'a, 'c> Signer<'a, 'c> {
                     });
                 if let Some(def) = def {
                     return Domain::Options {
-                        keys: def.branch_keys.iter().map(|k| k.to_string()).collect(),
+                        // As the keys of what they hold begin (`s[a].p`), so a
+                        // recorded rename of an option reaches them.
+                        keys: (def.branch_keys.iter())
+                            .map(|k| {
+                                let select = self.c.plans.keys.key_text(key);
+                                (self.rename)(&format!("{select}[{k}]"))
+                            })
+                            .collect(),
                         weights: def.weights.iter().map(|&w| bits(w)).collect(),
                         num_to_select: self.picks.get(&def.at).copied().unwrap_or(0),
                         with_replacement: def.with_replacement,

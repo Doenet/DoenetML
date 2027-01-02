@@ -32,4 +32,4 @@ a name through a boxed choice is the missing value: cells 23 · essential 6 · c
 a prop of an answer or a paragraph in a case is read through the interface: cells 88 · essential 18 · constant 23 · instrs 45 · components 14
 a name in every case of an unnamed conditional in a case is read through both: cells 34 · essential 3 · constant 20 · instrs 11 · components 14
 an extend of a paragraph every case names follows the case; a copy holds it: cells 47 · essential 4 · constant 35 · instrs 8 · components 25
-an empty condition is false, with a warning at it: cells 29 · essential 0 · constant 29 · instrs 0 · components 8
+an empty condition is false, with a warning at it: cells 30 · essential 0 · constant 30 · instrs 0 · components 8

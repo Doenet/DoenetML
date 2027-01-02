@@ -1,5 +1,5 @@
 a press sets its target to its new value: cells 10 · essential 1 · constant 8 · instrs 1 · components 5
-a newValue of () blanks a math list's entry, and makes the list one blank: cells 308 · essential 1 · constant 46 · instrs 261 · components 10
+a newValue of () blanks a math list's entry, and makes the list one blank: cells 309 · essential 1 · constant 47 · instrs 261 · components 10
 a press sets a graph object's hidden through its hide: cells 48 · essential 14 · constant 26 · instrs 7 · components 12
 a press sets an input's hidden where only hidden is named: cells 26 · essential 7 · constant 14 · instrs 5 · components 8
 an extend of a list passes the write to the list: cells 22 · essential 1 · constant 15 · instrs 6 · components 8

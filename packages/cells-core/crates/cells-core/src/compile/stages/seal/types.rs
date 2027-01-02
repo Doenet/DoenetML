@@ -534,7 +534,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     PortType::Text
                 }
                 Leaf::Given(_, _) | Leaf::Const(_) => PortType::Num,
-                Leaf::GivenText(_) => PortType::Text,
+                Leaf::GivenText(_) | Leaf::ConstText(_) => PortType::Text,
                 Leaf::GivenMath(_) => PortType::Math,
                 Leaf::Scope(ScopeConst::IterIndex | ScopeConst::Draw) => PortType::Num,
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {

@@ -1862,7 +1862,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return Some(shown);
         }
         let empty = self.p.ar.intern_literal(d, "");
-        let empty = wiring.hidden(Source::constant(empty.to_value()));
+        let empty = wiring.hidden(Source::constant_text(empty));
         let shown = wiring.hidden(shown);
         let ty = self.p.rd.own_row(at, k).component_type;
         let mut choice = whole.clone();
@@ -2045,7 +2045,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let none = none.unwrap_or_else(|| {
             let empty = self.p.ar.intern_literal(self.p.rd.dast, "");
             // A constant: a change while it shows none lands nowhere.
-            wiring.hidden(Source::constant(empty.to_value()))
+            wiring.hidden(Source::constant_text(empty))
         });
         self.one_of_the_case(whole, (at, k), texts, none, wiring)
     }

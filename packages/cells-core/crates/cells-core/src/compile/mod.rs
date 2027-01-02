@@ -1653,8 +1653,11 @@ pub(crate) fn signature_renamed(
     rename: &dyn Fn(&str) -> String,
 ) -> Result<crate::compile::compare::signature::Signature> {
     dast.check_references()?;
+    // As a load reads it: the document that is saved and graded.
+    let mut dast = dast.clone();
+    write_as_compiled(&mut dast);
     let (_, signature) = plan_and_check(
-        dast,
+        &dast,
         &mut Vec::new(),
         true,
         HostSettings::default(),
