@@ -1446,6 +1446,9 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
         }),
         ("numSubmissions", num(r, "numSubmissions")),
         ("numAttemptsLeft", num(r, "numAttemptsLeft")),
+        // A reader can't press it where the answers are disabled: in a
+        // container written so, and in a read-only document.
+        ("disabled", (r.kept_prop(c, "disabled") == Some(1.0)).into()),
         (
             "submitLabel",
             r.doc

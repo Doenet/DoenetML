@@ -1961,6 +1961,12 @@ impl ComponentType {
         if self == ComponentType::Ref && self.hold_prop(DISABLED) == Some(pi) {
             return Some(SentIfGiven::Unless(0.0));
         }
+        // A container's check-work button, as the answers it submits are.
+        if self.prop_index("createSubmitAllButton").is_some()
+            && self.hold_prop(DISABLED) == Some(pi)
+        {
+            return Some(SentIfGiven::Unless(0.0));
+        }
         self.anchor_props()?;
         if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
             return Some(SentIfGiven::Unless(0.0));
