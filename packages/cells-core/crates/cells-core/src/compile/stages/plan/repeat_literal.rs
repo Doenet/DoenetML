@@ -691,7 +691,7 @@ impl Planning<'_> {
             })?),
         };
         let exclude = text("exclude")?
-            .map(|x| x.split_whitespace().map(str::to_string).collect())
+            .map(|x| crate::components::values::list::split_pieces(&x))
             .unwrap_or_default();
         let params = TypedParams {
             from,
@@ -712,11 +712,9 @@ impl Planning<'_> {
                     })
                     .transpose()
             };
-            let excluded: Vec<f64> = params
-                .exclude
-                .iter()
-                .filter_map(|x| x.trim().parse::<f64>().ok())
-                .collect();
+            let excluded = (params.exclude.iter())
+                .map(|x| crate::components::values::structural_sequence::excluded_number(x))
+                .collect::<Result<Vec<f64>>>()?;
             let given = (
                 number("from", &params.from)?,
                 number("to", &params.to)?,

@@ -7714,12 +7714,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "exclude=\"$a - $b\""'
             - 'after the load: no error at "exclude=\"3 abc\""'
-    cells:
-        ref: "#5957"
-        reason: "the entry is ignored with no diagnostic"
-        fails:
-            - 'after the load: no error at "exclude=\"$a - $b\""'
-            - 'after the load: no error at "exclude=\"3 abc\""'
 ```
 
 ```yaml case
@@ -7735,12 +7729,6 @@ expect:
         - { level: error, marks: 'exclude="3 abc"' }
 expectedFailures:
     js:
-        ref: "#5957"
-        reason: "the entry is ignored with no diagnostic"
-        fails:
-            - 'after the load: no error at "exclude=\"$a - $b\""'
-            - 'after the load: no error at "exclude=\"3 abc\""'
-    cells:
         ref: "#5957"
         reason: "the entry is ignored with no diagnostic"
         fails:
