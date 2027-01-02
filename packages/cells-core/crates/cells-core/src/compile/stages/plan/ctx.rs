@@ -146,7 +146,7 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
     }
 
     /// Where a reference gives the element's `expand`
-    /// ([`AttrKind::OnOrRef`]) or its `simplify`
+    /// ([`AttrKind::OnOrRef`](crate::components::AttrKind::OnOrRef)) or its `simplify`
     /// ([`simplifies_after`](crate::components::operators::over_math::simplifies_after)):
     /// the expression planned in `wiring` without them, simplified as the
     /// word named says and expanded while the boolean named is true
@@ -5224,7 +5224,8 @@ impl<'a> PlanCtx<'_, 'a> {
         (self.p.rd.through_picks_of_one(&mut self.p.ar, self.t, q)).unwrap_or(q)
     }
 
-    /// [`Reader::pick_of`], from the element planned.
+    /// [`SourceReader::pick_of`](crate::compile::read::SourceReader::pick_of), from
+    /// the element planned.
     fn pick_of(&mut self, p: RefId) -> Option<RefId> {
         self.p.rd.pick_of(&mut self.p.ar, self.t, p)
     }

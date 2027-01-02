@@ -2718,7 +2718,7 @@ impl Planning<'_> {
     }
 
     /// The defaults a reference to an input of type `input` has as its value
-    /// ([`Planned::value_defaults`](crate::compile::ir::planned::Planned)).
+    /// ([`Planned::value_defaults`](crate::compile::ir::Planned::value_defaults)).
     fn plan_value_defaults(&mut self, input: ComponentType) {
         use crate::components::types::StandsIn;
         let Some(StandsIn::IsItsValue { ty, .. }) = input.typing().and_then(|t| t.stands_in) else {
