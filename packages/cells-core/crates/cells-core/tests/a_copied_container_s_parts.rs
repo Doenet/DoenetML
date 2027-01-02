@@ -172,3 +172,25 @@ fn a_copy_of_each_of_these_is_made() {
         }
     }
 }
+
+/// A copy, in a case shown later, of what a copied container holds starts
+/// as it is written, whatever the reader did to either (COPIES-1.1); a
+/// reference in it stays live (COPIES-1.6); one with state starts there
+/// (COPIES-1.2).
+#[test]
+fn a_copy_made_later_of_a_copied_part_starts_as_written() {
+    let mut doc = load(
+        r#"<section name="s"><mathInput name="mi" prefill="1"/><math name="m">$mi+2</math></section>
+        <section name="c" copy="$s"/><booleanInput name="b"/>
+        <conditionalContent name="cc"><case condition="$b"><mathInput name="x" copy="$c.mi"/>
+        <mathInput name="y" copyWithState="$c.mi"/><p name="p">$x $y <math copy="$c.m"/></p></case></conditionalContent>"#,
+    )
+    .unwrap();
+    type_in(&mut doc, "c.mi", "7");
+    let cell = doc
+        .prop_cells(doc.resolve_path("b").unwrap(), "value")
+        .unwrap()[0];
+    let value = 1.0;
+    doc.request(&[cells_core::Request { cell, value }]);
+    assert_eq!(shown(&doc, "p"), "1 7 7 + 2");
+}
