@@ -4555,7 +4555,8 @@ answer-inside-math =
 # the list $target takes $expected; `entryDimension`, entry $entry of the
 # list $target, which comes from elsewhere, has $expected coordinates and the
 # new value's entry $entry has $found; `noSuchChoice`, $value
-# is the text of no choice; `refused`, the target has `$attribute="false"`;
+# is the text of no choice; `noSuchWord`, $value is none of the words $words
+# that the target takes; `refused`, the target has `$attribute="false"`;
 # `newValueBlank`, the newValue is a blank and the target a number;
 # `entryNumber`, entry $entry of the newValue is a blank or is no number and
 # the target $target a list of numbers;
@@ -4587,6 +4588,7 @@ action-can-never-act =
            *[other] { $found } coordinates
         }, and its target has { $expected }, which can't change.
         [noSuchChoice] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is the text of none of its target's choices. Write the text of one of them.
+        [noSuchWord] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is not { $words }, which are all its target takes. Write one of them.
         [maxNumber] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
             [one] { $found } entry
            *[other] { $found } entries

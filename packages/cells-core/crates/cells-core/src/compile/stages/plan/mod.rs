@@ -41,7 +41,7 @@ pub(crate) use ctx::{ColumnSetting, LayoutGiven, LayoutSetting};
 pub(crate) use ctx::{HeldFunction, LIVE_PIECES, MOST_PANELS, Reached, Written};
 pub(crate) use ctx::{InputsGiven, LineEquation, PlanCtx};
 pub(crate) use display::constant_math;
-pub(crate) use display::{is_setting_word, text_not_a_word};
+pub(crate) use display::{is_setting_word, text_not_a_word, words_listed};
 pub(crate) use items::ItemCtx;
 use lists::Splice;
 pub(crate) use lists::{ListEntry, LiveCount, Placed, Setting, ShownBy, WrittenText};

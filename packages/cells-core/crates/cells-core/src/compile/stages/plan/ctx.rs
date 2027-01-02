@@ -3898,6 +3898,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// The words the prop reference `p` reads takes (`$m.simplify`: `none`,
+    /// `full`, …); None for one that isn't a setting of words alone.
+    pub(crate) fn ref_prop_words(&self, p: RefId) -> Option<&'static [&'static str]> {
+        let prop = self.p.ar.refs[p.index()].prop?;
+        let PropSel::At(PropAt::Position(i)) = prop.sel else {
+            return None;
+        };
+        let words = prop.of.prop_defs().get(i)?.choices?;
+        words.iter().all(|w| !w.starts_with('#')).then_some(words)
+    }
+
     /// The type of the component reference `p` names as one entry of a list
     /// whose entries are components (`$ml[2]` of a list of maths: a math
     /// value), its index written, and the list's type (LISTS-2.6, #4695).

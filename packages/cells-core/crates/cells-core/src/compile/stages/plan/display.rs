@@ -3166,6 +3166,22 @@ impl Planning<'_> {
     }
 }
 
+/// The words a setting of `choices` takes, for a message: `` `a`, `b` or `c` ``.
+pub(crate) fn words_listed(choices: &'static [&'static str]) -> String {
+    let mut words: Vec<&str> = Vec::new();
+    for (_, v) in setting_words(choices) {
+        if !words.contains(&v) {
+            words.push(v);
+        }
+    }
+    let words: Vec<String> = words.iter().map(|w| format!("`{w}`")).collect();
+    match words.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        Some((last, _)) => last.clone(),
+        None => String::new(),
+    }
+}
+
 /// The message and arguments of `doenet-w0279` at attribute `attr` of
 /// words `choices`, read from text `text`, which can't change and is none
 /// of them (ATTRIBUTES-1.4).
@@ -3174,18 +3190,7 @@ pub(crate) fn text_not_a_word(
     text: &str,
     choices: &'static [&'static str],
 ) -> (String, Vec<(&'static str, String)>) {
-    let mut words: Vec<&str> = Vec::new();
-    for (_, v) in setting_words(choices) {
-        if !words.contains(&v) {
-            words.push(v);
-        }
-    }
-    let words: Vec<String> = words.iter().map(|w| format!("`{w}`")).collect();
-    let words = match words.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
-        Some((last, _)) => last.clone(),
-        None => String::new(),
-    };
+    let words = words_listed(choices);
     let value = text.trim().to_string();
     let is_empty = value.is_empty();
     let message = format!(

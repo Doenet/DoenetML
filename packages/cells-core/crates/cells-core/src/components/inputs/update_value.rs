@@ -836,6 +836,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             return Err(cannot_act(reason, &why, vec![]));
         }
     }
+    // A setting of words (`$m.simplify`) holds one of them, in any case: a
+    // newValue written as none of them can never act (ACTIONS-1.3).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some(words) = ctx.ref_prop_words(*p)
+        && let Some(v) = attrs.newValue.as_ref()
+        && let Some(text) = ctx.literal_text(&v.nodes)
+        && !is_setting_word(&text, words)
+        && !["true", "false"].contains(&text.trim().to_ascii_lowercase().as_str())
+    {
+        let (value, words) = (text.trim().to_string(), words_listed(words));
+        return Err(cannot_act(
+            "noSuchWord",
+            &format!("its newValue `{value}` is not {words}, which its target takes."),
+            vec![("value", value), ("words", words)],
+        ));
+    }
     // A blank written (`()`) is no value a `<number>`, an `<integer>` or an
     // entry of a list of numbers takes (ACTIONS-1.3, #5669); a coordinate
     // takes one.
