@@ -989,7 +989,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 |---|---|---|
 | reaches the core once its catalog has loaded | covered | `P/host-load.test.tsx:146` "go to the core beside the host's, and reload it when they arrive". End to end: `E/docViewerI18n.cy.js:112`. |
 | renders in English when nothing can load it | covered | `P/document-locale.widgets.test.tsx` (ported). |
-| loads the catalog a nested document declares | decision | A decided divergence, not a gap: a nested `<document>` whose `lang` differs from its parent's is refused with a compile-stage diagnostic, because the bridge sends one word table and the core's words would show in the wrong language (#4057, "Decided", orchestrator 2026-12-23 01:18; per-subtree words deferred past 0.8 unless the maintainer wants them). The port is the known failure `E/docViewerI18n.cy.js:388` "labels a nested document with its own language", whose marker still cites #2930 (CORE-REQUESTS row 54). |
+| loads the catalog a nested document declares | ported | `E/docViewerI18n.cy.js` "labels a nested document with its own language": a document in a document has its own language (#5574). |
 | keeps the reader's work when their language loads | covered | `E/docViewerI18n.cy.js:192` "retranslates in place when uiLocale changes" (typed answer survives), plus `P/host-load.test.tsx:137` (only content catalogs reach the core's reload key). |
 
 ## DoenetViewer.noRenderCoreWorker.cy.tsx (3)
@@ -1100,7 +1100,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
 | **total** | **153** | **130** | **0** | **16** | **1** | **6** |
 
-No case is left to port. The one `decision` is loadedLocale "loads the catalog a nested document declares", a decided divergence (#4057): its port is a known failure. It was counted as a blocked port, under #2930, until 2026-12-28.
+No case is left to port. loadedLocale's "loads the catalog a nested document declares" was a decided divergence (#4057) until a document in a document got its own language (#5574); its port passes.
 
 The `covered` column includes the "(partial)" cases; the tables above name what each one lacks.
 
