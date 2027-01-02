@@ -50,33 +50,36 @@ impl Dast {
             if self.wrapper(n).is_some_and(|w| w != Wrapper::Select) {
                 continue;
             }
-            let mut kids = Vec::new();
-            let mut found = false;
-            for &k in self.children(n) {
-                let from = kids.len();
-                let more = looks_for(self.str(n));
-                if self.parts_of(k, n, more, false, &mut named, &mut kids)
-                    && (self.str(n) == "slider" || self.stand_alone(&kids[from..]))
-                {
-                    found = true;
+            // Its children, once one of them is found: few elements hold one.
+            let mut kids: Option<Vec<Part>> = None;
+            let mut given = Vec::new();
+            let more = looks_for(self.str(n));
+            for (i, &k) in self.children(n).iter().enumerate() {
+                given.clear();
+                let in_place = self.parts_of(k, n, more, false, &mut named, &mut given)
+                    && (self.str(n) == "slider" || self.stand_alone(&given));
+                if !in_place {
+                    given.clear();
+                    if let Some(tag) = self.turned_out(k, n, &mut named) {
+                        given.push(Part::Around(k, tag));
+                    } else if let Some(of) = self.named_case(k, n, &mut named) {
+                        given.push(Part::Again(of));
+                    }
+                }
+                // (A slider's empty group is found, and gives nothing.)
+                if !in_place && given.is_empty() {
+                    if let Some(kids) = &mut kids {
+                        kids.push(Part::Same(k));
+                    }
                     continue;
                 }
-                kids.truncate(from);
-                kids.push(match self.turned_out(k, n, &mut named) {
-                    Some(tag) => {
-                        found = true;
-                        Part::Around(k, tag)
-                    }
-                    None => match self.named_case(k, n, &mut named) {
-                        Some(of) => {
-                            found = true;
-                            Part::Again(of)
-                        }
-                        None => Part::Same(k),
-                    },
-                });
+                kids.get_or_insert_with(|| {
+                    let before = self.children(n)[..i].iter();
+                    before.map(|&k| Part::Same(k)).collect()
+                })
+                .append(&mut given);
             }
-            if found {
+            if let Some(kids) = kids {
                 out.push((n, kids));
             }
         }
