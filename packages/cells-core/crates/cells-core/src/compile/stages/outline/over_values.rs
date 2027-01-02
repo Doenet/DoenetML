@@ -913,6 +913,7 @@ impl Outlining<'_> {
     fn settle_written_lists(&mut self) -> HashSet<(TemplateId, ElemId)> {
         let mut made = HashSet::default();
         for (t, x) in self.lists_written_whole() {
+            let (t, x) = self.source_to_settle(t, x);
             if made.contains(&(t, x)) {
                 continue;
             }
@@ -931,6 +932,26 @@ impl Outlining<'_> {
             made.insert((t, x));
         }
         made
+    }
+
+    /// The list to make one over a value for a write to list `x` of template
+    /// `t`: `x`, or for what a copied or extended container holds, and a copy
+    /// of a copy, the nearest list it comes from that can be, by which `x` is
+    /// settled after it (COPIES-1.1).
+    fn source_to_settle(&self, t: TemplateId, x: ElemId) -> (TemplateId, ElemId) {
+        let mut at = (t, x);
+        for _ in 0..16 {
+            if self.whole_pieces(at.0, at.1).is_some() {
+                return at;
+            }
+            let el = &self.outlined(at.0).elems[at.1.index()];
+            let from = (el.extend)
+                .filter(|_| el.cloned || el.copy.unlinked())
+                .and_then(|p| self.rd().made_from(&self.ar, at.0, p));
+            let Some(from) = from else { break };
+            at = from;
+        }
+        (t, x)
     }
 
     /// The lists a write to a whole list lands on
