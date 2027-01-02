@@ -99,6 +99,80 @@ impl Outlining<'_> {
             }
             self.settle_lists_of_copies();
         }
+        self.link_copied_extends();
+    }
+
+    /// Have what an extend inside a copied container holds
+    /// (`<section name="t" extend="$s"/>` in a copied group) be linked to
+    /// what the copy's `s` holds, or to `s`'s where that is not copied, as
+    /// the source's is: a change to either changes both (COPIES-1.4,
+    /// COPIES-1.6).
+    fn link_copied_extends(&mut self) {
+        let clones = &self.work.clones;
+        let mut links: Vec<_> = (clones.of.keys().chain(clones.rebuilt.keys()))
+            .filter(|&&(t, e)| self.outlined(t).elems[e.index()].copy.unlinked())
+            .filter_map(|&(t, e)| Some((t, e, self.linked_in_source(t, e, 0)?)))
+            .collect();
+        use crate::order::InOrder as _;
+        links.order_by_key(|&(t, e, _)| (t.index(), e.index()));
+        for (t, e, (to, copy)) in links {
+            let ep = self.reference_to_original(t, to, None);
+            let theirs = self.outlined(t).elems[to.index()].body.clone();
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = Some(ep);
+            el.copy = CopyKind::Extend;
+            let own = el.body.clone();
+            if !self.work.clones.rebuilt.contains_key(&(t, e)) {
+                self.work.clones.of.insert((t, e), ((t, to), copy));
+            }
+            let map = self.work.clones.maps.entry((t, copy)).or_default();
+            (map.from, map.to) = (t, t);
+            map.elems.insert(to, e);
+            record_read(&mut self.work.reads, t, e, ep);
+            // What it holds in iterations or cases, outlined again there.
+            match (own, theirs) {
+                (Body::Repeat { template }, Body::Repeat { .. }) => {
+                    self.link_rebuilt_iterations(t, e, ep, template, t, to);
+                }
+                (Body::Choice(own), Body::Choice(theirs)) => {
+                    if !self.settled.choices[own.index()].reactive {
+                        self.settled.choices[own.index()].follows = Some(ep);
+                    }
+                    self.link_rebuilt_branches(ep, own, theirs);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// What clone `e` is linked to, and the extend it belongs to: what an
+    /// extend's is a clone of, and in a copy the same of what it is a clone
+    /// of, as the copy has them.
+    fn linked_in_source(&self, t: TemplateId, e: ElemId, depth: u32) -> Option<(ElemId, ElemId)> {
+        let clones = &self.work.clones;
+        let (ft, from, root) = match clones.of.get(&(t, e)) {
+            Some(&((ft, from), root)) => (ft, from, root),
+            // A repeat or a choice made again.
+            None => {
+                let &root = clones.rebuilt.get(&(t, e))?;
+                let map = clones.maps.get(&(t, root))?;
+                #[allow(clippy::iter_over_hash_type, reason = "one element maps to the clone")]
+                let &from = (map.elems.iter()).find_map(|(x, &y)| (y == e).then_some(x))?;
+                (map.from, from, root)
+            }
+        };
+        if !self.outlined(t).elems[e.index()].copy.unlinked() {
+            return (ft == t).then_some((from, root));
+        }
+        if depth > 64 {
+            return None;
+        }
+        let (to, copy) = self.linked_in_source(ft, from, depth + 1)?;
+        let elems = &clones.maps.get(&(t, root))?.elems;
+        // What copies the extend itself has its own of what that holds.
+        let &copy = elems.get(&copy).filter(|&&c| c != root)?;
+        let to = elems.get(&to).copied().or((ft == t).then_some(to))?;
+        Some((to, copy))
     }
 
     /// Have each `<collect>` of no `componentType` of its own, made from

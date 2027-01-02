@@ -2,6 +2,7 @@
 //! it has an element of its own: what the view reads from the element, it
 //! reads from the one it was made from (COPIES-1.1).
 
+use cells_core::Document;
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use serde_json::Value;
@@ -94,4 +95,80 @@ fn a_math_input_keeps_the_strings_its_prefill_is_shown_with() {
         &["/latex"],
     );
     assert_eq!(latex, [["\\$ 100"]]);
+}
+
+/// Types `latex` in the math input `name`.
+fn type_in(doc: &mut Document, name: &str, latex: &str) {
+    let c = doc
+        .resolve_path(name)
+        .unwrap_or_else(|| panic!("no {name}"));
+    let value = doc.parse_math_for(c, latex).ok().unwrap();
+    let cell = doc.prop_cells(c, "expr").unwrap()[0];
+    doc.request(&[cells_core::Request { cell, value }]);
+}
+
+fn shown(doc: &Document, name: &str) -> String {
+    doc.rendered_text(
+        doc.resolve_path(name)
+            .unwrap_or_else(|| panic!("no {name}")),
+    )
+}
+
+/// In a copied container, what extends a section is that section again, as
+/// in the source: what a reader changes in either is changed in both
+/// (COPIES-1.4), also where the section is not copied (COPIES-1.6), in a
+/// repeat or a select in it, and in a copy of the copy.
+#[test]
+fn an_extend_in_a_copied_container_follows_its_source() {
+    let input = r#"<mathInput name="mi" prefill="1"/>"#;
+    let repeat = format!(r#"<repeat name="r" for="1">{input}</repeat>"#);
+    let select = format!(r#"<select name="k"><option>{input}</option></select>"#);
+    for (held, path) in [
+        (input.to_string(), "mi"),
+        (repeat, "r[1].mi"),
+        (select, "k.mi"),
+    ] {
+        for copy in ["copy", "copyWithState"] {
+            let mut doc = load(&format!(
+                r#"<group name="g"><section name="s">{held}</section><section name="t" extend="$s"/>
+                <p name="p">$s.{path} $t.{path}</p></group>
+                <group name="h" {copy}="$g"/><group name="i" {copy}="$h"/>"#
+            ))
+            .unwrap();
+            type_in(&mut doc, &format!("h.t.{path}"), "x");
+            type_in(&mut doc, &format!("i.s.{path}"), "y");
+            let all = ["g.p", "h.p", "i.p"].map(|p| shown(&doc, p));
+            assert_eq!(all, ["1 1", "x x", "y y"], "{copy} {path}");
+        }
+    }
+    let mut doc = load(&format!(
+        r#"<section name="s">{input}</section><group name="g"><section name="t" extend="$s"/></group>
+        <group name="h" copy="$g"/><section name="c" copy="$g.t"/><p name="p">$s.mi $h.t.mi $c.mi</p>"#
+    ))
+    .unwrap();
+    type_in(&mut doc, "h.t.mi", "x");
+    assert_eq!(shown(&doc, "p"), "x x 1");
+}
+
+/// Each of these crashed the core: a name a case declares, read in an
+/// iteration; an iteration in error read by index; a style number each
+/// iteration gives; and a cobweb's label beside a function.
+#[test]
+fn a_copy_of_each_of_these_is_made() {
+    let case = r#"<repeat name="r" for="1 2" valueName="v"><conditionalContent><case condition="true">
+        <number name="n">$v+3</number></case></conditionalContent></repeat><p name="p">$r[2].n</p>"#;
+    let bad = r#"<sequence name="s" length="$m"/><repeat name="r" for="1">$s</repeat><p name="p">a$r[1][2]</p>"#;
+    let styled = r#"<graph><repeat name="r" for="1 2" valueName="v"><line name="l" styleNumber="$v"/></repeat></graph>
+        <p name="p">$r[2].l.styleNumber</p>"#;
+    let cobweb = r#"<graph><function name="f">x/2</function><cobwebPolyline name="c" function="$f"><label>w</label>
+        </cobwebPolyline></graph><p name="p">$c.label</p>"#;
+    for (held, shows) in [(case, "5"), (bad, "a＿"), (styled, "2"), (cobweb, "w")] {
+        for copy in ["copy", "extend"] {
+            let doc = load(&format!(
+                r#"<mathInput name="m" prefill="2"/><group name="g">{held}</group><group name="h" {copy}="$g"/>"#
+            ))
+            .unwrap();
+            assert_eq!(shown(&doc, "h.p"), shows, "{copy} {held}");
+        }
+    }
 }

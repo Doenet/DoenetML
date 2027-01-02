@@ -2487,6 +2487,7 @@ impl Outlining<'_> {
             row.cloned = true;
             row.copy = CopyKind::Extend;
             self.work.clones.linked.insert((ys, y), (xs, x));
+            self.work.clones.seeded.remove(&(ys, y));
             crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
         }
     }
