@@ -26,6 +26,7 @@ use num_complex::Complex64;
 
 use super::brent::{EPS, fminbr, fzero};
 use super::engine::{has_blank, number};
+use super::formula::OfOne;
 use super::subset::Subset;
 use super::{Engine, Handle};
 use crate::program::{DOMAIN_CELLS, PIECE_CELLS, in_domain};
@@ -87,78 +88,6 @@ impl Minima {
     }
 }
 
-/// The value of `e` at `var = x`, as the current core's compiled function
-/// gives it: in real arithmetic, so a pole of a quotient is infinite (`1/x`
-/// at 0, where the engine's complex quotient gives NaN) and a value that is
-/// no real number NaN. What real arithmetic does not reach (a negative base
-/// under a root, a function it does not know) the engine's complex
-/// evaluation decides, its real part when its imaginary part is negligible.
-pub(crate) fn real_at(e: &Expr, env: &mut HashMap<String, Complex64>, var: &str, x: f64) -> f64 {
-    if x.is_nan() {
-        return f64::NAN;
-    }
-    if let Some(v) = env.get_mut(var) {
-        *v = Complex64::new(x, 0.0);
-    } else {
-        env.insert(var.to_string(), Complex64::new(x, 0.0));
-    }
-    real(e, env, var, x)
-}
-
-/// [`real_at`] once `var` is bound in `env`.
-fn real(e: &Expr, env: &HashMap<String, Complex64>, var: &str, x: f64) -> f64 {
-    use me::MathConst;
-    let r = |e: &Expr| real(e, env, var, x);
-    match e {
-        Expr::Num(n) => n.to_f64(),
-        Expr::Const(MathConst::Pi) => std::f64::consts::PI,
-        Expr::Const(MathConst::E) => std::f64::consts::E,
-        Expr::Sym(s) if s.name() == var => x,
-        Expr::Sym(s) if s.name() == "pi" => std::f64::consts::PI,
-        Expr::Sym(s) if s.name() == "e" => std::f64::consts::E,
-        Expr::Add(xs) => xs.iter().map(r).sum(),
-        Expr::Mul(xs) => xs.iter().map(r).product(),
-        Expr::Div(a, b) => r(a) / r(b),
-        Expr::Neg(a) => -r(a),
-        Expr::Pow(b, p) => {
-            let (b, p) = (r(b), r(p));
-            if p.fract() == 0.0 && p.abs() <= i32::MAX as f64 {
-                b.powi(p as i32)
-            } else if b >= 0.0 || b.is_nan() || p.is_nan() {
-                fmath::powf(b, p)
-            } else {
-                complex(e, env)
-            }
-        }
-        Expr::Apply(head, args) if args.len() == 1 => {
-            let Expr::Sym(name) = &**head else {
-                return complex(e, env);
-            };
-            let a = r(&args[0]);
-            match name.name().as_str() {
-                "sin" => fmath::sin(a),
-                "cos" => fmath::cos(a),
-                "tan" => fmath::tan(a),
-                "exp" => fmath::exp(a),
-                "abs" => a.abs(),
-                "log" | "ln" if a >= 0.0 => fmath::ln(a),
-                "sqrt" if a >= 0.0 => a.sqrt(),
-                _ => complex(e, env),
-            }
-        }
-        _ => complex(e, env),
-    }
-}
-
-/// `e` by the engine's complex evaluation: its real part when the
-/// imaginary part is negligible, else NaN.
-fn complex(e: &Expr, env: &HashMap<String, Complex64>) -> f64 {
-    match me::eval_numeric::complex::eval_complex(e, env) {
-        Some(v) if !v.re.is_nan() && v.im.abs() <= 1e-10 * v.re.abs().max(1.0) => v.re,
-        _ => f64::NAN,
-    }
-}
-
 /// One expression in its variable, read as the search reads a function
 /// (`derivativeInfoFor`): its value and its derivative's anywhere, its
 /// derivative sampled on a grid, and its derivative's every root when the
@@ -169,9 +98,10 @@ struct Formula<'a> {
     applied: Option<&'a RefCell<&'a mut Engine>>,
     var: String,
     f: Expr,
-    /// The derivative, as written (for sampling) and canonical; none for
-    /// a formula with a blank in it.
-    d: Option<(Expr, Expr)>,
+    /// `f`, compiled.
+    at: OfOne,
+    /// The derivative; none for a formula with a blank in it.
+    d: Option<OfOne>,
     /// The derivative's every real root, in order, when it is a rational
     /// function the engine factors; none when undecided.
     exact: Option<Vec<f64>>,
@@ -211,16 +141,13 @@ impl<'a> Formula<'a> {
         } else {
             let of = &formula.as_ref().map_or_else(|| e.clone(), exact_decimals);
             let d = me::derivative(of, var);
-            let canon = me::canonicalize(&d);
-            (Some((d, canon)), exact_critical_points(of, var))
+            (Some(OfOne::new(&d, var)), exact_critical_points(of, var))
         };
         Formula {
             applied,
             var: var.to_string(),
-            f: match applied {
-                Some(_) => e.clone(),
-                None => me::canonicalize(e),
-            },
+            at: OfOne::new(e, var),
+            f: e.clone(),
             d,
             exact,
             numeric,
@@ -233,7 +160,7 @@ impl<'a> Formula<'a> {
     fn f(&mut self, x: f64) -> f64 {
         let mut y = match self.applied {
             Some(engine) => engine.borrow_mut().value_at(&self.f, &self.var, x),
-            None => real_at(&self.f, &mut self.env, &self.var, x),
+            None => self.at.at(x),
         };
         if let Some((lo, hi)) = self.clamp
             && !y.is_nan()
@@ -257,18 +184,18 @@ impl<'a> Formula<'a> {
     }
 
     fn df(&mut self, x: f64) -> f64 {
-        match &self.d {
-            Some((_, d)) => self.sign * real_at(d, &mut self.env, &self.var, x),
+        match &mut self.d {
+            Some(d) => self.sign * d.at(x),
             None => f64::NAN,
         }
     }
 
     /// The derivative at every `xs`, a non-finite value NaN, as the
     /// current core samples it (`sampleGrid`).
-    fn df_grid(&self, xs: &[f64]) -> Option<Vec<f64>> {
-        let (d, _) = self.d.as_ref()?;
-        let ys = me::evaluate_many(d, &self.var, xs);
-        (ys.len() == xs.len()).then(|| ys.into_iter().map(|y| self.sign * y).collect())
+    fn df_grid(&mut self, xs: &[f64]) -> Option<Vec<f64>> {
+        let ys = self.d.as_mut()?.at_each(xs);
+        let finite = |y: f64| if y.is_finite() { y } else { f64::NAN };
+        Some(ys.into_iter().map(|y| self.sign * finite(y)).collect())
     }
 }
 
@@ -281,7 +208,7 @@ impl<'a> Formula<'a> {
 /// `hi`, both numbers.
 fn clamp_of(e: &Expr) -> Option<(Expr, f64, f64)> {
     let constant = |e: &Expr| {
-        let v = real(e, &HashMap::new(), "", f64::NAN);
+        let v = super::formula::value(e, None);
         (!v.is_nan()).then_some(v)
     };
     let abs_minus = |e: &Expr| -> Option<(Expr, f64)> {

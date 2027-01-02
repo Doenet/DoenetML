@@ -33,6 +33,40 @@ pub(crate) fn value(e: &Expr, var: Option<(&str, f64)>) -> f64 {
     }
 }
 
+/// A formula of one variable, for a search that asks for its value at many
+/// places, one after the other.
+pub(crate) struct OfOne {
+    /// None where it is no formula, and so has no value anywhere.
+    formula: Option<Formula>,
+    scratch: Scratch,
+}
+
+impl OfOne {
+    pub(crate) fn new(e: &Expr, var: &str) -> OfOne {
+        OfOne {
+            formula: compile(e, &[var]).ok(),
+            scratch: Scratch::default(),
+        }
+    }
+
+    /// Its value at `x`, `NaN` where it has none.
+    pub(crate) fn at(&mut self, x: f64) -> f64 {
+        match &self.formula {
+            Some(f) if !x.is_nan() => f.eval(&[x], &mut self.scratch).val,
+            _ => f64::NAN,
+        }
+    }
+
+    /// Its value at each of `xs`.
+    pub(crate) fn at_each(&mut self, xs: &[f64]) -> Vec<f64> {
+        let mut out = vec![f64::NAN; xs.len()];
+        if let Some(f) = &self.formula {
+            f.eval_many(&[f64::NAN], 0, xs, &mut out, &mut self.scratch);
+        }
+        out
+    }
+}
+
 /// A curve: a formula of one variable and of cells that hold numbers,
 /// compiled when the document is built and evaluated at many points.
 #[derive(Debug, Clone)]

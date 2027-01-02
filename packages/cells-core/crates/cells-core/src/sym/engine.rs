@@ -4099,7 +4099,7 @@ impl Engine {
         let Some(e) = e.filter(|e| !super::applied::has(e) && !has_blank(e)) else {
             return f64::NAN;
         };
-        super::extrema::real_at(&e, &mut HashMap::new(), var, x)
+        super::formula::value(&e, Some((var, x)))
     }
 
     /// The value `v` of a function as math: the blank where it has none
