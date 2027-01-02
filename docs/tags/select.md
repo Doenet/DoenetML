@@ -862,13 +862,6 @@ doenetML: |
     <variantControl uniqueVariants="false"/>
     <section name="s"><p name="p"><select><option selectWeight="$s.ownNumber">a</option></select></p></section>
 expect: { showsOf: [{ name: p, shows: a }] }
-expectedFailures:
-    cells:
-        ref: "#5990"
-        reason: "an error for a circular dependency"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0005 at "$s.ownNumber"'
 ```
 
 ```yaml case

@@ -5716,7 +5716,21 @@ impl<'a> SourceReader<'a> {
         let d = self.dast;
         let &first = d.macro_path(m).first()?;
         let (hops, e) = self.lookup_in_doc(t, scope, first, 0, m).ok().flatten()?;
-        let node = self.elem(self.template_up(t, hops), e).node;
+        let holder = self.elem(self.template_up(t, hops), e);
+        let node = holder.node;
+        // A prop of the section it is in (`$s.ownNumber`) is made from the
+        // element only where the section's value is, which the values' own
+        // loops tell (NAMES-1.7, #5990).
+        if let &[_, prop] = d.macro_path(m)
+            && !d.macro_has_index(m)
+            && holder.component_type.says_a_section_number()
+            && holder
+                .component_type
+                .named_prop(d.strings.get(prop))
+                .is_some()
+        {
+            return None;
+        }
         (node != NodeId::NONE && written_within(d, node, m)).then(|| Error::CycleAt {
             label: format!("${}", d.macro_written(m)),
             marks: vec![m],
