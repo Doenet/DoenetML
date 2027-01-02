@@ -24,6 +24,7 @@ import {
 import { useCoreAction } from "./_core-action";
 import { sizeToCss, type Size } from "./_size";
 import { asText } from "./_view-values";
+import { useHeldFocus } from "./_held-focus";
 
 type TextInputData = {
     props: {
@@ -123,6 +124,12 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     // is typed in, the text it shows counts as committed, so a change the
     // core makes on its own is not committed again.
     const edited = React.useRef(false);
+    const {
+        held,
+        nativelyDisabled,
+        onFocus: holdFocus,
+        onBlur: releaseFocus,
+    } = useHeldFocus(disabled);
     const committed = React.useRef(text);
     const latestText = React.useRef(text);
     React.useLayoutEffect(() => {
@@ -142,16 +149,19 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const latest = React.useRef<FieldHandlers>(null!);
     latest.current = {
         onChange: (e) => {
+            if (disabled) return;
             typedSinceDraw.current = true;
             edited.current = true;
             latestText.current = e.target.value;
             type(e.target.value);
         },
         onFocus: () => {
+            holdFocus();
             slotEditing.setEditing(true);
             send("focusChanged", { focused: true });
         },
         onBlur: () => {
+            releaseFocus();
             slotEditing.setEditing(false);
             if (edited.current && latestText.current !== committed.current) {
                 updateValue();
@@ -165,7 +175,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         // before its line break is typed, so the value committed is the
         // text up to it.
         onKeyDown: (e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && !disabled) {
                 updateValue();
                 // Enter submits the answer it sits in; the worker submits
                 // nothing where what it holds was submitted already.
@@ -220,7 +230,9 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
                 expanded={expanded}
                 id={suffixedId(htmlId, "_input")}
                 value={text}
-                disabled={disabled}
+                disabled={nativelyDisabled}
+                readOnly={held}
+                aria-disabled={held ? true : undefined}
                 className={className}
                 // Its short description with the credit it shows appended,
                 // where it colors correctness, as `DoenetViewer`'s

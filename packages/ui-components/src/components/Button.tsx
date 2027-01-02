@@ -14,7 +14,11 @@ export function Button(
         vertical?: boolean;
         valueHasLatex?: boolean;
         disabled?: boolean;
+        /** Disabled, it can still have the focus: `aria-disabled` in place of
+         * the native `disabled`. A press does nothing either way. */
+        accessibleWhenDisabled?: boolean;
         onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+        onFocus?: (e: React.FocusEvent<HTMLButtonElement>) => void;
         onBlur?: (e: React.FocusEvent<HTMLButtonElement>) => void;
         className?: string;
         ariaLabel?: string;
@@ -45,7 +49,9 @@ export function Button(
         <AriakitButton
             id={props.id}
             disabled={props.disabled}
+            accessibleWhenDisabled={props.accessibleWhenDisabled}
             onClick={props.onClick}
+            onFocus={props.onFocus}
             onBlur={props.onBlur}
             className={classNames(
                 "doenet-button",

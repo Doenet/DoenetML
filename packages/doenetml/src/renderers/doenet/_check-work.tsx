@@ -18,6 +18,7 @@ import { useContentT, type Translator } from "../../i18n";
 import { DrawnDisabledContext } from "../../viewer/waiting-for-saved-work";
 import "@doenet/doenetml-editor/styles/renderers/utils/checkWork.css";
 import { useCoreAction } from "./_core-action";
+import { useHeldFocus } from "./_held-focus";
 
 /** What the cells bridge sends of a container's section-wide check work
  * (ADR 0097), when it has any. */
@@ -209,6 +210,8 @@ export function CheckWorkButton({
     const drawnDisabled = React.useContext(DrawnDisabledContext);
     const buttonDisabled =
         Boolean(disabled) || drawnDisabled || noAttemptsLeft(numAttemptsLeft);
+    const { held, nativelyDisabled, onFocus, onBlur } =
+        useHeldFocus(buttonDisabled);
 
     let kind: string;
     let icon: React.ReactNode;
@@ -303,11 +306,13 @@ export function CheckWorkButton({
             <button
                 className={`check-work check-work-${kind}`}
                 id={id}
-                tabIndex={buttonDisabled ? -1 : 0}
-                disabled={buttonDisabled}
-                aria-disabled={pending ? true : undefined}
+                tabIndex={nativelyDisabled ? -1 : 0}
+                disabled={nativelyDisabled}
+                aria-disabled={pending || held ? true : undefined}
+                onFocus={onFocus}
+                onBlur={onBlur}
                 onClick={
-                    coreChecksChanged || state === "unvalidated"
+                    !held && (coreChecksChanged || state === "unvalidated")
                         ? onSubmit
                         : undefined
                 }

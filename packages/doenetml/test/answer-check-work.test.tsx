@@ -724,3 +724,28 @@ describe("the check-work button without a core", () => {
         expect(sent()).toBe(0);
     });
 });
+
+describe("an input in an answer that locks as Enter submits it (#2577)", () => {
+    test.each([
+        ["mathInput", "textarea", `<answer maxNumAttempts="1">4</answer>`],
+        [
+            "textInput",
+            "input",
+            `<answer type="text" maxNumAttempts="1">4</answer>`,
+        ],
+    ])("a %s keeps the focus, and takes no edit", async (_, tag, source) => {
+        const { enter } = await open(source);
+        const field = container.querySelector<
+            HTMLInputElement | HTMLTextAreaElement
+        >(tag)!;
+        act(() => field.focus());
+        enter();
+        expect(document.activeElement).toBe(field);
+        expect(field.disabled).toBe(false);
+        expect(field.readOnly).toBe(true);
+        expect(field.getAttribute("aria-disabled")).toBe("true");
+        act(() => field.blur());
+        expect(field.disabled).toBe(true);
+        expect(field.hasAttribute("aria-disabled")).toBe(false);
+    });
+});

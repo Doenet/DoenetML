@@ -44,6 +44,7 @@ import {
 import { useCoreAction } from "./_core-action";
 import { asText } from "./_view-values";
 import { OnBoardContext } from "./on-board";
+import { movesOnly, useHeldFocus } from "./_held-focus";
 
 /** The field's wrapper: the preview's anchor when it has one, else the
  * plain div `DoenetViewer` draws. */
@@ -175,13 +176,25 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // MathQuill's textarea, made once: its disabled state follows the
     // core's, as `DoenetViewer`'s.
     const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+    // Locked while it has the focus, it keeps it until the focus moves on
+    // (#2577): its textarea then takes no key that would edit.
+    const {
+        held,
+        nativelyDisabled,
+        onFocus: holdFocus,
+        onBlur: releaseFocus,
+    } = useHeldFocus(disabled);
     const disabledRef = React.useRef(disabled);
     disabledRef.current = disabled;
-    React.useEffect(() => {
-        if (textareaRef.current) {
-            textareaRef.current.disabled = disabled;
-        }
-    }, [disabled]);
+    // Before the page is drawn, which is when a browser takes the focus.
+    React.useLayoutEffect(() => {
+        const textarea = textareaRef.current;
+        if (!textarea) return;
+        textarea.disabled = nativelyDisabled;
+        textarea.readOnly = held;
+        if (held) textarea.setAttribute("aria-disabled", "true");
+        else textarea.removeAttribute("aria-disabled");
+    }, [nativelyDisabled, held]);
     // Read when Enter is pressed: MathQuill keeps the handlers it was
     // made with.
     const submit = React.useContext(AnswerSubmitContext);
@@ -334,7 +347,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         () =>
             keyboard.subscribe((keys) => {
                 const field = mathField.current;
-                if (field) {
+                if (field && !disabledRef.current) {
                     applyKeys(
                         keyboard,
                         field,
@@ -546,6 +559,21 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                                 dismissPreviewRef.current();
                             }
                         });
+                        // Held, it edits nothing. These run before
+                        // MathQuill's own, which come after on the same
+                        // element.
+                        for (const type of ["keydown", "cut", "paste"]) {
+                            textarea.addEventListener(type, (e) => {
+                                if (
+                                    !disabledRef.current ||
+                                    (e instanceof KeyboardEvent && movesOnly(e))
+                                ) {
+                                    return;
+                                }
+                                e.preventDefault();
+                                e.stopImmediatePropagation();
+                            });
+                        }
                         if (aria["aria-label"] && !shortDescriptionId) {
                             textarea.setAttribute(
                                 "aria-label",
@@ -589,12 +617,14 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                 }}
                 onFocus={(e: React.FocusEvent<HTMLElement>) => {
                     setFocused(true);
+                    holdFocus();
                     slotEditing.setEditing(true);
                     send("focusChanged", { focused: true });
                     focusHandlers.onFocus(e);
                 }}
                 onBlur={(e: React.FocusEvent<HTMLElement>) => {
                     setFocused(false);
+                    releaseFocus();
                     // Tabbing into the preview keeps it open.
                     const next = e.relatedTarget;
                     if (

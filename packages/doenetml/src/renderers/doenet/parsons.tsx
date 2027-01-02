@@ -14,7 +14,7 @@ import {
     removeRow,
     trimEmptyRows,
 } from "./_parsons-arrangement";
-import { Button as UiButton } from "@doenet/ui-components";
+import { HeldButton } from "./_held-focus";
 import "./parsons.css";
 import { useT } from "../../i18n";
 import { useElementId } from "../utils";
@@ -636,7 +636,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
             </div>
             <div className="parsons-controls">
                 <span className="parsons-reset">
-                    <UiButton
+                    <HeldButton
                         id={`${id}_reset`}
                         onClick={reset}
                         disabled={disabled || order.length === 0}
