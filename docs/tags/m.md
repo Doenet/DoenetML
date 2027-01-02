@@ -208,6 +208,18 @@ or `false`; a `<point>` its coordinates as a tuple; a `<function>` its formula; 
 characters, raw, as if written there (#3250, VALUES-2.7).
 
 ```yaml case
+name: a conditionalContent, a repeat or a select puts its text and its values in the LaTeX
+principle: CHOICES-1.8
+doenetML: |
+    <booleanInput name="b"/>
+    <setup><conditionalContent name="c" condition="$b">x = <math>y^2</math></conditionalContent><repeat name="r" for="1 2" valueName="v">a<number>$v</number></repeat><select name="s"><option>z = <math>3</math></option></select></setup>
+    <p name="p"><m>$c</m> | <m>$r</m> | <m>$s</m> | <m>1 <conditionalContent condition="$b">+ <math>w</math></conditionalContent></m></p>
+expect: { showsOf: [{ name: p, shows: "| a1, a2 | z = 3 | 1" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "x = y^{2} | a1, a2 | z = 3 | 1 + w" }] } }
+```
+
+```yaml case
 name: a reference puts its value in, and follows it
 doenetML: <number name="n">3</number><mathInput name="mi" prefill="y"/><m name="a">x = $n + $mi^2</m>
 expect: { shows: "3 [y] x = 3 + y ^2" }

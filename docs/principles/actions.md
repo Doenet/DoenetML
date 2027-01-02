@@ -99,6 +99,45 @@ core: no focus fires a `triggerWhenObjectsFocused`).
 **Cases.**
 
 ```yaml case
+name: what is chained to an action follows it when a click on an object fires it
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph><p name="p"><number name="n">1</number> <number name="m">1</number></p>
+    <updateValue name="a" target="$n" newValue="$n+1" triggerWhenObjectsClicked="$P"/><updateValue target="$m" newValue="10$n" triggerWith="$a"/>
+expect: { showsOf: [{ name: p, shows: "1 1" }] }
+steps:
+    - { do: click, name: P, expect: { showsOf: [{ name: p, shows: "2 20" }] } }
+```
+
+```yaml case
+name: a coordinate named as an object to focus is an error at it, and a focus on its point sets nothing off
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <graph><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>
+    <number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsFocused="$Q $P.x"/>
+expect: { references: [{ ref: $n, value: 0 }], diagnostics: &e [{ level: error, marks: $P.x }] }
+steps:
+    - { do: focus, name: P, expect: { references: [{ ref: $n, value: 0 }], diagnostics: *e } }
+    - { do: focus, name: Q, expect: { references: [{ ref: $n, value: 1 }], diagnostics: *e } }
+expectedFailures:
+    cells:
+        ref: "#5995"
+        reason: "no error, and a focus on the point fires the action"
+        fails:
+            - 'after the load: no error at "$P.x"'
+            - 'after step 1 (focus): $n is [1], expected 0'
+            - 'after step 1 (focus): no error at "$P.x"'
+            - 'after step 2 (focus): $n is [2], expected 1'
+            - 'after step 2 (focus): no error at "$P.x"'
+    js:
+        ref: "#5995"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "$P.x"'
+            - 'after step 1 (focus): no error at "$P.x"'
+            - 'after step 2 (focus): no error at "$P.x"'
+```
+
+```yaml case
 name: a click acts
 doenetML: <number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1"/>
 expect: { shows: "1" }
@@ -4511,6 +4550,26 @@ button, also follows the button of an extend of the section; the JavaScript core
 inside the section runs twice, and never in the extend).
 
 **Cases.**
+
+```yaml case
+name: in an extend of an extend of a section, an action chained inside runs once, in the section clicked
+doenetML: |
+    <setup><number name="n">1</number><number name="m">1</number></setup>
+    <section name="g"><title>G</title><updateValue name="a" target="$n" newValue="$n+1"/><updateValue target="$m" newValue="$m+1" triggerWith="$a"/></section>
+    <section name="g1" extend="$g"/><section name="g2" extend="$g1"/><p name="p">$n $m</p>
+expect: { showsOf: [{ name: p, shows: "1 1" }] }
+steps:
+    - { do: click, name: g.a, expect: { showsOf: [{ name: p, shows: "2 2" }] } }
+    - { do: click, name: g1.a, expect: { showsOf: [{ name: p, shows: "3 3" }] } }
+    - { do: click, name: g2.a, expect: { showsOf: [{ name: p, shows: "4 4" }] } }
+expectedFailures:
+    js:
+        ref: "#6027"
+        reason: "the action chained inside runs once for each extend when the original is clicked, and never in an extend"
+        fails:
+            - 'after step 1 (click): p shows'
+            - 'after step 2 (click): p shows'
+```
 
 ```yaml case
 name: in an extend of a section, an action chained inside follows its own section's button, and one outside the button it names

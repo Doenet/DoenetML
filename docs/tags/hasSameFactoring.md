@@ -178,6 +178,28 @@ expectedFailures:
 - `allowOnlySignDifferences`: the other factors, each simplified, are the same too, but for signs: `(x+4+x)(x+1)` is
   factored as `(2x+4)(x+1)` is, not as `2(x+2)(x+1)`.
 
+Two more forgive a difference, as they do for a `<boolean>`: `allowedErrorInNumbers`
+(boolean.allowed-error) and `numSignErrorsMatched`, which forgives that many sign errors or fewer
+(boolean.sign-errors).
+
+```yaml case
+name: numSignErrorsMatched forgives that many sign errors or fewer, as a boolean's does
+principle: boolean.sign-errors
+doenetML: <p><hasSameFactoring numSignErrorsMatched="1"><math>(x-1)(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring numSignErrorsMatched="1"><math>(x-1)(x-3)</math> <math>(x-1)(x+3)</math></hasSameFactoring>|<hasSameFactoring><math>(x-1)(x-3)</math> <math>(x-1)(x+3)</math></hasSameFactoring></p>
+expect: { shows: "true|true|false" }
+expectedFailures:
+    cells:
+        ref: "#6036"
+        reason: "exactly that many sign errors are asked for"
+        fails:
+            - 'after the load: shows'
+    js:
+        ref: "#6036"
+        reason: "exactly that many sign errors are asked for"
+        fails:
+            - 'after the load: shows'
+```
+
 ```yaml case
 name: each asks for more, of a product with a number
 doenetML: |
