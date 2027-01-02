@@ -245,7 +245,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }: CoreInitializeOptions) {
         return this._run(async () => {
             this._attempt = { activityId, docId, attemptNumber };
-            this._saveState = flags.allowSaveState !== false;
+            // Read-only saves nothing, whatever still changes in it: a hint
+            // opened, a page turned.
+            this._saveState =
+                flags.allowSaveState !== false && flags.readOnly !== true;
             this._saveEvents = flags.allowSaveEvents !== false;
             this._solutionDisplayMode = displayFlags(flags).solutionDisplayMode;
             // A state is read by the core's release (`Core.release_id`):

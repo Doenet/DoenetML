@@ -703,6 +703,25 @@ describe("the host's readOnly flag, for a hint", () => {
             open: true,
         });
     });
+
+    it("reports nothing of it", async () => {
+        const worker = await start(`<hint name="h"><p>Content</p></hint>`);
+        const reports: unknown[] = [];
+        worker.setStateReporter((r) => reports.push(r.state));
+        worker.setPendingStateReporter((r) => reports.push(r.state));
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const hint = (root.elements as any[]).find((e) => e?.name === "hint");
+        await worker.dispatchAction({
+            component: "hint",
+            actionName: "revealHint",
+            componentIdx: hint.data.id,
+            args: {},
+        });
+        await worker.flushState();
+        await worker.saveImmediately();
+        expect(reports).toEqual([]);
+    });
 });
 
 describe("the host's behavior flags", () => {
