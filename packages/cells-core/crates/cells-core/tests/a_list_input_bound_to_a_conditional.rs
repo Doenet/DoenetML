@@ -189,3 +189,30 @@ fn each_iteration_of_a_repeat_takes_another_count() {
         assert_eq!(text(&doc, "p"), "5, 6, 7|8", "{source}");
     }
 }
+
+/// A fraction typed stays exact in the case's math, as typed into an input
+/// bound to the math itself (ACTIONS-1.4, ADR 0141), by either case; a decimal
+/// stays one.
+#[test]
+fn a_fraction_typed_through_a_conditional_stays_exact() {
+    let cases = r#"<math name="m">3</math><math name="k">5</math><conditionalContent name="cc"><case condition="$c">$m</case><else>$k</else></conditionalContent>"#;
+    for (input, seven) in [(r#"<mathInput name="i">$cc</mathInput>"#, "")] {
+        let source = format!(
+            r#"<booleanInput name="c">true</booleanInput>{cases}{input}<p name="p">$m|$k|$cc</p>"#
+        );
+        let typed = |x: &str| format!("{x}{seven}");
+        steps(
+            &source,
+            "3|5|3",
+            &[
+                (&typed("3/4"), "3/4|5|3/4"),
+                (&typed("0.75"), "0.75|5|0.75"),
+                (&typed("6/8"), "6/8|5|6/8"),
+                (&typed("1/3"), "1/3|5|1/3"),
+                ("hide", "1/3|5|5"),
+                (&typed("2/3"), "1/3|2/3|2/3"),
+                ("show", "1/3|2/3|1/3"),
+            ],
+        );
+    }
+}

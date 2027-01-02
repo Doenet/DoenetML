@@ -1248,6 +1248,25 @@ impl RequestEngine<'_> {
         self.program.producer_of(cell).is_none() && self.essentials.contains(&cell.index())
     }
 
+    /// The cell a choice shows as `cell`, through each choice it is one of
+    /// (`$cc` of a conditional), or `cell` itself: what a write to it lands on.
+    fn chosen(&self, mut cell: CellIdx) -> CellIdx {
+        while let Some(ins) =
+            (self.program.producer_of(cell)).and_then(|p| self.program.instrs.get(p.index()))
+            && let Op::Vec(n, _, v, start) = ins.op
+            && let Some(vec) = self.program.vecs.get(v.index())
+            && let inputs = self.program.operands_at(start, n as usize)
+            && let Some(&choice) = inputs.first()
+            && let Some(&one) = self
+                .cells
+                .get(choice.index())
+                .and_then(|&c| inputs.get(vec.picked(c)?))
+        {
+            cell = one;
+        }
+        cell
+    }
+
     /// Whether `cell` is the value of a math that is state, or an entry of
     /// one ([`SymKind::EntryNumber`]): a write there is written to the math.
     fn is_value_of_state(&self, cell: CellIdx) -> bool {
@@ -1653,6 +1672,14 @@ impl RequestEngine<'_> {
                         if !as_math && !v.picks() && !v.constrains() {
                             *x = crate::program::unsymbolic(*x);
                         }
+                    }
+                    // The one chosen takes an exact number as it is (ADR 0141).
+                    if v.picks()
+                        && let [(to, _)] = produced.writes[..]
+                        && let Some(h) = self.exact.remove(&ins.out)
+                        && !self.outranked(to)
+                    {
+                        self.exact.insert(to, h);
                     }
                     ok && match v {
                         VecOp::Shape { n, opts } => {
@@ -2230,6 +2257,7 @@ impl RequestEngine<'_> {
                         self.sym.engine.evaluate(Handle::from_value(d), None)
                     };
                     if v.is_finite() {
+                        let at = self.chosen(input);
                         // An exact number typed goes on beside the number
                         // (ADR 0141).
                         if !is_decimal(self.sym.engine, Handle::from_value(d)) {
@@ -2237,7 +2265,7 @@ impl RequestEngine<'_> {
                             let h = self.sym.engine.simplify(typed);
                             // Where it lands, a math's own number is shown
                             // as typed (`1+1`, math.content).
-                            if self.is_state(input) || self.is_value_of_state(input) {
+                            if self.is_state(at) || self.is_value_of_state(at) {
                                 self.exact.insert(input, typed);
                             } else if self.sym.engine.is_exact_number(h) {
                                 self.exact.insert(input, h);
@@ -2247,7 +2275,7 @@ impl RequestEngine<'_> {
                         // `2/4`) is a change too.
                         if v != self.cells[input.index()]
                             || self.exact.contains_key(&input)
-                            || self.sym.state.exact.contains_key(&input)
+                            || self.sym.state.exact.contains_key(&at)
                         {
                             produced.write(input, v);
                         }
