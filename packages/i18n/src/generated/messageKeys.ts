@@ -836,6 +836,8 @@ export type MessageKey =
     | "bin-counts-too-few-cut-points"
     | "bin-counts-values-not-numeric"
     | "bin-counts-cut-points-decreasing"
+    | "bin-counts-items-outside"
+    | "statistics-item-left-out"
     | "bar-chart-values-not-drawable"
     | "bar-chart-bar-width-invalid"
     | "chart-type-not-specified"
@@ -1043,6 +1045,7 @@ export type MessageKey =
     | "orbital-diagram-entry-not-a-box"
     | "list-draws-only-items"
     | "sort-by-no-coordinate"
+    | "pretzel-given-answer-deprecated"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1960,6 +1963,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "bin-counts-too-few-cut-points",
     "bin-counts-values-not-numeric",
     "bin-counts-cut-points-decreasing",
+    "bin-counts-items-outside",
+    "statistics-item-left-out",
     "bar-chart-values-not-drawable",
     "bar-chart-bar-width-invalid",
     "chart-type-not-specified",
@@ -2167,6 +2172,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "orbital-diagram-entry-not-a-box",
     "list-draws-only-items",
     "sort-by-no-coordinate",
+    "pretzel-given-answer-deprecated",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",
