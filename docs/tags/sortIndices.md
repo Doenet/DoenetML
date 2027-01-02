@@ -19,14 +19,14 @@ What a sortIndices shares with every list is the principles':
 
 ### sortIndices.positions: the positions of the items, in the order a sort puts them
 
-**Statement.** A sortIndices lists the position, counted from 1 in the order written, of each of
-its items, in the order a `<sort>` of the same items, with the same `type`, `sortByProp`,
+**Statement.** A sortIndices lists the position, counted from 1 in the order written, of each of its
+items, in the order a `<sort>` of the same items, with the same `type`, `sortByProp`,
 `sortByComponent` and `sortVectorsBy`, would put them (`sort.ascending`, `sort.objects`), with the
-same diagnostic for a `sortByProp` the items don't have. Items that compare equal keep the order
-they were written in, so their positions are in ascending order. No items gives an empty list, which
-shows nothing; one item gives `1`. Its entries are numbers,
-which an index, an attribute or a math reads, so it orders one list by another:
-`$names[$si[1]]` is the name that goes with the smallest value.
+same diagnostic for a `sortByProp` or a `sortByComponent` the items don't have. Items that compare
+equal keep the order they were written in, so their positions are in ascending order. No items gives
+an empty list, which shows nothing; one item gives `1`. Its entries are numbers, which an index, an
+attribute or a math reads, so it orders one list by another: `$names[$si[1]]` is the name that goes
+with the smallest value.
 
 ```yaml case
 name: the positions of the items in the order a sort puts them

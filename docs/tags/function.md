@@ -960,13 +960,12 @@ steps:
 ### function.evaluate: `$$f(2)` is the formula at 2, simplified
 
 **Statement.** `$$f(a)` is the function's formula with its variable replaced by `a`, simplified: a
-number gives a number (`$$f(2)` of `x^2+1` is `5`), a symbol a formula in it (`$$f(z)` is
-`z^2+1`), and a function whose formula is a tuple gives a tuple. It is that value wherever it is
-written, in a paragraph, in a `<number>`, in a `<math>`. An argument that is a reference is
-computed again when it changes (VALUES-1.1). More arguments than the function has inputs is a
-blank, with a warning at the evaluation (LISTS-1.7), and so are fewer: `$$f()` has none, too few for
-a function of one input or more. `$$f` with no parentheses after it evaluates nothing: it is an error, not `$f`
-(NAMES-1.3).
+number gives a number (`$$f(2)` of `x^2+1` is `5`), a symbol a formula in it (`$$f(z)` is `z^2+1`),
+and a function whose formula is a tuple gives a tuple. It is that value wherever it is written, in a
+paragraph, in a `<number>`, in a `<math>`. An argument that is a reference is computed again when it
+changes (VALUES-1.1). More arguments than the function has inputs is a blank, with an error at the
+evaluation (LISTS-1.7), and so are fewer: `$$f()` has none, too few for a function of one input or
+more. `$$f` with no parentheses after it evaluates nothing: it is an error, not `$f` (NAMES-1.3).
 
 ```yaml case
 name: a number, a symbol and an expression as the argument
@@ -1026,15 +1025,30 @@ steps:
 ```
 
 ```yaml case
-name: too many arguments is a blank, with a warning
+name: too many arguments is a blank, with an error
 doenetML: |
     <setup><function name="f">x^2</function></setup>
     <p name="p">$$f(1,2)</p>
 expect:
     showsOf:
-        - { name: p, shows: "＿" }
+        - { name: p, shows: "＿⟦⟧" }
     diagnostics:
-        - { level: warning, marks: "$$f(1,2)" }
+        - { level: error, marks: "$$f(1,2)" }
+expectedFailures:
+    cells:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$$f(1,2)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(1,2)"'
+    js:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$$f(1,2)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(1,2)"'
 ```
 
 ```yaml case
@@ -1047,30 +1061,23 @@ expect: { shows: "9|9|9 10|10" }
 ```
 
 ```yaml case
-name: with no arguments between the parentheses an evaluation has too few, a blank with a warning, for a function of two inputs or of one
+name: with no arguments between the parentheses an evaluation has too few, a blank with an error, for a function of two inputs or of one
 principle: [LISTS-1.7, DIAGNOSTICS-2.1]
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="g">2x</function></setup>
     <p name="p">$$f()|$$g()|$$g(1)</p>
 expect:
-    showsOf: [{ name: p, shows: "＿|＿|2" }]
-    diagnostics: [{ level: warning, marks: "$$f()" }, { level: warning, marks: "$$g()" }]
+    showsOf: [{ name: p, shows: "＿⟦⟧|＿⟦⟧|2" }]
+    diagnostics: [{ level: error, marks: "$$f()" }, { level: error, marks: "$$g()" }]
 expectedFailures:
     js:
-        ref: "#2851"
-        reason: "a function of one input is given a blank, with no warning"
-        fails:
-            - "after the load: p shows"
-            - 'no warning at "$$g()"'
-    cells:
-        ref: "#5390"
-        reason: "a function of one input is evaluated at letters that aren't there, with no warning"
+        ref: "#2851, #5981"
+        reason: "a function of one input is given a blank, with no warning; a wrong number of arguments is a warning, with no error box"
         fails:
             - 'after the load: p shows'
-            - 'no warning at "$$g()"'
-            - 'after the load: no warning at "$$f()"'
-            - 'after the load: unexpected error doenet-e0072 at "$$f()"'
-            - 'after the load: unexpected error doenet-e0072 at "$$g()"'
+            - 'after the load: no error at "$$f()"'
+            - 'after the load: no error at "$$g()"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f()"'
 ```
 
 ```yaml case

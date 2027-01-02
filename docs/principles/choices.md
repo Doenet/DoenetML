@@ -8652,28 +8652,45 @@ doenetML: |
     <conditionalContent name="para"><else><p>q</p></else></conditionalContent>
     <p>$$f($none, 4) | <evaluate function="$f" input="$none 4"/> | $$f($cc2) | $$f($s) | <evaluate function="$f" input="$s"/> | $$h($gr) | $$f($two) | $$h($two) | $$f($gtwo) | $$h($gtwo) | $$f($para, 1)</p>
 expect:
-    shows: "1, 2 1, 2 3, 4 1, 2 12 12 q ＿ | ＿ | 3 | 7 | 7 | ＿ | ＿ ⟦⟧ | ＿ + 1 ⟦⟧ | ＿ ⟦⟧ | ＿ + 1 ⟦⟧ | ＿ + 1 ⟦⟧"
+    shows: "1, 2 1, 2 3, 4 1, 2 12 12 q ＿ ⟦⟧ | ＿⟦⟧ | 3 | 7 | 7 | ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ + 1 ⟦⟧ | ＿ ⟦⟧ | ＿ + 1 ⟦⟧ | ＿ + 1 ⟦⟧"
     diagnostics:
         - { level: error, marks: "$two", quotes: ["$two"] }
         - { level: error, marks: "$two", quotes: ["$two"] }
         - { level: error, marks: "$gtwo", quotes: ["$gtwo"] }
         - { level: error, marks: "$gtwo", quotes: ["$gtwo"] }
         - { level: error, marks: "$para", quotes: ["$para"] }
-        - { level: warning, marks: "$$f($none, 4)", code: doenet-w0249 }
-        - { level: warning, marks: "<evaluate function=\"$f\" input=\"$none 4\"/>", code: doenet-w0249 }
-        - { level: warning, marks: "$$h($gr)", code: doenet-w0249 }
+        - { level: error, marks: "$$f($none, 4)" }
+        - { level: error, marks: 'input="$none 4"' }
+        - { level: error, marks: "$$h($gr)" }
 expectedFailures:
-    js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
+    cells:
+        ref: "#5981"
+        reason: "a wrong number of arguments is a warning, with no error box"
         fails:
             - 'after the load: shows'
-            - 'no error at "$two"'
-            - 'no error at "$gtwo"'
-            - 'no error at "$para"'
-            - 'unexpected warning doenet-w0203 at "$two"'
-            - 'unexpected warning doenet-w0203 at "$gtwo"'
-            - 'unexpected warning doenet-w0203 at "$para"'
+            - 'after the load: no error at "$$f($none, 4)"'
+            - 'after the load: no error at "input=\"$none 4\""'
+            - 'after the load: no error at "$$h($gr)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($none, 4)"'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$h($gr)"'
+    js:
+        ref: "#3311, #5981"
+        reason: "a warning, with no error box; a wrong number of arguments is a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$two"'
+            - 'after the load: no error at "$gtwo"'
+            - 'after the load: no error at "$para"'
+            - 'after the load: no error at "$$f($none, 4)"'
+            - 'after the load: no error at "input=\"$none 4\""'
+            - 'after the load: no error at "$$h($gr)"'
+            - 'after the load: unexpected warning doenet-w0203 at "$two"'
+            - 'after the load: unexpected warning doenet-w0203 at "$gtwo"'
+            - 'after the load: unexpected warning doenet-w0203 at "$para"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f($none, 4)"'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$h($gr)"'
 ```
 
 ```yaml case

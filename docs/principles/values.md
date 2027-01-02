@@ -3556,7 +3556,9 @@ the attribute read as not written that a type mix has:
   tag. An expression of numbers alone (`2*3`) is a number, a type mix;
 - **ordering a text against a number or a math** (`<`, `>`, `≤`, `≥`), marked at the text;
 - **award content of another type than its input,** which can never earn credit: ANSWERS-1.3;
-- **one value compared with, or ordered against, a list of several:** LISTS-1.7.
+- **one value compared with, or ordered against, a list of several:** LISTS-1.7;
+- **a function given more or fewer arguments than it takes,** where no value decides either number:
+  LISTS-1.7.
 
 Content that can't be read stays a warning where it leaves a blank, as `<math>@</math>` does: the
 blank shows that something is missing. A word in a `<boolean>` leaves no blank. It shows `false`, as
