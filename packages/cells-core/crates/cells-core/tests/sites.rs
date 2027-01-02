@@ -200,3 +200,22 @@ fn a_site_reads_an_anchor_the_document_never_reads() {
     assert_eq!(shown(1), "(3, 4)");
     assert_eq!(shown(2), "(3, 4)");
 }
+
+/// A reference shown as a list made where it stands (a derivative's
+/// `derivVariables`, a list with an item hidden) is what it names as a
+/// site, not a box (#5184).
+#[test]
+fn a_site_shown_as_a_made_list_is_no_box() {
+    let source = r#"<function name="f" variables="x y">x y</function><derivative name="d" derivVariables="x x y">$f</derivative><math name="m" hide>7</math><list name="l">$m 8</list><p name="p">ok</p>"#;
+    let sites = [
+        ("$d.derivVariables", None),
+        ("$d.derivVariables", Some("$p")),
+        ("$l", None),
+    ];
+    same_with_sites(source, &sites, None);
+    let doc = load(source, &sites, None);
+    for (site, at) in [(0, None), (1, Some("p")), (2, None)] {
+        let (tag, _) = made(&doc, site, at).unwrap();
+        assert_ne!(tag, "_error", "site {site}");
+    }
+}

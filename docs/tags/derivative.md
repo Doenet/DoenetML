@@ -262,6 +262,12 @@ expect:
         - { ref: $d3.derivVariables, value: [x, x, y] }
         - { ref: $d4.formula, value: "0" }
         - { ref: $d5.formula, value: "sin(x_1+x_2^2)" }
+expectedFailures:
+    cells:
+        ref: "#5184"
+        reason: "derivVariables is a list in the document, but a reference asked about apart from it (showReference) reads it as one math"
+        fails:
+            - "after the load: $d3.derivVariables is"
 ```
 
 ```yaml case

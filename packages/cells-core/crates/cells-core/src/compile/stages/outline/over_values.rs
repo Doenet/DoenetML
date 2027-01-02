@@ -2256,6 +2256,10 @@ impl Outlining<'_> {
                     left = true;
                 }
             }
+            // A reference site, in no element's children, is built after the
+            // document and is no element: it stays the reference.
+            left |= (self.outlined(t).sites.iter())
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id));
             if left {
                 self.work.macros.push((t, id));
             }
