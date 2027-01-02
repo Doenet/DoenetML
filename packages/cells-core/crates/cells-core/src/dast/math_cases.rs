@@ -105,6 +105,7 @@ impl Dast {
             })
             .filter_map(|n| Some((n, self.cases_of_math(n)?)))
             .chain(self.text_cases())
+            .chain(self.mixed_cases())
             .collect()
     }
 
@@ -350,7 +351,7 @@ impl Dast {
 
     /// What holds the content of each case of conditional `n`: the case, or
     /// the group the parser makes of its content.
-    fn case_bodies(&self, n: NodeId) -> Vec<NodeId> {
+    pub(super) fn case_bodies(&self, n: NodeId) -> Vec<NodeId> {
         let is_case = |&k: &NodeId| {
             self.kind(k) == NodeKind::Element && matches!(self.str(k), "case" | "else")
         };
@@ -363,7 +364,7 @@ impl Dast {
         }
     }
 
-    fn case_body(&self, n: NodeId) -> NodeId {
+    pub(super) fn case_body(&self, n: NodeId) -> NodeId {
         match self.children(n) {
             &[group]
                 if self.kind(group) == NodeKind::Element

@@ -36,6 +36,7 @@ mod json;
 pub(crate) mod list_actions;
 mod live_choices;
 mod math_cases;
+mod mixed_cases;
 mod no_case;
 mod own_branch;
 mod parse_errors;

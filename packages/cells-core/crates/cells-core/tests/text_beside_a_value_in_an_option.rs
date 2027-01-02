@@ -1,0 +1,71 @@
+//! An option or a case that holds text beside a value is read whole, as
+//! DoenetML written in its place would be (CHOICES-1.8): the value alone was
+//! read, which graded a right answer wrong.
+
+use cells_core::testing::test_utils::load;
+mod common;
+use common::text;
+
+/// A select of two options, and a conditional of two cases, all holding `held`.
+fn both(held: &str) -> [String; 2] {
+    [
+        format!(
+            r#"<setup><select name="d"><option>{held}</option><option>{held}</option></select></setup>"#
+        ),
+        format!(
+            r#"<setup><conditionalContent name="d"><case condition="true">{held}</case><else>{held}</else></conditionalContent></setup>"#
+        ),
+    ]
+}
+
+fn shows(held: &str, reads: &str, want: &str) {
+    for d in both(held) {
+        let doc = load(&format!(r#"{d}<p name="p">{reads}</p>"#)).unwrap();
+        assert_eq!(doc.diagnostics(), [], "{d} {reads}");
+        assert_eq!(text(&doc, "p"), want, "{d} {reads}");
+    }
+}
+
+#[test]
+fn a_value_reads_all_of_it() {
+    shows("3+<number>4</number>", "<math>$d</math>", "3 + 4");
+    shows("3+<number>4</number>", "<number>$d</number>", "7");
+    shows("3+<number>4</number>", "<math>1+$d</math>", "1 + 3 + 4");
+    shows(
+        "the <text>cat</text>",
+        "<text>see $d run</text>",
+        "see the cat run",
+    );
+    shows("<number>3</number> > 2", "<boolean>$d</boolean>", "true");
+    // Several values are a list, which no math is.
+    for d in both("1, <math>y</math>") {
+        let doc = load(&format!(r#"{d}<p name="p"><math>$d</math></p>"#)).unwrap();
+        assert_eq!(doc.diagnostics()[0].code, "doenet-w0203", "{d}");
+    }
+}
+
+#[test]
+fn an_attribute_reads_all_of_it() {
+    for d in both("1+<number>2</number>") {
+        let doc = load(&format!(
+            r#"{d}<graph><point name="P" x="$d" y="1"/><circle name="C" radius="$d"/></graph><p name="p">$P.x $C.radius</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "3 3", "{d}");
+    }
+}
+
+#[test]
+fn an_award_compares_with_all_of_it() {
+    for d in both("2x+<math>y</math>") {
+        for (typed, credit) in [("2x+y", "1"), ("y", "0")] {
+            let mut doc = load(&format!(
+                r#"{d}<answer name="a"><mathInput prefill="{typed}"/><award>$d</award></answer><p name="p">$a.creditAchieved</p>"#
+            ))
+            .unwrap();
+            let a = doc.resolve_path("a").unwrap();
+            doc.act(a, "submitAnswer", &[]);
+            assert_eq!(text(&doc, "p"), credit, "{d} {typed}");
+        }
+    }
+}

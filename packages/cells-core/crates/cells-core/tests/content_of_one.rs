@@ -26,18 +26,18 @@ fn a_group_of_one_with_text_beside_it_is_its_content() {
     }
 }
 
-/// Not read in math yet: said, never the component's value alone.
 #[test]
-fn a_case_with_text_beside_its_one_component_is_refused_in_math() {
-    for reads in [
-        "<math>$c</math>",
-        "<number>$c</number>",
-        "<math>1+$c</math>",
+fn a_case_with_text_beside_its_one_component_is_read_whole_in_math() {
+    for (reads, want) in [
+        ("<math>$c</math>", "3 + 4"),
+        ("<number>$c</number>", "7"),
+        ("<math>1+$c</math>", "1 + 3 + 4"),
     ] {
         let source = format!(
             r#"<setup><conditionalContent name="c" condition="true">3+<number>4</number></conditionalContent></setup><p name="p">{reads}</p>"#
         );
-        assert!(!load(&source).unwrap().diagnostics().is_empty(), "{reads}");
+        assert!(load(&source).unwrap().diagnostics().is_empty(), "{reads}");
+        assert_eq!(shown(&source), want, "{reads}");
     }
 }
 
