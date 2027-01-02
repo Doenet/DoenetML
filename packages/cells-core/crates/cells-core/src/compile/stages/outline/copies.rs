@@ -5196,15 +5196,7 @@ impl Outlining<'_> {
         if !of.component_type.reads_literals_as_math() || !matches!(of.body, Body::Plain) {
             return None;
         }
-        let mut one = None;
-        for c in &of.children {
-            match *c {
-                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                Child::Elem(x) if one.is_none() => one = Some(x),
-                _ => return None,
-            }
-        }
-        let x = one?;
+        let x = self.rd().lone_elem(rt_t, &of.children)?;
         let el = &self.outlined(rt_t).elems[x.index()];
         (matches!(el.body, Body::Plain) && el.copy == Default::default()).then_some(x)
     }

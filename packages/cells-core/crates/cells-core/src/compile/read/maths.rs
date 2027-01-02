@@ -2633,13 +2633,7 @@ impl SourceReader<'_> {
         if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
             return None;
         }
-        let mut kids = el.children.iter().filter(|c| match c {
-            Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-            _ => true,
-        });
-        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
-            return None;
-        };
+        let id = self.lone_ref(t, &el.children)?;
         let node = self.outlined(t).ref_children[id.index()].node;
         let q = self.plan_ref(ar, t, x, node).ok()?;
         (ar.refs[q.index()].hops == 0).then_some(q)

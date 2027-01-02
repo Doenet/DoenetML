@@ -5098,15 +5098,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Reference `p`, or, where it names a group of one or a pick of one,
     /// what that holds.
     pub(crate) fn through_groups_of_one(&mut self, p: RefId) -> RefId {
-        let mut q = (self.p.rd.through_groups_of_one(&mut self.p.ar, self.t, p)).unwrap_or(p);
-        // One with blank text beside its component stands in as it (§5).
-        while let Some((rt, x)) = self.p.rd.static_target(&self.p.ar, self.t, q)
-            && self.p.ar.refs[q.index()].prop.is_none()
-            && (self.p.rd.own_row(rt, x).component_type).plays(crate::components::Role::Group)
-            && let Some(one) = self.stand_in(q)
-        {
-            q = (self.p.rd.through_groups_of_one(&mut self.p.ar, self.t, one)).unwrap_or(one);
-        }
+        let q = (self.p.rd.through_groups_of_one(&mut self.p.ar, self.t, p)).unwrap_or(p);
         // A select a group holds: its pick, as a reference to it names.
         let q = (q != p).then(|| self.pick_of(q)).flatten().unwrap_or(q);
         (self.p.rd.through_picks_of_one(&mut self.p.ar, self.t, q)).unwrap_or(q)

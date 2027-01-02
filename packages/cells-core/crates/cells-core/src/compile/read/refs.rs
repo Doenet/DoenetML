@@ -12517,15 +12517,7 @@ impl<'a> SourceReader<'a> {
         {
             return Ok(None);
         }
-        let mut one = None;
-        for c in &el.children {
-            match *c {
-                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                Child::Macro(id) if one.is_none() => one = Some(id),
-                _ => return Ok(None),
-            }
-        }
-        let Some(id) = one else {
+        let Some(id) = self.lone_ref(t, &el.children) else {
             return Ok(None);
         };
         let node = self.outlined(t).ref_children[id.index()].node;
@@ -12908,11 +12900,7 @@ impl<'a> SourceReader<'a> {
         if !elem.component_type.stands_for_its_one() {
             return None;
         }
-        let mut held = elem.children.iter().filter(|c| !self.uncounted(t, c));
-        match (held.next(), held.next()) {
-            (Some(&Child::Elem(k)), None) => Some(k),
-            _ => None,
-        }
+        self.lone_elem(t, &elem.children)
     }
 
     /// Whether element `x` of template `t`, or what a group of one holds,
@@ -15663,10 +15651,7 @@ impl<'a> SourceReader<'a> {
         let (Some(rc), None) = (owned.next(), owned.next()) else {
             return None;
         };
-        let mut kids = el.children.iter().filter(|c| match c {
-            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            _ => true,
-        });
+        let mut kids = self.components(t, &el.children);
         match (kids.next(), kids.next()) {
             (None, _) | (Some(Child::Macro(_)), None) => {}
             (Some(&Child::Elem(y)), None) => {
@@ -15697,22 +15682,10 @@ impl<'a> SourceReader<'a> {
     /// component; else `x` itself.
     pub(in crate::compile) fn stood_for(&self, t: TemplateId, mut x: ElemId) -> ElemId {
         for _ in 0..8 {
-            let el = &self.outlined(t).elems[x.index()];
-            if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
+            let Some(y) = self.group_one_elem(t, x) else {
                 break;
-            }
-            let mut one = None;
-            for c in &el.children {
-                match *c {
-                    Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                    Child::Elem(y) if one.is_none() => one = Some(y),
-                    _ => return x,
-                }
-            }
-            match one {
-                Some(y) => x = y,
-                None => break,
-            }
+            };
+            x = y;
         }
         x
     }

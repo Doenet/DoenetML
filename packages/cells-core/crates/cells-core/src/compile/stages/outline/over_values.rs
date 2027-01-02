@@ -1222,15 +1222,7 @@ impl Outlining<'_> {
         {
             return None;
         }
-        let mut held = None;
-        for child in &el.children {
-            match child {
-                Child::Text(s) if d.strings.get(*s).trim().is_empty() => {}
-                Child::Elem(k) if held.is_none() => held = Some(*k),
-                _ => return None,
-            }
-        }
-        let k = held?;
+        let k = self.rd().lone_elem(t, &el.children)?;
         let ty = self.outlined(t).elems[k.index()].component_type;
         (ty.over_value().is_some() || crate::components::values::over_value::is_over_value(ty))
             .then_some(k)
@@ -1831,15 +1823,7 @@ impl Outlining<'_> {
 
     /// The one element that is all of element `e`'s content but blank text.
     fn only_element(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
-        let mut one = None;
-        for child in &self.outlined(t).elems[e.index()].children {
-            match child {
-                Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
-                Child::Elem(k) if one.is_none() => one = Some(*k),
-                _ => return None,
-            }
-        }
-        one
+        (self.rd()).lone_elem(t, &self.outlined(t).elems[e.index()].children)
     }
 
     /// The element of this template reference `p` names whole: by a path
