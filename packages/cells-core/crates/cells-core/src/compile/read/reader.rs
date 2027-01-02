@@ -420,6 +420,12 @@ impl<'a> SourceReader<'a> {
         &self.outlined(t).elems[e.index()]
     }
 
+    /// How many elements template `t` has: none of an iteration in error,
+    /// in a copy of what holds its repeat.
+    pub(in crate::compile) fn n_elems(&self, t: TemplateId) -> usize {
+        self.outlined(t).elems.len()
+    }
+
     /// The name table.
     pub(in crate::compile) fn names(&self) -> &'a NameTable {
         &self.settled.names

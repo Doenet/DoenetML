@@ -844,6 +844,15 @@ impl Slots<'_> {
         base.offset(pi - before as usize)
     }
 
+    /// The slot of port `pi` of `comp`, a hidden one planned for what its
+    /// DoenetML writes: none of a clone that has its original's ports alone,
+    /// and no other component's.
+    pub(in crate::build) fn hidden_slot(&self, comp: CompIdx, pi: usize) -> Option<SlotId> {
+        let s = self.slot(comp, pi);
+        let own = s.index() < self.slot_comp.len() && self.slot_comp[s.index()] == comp;
+        (own || Some(s) == self.elided).then_some(s)
+    }
+
     /// The port of `comp` that slot `slot`, one of `comp`'s own, holds:
     /// the inverse of [`slot`](Self::slot).
     #[inline]

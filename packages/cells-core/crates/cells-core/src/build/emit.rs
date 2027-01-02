@@ -798,7 +798,10 @@ impl Emit<'_> {
             for c in CompIdx::below(n_comps) {
                 let node = self.x.components.dast_node[c.index()];
                 for &(k, port) in overrides.get(&node).into_iter().flatten() {
-                    let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                    let Some(s) = slots.hidden_slot(c, port.index()) else {
+                        continue;
+                    };
+                    let cell = slot_to_cell[s.index()];
                     if crate::style::is_scope_setting(k) {
                         // One of several copies: they share the values.
                         scope_cells.entry((node, k)).or_insert(cell);

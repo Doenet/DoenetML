@@ -704,8 +704,11 @@ impl<'c> Stamp<'c> {
             let (t, e) = self.instances[i];
             let node = plans.templates[t.index()].row(e).node;
             for &(_, port) in plans.style_overrides.get(&node).into_iter().flatten() {
-                let read = self.g.port(t, e, port.index());
-                self.g.view_reads.push(read);
+                // A clone made whole has its original's ports alone.
+                if self.has_port(Comp::Elem(t, e), port.index()) {
+                    let read = self.g.port(t, e, port.index());
+                    self.g.view_reads.push(read);
+                }
             }
         }
     }

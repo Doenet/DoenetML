@@ -100,7 +100,10 @@ impl<'c> Builder<'c> {
             return;
         }
         for k in 0..self.components.child_count[copy.index()] {
-            if let (Some(row), Some(from)) = (self.row_at(copy, k), self.row_at(of, k)) {
+            // One written there (a cobweb's `<label>`) is placed by its plan.
+            if let (Some(row), Some(from)) = (self.row_at(copy, k), self.row_at(of, k))
+                && self.comp_instance[row.index()].is_none()
+            {
                 self.row_placed_as(copy, row, from);
             }
         }

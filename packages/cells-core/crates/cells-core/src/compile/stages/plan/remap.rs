@@ -230,6 +230,7 @@ impl<'a> Remap<'a> {
         (to, y): (TemplateId, ElemId),
         steps: &mut [Step],
     ) {
+        self.names_in_rows((from, x), (to, y), steps);
         let (Some(original), Some(clone)) = (self.rd.choice_at(from, x), self.rd.choice_at(to, y))
         else {
             return;
@@ -256,6 +257,64 @@ impl<'a> Remap<'a> {
                     }
                 }
                 _ => {}
+            }
+        }
+    }
+
+    /// A name read of a choice in an iteration (`$r[1].P`, where a case
+    /// holds `P`) of the repeat at `x` is read of the one in its clone's at
+    /// `y`, whose body was outlined apart, from the same DoenetML.
+    fn names_in_rows(
+        &self,
+        (from, x): (TemplateId, ElemId),
+        (to, y): (TemplateId, ElemId),
+        steps: &mut [Step],
+    ) {
+        let Some(i) = (steps.iter()).position(|s| matches!(s, Step::Elem(z) if *z == y)) else {
+            return;
+        };
+        let body = |t: TemplateId, e: ElemId| match self.rd.outlined_elem(t, e).ok()?.body {
+            Body::Repeat { template } => Some(template),
+            _ => None,
+        };
+        // The templates the steps so far enter, each with its clone.
+        let mut pairs: Vec<(TemplateId, TemplateId)> = Vec::new();
+        let mut at = Some((from, x, to, y));
+        for step in &mut steps[i + 1..] {
+            match step {
+                Step::Iter(_) => {
+                    let Some((a, b)) =
+                        (at.take()).and_then(|(f, x, t, y)| Some((body(f, x)?, body(t, y)?)))
+                    else {
+                        return;
+                    };
+                    if a == b {
+                        return;
+                    }
+                    pairs.push((a, b));
+                }
+                Step::Elem(e) => {
+                    let Some(&(a, b)) = pairs.last() else { return };
+                    // An iteration in error holds nothing in the copy.
+                    if e.index() >= self.rd.n_elems(b) {
+                        steps.fill(Step::Nothing);
+                        return;
+                    }
+                    at = Some((a, *e, b, *e));
+                }
+                Step::Iface(cid, _) => {
+                    let original = self.rd.choice(*cid);
+                    let (t, e) = original.at;
+                    let Some(clone) = (pairs.iter().find(|p| p.0 == t))
+                        .and_then(|&(_, b)| self.rd.choice_at(b, e))
+                    else {
+                        return;
+                    };
+                    *cid = clone;
+                    let theirs = self.rd.choice(clone).branches.iter().copied();
+                    pairs.extend(original.branches.iter().copied().zip(theirs));
+                }
+                _ => return,
             }
         }
     }

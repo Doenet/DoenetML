@@ -128,7 +128,8 @@ impl SlotCells {
             for c in CompIdx::below(x.components.dast_node.len()) {
                 let node = x.components.dast_node[c.index()];
                 let ports = overrides.get(&node).into_iter().flatten();
-                stack.extend(ports.map(|(_, port)| self.cell_of(x.slots().slot(c, port.index()))));
+                let own = ports.filter_map(|(_, port)| x.slots().hidden_slot(c, port.index()));
+                stack.extend(own.map(|s| self.cell_of(s)));
             }
         }
         // What decides which components a collect gathers, read once it is
