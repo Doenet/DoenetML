@@ -4361,6 +4361,19 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Some((ty, self.p.parsed.record(rt, re)?)))
     }
 
+    /// Whether the element `p` names by its names alone is in the same
+    /// template as this one, so that what it writes reads the same here.
+    pub(crate) fn is_beside(&self, p: RefId) -> bool {
+        (self.p.rd.static_target(&self.p.ar, self.t, p)).is_some_and(|(rt, _)| rt == self.t)
+    }
+
+    /// Whether the element is written in a matrix beside it, in no repeat or
+    /// case of its own.
+    pub(crate) fn parent_plays_matrix(&self) -> bool {
+        (self.p.rd.enclosing_row(self.t, self.e))
+            .is_some_and(|(pt, _, row)| pt == self.t && row.component_type.def().flags.matrix)
+    }
+
     /// Whether the element `p` names, or a source it extends or copies,
     /// writes setting `name`, a number: the nearest that writes it, one
     /// whose text is no number read as not written (`refuse_untaken`).

@@ -86,14 +86,6 @@ doenetML: |
     <setup><number name="n">2</number></setup>
     <p><matrix><row><sequence length="$n"/></row></matrix>|<matrix><row><sequence length="$n"/> 5</row></matrix></p>
 expect: { shows: '\begin{bmatrix} 1 & 2 \end{bmatrix}|\begin{bmatrix} 1 & 2 & 5 \end{bmatrix}' }
-expectedFailures:
-    cells:
-        ref: "#5988"
-        reason: "a row or a column of a length a value gives is refused"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<row><sequence length=\"$n\"/></row>"'
-            - 'unexpected error cells-unsupported at "<row><sequence length=\"$n\"/> 5</row>"'
 ```
 
 ```yaml case

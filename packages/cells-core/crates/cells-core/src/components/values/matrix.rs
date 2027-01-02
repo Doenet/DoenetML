@@ -5,10 +5,11 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::operators::sort::{live_count, live_operands_of};
 use crate::components::values::math::level_post;
 use crate::error::{Error, Result};
 use crate::limits::MAX_MATRIX_ENTRIES;
-use crate::program::{MatrixBy, Post, Simplify, SymKind};
+use crate::program::{MatrixBy, Post, Simplify, SymKind, VecOp};
 
 component! {
     /// `<matrix>`: a math cell holding a matrix, of its `<row>`s (each a
@@ -140,15 +141,12 @@ pub(crate) mod line {
                 "the coordinates of a point in a matrix, as many as a value gives".into(),
             ));
         }
-        // So is a repeat or a list left whole, its items not counted.
-        for entry in &entries {
-            if let ListEntry::Ref(p) = entry
-                && ctx.items_count(*p).is_some()
-            {
-                return Err(Error::Unsupported(
-                    "a row or a column of a <matrix>, of a length a value gives".into(),
-                ));
-            }
+        // So is a collection whose count a value gives, but in a line written
+        // in its matrix itself, which counts it.
+        if !ctx.parent_plays_matrix() && !live_operands_of(ctx, entries, true).1.is_empty() {
+            return Err(Error::Unsupported(
+                "a row or a column of a <matrix>, of a length a value gives".into(),
+            ));
         }
         let (mut wiring, n) = super::super::plan_list(ctx, attrs.children, f64::INFINITY)?;
         let text = super::super::joined_entries(&mut wiring, n, false);
@@ -158,6 +156,75 @@ pub(crate) mod line {
         });
         Ok(wiring)
     }
+}
+
+/// A row's or a column's entries, some of them of a collection whose count
+/// a value gives (`<row><sequence length="$n"/> 5</row>`): as many of each as
+/// are read, where those start, and the counts (LISTS-2.2, #5988).
+struct Counted {
+    entries: Vec<ListEntry>,
+    at: Vec<usize>,
+    counts: Vec<LiveCount>,
+    /// Whether the one collection is last, so nothing follows it.
+    last: bool,
+}
+
+/// The entries of the row or column `piece` written in the matrix, where a
+/// value says how many.
+fn counted(ctx: &mut PlanCtx<'_, '_>, piece: &ListPiece) -> Result<Option<Counted>> {
+    let &(ListPiece::Element(p) | ListPiece::Reference(p)) = piece else {
+        return Ok(None);
+    };
+    // One in another template reads what is there.
+    if !ctx.is_beside(p) {
+        return Ok(None);
+    }
+    let Some((_, line)) = ctx.target_record(p)? else {
+        return Ok(None);
+    };
+    // Text alone counts itself.
+    let pieces = line.child_list();
+    if !(pieces.iter()).any(|p| matches!(p, ListPiece::Reference(_) | ListPiece::Element(_))) {
+        return Ok(None);
+    }
+    let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+    let (entries, counts, last, at) = live_operands_of(ctx, entries, true);
+    Ok((!counts.is_empty()).then_some(Counted {
+        entries,
+        at,
+        counts,
+        last,
+    }))
+}
+
+/// How many entries a row or column of `counted` has and one more, and the
+/// entries, those after a collection moved up to follow its last.
+fn counted_line(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    counted: Counted,
+) -> Result<(Port, Vec<Port>)> {
+    let cap = ctx.live_cap();
+    let Counted {
+        entries,
+        at,
+        counts,
+        last,
+    } = counted;
+    let others = entries.len() - counts.len() * cap;
+    let mut wires = Vec::with_capacity(entries.len());
+    for entry in &entries {
+        let id = entry_expr(ctx, entry)?;
+        wires.push(Source::sym_expr(id, Post::None).into());
+    }
+    let wires = match last {
+        true => wires,
+        false => super::packed_entries(wiring, cap, wires, &at, &counts)?,
+    };
+    let count = live_count(wiring, cap, others, &counts);
+    let count = wiring.hidden(Source::computed_k(OpSpec::Add, count, 1.0));
+    let entries = wires.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+    Ok((count, entries))
 }
 
 /// The row or column `p`, that is in `cases` where it isn't written in the
@@ -320,6 +387,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             },
             _ => None,
         };
+        let mut one_there = false;
         let lines = match kind {
             Some(ComponentType::MatrixRow) => &mut rows,
             Some(ComponentType::MatrixColumn) => &mut columns,
@@ -336,10 +404,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         if let (Some(ty), ListPiece::Reference(p) | ListPiece::Element(p)) = (kind, &piece) {
             live |= cases.is_some();
-            lines_there.push((ty, *p, cases.clone()));
+            let counted = match &cases {
+                None => counted(ctx, &piece)?,
+                Some(_) => None,
+            };
+            live |= counted.is_some();
+            one_there = counted.is_some();
+            lines_there.push((ty, *p, cases.clone(), counted));
         }
-        // One that may not be there is read whole, below.
-        if cases.is_some() {
+        // One that may not be there, or of a length a value gives, is read
+        // whole, below.
+        if cases.is_some() || one_there {
             lines.push(Vec::new());
             continue;
         }
@@ -425,24 +500,47 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 false => (MatrixBy::Rows, ComponentType::MatrixRow),
             };
             let mut lines = Vec::new();
-            for (_, p, cases) in lines_there.into_iter().filter(|(of, ..)| *of == ty) {
-                lines.push(live_line(ctx, &mut wiring, p, cases)?);
+            for (_, p, cases, counted) in lines_there.into_iter().filter(|(of, ..)| *of == ty) {
+                lines.push(match counted {
+                    Some(counted) => {
+                        let (count, entries) = counted_line(ctx, &mut wiring, counted)?;
+                        (count, entries, true)
+                    }
+                    None => {
+                        let (count, entries) = live_line(ctx, &mut wiring, p, cases)?;
+                        let port = |id| wiring.hidden(Source::sym_expr(id, Post::None));
+                        (count, entries.into_iter().map(port).collect(), false)
+                    }
+                });
             }
             let asked = match by {
                 MatrixBy::Columns => num_rows,
                 _ => num_columns,
             };
-            let longest = lines.iter().map(|(_, entries)| entries.len()).max();
+            let longest = lines.iter().map(|(_, entries, _)| entries.len()).max();
             let width = asked.unwrap_or(longest.unwrap_or(0));
             if lines.len().saturating_mul(width) > MAX_MATRIX_ENTRIES {
                 return Err(too_large(lines.len(), width));
             }
-            args.extend(lines.iter().map(|(there, _)| *there));
-            for (k, (_, entries)) in lines.iter().enumerate() {
+            args.extend(lines.iter().map(|(there, ..)| *there));
+            for (k, (there, entries, counted)) in lines.iter().enumerate() {
                 for i in 0..width {
+                    let mut filled = || own_entries.port(&mut wiring, fill, k * width + i);
                     args.push(match entries.get(i) {
-                        Some(&id) => wiring.hidden(Source::sym_expr(id, Post::None)),
-                        None => own_entries.port(&mut wiring, fill, k * width + i),
+                        // Filled in past as many as its count says.
+                        Some(&entry) if *counted => {
+                            let filled = filled();
+                            let past = Source::computed_k(OpSpec::Sub, *there, i as f64 + 1.0);
+                            let past = wiring.hidden(past);
+                            let least = wiring.hidden(Source::constant(0.0));
+                            let here =
+                                wiring.hidden(Source::computed(OpSpec::Lt, vec![least, past]));
+                            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, here, 1.0));
+                            let op = OpSpec::Vec(VecOp::Choose { n: 2 });
+                            wiring.hidden(Source::computed(op, vec![pick, filled, entry]))
+                        }
+                        Some(&entry) => entry,
+                        None => filled(),
                     });
                 }
             }
