@@ -382,6 +382,7 @@ fn compile_once(
     cycles_at_references(&dast, &mut list);
     loops_through_errors::settle(&dast, &mut list);
     misplaced_beside_no_error(&mut list);
+    refused_whatever_its_value(&mut list);
     quote_references(&dast, &mut list);
     name_case::suggest_names(&dast, &mut list);
     say_what_is_refused(&dast, &mut list);
@@ -1526,12 +1527,28 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     cycles_at_references(dast, &mut list);
     loops_through_errors::settle(dast, &mut list);
     misplaced_beside_no_error(&mut list);
+    refused_whatever_its_value(&mut list);
     quote_references(dast, &mut list);
     name_case::suggest_names(dast, &mut list);
     say_what_is_refused(dast, &mut list);
     one_position_info_at_a_place(dast, &mut list);
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// An attribute an extend can't write is refused whatever its value, so a
+/// value it doesn't take has no error of its own (`format="new"`,
+/// DIAGNOSTICS-2.4, #5970).
+fn refused_whatever_its_value(list: &mut Vec<Diagnostic>) {
+    let refused: Vec<(Option<NodeId>, Option<String>)> = (list.iter())
+        .filter(|d| d.code == "doenet-e0056" && d.attribute.is_some())
+        .map(|d| (d.node, d.attribute.clone()))
+        .collect();
+    if !refused.is_empty() {
+        list.retain(|d| {
+            d.code != "cells-bad-keyword" || !refused.contains(&(d.node, d.attribute.clone()))
+        });
+    }
 }
 
 /// A position read from what a reader enters is said once at its place

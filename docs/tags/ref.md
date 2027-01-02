@@ -190,17 +190,6 @@ steps:
       value: false
       expect: { showsOf: [{ name: p, shows: one two three }], renders: { r: { link: "#a" }, s: { link: "#in" }, t: { link: "#cc.b" } } }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "a link to what isn't shown; a ref to a name in a case is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: renders r: link'
-            - 'after the load: renders s: link'
-            - 'after the load: renders t: an error has no link'
-            - 'unexpected error cells-unsupported at "<ref name=\"t\" to=\"$cc.b\">three</ref>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): renders t: an error has no link'
     js:
         ref: "#5973"
         reason: "a link to what isn't shown, or to #"
@@ -222,13 +211,6 @@ doenetML: |
 expect:
     renders: { r1: { link: "#r:2" }, r2: { link: "#r:2.item" }, r3: { link: "#s:2.item" }, r4: { link: "#q" } }
     showsOf: [{ name: p, shows: "#r:2|#r:2.item|#s:2.item|#q" }]
-expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "a name alone in its iteration has the iteration's address, and url isn't the link's address"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: renders r2: link'
 ```
 
 ```yaml case

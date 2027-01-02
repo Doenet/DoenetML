@@ -55,10 +55,11 @@ fn a_name_that_may_name_nothing() {
             r#"<setup><point>(<math name="c">5</math>,1)</point></setup><p>$c</p>"#,
             vec![],
         ),
-        // Of two choices that start chosen, one is ignored in every variant.
+        // Of two choices that start chosen, the variant decides which is
+        // ignored: a warning at each (#5973).
         (
             r#"<choiceInput shuffleOrder><choice preSelect>a</choice><choice preSelect>b</choice></choiceInput>"#,
-            vec!["cells-attribute-ignored"],
+            vec!["cells-attribute-ignored", "cells-attribute-ignored"],
         ),
         (
             r#"<choiceInput shuffleOrder selectMultiple><choice preSelect>a</choice><choice preSelect>b</choice></choiceInput>"#,

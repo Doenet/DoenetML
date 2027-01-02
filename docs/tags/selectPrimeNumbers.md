@@ -487,11 +487,6 @@ steps:
           showsOf:
               - { name: r, shows: "5, 5, 5" }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "exclude=\"$ml\""'
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"

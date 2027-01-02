@@ -111,3 +111,20 @@ fn a_display_setting_with_no_effect_is_refused() {
         assert!(load(taken).unwrap().diagnostics().is_empty(), "{taken}");
     }
 }
+
+/// An extend's `format` that is none has one error, for writing it, not one
+/// of its value too (DIAGNOSTICS-2.4, #5970).
+#[test]
+fn a_format_that_is_none_has_one_error_on_an_extend() {
+    let codes = |format: &str| -> Vec<String> {
+        let doc = load(&format!(
+            r#"<math name="m">x</math><p><math extend="$m" format="{format}"/></p>"#
+        ))
+        .unwrap();
+        (doc.diagnostics().iter())
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    assert_eq!(codes("new"), ["doenet-e0056"]);
+    assert_eq!(codes("latex"), ["doenet-e0056"]);
+}

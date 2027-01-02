@@ -411,7 +411,8 @@ fn a_reference_in_a_case_is_read_only_while_the_case_is_shown() {
 }
 
 /// An entry into an input bound to a conditional reaches what its case
-/// names while the case is shown, and nothing while it isn't.
+/// names while the case is shown, and the input's own while it isn't
+/// (INTERACTION-1.1, #5970): a list's is still a blank.
 #[test]
 fn an_input_bound_to_a_conditional_writes_only_the_case_shown() {
     for list in ["", " list"] {
@@ -431,7 +432,8 @@ fn an_input_bound_to_a_conditional_writes_only_the_case_shown() {
                 doc.act(i, "updateValue", &[]);
                 (text(doc, "i"), text(doc, "one"))
             };
-            assert_eq!(enter(&mut doc), ("＿".into(), "7".into()), "{list} {cases}");
+            let own = if list.is_empty() { "8" } else { "＿" };
+            assert_eq!(enter(&mut doc), (own.into(), "7".into()), "{list} {cases}");
             set(&mut doc, "n", "value", 2.0);
             assert_eq!(text(&doc, "i"), "7", "{list} {cases}");
             assert_eq!(enter(&mut doc), ("8".into(), "8".into()), "{list} {cases}");

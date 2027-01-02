@@ -68,8 +68,9 @@ spec! {
                   <sequence name="s" from="1" to="5" exclude="$x 4"/>
                   <number name="first">$s[1]</number><number name="second">$s[2]</number>"#;
         // An index into a sequence whose length is read from an input can
-        // name nothing: a permanent info (#3949).
-        diagnostics["doenet-i0054", "doenet-i0054"]
+        // name nothing: a permanent info (#3949). So has an `exclude` a
+        // reader decides (#5973).
+        diagnostics["cells-setting-default", "doenet-i0054", "doenet-i0054"]
         expect { "s.numComponents" = 3, "first.value" = 1, "second.value" = 3 }
         request { "x.value" = 1 }
         expect { "s.numComponents" = 3, "first.value" = 2, "second.value" = 3 }
@@ -91,6 +92,7 @@ spec! {
     case "letters whose excludes follow a text (ADR 0074)" {
         doenet r#"<textInput name="e" prefill="b"><label>e</label></textInput>
                   <sequence name="s" type="letters" from="a" to="e" exclude="$e c"/>"#;
+        diagnostics["cells-setting-default"]
         expect { "s.numComponents" = 3 }
     }
 
@@ -98,6 +100,7 @@ spec! {
         doenet r#"<sequence name="p" type="letters" length="10" exclude="$e  b f"/>
                   <textInput name="e"><label>e</label></textInput>
                   <sequence name="u" type="letters" from="C" to="F" exclude="$e"/>"#;
+        diagnostics["cells-setting-default", "cells-setting-default"]
         expect {
             "p.numComponents" = 8, "p[2].value" = "c", "p[5].value" = "g", "p[8].value" = "j",
             "u.numComponents" = 4,

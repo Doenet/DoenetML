@@ -267,18 +267,6 @@ steps:
     - { do: setBoolean, name: b2, value: false, expect: {} }
     - { do: setBoolean, name: b3, value: false, expect: { showsOf: [{ name: p, shows: "4 5 6|x y z|false false false" }] } }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "bound to a blank, or an error"
-        fails:
-            - 'after the load: p shows'
-            - 'no warning at "bindValueTo=\"\""'
-            - 'no warning at "bindValueTo=\"$e\""'
-            - 'unexpected error cells-bad-attribute-value at "bindValueTo=\"\""'
-            - 'unexpected error doenet-w0203 at "$e"'
-            - 'unexpected error cells-no-default-prop at "<textInput name=\"t2\" prefill=\"a\" bindValueTo=\"$e\"/>"'
-            - 'unexpected error cells-no-default-prop at "<textInput name=\"t3\" prefill=\"a\">$e</textInput>"'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
     js:
         ref: "#5970"
         reason: "the prefill isn't used, a boolean input's included, and no warning"
@@ -306,15 +294,6 @@ steps:
     - { do: typeMath, name: m1, value: "8", expect: { showsOf: [{ name: p, shows: 8 8|8 }] } }
     - { do: setBoolean, name: c, value: false, expect: { showsOf: [{ name: p, shows: 5 6|8 }] } }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "bound to a blank while nothing is shown"
-        fails:
-            - 'after the load: p shows'
-            - 'no info at "bindValueTo=\"$cc\""'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 5 (setBoolean): p shows'
     js:
         ref: "#5970, #3949"
         reason: "the prefill isn't used, and the entry is lost once the conditional has shown something; no info"
@@ -10078,13 +10057,6 @@ expect: { renders: { r: { vertices: [[1, 1.5], [2, 1.5], [2, 4.5], [1, 4.5]] } }
 steps:
     - { do: drag, name: r, part: 3, to: [4, 6], expect: { renders: { r: { vertices: [[1, 1.5], [4, 1.5], [4, 4.5], [1, 4.5]] } }, showsOf: [{ name: p, shows: "3" }] } }
     - { do: drag, name: r, part: 1, to: [0, 2], expect: { renders: { r: { vertices: [[0, 2], [4, 2], [4, 6], [0, 6]] } }, showsOf: [{ name: p, shows: "4" }] } }
-expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "the height is written before the corner"
-        fails:
-            - 'after step 1 (drag): p shows'
-            - 'after step 1 (drag): renders r: vertices'
 ```
 
 ### INTERACTION-2.5: an object is attracted when its distance is at most the threshold

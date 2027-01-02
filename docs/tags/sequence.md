@@ -410,11 +410,6 @@ steps:
       value: "6"
       expect: { shows: "[6] 1, 2, 3, 4, 5, 7, 8, 9, 10" }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "exclude=\"$e 0 6\""'
     js:
         ref: "#3949"
         reason: "no info at load, where a reader could leave something missing or unusable"
@@ -448,11 +443,6 @@ steps:
       value: e
       expect: { shows: "[e] a, b, c, d, f" }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "exclude=\"$t E\""'
     js:
         ref: "#3949"
         reason: "no info at load, where a reader could leave something missing or unusable"
@@ -486,11 +476,6 @@ steps:
       value: "6x"
       expect: { shows: "[6 x] x, 3 x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "exclude=\"2x $e 6x\""'
     js:
         ref: "#3949"
         reason: "no info at load, where a reader could leave something missing or unusable"

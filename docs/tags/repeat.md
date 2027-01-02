@@ -922,11 +922,6 @@ steps:
     - { do: focus, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: 0 0 }] } }
     - { do: focus, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: 1 1 }] } }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "a name alone in its iteration has the iteration's address"
-        fails:
-            - 'after the load: renders r1: link'
     js:
         ref: "#5970"
         reason: "a name alone in its iteration has the iteration's address"

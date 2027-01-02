@@ -328,11 +328,6 @@ expect:
         - { level: error, marks: 'format="new1"' }
         - { level: error, marks: 'format="new2"' }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "format on an extend of a math is read, not refused"
-        fails:
-            - "after the load: r shows"
     js:
         ref: "#3072"
         reason: "an info at the tag, with no error box"

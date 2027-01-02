@@ -4850,17 +4850,6 @@ expect:
         - { level: error, marks: 'format="latex"' }
         - { level: error, marks: 'referencesAreFunctionSymbols="$h"' }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "the extend reads the source's text again"
-        fails:
-            - 'after the load: q shows'
-            - 'no error at "splitSymbols"'
-            - 'no error at "functionSymbols=\"g\""'
-            - 'no error at "splitSymbols=\"false\""'
-            - 'no error at "parseScientificNotation"'
-            - 'no error at "format=\"latex\""'
-            - 'no error at "referencesAreFunctionSymbols=\"$h\""'
     js:
         ref: "#5970"
         reason: "the extend reads the source's text again"
@@ -4880,11 +4869,6 @@ principle: REFERENCES-2.2
 doenetML: <setup><text name="t">ab+h(x)</text></setup><p name="p"><math extend="$t"/>|<math extend="$t" splitSymbols="false"/>|<math extend="$t" functionSymbols="h"/></p>
 expect: { showsOf: [{ name: p, shows: 'a b + h x|\operatorname{ab} + h x|a b + h(x)' }] }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "the attribute is ignored where a text is extended"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#5970"
         reason: "the attribute is ignored where a text is extended"

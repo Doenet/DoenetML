@@ -714,13 +714,6 @@ expect:
         - { level: warning, marks: preSelect }
         - { level: warning, marks: preSelect }
 expectedFailures:
-    cells:
-        ref: "#5973"
-        reason: "no warning at the choices"
-        fails:
-            - 'after the load (variant 1): no warning at "preSelect"'
-            - 'after the load (variant 2): no warning at "preSelect"'
-            - 'after the load (variant 3): no warning at "preSelect"'
     js:
         ref: "#3750"
         reason: "no warning at the ignored preSelect"
@@ -1520,11 +1513,6 @@ doenetML: |
     <p name="p">$a.text|$b.text|$ci.choiceTexts</p>
 expect: { showsOf: [{ name: p, shows: "one two|T four|one two, T four" }] }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "the footnote's text is counted"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#5970"
         reason: "the footnote's text is counted"
