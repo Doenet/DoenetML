@@ -108,13 +108,14 @@ fn corner_gives(shape: &str, k: usize, want: f64) {
 }
 
 /// A corner dragged changes the place and the size, which ask for different
-/// values of `v`: the place's, the first write, wins (INTERACTION-2.4).
+/// values of `v`: the place's, the first write, wins, also where the drag
+/// leaves the place as it is (INTERACTION-2.4).
 #[test]
 fn a_corner_dragged_writes_the_place() {
     let corner = r#"<rectangle name="s" vertices="(1,$v/2)" width="4" height="$v"/>"#;
     let center = r#"<rectangle name="s" center="(1,$v)" width="4" height="$v"/>"#;
     corner_gives(corner, 0, 4.4);
-    corner_gives(corner, 2, 3.7);
+    corner_gives(corner, 2, 3.0);
     for k in 0..4 {
         corner_gives(center, k, 3.35);
     }

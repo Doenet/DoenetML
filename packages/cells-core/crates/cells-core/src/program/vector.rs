@@ -4061,9 +4061,14 @@ impl VecOp {
                 if (0..2 * d).any(|i| !kept(i) && !next[i].is_finite()) {
                     return false;
                 }
+                // A rectangle's place comes before its size, also where it
+                // stays as it is (INTERACTION-2.4).
+                let placed = matches!(by, PairBy::Corner | PairBy::Center);
                 for i in 0..2 * d {
                     if !kept(i) && next[i] != inp[i] {
                         out.write(inputs[i], next[i]);
+                    } else if placed && i < d {
+                        out.keep(inputs[i], inp[i]);
                     }
                 }
                 true

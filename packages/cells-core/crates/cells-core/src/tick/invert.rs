@@ -3438,13 +3438,6 @@ impl RequestEngine<'_> {
             // Each entry is a write of its own, the first one first.
             let by_entry = produced.writes.len() > 1 && self.writes_by_entry(ins.op);
             if by_entry {
-                // A place or a size that stays as it is gives way to one
-                // that changes, where both read one value (a vector's head
-                // given by its displacement).
-                if matches!(ins.op, Op::Vec(..)) {
-                    let stays = |&(c, v): &(CellIdx, f64)| self.cells.get(c.index()) == Some(&v);
-                    (produced.writes.as_mut_slice()).order_by_key(stays);
-                }
                 self.make_ranks(produced.writes.len() as u32);
             }
             self.builds_on = self.builds_on(ins.op);
