@@ -225,6 +225,102 @@ describe("two documents on one page", () => {
         }
     });
 
+    it("moving to another attempt hands over the last one's state, to its own host, and other flags keep the work on screen", async () => {
+        const reports: { attempt: number; docId: string; state: string }[] = [];
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        const show = (attempt: number, flags = {}) =>
+            act(async () =>
+                root.render(
+                    <DoenetML
+                        doenetML={`<textInput name="t" /><p>Typed: $t</p>`}
+                        activityId="act"
+                        docId={`doc${attempt}`}
+                        attemptNumber={attempt}
+                        flags={flags}
+                        reportScoreAndStateCallback={({ docId, state }) =>
+                            reports.push({
+                                attempt,
+                                docId,
+                                state: JSON.stringify(state),
+                            })
+                        }
+                    />,
+                ),
+            );
+        const shows = (text: string) =>
+            vi.waitFor(() => expect(container.textContent).toContain(text), {
+                timeout: 10000,
+            });
+        const type = async (text: string) => {
+            const input = container.querySelector("input")!;
+            await act(async () => {
+                Object.getOwnPropertyDescriptor(
+                    Object.getPrototypeOf(input),
+                    "value",
+                )!.set!.call(input, text);
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            await act(async () => {
+                input.dispatchEvent(
+                    new FocusEvent("focusout", { bubbles: true }),
+                );
+            });
+            await shows(`Typed: ${text}`);
+            // The page has its mirror; the host's report waits.
+            await act(() => new Promise((done) => setTimeout(done, 100)));
+        };
+        try {
+            await show(1);
+            await vi.waitFor(
+                () => expect(container.querySelector("input")).not.toBeNull(),
+                { timeout: 10000 },
+            );
+            await vi.waitFor(() => expect(reports).toHaveLength(1));
+            await type("kept");
+            expect(reports).toHaveLength(1);
+
+            // Read-only now: the work stays, and is handed over.
+            await show(1, { readOnly: true });
+            await vi.waitFor(
+                () =>
+                    expect(container.querySelector("input")!.disabled).toBe(
+                        true,
+                    ),
+                { timeout: 10000 },
+            );
+            await shows("Typed: kept");
+            expect(reports).toHaveLength(2);
+            expect(reports[1]).toMatchObject({ attempt: 1, docId: "doc1" });
+            expect(reports[1].state).toContain("kept");
+
+            await show(1);
+            await vi.waitFor(
+                () =>
+                    expect(container.querySelector("input")!.disabled).toBe(
+                        false,
+                    ),
+                { timeout: 10000 },
+            );
+            await type("more");
+            await show(2);
+            await vi.waitFor(
+                () => expect(container.textContent).not.toContain("more"),
+                { timeout: 10000 },
+            );
+            await vi.waitFor(() =>
+                expect(reports.at(-1)).toMatchObject({ attempt: 2 }),
+            );
+            const more = reports.filter((r) => r.state.includes("more"));
+            expect(more).toHaveLength(1);
+            expect(more[0]).toMatchObject({ attempt: 1, docId: "doc1" });
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    });
+
     it("two stores report to their own hosts", async () => {
         const host = (docId: string): HostSettings => ({
             activityId: "act",

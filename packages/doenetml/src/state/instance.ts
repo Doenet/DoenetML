@@ -45,6 +45,14 @@ export type DoenetInstance = {
      * over if the page goes away first; the worker's next report takes it
      * away. */
     pendingStateReport?: ScoreAndStateReport;
+    /** The newest state the document on screen has sent, reported or held
+     * back: what a reload of the same work goes on from
+     * (`stateToGoOnFrom`). */
+    latestState?: ScoreAndStateReport["state"];
+    /** The host of the load last left for another (`leaveDocument`), and
+     * its generation: a report of it still on its way goes there, not to
+     * the document now loading. */
+    left?: { generation: number; host: HostSettings };
     /**
      * Set while the reports are held back from the host because the saved
      * work it holds could not be restored, or isn't restored yet, and the

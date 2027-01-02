@@ -347,16 +347,54 @@ export function replaceSavedState(instance: DoenetInstance) {
  * the same state or newer. Synchronous throughout: a page being unloaded
  * gives no time to ask the worker.
  */
-export function flushPendingStateReport(instance: DoenetInstance) {
+export function flushPendingStateReport(
+    instance: DoenetInstance,
+    host: HostSettings = instance.host,
+) {
     const pending = instance.pendingStateReport;
     if (!pending) return;
     instance.pendingStateReport = undefined;
     try {
-        reportScoreAndState(instance.host, pending, { synchronous: true });
+        reportScoreAndState(host, pending, { synchronous: true });
     } catch (err) {
         // A host's callback threw; there is nothing left to retry.
         console.warn("Could not deliver the pending state report", err);
     }
+}
+
+/**
+ * The document on screen is about to be replaced by another load: another
+ * attempt, variant or source, or the same with other flags. What its
+ * throttle holds back, up to a minute's work, is handed over first, to
+ * `host`, the one it was loaded for: its ids and its callback name the
+ * attempt the work is of, and the instance's are the new one's already.
+ */
+export function leaveDocument(instance: DoenetInstance, host: HostSettings) {
+    instance.left = { generation: instance.loadGeneration, host };
+    flushPendingStateReport(instance, host);
+}
+
+/**
+ * The state a reload of the same work (the same source and attempt, with
+ * other flags or another language) goes on from: what the reader has done,
+ * not what the host gave when it was first loaded. The host replaces it by
+ * giving, with the new flags, another `initialState` (`givenNow`) than it
+ * gave until then (`given`), unless that is what this document reported. None while the
+ * reports are held: the saved work couldn't be restored, and the host is to
+ * be asked, and told, as at first.
+ */
+export function stateToGoOnFrom(
+    instance: DoenetInstance,
+    given: unknown,
+    givenNow: unknown,
+): ScoreAndStateReport["state"] | undefined {
+    const { latestState } = instance;
+    if (latestState === undefined || instance.stateSaveHold) return undefined;
+    const now = JSON.stringify(givenNow ?? null);
+    return now === JSON.stringify(given ?? null) ||
+        now === JSON.stringify(latestState)
+        ? latestState
+        : undefined;
 }
 
 /**

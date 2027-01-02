@@ -32,6 +32,7 @@ import {
     holdStateSaves,
     takesAction,
     receiveStateReport,
+    reportScoreAndState,
     releaseStateSaveHold,
     requestSolutionView,
     sendEvent,
@@ -309,10 +310,14 @@ export const coreThunks = {
             {
                 flags,
                 attempt = {},
+                goOnFrom,
                 generation,
             }: {
                 flags: DoenetMLFlags;
                 attempt?: Attempt;
+                /** The state to restore in place of the attempt's, whether
+                 * or not the host lets its own be loaded. */
+                goOnFrom?: DoenetInstance["latestState"];
                 /** The load's (`DoenetInstance.loadGeneration`). */
                 generation?: number;
             },
@@ -344,8 +349,11 @@ export const coreThunks = {
                 );
                 if (isStaleLoad(instance, generation)) return;
                 await worker.initialize({
-                    flags,
+                    flags: goOnFrom
+                        ? { ...flags, allowLoadState: true }
+                        : flags,
                     ...attempt,
+                    ...(goOnFrom ? { initialState: goOnFrom } : {}),
                     // The latest, not the attempt's: a change while the
                     // load started is not lost. None is no key, which
                     // the worker reads as none.
@@ -373,13 +381,20 @@ export const coreThunks = {
                     report: ScoreAndStateReport,
                     options?: { pending: boolean },
                 ) => {
-                    if (
-                        instance.stateSaveHold &&
-                        isStaleLoad(instance, generation)
-                    ) {
-                        return;
+                    const named = withCid(report, cid);
+                    if (isStaleLoad(instance, generation)) {
+                        if (instance.stateSaveHold) return;
+                        const { left } = instance;
+                        if (left && left.generation === generation) {
+                            // Newer than what was handed over as it was
+                            // left, a mirror too: nothing reports it later.
+                            reportScoreAndState(left.host, named);
+                            return;
+                        }
+                    } else {
+                        instance.latestState = named.state;
                     }
-                    receiveStateReport(instance, withCid(report, cid), options);
+                    receiveStateReport(instance, named, options);
                 };
                 await worker.setStateReporter(
                     Comlink.proxy((report: ScoreAndStateReport) =>
