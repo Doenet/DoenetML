@@ -14,6 +14,7 @@
 import React from "react";
 import {
     VirtualKeyboard,
+    getVirtualKeyboardElementContaining,
     getVirtualKeyboardTrayElement,
     isInVirtualKeyboardTray,
     type KeyCommand,
@@ -21,10 +22,12 @@ import {
 import "@doenet/virtual-keyboard/style.css";
 import type { Direction, Translator } from "@doenet/i18n";
 import {
-    hasCoarsePrimaryPointer,
-    subscribeToPrimaryPointerType,
-} from "@doenet/utils";
+    InDocumentMathKeyStrip,
+    focusedMathInputBox,
+} from "./in-document-math-key-strip";
+import { useHasCoarsePrimaryPointer } from "./primary-pointer";
 
+export { useHasCoarsePrimaryPointer };
 export { getVirtualKeyboardTrayElement, isInVirtualKeyboardTray };
 export type { KeyCommand };
 
@@ -124,10 +127,17 @@ export function useVirtualKeyboard(): VirtualKeyboardHub {
  * The keyboard and its context around a viewer, as `DoenetViewer`'s
  * `WrapWithKeyboard`: with `addVirtualKeyboard` (the default), the tray, or
  * with `externalVirtualKeyboardProvided` the page's keyboard's messages.
+ *
+ * With `mathKeyStrip`, a row of math keys on top of a touch device's own
+ * keyboard: drawn here, or with `externalVirtualKeyboardProvided` by the
+ * embedding page. That page's keys and the focus reports it needs then come
+ * and go without `addVirtualKeyboard` too, which stays off so the device's
+ * keyboard stays up.
  */
 export function WithVirtualKeyboard({
     addVirtualKeyboard,
     externalVirtualKeyboardProvided,
+    mathKeyStrip = false,
     theme,
     translate,
     direction,
@@ -136,6 +146,7 @@ export function WithVirtualKeyboard({
 }: React.PropsWithChildren<{
     addVirtualKeyboard: boolean;
     externalVirtualKeyboardProvided: boolean;
+    mathKeyStrip?: boolean;
     /** Whether the document's source writes a math input, known before the
      * core renders one. */
     sourceHasMathInput?: boolean;
@@ -173,6 +184,11 @@ export function WithVirtualKeyboard({
         hub.hasKeyListeners,
         () => false,
     );
+    const systemKeyboardRequested = React.useSyncExternalStore(
+        hub.subscribeSystemKeyboard,
+        hub.systemKeyboardRequested,
+        () => false,
+    );
     return (
         <VirtualKeyboardContext.Provider value={hub}>
             {children}
@@ -180,7 +196,8 @@ export function WithVirtualKeyboard({
                 `DoenetViewer` draws inside its own wrapper: nothing reads it,
                 and here it would stop the document's bottom margin from
                 collapsing. The tray draws into a root of its own. */}
-            {addVirtualKeyboard ? (
+            {addVirtualKeyboard ||
+            (mathKeyStrip && externalVirtualKeyboardProvided) ? (
                 <>
                     <VirtualKeyboard
                         externalVirtualKeyboardProvided={
@@ -190,6 +207,7 @@ export function WithVirtualKeyboard({
                         theme={theme}
                         translate={translate}
                         direction={direction}
+                        getFocusedInputRect={focusedMathInputBox}
                         onClick={onClick}
                         // In a document without a math input, the keys are
                         // drawn only if the reader opens the tray, by its
@@ -204,16 +222,18 @@ export function WithVirtualKeyboard({
                     />
                 </>
             ) : null}
+            {mathKeyStrip && !externalVirtualKeyboardProvided ? (
+                <InDocumentMathKeyStrip
+                    ownerRef={hub.focused}
+                    deviceKeyboardInPlay={
+                        !addVirtualKeyboard || systemKeyboardRequested
+                    }
+                    onKeys={onClick}
+                    theme={theme}
+                    translate={translate}
+                />
+            ) : null}
         </VirtualKeyboardContext.Provider>
-    );
-}
-
-/** Whether the primary pointer is coarse (a touch screen). */
-export function useHasCoarsePrimaryPointer(): boolean {
-    return React.useSyncExternalStore(
-        subscribeToPrimaryPointerType,
-        hasCoarsePrimaryPointer,
-        () => false,
     );
 }
 
@@ -318,8 +338,8 @@ export function applyKeys(
 
 /**
  * The focus handling of a math input with the keyboard, as `DoenetViewer`'s:
- * focusing claims the keys; a blur into the tray keeps the claim and the
- * edit open until focus leaves the tray; any other blur releases the claim
+ * focusing claims the keys; a blur into the tray (or the math key strip)
+ * keeps the claim and the edit open until focus leaves it; any other blur releases the claim
  * and calls `onEndEditing` (the commit).
  */
 export function useVirtualKeyboardFocus(
@@ -364,7 +384,7 @@ export function useVirtualKeyboardFocus(
             }
             // Focus moved into the tray to type with it: the input is still
             // being edited until focus leaves the tray for elsewhere.
-            const tray = getVirtualKeyboardTrayElement();
+            const tray = getVirtualKeyboardElementContaining(relatedTarget);
             if (!tray) return;
             const handleTrayFocusOut = (event: FocusEvent) => {
                 const next = event.relatedTarget;

@@ -43,9 +43,15 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-/** A math input under an external keyboard, with a store that records the
- * actions it is sent. */
-async function mount({ submit }: { submit?: () => void } = {}) {
+/** A math input under an external keyboard, or the `keyboard` given, with a
+ * store that records the actions it is sent. */
+async function mount({
+    submit,
+    keyboard,
+}: {
+    submit?: () => void;
+    keyboard?: Partial<React.ComponentProps<typeof WithVirtualKeyboard>>;
+} = {}) {
     const actions: any[] = [];
     vi.spyOn(coreActions, "dispatchAction").mockImplementation(
         (action: any) => {
@@ -84,6 +90,7 @@ async function mount({ submit }: { submit?: () => void } = {}) {
                 <WithVirtualKeyboard
                     addVirtualKeyboard={true}
                     externalVirtualKeyboardProvided={true}
+                    {...keyboard}
                 >
                     <AnswerSubmitContext.Provider value={submit ?? null}>
                         <MathInput node={node} htmlId="mi" ancestors="" />
@@ -187,6 +194,81 @@ describe("the virtual keyboard in the prototype", () => {
         stubPointer(false);
         const { root, textarea } = await mount();
         expect(textarea.inputMode).toBe("text");
+        await act(() => root.unmount());
+    });
+});
+
+describe("the math key strip", () => {
+    const strip = () =>
+        document.querySelector<HTMLElement>(".doenet-math-key-strip");
+    const key = (name: string) =>
+        strip()!.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
+    /** The strip follows focus once it has landed, a tick later. */
+    const settle = () => act(() => new Promise((ok) => setTimeout(ok, 0)));
+    const committed = (actions: any[]) =>
+        actions.some((action) => action.actionName === "updateValue");
+
+    it("types into the input, which stays being edited while focus is in it", async () => {
+        stubPointer(true);
+        const { root, textarea, field, actions } = await mount({
+            keyboard: {
+                addVirtualKeyboard: false,
+                externalVirtualKeyboardProvided: false,
+                mathKeyStrip: true,
+            },
+        });
+        expect(textarea.inputMode).toBe("text");
+        await act(() => textarea.focus());
+        await settle();
+        await act(() => key("pi").click());
+        expect(latexOf(field)).toBe("π");
+
+        await act(() => key("pi").focus());
+        await settle();
+        expect(committed(actions)).toBe(false);
+        await act(() => key("pi").click());
+        expect(latexOf(field)).toBe("ππ");
+
+        // Leaving the strip for elsewhere ends the edit.
+        await act(() =>
+            document.querySelector<HTMLElement>("#elsewhere")!.focus(),
+        );
+        expect(committed(actions)).toBe(true);
+        await act(() => root.unmount());
+        expect(strip()).toBe(null);
+    });
+
+    it("is drawn by the embedding page, whose keys arrive with no Doenet keyboard", async () => {
+        stubPointer(true);
+        const post = vi.spyOn(window.parent, "postMessage");
+        const { root, textarea, field, keys } = await mount({
+            keyboard: { addVirtualKeyboard: false, mathKeyStrip: true },
+        });
+        expect(strip()).toBe(null);
+        // The device's keyboard stays up.
+        expect(textarea.inputMode).toBe("text");
+        await act(() => textarea.focus());
+        await settle();
+        expect(post).toHaveBeenCalledWith(
+            expect.objectContaining({
+                subject: "keyboard-focus",
+                mathInputFocused: true,
+                inputRect: { top: 0, bottom: 0 },
+            }),
+            "*",
+        );
+        await keys([{ type: "write", command: "y" }]);
+        expect(latexOf(field)).toBe("y");
+        await act(() => root.unmount());
+    });
+
+    it("takes no keys from the embedding page unless turned on", async () => {
+        const { root, textarea, field, keys } = await mount({
+            keyboard: { addVirtualKeyboard: false },
+        });
+        await act(() => textarea.focus());
+        await keys([{ type: "write", command: "y" }]);
+        expect(latexOf(field)).toBe("");
         await act(() => root.unmount());
     });
 });
