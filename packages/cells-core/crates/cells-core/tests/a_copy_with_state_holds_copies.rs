@@ -22,3 +22,18 @@ fn a_coordinate_that_is_a_copy_keeps_where_it_was_dragged() {
         assert_eq!(at(&doc), [-1.0, 7.0], "{copy}");
     }
 }
+
+/// Groups whose maths extend each other are in error, each at its own; a
+/// copy with state of them loads too (it went round them without end).
+#[test]
+fn a_copy_of_extends_of_each_other_loads() {
+    let body = r#"<module name="z"><group name="k"><math extend="$l"/></group>
+        <group name="l"><math extend="$k"/></group></module>"#;
+    let src = format!(r#"{body}<module copyWithState="$z"/><text name="t">after</text>"#);
+    let doc = cells_core::testing::test_utils::load(&src).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == cells_core::DiagnosticKind::Error)
+    );
+}

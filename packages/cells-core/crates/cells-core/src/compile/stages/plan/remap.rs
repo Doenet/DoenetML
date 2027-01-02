@@ -705,7 +705,10 @@ impl Planning<'_> {
                 None => self.made_again_source(t, to)?,
             },
         };
-        while ft == t {
+        // Two that extend each other lead back to where it began.
+        let mut met = Vec::new();
+        while ft == t && !met.contains(&from) {
+            met.push(from);
             let row = self.rd.own_row(t, from);
             match self.clones.of.get(&(t, from)) {
                 Some(&((nt, next), _)) if nt == t && row.cloned && !row.copy.unlinked() => {
