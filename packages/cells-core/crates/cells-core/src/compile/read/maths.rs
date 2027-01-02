@@ -2869,7 +2869,7 @@ impl SourceReader<'_> {
     /// How many entries list `x` of template `t` has, where it is written as
     /// text or as tags of one value each, or is a literal sequence.
     fn fixed_length(&self, t: TemplateId, x: ElemId) -> Option<usize> {
-        if let Some(n) = self.written_length(t, x) {
+        if let Some(n) = self.list_written(self.elem(t, x).node) {
             return Some(n);
         }
         let el = self.elem(t, x);

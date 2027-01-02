@@ -3213,28 +3213,6 @@ impl<'a> SourceReader<'a> {
                 .is_some_and(|k| k > 1)
     }
 
-    /// How many entries list `x` of template `t` has, where it is written
-    /// as text alone.
-    pub(super) fn written_length(&self, t: TemplateId, x: ElemId) -> Option<usize> {
-        let (el, d) = (self.elem(t, x), self.dast);
-        let is_written = el.node != NodeId::NONE
-            && d.kind(el.node) == NodeKind::Element
-            && d.str(el.node) == "list"
-            && d.attrs(el.node)
-                .all(|a| matches!(d.attr_name(a), "name" | "type" | "hide" | "fixed"));
-        if !is_written {
-            return None;
-        }
-        let [text] = d.children(el.node) else {
-            return None;
-        };
-        (d.kind(*text) == NodeKind::Text).then(|| {
-            (crate::components::values::list::split_pieces(d.str(*text)).iter())
-                .filter(|p| !p.trim().is_empty())
-                .count()
-        })
-    }
-
     /// Whether every value slider `x` of template `t` takes is a place
     /// among `length`: whole numbers from 1 to it, each written.
     fn slides_within(&self, t: TemplateId, x: ElemId, length: usize) -> bool {
@@ -3331,7 +3309,7 @@ impl<'a> SourceReader<'a> {
         let whole_index = match (&plan.entries[..], &plan.steps[..]) {
             ([entry], &[Step::Elem(x)]) => match entry.index.terms[..] {
                 [IndexTerm::Cell(c, _)] => self
-                    .written_length(self.template_up(t, plan.hops), x)
+                    .list_written(self.elem(self.template_up(t, plan.hops), x).node)
                     .zip(Some(c)),
                 _ => None,
             },

@@ -142,6 +142,24 @@ impl SourceReader<'_> {
             .then_some(when)
     }
 
+    /// How many entries the `<list>` written at `n` has, where it holds text
+    /// alone and is made from no other: as its text is split, at most its
+    /// `maxNumber`.
+    pub(super) fn list_written(&self, n: NodeId) -> Option<usize> {
+        let d = self.dast;
+        if n == NodeId::NONE || d.kind(n) != NodeKind::Element || d.str(n) != "list" {
+            return None;
+        }
+        let held = crate::components::values::list::split_pieces(&self.text_alone(n)?).len();
+        match d.attr_peek(n, "maxNumber") {
+            None => Some(held),
+            Some(a) => {
+                let most = self.attr_text(a)?.trim().parse::<f64>().ok()?;
+                (most >= 0.0).then(|| held.min(most as usize))
+            }
+        }
+    }
+
     /// How many entries an index into element `n` can name, where its
     /// DoenetML writes them; a math of one value has none.
     fn entries_written(&self, n: NodeId) -> Option<usize> {
@@ -161,8 +179,8 @@ impl SourceReader<'_> {
                 })
                 .sum(),
             "select" => attr("numToSelect")?.trim().parse().ok(),
-            "repeatForSequence" | "sequence" => attr("length")?.trim().parse().ok(),
-            "list" => Some(pieces(&self.text_alone(n)?)),
+            "repeatForSequence" | "sequence" => self.sequence_written(n),
+            "list" => self.list_written(n),
             "math" => {
                 let text = self.text_alone(n)?;
                 let one = || text.trim().parse::<f64>().is_ok().then_some(0);

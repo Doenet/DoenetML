@@ -414,16 +414,29 @@ impl SourceReader<'_> {
         self.literal_sequence_run(row).map(|(_, _, n)| n)
     }
 
+    /// [`Self::literal_sequence_count`] of the sequence written at `n`,
+    /// which is made from no other.
+    pub(in crate::compile) fn sequence_written(&self, n: NodeId) -> Option<usize> {
+        let made = self.dast.copy_kind(n).is_some();
+        let (_, _, count) = (!made).then(|| self.sequence_run(|_| n))??;
+        (count >= 0.0 && count.is_finite()).then_some(count as usize)
+    }
+
     /// Its first value, its step and how many it has, where
     /// [`Self::literal_sequence_count`] is known: of letters, their numbers.
     pub(in crate::compile) fn literal_sequence_run(&self, row: &Elem) -> Option<(f64, f64, f64)> {
+        self.sequence_run(|name| row.attr_node(self.dast, name))
+    }
+
+    /// The same of the sequence whose attributes are each written at `at`.
+    fn sequence_run(&self, at: impl Fn(&str) -> NodeId) -> Option<(f64, f64, f64)> {
         let d = self.dast;
         let letters = d
-            .attr_peek(row.attr_node(d, "type"), "type")
+            .attr_peek(at("type"), "type")
             .and_then(|a| self.attr_text(a))
             .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("letters"));
         let number = |name: &str| -> Option<Option<f64>> {
-            match d.attr_peek(row.attr_node(d, name), name) {
+            match d.attr_peek(at(name), name) {
                 None => Some(None),
                 Some(a) => {
                     let text = self.attr_text(a)?;
@@ -435,7 +448,7 @@ impl SourceReader<'_> {
                 }
             }
         };
-        let written = |name: &str| d.attr_peek(row.attr_node(d, name), name).is_some();
+        let written = |name: &str| d.attr_peek(at(name), name).is_some();
         if written("exclude")
             // Letters round their step, and drop a length no whole step
             // makes (`letter_run`).

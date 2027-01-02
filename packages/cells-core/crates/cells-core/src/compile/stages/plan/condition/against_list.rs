@@ -297,7 +297,7 @@ impl Planning<'_> {
         });
         Some(match written {
             Some((rt, scope, node)) if node != NodeId::NONE => match self.rd.dast.str(node) {
-                "sequence" => self.sequence_count(rt, scope, node),
+                "sequence" => self.sequence_count(node),
                 "list" if self.written_count(rt, scope, node) == Count::NeverOne => Count::NeverOne,
                 _ => Count::MayBeOne,
             },
@@ -319,7 +319,7 @@ impl Planning<'_> {
             NodeKind::Element if d.str(n) == "list" && self.items_told(t, scope, n) => {
                 self.written_count(t, scope, n)
             }
-            NodeKind::Element if d.str(n) == "sequence" => match self.sequence_count(t, scope, n) {
+            NodeKind::Element if d.str(n) == "sequence" => match self.sequence_count(n) {
                 Count::MayBeOne if !self.rd.reads_an_input(t, scope, &[n]) => Count::NeverOne,
                 count => count,
             },
@@ -402,14 +402,17 @@ impl Planning<'_> {
     /// How many items `<sequence>` `n` gives: its `length`, where that is a
     /// number, or none while something else it reads is no value. One not
     /// known may be one.
-    fn sequence_count(&self, t: TemplateId, scope: ElemId, n: NodeId) -> Count {
+    fn sequence_count(&self, n: NodeId) -> Count {
         let d = self.rd.dast;
-        let length = (d.attr_peek(n, "length"))
-            .and_then(|a| self.rd.attr_text(a))
-            .and_then(|s| s.trim().parse::<usize>().ok());
-        let changes = self.rd.reads_an_input(t, scope, &[n]);
+        if let Some(k) = self.rd.sequence_written(n) {
+            return Count::Exactly(k);
+        }
+        let length = (d
+            .attr_peek(n, "length")
+            .filter(|_| d.attr_peek(n, "exclude").is_none()))
+        .and_then(|a| self.rd.attr_text(a))
+        .and_then(|s| s.trim().parse::<usize>().ok());
         match length {
-            Some(k) if !changes => Count::Exactly(k),
             Some(k) if k > 1 => Count::NeverOne,
             _ => Count::MayBeOne,
         }
@@ -450,10 +453,7 @@ impl Planning<'_> {
     /// words, and each list or sequence in it, by what is written.
     fn count_written(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> Count {
         let d = self.rd.dast;
-        // One with a repeat holds what its iterations do: what is written in
-        // the repeat names the iteration's value, and is read there alone.
-        if self.repeats_in(n)
-            && let Ok(p) = (self.rd).plan_value_ref(&mut self.ar, t, scope, n, "a condition")
+        if let Ok(p) = (self.rd).plan_value_ref(&mut self.ar, t, scope, n, "a condition")
             && let Some(k) = self.static_entries(t, p)
         {
             return Count::Exactly(k);
@@ -463,37 +463,12 @@ impl Planning<'_> {
         for &c in d.children(n).to_vec().iter() {
             match d.kind(c) {
                 NodeKind::Text => {
-                    let mut depth = 0i32;
-                    let mut in_word = false;
-                    for ch in d.str(c).chars() {
-                        match ch {
-                            '(' | '[' | '{' => {
-                                depth += 1;
-                                if !in_word {
-                                    least += 1;
-                                    in_word = true;
-                                }
-                            }
-                            ')' | ']' | '}' => depth -= 1,
-                            ',' if depth == 0 => in_word = false,
-                            c if c.is_whitespace() && depth == 0 => in_word = false,
-                            _ if !in_word => {
-                                least += 1;
-                                in_word = true;
-                            }
-                            _ => {}
-                        }
-                    }
+                    least += crate::components::values::list::split_pieces(d.str(c)).len();
                 }
-                NodeKind::Element if d.str(c) == "sequence" => {
-                    let length = (d.attr_peek(c, "length"))
-                        .and_then(|a| self.rd.attr_text(a))
-                        .and_then(|s| s.trim().parse::<usize>().ok());
-                    match length {
-                        Some(k) => least += k,
-                        None => changes = true,
-                    }
-                }
+                NodeKind::Element if d.str(c) == "sequence" => match self.sequence_count(c) {
+                    Count::Exactly(k) => least += k,
+                    Count::NeverOne | Count::MayBeOne => changes = true,
+                },
                 NodeKind::Element if matches!(d.str(c), "repeat" | "repeatForSequence") => {
                     changes = true;
                 }
