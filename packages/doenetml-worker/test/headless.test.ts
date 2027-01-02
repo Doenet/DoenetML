@@ -897,4 +897,76 @@ describe("cells headless core", () => {
         await expect(core.advanceTime!(1)).rejects.toThrow(/animation steps/);
         await core.terminate();
     });
+
+    describe("the credit if submitted, of answers made since the load", () => {
+        const answer = (name: string, value: number) =>
+            `<p><answer name="${name}"><mathInput name="${name}i"/>${value}</answer></p>`;
+        /** Each answer's key and credit if submitted, once `entries` are
+         * entered, and the same from the state saved then. */
+        async function credits(doenetML: string, entries: [string, string][]) {
+            const core = await factory.create({ doenetML });
+            await core.getAnswers();
+            for (const [path, text] of entries) {
+                await core.dispatchAction({
+                    componentIdx: await componentIdx(core, path),
+                    actionName: "updateValue",
+                    args: { text },
+                });
+            }
+            const saved = await factory.create({
+                doenetML,
+                savedState: await core.serializeState(),
+            });
+            const read = async (c: typeof core) =>
+                Object.fromEntries(
+                    (await c.getAnswers()).map((a) => [
+                        a.stableKey,
+                        a.creditAchievedIfSubmit,
+                    ]),
+                );
+            const both = { live: await read(core), saved: await read(saved) };
+            await core.terminate();
+            await saved.terminate();
+            return both;
+        }
+
+        it("is each answer's own after a repeat has grown", async () => {
+            const { live, saved } = await credits(
+                `<mathInput name="n" prefill="1"/><repeatForSequence name="r" length="$n">${answer("a", 4)}</repeatForSequence>${answer("z", 5)}`,
+                [
+                    ["n", "3"],
+                    ["r[2].ai", "4"],
+                ],
+            );
+            expect(live).toEqual({
+                "r[1].a": 0,
+                "r[2].a": 1,
+                "r[3].a": 0,
+                z: 0,
+            });
+            expect(saved).toEqual(live);
+        });
+
+        it("is under the answer's key once the case it is in shows, and under none once it doesn't", async () => {
+            const source = `<mathInput name="n" prefill="0"/><conditionalContent name="c"><case condition="$n>1">${answer("a", 4)}</case><else>${answer("e", 7)}</else></conditionalContent>${answer("z", 5)}`;
+            const shown = await credits(source, [
+                ["n", "3"],
+                ["c.ai", "4"],
+                ["zi", "5"],
+            ]);
+            expect(shown.live).toEqual({ "c.a": 1, null: 0, z: 1 });
+            expect(shown.saved).toEqual(shown.live);
+        });
+
+        it("is not disturbed by an answer a submission shows", async () => {
+            const { live } = await credits(
+                `${answer("a", 4)}<conditionalContent name="c"><case condition="$a.numSubmissions>0">${answer("b", 4)}</case></conditionalContent>${answer("z", 5)}`,
+                [
+                    ["ai", "4"],
+                    ["zi", "5"],
+                ],
+            );
+            expect(live).toMatchObject({ a: 1, z: 1 });
+        });
+    });
 });
