@@ -18,6 +18,8 @@ measured and why; this file says how to run it. The results are in
   core is driven through, and the server that serves them (`serve.mjs`).
   `browser/tti/`: the viewer's time to interactive over
   emulated networks, run by hand (METHOD.md, "The TTI layer").
+- `wasm-use/`: how much of the cells wasm documents use, run by hand
+  (below).
 - `scripts/`: what a person runs besides a layer: the pages
   (`render.mjs`, with a module per page that has one of its own), the
   corpus listing, the regression check.
@@ -145,6 +147,35 @@ cells core's page, and `@doenet/standalone` with the worker it starts. A set who
 
 Memory per viewer on a page is `packages/memory-benchmark`
 (`--core cells` or `--core rust` for the scenarios with an equivalent).
+
+## How much of the cells wasm documents use
+
+`npm run wasm-use -w @doenet/benchmark` loads and uses every document of
+docs-nextra, the fixtures, the end-to-end tests and the spec cases in a copy
+of the release build that notes which functions ran. The report gives, in
+bytes of the shipped file, what one document uses, the common core that all
+of them use, what goes with a feature, what nothing runs, and what splitting
+the file in two would serve. It takes about a quarter of an hour and 12 GB of
+memory (`SHARDS=1` for 4 GB), and changes nothing in the shipped build.
+
+It needs a release build of the cells core, `npm run test:before` in
+`packages/doenetml-worker-javascript`, and
+binaryen 117's `wasm-opt` and `wasm-split` on the PATH or in the folder
+`BINARYEN` names. Each run has its own folder, `.bench/wasm-use/run-<time>/`,
+with `report.md`, `summary.json` (the numbers to compare between builds) and
+`unused.tsv`. Old runs are not deleted.
+
+Read the figures with these limits in mind:
+
+- a function counts whole once any of it runs, so use is overstated, and one
+  inlined into its callers counts in each;
+- the reader's actions are made up from what is drawn (`actions.ts`), and some
+  are missing, so what nothing runs is a place to look, not a list of dead
+  code;
+- documents are not weighted by how often they are used.
+
+At `8ae95468`, of 10,753 kB of code, every ordinary document ran 1,565 kB, and
+the median document 2,436 kB.
 
 ## Past layers
 

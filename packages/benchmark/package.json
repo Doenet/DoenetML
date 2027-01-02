@@ -17,6 +17,7 @@
         "render": "node scripts/render.mjs",
         "viewer-check": "node scripts/viewer-check.mjs",
         "perf-diff": "scripts/perf-diff.sh",
+        "wasm-use": "node wasm-use/instrument.mjs && node wasm-use/measure.mjs && node --max-old-space-size=8192 wasm-use/report.mjs",
         "build:legacy-viewer": "vite build -c browser/legacy-viewer/vite.config.ts"
     },
     "devDependencies": {
