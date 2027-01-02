@@ -37,6 +37,7 @@ pub(crate) mod list_actions;
 mod live_choices;
 mod math_cases;
 mod mixed_cases;
+pub(crate) use math_cases::READS as MATH_READS;
 mod no_case;
 mod own_branch;
 mod parse_errors;
@@ -1719,19 +1720,41 @@ impl Dast {
         }
         let names = crate::compile::Names::default();
         let mut found = Vec::new();
+        let mut inputs = Vec::new();
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element {
                 continue;
+            }
+            if matches!(self.str(n), "mathInput" | "textInput" | "booleanInput") {
+                inputs.push(n);
             }
             for a in self.attrs(n) {
                 if let &[m] = self.attr_children(a)
                     && let &[to] = self.macro_path(m)
                     && !self.macro_has_index(m)
-                    && one_value(self.str(n), self.attr_name(a))
+                    && (one_value(self.str(n), self.attr_name(a))
+                        || self.attr_name(a).eq_ignore_ascii_case("bindValueTo"))
                     && (names.only(self, self.strings.get(to))).is_some_and(|g| empty(self, g))
                 {
                     found.push((n, a));
                 }
+            }
+        }
+        // An input whose content is one is bound to nothing, as with none
+        // written, with no diagnostic (INTERACTION-1.1, #5970).
+        for n in inputs {
+            let is_one = |d: &Dast, m: NodeId| {
+                d.kind(m) == NodeKind::Macro
+                    && !d.macro_has_index(m)
+                    && matches!(d.macro_path(m), &[to]
+                        if names.only(d, d.strings.get(to)).is_some_and(|g| empty(d, g)))
+            };
+            let held = self.children(n);
+            if held.iter().any(|&m| is_one(self, m)) {
+                let kept = (held.iter().copied())
+                    .filter(|&m| !is_one(self, m))
+                    .collect();
+                self.write_children(n, kept);
             }
         }
         // Last first, so each one's id stays where it is.

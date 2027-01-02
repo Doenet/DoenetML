@@ -67,7 +67,7 @@ pub(super) enum MathCases {
 }
 
 /// The attributes that say how a math's text is read.
-const READS: [&str; 5] = [
+pub(crate) const READS: [&str; 5] = [
     "format",
     "splitSymbols",
     "functionSymbols",

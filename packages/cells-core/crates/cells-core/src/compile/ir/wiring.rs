@@ -822,6 +822,17 @@ impl ElemWiring {
             .unwrap_or_else(Source::absent)
     }
 
+    /// What prop `port` was planned as, held in a hidden port, its given
+    /// leaves with it.
+    pub(crate) fn hide(&mut self, port: Port) -> Port {
+        let source = self.take(port);
+        let held = self.hidden(source);
+        for at in self.given.values_mut().filter(|at| **at == port) {
+            *at = held;
+        }
+        held
+    }
+
     /// `source` planned for `port` in place of what was.
     pub(crate) fn replace(&mut self, port: Port, source: Source) {
         self.props[port.index()] = Some(source);

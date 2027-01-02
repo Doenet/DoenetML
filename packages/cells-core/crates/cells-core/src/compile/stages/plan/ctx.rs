@@ -1225,8 +1225,9 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(None);
         }
         // A graph shows no text where it is written: what it draws is no
-        // part of a paragraph's text, as in the current core (#4870).
-        if ty.graph_bounds().is_some() {
+        // part of a paragraph's text, as in the current core (#4870). Nor is
+        // a footnote, a note on that text (footnote.marker).
+        if ty.graph_bounds().is_some() || ty.is_a_note() {
             return Ok(Some(Source::Leaf(Leaf::GivenText(Some(
                 self.p.ar.intern_literal(self.p.rd.dast, ""),
             )))));
@@ -1763,7 +1764,13 @@ impl<'a> PlanCtx<'_, 'a> {
             if let Some(q) = self.p.rd.shown_by_choice(&mut self.p.ar, self.t, p) {
                 let value = show(self, wiring, q);
                 let texts = vec![wiring.hidden(value); def.branches.len()];
-                return Ok(Some(self.text_of_the_case(whole, (at, k), texts, wiring)));
+                return Ok(Some(self.text_of_the_case(
+                    whole,
+                    (at, k),
+                    texts,
+                    None,
+                    wiring,
+                )));
             }
         }
         shown
@@ -1905,62 +1912,89 @@ impl<'a> PlanCtx<'_, 'a> {
             };
             texts.push(wiring.hidden(joined));
         }
-        Ok(Some(self.text_of_the_case(whole, (at, k), texts, wiring)))
+        Ok(Some(self.text_of_the_case(
+            whole,
+            (at, k),
+            texts,
+            None,
+            wiring,
+        )))
     }
 
-    /// `text`, of what the conditional reference `p` reads shows whole, or
-    /// the empty text while it shows no case (VALUES-1.7). `text` itself
-    /// where `p` is read no such way.
-    pub(crate) fn empty_with_no_case(
+    /// `value`, of what the conditional reference `p` reads shows whole, or
+    /// while it shows no case what port `none` holds, with none the empty
+    /// text (VALUES-1.7). `value` itself where `p` is read no such way.
+    pub(crate) fn or_with_no_case(
         &mut self,
         p: RefId,
-        text: Wire,
+        value: Wire,
+        none: Option<Port>,
         wiring: &mut ElemWiring,
     ) -> Wire {
+        let Some((cid, k)) = self.case_read_whole(p) else {
+            return value;
+        };
         let mut whole = self.p.ar.refs[p.index()].clone();
-        let Some(Step::Iface(cid, path)) = whole.steps.pop() else {
-            return text;
-        };
-        let Some(&Step::Elem(k)) = whole.steps.last() else {
-            return text;
-        };
-        let n = self.p.rd.choice(cid).branches.len();
-        if !path.is_empty() || !whole.entries.is_empty() || n + 1 > crate::limits::MAX_VEC_IN - 1 {
-            return text;
-        }
+        whole.steps.pop();
         whole.prop = None;
         let at = self.p.rd.template_up(self.t, whole.hops);
-        let texts = vec![wiring.hidden(text.source); n];
-        self.text_of_the_case(&whole, (at, k), texts, wiring).into()
+        let n = self.p.rd.choice(cid).branches.len();
+        let values = vec![wiring.hidden(value.source); n];
+        self.text_of_the_case(&whole, (at, k), values, none, wiring)
+            .into()
+    }
+
+    /// The choice whose shown case reference `p` reads whole, and the
+    /// element it is.
+    fn case_read_whole(&self, p: RefId) -> Option<(ChoiceId, ElemId)> {
+        let plan = &self.p.ar.refs[p.index()];
+        let [.., Step::Elem(k), Step::Iface(cid, path)] = &plan.steps[..] else {
+            return None;
+        };
+        let fits = self.p.rd.choice(*cid).branches.len() + 1 < crate::limits::MAX_VEC_IN;
+        (path.is_empty() && plan.entries.is_empty() && fits).then_some((*cid, *k))
+    }
+
+    /// Whether the conditional reference `p` names whole at times shows no
+    /// case, which an input bound to it has its own entry while
+    /// (INTERACTION-1.1, #5970). None where it names none.
+    pub(crate) fn case_may_be_none(&self, p: RefId) -> Option<bool> {
+        // The default prop is what a name alone reads.
+        let whole = (self.p.ar.refs[p.index()].prop)
+            .is_none_or(|rp| rp.of.default_prop() == Some(&*rp.name()));
+        let (cid, _) = self.case_read_whole(p).filter(|_| whole)?;
+        Some(self.p.rd.choice(cid).may_show_none())
     }
 
     /// The one of `texts`, a text for each case of the choice `whole` names,
-    /// component `k` of template `at`, of the case it shows; the empty text
-    /// while it shows none.
+    /// component `k` of template `at`, of the case it shows; while it shows
+    /// none, what port `none` holds, or with none the empty text.
     fn text_of_the_case(
         &mut self,
         whole: &RefPlan,
         (at, k): (TemplateId, ElemId),
         texts: Vec<Port>,
+        none: Option<Port>,
         wiring: &mut ElemWiring,
     ) -> Source {
-        let empty = self.p.ar.intern_literal(self.p.rd.dast, "");
-        // A constant: a change while it shows none lands nowhere.
-        let empty = Source::constant(empty.to_value());
-        self.one_of_the_case(whole, (at, k), texts, empty, wiring)
+        let none = none.unwrap_or_else(|| {
+            let empty = self.p.ar.intern_literal(self.p.rd.dast, "");
+            // A constant: a change while it shows none lands nowhere.
+            wiring.hidden(Source::constant(empty.to_value()))
+        });
+        self.one_of_the_case(whole, (at, k), texts, none, wiring)
     }
 
-    /// The one of `values`, as [`Self::text_of_the_case`]'s texts; `none`
-    /// while it shows no case.
+    /// The one of `values`, as [`Self::text_of_the_case`]'s texts; what port
+    /// `none` holds while it shows no case.
     fn one_of_the_case(
         &mut self,
         whole: &RefPlan,
         (at, k): (TemplateId, ElemId),
         values: Vec<Port>,
-        none: Source,
+        none: Port,
         wiring: &mut ElemWiring,
     ) -> Source {
-        let none = wiring.hidden(none);
         // The case shown, 1-based, 0 for none: one more, to pick past
         // `none`.
         let ty = self.p.rd.own_row(at, k).component_type;
@@ -2118,7 +2152,7 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             let shown = self.joined_ref(wiring, q);
             let texts = vec![wiring.hidden(shown); n];
-            return Some(self.text_of_the_case(&whole, (self.t, k), texts, wiring));
+            return Some(self.text_of_the_case(&whole, (self.t, k), texts, None, wiring));
         }
         let n = def.num_to_select?;
         let row = self.p.rd.own_row(self.t, k);
@@ -12229,7 +12263,8 @@ impl<'a> PlanCtx<'_, 'a> {
                 let held = (each.iter())
                     .map(|&n| wiring.hidden(Source::constant(n as f64)))
                     .collect();
-                self.one_of_the_case(&whole, (self.t, k), held, Source::constant(0.0), wiring)
+                let none = wiring.hidden(Source::constant(0.0));
+                self.one_of_the_case(&whole, (self.t, k), held, none, wiring)
             };
             let held = wiring.hidden(held);
             now = wiring.hidden(Source::computed(OpSpec::Add, vec![now, held]));
@@ -13451,22 +13486,23 @@ enum RowPlace {
     Repeated(ElemId),
 }
 
-/// The `children` of `ctx`'s element that are part of its text: of a
-/// choice, which holds inline content, all but a block and the like
-/// (choiceInput.choice-content); of any other, all.
+/// The `children` of `ctx`'s element that are part of its text: no footnote,
+/// a note on it (footnote.marker), and of a choice, which holds inline
+/// content, no block or the like (choiceInput.choice-content).
 fn read_in_its_text(ctx: &PlanCtx<'_, '_>, mut children: Vec<Child>) -> Vec<Child> {
-    if ctx.component_type().plays(Role::Choice) {
-        let rd = &ctx.p.rd;
-        children.retain(|ch| match *ch {
-            Child::Elem(k) => {
-                let node = rd.own_row(ctx.t, k).node;
-                node == NodeId::NONE
-                    || rd.dast.kind(node) != NodeKind::Element
-                    || !crate::components::values::text::no_inline_content(rd.dast, node)
-            }
-            _ => true,
-        });
-    }
+    let rd = &ctx.p.rd;
+    let choice = ctx.component_type().plays(Role::Choice);
+    children.retain(|ch| match *ch {
+        Child::Elem(k) => {
+            let row = rd.own_row(ctx.t, k);
+            !row.component_type.is_a_note()
+                && !(choice
+                    && row.node != NodeId::NONE
+                    && rd.dast.kind(row.node) == NodeKind::Element
+                    && crate::components::values::text::no_inline_content(rd.dast, row.node))
+        }
+        _ => true,
+    });
     children
 }
 

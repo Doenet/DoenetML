@@ -75,7 +75,8 @@ fn a_block_in_a_choice_is_no_part_of_its_text() {
         ("<section>no</section>", "a"),
         ("<ul><li>no</li></ul>", "a"),
         ("<p>yes</p>", "ayes"),
-        ("<footnote>yes</footnote>", "ayes"),
+        // A note on the text, no part of it (footnote.marker, #5973).
+        ("<footnote>no</footnote>", "a"),
         ("<em>yes</em>", "ayes"),
     ] {
         let mut doc = load(&format!(

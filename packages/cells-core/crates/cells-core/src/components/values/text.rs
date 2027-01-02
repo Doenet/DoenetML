@@ -377,7 +377,7 @@ pub(crate) fn text_of_children(
         // blank (VALUES-1.7).
         ChildValue::Reference(p) if ctx.shows_nothing_at_times(p) => {
             let shown = of_reference(ctx, wiring, p);
-            ctx.empty_with_no_case(p, shown, wiring)
+            ctx.or_with_no_case(p, shown, None, wiring)
         }
         ChildValue::Reference(p) => of_reference(ctx, wiring, p),
         // One text written in it and nothing else: that text, which a

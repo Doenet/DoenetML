@@ -407,7 +407,9 @@ pub mod boolean_input {
         ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
     ) -> crate::error::Result<crate::compile::api::ElemWiring> {
         use crate::compile::api::*;
-        let attrs = Attrs::of(ctx.record());
+        let mut attrs = Attrs::of(ctx.record());
+        let at_times = bound_at_times(ctx, &mut attrs.children, &mut attrs.bindValueTo);
+        let at_times = at_times.and_then(|p| Some((p, bound(ctx, p)?)));
         // An element child (a `<description>`) binds nothing, as before.
         let element = attrs.children.element.is_some();
         let mut follows = None;
@@ -504,7 +506,52 @@ pub mod boolean_input {
                 Source::vector(crate::program::VecOp::Follow, vec![entered, prefill, held]),
             );
         }
+        if let Some((p, bound)) = at_times {
+            bind_at_times(ctx, &mut wiring, Props::PORTS.value, p, bound);
+        }
         Ok(wiring)
+    }
+}
+
+pub(crate) use binding::{bind_at_times, bound_at_times};
+
+mod binding {
+    use crate::compile::api::*;
+
+    /// What an input is bound to at times: the conditional with no else that its
+    /// content `children`, or `bind`, its `bindValueTo`, names. Both are then
+    /// read as not written, for what the input holds while no case is shown
+    /// (INTERACTION-1.1, #5970); [`bind_at_times`] binds it.
+    pub(crate) fn bound_at_times(
+        ctx: &PlanCtx<'_, '_>,
+        children: &mut ValueChildren,
+        bind: &mut Option<RefId>,
+    ) -> Option<RefId> {
+        let p = match children.value {
+            ChildValue::Reference(p) => p,
+            ChildValue::Blank => (*bind)?,
+            _ => return None,
+        };
+        if ctx.case_may_be_none(p) != Some(true) {
+            return None;
+        }
+        (children.value, children.references) = (ChildValue::Blank, 0);
+        *bind = None;
+        Some(p)
+    }
+
+    /// `port` of an input planned as bound to nothing: `bound` while the
+    /// conditional `p` names shows a case, and its own while it shows none.
+    pub(crate) fn bind_at_times(
+        ctx: &mut PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        port: Port,
+        p: RefId,
+        bound: Wire,
+    ) {
+        let own = wiring.hide(port);
+        let value = ctx.or_with_no_case(p, bound, Some(own), wiring);
+        wiring.replace(port, value.source);
     }
 }
 

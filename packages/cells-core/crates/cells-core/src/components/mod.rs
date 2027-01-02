@@ -2244,6 +2244,12 @@ impl ComponentType {
         self.def().default_prop
     }
 
+    /// Whether it is a note on the text it is written in, no part of that
+    /// text (a footnote, footnote.marker).
+    pub(crate) fn is_a_note(self) -> bool {
+        (self.def().counted).is_some_and(|c| matches!(c.counter, Counter::Footnotes))
+    }
+
     /// The prop a container of this type draws in place of the one text
     /// written in it ([`Flags::text_drawn`]).
     pub(crate) fn drawn_text_prop(self) -> &'static str {
@@ -3239,6 +3245,9 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
 pub(crate) fn attr_is_setting(tag: &str, attr: &str) -> bool {
     attr_is_boolean(tag, attr)
         || attr.eq_ignore_ascii_case("addControls")
+        // Bound to nothing then (INTERACTION-1.1).
+        || (attr.eq_ignore_ascii_case("bindValueTo")
+            && matches!(tag, "mathInput" | "textInput" | "booleanInput"))
         || ComponentType::from_tag(tag).is_some_and(|ty| {
             (ty.prop_defs().iter())
                 .any(|d| d.choices.is_some() && d.attr_name().eq_ignore_ascii_case(attr))
@@ -3352,6 +3361,10 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
     };
+    // An input bound to nothing (INTERACTION-1.1, #5970).
+    if quoted && attr.eq_ignore_ascii_case("bindValueTo") && ty.is_input() {
+        return true;
+    }
     // A style's number and its settings, on what they style (#4229) and in
     // the style's own definition (#4199). A palette's name reads its own.
     if attr.eq_ignore_ascii_case("styleNumber")
@@ -4409,7 +4422,7 @@ mod tests {
         // written while that shows nothing (#5716).
         // `word_shown`: an attribute of words that names a conditional reads
         // the word its case shows (#5713).
-        // `empty_with_no_case`: a `<text>` of a conditional that shows no case
+        // `or_with_no_case`: a `<text>` of a conditional that shows no case
         // is empty, not a blank (VALUES-1.7).
         // `placed_lines` and `placed_entries`: a matrix's rows and columns
         // are placed through a group, a select or a conditional (#5381).

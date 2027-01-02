@@ -287,7 +287,14 @@ const DEFAULT_WIDTH: &str = "50px";
 /// [`plan_input`], the `minWidth` it writes, and the `prefill` of one that does not start as it,
 /// where a document reads it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let mut wiring = plan_input(ctx)?;
+    let mut at_times = None;
+    let mut wiring = plan_input(ctx, &mut at_times)?;
+    // Its own while the conditional it is bound to shows no case, else the
+    // math of what that shows (INTERACTION-1.1, #5970).
+    if let Some(p) = at_times {
+        let bound = bound_math(ctx, &mut wiring, p);
+        super::bind_at_times(ctx, &mut wiring, Props::PORTS.expr, p, bound);
+    }
     // One of its own, or one an answer makes, which has no width written.
     if let Some(written) = Attrs::of(ctx.record()).minWidth {
         let width =
@@ -319,7 +326,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let attrs = Attrs::of(ctx.record());
     let bound = attrs.bindValueTo.is_some() || !matches!(attrs.children.value, ChildValue::Blank);
-    if let Some(prefill) = attrs.prefill.as_ref().filter(|_| bound) {
+    if let Some(prefill) = attrs
+        .prefill
+        .as_ref()
+        .filter(|_| bound && at_times.is_none())
+    {
         let id = ctx.math_read_with(&prefill.nodes, reading(&attrs, latex_format(&attrs)))?;
         wiring.set_planned([(
             Props::PORTS.prefill,
@@ -333,8 +344,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// stays a numeric input. Unbound, its `expr` is an essential math cell
 /// holding the prefill (or its children's text) and `value` evaluates it.
 /// A `prefill="$n"` is not a binding: the expression starts as `$n`'s
-/// value when the input is first built.
-fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+/// value when the input is first built. One bound to a conditional that at
+/// times shows nothing is planned as unbound, that conditional in `at_times`.
+fn plan_input(ctx: &mut PlanCtx<'_, '_>, at_times: &mut Option<RefId>) -> Result<ElemWiring> {
     if let Some(error) = ctx.input_as_content() {
         return Err(error);
     }
@@ -353,6 +365,18 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Some(scientific) = ctx.answer_setting("parseScientificNotation")
     {
         attrs.parseScientificNotation = !is_false(&scientific);
+    }
+    // A list input's entries are those of the case shown, and a case of
+    // what a math input can't hold is told of below.
+    let held = |ctx: &mut PlanCtx<'_, '_>, p| {
+        !ctx.names_booleans(p) && ctx.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::List)
+    };
+    let named = match attrs.children.value {
+        ChildValue::Reference(p) => Some(p),
+        _ => attrs.bindValueTo,
+    };
+    if attrs.list != Some(Some(true)) && named.is_some_and(|p| held(ctx, p)) {
+        *at_times = super::bound_at_times(ctx, &mut attrs.children, &mut attrs.bindValueTo);
     }
     // Its content comes before `bindValueTo` (INTERACTION-1.1, #3607).
     let has_content = !matches!(attrs.children.value, ChildValue::Blank);
@@ -949,6 +973,29 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         defaults,
     );
     Ok(wiring)
+}
+
+/// The math of what reference `p` names, which an entry is written through:
+/// a text's as its content reads it, and a number's as math.
+pub(super) fn bound_math(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Wire {
+    let named = Source::reference(p);
+    if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text) {
+        let text = wiring.hidden(named);
+        let read = ctx.read_text_as_written(p);
+        return Source::computed(OpSpec::Sym(read), vec![text]).into();
+    }
+    let expr = bound_expr(ctx, wiring, &named);
+    let expr = wiring.hidden(expr.source);
+    // A math takes any math, one that holds a number too.
+    let symbolic = ctx.ref_kind(p) == Some(ValueKind::Math);
+    let number = wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::NumberAsMath {
+            writes: true,
+            symbolic,
+        }),
+        vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
+    ));
+    Source::held_by(expr, expr, number).into()
 }
 
 /// The expression of what `value`, one reference, names, which a request

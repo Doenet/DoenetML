@@ -1520,6 +1520,9 @@ impl Document {
                 // A value its `hide` hides is not in its parent's text
                 // (ADR 0071).
                 Child::Component(k) if self.hidden_value(k) => {}
+                // A footnote is a note on the text, not in it
+                // (footnote.marker).
+                Child::Component(k) if self.component_type(k).is_a_note() => {}
                 Child::Component(k) => self.push_text(k, out),
             }
         }

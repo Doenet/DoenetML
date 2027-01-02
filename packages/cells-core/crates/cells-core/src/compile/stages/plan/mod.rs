@@ -2010,6 +2010,56 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// How a math's text is read decides what it holds, so an extend can't
+    /// say it, whatever its value: an error at each such attribute
+    /// (REFERENCES-1.9). One of a text is the first to read it as math, and
+    /// an input reads what is entered so.
+    fn refuse_reading_attributes(&self, t: TemplateId, e: ElemId) -> Result<()> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        if row.cloned
+            || row.node.is_none()
+            || d.kind(row.node) != crate::dast::NodeKind::Element
+            || d.copy_kind(row.node) != Some(CopyKind::Extend)
+            || ComponentType::from_tag(d.str(row.node)).is_none_or(|ty| {
+                ty.is_input() || ty.def().machinery == Some(crate::components::Machinery::Answer)
+            })
+        {
+            return Ok(());
+        }
+        let (Some(p), Some(m)) = (
+            row.extend,
+            (d.attr_peek(row.node, "extend")).and_then(|a| self.rd.single_macro(a)),
+        ) else {
+            return Ok(());
+        };
+        if self.ar.refs[p.index()].names_nothing()
+            || self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text)
+        {
+            return Ok(());
+        }
+        let mut errors: Vec<Error> = (d.attrs(row.node))
+            .map(|a| d.attr_name(a))
+            .filter(|n| {
+                (crate::dast::MATH_READS.iter()).any(|read| crate::dast::same_attr(read, n))
+            })
+            .map(|n| Error::AtAttr {
+                attr: n.to_string(),
+                error: Box::new(Error::ExtendAttributeChangesContent {
+                    attribute: n.to_string(),
+                    referent: format!("${}", d.macro_written(m)),
+                    tag: d.str(row.node).to_string(),
+                    source_is_list: None,
+                }),
+            })
+            .collect();
+        match errors.len() {
+            0 => Ok(()),
+            1 => Err(errors.pop().expect("one")),
+            _ => Err(Error::Several(errors)),
+        }
+    }
+
     /// A list's `type` (a chart's too) decides how its entries are read,
     /// which an extend, the same list again, can't change: an error at it,
     /// even naming the
@@ -2323,6 +2373,7 @@ impl<'a> Planning<'a> {
         // value: an error, and the element boxed (REFERENCES-1.9).
         self.refuse_maker_of_a_choice(t, e)?;
         self.refuse_extend_attributes(t, e)?;
+        self.refuse_reading_attributes(t, e)?;
         self.refuse_list_type(t, e)?;
         self.refuse_extend_children(t, e)?;
         // A list made from the list it is an item of would hold itself.

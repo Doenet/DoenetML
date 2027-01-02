@@ -105,6 +105,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.children.value = ChildValue::Blank;
     }
     attrs.bindValueTo = attrs.bindValueTo.filter(|&p| !ctx.names_error(p));
+    let at_times = super::bound_at_times(ctx, &mut attrs.children, &mut attrs.bindValueTo);
     let element = attrs.children.element.is_some();
     // A prefill naming a value, which the input follows until a value is
     // written to it (#3649).
@@ -118,6 +119,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut lowered = None;
     // Bound to a point: the tuple of its coordinates, inside math.
     let mut point = None;
+    let mut of_case = None;
     let mut written = None;
     let value: Wire = match (&attrs.children.value, &attrs.bindValueTo) {
         _ if element => {
@@ -132,8 +134,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let p = *p;
             lowered = lowered_text(ctx, p)?;
             point = point_math(ctx, p)?;
+            of_case = Some(p).filter(|&p| is_math_of_a_case(ctx, p));
             match (&lowered, &point) {
-                (None, None) => bound_value(ctx, p)?,
+                (None, None) if of_case.is_none() => bound_value(ctx, p)?,
                 _ => Wire::absent(),
             }
         }
@@ -241,19 +244,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // math: a tuple of its dimension writes each coordinate, anything else
     // is refused and the point kept (COPIES-1.10, #4979; ADR 0076 §4,
     // amended).
-    if let Some(tuple) = point {
-        let tuple = Arg::Own(wiring.hidden(tuple));
-        let mut args = vec![tuple, tuple];
-        args.extend(
-            (2..crate::components::derived::MATH_SHOWN.len()).map(|_| Arg::Const(NO_VALUE)),
-        );
-        let spec = OpSpec::Sym(crate::program::SymKind::MathText {
-            latex: false,
-            number: false,
-            rounded: false,
-            plain: false,
-        });
-        wiring.replace(at.value, Source::op(spec, args));
+    if let Some(p) = of_case {
+        point = Some(super::math_input::bound_math(ctx, &mut wiring, p).source);
+    }
+    if let Some(math) = point {
+        let text = text_of_math(&mut wiring, math);
+        wiring.replace(at.value, text);
     }
     if let Some(written) = written {
         let text_of = crate::components::values::text::text_of;
@@ -301,6 +297,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             at.value,
             Source::vector(VecOp::Follow, vec![entered, at.prefill, held]),
         );
+    }
+    if let Some(p) = at_times {
+        let bound = if is_math_of_a_case(ctx, p) {
+            let math = super::math_input::bound_math(ctx, &mut wiring, p);
+            text_of_math(&mut wiring, math.source).into()
+        } else {
+            bound_value(ctx, p)?
+        };
+        super::bind_at_times(ctx, &mut wiring, at.value, p, bound);
     }
     // Its width while it is one line; its height is what it is either way.
     let one_line = match (&width_text, &attrs.width) {
@@ -708,6 +713,26 @@ fn point_math(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Source>> {
         .map(|id| Source::Flow(Flow::MathHandle(id, crate::program::Post::None))))
 }
 
+/// Whether reference `p` names a conditional whose cases each show a math.
+fn is_math_of_a_case(ctx: &PlanCtx<'_, '_>, p: RefId) -> bool {
+    ctx.case_may_be_none(p).is_some() && ctx.ref_kind(p) == Some(ValueKind::Math)
+}
+
+/// The text of `math`, as it shows with no display setting written, which an
+/// entry is read back into.
+fn text_of_math(wiring: &mut ElemWiring, math: Source) -> Source {
+    let math = Arg::Own(wiring.hidden(math));
+    let mut args = vec![math, math];
+    args.extend((2..crate::components::derived::MATH_SHOWN.len()).map(|_| Arg::Const(NO_VALUE)));
+    let spec = OpSpec::Sym(crate::program::SymKind::MathText {
+        latex: false,
+        number: false,
+        rounded: false,
+        plain: false,
+    });
+    Source::op(spec, args)
+}
+
 /// The text of the value reference `p` names, which a text written to it
 /// changes, as an input bound to it (a spreadsheet's `<cell>$n</cell>`).
 /// None for a number or a math of a type not told here (a repeat's `$v`).
@@ -747,7 +772,9 @@ pub(crate) fn text_written_through(
 fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
     use crate::components::derived::{MATH_SHOWN, NUMBER_SHOWN, NUMBER_SHOWN_NEVER_BLANK};
     let q = bound(ctx, p)?;
-    let whole = ctx.ref_prop_name(q).is_none();
+    // What the case shown of a conditional is, too (#5970).
+    let case = ctx.case_may_be_none(q).is_some();
+    let whole = case || ctx.ref_prop_name(q).is_none();
     // A boolean, by its word (#3552).
     if ctx.ref_kind(q) == Some(ValueKind::Boolean) {
         let word = OpSpec::Sym(crate::program::SymKind::BooleanWord { local: None });
@@ -756,7 +783,10 @@ fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
     if let Some(chosen) = ctx.chosen_texts(q) {
         return Ok(chosen.into());
     }
-    let ty = ctx.reference_type(q).ok().flatten();
+    let ty = match ctx.ref_kind(q).filter(|_| case) {
+        Some(ValueKind::Number) => Some(ComponentType::Number),
+        _ => ctx.reference_type(q).ok().flatten(),
+    };
     let (ty, number, names) = match ty {
         Some(ty @ ComponentType::Number) if whole => (ty, true, NUMBER_SHOWN),
         Some(ty @ ComponentType::Integer) if whole => (ty, true, NUMBER_SHOWN_NEVER_BLANK),
