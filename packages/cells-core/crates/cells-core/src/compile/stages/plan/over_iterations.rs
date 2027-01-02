@@ -122,10 +122,13 @@ impl Planning<'_> {
         // Only a list input's entries can be no coordinates: a repeat's or
         // a collect's points reach an input by their count alone, which
         // the shape follows.
-        // So can a list's that holds one (`<list>$i</list>`, #5779).
+        // So can a list's that holds one (`<list>$i</list>`, #5779), and
+        // those of a list written for the attribute, which may.
         let of_input_list = self.ar.refs[source.index()].prop.is_none()
-            && (self.rd.static_target(&self.ar, t, source))
-                .is_some_and(|(st, se)| self.rd.list_of_a_list_input(&self.ar, st, se));
+            && (self.rd.static_target(&self.ar, t, source)).is_some_and(|(st, se)| {
+                self.rd.list_of_a_list_input(&self.ar, st, se)
+                    || (self.rd.dast).is_written_for_attribute(self.rd.referent_row(st, se).node)
+            });
         if self.rd.names_list_input(&self.ar, t, source) || of_input_list {
             self.info_vertices_from_input(t, e);
         }

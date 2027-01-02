@@ -1236,8 +1236,8 @@ fn a_shape_over_a_math_that_lists_points_has_a_vertex_for_each() {
 }
 
 /// A list of maths written as pairs is a point from each where points are
-/// read; one that isn't, or whose count a value gives, is refused, never
-/// one point or a third coordinate dropped (#2989).
+/// read; one that isn't is refused, never one point or a third coordinate
+/// dropped (#2989).
 #[test]
 fn a_list_of_maths_read_as_points_is_a_point_from_each_or_an_error() {
     let mut doc = load(
@@ -1258,19 +1258,12 @@ fn a_list_of_maths_read_as_points_is_a_point_from_each_or_an_error() {
         common::text(&doc, "p"),
         "(1, 2), (9, 4), (5, 5)|(1, 2), (9, 4), (5, 5)|(9, 4)|3|(1, 2), (9, 4)"
     );
-    for given in ["$t", "$n (0,0)", "$f.maxima (0,0)"] {
-        let doc = load(&format!(
-            r#"<list name="t">(1,2) (3,4,5)</list><function name="f">sin(x)</function>
-            <mathInput list name="n" prefill="(1,2), (4,5)"><label>n</label></mathInput>
-            <graph decorative><polyline name="s" vertices="{given}"/></graph>"#
-        ))
-        .unwrap();
-        let said = format!("{:?}", doc.diagnostics());
-        assert!(
-            said.contains("a list of maths read as points"),
-            "{given}: {said}"
-        );
-    }
+    let doc = load(
+        r#"<list name="t">(1,2) (3,4,5)</list><graph decorative><polyline name="s" vertices="$t"/></graph>"#,
+    )
+    .unwrap();
+    let said = format!("{:?}", doc.diagnostics());
+    assert!(said.contains("a list of maths read as points"), "{said}");
 }
 
 /// A reference that is a coordinate of a written point is no point: a

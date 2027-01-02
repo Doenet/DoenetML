@@ -128,13 +128,15 @@ fn a_through_point_dragged_is_the_repeats() {
 }
 
 #[test]
-fn points_after_them_are_refused() {
-    let d = doc(r#"<graph><curve name="c" through="(5,5) $r (6,6)"/></graph>"#);
-    assert!(
-        (d.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
-        "{:?}",
-        d.diagnostics()
+fn points_after_them_follow_the_last() {
+    let mut d = doc(
+        r#"<graph><curve name="c" through="(5,5) $r (6,6)"/></graph><p name="t">$c.throughPoints</p>"#,
     );
+    assert_eq!(text(&d, "t"), "(5, 5), (0, 0), (1, 2), (2, 4), (6, 6)");
+    count(&mut d, 2.0);
+    assert_eq!(text(&d, "t"), "(5, 5), (0, 0), (1, 2), (6, 6)");
+    move_points(&mut d, "c", &[("throughX4", "throughY4")], &[(7.0, 8.0)]);
+    assert_eq!(text(&d, "t"), "(5, 5), (0, 0), (1, 2), (7, 8)");
 }
 
 /// Of several points an iteration, a step curve's, through each of them in
