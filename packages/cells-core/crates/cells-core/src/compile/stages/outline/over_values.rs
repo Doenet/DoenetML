@@ -1970,14 +1970,20 @@ impl Outlining<'_> {
                 break;
             }
         }
-        // By its names, `numItems`, and at most one index, a number.
+        // By its names, `numItems`, and at most one index, a number, after
+        // the names it is in by (`$r[1].w`), an index of which, a number
+        // too, is an iteration and not an entry.
         let plain = |m: NodeId, indexed: bool| {
-            let mut indices = 0;
+            let (mut indices, mut reached) = (0, false);
             let written = d.macro_parts(m).zip(d.macro_path(m)).all(|(part, &name)| {
                 let name = text(name);
-                (names.contains(&name) || matches!(name.as_str(), "numitems" | "numcomponents"))
+                let inside = reached;
+                reached |= names.contains(&name);
+                (!inside
+                    || names.contains(&name)
+                    || matches!(name.as_str(), "numitems" | "numcomponents"))
                     && d.part_indices(part).all(|index| {
-                        indices += 1;
+                        indices += usize::from(reached);
                         matches!(index, [k] if d.kind(*k) == NodeKind::Text
                             && d.str(*k).trim().parse::<u32>().is_ok())
                     })

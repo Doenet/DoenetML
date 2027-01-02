@@ -142,3 +142,50 @@ fn a_case_among_other_items_takes_its_entry_with_them() {
         );
     }
 }
+
+/// A case that names a list and one that writes its own each take any count
+/// (ACTIONS-1.4).
+#[test]
+fn a_list_written_in_an_else_takes_another_count() {
+    let cases = r#"<case condition="$c">$l</case><else><list type="math">8 9</list></else>"#;
+    for list in [
+        format!(
+            r#"<conditionalContent name="cc">{cases}</conditionalContent><list name="w">$cc</list>"#
+        ),
+        format!(
+            r#"<list name="w" type="math"><conditionalContent>{cases}</conditionalContent></list>"#
+        ),
+    ] {
+        steps(
+            &format!(
+                r#"<booleanInput name="c">true</booleanInput><list name="l" type="math">1 2</list>{list}<mathInput list name="i">$w</mathInput><p name="p">$w|$l</p>"#
+            ),
+            "1, 2|1, 2",
+            &[
+                ("5, 6, 7", "5, 6, 7|5, 6, 7"),
+                ("hide", "8, 9|5, 6, 7"),
+                ("3", "3|5, 6, 7"),
+                ("show", "5, 6, 7|5, 6, 7"),
+            ],
+        );
+    }
+}
+
+/// So in a repeat, each iteration its own list, read by `$r[1].w`.
+#[test]
+fn each_iteration_of_a_repeat_takes_another_count() {
+    for list in [
+        r#"<conditionalContent name="cc" condition="$c"><list type="math">1 2</list></conditionalContent><list name="w">$cc</list>"#,
+        r#"<list name="w" type="math"><conditionalContent><case condition="$c"><list type="math">1 2</list></case><else><list type="math">8 9</list></else></conditionalContent></list>"#,
+    ] {
+        let source = format!(
+            r#"<booleanInput name="c">true</booleanInput><repeat name="r" for="1 2">{list}<mathInput list name="i">$w</mathInput></repeat><p name="p">$r[1].w|$r[2].w</p>"#
+        );
+        let mut doc = load(&source).unwrap();
+        assert_eq!(text(&doc, "p"), "1, 2|1, 2", "{source}");
+        type_into(&mut doc, "r[1].i", "5, 6, 7");
+        assert_eq!(text(&doc, "p"), "5, 6, 7|1, 2", "{source}");
+        type_into(&mut doc, "r[2].i", "8");
+        assert_eq!(text(&doc, "p"), "5, 6, 7|8", "{source}");
+    }
+}
