@@ -119,12 +119,6 @@ expect:
         - { name: p, shows: '( -\infty, \infty )|[ -1, 1 ]|[ 0, 3 ]' }
         - { name: q, shows: '[ 0, 1 ]|[ 0, 2 ]|( -\infty, \infty )' }
 expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "the parMin and parMax written aren't its domain"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
     js:
         ref: "#2081"
         reason: "the domain is the range the curve is drawn over"
