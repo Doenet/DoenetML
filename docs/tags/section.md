@@ -182,14 +182,6 @@ doenetML: |
     <div name="d"><collect from="$g" componentType="section"/></div><section name="z"/>
     <p name="p">$a.sectionNumber $b.sectionNumber $z.sectionNumber</p>
 expect: { showsOf: [{ name: p, shows: "1 2 7" }, { name: g, shows: "R T" }, { name: d, shows: "R T" }] }
-expectedFailures:
-    cells:
-        ref: "#5890"
-        reason: "a collect of sections is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: d shows"
-            - 'after the load: unexpected error doenet-w0073 at "componentType=\"section\""'
 ```
 
 ```yaml case
@@ -200,13 +192,6 @@ doenetML: |
     <section name="s"/><repeatForSequence name="r" to="2"><section><title>R</title></section></repeatForSequence><section name="z"/>
     <p name="p">$s.sectionNumber $z.sectionNumber</p>
 expect: { showsOf: [{ name: p, shows: "3 6" }] }
-expectedFailures:
-    cells:
-        ref: "#5890"
-        reason: "a collect of sections is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-w0073 at "componentType=\"section\""'
 ```
 
 ```yaml case

@@ -391,6 +391,9 @@ pub(in crate::build) struct Builder<'c> {
     /// Collects whose count reads the counts of the
     /// repeats they gather from.
     pub(in crate::build) follows_counts: HashSet<CompIdx>,
+    /// The sections a collect gathered, each numbered at its own place,
+    /// in the order numbered (#5890).
+    pub(in crate::build) numbered_copies: Vec<CompIdx>,
     /// The slots of the counted values (ADR 0028), as the ports'
     /// attributes say.
     pub(in crate::build) counted_slots: Vec<SlotId>,
@@ -1118,6 +1121,7 @@ impl<'c> Builder<'c> {
             slot_scope: ChunkVec::with_chunks_for(slots),
             scope_repeat: Vec::new(),
             follows_counts: HashSet::default(),
+            numbered_copies: Vec::new(),
             counted_slots: Vec::new(),
             author_ops: Vec::new(),
             share_math: false,

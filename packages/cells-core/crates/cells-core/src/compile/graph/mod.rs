@@ -1013,6 +1013,8 @@ pub(super) struct Gathered {
     pub(super) places: Vec<Place>,
     /// Whether how many it gathers follows a count or a case.
     pub(super) follows: bool,
+    /// The counts and cases it follows.
+    pub(super) counts: Vec<GraphNode>,
 }
 
 impl Gathered {

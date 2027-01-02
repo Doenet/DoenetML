@@ -14,8 +14,10 @@
 
 use super::*;
 use crate::aggregate::{AggregateTree, COUNTED_TUPLE, Counter, Fill, rigid_opts, rigid_vertex};
+use crate::components::containers::section::{FULL_NUMBER, join_with};
 use crate::components::{AggOp, Aggregate, Collection, Scored};
 use crate::program::SymKind;
+use crate::program::texts::Sep;
 
 /// Stamping, aggregates: credit and section numbers in the template graph, as a
 /// build materializes them (`build/expand/aggregate.rs`).
@@ -67,6 +69,7 @@ impl<'c> Stamp<'c> {
         }
         self.check_work_credits(root);
         self.number_all(root);
+        self.numbers_of_copies();
         self.num_columns_all();
         self.grids();
         self.value_lists();
@@ -671,16 +674,22 @@ impl AggregateTree for Stamp<'_> {
     }
 
     /// A repeat's count, or a load-time choice's `numToSelect`, the port
-    /// past its props (`num_to_select_port`), when it has one.
-    fn count_node(&self, c: Comp) -> Option<GraphNode> {
-        let ty = self.component_type(c);
-        let p = ty
-            .count_prop()
-            .or_else(|| self.picks_at_load(c).then(|| ty.prop_defs().len()))?;
+    /// past its props (`num_to_select_port`), when it has one; the counts
+    /// a collect follows (#5890).
+    fn count_nodes(&self, c: Comp) -> Vec<GraphNode> {
         let Comp::Elem(t, e) = c else {
-            return None;
+            return Vec::new();
         };
-        (p < self.g.n_ports[t.index()][e.index()] as usize).then(|| self.slot(c, p))
+        if let Some(gathered) = self.collected.get(&(t, e)) {
+            return gathered.counts.clone();
+        }
+        let ty = self.component_type(c);
+        ty.count_prop()
+            .or_else(|| self.picks_at_load(c).then(|| ty.prop_defs().len()))
+            .filter(|&p| p < self.g.n_ports[t.index()][e.index()] as usize)
+            .map(|p| self.slot(c, p))
+            .into_iter()
+            .collect()
     }
 
     fn constant_node(&mut self, v: f64) -> GraphNode {
@@ -750,5 +759,141 @@ impl AggregateTree for Stamp<'_> {
 
     fn mark_counted(&mut self, s: GraphNode) {
         self.g.counted.push(s);
+    }
+}
+
+impl Stamp<'_> {
+    /// What each section a collect gathers computes from its number, which
+    /// is its own (PROPERTIES-2.2, #5890), as the build computes it again
+    /// (`Builder::recompute_numbered_copies`).
+    fn numbers_of_copies(&mut self) {
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let Some(copies) = self.collected.get(&(t, e)).map(|g| g.copies.clone()) else {
+                continue;
+            };
+            // The numbered component the collect is in.
+            let mut up = self.enclosing(t, e);
+            let (mut parent, mut lists) = (None, None);
+            while let Some((ut, ue)) = up {
+                let ty = self.component_type(Comp::Elem(ut, ue));
+                let numbered = ty.def().numbered;
+                if lists.is_none() && !ty.passes_list_items() {
+                    lists = Some(
+                        (numbered.and_then(|n| n.as_list))
+                            .is_some_and(|p| self.flag_on(Comp::Elem(ut, ue), p)),
+                    );
+                }
+                if numbered.is_some() {
+                    parent = Some((Comp::Elem(ut, ue), ty));
+                    break;
+                }
+                up = self.enclosing(ut, ue);
+            }
+            let parent = parent
+                .filter(|_| lists != Some(true))
+                .and_then(|(c, ty)| Some(self.slot(c, ty.prop_index(FULL_NUMBER)?)));
+            for copy in copies {
+                let ty = self.component_type(copy);
+                let Some(number) = ty.aggregate_prop(AggOp::Count, Collection::SectionsThrough)
+                else {
+                    continue;
+                };
+                let Some(&of) = self.copy_origin.get(&copy) else {
+                    continue;
+                };
+                // A section in it reads it through its copy's (the build's).
+                self.g.view_reads.extend(parent);
+                let n = self.slot(copy, number);
+                let mut own: FxMap<GraphNode, Option<GraphNode>> = FxMap::default();
+                own.insert(self.slot(of, number), Some(n));
+                if let Some(pi) = ty.prop_index(FULL_NUMBER) {
+                    let full = self.full_number_of_copy(t, of, n, parent);
+                    own.insert(self.slot(of, pi), Some(full));
+                    self.set(self.slot(copy, pi), Def::Alias(full));
+                }
+                for pi in (0..ty.prop_defs().len()).filter(|&pi| pi != number) {
+                    let (ours, theirs) = (self.slot(copy, pi), self.slot(of, pi));
+                    if self.g.defs[ours.index()] == Def::Alias(theirs)
+                        && let Some(again) = self.computed_again(t, theirs, &mut own)
+                    {
+                        self.set(ours, Def::Alias(again));
+                    }
+                }
+            }
+        }
+    }
+
+    /// The full number of a section whose own is node `n`, a copy of `of`
+    /// placed in a section whose full number is `parent`.
+    fn full_number_of_copy(
+        &mut self,
+        t: TemplateId,
+        of: Comp,
+        n: GraphNode,
+        parent: Option<GraphNode>,
+    ) -> GraphNode {
+        let mut written = of;
+        while let Some(&from) = self.copy_origin.get(&written) {
+            written = from;
+        }
+        let numbered = self.component_type(of).def().numbered;
+        let item = numbered
+            .and_then(|n| n.list_item)
+            .is_some_and(|p| self.flag_on(written, p));
+        let own = self.op(t, join_with(1, Sep::Dot), vec![n]);
+        let (Some(parent), Some(numbered), false) = (parent, numbered, item) else {
+            return own;
+        };
+        let include = self.const_of(written, numbered.include_parent);
+        if include == Some(0.0) {
+            return own;
+        }
+        let with_parent = self.op(t, join_with(2, Sep::Dot), vec![parent, n]);
+        if include.is_some() {
+            return with_parent;
+        }
+        let one = self.constant(1.0);
+        let includes = self.slot(of, numbered.include_parent);
+        let pick = self.op(t, OpSpec::Add, vec![includes, one]);
+        self.op(
+            t,
+            OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+            vec![pick, own, with_parent],
+        )
+    }
+
+    /// Node `n` computed again from the nodes `own` has for some of what
+    /// it is computed from; None for one computed from none of them.
+    fn computed_again(
+        &mut self,
+        t: TemplateId,
+        n: GraphNode,
+        own: &mut FxMap<GraphNode, Option<GraphNode>>,
+    ) -> Option<GraphNode> {
+        if let Some(&known) = own.get(&n) {
+            return known;
+        }
+        own.insert(n, None);
+        let again = match self.g.defs[n.index()].clone() {
+            Def::Alias(of) => self.computed_again(t, of, own),
+            Def::VecOut(of, k) => self
+                .computed_again(t, of, own)
+                .map(|of| self.value(t, Def::VecOut(of, k))),
+            Def::Op(op) => {
+                let ours: Vec<Option<GraphNode>> = (op.inputs().iter())
+                    .map(|&x| self.computed_again(t, x, own))
+                    .collect();
+                ours.iter().any(Option::is_some).then(|| {
+                    let inputs = (ours.iter().zip(op.inputs()))
+                        .map(|(ours, &x)| ours.unwrap_or(x))
+                        .collect();
+                    self.value(t, Def::op(*op, inputs))
+                })
+            }
+            Def::Unset | Def::Given(_) | Def::Const(_) => None,
+        };
+        own.insert(n, again);
+        again
     }
 }

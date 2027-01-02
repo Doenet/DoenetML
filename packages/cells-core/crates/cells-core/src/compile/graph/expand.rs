@@ -1455,6 +1455,7 @@ impl<'c> Stamp<'c> {
             copies,
             places,
             follows,
+            counts,
         };
         self.collected.insert((t, e), gathered);
     }
