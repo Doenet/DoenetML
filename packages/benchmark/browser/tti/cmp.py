@@ -1,6 +1,7 @@
-"""Medians of tti.mjs records side by side: FCP, math1, render and TTI per
-document x network x visit, for each file, and each file's ΔTTI and ΔFCP
-against the first. TTI as METHOD.md's TTI layer defines it.
+"""Medians of tti.mjs records side by side: FCP, math1, render, TTI and
+first feedback (FB) per document x network x visit, for each file, and each
+file's ΔTTI and ΔFCP against the first. TTI and FB as METHOD.md's TTI layer
+defines them.
 
     python3 browser/tti/cmp.py base.jsonl other.jsonl [...]
 """
@@ -15,18 +16,21 @@ def tti(r):
     if not m.get("armedFrame"): return None
     if not t or t.get("timeout"): return m["armedFrame"]
     return m["armedFrame"] + (t["frame"] - t["key"])
+def feedback(r):
+    t, f = tti(r), r.get("feedback")
+    return None if t is None or not f or f.get("timeout") else t + f["frame"] - f["key"]
 def med(xs):
     xs = [x for x in xs if x is not None]; return st.median(xs) if xs else None
 files = sys.argv[1:]
 gs = [load(f) for f in files]
 keys = sorted(gs[0].keys(), key=lambda k: (k[1], k[2], k[0]))
-print("doc net visit | " + " | ".join(f"FCP,math1,render,TTI [{i}]" for i in range(len(files))))
+print("doc net visit | " + " | ".join(f"FCP,math1,render,TTI,FB [{i}]" for i in range(len(files))))
 for k in keys:
     cells = []
     for g in gs:
         rs = g.get(k, [])
         f = lambda fn: med([fn(r) for r in rs])
-        v = [f(lambda r: r["marks"].get("fcp")), f(lambda r: r.get("mjxFirst")), f(lambda r: r["marks"].get("flatDast")), f(tti)]
+        v = [f(lambda r: r["marks"].get("fcp")), f(lambda r: r.get("mjxFirst")), f(lambda r: r["marks"].get("flatDast")), f(tti), f(feedback)]
         cells.append(" ".join("   –" if x is None else f"{x/1000:5.2f}" for x in v))
     d = ""
     t0 = med([tti(r) for r in gs[0].get(k, [])]); f0 = med([r["marks"].get("fcp") for r in gs[0].get(k, [])])

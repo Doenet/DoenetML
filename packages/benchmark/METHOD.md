@@ -444,6 +444,10 @@ the prototype viewer can be used; and where that time goes. Scripts in
 `browser/tti/`, run by hand (not part of a run, nothing written to
 `results/`): their records go to `.bench/tti/`, ignored by git.
 
+**The target.** On a 4G phone (`NETS=phone`), a student can type within
+3 s of opening the page, on the first visit, and the first feedback is as
+close behind as it can be. [Where it stands](#the-3-s-target) is below.
+
 **Server.** `browser/tti/serve.mjs` (port `TTI_PORT`, 4180) serves as a
 deployed host would: brotli at quality 11, precompressed at startup (a few
 minutes), an ETag and a 304 on revalidation, the content-hashed files of
@@ -453,16 +457,28 @@ the bench page and the standalone build `immutable`, everything else
 `WORKER_DIR`, to try another build of the wasm), the standalone
 bundle (`packages/standalone/dist`, or
 `STANDALONE_DIR`, so that two builds can be served side by side on two
-ports and measured in turn), the pages in `browser/tti/`, and the documents of
+ports and measured in turn), the same bundle as jsDelivr serves it
+(`/cdn/`), the host page of `@doenet/doenetml-iframe`
+(`browser/iframe-embed/dist`, built by `npm run build:iframe-embed` after
+the iframe package), the pages in `browser/tti/`, and the documents of
 `common.mjs` under `/doc/`. MathJax comes from jsDelivr, as in production,
 so the machine needs the network. Measure release builds only, built fresh
 in the order of [Builds](#builds).
 
 **Networks.** CDP's `Network.emulateNetworkConditions`: `none`, `fast4g`
 (9 Mbit/s down, 1.5 up, 170 ms) and `slow4g` (1.6 down, 0.75 up, 150 ms).
+`phone` is `fast4g` on a CPU 4 times slower, for a mid-range phone.
 It delays each request, not packets (no TCP slow start, no HTTP/2
 head-of-line), so its times are a lower bound for a real network.
-`CPU=4` slows the CPU as well.
+
+**CPU.** `CPU=4` slows the CPU 4 times on any network, `CPU=1` turns it
+off on `phone`. `cpu-throttle.mjs` does it, by stopping and resuming the
+browser's renderer processes, and not CDP's
+`Emulation.setCPUThrottlingRate`: that slows the page's main thread alone,
+and the core runs in a worker. `node browser/tti/cpu-throttle.mjs 4`
+prints how much slower the two came out on this machine (4.1 times each,
+where it was written). It needs signals, so not Windows. The browser's
+network and GPU processes aren't slowed.
 
 **Visits.** `browser/tti/tti.mjs`: each document × network, `RUNS` times
 (3), each in a new browser profile visited `VISITS` times: `cold`, then
@@ -477,26 +493,41 @@ worker's included (the waterfall).
 `PAGE=embed` the standalone bundle on `browser/tti/embed.html`, loaded as
 PreTeXt and `doenetml-iframe` load it: a module script after the
 stylesheet in the head, `renderDoenetViewerToContainer` called once it
-has loaded. There the entry is the bundle's evaluation, `render` the
-viewer's `initializedCallback`, and a document whose `arm` moves a point
-is interactive at its first render, as the embed has no store to dispatch
-to.
+has loaded. `PAGE=cdn` is the same page with the bundle on another origin
+(`127.0.0.1` beside the page's `localhost`), with jsDelivr's headers and
+its compression: brotli at quality 4, which makes the wasm a quarter
+larger than at 11. `PAGE=iframe` is a React page with one `DoenetViewer`
+of `@doenet/doenetml-iframe` (`browser/iframe-embed`), its bundle served
+as for `embed`; its times are told from the navigation of the page, not of
+the iframe. On all three the entry is the evaluation of the bundle (for
+`iframe`, of the host page's own script) and `render` the viewer's
+`initializedCallback`.
 
 **TTI.** The document is armed when its `arm` element (in `common.mjs`:
 the first input, or the graph's SVG) is in the page and the core's first
 view is in the store; the script then uses it: a real key typed into the
-input, or a `movePoint` dispatched as the renderer does. `key→ans` is how
+input, or a `movePoint` dispatched as the renderer does. The pages other
+than the bench have no store to dispatch to: there the mouse drags the
+point, and the time starts at the first movement the graph sends. `key→ans` is how
 long until the core's answer is painted, and TTI is the frame after
 arming plus `key→ans`: the first moment a student's input is answered. A
 document with no `arm` is interactive at its first render. TTI does not
 wait for MathJax: math typeset late is reported as `math1`, apart.
 
+**First feedback.** In a document with an answer to check (`check` in
+`common.mjs`), the script then presses Enter in that input, and waits for
+the answer's Check Work button to show a result. First feedback (`FB`) is
+TTI plus the time from Enter to that result painted: how long until a
+student who answers at once is told whether they are right.
+
 **Reading it.** `python3 browser/tti/analyze.py [file] --table` gives the
-medians per document × network × visit; `--waterfall` each visit's
+medians per page × document × network × visit, with the fastest and the
+slowest; `--waterfall` each visit's
 requests in order, with their start, end, bytes and cache, on
 `--net=NAME` (`slow4g`). `browser/tti/gate.sh OUT` runs the gate matrix
 against a running `serve.mjs`, and `python3 browser/tti/cmp.py a.jsonl
-b.jsonl` puts two builds' medians side by side with ΔTTI and ΔFCP: serve
+b.jsonl` puts two builds' medians side by side with ΔTTI and ΔFCP (of one
+`PAGE`; it doesn't tell pages apart): serve
 the two on two ports and alternate their runs, as the gate drifts
 between runs.
 
@@ -543,6 +574,36 @@ build of 2026-12-24, so that nobody retries them:
     connections of the bundle's origin, which the wasm needs.
 
   `serve.mjs` is HTTP/1.1. A host on HTTP/2 hasn't been measured.
+
+### The 3 s target
+
+The baseline: a release build of `4b8a7a7b` (January 2027, `claude/cells-exit`),
+5 rounds of `browser/tti/target.sh`, in seconds: the median, then the
+fastest and slowest. The graph is `sample-triangle-medians`, one triangle
+with points to drag and nothing to check.
+
+| Page     | Document   | TTI, first visit   | Feedback, first visit | TTI, repeat visit | Feedback, repeat visit |
+| -------- | ---------- | ------------------ | --------------------- | ----------------- | ---------------------- |
+| `embed`  | `homework` | 8.42 (8.08–8.58)   | 8.54 (8.14–8.68)      | 5.01 (4.55–5.24)  | 5.10 (4.64–5.36)       |
+| `cdn`    | `homework` | 9.33 (9.18–9.67)   | 9.42 (9.27–9.79)      | 4.81 (4.49–5.13)  | 4.87 (4.57–5.26)       |
+| `iframe` | `homework` | 10.32 (9.94–11.02) | 10.43 (10.08–11.19)   | 4.58 (3.83–5.30)  | 4.70 (3.94–5.47)       |
+| `embed`  | graph      | 7.20 (7.04–7.33)   | –                     | 3.13 (2.86–3.36)  | –                      |
+| `cdn`    | graph      | 8.12 (7.91–8.48)   | –                     | 2.88 (2.64–3.27)  | –                      |
+| `iframe` | graph      | 8.84 (8.69–9.66)   | –                     | 2.94 (2.84–3.71)  | –                      |
+
+To rerun it, build as [Builds](#builds) says, then:
+
+```bash
+npm run build -w @doenet/doenetml-iframe
+npm run build:iframe-embed -w @doenet/benchmark
+cd packages/benchmark
+node browser/tti/serve.mjs &
+browser/tti/target.sh .bench/tti/target.jsonl
+```
+
+What it leaves out: the connection to jsDelivr (a DNS lookup and a TLS
+handshake), packet loss, and a phone's slower disk and graphics. So it is
+a lower bound, and compares builds better than it predicts a phone.
 
 ### Against the JS viewer
 

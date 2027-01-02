@@ -3,37 +3,57 @@
 // serve.mjs. Writes one JSON line per visit to .bench/tti/results.jsonl.
 // See METHOD.md, "The TTI layer".
 //
-// PAGE=embed drives the standalone bundle instead
-// (browser/tti/embed.html, as a host page loads it); a `move` document
-// there is timed to its first render, since the page has no `__rust`.
+// The other pages drive the standalone bundle instead: PAGE=embed as a host
+// page loads it (embed.html), PAGE=cdn the same from another origin as
+// jsDelivr serves it, PAGE=iframe through @doenet/doenetml-iframe
+// (browser/iframe-embed). On them a point is dragged with the mouse, since
+// they have no `__rust` to move it through.
 //
-// env: DOCS=a,b  NETS=none,fast4g,slow4g  RUNS=3  VISITS=3  CPU=1  OUT=file
-//      PAGE=bench|embed
+// env: DOCS=a,b  NETS=none,fast4g,slow4g,phone  RUNS=3  VISITS=3  OUT=file
+//      PAGE=bench|embed|cdn|iframe
+//      CPU=4, how many times slower (default the network's own, else 1)
 import { appendFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import {
     BASE,
     DOCS as DOCMETA,
     NETWORKS,
+    NETWORK_CPU,
     launch,
     newContext,
     outDir,
 } from "./common.mjs";
+import { throttleCpu } from "./cpu-throttle.mjs";
 
 const DOCS = (process.env.DOCS ?? Object.keys(DOCMETA).join(",")).split(",");
 const NETS = (process.env.NETS ?? "none,fast4g").split(",");
 const RUNS = Number(process.env.RUNS ?? 3);
 const VISITS = Number(process.env.VISITS ?? 3);
-const CPU = Number(process.env.CPU ?? 1);
 const PAGE = process.env.PAGE ?? "bench";
-const PAGE_PATH = { bench: "/rust/", embed: "/tti/embed.html" }[PAGE];
+const PAGE_PATH = {
+    bench: "/rust/",
+    embed: "/tti/embed.html",
+    cdn: "/tti/cdn.html",
+    iframe: "/iframe/",
+}[PAGE];
 if (!PAGE_PATH) throw new Error(`unknown PAGE ${PAGE}`);
+for (const n of NETS)
+    if (!(n in NETWORKS)) throw new Error(`unknown network ${n}`);
 mkdirSync(outDir, { recursive: true });
 const OUT = process.env.OUT ?? resolve(outDir, "results.jsonl");
 for (const d of DOCS) if (!DOCMETA[d]) throw new Error(`unknown document ${d}`);
 
 /** Runs in the page before any of its scripts. */
-function initScript({ doc, arm, embed }) {
+function initScript({ doc, arm, embed, iframe }) {
+    // It runs in the iframe too, when the viewer is in one, but once: in the
+    // blank document the iframe has before its own, whose window the two
+    // share. What a document holds (animation frames, observers) ends with
+    // that one, so the page starts what watches the iframe's document. The
+    // code that touches its nodes is the iframe's own (`__ttiWatch`): a node
+    // the page's code meets first is an element of the page's realm, which
+    // the viewer's `instanceof Element` refuses.
+    const inFrame = window !== window.top;
+    const viewerWindow = () => (iframe ? window.frames[0] : window);
     const T = (window.__tti = {
         marks: {},
         wasm: [],
@@ -80,35 +100,55 @@ function initScript({ doc, arm, embed }) {
     window.Worker = function (url, opts) {
         const w = new W(url, opts);
         T.workers.push({ url: String(url), t: performance.now() });
-        w.addEventListener(
-            "message",
-            () => T.wmsg.length < 5000 && T.wmsg.push(performance.now()),
-        );
+        w.addEventListener("message", (e) => {
+            if (T.move && e.data?.id === T.move.id)
+                T.move.answer ??= performance.now();
+            T.wmsg.length < 5000 && T.wmsg.push(performance.now());
+        });
         const post = w.postMessage.bind(w);
         w.postMessage = (...a) => {
+            // The first action that moves something, by its Comlink id.
+            const action = a[0]?.argumentList?.[0]?.value?.actionName;
+            if (/^move/.test(action))
+                T.move ??= { id: a[0].id, sent: performance.now() };
             T.wsend.length < 5000 && T.wsend.push(performance.now());
             return post(...a);
         };
         return w;
     };
     window.Worker.prototype = W.prototype;
-    // Typeset math: MathJax 4 puts each in an mjx-container.
-    new MutationObserver((ms) => {
-        for (const m of ms)
-            for (const n of m.addedNodes)
-                if (
-                    n.nodeType === 1 &&
-                    (n.tagName === "MJX-CONTAINER" ||
-                        n.querySelector?.("mjx-container"))
-                ) {
-                    T.mjx.push(performance.now());
-                }
-        T.lastMutation = performance.now();
-    }).observe(document, {
-        subtree: true,
-        childList: true,
-        characterData: true,
-    });
+    // Typeset math: MathJax 4 puts each in an mjx-container. Called each
+    // frame; returns whether the interaction's target is on screen.
+    let observed;
+    window.__ttiWatch = () => {
+        if (document !== observed) {
+            observed = document;
+            new MutationObserver((ms) => {
+                const now = performance.now();
+                for (const m of ms)
+                    for (const n of m.addedNodes)
+                        if (
+                            n.nodeType === 1 &&
+                            (n.tagName === "MJX-CONTAINER" ||
+                                n.querySelector?.("mjx-container"))
+                        ) {
+                            T.mjx.push(now);
+                        }
+                T.lastMutation = now;
+            }).observe(document, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+            });
+        }
+        return !arm || !!document.querySelector(arm);
+    };
+    window.__ttiArmed = () => {
+        mark("armed");
+        requestAnimationFrame(() => mark("armedFrame"));
+    };
+    if (inFrame) return;
+    window.__ttiWatch();
     // The document's source, fetched as a host would, at navigation.
     const text = fetch(`/doc/${doc}.doenet`)
         .then((r) => r.text())
@@ -153,17 +193,29 @@ function initScript({ doc, arm, embed }) {
     // Armed: the document has rendered and the interaction's target is on
     // screen; the driver then interacts.
     const check = () => {
-        const ok =
-            (rust?.ready || ready) && (!arm || document.querySelector(arm));
-        if (ok) {
-            mark("armed");
-            requestAnimationFrame(() => mark("armedFrame"));
-        } else requestAnimationFrame(check);
+        const w = viewerWindow();
+        const onScreen = w?.__ttiWatch?.();
+        if (onScreen && (rust?.ready || ready)) w.__ttiArmed();
+        else requestAnimationFrame(check);
     };
     requestAnimationFrame(check);
 }
 
-async function visit(context, doc, net, kind) {
+/** Move every time of an iframe's record by `by` ms. */
+function shiftTimes(T, by) {
+    const shift = (o, keys) => {
+        for (const k of keys) if (o[k]) o[k] += by;
+    };
+    shift(T.marks, Object.keys(T.marks));
+    shift(T, ["lcp"]);
+    for (const w of T.wasm) shift(w, ["start", "end", "err"]);
+    for (const w of T.workers) shift(w, ["t"]);
+    for (const r of T.res) shift(r, ["start", "ttfb", "end"]);
+    for (const l of T.longtasks) l[0] += by;
+    T.mjx = T.mjx.map((t) => t + by);
+}
+
+async function visit(context, doc, net, kind, cpu) {
     const meta = DOCMETA[doc];
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
@@ -173,8 +225,6 @@ async function visit(context, doc, net, kind) {
             offline: false,
             ...NETWORKS[net],
         });
-    if (CPU > 1)
-        await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
     // The waterfall, by CDP (covers the page; workers are attached below).
     const reqs = new Map();
     const track = (session, who) => {
@@ -221,17 +271,13 @@ async function visit(context, doc, net, kind) {
         flatten: true,
     });
     page.on("worker", () => {});
-    // The embed has no `__rust` to move a point through: its graph's TTI
-    // is the first render.
-    const interacts =
-        meta.interact && (PAGE === "bench" || meta.interact.type === "key");
+    // Without `__rust` to move a point through, the mouse drags it.
+    const drag = PAGE === "bench" ? undefined : meta.drag;
     await page.addInitScript(initScript, {
         doc,
-        arm:
-            interacts || meta.interact?.type !== "move"
-                ? (meta.arm ?? null)
-                : null,
-        embed: PAGE === "embed",
+        arm: drag ?? meta.arm ?? null,
+        embed: PAGE !== "bench",
+        iframe: PAGE === "iframe",
     });
     const t = Date.now();
     await page.goto(
@@ -240,15 +286,26 @@ async function visit(context, doc, net, kind) {
     );
     const origin = await page.evaluate(() => performance.timeOrigin);
     let tti = null,
+        feedback = null,
         error = null;
+    // Where the viewer is: the page, or its iframe.
+    let frame = page.mainFrame();
     try {
         await page.waitForFunction(
-            () => window.__tti.marks.armedFrame || window.__tti.error,
+            () =>
+                [window, ...Array.from(window.frames)].some(
+                    (w) => w.__tti?.marks.armedFrame || w.__tti?.error,
+                ),
             null,
-            { polling: 50, timeout: 120_000 },
+            { polling: 50, timeout: 240_000 },
         );
-        error = await page.evaluate(() => window.__tti.error ?? null);
-        if (!error && interacts) tti = await interact(page, meta);
+        if (PAGE === "iframe") frame = page.frames()[1];
+        error = await frame.evaluate(() => window.__tti.error ?? null);
+        if (!error && drag) tti = await dragPoint(page, frame, drag);
+        else if (!error && meta.interact)
+            tti = await interact(page, frame, meta);
+        if (tti && !tti.timeout && meta.check)
+            feedback = await checkWork(page, frame, meta);
     } catch (e) {
         error = String(e).slice(0, 300);
     }
@@ -257,7 +314,7 @@ async function visit(context, doc, net, kind) {
         .catch(() => null);
     // Let MathJax finish.
     await page.waitForTimeout(meta.settle ?? 1500);
-    const T = await page.evaluate(() => {
+    const readRecord = () => {
         const nav = performance.getEntriesByType("navigation")[0];
         const res = performance.getEntriesByType("resource").map((e) => ({
             url: e.name.replace(location.origin, ""),
@@ -276,8 +333,25 @@ async function visit(context, doc, net, kind) {
             navResponseStart: nav?.responseStart,
             navDCL: nav?.domContentLoadedEventEnd,
             nowAtEnd: performance.now(),
+            timeOrigin: performance.timeOrigin,
         };
-    });
+    };
+    const T = await frame.evaluate(readRecord);
+    if (frame !== page.mainFrame()) {
+        // The iframe's clock starts when it does: everything is told from
+        // the page's navigation.
+        const by = T.timeOrigin - origin;
+        shiftTimes(T, by);
+        for (const event of [tti, feedback])
+            for (const k in event)
+                if (typeof event[k] === "number") event[k] += by;
+        const host = await page.evaluate(readRecord);
+        T.res.unshift(...host.res);
+        T.marks.docFetched = host.marks.docFetched;
+        T.marks.entryEvaluated = host.marks.entryEvaluated;
+        T.marks.flatDast = host.marks.flatDast;
+        T.navTransfer = host.navTransfer;
+    }
     // CDP timestamps are monotonic seconds; align with the page clock by the
     // navigation request (wallTime) against timeOrigin.
     const navReq = [...reqs.values()].find(
@@ -309,10 +383,11 @@ async function visit(context, doc, net, kind) {
         page: PAGE,
         net,
         kind,
-        cpu: CPU,
+        cpu,
         error,
         marks: T.marks,
         tti,
+        feedback,
         lcp: T.lcp,
         mjxFirst: T.mjx[0] ?? null,
         mjxLast: T.mjx.at(-1) ?? null,
@@ -329,25 +404,81 @@ async function visit(context, doc, net, kind) {
     return rec;
 }
 
+/** Drag the point `target` with the mouse until the viewer sends the core a
+ * move (a graph takes the first movement as the start of a drag and sends
+ * nothing for it); resolves with the times of the movement it sent, and of
+ * the core's answer on screen. */
+async function dragPoint(page, frame, target) {
+    const box = await frame.locator(target).first().boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await frame.evaluate(() => {
+        const T = window.__tti;
+        document.addEventListener(
+            "pointermove",
+            () => {
+                if (!T.move) T.keyAt = performance.now();
+            },
+            { capture: true },
+        );
+    });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let step = 1; step <= 20; step++) {
+        await page.mouse.move(x + 3 * step, y - 2 * step);
+        if (await frame.evaluate(() => !!window.__tti.move)) break;
+    }
+    const answer = await frame.evaluate(
+        () =>
+            new Promise((ok) => {
+                const T = window.__tti;
+                const t0 = performance.now();
+                const poll = () => {
+                    if (T.move?.answer)
+                        requestAnimationFrame(() =>
+                            requestAnimationFrame(() =>
+                                ok({
+                                    key: T.keyAt,
+                                    sent: T.move.sent,
+                                    answer: T.move.answer,
+                                    frame: performance.now(),
+                                }),
+                            ),
+                        );
+                    else if (performance.now() - t0 > 30000)
+                        ok({ key: T.keyAt, timeout: true });
+                    else setTimeout(poll, 2);
+                };
+                poll();
+            }),
+    );
+    await page.mouse.up();
+    return answer;
+}
+
+/** In `frame`, note when the next `event` comes, as `__tti.keyAt`. */
+function noteNext(frame, event) {
+    return frame.evaluate((event) => {
+        const T = window.__tti;
+        T.keyAt = null;
+        document.addEventListener(
+            event,
+            () => (T.keyAt ??= performance.now()),
+            { capture: true, once: true },
+        );
+    }, event);
+}
+
 /** Interact once, as early as the page allows; resolves with the time
- * (page clock) the core's answer reached the screen. */
-async function interact(page, meta) {
+ * (the frame's clock) the core's answer reached the screen. */
+async function interact(page, frame, meta) {
     if (meta.interact.type === "key") {
-        await page.focus(meta.arm);
-        const before = await page.evaluate(() => {
-            const T = window.__tti;
-            T.keyAt = null;
-            document.addEventListener(
-                "keydown",
-                () => (T.keyAt ??= performance.now()),
-                { capture: true, once: true },
-            );
-            return T.wmsg.length;
-        });
+        await frame.focus(meta.arm);
+        await noteNext(frame, "keydown");
         await page.keyboard.press(meta.interact.key);
         // The core's answer: the first message from the worker after the key's
         // first message to it, and the frame after it.
-        return await page.evaluate(
+        return await frame.evaluate(
             () =>
                 new Promise((ok) => {
                     const T = window.__tti;
@@ -367,7 +498,7 @@ async function interact(page, meta) {
                                     }),
                                 ),
                             );
-                        else if (performance.now() - t0 > 10000)
+                        else if (performance.now() - t0 > 30000)
                             ok({ key: T.keyAt, timeout: true });
                         else setTimeout(poll, 2);
                     };
@@ -395,21 +526,53 @@ async function interact(page, meta) {
     return null;
 }
 
+/** Press Enter in the answer just typed into; resolves with the time its
+ * Check Work button showed a result. */
+async function checkWork(page, frame, meta) {
+    await noteNext(frame, "keydown");
+    await page.keyboard.press("Enter");
+    return await frame.evaluate(
+        (button) =>
+            new Promise((ok) => {
+                const key = window.__tti.keyAt;
+                const t0 = performance.now();
+                const poll = () => {
+                    const shown = document.querySelector(button)?.className;
+                    if (/check-work-(correct|incorrect|partial)/.test(shown))
+                        requestAnimationFrame(() =>
+                            requestAnimationFrame(() =>
+                                ok({ key, frame: performance.now() }),
+                            ),
+                        );
+                    else if (performance.now() - t0 > 30000)
+                        ok({ key, timeout: true });
+                    else setTimeout(poll, 2);
+                };
+                poll();
+            }),
+        meta.check,
+    );
+}
+
 const browser = await launch();
 for (const doc of DOCS)
-    for (const net of NETS)
+    for (const net of NETS) {
+        const cpu = Number(process.env.CPU ?? NETWORK_CPU[net] ?? 1);
+        const stopThrottle = await throttleCpu(browser, cpu);
         for (let run = 0; run < RUNS; run++) {
             const context = await newContext(browser);
             for (let v = 0; v < VISITS; v++) {
                 const kind = ["cold", "warm", "hot"][v] ?? `v${v}`;
-                const rec = await visit(context, doc, net, kind);
+                const rec = await visit(context, doc, net, kind, cpu);
                 rec.run = run;
                 appendFileSync(OUT, JSON.stringify(rec) + "\n");
                 const m = rec.marks;
                 console.log(
-                    `${doc} ${net} ${kind} r${run}: fcp ${m.fcp?.toFixed(0)} entry ${m.entryEvaluated?.toFixed(0)} flatDast ${m.flatDast?.toFixed(0)} mjx ${rec.mjxFirst?.toFixed(0)} tti ${rec.tti?.frame?.toFixed(0)} ${rec.error ?? ""}`,
+                    `${doc} ${net} ${kind} r${run}: fcp ${m.fcp?.toFixed(0)} entry ${m.entryEvaluated?.toFixed(0)} flatDast ${m.flatDast?.toFixed(0)} mjx ${rec.mjxFirst?.toFixed(0)} tti ${rec.tti?.frame?.toFixed(0)} feedback ${rec.feedback?.frame?.toFixed(0)} ${rec.error ?? ""}`,
                 );
             }
             await context.close();
         }
+        await stopThrottle();
+    }
 await browser.close();

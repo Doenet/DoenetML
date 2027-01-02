@@ -24,6 +24,11 @@ export const outDir = resolve(packageRoot, ".bench/tti");
  * the page ready for input; `interact`, a real key typed into it, or a
  * `movePoint` dispatched as a renderer would. No `arm`: TTI is the first
  * render. `settle`: how long to wait after TTI for MathJax.
+ *
+ * `drag`: the point a real mouse drags on the pages with no `__rust` to move
+ * one through (every page but the bench page); there it is the `arm` too.
+ * `check`: the Check Work button of the answer typed into, for the time to
+ * the first feedback.
  */
 export const DOCS = {
     // Its innermost sections, there only once the document is drawn: the
@@ -36,15 +41,23 @@ export const DOCS = {
     "sample-triangle-medians": {
         arm: ".jxgbox svg",
         interact: { type: "move", target: "A", x: -4, y: 5 },
+        // The vertex itself: the first ones are the ends of the segments.
+        drag: '.jxgbox svg ellipse[rx="6"]',
     },
-    lesson: { arm: '[id="mi1_input"]', interact: { type: "key", key: "2" } },
+    lesson: {
+        arm: '[id="mi1_input"]',
+        interact: { type: "key", key: "2" },
+        check: '[id="mi1_button"]',
+    },
     homework: {
         arm: '[id="p3.mi_input"]',
         interact: { type: "key", key: "2" },
+        check: '[id="p3.mi_button"]',
     },
     textbook: {
         arm: '[id="set1.p3.mi_input"]',
         interact: { type: "key", key: "2" },
+        check: '[id="set1.p3.mi_button"]',
         settle: 3000,
     },
 };
@@ -59,21 +72,32 @@ export function writeDocs() {
         );
 }
 
+const FAST_4G = {
+    latency: 170,
+    downloadThroughput: 9e6 / 8,
+    uploadThroughput: 1.5e6 / 8,
+};
+
 /** For CDP's `Network.emulateNetworkConditions`: latency in ms, bytes/s.
  * It shapes each request, not packets (no slow start): a lower bound. */
 export const NETWORKS = {
     none: null,
-    fast4g: {
-        latency: 170,
-        downloadThroughput: 9e6 / 8,
-        uploadThroughput: 1.5e6 / 8,
-    },
+    fast4g: FAST_4G,
+    // With a CPU of its own (`NETWORK_CPU`): the phone the targets are for.
+    phone: FAST_4G,
     slow4g: {
         latency: 150,
         downloadThroughput: 1.6e6 / 8,
         uploadThroughput: 750e3 / 8,
     },
 };
+
+/** How many times slower the CPU is on a network, where `CPU` doesn't say. */
+export const NETWORK_CPU = { phone: 4 };
+
+/** The same server by another name, so another origin: where the `cdn` page
+ * loads the bundle from. */
+export const CDN_BASE = `http://127.0.0.1:${PORT}`;
 
 /** Chromium (`BENCH_CHROMIUM` as in the browser layer), through the
  * machine's proxy when it has one: MathJax comes from jsDelivr. */
