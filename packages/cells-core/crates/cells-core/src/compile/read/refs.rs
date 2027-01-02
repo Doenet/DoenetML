@@ -1268,14 +1268,14 @@ impl<'a> SourceReader<'a> {
         if !elem.component_type.plays(crate::components::Role::Group) {
             return None;
         }
-        Some(self.components(t, &elem.children)).filter(|held| held.len() > 1)
+        Some(self.components(t, &elem.children).collect::<Vec<_>>()).filter(|held| held.len() > 1)
     }
 
     /// The type of the one component template `t` holds at its top, when
     /// it holds exactly one and that is an element (a `$ref` child's type
     /// is known only when it resolves).
     fn single_child_type(&self, t: TemplateId) -> Option<ComponentType> {
-        let e = self.single_child(t)?;
+        let e = self.one_elem(t)?;
         Some(self.outlined(t).elems[e.index()].component_type)
     }
 
@@ -1288,20 +1288,7 @@ impl<'a> SourceReader<'a> {
         let Body::Repeat { template } = self.outlined(t).elems[e.index()].body else {
             return None;
         };
-        Some((template, self.single_child(template)?))
-    }
-
-    /// The one component template `t` holds at its top, an element.
-    fn single_child(&self, t: TemplateId) -> Option<ElemId> {
-        let mut comps = self
-            .outlined(t)
-            .children
-            .iter()
-            .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(t, c));
-        match (comps.next(), comps.next()) {
-            (Some(&Child::Elem(e)), None) => Some(e),
-            _ => None,
-        }
+        Some((template, self.one_elem(template)?))
     }
 
     /// Find a name: from the referencing element `from` (or `ROOT_SCOPE`)
@@ -5549,7 +5536,7 @@ impl<'a> SourceReader<'a> {
             // of them has (#4719).
             if self.choice(cid).by_iteration {
                 let lacks = |&b: &TemplateId| {
-                    let e = self.single_child(b)?;
+                    let e = self.one_elem(b)?;
                     let held = self.settled.item_held_as.get(&(b, e)).copied();
                     let ty = held.unwrap_or(self.outlined(b).elems[e.index()].component_type);
                     (!ty.computes_entries() && ty.named_prop(d.strings.get(prop).trim()).is_none())
@@ -5565,7 +5552,7 @@ impl<'a> SourceReader<'a> {
                 }
             }
             (rt, x) = (self.choice(cid).branches.iter())
-                .find_map(|&b| Some((b, self.single_child(b)?)))
+                .find_map(|&b| Some((b, self.one_elem(b)?)))
                 .filter(|&(b, x)| self.is_collection(b, x))?;
         }
         let ty = self.outlined(rt).elems[x.index()].component_type;
@@ -10269,7 +10256,9 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                 }
                 if matches!(at, At::Iteration) {
-                    let held = self.components(cur_t, &self.outlined(cur_t).children);
+                    let held = self
+                        .components(cur_t, &self.outlined(cur_t).children)
+                        .collect::<Vec<_>>();
                     match held[..] {
                         [Child::Elem(x)] => {
                             steps.push(Step::Elem(*x));
@@ -12651,14 +12640,7 @@ impl<'a> SourceReader<'a> {
         if !el.component_type.plays(Role::Module) || !matches!(el.body, Body::Plain) {
             return None;
         }
-        let mut held = el.children.iter().filter(|c| match c {
-            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            c => !self.uncounted(t, c),
-        });
-        match (held.next(), held.next()) {
-            (Some(&Child::Elem(k)), None) => Some(k),
-            _ => None,
-        }
+        self.lone_elem(t, &el.children)
     }
 
     /// Whether element `e` of template `t` is a select written with nothing
@@ -15241,7 +15223,7 @@ impl<'a> SourceReader<'a> {
         if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
             return None;
         }
-        let n = self.components(t, &el.children).len();
+        let n = self.components(t, &el.children).count();
         (n > 1).then_some(n)
     }
 
@@ -15471,7 +15453,7 @@ impl<'a> SourceReader<'a> {
     /// else, which decides nothing about the choice (LISTS-2.4, #5009).
     pub(in crate::compile) fn holds_only_an_error(&self, b: TemplateId) -> bool {
         let tpl = self.outlined(b);
-        match self.components(b, &tpl.children)[..] {
+        match self.components(b, &tpl.children).collect::<Vec<_>>()[..] {
             [&Child::Elem(x)] => {
                 let el = &tpl.elems[x.index()];
                 el.component_type.plays(Role::Refused)
@@ -15494,14 +15476,7 @@ impl<'a> SourceReader<'a> {
         if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
             return None;
         }
-        let mut comps = el.children.iter().filter(|c| match c {
-            Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-            c => !self.uncounted(t, c),
-        });
-        match (comps.next(), comps.next()) {
-            (Some(&Child::Elem(x)), None) => Some(x),
-            _ => None,
-        }
+        self.lone_elem(t, &el.children)
     }
 
     /// The item type element `x` of template `t` is a collection of, in a
@@ -15990,10 +15965,7 @@ impl<'a> SourceReader<'a> {
     ) -> Option<Error> {
         let d = self.dast;
         let (group, tag) = (ty.plays(Role::Group), ty.tag());
-        let held: Vec<&Child> = children
-            .iter()
-            .filter(|c| !self.is_blank_text(c) && !self.uncounted(t, c))
-            .collect();
+        let held: Vec<&Child> = self.components(t, children).collect();
         if held.len() < 2 {
             return None;
         }
@@ -16655,7 +16627,11 @@ impl<'a> SourceReader<'a> {
     /// is empty, or holds one empty group, or a choice whose every branch
     /// is so (VALUES-1.7).
     pub(in crate::compile) fn shows_nothing(&self, b: TemplateId) -> bool {
-        if self.components(b, &self.outlined(b).children).is_empty() {
+        if self
+            .components(b, &self.outlined(b).children)
+            .next()
+            .is_none()
+        {
             return true;
         }
         if let Some(c) = self.choice_shown(b) {
@@ -16673,7 +16649,7 @@ impl<'a> SourceReader<'a> {
         el.component_type.plays(Role::Group)
             && matches!(el.body, Body::Plain)
             && !self.is_container_copy_pending(b, x)
-            && self.components(b, &el.children).is_empty()
+            && self.components(b, &el.children).next().is_none()
     }
 
     /// Whether group `x` of template `b` is made from another, whose
@@ -16841,18 +16817,6 @@ impl<'a> SourceReader<'a> {
         (!first.plays(Role::Group) && types.all(|ty| ty == Some(first))).then_some(first)
     }
 
-    /// The components among `children` of template `t`: all but blank text
-    /// and a setup, a container never drawn (LISTS-2.4).
-    fn components<'c>(&self, t: TemplateId, children: &'c [Child]) -> Vec<&'c Child> {
-        children
-            .iter()
-            .filter(|c| match c {
-                Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-                c => !self.uncounted(t, c),
-            })
-            .collect()
-    }
-
     /// The option and the one component it holds of element `e` of template
     /// `t`, a select that picks one from one option.
     fn sole_option(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
@@ -16866,10 +16830,7 @@ impl<'a> SourceReader<'a> {
         if def.reactive || def.num_to_select != Some(1) {
             return None;
         }
-        match self.components(b, &self.outlined(b).children)[..] {
-            [&Child::Elem(x)] => Some((b, x)),
-            _ => None,
-        }
+        Some((b, self.only_elem(b)?))
     }
 
     /// The branch, and the `$ref` that is all it holds, of element `e` of
@@ -16893,10 +16854,8 @@ impl<'a> SourceReader<'a> {
         } else {
             def.num_to_select == Some(1)
         };
-        match self.components(b, &self.outlined(b).children)[..] {
-            [&Child::Macro(id)] if always => Some((b, id)),
-            _ => None,
-        }
+        let id = self.lone_ref(b, &self.outlined(b).children)?;
+        always.then_some((b, id))
     }
 
     /// What `$ref` child `id` of template `b`, a branch's or an iteration's,
@@ -16976,10 +16935,6 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         mut e: ElemId,
     ) -> Result<Option<Reached>> {
-        let macro_of = |children: &[Child]| match self.components(t, children)[..] {
-            [&Child::Macro(id)] => Some(id),
-            _ => None,
-        };
         for _ in 0..16 {
             let el = self.outlined(t).elems[e.index()].clone();
             if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
@@ -16999,9 +16954,7 @@ impl<'a> SourceReader<'a> {
                 {
                     return Ok(None);
                 }
-                let [&Child::Macro(id)] =
-                    self.components(template, &self.outlined(template).children)[..]
-                else {
+                let Some(id) = self.lone_ref(template, &self.outlined(template).children) else {
                     return Ok(None);
                 };
                 let to = self.through_sole_ref(ar, template, id)?;
@@ -17009,7 +16962,7 @@ impl<'a> SourceReader<'a> {
                     .filter(|to| to.after_iface && to.hops == 1)
                     .map(|to| Reached { hops: 0, ..to }));
             }
-            if let Some(id) = macro_of(&el.children) {
+            if let Some(id) = self.lone_ref(t, &el.children) {
                 let node = self.outlined(t).ref_children[id.index()].node;
                 let q = self.plan_ref_naming(ar, t, e, node)?;
                 let to = self.reached_by(ar, t, q);
@@ -17234,19 +17187,6 @@ impl<'a> SourceReader<'a> {
     /// Whether template `t` holds a reference among its children.
     pub(in crate::compile) fn holds_a_reference(&self, t: TemplateId) -> bool {
         (self.outlined(t).children.iter()).any(|c| matches!(c, Child::Macro(_)))
-    }
-
-    /// The one element template `t` holds, a setup aside (LISTS-2.4).
-    pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
-        let mut comps = self
-            .outlined(t)
-            .children
-            .iter()
-            .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(t, c));
-        match (comps.next(), comps.next()) {
-            (Some(Child::Elem(e)), None) => Some(*e),
-            _ => None,
-        }
     }
 }
 

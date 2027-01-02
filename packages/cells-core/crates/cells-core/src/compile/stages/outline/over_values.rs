@@ -1526,7 +1526,7 @@ impl Outlining<'_> {
         if let Some(options) = self.options_of_one_pick(t, x) {
             let mut tys = options
                 .iter()
-                .map(|&b| self.holds_own_text(b, self.only_shown(b)?, depth + 1));
+                .map(|&b| self.holds_own_text(b, self.rd().only_elem(b)?, depth + 1));
             let first = tys.next().flatten();
             return first.filter(|_| tys.all(|ty| ty == first));
         }
@@ -2085,22 +2085,6 @@ impl Outlining<'_> {
         })
     }
 
-    /// The one element template `t`, an option, holds beside what is never
-    /// shown (a `<setup>`).
-    fn only_shown(&self, t: TemplateId) -> Option<ElemId> {
-        let rd = self.rd();
-        let mut one = None;
-        for child in &self.outlined(t).children {
-            match child {
-                c if rd.uncounted(t, c) => {}
-                Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
-                Child::Elem(k) if one.is_none() => one = Some(*k),
-                _ => return None,
-            }
-        }
-        one
-    }
-
     /// The type of the list written whole that element `x` of template `t`
     /// is, or stands for: through a wrapper of one, and a select of one each
     /// of whose options holds one. None where it is none.
@@ -2110,7 +2094,7 @@ impl Outlining<'_> {
         }
         if let Some(options) = self.options_of_one_pick(t, x) {
             let mut tys = options.iter().map(|&b| {
-                let k = self.only_shown(b)?;
+                let k = self.rd().only_elem(b)?;
                 self.whole_named(b, k)
             });
             let first = tys.next()??;
@@ -2167,7 +2151,7 @@ impl Outlining<'_> {
             // written one by one.
             let mut lists = Vec::new();
             for &b in &options {
-                let Some(k) = self.only_shown(b) else {
+                let Some(k) = self.rd().only_elem(b) else {
                     return;
                 };
                 self.lists_written(b, k, depth + 1, &mut lists);

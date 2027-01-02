@@ -2676,11 +2676,7 @@ impl SourceReader<'_> {
             if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
                 break;
             }
-            let mut kids = el.children.iter().filter(|c| match c {
-                Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-                c => !self.uncounted(rt, c),
-            });
-            let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            let Some(id) = self.lone_ref(rt, &el.children) else {
                 break;
             };
             let node = self.outlined(rt).ref_children[id.index()].node;
@@ -2832,10 +2828,7 @@ impl SourceReader<'_> {
     /// The one reference option `b` holds, nothing else beside it, as
     /// planned from the option.
     fn option_ref(&self, ar: &Arenas, b: TemplateId) -> Option<RefPlan> {
-        let mut kids = self.outlined(b).children.iter().filter(|c| match c {
-            Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-            c => !self.uncounted(b, c),
-        });
+        let mut kids = self.components(b, &self.outlined(b).children);
         let node = match (kids.next(), kids.next()) {
             (Some(&Child::Macro(id)), None) => {
                 let child = self.outlined(b).ref_children[id.index()];
@@ -2871,13 +2864,7 @@ impl SourceReader<'_> {
         let Body::Repeat { template } = el.body else {
             return false;
         };
-        let several = self
-            .outlined(template)
-            .children
-            .iter()
-            .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(template, c))
-            .count()
-            > 1;
+        let several = (self.beside_text(template, &self.outlined(template).children)).count() > 1;
         if several && let Some(prop) = RefProp::named(el.component_type, "products") {
             ar.ref_mut(p).prop = Some(prop);
             return true;

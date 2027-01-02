@@ -103,26 +103,8 @@ impl SourceReader<'_> {
             Body::Repeat { .. } => None,
             Body::Collect { .. } => None,
             // A group of one stands in as it.
-            Body::Plain => self.elem_author_type(t, self.alone(&el.children, t)?),
+            Body::Plain => self.elem_author_type(t, self.lone_elem(t, &el.children)?),
         }
-    }
-
-    /// The one element `children` hold, nothing shown beside it: text there
-    /// (`2<math>x</math>`) makes them content, read whole (PLACEMENT-1.1).
-    fn alone(&self, children: &[Child], t: TemplateId) -> Option<ElemId> {
-        let mut shown = children.iter().filter(|c| match c {
-            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            c => !self.uncounted(t, c),
-        });
-        match (shown.next(), shown.next()) {
-            (Some(&Child::Elem(e)), None) => Some(e),
-            _ => None,
-        }
-    }
-
-    /// The one element template `t` holds, no text beside it.
-    pub(in crate::compile) fn only_elem(&self, t: TemplateId) -> Option<ElemId> {
-        self.alone(&self.outlined(t).children, t)
     }
 
     /// The one element a group of one (or a group of one group of one, ...)
@@ -135,7 +117,7 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let c = self.alone(&el.children, t)?;
+        let c = self.lone_elem(t, &el.children)?;
         Some(self.stands_in_element(t, c).unwrap_or(c))
     }
 
@@ -278,13 +260,7 @@ impl SourceReader<'_> {
 
     /// The reference that is all template `t` holds, blank text aside.
     fn bare_reference(&self, t: TemplateId) -> Option<NodeId> {
-        let mut kids = self.outlined(t).children.iter().filter(|c| match c {
-            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            c => !self.uncounted(t, c),
-        });
-        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
-            return None;
-        };
+        let id = self.lone_ref(t, &self.outlined(t).children)?;
         let child = self.outlined(t).ref_children[id.index()];
         child.owner.is_none().then_some(child.node)
     }

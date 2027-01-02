@@ -317,12 +317,10 @@ impl Reader<'_> {
             {
                 return Some(x);
             }
-            let mut held = (row.children.iter())
-                .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(b, c));
-            let (Some(Child::Elem(y)), None) = (held.next(), held.next()) else {
+            let Some(y) = held::lone_elem(self.beside_text(b, &row.children)) else {
                 return Some(x);
             };
-            x = *y;
+            x = y;
         }
         None
     }

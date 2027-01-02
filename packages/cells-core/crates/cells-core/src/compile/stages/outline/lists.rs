@@ -2555,12 +2555,7 @@ impl Outlining<'_> {
 
     /// The one child of template `t`, spaces aside.
     fn only_child(&self, t: TemplateId) -> Option<Child> {
-        let mut held = self.outlined(t).children.iter().filter(|c| match c {
-            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            c => !self.rd().uncounted(t, c),
-        });
-        let one = held.next()?;
-        held.next().is_none().then(|| one.clone())
+        held::lone(self.rd().components(t, &self.outlined(t).children)).cloned()
     }
 
     /// Whether element `e` of template `t` is a `<list>` with no `type`,

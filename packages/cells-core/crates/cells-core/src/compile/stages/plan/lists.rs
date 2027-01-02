@@ -3289,10 +3289,7 @@ impl<'a> Planning<'a> {
         }
         // Text that is not blank is one of what the group holds: with a
         // component beside it, the group holds several.
-        let mut comps = el.children.iter().filter(|c| match c {
-            Child::Text(id) => !self.rd.dast.strings.get(*id).trim().is_empty(),
-            c => !self.rd.uncounted(t, c),
-        });
+        let mut comps = self.rd.components(t, &el.children);
         match (comps.next(), comps.next()) {
             (None, _) => None,
             (Some(Child::Elem(y)), None) => {

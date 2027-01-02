@@ -379,12 +379,9 @@ impl Plans {
     pub(crate) fn shown_in_branch(&self, b: TemplateId) -> Option<ElemId> {
         let tpl = &self.templates[b.index()];
         let one = |children: &[Child]| {
-            let mut comps =
-                (children.iter()).filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(b, c));
-            match (comps.next(), comps.next()) {
-                (Some(&Child::Elem(x)), None) => Some(x),
-                _ => None,
-            }
+            crate::compile::held::lone_elem(crate::compile::held::beside_text(children, |c| {
+                self.uncounted(b, c)
+            }))
         };
         let mut x = one(&tpl.children)?;
         while tpl

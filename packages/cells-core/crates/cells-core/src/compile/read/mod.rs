@@ -5,6 +5,7 @@
 //!
 //! - [`reader`]: [`Reader`] and [`Arenas`] themselves;
 //! - [`source`]: an element's literal attributes and its children;
+//! - [`holds`]: what a wrapper or a branch holds, and whether that is one;
 //! - [`values`]: a value planned from its source text;
 //! - [`maths`]: math text, tokenized, its `$ref`s planned, parsed;
 //! - [`points`]: a point-list attribute's points;
@@ -29,6 +30,7 @@ pub(crate) use doenetml::written_doenetml;
 mod entries;
 mod flag_param;
 mod flat_path;
+mod holds;
 mod maths;
 // structure-pages group
 mod module_attrs;

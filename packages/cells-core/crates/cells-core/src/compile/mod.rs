@@ -68,6 +68,7 @@ pub(crate) mod api;
 pub(crate) mod compare;
 pub(crate) mod diagnostics;
 pub(crate) mod graph;
+mod held;
 mod inputs_read;
 pub(crate) mod ir;
 mod loops_through_errors;

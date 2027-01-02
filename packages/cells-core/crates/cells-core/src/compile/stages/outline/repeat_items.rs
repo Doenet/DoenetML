@@ -1436,15 +1436,8 @@ impl Outlining<'_> {
     /// What `<group>` `g` of template `t` holds, beside blank text and a
     /// `<setup>`: nothing, one component, or several.
     fn group_shape(&self, t: TemplateId, g: ElemId) -> GroupShape {
-        let held = || {
-            self.outlined(t).elems[g.index()]
-                .children
-                .iter()
-                .filter(|c| match c {
-                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                    c => !self.rd().uncounted(t, c),
-                })
-        };
+        let rd = self.rd();
+        let held = || rd.components(t, &self.outlined(t).elems[g.index()].children);
         // Conditionals alone, none of which ever shows a case, hold
         // nothing (REPEATS-2.1).
         let n = if held().all(|c| matches!(c, Child::Elem(x) if self.never_shows(t, *x))) {
@@ -1497,16 +1490,7 @@ impl Outlining<'_> {
     /// The one repeat-like element with a body of its own that `<group>`
     /// `g` of template `t` holds, beside blank text and a `<setup>`.
     fn group_of_one_repeat(&self, t: TemplateId, g: ElemId) -> Option<ElemId> {
-        let mut one = None;
-        for c in &self.outlined(t).elems[g.index()].children {
-            match *c {
-                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                ref c if self.rd().uncounted(t, c) => {}
-                Child::Elem(x) if one.is_none() => one = Some(x),
-                _ => return None,
-            }
-        }
-        let x = one?;
+        let x = (self.rd()).lone_elem(t, &self.outlined(t).elems[g.index()].children)?;
         let ty = self.outlined(t).elems[x.index()].component_type;
         (matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
             && self.repeat_has_body(t, x))
@@ -1760,13 +1744,8 @@ impl Outlining<'_> {
     /// it holds one (LISTS-2.4), else one item of content. False when
     /// outlining can't tell.
     fn group_item_tys(&mut self, t: TemplateId, g: ElemId, out: &mut Vec<ItemTy>) -> bool {
-        let children: Vec<Child> = self.outlined(t).elems[g.index()]
-            .children
-            .iter()
-            .filter(|c| match c {
-                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                c => !self.rd().uncounted(t, c),
-            })
+        let children: Vec<Child> = (self.rd())
+            .components(t, &self.outlined(t).elems[g.index()].children)
             .cloned()
             .collect();
         match children[..] {

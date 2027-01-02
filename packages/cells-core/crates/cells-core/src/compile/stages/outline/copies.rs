@@ -3541,10 +3541,7 @@ impl Outlining<'_> {
             && ty.structure_kind().is_some()
             && matches!(el.body, Body::Plain)
             && !ty.plays(Role::ItemList)
-            && el.children.iter().all(|c| match c {
-                Child::Text(id) => self.dast.strings.get(*id).trim().is_empty(),
-                c => self.rd().uncounted(t, c),
-            })
+            && self.rd().components(t, &el.children).next().is_none()
     }
 
     /// The body of clone `ne` of a repeat whose items follow its table
@@ -4728,13 +4725,10 @@ impl Outlining<'_> {
                     .all(|s| matches!(s, Step::Elem(_)))
                 && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
                 && !component_type.plays(Role::Group)
-                && self.outlined(rt_t).elems[re.index()]
-                    .children
-                    .iter()
-                    .all(|c| match c {
-                        Child::Text(s) => self.dast.strings.get(*s).trim().is_empty(),
-                        c => self.rd().uncounted(rt_t, c),
-                    })
+                && (self.rd())
+                    .components(rt_t, &self.outlined(rt_t).elems[re.index()].children)
+                    .next()
+                    .is_none()
             {
                 let node = self.outlined(t).elems[e.index()].node;
                 self.ar.warn(

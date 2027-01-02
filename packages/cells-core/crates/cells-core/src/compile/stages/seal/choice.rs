@@ -135,16 +135,9 @@ impl Seal<'_> {
                             .branches
                             .iter()
                             .map(|&b| {
-                                let mut comps =
-                                    self.templates[b.index()].children.iter().filter(|c| {
-                                        !matches!(c, Child::Text(_)) && !self.uncounted(b, c)
-                                    });
-                                match (comps.next(), comps.next()) {
-                                    // A group of one is its component
-                                    // (LISTS-2.4).
-                                    (Some(&Child::Elem(x)), None) => Some(self.group_one(b, x)),
-                                    _ => None,
-                                }
+                                // A group of one is its component
+                                // (LISTS-2.4).
+                                Some(self.group_one(b, self.one_beside_text(b)?))
                             })
                             .collect();
                         let joined = per_branch.as_ref().and_then(|elems| {
@@ -465,16 +458,10 @@ impl Seal<'_> {
             if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
                 break;
             }
-            let mut comps = self.templates[t.index()].elems[x.index()]
-                .children
-                .iter()
-                .filter(|c| match c {
-                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                    c => !self.uncounted(t, c),
-                });
-            match (comps.next(), comps.next()) {
-                (Some(&Child::Elem(y)), None) => x = y,
-                _ => break,
+            let children = &self.templates[t.index()].elems[x.index()].children;
+            match held::lone_elem(self.components(t, children)) {
+                Some(y) => x = y,
+                None => break,
             }
         }
         x
@@ -493,6 +480,21 @@ impl Seal<'_> {
         self.settled.uncounted.nodes.contains(&node)
     }
 
+    /// The components among `children` of template `t` ([`held`]).
+    fn components<'c>(
+        &self,
+        t: TemplateId,
+        children: &'c [Child],
+    ) -> impl Iterator<Item = &'c Child> {
+        held::components(self.dast, children, move |c| self.uncounted(t, c))
+    }
+
+    /// The one element template `b` holds, whatever text is beside it.
+    fn one_beside_text(&self, b: TemplateId) -> Option<ElemId> {
+        let children = &self.templates[b.index()].children;
+        held::lone_elem(held::beside_text(children, |c| self.uncounted(b, c)))
+    }
+
     /// The element a plain `<group>` `x` of template `t` names by its one
     /// `$ref` child and nothing else ([`Self::macro_elem`]).
     fn lone_macro_elem(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
@@ -500,16 +502,8 @@ impl Seal<'_> {
         if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
             return None;
         }
-        let mut one = None;
-        for c in &self.templates[t.index()].elems[x.index()].children {
-            match *c {
-                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                ref c if self.uncounted(t, c) => {}
-                ref c if one.is_none() => one = Some(c.clone()),
-                _ => return None,
-            }
-        }
-        match one? {
+        let children = &self.templates[t.index()].elems[x.index()].children;
+        match *held::lone(self.components(t, children))? {
             Child::Macro(id) => self.macro_elem(t, id),
             // A group of one component, a copy made for a `$ref`
             // (`<group>$g</group>`) included.
@@ -635,16 +629,7 @@ impl Seal<'_> {
                 .entry_by_type(literal("type").as_deref())
                 .and_then(crate::components::entry_item_type);
         }
-        let one = |b: TemplateId| {
-            let mut comps = self.templates[b.index()]
-                .children
-                .iter()
-                .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(b, c));
-            match (comps.next(), comps.next()) {
-                (Some(&Child::Elem(y)), None) => Some(self.stand_type(b, y)),
-                _ => None,
-            }
-        };
+        let one = |b: TemplateId| Some(self.stand_type(b, self.one_beside_text(b)?));
         match row.body {
             Body::Repeat { template } => one(template),
             Body::Choice(c) => {
@@ -737,17 +722,8 @@ impl Seal<'_> {
         if let Some(x) = self.one_child(b) {
             return Some(self.stands_for(b, x));
         }
-        let mut comps = self.templates[b.index()]
-            .children
-            .iter()
-            .filter(|c| match c {
-                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                c => !self.uncounted(b, c),
-            });
-        match (comps.next(), comps.next()) {
-            (Some(&Child::Elem(x)), None) => Some((b, self.group_one(b, x))),
-            _ => None,
-        }
+        let x = held::lone_elem(self.components(b, &self.templates[b.index()].children))?;
+        Some((b, self.group_one(b, x)))
     }
 
     /// The choice branch `b` holds as its one component, named or not,
