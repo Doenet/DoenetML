@@ -1169,6 +1169,25 @@ impl SourceReader<'_> {
         out
     }
 
+    /// The references in the conditions and the contents of the cases of
+    /// conditional `n`, or in an element in one, read in the scope of
+    /// `scope`, in document order.
+    fn add_case_macros(&self, n: NodeId, scope: ElemId, out: &mut Vec<(NodeId, ElemId)>) {
+        let d = self.dast;
+        if let Some(a) = d.attr_peek(n, "condition") {
+            let held = d.attr_children(a).iter().copied();
+            out.extend((held.filter(|&k| d.kind(k) == NodeKind::Macro)).map(|k| (k, scope)));
+        }
+        self.argument_macros(n, scope, out);
+        for &k in d.children(n) {
+            match d.kind(k) {
+                NodeKind::Macro => out.push((k, scope)),
+                NodeKind::Element => self.add_case_macros(k, scope, out),
+                _ => {}
+            }
+        }
+    }
+
     /// The references in `el`, a `<when>` (`own`) or a value element in
     /// one, read in the scope of `scope`, in document order.
     fn add_value_macros(
@@ -1187,6 +1206,12 @@ impl SourceReader<'_> {
                 NodeKind::Element if d.str(n) == "evaluate" => {
                     let scope = self.value_elem(t, n).unwrap_or(scope);
                     self.argument_macros(n, scope, out);
+                }
+                // What decides which case shows, and what each shows
+                // (ANSWERS-2.1).
+                NodeKind::Element if d.is_conditional(n) => {
+                    let scope = self.value_elem(t, n).unwrap_or(scope);
+                    self.add_case_macros(n, scope, out);
                 }
                 NodeKind::Element => {
                     // A component in a value element (a `<boolean>` in an

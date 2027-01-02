@@ -57,3 +57,35 @@ fn the_responses_of_a_matching_are_those_of_every_premise() {
     doc.act(m, "submitAnswer", &[]);
     assert_eq!(text(&doc, "p"), "[2, 1] [2, 1]");
 }
+
+// The references in a conditional of a `<when>` are in the award
+// (ANSWERS-2.1): those of its conditions, and those of each case.
+#[test]
+fn an_input_that_a_case_of_a_condition_reads_is_a_response() {
+    for (condition, recorded) in [
+        (
+            "<conditionalContent><case condition='$x = 1'><boolean>true</boolean></case><else><boolean>false</boolean></else></conditionalContent>",
+            "1 1",
+        ),
+        (
+            "<conditionalContent><case condition='$x = 1'>$y</case><else>7</else></conditionalContent> = 2",
+            "2 1, 2",
+        ),
+        (
+            "<conditionalContent><case condition='$x = 1 and $y = 2'><number>$y</number></case><else>$x</else></conditionalContent> = 2",
+            "2 1, 2",
+        ),
+        (
+            "<math><conditionalContent><case condition='$x = 1'>$y</case></conditionalContent></math> = 2",
+            "2 1, 2",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="x" prefill="1"/><mathInput name="y" prefill="2"/><answer name="a"><award><when>{condition}</when></award></answer><p name="p">$a.creditAchieved $a.numResponses $a.submittedResponses</p>"#
+        ))
+        .unwrap();
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(text(&doc, "p"), format!("1 {recorded}"), "{condition}");
+    }
+}
