@@ -407,7 +407,7 @@ spec! {
                   <boolean name="g" numSignErrorsMatched="2">x-y=y-x</boolean>
                   <boolean name="h" symbolicEquality numSignErrorsMatched="1">x=-x</boolean>"#;
         diagnostics ["cells-unsupported"]
-        expect { "a.value" = 1, "c.value" = 1, "e.value" = 1, "f.value" = 0, "g.value" = 1 }
+        expect { "a.value" = 1, "c.value" = 1, "e.value" = 1, "f.value" = 1, "g.value" = 1 }
     }
 
     case "a relation in brackets is compared as the math it writes" {

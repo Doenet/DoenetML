@@ -75,9 +75,8 @@ spec! {
         expect { "a.value" = 0, "b.value" = 1, "d.value" = 1, "e.value" = 1, "f.value" = 1 }
     }
 
-    // The two compared first forgive exactly that many sign errors, as
-    // the current core's (`equalSpecifiedSignErrors`); then the factors
-    // are compared.
+    // The two compared first forgive up to that many sign errors
+    // (boolean.sign-errors); then the factors are compared.
     case "it compares forgiving sign errors" {
         doenet r#"<hasSameFactoring name="s00" numSignErrorsMatched="0"><math>x</math><math>x</math></hasSameFactoring>
                   <hasSameFactoring name="s01" numSignErrorsMatched="0"><math>(x-1)(x+2)</math><math>(1-x)(x+2)</math></hasSameFactoring>
@@ -95,6 +94,6 @@ spec! {
                   <hasSameFactoring name="s23" numSignErrorsMatched="2"><math>(x-1)(x+2)</math><math>(x-1)(x+2)</math></hasSameFactoring>
                   <hasSameFactoring name="s24" numSignErrorsMatched="2"><math>(x-1)(x+2)</math><math>-(x-1)(x+2)</math></hasSameFactoring>"#;
         diagnostics []
-        expect { "s00.value" = 1, "s01.value" = 0, "s02.value" = 1, "s03.value" = 1, "s04.value" = 0, "s10.value" = 0, "s11.value" = 1, "s12.value" = 0, "s13.value" = 0, "s14.value" = 1, "s20.value" = 1, "s21.value" = 1, "s22.value" = 1, "s23.value" = 1, "s24.value" = 1 }
+        expect { "s00.value" = 1, "s01.value" = 0, "s02.value" = 1, "s03.value" = 1, "s04.value" = 0, "s10.value" = 1, "s11.value" = 1, "s12.value" = 1, "s13.value" = 1, "s14.value" = 1, "s20.value" = 1, "s21.value" = 1, "s22.value" = 1, "s23.value" = 1, "s24.value" = 1 }
     }
 }

@@ -134,9 +134,10 @@ pub struct CompareOpts {
     /// lower-cases the strings of both trees (`X^2` matches `x^2`).
     pub case_insensitive: bool,
     /// How many sign errors a match forgives (`numSignErrorsMatched`):
-    /// with `n`, the second side with exactly `n` of its subtrees negated
-    /// equals the first, as the current core's `equalSpecifiedSignErrors`
-    /// asks; 0 for none. Not with `syntactic`.
+    /// with `n`, the second side with up to `n` of its subtrees negated
+    /// equals the first (boolean.sign-errors; the current core's
+    /// `equalSpecifiedSignErrors` asks for exactly `n`, so that a right
+    /// answer isn't one); 0 for none. Not with `syntactic`.
     pub sign_errors: u8,
     /// How many items a list must show to match a periodic set
     /// (`numPeriodicSetMatchesRequired`): 0 for the default, 3.
@@ -342,7 +343,7 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
     };
     let base = |x: &Expr, y: &Expr| -> f64 {
         let equal = if opts.sign_errors > 0 && !opts.syntactic {
-            me::equal_specified_sign_errors(y, x, eq, u32::from(opts.sign_errors))
+            me::equal_with_sign_errors(y, x, eq, u32::from(opts.sign_errors)).is_some()
         } else if opts.syntactic {
             me::equals_syntactic(x, y, &of_larger(eq))
         } else if past_exact_powers(x) || past_exact_powers(y) {
@@ -361,7 +362,8 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
             within_roundoff(x, y, opts.written_error(), eq)
         };
         // The engine takes `3/-0` for `3/0`.
-        if equal && (opts.syntactic || !opposite_infinities(x, y)) {
+        let signs_matter = opts.syntactic || opts.sign_errors == 0;
+        if equal && !(signs_matter && opposite_infinities(x, y)) {
             1.0
         } else {
             0.0
