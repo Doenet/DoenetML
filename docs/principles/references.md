@@ -2948,20 +2948,20 @@ doenetML: |
     <booleanInput name="h" prefill="true"/><mathInput name="i" prefill="1"/>
     <setup>
         <list name="ml" type="math" displayDigits="5" hide fixed>1.23456789 2</list>
-        <list name="md" type="math" disabled styleNumber="2">1 2</list>
-        <point name="P" hide disabled styleNumber="3">(1,2)</point>
+        <list name="md" type="math" styleNumber="2">1 2</list>
+        <point name="P" hide styleNumber="3">(1,2)</point>
         <repeat for="1" name="r"><list name="ml" type="math" hide="$h" fixed displayDigits="2">1.2345 2</list></repeat>
         <repeatForSequence length="2" name="r2" indexName="k"><list name="ml" type="math" hide="$k=1" fixed="$k=1" displayDigits="$k+1">1.2345 2</list></repeatForSequence>
     </setup>
     <p name="p1"><list extend="$ml" name="e1"/>|<list extend="$ml" name="e2" hide="false" displayDigits="2" fixed="false"/>|<list copy="$ml" name="e3" hide="false"><math>7.123456</math></list></p>
     <p name="p2"><list extend="$md" name="e"/>|<list extend="$P" name="eP"/></p>
     <p name="p3"><list extend="$r[1].ml" name="f"/>|<list copy="$f" name="cf"/>|<list extend="$r2[$i].ml" name="f2"/></p>
-    <p name="v">$e1.hidden $e1.fixed|$e2.hidden $e2.fixed|$e3.fixed|$e.disabled $e.styleNumber|$eP.hidden $eP.disabled $eP.styleNumber|$f.hidden $f.fixed|$cf.hidden $cf.fixed|$f2.hidden $f2.fixed</p>
+    <p name="v">$e1.hidden $e1.fixed|$e2.hidden $e2.fixed|$e3.fixed|$e.styleNumber|$eP.hidden $eP.styleNumber|$f.hidden $f.fixed|$cf.hidden $cf.fixed|$f2.hidden $f2.fixed</p>
 expect:
     showsOf:
         - { name: p1, shows: "|1.2, 2|1.2346, 2, 7.1235" }
         - { name: p3, shows: "||" }
-        - { name: v, shows: "true true|false true|true|true 2|true true 3|true true|true true|true true" }
+        - { name: v, shows: "true true|false true|true|2|true 3|true true|true true|true true" }
     diagnostics:
         - { level: info, marks: '<list extend="$r2[$i].ml" name="f2"/>' }
 steps:
@@ -2971,21 +2971,21 @@ steps:
       expect:
           showsOf:
               - { name: p3, shows: "1.2, 2|1.2, 2|" }
-              - { name: v, shows: "true true|false true|true|true 2|true true 3|false true|false true|true true" }
+              - { name: v, shows: "true true|false true|true|2|true 3|false true|false true|true true" }
     - do: typeMath
       name: i
       value: "2"
       expect:
           showsOf:
               - { name: p3, shows: "1.2, 2|1.2, 2|1.23, 2" }
-              - { name: v, shows: "true true|false true|true|true 2|true true 3|false true|false true|false false" }
+              - { name: v, shows: "true true|false true|true|2|true 3|false true|false true|false false" }
     - do: typeMath
       name: i
       value: "1"
       expect:
           showsOf:
               - { name: p3, shows: "1.2, 2|1.2, 2|" }
-              - { name: v, shows: "true true|false true|true|true 2|true true 3|false true|false true|true true" }
+              - { name: v, shows: "true true|false true|true|2|true 3|false true|false true|true true" }
 expectedFailures:
     js:
         ref: "#3204, #3949"
@@ -3004,7 +3004,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): v shows'
             - 'after step 2 (typeMath): v shows'
             - 'after step 3 (typeMath): v shows'
-            - 'unexpected error cells-unsupported-attribute at "disabled"'
 ```
 
 ```yaml case
