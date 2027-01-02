@@ -1411,7 +1411,7 @@ impl<'c> Stamp<'c> {
                     let tpl = &self.c.plans.templates[t.index()];
                     for k in &tpl.row(e).children {
                         if let Child::Elem(x) = *k
-                            && tpl.row(x).component_type.drawn_apart()
+                            && tpl.row(x).component_type.drawn_apart(ty)
                             && !placed.contains_key(&Comp::Elem(t, x))
                         {
                             stack.push((Comp::Elem(t, x), in_graphs.contains(&c), false, false));

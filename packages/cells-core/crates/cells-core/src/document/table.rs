@@ -334,16 +334,14 @@ impl ComponentTable {
                 }
                 for c in CompIdx::below(n) {
                     let parent = self.parent[c.index()];
-                    if !self.component_type[c.index()].drawn_apart()
-                        || rendered[c.index()]
-                        || parent == CompIdx::NONE
-                    {
+                    if rendered[c.index()] || parent == CompIdx::NONE {
                         continue;
                     }
                     let ty = self.component_type[parent.index()];
                     // (A chart's series is read by the view, and placed below.)
                     if (rendered[parent.index()] || ty.def().flags.read_by_view)
                         && ty.structure_kind().is_none()
+                        && self.component_type[c.index()].drawn_apart(ty)
                     {
                         stack.push((c, in_graphs[parent.index()], false, false));
                     }

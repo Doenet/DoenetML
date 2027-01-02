@@ -156,7 +156,13 @@ impl Dast {
                         found = true;
                         Part::Around(k, tag)
                     }
-                    None => Part::Same(k),
+                    None => match self.named_case(k, n, &mut named) {
+                        Some(of) => {
+                            found = true;
+                            Part::Again(of)
+                        }
+                        None => Part::Same(k),
+                    },
                 });
             }
             if found {
@@ -318,6 +324,33 @@ impl Dast {
         })
     }
 
+    /// The `<conditionalContent>` reference `k` in `n` names, all that it may
+    /// show parts of `n`: it is read as one written there.
+    fn named_case<'a>(&'a self, k: NodeId, n: NodeId, named: &mut Named<'a>) -> Option<NodeId> {
+        let of = self.named_by(k, n, named)?;
+        let mut held = false;
+        let mut all = vec![of];
+        while let Some(h) = all.pop() {
+            for &c in self.children(h).iter().filter(|&&c| !self.is_layout(c)) {
+                let tag = self.str(c);
+                if self.kind(c) != NodeKind::Element {
+                    return None;
+                }
+                match tag {
+                    "case" => all.push(c),
+                    "group" if self.is_only_its_children(c) => all.push(c),
+                    _ if PARTS.contains(&tag) && self.takes(n, tag) => held = true,
+                    _ => return None,
+                }
+            }
+        }
+        (held
+            && self.str(of) == "conditionalContent"
+            && self.attrs(of).all(|a| self.is_attr(a, "name"))
+            && self.is_written_again(of))
+        .then_some(of)
+    }
+
     /// The part that wrapper `k` in `n` holds in each of its branches, and
     /// nothing else, where which is shown may change or is drawn: a label a
     /// case holds is a label that holds the case's text.
@@ -327,12 +360,14 @@ impl Dast {
         n: NodeId,
         named: &mut Named<'a>,
     ) -> Option<&'static str> {
-        // `<label>$cc</label>` for `$cc`, a conditional of labels.
+        // `<label>$s</label>` for `$s`, a select of labels, which picks once.
         if self.kind(k) == NodeKind::Macro {
             let of = self.named_by(k, n, named)?;
             let mut labels = Vec::new();
-            let choice = matches!(self.str(of), "conditionalContent" | "select");
-            if !choice || self.reads_references(n) || !self.holds_labels(of, &mut labels) {
+            if self.str(of) != "select"
+                || self.reads_references(n)
+                || !self.holds_labels(of, &mut labels)
+            {
                 return None;
             }
             let tag = TEXTS.iter().find(|&&t| t == self.str(labels[0]))?;

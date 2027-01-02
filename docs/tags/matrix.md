@@ -89,9 +89,11 @@ expect: { shows: '\begin{bmatrix} 1 & 2 \end{bmatrix}|\begin{bmatrix} 1 & 2 & 5 
 expectedFailures:
     cells:
         ref: "#5988"
-        reason: "the sequence's entries are one, NaN"
+        reason: "a row or a column of a length a value gives is refused"
         fails:
             - 'after the load: shows'
+            - 'unexpected error cells-unsupported at "<row><sequence length=\"$n\"/></row>"'
+            - 'unexpected error cells-unsupported at "<row><sequence length=\"$n\"/> 5</row>"'
 ```
 
 ```yaml case

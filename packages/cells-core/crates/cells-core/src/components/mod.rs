@@ -3018,11 +3018,16 @@ impl ComponentType {
         ComponentType::RepeatFor
     }
 
-    /// Whether a parent draws what one holds though it holds it apart from its
-    /// children, its values (a chart's), or draws those itself (a
-    /// `<piecewiseFunction>`).
-    pub(crate) fn drawn_apart(self) -> bool {
-        matches!(self, ComponentType::Label | ComponentType::AxisLabel)
+    /// Whether a `parent` draws what one holds though it holds it apart from
+    /// its children, its values (a chart's), or draws those itself (a
+    /// `<piecewiseFunction>`): its label, not one of the values of a list.
+    pub(crate) fn drawn_apart(self, parent: ComponentType) -> bool {
+        let label = match self {
+            ComponentType::Label => "label",
+            ComponentType::AxisLabel => "xLabel",
+            _ => return false,
+        };
+        parent.prop_index(label).is_some()
     }
 
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).

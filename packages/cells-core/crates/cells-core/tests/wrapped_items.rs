@@ -280,3 +280,17 @@ fn groups_that_name_each_other_load() {
         assert!(!doc.diagnostics().is_empty(), "{held}");
     }
 }
+
+/// A reference to a conditional whose cases hold labels is read as the
+/// conditional written there (PLACEMENT-1.1), and its label reads back.
+#[test]
+fn a_label_by_reference_to_a_case_reads_back() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><setup><conditionalContent name="cc" condition="$b"><label>LL</label></conditionalContent></setup><graph><circle name="x">$cc</circle></graph><p name="z">$x.label</p>"#,
+    )
+    .unwrap();
+    let z = doc.resolve_path("z").unwrap();
+    assert_eq!(doc.rendered_text(z), "");
+    cells_core::testing::request_prop(&mut doc, "b.value", 1.0);
+    assert_eq!(doc.rendered_text(z), "LL");
+}
