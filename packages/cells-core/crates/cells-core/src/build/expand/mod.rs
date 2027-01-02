@@ -1496,6 +1496,24 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// The element clone `e` of template `t` was written as, where that is an
+    /// extend or a copy too.
+    fn extend_copied(&self, t: TemplateId, mut e: ElemId) -> Option<NodeId> {
+        let tpl = &self.compiled.plans.templates[t.index()];
+        loop {
+            let el = tpl.row(e);
+            let p = el.extend?;
+            if !el.cloned {
+                return Some(el.node).filter(|&n| n != NodeId::NONE);
+            }
+            let plan = &self.compiled.plans.refs[p.index()];
+            e = match plan.steps[..] {
+                [Step::Elem(of)] if plan.hops == 0 && of < e => of,
+                _ => return None,
+            };
+        }
+    }
+
     /// Instantiate template `t` in `scope`; returns the child entries of the
     /// template's own children (the repeat body, or the document).
     pub(in crate::build) fn expand(
@@ -1550,6 +1568,11 @@ impl<'c> Builder<'c> {
             // its own: the `$g` is the source a reader goes to
             // (CORE-REQUESTS row 85).
             let ref_node = match plan.extend {
+                // One copied with what it extends is an extend of the copy
+                // of that: what it writes over it is its original's.
+                Some(_) if el.node == NodeId::NONE && el.cloned && el.copy.unlinked() => {
+                    self.extend_copied(t, ElemId::from_index(e))
+                }
                 Some(p) if el.node == NodeId::NONE => {
                     Some(self.compiled.plans.refs[p.index()].node).filter(|&n| n != NodeId::NONE)
                 }

@@ -154,7 +154,8 @@ pub struct ComponentTable {
     pub response_digits: crate::fx::HashMap<CompIdx, CompIdx>,
     /// The `$ref` node each reference child's root was made for (`$g`),
     /// where its own `dast_node` is NONE: the source a reader goes to
-    /// from it (CORE-REQUESTS row 85).
+    /// from it (CORE-REQUESTS row 85). Of an extend copied with what it
+    /// extends, that extend as it is written.
     pub ref_node: crate::fx::HashMap<CompIdx, NodeId>,
     /// The cell of each attribute echoed where a reference or the view
     /// reads it, in a port of no table (ADR 0124, 0127), by component and

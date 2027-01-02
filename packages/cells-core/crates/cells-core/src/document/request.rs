@@ -794,11 +794,12 @@ impl Document {
     /// The text of a literal attribute of the element a component was made
     /// from: presentation the core does not keep as state (a style number,
     /// decimals to display, a width). None for a copy, which has no
-    /// element, and for an attribute holding a reference.
+    /// element (but for one of an extend, whose it is), and for an attribute
+    /// holding a reference.
     pub fn attr_text(&self, comp: crate::document::CompIdx, name: &str) -> Option<String> {
-        let node = *self.components.dast_node.get(comp.index())?;
+        let mut node = *self.components.dast_node.get(comp.index())?;
         if node == crate::dast::NodeId::NONE {
-            return None;
+            node = *self.components.ref_node.get(&comp)?;
         }
         let attrs = &self.loaded.literal_attrs;
         // A renamed attribute's new spelling first, then its old.
