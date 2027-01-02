@@ -1039,7 +1039,7 @@ fn zero_formula() -> Wire {
 
 /// `value` while the `choice` of a conditional, `shown`, is a case, else
 /// `other`.
-fn while_shown(wiring: &mut ElemWiring, shown: Port, value: Wire, other: Wire) -> Wire {
+pub(crate) fn while_shown(wiring: &mut ElemWiring, shown: Port, value: Wire, other: Wire) -> Wire {
     let one = wiring.hidden(Source::constant(1.0));
     let any = wiring.hidden(Source::computed(OpSpec::Min, vec![shown, one]));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));

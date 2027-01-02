@@ -363,7 +363,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         crate::sym::extrema::Pieces::Nested,
     );
     let (domain, given) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
-    let [d0, d1, d2, d3] = if given || n == 0 {
+    // Its pieces' while a conditional that gives it shows nothing, as where
+    // it isn't written (VALUES-1.7).
+    let shown = match attrs.domain.as_deref() {
+        Some(nodes) if given => match ctx.math_tokens(nodes)?.0[..] {
+            [Token::Cell(p)] => ctx.may_show_none(p),
+            _ => None,
+        },
+        _ => None,
+    };
+    let [d0, d1, d2, d3] = if n == 0 || given && shown.is_none() {
         domain
     } else {
         let hull_inputs = pieces
@@ -373,7 +382,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .flat_map(|p| p[2..].to_vec())
             .collect();
         let hull = wiring.hidden_vector(VecOp::DomainHull { n: n as u8 }, hull_inputs);
-        [hull[0], hull[1], hull[2], hull[3]].map(Wire::own)
+        let mut own = [hull[0], hull[1], hull[2], hull[3]].map(Wire::own);
+        if let Some(c) = shown {
+            let shown = wiring.hidden(Source::reference(ctx.with_prop(c, "choice")?));
+            for (d, given) in own.iter_mut().zip(domain) {
+                *d = curve::while_shown(&mut wiring, shown, given, d.clone());
+            }
+        }
+        own
     };
     // With no pieces, the graph's range and no samples (nor a curve).
     let (xmin, xmax, samples) = if n == 0 {
