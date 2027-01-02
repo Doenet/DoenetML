@@ -4022,8 +4022,8 @@ impl VecOp {
             }
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
-                let mut next = [0.0; 6];
-                next[..2 * d].copy_from_slice(&inp[..2 * d]);
+                // Its points have as many coordinates as the vector.
+                let mut next = inp[..2 * d].to_vec();
                 for j in 0..d {
                     // A symbolic number asked for is no number to compute
                     // with: the end stays as it is (ADR 0139).
@@ -4055,17 +4055,16 @@ impl VecOp {
                     next[j] = np;
                     next[d + j] = nq;
                 }
-                if d == 2 {
+                if let [a, b, c, d4] = next[..] {
                     // Two points move as one group, so a whole drag
                     // against a constrained one keeps the other's place
                     // relative to it, as the current core's movePolygon
                     // does; a point and an offset move apart.
                     let together =
                         matches!(by, PairBy::Mirror | PairBy::Points | PairBy::CornerMirror);
-                    let [a, b, c, d4, ..] = next;
                     return write_points(inputs, inp, &[a, b, c, d4], together, out);
                 }
-                // One coordinate (a rectangle's axis), or three (a
+                // One coordinate (a rectangle's axis), or three or four (a
                 // vector's, #2989): each input written apart. An input
                 // left as it is (a coordinate that isn't a number, a
                 // symbolic number) doesn't block the others.
