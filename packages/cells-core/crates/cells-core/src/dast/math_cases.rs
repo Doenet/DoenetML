@@ -114,18 +114,31 @@ impl Dast {
         NodeId::below(self.len())
             .filter(|&n| self.kind(n) == NodeKind::Element && self.str(n) == "text")
             .filter_map(|n| {
-                let bodies: Vec<NodeId> = (self.children(n).iter())
-                    .filter(|&&k| self.is_conditional(k))
-                    .map(|&k| self.case_bodies(k))
-                    .filter(|bodies| self.are_texts_of_values(bodies))
-                    .flatten()
-                    .collect();
+                let mut bodies = Vec::new();
+                self.text_bodies_in(n, &mut bodies);
                 (!bodies.is_empty()).then_some((n, MathCases::Texts(bodies)))
             })
     }
 
-    /// Whether a case of `bodies` holds a value, and all of them hold but
-    /// values, text and references. One that holds a `<text>` alone is a
+    /// What each case of the conditionals in `n` holds that is to be a
+    /// `<text>`, and of those in such a case in turn (#5626).
+    fn text_bodies_in(&self, n: NodeId, out: &mut Vec<NodeId>) {
+        for &k in self.children(n) {
+            if !self.is_conditional(k) {
+                continue;
+            }
+            let bodies = self.case_bodies(k);
+            if self.are_texts_of_values(&bodies) {
+                for &b in &bodies {
+                    self.text_bodies_in(b, out);
+                }
+                out.extend(bodies);
+            }
+        }
+    }
+
+    /// Whether a case of `bodies` holds a value or another conditional, and
+    /// all of them hold but those, text and references. One that holds a `<text>` alone is a
     /// text as it is.
     fn are_texts_of_values(&self, bodies: &[NodeId]) -> bool {
         let words = |k: NodeId| {
@@ -134,13 +147,14 @@ impl Dast {
                 && (self.children(k).iter()).all(|&c| self.kind(c) == NodeKind::Text)
         };
         let value = |k: NodeId| {
-            ComponentType::from_tag(self.str(k)).is_some_and(|ty| {
-                !ty.is_input()
-                    && matches!(
-                        ty.text_kind(),
-                        Some(TextKind::Math(..) | TextKind::Number(_) | TextKind::Text(_))
-                    )
-            })
+            self.is_conditional(k)
+                || ComponentType::from_tag(self.str(k)).is_some_and(|ty| {
+                    !ty.is_input()
+                        && matches!(
+                            ty.text_kind(),
+                            Some(TextKind::Math(..) | TextKind::Number(_) | TextKind::Text(_))
+                        )
+                })
         };
         let elements = |b: NodeId| {
             (self.children(b).iter().copied()).filter(|&k| self.kind(k) == NodeKind::Element)
@@ -201,8 +215,14 @@ impl Dast {
         if let (Some(&only), None) = (shown.next(), shown.next()) {
             let bodies = self.case_bodies(only);
             if !bodies.iter().any(|&b| self.holds_conditional(b)) {
+                // A list in one case and a math in another: each is read as
+                // it would be alone in the math (#3796).
+                let all_lists = bodies.iter().all(|&b| self.holds_a_list_alone(b));
                 let several: Vec<NodeId> = (bodies.into_iter())
-                    .filter(|&b| self.several_with_an_element(self.children(b)))
+                    .filter(|&b| {
+                        self.several_with_an_element(self.children(b))
+                            || !all_lists && self.holds_a_list_alone(b)
+                    })
                     .collect();
                 return (!several.is_empty()).then_some(MathCases::Wrapped(several));
             }
@@ -375,9 +395,10 @@ impl Dast {
     }
 
     /// Whether element `n` is a value a math reads where it is written, no
-    /// input.
+    /// input: in brackets a list is its items (LISTS-2.9).
     fn is_math_element(&self, n: NodeId) -> bool {
         self.str(n) == "evaluate"
+            || self.is_list_of_math(n)
             || ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
                 !ty.is_input()
                     && matches!(
@@ -385,6 +406,22 @@ impl Dast {
                         Some(TextKind::Math(..) | TextKind::Number(_))
                     )
             })
+    }
+
+    /// Whether `n` is a list written out, whose items are math.
+    fn is_list_of_math(&self, n: NodeId) -> bool {
+        self.kind(n) == NodeKind::Element
+            && match self.str(n) {
+                "mathList" | "numberList" => true,
+                "list" => self.attrs(n).next().is_none(),
+                _ => false,
+            }
+    }
+
+    /// Whether what `body` holds is one such list alone.
+    fn holds_a_list_alone(&self, body: NodeId) -> bool {
+        let mut shown = (self.children(body).iter()).filter(|&&k| !self.shows_nothing(k));
+        matches!((shown.next(), shown.next()), (Some(&k), None) if self.is_list_of_math(k))
     }
 
     /// Whether element `n` can be written in several cases, each the same:
