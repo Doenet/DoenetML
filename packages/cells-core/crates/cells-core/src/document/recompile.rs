@@ -233,16 +233,7 @@ impl<'c> Carry<'c> {
         let Some(t) = self.old_template[scope.index()] else {
             return false;
         };
-        if self.old.plans.port_type(t.index(), slot) == crate::compile::ir::PortType::Text {
-            return true;
-        }
-        let Some((key, port)) = self.old_port(scope, slot) else {
-            return false;
-        };
-        let ty = self.old_keys().key_type(key);
-        self.old_keys()
-            .prop_key(key, port)
-            .is_some_and(|name| ty.saved_as_text(&name))
+        self.old.plans.port_type(t.index(), slot) == crate::compile::ir::PortType::Text
     }
 
     /// The id in the new compile's table of the string `v` is the id of in
@@ -317,12 +308,7 @@ impl<'c> Carry<'c> {
         let mut waiting: Vec<_> = was.parked.iter().map(|(&at, &p)| (at, p)).collect();
         waiting.order_by_key(|&(at, _)| at);
         for ((scope, key, prop), mut p) in waiting {
-            let keys = self.old_keys();
-            if p.ty == crate::ValueType::Text
-                || keys
-                    .prop_key(key, prop)
-                    .is_some_and(|name| keys.key_type(key).saved_as_text(&name))
-            {
+            if p.ty == crate::ValueType::Text {
                 p.value = self.text(p.value, &mut runtime_strings);
             }
             parked.insert(port((scope, key, prop))?, p);

@@ -631,6 +631,34 @@ fn an_orbital_diagram_row_label_comes_back() {
     assert_eq!(shown(&fresh), before);
 }
 
+/// So is one over a label its `prefill` gives, whether the diagram is known
+/// at compile or followed, and with it all that was changed of a diagram
+/// followed.
+#[test]
+fn an_orbital_diagram_row_label_over_its_prefill_comes_back() {
+    for prefill in [
+        r#"prefill="(ud)" prefillLabel="1s""#,
+        r#"prefill="$c.orbitalDiagram""#,
+        r#"prefill="$d.orbitalDiagram""#,
+    ] {
+        let src = format!(
+            r#"<atom name="c" atomicNumber="6"/><mathInput name="n" prefill="6"/><atom name="d" atomicNumber="$n"/><orbitalDiagramInput name="od" {prefill}/><p name="p">$od</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let c = doc.resolve_path("od").unwrap();
+        doc.act(c, "selectRow", &[1.0]);
+        let id = doc.typed_text("mine");
+        doc.act(c, "updateRowText", &[id]);
+        doc.act(c, "addBox", &[]);
+        let shown = |d: &Document| d.rendered_text(d.resolve_path("p").unwrap());
+        let before = shown(&doc);
+        assert!(before.contains(r#""orbitalText":"mine""#), "{before}");
+        let mut fresh = load(&src).unwrap();
+        fresh.restore_state(&doc.save_state()).unwrap();
+        assert_eq!(shown(&fresh), before, "{prefill}");
+    }
+}
+
 /// A list of its own entries with a `maxNumber` keeps a write through a
 /// reload: its given list, in a hidden port, is saved by its given id
 /// (#4112).
