@@ -118,9 +118,13 @@ impl<'c> Stamp<'c> {
             return false;
         }
         let mut known = std::mem::take(&mut self.known_symbols);
+        // It walks the references it meets, and the walk that led here has
+        // its read to label.
+        let need = self.need;
         let found = reaches_symbol(target, &mut known, &mut |node, reads| {
             self.symbol_reads(node, reads)
         });
+        self.need = need;
         self.known_symbols = known;
         found
     }

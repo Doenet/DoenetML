@@ -1942,7 +1942,13 @@ impl<'c> Stamp<'c> {
                 let key = (target, flags.iter().map(|f| f.0).collect());
                 let def = match copies.get(&key) {
                     // The cell another element held alike copies it to.
-                    Some(&first) => Def::Alias(first),
+                    // The indexes it reads it through stay its own.
+                    Some(&first) => {
+                        if let Some(&k) = self.g.read_needs.get(&(s, target)) {
+                            self.g.read_needs.insert((s, first), k);
+                        }
+                        Def::Alias(first)
+                    }
                     None => {
                         copies.insert(key, s);
                         copy(target)

@@ -42,7 +42,7 @@ pub(crate) fn sign(
 /// An input as found: its component's position, the labelled cells its
 /// derivation starts from, and how many of them (the first) are its
 /// interactive props.
-type Found = (usize, Vec<(String, GraphNode)>, usize);
+type Found = (usize, Vec<(String, GraphNode, Trail)>, usize);
 
 /// A cell's value as emit will set it: a number (or a string's or a
 /// handle's id), or an expression by its text.
@@ -64,10 +64,39 @@ struct Signer<'a, 'c> {
     engine: Engine,
     types: Vec<ValueType>,
     seeded: HashMap<GraphNode, Value>,
+    /// The node each seeded cell takes its value from.
+    sources: HashMap<GraphNode, GraphNode>,
     hashes: Vec<Option<u64>>,
     named: HashMap<GraphNode, (String, String)>,
     /// Each select's `numToSelect` as the check evaluated it, by element.
     picks: HashMap<(TemplateId, ElemId), u32>,
+    /// What else names what an alias does, by the position of an iteration.
+    later: HashMap<GraphNode, Vec<GraphNode>>,
+    /// The count of each repeat, by its body.
+    counts: HashMap<TemplateId, GraphNode>,
+}
+
+/// How a read gets from where it is written to the cell it takes.
+#[derive(Default)]
+struct Trail {
+    /// The indexes it goes through (`$d[$i-1]`), which no cell holds: the
+    /// iteration a template stands for is every one.
+    indexes: Vec<u64>,
+    /// The cells it takes at later iterations, and those that say how many
+    /// iterations it takes or entries an index of it has.
+    later: Vec<GraphNode>,
+}
+
+impl Trail {
+    /// A read of a cell of hash `cell` along it, `later` giving the hash of
+    /// each of its later ones.
+    fn hash(&self, cell: u64, later: impl Fn(GraphNode) -> u64) -> u64 {
+        if self.indexes.is_empty() && self.later.is_empty() {
+            return cell;
+        }
+        let later: Vec<u64> = self.later.iter().map(|&n| later(n)).collect();
+        hash_of((cell, "at", &self.indexes, later))
+    }
 }
 
 impl<'a, 'c> Signer<'a, 'c> {
@@ -90,10 +119,26 @@ impl<'a, 'c> Signer<'a, 'c> {
             engine: Engine::new(),
             types,
             seeded: HashMap::default(),
+            sources: HashMap::default(),
             hashes: vec![None; n],
             named: HashMap::default(),
             picks: HashMap::default(),
+            later: HashMap::default(),
+            counts: HashMap::default(),
         };
+        for &(t, e) in &g.repeats {
+            let row = c.plans.templates[t.index()].row(e);
+            if let (Body::Repeat { template }, Some(count)) =
+                (&row.body, row.component_type.count_prop())
+            {
+                signer.counts.insert(*template, g.port(t, e, count));
+            }
+        }
+        for (n, def) in &g.later {
+            if let Def::Alias(to) = *def {
+                signer.later.entry(*n).or_default().push(to);
+            }
+        }
         // Seeds read the types the nodes declare, before an operator's
         // output is typed by what it makes.
         signer.seed();
@@ -160,6 +205,7 @@ impl<'a, 'c> Signer<'a, 'c> {
                 expr => expr,
             };
             self.seeded.insert(self.d.cell_of(s), seed);
+            self.sources.insert(self.d.cell_of(s), from);
         }
     }
 
@@ -175,15 +221,15 @@ impl<'a, 'c> Signer<'a, 'c> {
             {
                 continue;
             }
-            let mut seeds: Vec<(String, GraphNode)> = interactive
+            let mut seeds: Vec<(String, GraphNode, Trail)> = interactive
                 .iter()
-                .map(|&pi| (prop_label(ty, np, pi), self.prop_cell(ci, pi)))
+                .map(|&pi| self.seed_of(prop_label(ty, np, pi), ci, pi))
                 .collect();
             // What an action reads: what an answer submits and what an
             // updateValue sets.
             for pi in 0..np {
                 if ty.is_read_by_action_prop(pi) && !interactive.contains(&pi) {
-                    seeds.push((prop_label(ty, np, pi), self.prop_cell(ci, pi)));
+                    seeds.push(self.seed_of(prop_label(ty, np, pi), ci, pi));
                 }
             }
             // Whether it exists or can be acted on: the hide of it and its
@@ -202,7 +248,7 @@ impl<'a, 'c> Signer<'a, 'c> {
                     let never = self.is_const(cell)
                         && matches!(self.value(cell), Value::Raw(v) if v == 0.0 || v.is_nan());
                     if !never {
-                        seeds.push((label(&self, "hide"), cell));
+                        seeds.push(self.seed_of(label(&self, "hide"), a, h));
                     }
                 }
                 // What a structure around it names: a gate's `active`, a
@@ -214,16 +260,17 @@ impl<'a, 'c> Signer<'a, 'c> {
                     Some(StructureKind::Transparent { choice: None }) | None => 0..0,
                 };
                 for pi in named {
-                    seeds.push((
-                        label(&self, &prop_label(aty, anp, pi)),
-                        self.prop_cell(a, pi),
-                    ));
+                    seeds.push(self.seed_of(label(&self, &prop_label(aty, anp, pi)), a, pi));
                 }
                 if ac.parent == u32::MAX {
                     break;
                 }
                 a = ac.parent as usize;
             }
+            let later: Vec<GraphNode> = (seeds.iter())
+                .flat_map(|(_, _, trail)| trail.later.iter().map(|&n| self.d.cell_of(n)))
+                .collect();
+            seeds.extend((later.into_iter()).map(|n| ("later".to_string(), n, Trail::default())));
             found.push((ci, seeds, interactive.len()));
         }
         let closures: Vec<BTreeSet<GraphNode>> = found
@@ -250,9 +297,11 @@ impl<'a, 'c> Signer<'a, 'c> {
             let comp = g.comps[ci];
             let (ty, np) = (comp.component_type, comp.n_public as usize);
             let mut h = DefaultHasher::new();
-            for (label, cell) in seeds {
+            for (label, cell, trail) in seeds {
                 label.hash(&mut h);
-                self.hash(*cell).hash(&mut h);
+                let cell = self.hash(*cell);
+                // The later ones are seeds of their own.
+                trail.hash(cell, |_| 0).hash(&mut h);
             }
             let node = comp.elem.map_or(NodeId::NONE, |(t, e)| {
                 (self.c.dast).original(self.c.plans.templates[t.index()].row(e).node)
@@ -351,6 +400,62 @@ impl<'a, 'c> Signer<'a, 'c> {
         inputs.iter().map(|&s| self.d.cell_of(s)).collect()
     }
 
+    /// How operator node `op` reads each of its inputs, in its order.
+    fn trails(&self, op: GraphNode) -> Vec<Trail> {
+        let Def::Op(o) = &self.g.defs[op.index()] else {
+            unreachable!("an operator node")
+        };
+        let inputs = o.inputs();
+        (inputs.iter()).map(|&s| self.trail(Some(op), s)).collect()
+    }
+
+    /// How a read of `slot`, by `reader` if a node makes it, gets to its
+    /// cell.
+    fn trail(&self, reader: Option<GraphNode>, slot: GraphNode) -> Trail {
+        let mut trail = Trail::default();
+        let (mut from, mut at) = (reader, slot);
+        loop {
+            if let Some(from) = from
+                && let Some(&need) = self.g.read_needs.get(&(from, at))
+                && let Need::All(conds) = &self.g.needs[need as usize]
+            {
+                for c in conds {
+                    trail.indexes.push(index_hash(&c.terms));
+                    // Whether the index names anything.
+                    match c.count {
+                        Count::Node(n) => trail.later.push(n),
+                        Count::Fixed(n) => trail.indexes.push(u64::from(n)),
+                        Count::Picks(_) => {}
+                    }
+                }
+            }
+            // One of every iteration (a sum) takes as many as there are.
+            if let Some(from) = from {
+                let mut inner = Some(self.g.nodes[at.index()].template);
+                for coord in self.g.label(from, at).iter().rev() {
+                    let Some(t) = inner else { break };
+                    if *coord == Coord::Reset {
+                        trail.later.extend(self.counts.get(&t));
+                    }
+                    inner = self.g.parent[t.index()];
+                }
+            }
+            trail
+                .later
+                .extend(self.later.get(&at).into_iter().flatten());
+            let Def::Alias(next) = self.g.defs[at.index()] else {
+                return trail;
+            };
+            (from, at) = (Some(at), next);
+        }
+    }
+
+    /// Prop `pi` of the component at `ci` as a seed of a derivation.
+    fn seed_of(&self, label: String, ci: usize, pi: usize) -> (String, GraphNode, Trail) {
+        let slot = self.g.comps[ci].base.offset(pi);
+        (label, self.d.cell_of(slot), self.trail(None, slot))
+    }
+
     /// The cells of the flags that hold `cell`, each once.
     fn flags(&self, cell: GraphNode) -> Vec<GraphNode> {
         let mut flags = Vec::new();
@@ -365,10 +470,13 @@ impl<'a, 'c> Signer<'a, 'c> {
 
     /// What `cell` needs: its operator's inputs, then its flags.
     fn needs(&self, cell: GraphNode) -> Vec<GraphNode> {
-        let mut all = match self.producer(cell) {
-            Some((op, _)) => self.op_inputs(op),
-            None => Vec::new(),
-        };
+        let mut all = Vec::new();
+        if let Some((op, _)) = self.producer(cell) {
+            all = self.op_inputs(op);
+            for trail in self.trails(op) {
+                all.extend(trail.later.iter().map(|&n| self.d.cell_of(n)));
+            }
+        }
         all.extend(self.flags(cell));
         all
     }
@@ -526,7 +634,12 @@ impl<'a, 'c> Signer<'a, 'c> {
         };
         let what = match self.producer(c) {
             Some((op, k)) if !self.is_essential(c) && !self.is_const(c) => {
-                let ins = hash(&self.op_inputs(op));
+                let ins: Vec<u64> = (self.op_inputs(op).iter().zip(self.trails(op)))
+                    .map(|(&i, trail)| {
+                        let at = |n: GraphNode| self.hashes[n.index()].unwrap();
+                        trail.hash(at(i), |n| at(self.d.cell_of(n)))
+                    })
+                    .collect();
                 // A `ChoiceIndex`'s count of choices (its second input) is
                 // the input's domain, which condition 1 compares.
                 let ins = match &self.g.defs[op.index()] {
@@ -540,10 +653,13 @@ impl<'a, 'c> Signer<'a, 'c> {
             _ => own,
         };
         let holds = hash(&self.flags(c));
+        let through: Vec<u64> = (self.d.flags(c).iter())
+            .flat_map(|&f| self.trail(Some(self.d.def(c)), f).indexes)
+            .collect();
         if holds.is_empty() {
             what
         } else {
-            hash_of((what, "held", holds))
+            hash_of((what, "held", holds, through))
         }
     }
 
@@ -648,7 +764,51 @@ impl<'a, 'c> Signer<'a, 'c> {
     /// The hash of essential `cell`'s default.
     fn default_hash(&mut self, cell: GraphNode) -> u64 {
         let v = self.value(cell);
-        self.value_hash(cell, &v)
+        let h = self.value_hash(cell, &v);
+        // One the compile doesn't know is what its source computes.
+        if let Value::Raw(v) = v
+            && v.is_nan()
+            && let Some(&from) = self.sources.get(&cell)
+        {
+            return hash_of((h, self.hash_along(from)));
+        }
+        h
+    }
+
+    /// The hash of what a read of `slot` takes, along its trail.
+    fn hash_along(&mut self, slot: GraphNode) -> u64 {
+        let trail = self.trail(None, slot);
+        let cells: Vec<GraphNode> = (trail.later.iter())
+            .chain([&slot])
+            .map(|&n| self.d.cell_of(n))
+            .collect();
+        self.hash_all(cells.into_iter());
+        let at = |n: GraphNode| self.hashes[self.d.cell_of(n).index()].unwrap();
+        trail.hash(at(slot), at)
+    }
+
+    /// What the choice at `k` shows by reference: what decides its text, and
+    /// each value in it.
+    fn shown_in(&mut self, k: usize) -> Vec<u64> {
+        let mut shown = Vec::new();
+        for c in 0..self.g.comps.len() {
+            let mut a = c;
+            while a != k && self.g.comps[a].parent != u32::MAX {
+                a = self.g.comps[a].parent as usize;
+            }
+            if a != k {
+                continue;
+            }
+            let comp = self.g.comps[c];
+            for prop in ["text", "value", "expr", "latex", "source"] {
+                if let Some(pi) = comp.component_type.prop_index(prop)
+                    && pi < comp.n_public as usize
+                {
+                    shown.push(self.hash_along(comp.base.offset(pi)));
+                }
+            }
+        }
+        shown
     }
 
     /// The values a request on the input at `ci` can take.
@@ -696,7 +856,7 @@ impl<'a, 'c> Signer<'a, 'c> {
                                 if node == NodeId::NONE {
                                     0
                                 } else {
-                                    hash_of(dast_text(d, node))
+                                    hash_of((dast_text(d, node), self.shown_in(k)))
                                 }
                             });
                             (key, content)
@@ -750,4 +910,19 @@ impl<'a, 'c> Signer<'a, 'c> {
         }
         Domain::BoundsBy(h.finish())
     }
+}
+
+/// An index as what it says, its constants one.
+fn index_hash(terms: &[IndexTerm]) -> u64 {
+    let (mut by, mut rest) = (0, Vec::new());
+    for term in terms {
+        match term {
+            IndexTerm::Const(k) => by += k,
+            // Its cell is read by what it chooses.
+            IndexTerm::Cell(..) => {}
+            term => rest.push(hash_of(term)),
+        }
+    }
+    rest.order();
+    hash_of((by, rest))
 }

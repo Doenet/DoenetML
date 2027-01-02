@@ -13760,8 +13760,7 @@ impl SourceReader<'_> {
         if made.is_empty()
             && self.settled.answers_outlined
             && !self.settled.value_responses.contains_key(&(t, e))
-            && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
-            && r != e
+            && let Some(r) = self.extends_to_an_end(ar, t, e)
             && let Ok((x, sel)) = self.response_at(ar, t, r, (plural, submitted), field, display)
             && let Some(k) = if x == r {
                 // All of several, bare: the copy's own record of them, once
@@ -13798,8 +13797,7 @@ impl SourceReader<'_> {
             && row.cloned
             && row.copy == crate::dast::CopyKind::Extend
             && !self.settled.value_responses.contains_key(&(t, e))
-            && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
-            && r != e
+            && let Some(r) = self.extends_to_an_end(ar, t, e)
         {
             return self.response_at(ar, t, r, (plural, submitted), field, display);
         }
@@ -14172,6 +14170,24 @@ impl SourceReader<'_> {
                         .inputs_inside(t, k)
                         .is_some_and(|inside| inside.contains(&input))
             })
+    }
+
+    /// What element `e` of template `t` extends; None where it extends
+    /// nothing, or what it is made from is made from itself (an error at
+    /// the references, DIAGNOSTICS-2.5).
+    fn extends_to_an_end(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let extends = |e: ElemId| {
+            let p = self.outlined(t).elems[e.index()].extend?;
+            self.plan_elem_target(ar, t, p)
+        };
+        let mut seen = vec![e];
+        while let Some(r) = extends(*seen.last()?) {
+            if seen.contains(&r) {
+                return None;
+            }
+            seen.push(r);
+        }
+        seen.get(1).copied()
     }
 
     fn response_is_text(&self, ar: &Arenas, t: TemplateId, e: ElemId, x: ElemId) -> bool {

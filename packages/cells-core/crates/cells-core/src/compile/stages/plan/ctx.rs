@@ -59,6 +59,9 @@ pub(crate) struct PlanCtx<'c, 'a> {
     /// What a selection's count reads, as written, where the planner took
     /// its number ([`PlanCtx::check_count`]).
     count_read: Option<Source>,
+    /// The lists whose entries' dimensions are being read: one whose entry
+    /// is an entry of itself decides none.
+    dims_of: Vec<(TemplateId, ElemId)>,
 }
 
 /// An `extend` referent of a `Plan` type planned with overrides: an
@@ -123,6 +126,7 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
             referents,
             inherited_math,
             count_read: None,
+            dims_of: Vec::new(),
         }
     }
 
@@ -7063,10 +7067,28 @@ impl<'a> PlanCtx<'_, 'a> {
                 _ => None,
             })
             .collect();
-        let d = self.p.rd.dast;
         if node == NodeId::NONE {
             return None;
         }
+        if self.dims_of.contains(&(rt, x)) {
+            return None;
+        }
+        self.dims_of.push((rt, x));
+        let out = self.entries_dims((rt, x), elems, own);
+        self.dims_of.pop();
+        out
+    }
+
+    /// [`Self::list_written_dims`] of the list at `(rt, x)`, which writes
+    /// `elems`.
+    fn entries_dims(
+        &mut self,
+        (rt, x): (TemplateId, ElemId),
+        elems: Vec<ElemId>,
+        own: bool,
+    ) -> Option<Vec<Option<usize>>> {
+        let d = self.p.rd.dast;
+        let node = self.p.rd.referent_row(rt, x).node;
         let scope = self.p.rd.child_scope(self.t, x);
         let mut elems = elems.into_iter();
         let mut out = Vec::new();

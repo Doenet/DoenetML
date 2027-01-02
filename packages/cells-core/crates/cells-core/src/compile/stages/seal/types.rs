@@ -237,7 +237,10 @@ impl Seal<'_> {
                             e != ElemId::NONE
                                 && matches!(
                                     self.view(TemplateId::new(t as u32)).plan(e).props[pi],
-                                    Source::Flow(Flow::Alias(Arg::Ref(..)))
+                                    Source::Flow(Flow::Alias(Arg::Ref(..) | Arg::Elem(..)))
+                                        | Source::Leaf(Leaf::Scope(
+                                            ScopeConst::SeedOf(_) | ScopeConst::SeedOr(..),
+                                        ))
                                 )
                         })
                         .collect()

@@ -2029,6 +2029,23 @@ fn plan_and_check_counting(
             {
                 continue;
             }
+            // A reference in error again, boxed already or what holds it, is
+            // where no box stands for it (an expression, a case's
+            // condition): it names nothing from now on, its error given
+            // (DIAGNOSTICS-2.7).
+            if let Some(n) = f.node
+                && boxed.contains(&n)
+            {
+                let mark = match &f.error {
+                    Error::NameMissingInBranch { mark, .. }
+                    | Error::NameTypeChangesWithBranch { mark, .. }
+                    | Error::IndexIntoBranches { mark, .. } => *mark,
+                    _ => n,
+                };
+                if dast.kind(mark) == NodeKind::Macro && naming_nothing.insert(mark) {
+                    continue;
+                }
+            }
             let node = f.node.filter(|n| boxed.insert(*n));
             // A cycle is marked at each reference written on it and
             // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).
