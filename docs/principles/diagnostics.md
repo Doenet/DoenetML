@@ -1625,11 +1625,6 @@ expect:
         - { level: warning, marks: <constrainToGrid/>, quotes: ["<tabular>"] }
         - { level: warning, marks: <constrainToGrid/>, quotes: ["<section>"] }
 expectedFailures:
-    cells:
-        ref: "#5991"
-        reason: "two warnings in a spreadsheet and in a tabular"
-        fails:
-            - 'after the load: unexpected warning doenet-w0107 at "<constrainToGrid/>"'
     js:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"

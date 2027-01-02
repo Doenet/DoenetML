@@ -1386,7 +1386,8 @@ impl<'a> GatheredWay<'a> {
 }
 
 /// A misplaced child with an error of its own (a reference that names
-/// nothing, in an `<hr>`) has that alone (DIAGNOSTICS-2.4).
+/// nothing, in an `<hr>`) has that alone (DIAGNOSTICS-2.4), and one both the
+/// lint and outlining find is told of once (#5991).
 fn misplaced_beside_no_error(list: &mut Vec<Diagnostic>) {
     const MISPLACED: &str = "doenet-w0107";
     if !list.iter().any(|d| d.code == MISPLACED) {
@@ -1397,6 +1398,8 @@ fn misplaced_beside_no_error(list: &mut Vec<Diagnostic>) {
         .map(|d| d.node)
         .collect();
     list.retain(|d| d.code != MISPLACED || d.kind == Kind::Error || !failed.contains(&d.node));
+    let mut told = crate::fx::HashSet::default();
+    list.retain(|d| d.code != MISPLACED || told.insert((d.node, d.message.clone())));
 }
 
 /// An error or a warning at a reference names it as written, so an author

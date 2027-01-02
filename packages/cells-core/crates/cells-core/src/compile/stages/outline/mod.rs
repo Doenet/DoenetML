@@ -2948,24 +2948,27 @@ impl<'a> Outlining<'a> {
 
     /// `doenet-w0107` at each of children `misplaced`, tags only their
     /// owner uses, left out of `owner`'s children: one at each tag, naming
-    /// the nearest parent that is not looked through (a `<group>` puts its
-    /// children in its parent's) (DIAGNOSTICS-2.1, #5232).
+    /// the nearest parent that is not looked through (a `<group>`, a case or
+    /// a repeat puts its children in its parent's) (DIAGNOSTICS-2.1, #5232).
     fn warn_misplaced(&mut self, t: TemplateId, owner: Option<ElemId>, misplaced: &[NodeId]) {
         let d = self.dast;
-        let mut at = owner;
-        while let Some(p) = at {
-            let el = &self.outlined(t).elems[p.index()];
-            if !matches!(
-                el.component_type.structure_kind(),
-                Some(StructureKind::Transparent { .. })
-            ) {
-                break;
+        // A repeat's children and a case's are in a template of their own,
+        // which stands where the repeat does (#5991).
+        let (mut at, mut up) = (owner, t);
+        let holder = loop {
+            let Some(p) = at else {
+                let Some((pt, pe)) = self.outlined(up).parent else {
+                    break None;
+                };
+                (up, at) = (pt, Some(pe));
+                continue;
+            };
+            let el = &self.outlined(up).elems[p.index()];
+            if el.component_type.structure_kind().is_none() {
+                break Some(el.node).filter(|&n| n != NodeId::NONE);
             }
             at = (el.name_scope != ROOT_SCOPE).then_some(el.name_scope);
-        }
-        let holder = at
-            .map(|p| self.outlined(t).elems[p.index()].node)
-            .filter(|&n| n != NodeId::NONE);
+        };
         for &node in misplaced {
             let tag = d.str(node);
             let parent = holder.map_or_else(|| self.author_tag(node), |h| self.author_tag(h));
