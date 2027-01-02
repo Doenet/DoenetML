@@ -217,10 +217,12 @@ impl Plans {
     /// ([`Self::responses_shown`]), or a list entry's flag
     /// ([`Self::entry_flags`]), whose change is refused with no warning.
     pub(crate) fn read_only(&self, p: RefId) -> Option<crate::program::OpSpec> {
-        let node = self.refs[p.index()].node;
-        if self.responses_shown.contains(&node) {
+        let plan = &self.refs[p.index()];
+        if self.responses_shown.contains(&plan.node) {
             Some(crate::program::OpSpec::Shown)
-        } else if self.entry_flags.contains(&node) {
+        // A tag made from a property of an entry reads the entry's flags by
+        // the same node (`<point extend="$l[1].head"/>`).
+        } else if plan.names_a_flag() && self.entry_flags.contains(&plan.node) {
             Some(crate::program::OpSpec::ReadOnly)
         } else {
             None
